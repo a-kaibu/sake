@@ -51,6 +51,7 @@ IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, POIN
 IMPORT int WINAPI GetTextFaceA(HDC dc, int max, char *face);
 IMPORT BOOL WINAPI DeleteDC(HDC dc);
 IMPORT BOOL WINAPI DeleteObject(void *object);
+IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 
 #define GW_HWNDNEXT 2u
@@ -422,7 +423,9 @@ static void run(const char *name, const char *template) {
     put_hex((DWORD)IsWindow(was));
     put("\r\n");
     if (dialog_font != NULL) {
+        SetLastError(MARK);
         line("font.after", (DWORD)GetObjectA(dialog_font, sizeof logfont, logfont));
+        line("font.after.error", GetLastError());
     }
 }
 
@@ -431,6 +434,8 @@ void entry(void) {
     DWORD fonts = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dialog: start\r\n");
+    /* user32 の最初の呼び出しの準備 (最初の GetSystemMetrics が最後のエラーを 0 にする) を先に済ませる。 */
+    GetSystemMetrics(0);
     InitCommonControls();
     line("font.added", (DWORD)(AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts) != NULL));
     line("font.count", fonts);

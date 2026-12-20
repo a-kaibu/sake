@@ -290,6 +290,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             }
             ctx.dll().find_class(&key, instance)
         }
+        Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -331,6 +332,9 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         big_icon: 0,
         system_menu: None,
         frame_changed: false,
+        family: super::Family::Top,
+        children: Vec::new(),
+        role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
@@ -500,12 +504,51 @@ fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step:
             }
             destroy_hidden(ctx, hwnd, done)
         }
-        DestroyStep::Destroy => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
+        DestroyStep::Destroy => destroy_child(ctx, hwnd, 0, done),
+        DestroyStep::ChildDestroy(index) => destroy_child(ctx, hwnd, index.saturating_add(1), done),
+        DestroyStep::ChildNcDestroy => {
+            let leaf = super::family::first_leaf(ctx.dll(), hwnd).ok_or(state("壊した子孫が無い"))?;
+            let window = ctx.dll_mut().forget(leaf).ok_or(state("壊した子孫が無い"))?;
+            super::needs::release_props(ctx, &window.props);
+            nc_destroy_next(ctx, hwnd, done)
+        }
         DestroyStep::NcDestroy => {
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
             Ok(Reply::Return(done))
         }
+    }
+}
+
+/// 子孫の WM_DESTROY を親が先の順に送る (`index` 番目から)。送り終えたら子孫の WM_NCDESTROY へ移る (Windows: 親の WM_DESTROY の後で
+/// 子孫の WM_DESTROY、子孫の WM_NCDESTROY を子が先の順に送ってから親の WM_NCDESTROY)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `index` 番目の子孫があれば破棄の途中にして WM_DESTROY を送り、無ければ [`nc_destroy_next`] @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32) -> Result<Reply, End> {
+    let doomed = super::family::descendants(ctx.dll(), hwnd);
+    let Some(child) = usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied() else {
+        return nc_destroy_next(ctx, hwnd, done);
+    };
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&child) {
+        window.life = Life::Destroying;
+    }
+    send(ctx, child, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildDestroy(index), done })
+}
+
+/// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ `hwnd` へ送る。
+///
+/// # 契約
+/// - 後: 子孫があればその WM_NCDESTROY、無ければ `hwnd` の WM_NCDESTROY を送る答え @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn nc_destroy_next(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    match super::family::first_leaf(ctx.dll(), hwnd) {
+        Some(leaf) => send(ctx, leaf, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildNcDestroy, done }),
+        None => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
     }
 }
 
@@ -532,7 +575,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
     ];
     if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.visible);
+        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
@@ -583,6 +626,8 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
         Then::Destroy { hwnd, step, done } => destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
+        Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
         Then::DsoundEnum { target, context, next } => crate::win::dsound::api::enumerate_returned(target, context, next, result),
@@ -623,8 +668,8 @@ fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、親と番号は 0、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -639,10 +684,18 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
     let value = match index {
         GWL_WNDPROC => window.proc_addr,
         GWL_HINSTANCE => window.instance,
-        GWL_HWNDPARENT | GWL_ID => 0,
+        GWL_HWNDPARENT => match window.family {
+            super::Family::Child { parent, .. } => parent.0,
+            super::Family::Top => 0,
+        },
+        GWL_ID => match window.family {
+            super::Family::Child { id, .. } => id,
+            super::Family::Top => 0,
+        },
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,
+        _ if matches!(window.role, super::Role::Control(_)) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
         offset => match extra_word(&window.extra, offset) {
             Some(value) => value,
             None => return ctx.fail(WinError::INVALID_INDEX, 0),
@@ -664,7 +717,7 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号の書き換えなら `End`
+/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号・コントロールの追加のバイトの書き換えなら `End`
 /// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
@@ -685,6 +738,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }
+        _ if matches!(window.role, super::Role::Control(_)) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

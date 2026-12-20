@@ -222,9 +222,10 @@ impl crate::win::ctx::DllState for Crt {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &APIS,
     &userland::APIS,
+    &crate::win::user32::control::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Crt {}

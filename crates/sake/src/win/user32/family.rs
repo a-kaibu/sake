@@ -1,0 +1,343 @@
+//! ウィンドウの家族 (親と子): GetWindow・GetDlgCtrlID・GetClassNameA・MapWindowPoints・IsWindowEnabled・
+//! EnableWindow と、子のウィンドウの並び・座標・見え方の規則。
+//!
+//! 子のウィンドウはダイアログ ([`super::dialog`]) が作る。子の並び ([`super::Window::children`]) は Z 順の上からで、
+//! Windows 実機 (guest/dialog.golden) の GW_CHILD・GW_HWNDNEXT はテンプレートの項目の順に辿る。子の長方形も親と同じ
+//! 画面の座標で持つ。子は自分の WS_VISIBLE と、親から上の全てが見えるときだけ見える (IsWindowVisible)。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::user32::User;
+use crate::win::{Reply, state};
+use super::seq::{Done, Send, Step};
+use super::{ClassEncoding, Family, Hwnd, Role};
+
+/// 家族の関数。
+pub static APIS: [Api; 6] = [
+    api!(User32, "GetWindow", get_window),
+    api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
+    api!(User32, "GetClassNameA", get_class_name_a),
+    api!(User32, "MapWindowPoints", map_window_points),
+    api!(User32, "IsWindowEnabled", is_window_enabled),
+    api!(User32, "EnableWindow", enable_window),
+];
+
+/// WS_DISABLED。
+pub(super) const WS_DISABLED: u32 = 0x0800_0000;
+/// WS_CHILD。
+pub(super) const WS_CHILD: u32 = 0x4000_0000;
+/// WM_ENABLE。
+pub(super) const WM_ENABLE: u32 = 0x000A;
+/// WM_CANCELMODE。
+pub(super) const WM_CANCELMODE: u32 = 0x001F;
+
+/// GetWindow の GW_HWNDFIRST。
+const GW_HWNDFIRST: u32 = 0;
+/// GW_HWNDLAST。
+const GW_HWNDLAST: u32 = 1;
+/// GW_HWNDNEXT。
+const GW_HWNDNEXT: u32 = 2;
+/// GW_HWNDPREV。
+const GW_HWNDPREV: u32 = 3;
+/// GW_OWNER。
+const GW_OWNER: u32 = 4;
+/// GW_CHILD。
+const GW_CHILD: u32 = 5;
+
+/// 子の並び `siblings` の中の `hwnd` から、GetWindow の `cmd` (GW_HWNDFIRST・GW_HWNDLAST・GW_HWNDNEXT・GW_HWNDPREV) が指す兄弟。
+///
+/// # 契約
+/// - 拒む: `hwnd` が並びに無いか、兄弟を指さない `cmd` なら `None`
+/// - 後: 最初・最後・次・前の兄弟 (無ければ `Some(None)`) @test(sibling_steps_follow_the_child_order) @kani(user_family_sibling_step)
+///
+/// 篩型で絞らない: 番号はどの値でも (並びを引くだけ)
+#[flux_rs::spec(fn(&[Hwnd], Hwnd, u32) -> Option<Option<Hwnd>>)]
+pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Option<Option<Hwnd>> {
+    let at = siblings.iter().position(|entry| *entry == hwnd)?;
+    match cmd {
+        GW_HWNDFIRST => Some(siblings.first().copied()),
+        GW_HWNDLAST => Some(siblings.last().copied()),
+        GW_HWNDNEXT => Some(siblings.get(at.checked_add(1)?).copied()),
+        GW_HWNDPREV => Some(at.checked_sub(1).and_then(|prev| siblings.get(prev)).copied()),
+        _ => None,
+    }
+}
+
+/// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
+///
+/// # 契約
+/// - 後: 子孫を親が先の深さ優先の順に並べたもの (`hwnd` は含まない) @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut found = Vec::new();
+    let mut pending: Vec<Hwnd> = user.windows.get(&hwnd).map(|window| window.children.iter().rev().copied().collect()).unwrap_or_default();
+    while let Some(next) = pending.pop() {
+        found.push(next);
+        if let Some(window) = user.windows.get(&next) {
+            pending.extend(window.children.iter().rev().copied());
+        }
+    }
+    found
+}
+
+/// `hwnd` の子孫のうち、子を持たない最初のもの (子孫を子が先の順に並べたときの先頭)。
+///
+/// # 契約
+/// - 後: 子が無ければ `None`。他は最初の子から最初の子へ辿った、子を持たないウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<Hwnd>)]
+pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
+    let mut at = *user.windows.get(&hwnd)?.children.first()?;
+    while let Some(next) = user.windows.get(&at).and_then(|window| window.children.first()) {
+        at = *next;
+    }
+    Some(at)
+}
+
+/// ウィンドウ `hwnd` が見えるか: 自分と親から上の全てが見える。
+///
+/// # 契約
+/// - 後: 無いウィンドウは偽。他は自分と全ての先祖が見えれば真 @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn shown(user: &User, hwnd: Hwnd) -> bool {
+    let mut at = hwnd;
+    loop {
+        let Some(window) = user.windows.get(&at) else { return false };
+        if !window.visible {
+            return false;
+        }
+        match window.family {
+            Family::Top => return true,
+            Family::Child { parent, .. } => at = parent,
+        }
+    }
+}
+
+/// ウィンドウ `hwnd` のクライアントの左上の画面の座標 (0 はデスクトップの (0, 0))。
+///
+/// # 契約
+/// - 後: 0 なら (0, 0)、在るウィンドウはクライアントの左上、無ければ `None` @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, u32) -> Option<(i32, i32)>)]
+fn origin(user: &User, hwnd: u32) -> Option<(i32, i32)> {
+    if hwnd == 0 {
+        return Some((0, 0));
+    }
+    user.window(hwnd).map(|window| (window.client.left, window.client.top))
+}
+
+/// # 契約
+/// - 拒む: 子でない (親の無い) ウィンドウの兄弟と GW_ENABLEDPOPUP などの他の指定なら `End`
+/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は子と持ち主の無いウィンドウで NULL。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetWindow";
+    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    let found = match (cmd, window.family) {
+        (GW_CHILD, _) => window.children.first().copied(),
+        (GW_OWNER, _) => None,
+        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
+            let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
+            sibling(&parent.children, Hwnd(hwnd), cmd).ok_or(state("親の子の並びに子が無い"))?
+        }
+        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top) => return Err(unsupported(API, User32Case::TopLevelSibling)),
+        _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
+    };
+    Ok(Reply::Return(found.map_or(0, |found| found.0)))
+}
+
+/// # 契約
+/// - 拒む: メニューを持つ親の無いウィンドウなら `End`
+/// - 後: 子はその番号、親の無いウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    match window.family {
+        Family::Child { id, .. } => Ok(Reply::Return(id)),
+        Family::Top if window.menu.is_some() => Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId)),
+        Family::Top => Ok(Reply::Return(0)),
+    }
+}
+
+/// # 契約
+/// - 拒む: 大きさが 0 か、W で登録したクラスなら `End`
+/// - 後: クラスの名前 (登録した綴り) を大きさ -1 までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーか名前を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetClassNameA";
+    let at = ctx.at();
+    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    let atom = window.atom;
+    let class = ctx.dll().classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
+    if class.encoding == ClassEncoding::Wide {
+        return Err(unsupported(API, User32Case::WideClassName));
+    }
+    let room = usize::try_from(size).ok().and_then(|size| size.checked_sub(1)).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
+    let count = class.name.len().min(room);
+    let mut bytes = class.name.get(..count).map_or_default(<[u8]>::to_vec);
+    bytes.push(0);
+    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))
+}
+
+/// 点 `count` 個の (x, y) の 32 ビットの組を `dx`・`dy` だけ動かしたバイト。
+///
+/// # 契約
+/// - 後: 各々の x に `dx`、y に `dy` を (折り返して) 足した、同じ長さのバイト @test(points_move_by_the_origin_difference) @kani(user_family_points_moved)
+///
+/// 篩型で絞らない: 差はどの値でも (折り返して足すだけ)
+#[flux_rs::spec(fn(&[u8], i32, i32) -> Vec<u8>)]
+pub(super) fn moved_points(bytes: &[u8], dx: i32, dy: i32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    for (index, word) in bytes.chunks_exact(4).enumerate() {
+        let value = word.try_into().map_or(0, i32::from_le_bytes);
+        let delta = if index % 2 == 0 { dx } else { dy };
+        out.extend_from_slice(&value.wrapping_add(delta).to_le_bytes());
+    }
+    out
+}
+
+/// MapWindowPoints の点の数の上限 (それを超える数は読まない)。
+const POINTS_LIMIT: u32 = 0x1000;
+
+/// # 契約
+/// - 拒む: [`POINTS_LIMIT`] を超える点の数なら `End`
+/// - 後: 元と先のクライアントの左上の差 (0 はデスクトップ) を点に足して書き、差の x を下位、y を上位の 16 ビットにした値を返す (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。読み書きできなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーか点を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    if count > POINTS_LIMIT {
+        return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
+    }
+    let (Some(start), Some(end)) = (origin(ctx.dll(), from), origin(ctx.dll(), to)) else {
+        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+    };
+    let dx = start.0.wrapping_sub(end.0);
+    let dy = start.1.wrapping_sub(end.1);
+    let mut bytes = vec![0u8; crate::guest::host_len(count.saturating_mul(8))];
+    if let Err(reply) = abi::read_into(ctx.core().process, ctx.env(), Va::new(points), &mut bytes).or_raise(at)? {
+        return Ok(reply);
+    }
+    let moved = moved_points(&bytes, dx, dy);
+    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(points), &moved).or_raise(at)? {
+        return Ok(reply);
+    }
+    let low = |value: i32| value.cast_unsigned() & 0xFFFF;
+    Ok(Reply::Return(low(dy) << 16 | low(dx)))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: WS_DISABLED が無ければ TRUE、あれば FALSE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+        Ok(window) => Ok(Reply::Return(u32::from(window.style & WS_DISABLED == 0))),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// # 契約
+/// - 拒む: コントロールでないウィンドウか、手続きを替えたコントロール、フォーカスを持つコントロールを止めるなら `End`
+/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 様式を替えた後で列を始める途中で止まる
+/// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "EnableWindow";
+    let at = ctx.at();
+    let window = match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    if !matches!(window.role, Role::Control(_)) {
+        return Err(unsupported(API, User32Case::EnableNonControl));
+    }
+    let was_disabled = window.style & WS_DISABLED != 0;
+    if !super::control::own_procedure(ctx, Hwnd(hwnd))? {
+        return Err(unsupported(API, User32Case::EnableSubclassedControl));
+    }
+    let handle = Hwnd(hwnd);
+    let steps = match (enable != 0, was_disabled) {
+        (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
+        (true, true) => {
+            set_disabled(ctx, handle, false)?;
+            vec![Step::Send(Send::values(handle, WM_ENABLE, TRUE, 0))]
+        }
+        (false, false) => {
+            if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
+                return Err(unsupported(API, User32Case::DisableFocusedControl));
+            }
+            set_disabled(ctx, handle, true)?;
+            vec![Step::Send(Send::values(handle, WM_CANCELMODE, 0, 0)), Step::Send(Send::values(handle, WM_ENABLE, FALSE, 0))]
+        }
+    };
+    super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
+}
+
+/// ウィンドウの WS_DISABLED を替える。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: `disabled` なら WS_DISABLED を足し、他は外す
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn set_disabled(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, disabled: bool) -> Result<(), End> {
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("止めるウィンドウが無い"))?;
+    if disabled {
+        window.style |= WS_DISABLED;
+    } else {
+        window.style &= !WS_DISABLED;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
+#[cfg(kani)]
+mod proofs;

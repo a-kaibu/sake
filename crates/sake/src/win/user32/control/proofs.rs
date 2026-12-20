@@ -1,0 +1,86 @@
+//! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
+
+use super::super::dialog::template::ItemClass;
+use super::{Kind, SystemClass, clamp, created_size, plan};
+
+/// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_system_class_atoms_differ() {
+    let all = [SystemClass::Dialog, SystemClass::Button, SystemClass::Edit, SystemClass::Static, SystemClass::ComboBox, SystemClass::Progress];
+    let a: usize = kani::any();
+    let b: usize = kani::any();
+    kani::assume(a < all.len() && b < all.len() && a != b);
+    assert!(all[a].atom() < 0xC000);
+    assert_ne!(all[a].atom(), all[b].atom());
+}
+
+/// ダイアログの符号: 押しボタンだけが DLGC_BUTTON を持ち、既定の押しボタンと他の押しボタンは別の印。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_dialog_codes() {
+    let default: bool = kani::any();
+    let multiline: bool = kani::any();
+    let in_combo: bool = kani::any();
+    let button = Kind::PushButton { default }.dialog_code();
+    assert_eq!(button & 0x2000, 0x2000);
+    assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
+    let edit = Kind::Edit { multiline, in_combo }.dialog_code();
+    assert_eq!(edit & 0x2000, 0);
+    assert_eq!(edit & 0x0004 != 0, multiline);
+    assert_eq!(Kind::TextStatic.dialog_code(), 0x0100);
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.dialog_code(), 0);
+}
+
+/// 作り方は WS_CHILD の無い項目を断り、WS_CHILD と WS_VISIBLE と WS_DISABLED を残し、WS_BORDER を残さない。
+#[kani::proof]
+#[kani::unwind(2)]
+fn user_control_plan_keeps_the_child_bits() {
+    let style: u32 = kani::any();
+    let which: u8 = kani::any();
+    let class = match which % 3 {
+        0 => ItemClass::Static,
+        1 => ItemClass::Button,
+        _ => ItemClass::Edit,
+    };
+    let blank: bool = kani::any();
+    match plan(&class, style, 0, blank, false) {
+        Ok(made) => {
+            assert_ne!(style & 0x4000_0000, 0);
+            assert_eq!(made.style & 0x5800_0000, style & 0x5800_0000);
+            assert_eq!(made.style & super::WS_BORDER, 0);
+            assert_eq!(made.ex_style & super::WS_EX_CLIENTEDGE != 0, style & super::WS_BORDER != 0);
+        }
+        Err(_) => {}
+    }
+    assert!(plan(&class, style & !0x4000_0000, 0, blank, false).is_err());
+}
+
+/// 収めた位置は範囲の中 (逆さの範囲は下端)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_progress_clamp_in_range() {
+    let pos: i32 = kani::any();
+    let low: i32 = kani::any();
+    let high: i32 = kani::any();
+    let got = clamp(pos, low, high);
+    if low <= high {
+        assert!(low <= got && got <= high);
+        if low <= pos && pos <= high {
+            assert_eq!(got, pos);
+        }
+    } else {
+        assert!(got == low || got == pos);
+    }
+}
+
+/// 刻んだ線は細い向きが 2 で、長い向きが 2 減る。他の種類は大きさを変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_etched_size() {
+    let cx: i32 = kani::any();
+    let cy: i32 = kani::any();
+    assert_eq!(created_size(&Kind::EtchedStatic { vertical: false }, cx, cy), (cx.saturating_sub(2), 2));
+    assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
+    assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
+}

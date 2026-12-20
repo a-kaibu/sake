@@ -127,6 +127,24 @@ pub enum Then {
         /// 呼び終えた後。
         done: FlsDone,
     },
+    /// DialogBoxParamA の続き ([`crate::win::user32::dialog::step`])。
+    Dialog {
+        /// 作っているダイアログ。
+        hwnd: Hwnd,
+        /// 戻ってきたメッセージ。
+        step: crate::win::user32::dialog::DialogStep,
+    },
+    /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`crate::win::user32::dialog::def_dlg_returned`])。
+    DefDlg {
+        /// ダイアログ。
+        hwnd: Hwnd,
+        /// メッセージ。
+        message: u32,
+        /// 引数。
+        wparam: u32,
+        /// 引数。
+        lparam: u32,
+    },
     /// DestroyWindow の続き。
     Destroy {
         /// 壊しているウィンドウ。
@@ -200,6 +218,10 @@ pub enum DestroyStep {
     Destroy,
     /// WM_NCDESTROY。
     NcDestroy,
+    /// 子孫 (親が先の順の `0` 番目) の WM_DESTROY。
+    ChildDestroy(u32),
+    /// 子を持たない最初の子孫の WM_NCDESTROY。
+    ChildNcDestroy,
 }
 
 /// ゲストの関数の呼び出し。

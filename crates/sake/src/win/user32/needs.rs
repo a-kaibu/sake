@@ -176,3 +176,72 @@ pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32
     let (win, env) = ctx.whole();
     crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels)
 }
+
+/// 互換層の関数 `name` (DLL `dll` の表の行) の境界の入口のアドレス (無ければ作る)。
+///
+/// # 契約
+/// - 拒む: 表に無い関数か、入口が尽きれば内部の不変条件の違反
+/// - 後: その関数の入口のアドレス (同じ関数は同じ入口) @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, crate::win::api::Dll, &str) -> Result<u32, End>)]
+pub(super) fn api_gate(ctx: &mut Ctx<'_, '_, User>, dll: crate::win::api::Dll, name: &str) -> Result<u32, End> {
+    let spec = crate::win::api::find(dll, name).ok_or(crate::win::state("表に無いシステムのクラスの手続き"))?;
+    let (win, _) = ctx.whole();
+    win.gate_address(crate::win::GateTarget::Api(spec)).ok_or(crate::win::state("境界の入口が尽きた"))
+}
+
+/// comctl32 を読み込んだか (import したか LoadLibrary で読んだ。msctls_progress32 などのクラスはその時に登録される)。
+///
+/// # 契約
+/// - 後: comctl32 を import したか読み込んでいれば真 @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
+pub(super) fn comctl32_loaded(ctx: &mut Ctx<'_, '_, User>) -> bool {
+    let (win, _) = ctx.whole();
+    win.table_loaded("comctl32")
+}
+
+/// ダイアログのテンプレートの書体のフォントを gdi32 に作る ([`crate::win::gdi32::Gdi::dialog_font`])。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 新しいフォントのハンドル @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, i32, u32, &[u8]) -> Result<Hgdi, End>)]
+pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32, face: &[u8]) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.dialog_font(height, weight, face).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// フォント `font` のダイアログの基準の単位 ([`crate::win::gdi32::Gdi::base_units`])。
+///
+/// # 契約
+/// - 後: [`crate::win::gdi32::Gdi::base_units`] と同じ @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i64, i64), crate::win::gdi32::text::font::BaseUnitsError>)]
+pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i64, i64), crate::win::gdi32::text::font::BaseUnitsError> {
+    let (win, _) = ctx.whole();
+    win.gdi32.base_units(font)
+}
+
+/// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
+///
+/// # 契約
+/// - 後: 生きたフォントなら消した印にする。他は何もしない @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi))]
+pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
+    let (win, _) = ctx.whole();
+    win.gdi32.keep_deleted(font);
+}
