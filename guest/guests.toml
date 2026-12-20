@@ -1991,3 +1991,8 @@ codepage = 1252
 name = "expandenv"
 about = "環境変数の展開 ExpandEnvironmentStringsA (ASCII・Shift_JIS・変数・大きさ) を測るゲスト (`guest/expandenv.c`、体験版 206195984562 の題の展開)。"
 codepage = 1252
+
+[[guest]]
+name = "sortkeyja"
+about = "体験版 206195984562 の注釈の行の日本語の文字の並べ方のキーと、命令の名前との lstrcmpiA を日本語版 Windows で測るゲスト (`guest/sortkeyja.c`)。"
+codepage = 1252
