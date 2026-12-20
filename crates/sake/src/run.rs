@@ -444,7 +444,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::the_recorded_counts_keep_every_contract)
+    /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
     /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
     fn advance_when_due(&mut self) -> Result<(), End> {
