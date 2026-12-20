@@ -287,6 +287,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if sliced_array(line) {
                 report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
             }
+            if line.trim_start().starts_with('[') && line.contains(" @ ..]") && line.contains("=>") {
+                report.add(path, at.saturating_add(1), "match の腕の型紙で残りを名前に束ねる (`[a, b, rest @ ..] =>`) と Flux が止まる (unsupported statement。get(..n)・get(n..) で読む)");
+            }
             if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
                 report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
             }
@@ -456,7 +459,7 @@ fn impl_in_spec(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 28] = [named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 29] = [rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
@@ -487,6 +490,11 @@ fn rest_binding(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/winmm/mci.rs", |text| format!("{text}\nfn broken(words: &[&str]) -> usize {{\n    let [_, {}] = words else {{ return 0 }};\n    rest.len()\n}}\n", "rest @ .."));
 }
 
+/// 自己試験: 消えたデバイスの名前を、match の腕の型紙で残りを束ねて比べる (PR #119 の flux の失敗)。
+fn rest_arm(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(name: &[u8]) -> bool {{\n    match name {{\n        [b'a', {}] => rest.is_empty(),\n        _ => false,\n    }}\n}}\n", "rest @ .."));
+}
+
 /// 自己試験: プロファイラの標本の間隔を、loop の中で欄を可変で借りて書き換える (PR #108 の flux の失敗)。
 fn borrowed_loop(repo: &mut Repo) {
     repo.edit("crates/sake/src/run/metered.rs", |text| {
@@ -513,7 +521,7 @@ fn variant_write(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

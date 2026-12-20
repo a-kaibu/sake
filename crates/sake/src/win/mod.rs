@@ -23,6 +23,7 @@ mod division;
 mod exports;
 pub mod pixels;
 mod mpr;
+mod ws2_32;
 pub mod shell32;
 pub mod version;
 pub mod comctl32;
@@ -305,6 +306,8 @@ pub struct Windows {
     advapi32: advapi32::Advapi32,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// ws2_32 の状態 (始めた数)。
+    ws2_32: ws2_32::Ws2_32,
     /// shell32 の状態 (無い)。
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
@@ -474,6 +477,7 @@ impl Windows {
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
             mpr: mpr::Mpr,
+            ws2_32: ws2_32::Ws2_32::default(),
             shell32: shell32::Shell32,
             version: version::Version,
             comctl32: comctl32::Comctl32::default(),

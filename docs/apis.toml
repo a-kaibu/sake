@@ -5558,6 +5558,27 @@ unsupported = ["MprCase::OtherNameInfoLevel", "Kernel32Case::NullName", "Kernel3
 verified = ["krkrpaths.golden: unc.windows, unc.missing"]
 
 [[api]]
+module = "ws2_32"
+name = "WSACleanup"
+contract = "始めた数があれば一つ減らして 0 と最後のエラー 0、無ければ SOCKET_ERROR (-1) と WSANOTINITIALISED (10093)。"
+unsupported = []
+verified = ["wsastart.golden: cleanup.before, cleanup.first, cleanup.second, cleanup.third, cleanup.fourth, cleanup.fifth"]
+
+[[api]]
+module = "ws2_32"
+name = "WSAGetLastError"
+contract = "呼び出したスレッドの最後のエラー (GetLastError と同じ値)。"
+unsupported = []
+verified = ["wsastart.golden: cleanup.before, start.v2_2, start.v1_1"]
+
+[[api]]
+module = "ws2_32"
+name = "WSAStartup"
+contract = "WSADATA に使う版 (頼んだ版、2.2 より上なら 2.2)・最高の版 2.2・説明 WinSock 2.0・状態 Running・ソケットの最大数と UDP の最大の大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。主の版 0 は WSAVERNOTSUPPORTED を返し、始めた数に入れない。プロセスで最初の成功は最後のエラーを 0 にし、他は変えない。"
+unsupported = ["Ws2_32Case::UnmeasuredWinsockVersion", "Ws2_32Case::NullWsaData", "Ws2_32Case::RestartAfterCleanup", "Ws2_32Case::UnwritableWsaData"]
+verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.description, start.v2_2.status, start.v1_1, start.v1_1.data, start.v2_0, start.v2_0.data, start.v0_0, start.v0_0.data, start.v3_3, start.v3_3.data"]
+
+[[api]]
 module = "kernel32"
 name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"

@@ -68,11 +68,13 @@ pub enum Dll {
     Version,
     /// 音・時計・ジョイスティック・MCI。
     Winmm,
+    /// Windows ソケット。
+    Ws2_32,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 14] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm];
+    pub const ALL: [Dll; 15] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -95,6 +97,7 @@ impl Dll {
             Dll::User32 => "user32",
             Dll::Version => "version",
             Dll::Winmm => "winmm",
+            Dll::Ws2_32 => "ws2_32",
         }
     }
 
@@ -122,6 +125,7 @@ impl Dll {
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
+            Dll::Ws2_32 => &super::ws2_32::TABLES,
         }
     }
 
@@ -254,7 +258,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
 /// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
-pub static ORDINALS: [(Dll, u16, &str); 2] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls")];
+pub static ORDINALS: [(Dll, u16, &str); 5] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
 
 /// import の記号 (名前か序数) の関数。
 ///

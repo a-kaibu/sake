@@ -15,5 +15,7 @@ fn lcmapex_measured_names() {
     assert_eq!(measured_locale_name(&name), known.iter().any(|known| known.eq_ignore_ascii_case(&name)));
     assert!(measured_locale_name(b""));
     assert!(measured_locale_name(b"!X-SYS-DEFAULT-LOCALE"));
-    assert!(!measured_locale_name(b"ja"));
+    // 中立の名前で測ったのは ja と en だけ (guest/lcmapex.golden の ex.ja・ex.en)。
+    assert!(measured_locale_name(b"ja") && measured_locale_name(b"EN"));
+    assert!(!measured_locale_name(b"fr") && !measured_locale_name(b"j"));
 }

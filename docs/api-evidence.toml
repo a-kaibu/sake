@@ -814,3 +814,9 @@ apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user_popup_frame"
 domain = "CreateWindowExA のポップアップの様式"
+
+[[check]]
+apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
+clauses = []
+kani = "ws2_startup_versions"
+domain = "WSAStartup の版の決め方"

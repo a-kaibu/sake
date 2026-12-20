@@ -754,10 +754,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
         // 最大化のボタン・大きさを変える枠を足したもの (guest/popsized.golden の maximizable・thick) も同じく WS_EX_WINDOWEDGE を
         // 足し、大きさを変える枠のあるものだけが WM_GETMINMAXINFO を受ける。
-        let (ex_style, min_max) = match popup_frame(style) {
-            Some(frame) => frame,
-            None => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
-        };
+        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
         return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max });
@@ -774,6 +771,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
+#[must_use]
 pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
     let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
     if body == 0 {

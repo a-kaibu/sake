@@ -137,5 +137,6 @@ proofs = [
     "sake:temp_name_shape",
     "sake:version_full_size",
     "sake:gdi_font_file_flags",
+    "sake:ws2_startup_versions",
   ],
 ]
