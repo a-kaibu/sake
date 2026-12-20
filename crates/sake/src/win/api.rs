@@ -7,7 +7,6 @@
 //! 表と台帳の一致を確かめる。
 
 
-use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
