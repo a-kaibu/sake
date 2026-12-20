@@ -299,6 +299,11 @@ clauses = []
 kani = "kernelbase_thread_ids"
 
 [[check]]
+apis = ["kernelbase!IsDebuggerPresent"]
+clauses = []
+kani = "kernelbase_debugger_present"
+
+[[check]]
 apis = ["kernelbase!TlsGetValue"]
 clauses = []
 kani = "kernelbase_tls_get_value"
@@ -401,12 +406,6 @@ apis = ["kernel32!GetStartupInfoW"]
 clauses = []
 kani = "wide_append_layout"
 domain = "GetStartupInfoW の UTF-16 の名前を作る append_wide の短い列。名前の中身は guest/modules.c の縦断試験。"
-
-[[check]]
-apis = ["kernel32!IsDebuggerPresent"]
-clauses = []
-kani = "debugger_presence_bool"
-domain = "IsDebuggerPresent の BOOL の作り方と、sake ではデバッガが付かないので FALSE になること。最後のエラーを変えないことは guest/trialmisc.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!FlsAlloc", "kernel32!FlsFree", "kernel32!FlsGetValue", "kernel32!FlsSetValue"]

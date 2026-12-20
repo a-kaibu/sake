@@ -22,6 +22,8 @@ IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *cs);
 IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *cs);
 
 #define MARK 1234u
+/* 欄を書かずに TRUE を返す旗 (Windows 実機で測った)。入ると壊れた構造を読むので、欄を書くだけにする。 */
+#define STATIC_INIT 0x04000000u
 
 static const DWORD spins[] = {0u, 1u, 4000u, 0x00FFFFFFu, 0x01000000u, 0x80000FA0u, 0xFFFFFFFFu};
 static const DWORD flags_list[] = {
@@ -78,6 +80,9 @@ static void one(DWORD spin, DWORD flags) {
     }
     fields(&section);
     put("\r\n");
+    if (flags & STATIC_INIT) {
+        return;
+    }
     EnterCriticalSection(&section);
     label(spin, flags);
     put(" entered.lock_count=");

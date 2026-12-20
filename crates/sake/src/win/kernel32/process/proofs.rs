@@ -1,8 +1,7 @@
-//! GetStartupInfoA・GetStartupInfoW の構造体の形 (`startup_record`)、W 版の名前を足す `append_wide`、
-//! IsDebuggerPresent の BOOL (`debugger_presence`) の性質。ゲストのメモリへの書き込みと Windows 実機との照合は
-//! guest/modules.c・guest/trialmisc.c の縦断試験。
+//! GetStartupInfoA・GetStartupInfoW の構造体の形 (`startup_record`) と、W 版の名前を足す `append_wide` の性質。
+//! ゲストのメモリへの書き込みと Windows 実機との照合は guest/modules.c の縦断試験。
 
-use super::{DEBUGGER_ATTACHED, STARTF_USESTDHANDLES, STARTUP_INFO_LEN, append_wide, debugger_presence, startup_record};
+use super::{STARTF_USESTDHANDLES, STARTUP_INFO_LEN, append_wide, startup_record};
 
 fn word(bytes: &[u8; 68], index: usize) -> u32 {
     let at = index * 4;
@@ -51,13 +50,4 @@ fn wide_append_layout() {
     assert_eq!(text[kept + unit * 2], units[unit].to_le_bytes()[0]);
     assert_eq!(text[kept + unit * 2 + 1], units[unit].to_le_bytes()[1]);
     assert_eq!(&text[kept + count * 2..], &[0, 0]);
-}
-
-#[kani::proof]
-#[kani::unwind(1)]
-fn debugger_presence_bool() {
-    assert_eq!(debugger_presence(false), 0);
-    assert_eq!(debugger_presence(true), 1);
-    // sake はデバッガを付けないので、IsDebuggerPresent は FALSE。
-    assert_eq!(debugger_presence(DEBUGGER_ATTACHED), 0);
 }

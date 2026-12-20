@@ -757,6 +757,8 @@ sake::guests flsexit::any_working_host_matches_windows
 sake::guests flsexit::the_default_host_matches_windows
 sake::guests flsorder::any_working_host_matches_windows
 sake::guests flsorder::the_default_host_matches_windows
+sake::guests flushic::any_working_host_matches_windows
+sake::guests flushic::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
@@ -1045,6 +1047,8 @@ sake::guests sysmisc::any_working_host_matches_windows
 sake::guests sysmisc::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
+sake::guests temppath::any_working_host_matches_windows
+sake::guests temppath::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
 sake::guests threadexit::the_default_host_matches_windows
 sake::guests tickcount64_native::any_working_host_matches_windows

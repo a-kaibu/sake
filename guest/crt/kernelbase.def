@@ -7,5 +7,6 @@ GetLastError
 SetLastError
 GetCurrentThreadId
 GetCurrentProcessId
+IsDebuggerPresent
 TlsGetValue
 TlsSetValue

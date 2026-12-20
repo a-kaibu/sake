@@ -16,7 +16,7 @@ use super::api::Dll;
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
 /// kernelbase.dll の同じ名前の export に結びつける kernel32 の関数。
-pub(super) const IN_GUEST: [&str; 9] = [
+pub(super) const IN_GUEST: [&str; 10] = [
     "EnterCriticalSection",
     "TryEnterCriticalSection",
     "LeaveCriticalSection",
@@ -24,6 +24,7 @@ pub(super) const IN_GUEST: [&str; 9] = [
     "SetLastError",
     "GetCurrentThreadId",
     "GetCurrentProcessId",
+    "IsDebuggerPresent",
     "TlsGetValue",
     "TlsSetValue",
 ];

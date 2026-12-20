@@ -760,6 +760,12 @@ verified = ["procid.golden: id.nonzero, id.align, id.again, id.thread"]
 
 [[function]]
 module = "kernelbase"
+name = "IsDebuggerPresent"
+contract = "TEB が指す PEB の BeingDebugged の 1 バイトを返す (sake はデバッガを付けないので 0)。最後のエラーは変えない。export の番地には読める命令がある。"
+verified = ["trialmisc.golden: debugger"]
+
+[[function]]
+module = "kernelbase"
 name = "TlsGetValue"
 contract = "呼んだスレッドの番号の値を返し、最後のエラーを 0 にする (番号 64 からの値は、そのスレッドがまだ書いていなければ 0)。1088 以上の番号は 0 と ERROR_INVALID_PARAMETER。"
 verified = ["slots.golden: get.fresh, get.fresh.error, get.set, get.set.error, thread.fresh, thread.error, thread.mine, get.out_of_range, get.out_of_range.error, high.fresh, high.fresh.error, high.thread.fresh, high.thread.error"]

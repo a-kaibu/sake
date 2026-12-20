@@ -119,6 +119,20 @@ void kernelbase_thread_ids(void) {
     __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
 }
 
+/* プロセス環境 (PEB) の初めの 16 バイト。 */
+static unsigned char process_env[16];
+
+/* cbmc::proof */
+void kernelbase_debugger_present(void) {
+    unsigned char being_debugged = (unsigned char)nondet_dword();
+    DWORD error = nondet_dword();
+    process_env[PEB_BEING_DEBUGGED] = being_debugged;
+    thread_env[TEB_PEB / 4u] = (DWORD)process_env;
+    thread_env[TEB_LAST_ERROR / 4u] = error;
+    __CPROVER_assert(IsDebuggerPresent() == (BOOL)being_debugged, "PEB の BeingDebugged の 1 バイトを返す");
+    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
+}
+
 /* TLS の追加の欄 (1024 個)。 */
 static DWORD expansion_slots[TLS_ALL - TLS_DIRECT];
 

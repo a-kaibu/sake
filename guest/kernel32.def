@@ -52,6 +52,7 @@ GetCommandLineA@0
 GetModuleFileNameA@12
 GetEnvironmentVariableA@12
 SetEnvironmentVariableA@8
+GetTempPathA@8
 GetEnvironmentStringsA@0
 GetEnvironmentStrings@0
 FreeEnvironmentStringsA@4
@@ -115,6 +116,7 @@ GetStringTypeW@16
 LCMapStringW@24
 GetCurrentProcessId@0
 GetCurrentProcess@0
+FlushInstructionCache@12
 OpenMutexA@12
 GlobalAddAtomA@4
 GlobalFindAtomA@4

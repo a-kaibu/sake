@@ -51,9 +51,13 @@ IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 /* スレッド環境 (TEB) の欄の位置。 */
 #define TEB_PROCESS_ID 0x20u
 #define TEB_THREAD_ID 0x24u
+#define TEB_PEB 0x30u
 #define TEB_LAST_ERROR 0x34u
 #define TEB_TLS_SLOTS 0xE10u
 #define TEB_TLS_EXPANSION 0xF94u
+
+/* プロセス環境 (PEB) の BeingDebugged の欄 (1 バイト) の位置。 */
+#define PEB_BEING_DEBUGGED 2u
 
 /* TLS の番号: スレッド環境に直接置く 64 個と、追加の欄の 1024 個。 */
 #define TLS_DIRECT 64u
@@ -227,6 +231,16 @@ DWORD WINAPI GetCurrentThreadId(void) {
 
 DWORD WINAPI GetCurrentProcessId(void) {
     return teb(TEB_PROCESS_ID);
+}
+
+/*
+ * Windows の kernelbase と同じく、TEB が指すプロセス環境の BeingDebugged の 1 バイトを返す (sake はデバッガを
+ * 付けないので 0)。互換層の表の入口と違い、export の番地にゲストが読める命令があるので、関数の命令のバイト列を
+ * 読んで書き換えを見張る体験版 (GetProcAddress で番地を得て先頭の 16 バイトを写す) も動く。
+ */
+BOOL WINAPI IsDebuggerPresent(void) {
+    const unsigned char *peb = (const unsigned char *)teb(TEB_PEB);
+    return (BOOL)peb[PEB_BEING_DEBUGGED];
 }
 
 LPVOID WINAPI TlsGetValue(DWORD index) {

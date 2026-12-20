@@ -27,9 +27,8 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
-    api!(Kernel32, "IsDebuggerPresent", is_debugger_present),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
@@ -287,31 +286,6 @@ pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u
         return Ok(reply);
     }
     Ok(Reply::Return(0))
-}
-
-/// `IsDebuggerPresent`: sake のプロセスにはデバッガが付かない。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: FALSE (最後のエラーは変えない) @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-const fn is_debugger_present(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(debugger_presence(DEBUGGER_ATTACHED)))
-}
-
-/// sake のプロセスにデバッガが付いているか (sake はデバッガを付ける仕組みを持たない)。
-const DEBUGGER_ATTACHED: bool = false;
-
-/// IsDebuggerPresent の返す BOOL。
-///
-/// # 契約
-/// - 後: 付いていれば TRUE (1)、いなければ FALSE (0) @kani(debugger_presence_bool)
-///
-/// 篩型で絞らない: BOOL は 0 か 1 で、型で絞る利点が無い
-#[flux_rs::sig(fn(bool) -> u32)]
-const fn debugger_presence(attached: bool) -> u32 {
-    if attached { 1 } else { 0 }
 }
 
 /// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
