@@ -11,6 +11,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+scripts/ci/fonts.sh
+
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
