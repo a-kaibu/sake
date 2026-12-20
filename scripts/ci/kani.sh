@@ -125,6 +125,15 @@ register_batch ui-1 \
     win::user32::proofs::user_client_edges \
     win::user32::proofs::user_message_filter
 
+
+register_batch misc-0 \
+    win::ddraw::proofs::ddraw_fast_key \
+    win::kernel32::clock::proofs::performance_count_tracks_the_clock \
+    win::kernel32::clock::proofs::performance_frequency_is_one_second_of_ticks \
+    win::winmm::proofs::tick_words_round_trip \
+    win::winmm::proofs::tick_clock_phase_is_monotonic \
+    win::winmm::proofs::tick_clock_euclidean_order
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
