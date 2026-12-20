@@ -1,7 +1,7 @@
 //! kernel32 の CloseHandle。ハンドルを表から消し、指すものを種類ごとに放す。
 
 use crate::win::cases::Kernel32Case;
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::objects::{Closed, Shared};
@@ -15,9 +15,20 @@ pub static APIS: [Api; 1] = [
     api!(Kernel32, "CloseHandle", close_handle),
 ];
 
+/// 現在のプロセスか現在のスレッドの疑似ハンドル (CloseHandle は何もせずに TRUE)。
+///
 /// # 契約
-/// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 後: 0xFFFFFFFF と 0xFFFFFFFE だけが真 (guest/sysmisc.golden の close.current_process・close.current_thread) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(close_pseudo_handles)
+///
+/// 篩型で絞らない: 語はどの値でも (二つの値と比べるだけ)
+#[flux_rs::sig(fn(u32) -> bool)]
+const fn current_pseudo(handle: u32) -> bool {
+    handle == CURRENT_PROCESS || handle == CURRENT_THREAD
+}
+
+/// # 契約
+/// - 拒む: 放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
+/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
@@ -26,7 +37,9 @@ pub static APIS: [Api; 1] = [
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("CloseHandle", handle)?;
+    if current_pseudo(handle) {
+        return Ok(Reply::Return(TRUE));
+    }
     if let Some(Object::Key(_)) = ctx.core().handles.get(Handle(handle)) {
         return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
@@ -59,3 +72,6 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
     }
 }
 
+
+#[cfg(kani)]
+mod proofs;

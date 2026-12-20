@@ -683,3 +683,9 @@ apis = ["kernel32!InitializeConditionVariable", "kernel32!WakeConditionVariable"
 clauses = []
 kani = "condition_variable_init"
 domain = "条件変数の初期化の値 (待つものの無い変数を起こすことはその値と比べる)。AreFileApisANSI は引数の無い定数の答え。書き込みと読み出しは guest/sysmisc.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!CloseHandle"]
+clauses = []
+kani = "close_pseudo_handles"
+domain = "CloseHandle の疑似ハンドルの判定。表のハンドルを閉じることは guest/headless.c・sysmisc.c の縦断試験"

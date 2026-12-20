@@ -308,5 +308,5 @@ fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar
         ctx.dll_mut().eras_read = true;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(text_calls::next_call(proc, texts).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }

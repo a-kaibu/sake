@@ -98,12 +98,12 @@ pub enum Then {
         /// 次に呼ぶ形式の番号。
         next: usize,
     },
-    /// EnumCalendarInfoA・EnumSystemLocalesA の次の文字列 ([`crate::win::kernel32::text_calls`])。
+    /// EnumCalendarInfoA・EnumSystemLocalesA・EnumSystemLocalesEx の次の文字列 ([`crate::win::kernel32::text_calls`])。
     Texts {
         /// 呼び返しのアドレス。
         target: u32,
-        /// 残りの文字列 (終わりの 0 を含むバイト)。
-        rest: Vec<Vec<u8>>,
+        /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
+        rest: Vec<Vec<Arg>>,
     },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,

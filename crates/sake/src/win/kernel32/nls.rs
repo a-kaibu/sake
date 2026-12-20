@@ -278,7 +278,7 @@ fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (u32, u
         Listing::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags)),
     };
     let texts = lcids.iter().map(|lcid| format!("{lcid:08x}\0").into_bytes()).collect();
-    Ok(text_calls::next_call(proc, texts).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }
 
 #[cfg(kani)]

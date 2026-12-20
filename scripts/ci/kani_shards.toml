@@ -115,5 +115,6 @@ proofs = [
     "sake:append_menu_kinds",
     "sake:lcmapex_measured_names",
     "sake:module_path_written",
+    "sake:close_pseudo_handles",
   ],
 ]

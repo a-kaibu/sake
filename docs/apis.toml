@@ -254,9 +254,9 @@ verified = ["frame.golden: sdl, placed, screen.gone"]
 [[api]]
 module = "kernel32"
 name = "CloseHandle"
-contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close"]
+contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。"
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread"]
 
 [[api]]
 module = "ole32"

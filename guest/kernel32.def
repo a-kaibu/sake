@@ -186,3 +186,5 @@ LCMapStringA@24
 AreFileApisANSI@0
 WakeConditionVariable@4
 WakeAllConditionVariable@4
+EnumSystemLocalesEx@16
+GetLocaleInfoEx@16

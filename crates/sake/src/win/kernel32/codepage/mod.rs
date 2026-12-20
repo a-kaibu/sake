@@ -614,6 +614,6 @@ pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn are_file_apis_ansi(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn are_file_apis_ansi(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(TRUE))
 }

@@ -1511,6 +1511,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "localesex"
+about = "地域の名前の列挙 (EnumSystemLocalesEx・GetLocaleInfoEx) を確かめるゲスト (`guest/localesex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

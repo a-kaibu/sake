@@ -901,6 +901,8 @@ sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
 sake::guests locales::any_working_host_matches_windows
 sake::guests locales::the_default_host_matches_windows
+sake::guests localesex::any_working_host_matches_windows
+sake::guests localesex::the_default_host_matches_windows
 sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
