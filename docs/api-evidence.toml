@@ -1032,3 +1032,13 @@ apis = ["user32!CharUpperW", "user32!CharLowerW"]
 clauses = []
 kani = "user_letter_units"
 domain = "CharLowerW・CharUpperW の一つの単位"
+
+[[check]]
+apis = ["user32!SetMenu"]
+clauses = []
+kani = "user_child_window_menu"
+
+[[check]]
+apis = ["user32!GetMenu"]
+clauses = []
+kani = "user_get_menu_field"

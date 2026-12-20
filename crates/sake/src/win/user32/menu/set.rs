@@ -32,6 +32,8 @@ use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::user32::family::WS_CHILD;
+use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
@@ -107,9 +109,28 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
     seq::run(ctx, at.thread, steps, Done::Value(value))
 }
 
+/// 子のウィンドウ (WS_POPUP の無い WS_CHILD) への SetMenu の最後のエラー。
+///
+/// Windows 実機 (guest/childmenu.golden、見える子と隠れた子): 何も送らずに FALSE。メニューでない値なら
+/// ERROR_INVALID_MENU_HANDLE、NULL とメニューなら ERROR_CHILD_WINDOW_MENU (メニューの確かめが先)。
+///
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ、kome の失敗なら `End`
-/// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows)
+/// - 拒む: 子のウィンドウでなければ `None`
+/// - 後: メニューが正しい (NULL かメニュー) なら ERROR_CHILD_WINDOW_MENU、他は ERROR_INVALID_MENU_HANDLE @kani(user_child_window_menu) @test(sake::guests childmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> Option<WinError>)]
+pub(in crate::win::user32) const fn child_menu_error(style: u32, menu_valid: bool) -> Option<WinError> {
+    if style & (WS_CHILD | WS_POPUP) != WS_CHILD {
+        return None;
+    }
+    Some(if menu_valid { WinError::CHILD_WINDOW_MENU } else { WinError::INVALID_MENU_HANDLE })
+}
+
+/// # 契約
+/// - 拒む: [`framable`] の拒むウィンドウ (子のウィンドウを除く)、kome の失敗なら `End`
+/// - 後: 子のウィンドウは何も送らずに [`child_menu_error`] の最後のエラーで FALSE。メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows) @test(sake::guests childmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューを替えた後で列を始める途中で止まる
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
@@ -119,6 +140,10 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
 fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetMenu";
+    let child = ctx.dll().window(hwnd).filter(|window| window.thread == at.thread).and_then(|window| child_menu_error(window.style, menu == 0 || ctx.dll().menus.get(menu).is_some()));
+    if let Some(error) = child {
+        return ctx.fail(error, FALSE);
+    }
     framable(ctx, API, at, hwnd)?;
     if menu != 0 && ctx.dll().menus.get(menu).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);

@@ -1602,9 +1602,9 @@ verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.
 [[api]]
 module = "user32"
 name = "GetMenu"
-contract = "あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "あるウィンドウには作成に渡したメニュー (無ければ 0。子のウィンドウは子の番号。最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
-verified = ["sdlwindow.golden: menu, menu.gone", "menu.golden: nscripter.get_menu_same, bar.get_menu_same, plain.get_menu_same"]
+verified = ["sdlwindow.golden: menu, menu.gone", "menu.golden: nscripter.get_menu_same, bar.get_menu_same, plain.get_menu_same", "childmenu.golden: getmenu.shown, dialog.menu"]
 
 [[api]]
 module = "user32"
@@ -5261,9 +5261,9 @@ verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_
 [[api]]
 module = "user32"
 name = "SetMenu"
-contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウで最初の枠の変化 (DrawMenuBar と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。"
+contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウで最初の枠の変化 (DrawMenuBar と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。子のウィンドウ (WS_POPUP の無い WS_CHILD) は見えても隠れても何も送らずに FALSE で、メニューでない値なら ERROR_INVALID_MENU_HANDLE、NULL とメニューなら ERROR_CHILD_WINDOW_MENU。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
-verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same"]
+verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same", "childmenu.golden: shown.null, shown.menu, shown.bad, hidden.null, hidden.menu, hidden.bad"]
 
 [[api]]
 module = "user32"

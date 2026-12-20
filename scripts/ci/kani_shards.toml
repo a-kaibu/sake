@@ -97,6 +97,8 @@ proofs = [
     "sake:user_load_string_japanese_bytes",
     "sake:kernel32_japanese_screen_names",
     "sake:user_letter_units",
+    "sake:user_child_window_menu",
+    "sake:user_get_menu_field",
   ],
   [
     "sake:user_metric_wide_history_scope",

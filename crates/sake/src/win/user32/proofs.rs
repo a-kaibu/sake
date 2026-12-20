@@ -226,3 +226,29 @@ fn user_letter_units() {
     assert_eq!(super::bytemap::Letter::Upper.apply(unit), u16::from(byte.to_ascii_uppercase()));
     assert_eq!(super::bytemap::Letter::Lower.apply(unit), u16::from(byte.to_ascii_lowercase()));
 }
+
+/// SetMenu の子のウィンドウ: 任意の様式とメニューの正しさで、WS_POPUP の無い WS_CHILD だけが最後のエラーを持ち、
+/// 正しいメニューは ERROR_CHILD_WINDOW_MENU、他は ERROR_INVALID_MENU_HANDLE であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_window_menu() {
+    let style: u32 = kani::any();
+    let valid: bool = kani::any();
+    let got = super::menu::set::child_menu_error(style, valid);
+    if style & 0xC000_0000 == 0x4000_0000 {
+        assert_eq!(got, Some(if valid { crate::win::error::WinError::CHILD_WINDOW_MENU } else { crate::win::error::WinError::INVALID_MENU_HANDLE }));
+    } else {
+        assert_eq!(got, None);
+    }
+}
+
+/// GetMenu: 任意の子の番号と付けたメニューで、子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0) であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_get_menu_field() {
+    let id: u32 = kani::any();
+    let menu: Option<u32> = if kani::any() { Some(kani::any()) } else { None };
+    let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
+    assert_eq!(super::frame::menu_field(child, menu), id);
+    assert_eq!(super::frame::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+}

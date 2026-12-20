@@ -173,3 +173,5 @@ codepage_western_round_trip	28	1 バイト
 codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
 codepage_utf8_encode_is_measured	5	任意の 2 単位
 user_letter_units	16	任意の ASCII の単位
+user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
+user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く

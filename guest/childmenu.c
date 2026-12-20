@@ -3,7 +3,7 @@
  * SetMenu を呼ぶ)。guest/childmenu.rc の CHILDDLG (oncedialog の ONCEDLG と同じ様式) の WM_INITDIALOG の中で、見える Edit
  * (103) と隠れた Edit (106) のそれぞれへ NULL・資源のメニュー・メニューでない値 (0x1234) で SetMenu を呼ぶ。答え・最後のエラー
  * (呼ぶ前に 1234)・その間にダイアログの手続きが受けたメッセージの数と最初の 4 つ・後の GetMenu が渡したメニューと同じかを書く。
- * 書体は guest/sakedlg.h の試験の書体。
+ * 最後に子の GetMenu の値をそのまま書く。書体は guest/sakedlg.h の試験の書体。
  */
 #include "out.h"
 #include "user.h"
@@ -73,6 +73,9 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         set_menu("hidden.menu", hidden, menu);
         set_menu("hidden.bad", hidden, (HMENU)0x1234);
         put_value("dialog.menu", (DWORD)(GetMenu(hwnd) == NULL));
+        put("\r\n");
+        put_value("getmenu.shown", (DWORD)GetMenu(shown));
+        put_value(" hidden", (DWORD)GetMenu(hidden));
         put("\r\n");
         EndDialog(hwnd, 5);
         return TRUE;

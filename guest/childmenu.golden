@@ -1,1 +1,13 @@
 childmenu: start
+font.added=0x00000001
+menu=0x00000001
+shown.null=0x00000000 error=0x0000059c messages=0x00000000 menu=0x00000000
+shown.menu=0x00000000 error=0x0000059c messages=0x00000000 menu=0x00000000
+shown.bad=0x00000000 error=0x00000579 messages=0x00000000 menu=0x00000000
+hidden.null=0x00000000 error=0x0000059c messages=0x00000000 menu=0x00000000
+hidden.menu=0x00000000 error=0x0000059c messages=0x00000000 menu=0x00000000
+hidden.bad=0x00000000 error=0x00000579 messages=0x00000000 menu=0x00000000
+dialog.menu=0x00000001
+getmenu.shown=0x00000067 hidden=0x0000006a
+result=0x00000005
+childmenu: end
