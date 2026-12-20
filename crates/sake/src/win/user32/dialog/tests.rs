@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::template::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Template, TemplateError, Units, parse};
+use super::template::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Template, TemplateError, DlgRect, parse};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
@@ -24,7 +24,7 @@ const STARTDLG: [&str; 14] = [
 
 fn hex(lines: &[&str]) -> Vec<u8> {
     let text: String = lines.concat();
-    (0..text.len()).step_by(2).map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap()).collect()
+    text.as_bytes().as_chunks::<2>().0.iter().map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -47,7 +47,7 @@ fn put_name(out: &mut Vec<u8>, name: Option<&Name>) {
     }
 }
 
-fn put_units(out: &mut Vec<u8>, units: Units) {
+fn put_units(out: &mut Vec<u8>, units: DlgRect) {
     for value in [units.x, units.y, units.cx, units.cy] {
         out.extend_from_slice(&value.to_le_bytes());
     }
@@ -128,8 +128,8 @@ fn name() -> impl Strategy<Value = Name> {
     prop_oneof![any::<u16>().prop_map(Name::Id), text().prop_map(Name::Text)]
 }
 
-fn units() -> impl Strategy<Value = Units> {
-    (any::<i16>(), any::<i16>(), any::<i16>(), any::<i16>()).prop_map(|(x, y, cx, cy)| Units { x, y, cx, cy })
+fn units() -> impl Strategy<Value = DlgRect> {
+    (any::<i16>(), any::<i16>(), any::<i16>(), any::<i16>()).prop_map(|(x, y, cx, cy)| DlgRect { x, y, cx, cy })
 }
 
 fn class() -> impl Strategy<Value = ItemClass> {
@@ -197,7 +197,7 @@ fn the_trial_startdlg_template_parses() {
     let template = parse(&bytes).unwrap();
     assert_eq!(template.form, Form::Plain);
     assert_eq!(template.style, 0x90CA_08C0);
-    assert_eq!(template.units, Units { x: 27, y: 47, cx: 347, cy: 224 });
+    assert_eq!(template.units, DlgRect { x: 27, y: 47, cx: 347, cy: 224 });
     assert_eq!(template.menu, None);
     assert_eq!(template.class, None);
     assert_eq!(String::from_utf16(&template.title).unwrap(), "WinRAR 自己解凍書庫");
@@ -227,7 +227,7 @@ fn the_trial_startdlg_template_parses() {
     ];
     let want: Vec<(ItemClass, u32, u32, String)> = want.into_iter().map(|(class, style, id, text)| (class, style, id, text.to_owned())).collect();
     assert_eq!(summary, want);
-    assert_eq!(template.items[0].units, Units { x: 6, y: 9, cx: 61, cy: 186 });
+    assert_eq!(template.items[0].units, DlgRect { x: 6, y: 9, cx: 61, cy: 186 });
     assert!(template.items.iter().all(|item| item.data.is_empty() && item.ex_style == 0));
     assert_eq!(encode(&template), bytes);
 }
@@ -235,8 +235,8 @@ fn the_trial_startdlg_template_parses() {
 /// 項目のクラスの番号は 0x80..=0x85 だけ。他の番号は `ClassOrdinal`、版が 1 でない DLGTEMPLATEEX は `Version`。
 #[test]
 fn unknown_class_ordinals_are_refused() {
-    let item = Item { help_id: 0, style: 0, ex_style: 0, units: Units { x: 0, y: 0, cx: 1, cy: 1 }, id: 1, class: ItemClass::Button, text: Name::Text(Vec::new()), data: Vec::new() };
-    let template = Template { form: Form::Plain, help_id: 0, style: 0, ex_style: 0, units: Units { x: 0, y: 0, cx: 1, cy: 1 }, menu: None, class: None, title: Vec::new(), font: None, items: vec![item] };
+    let item = Item { help_id: 0, style: 0, ex_style: 0, units: DlgRect { x: 0, y: 0, cx: 1, cy: 1 }, id: 1, class: ItemClass::Button, text: Name::Text(Vec::new()), data: Vec::new() };
+    let template = Template { form: Form::Plain, help_id: 0, style: 0, ex_style: 0, units: DlgRect { x: 0, y: 0, cx: 1, cy: 1 }, menu: None, class: None, title: Vec::new(), font: None, items: vec![item] };
     let mut bytes = encode(&template);
     let at = bytes.windows(4).position(|window| window == [0xFF, 0xFF, 0x80, 0x00]).unwrap();
     for ordinal in [0x7Fu16, 0x86, 0xFFFF] {

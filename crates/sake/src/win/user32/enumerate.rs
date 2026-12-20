@@ -89,7 +89,7 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> R
         if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
             return Err(unsupported(API, User32Case::ComboListWindow));
         }
-        if window.family != super::Family::Top {
+        if !super::family::listed(window.family) {
             continue;
         }
         if window.visible {
@@ -199,7 +199,7 @@ fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u
         if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
             return Err(unsupported(FIND, User32Case::ComboListWindow));
         }
-        if window.family != super::Family::Top {
+        if !super::family::listed(window.family) {
             continue;
         }
         if window.life != Life::Alive {

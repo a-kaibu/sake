@@ -107,6 +107,20 @@ pub struct Modal {
     pub param: u32,
 }
 
+impl Modal {
+    /// EndDialog の値 `value` を覚えた状態 (最後の値が DialogBoxParamA の答え)。
+    ///
+    /// # 契約
+    /// - 後: `ended` が `Some(value)` で、他の欄は同じ (Windows 実機 guest/dialog.golden の end.again と init.result: 二度目の値が答え) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_end_value)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u32) -> Self)]
+    pub const fn ended_with(self, value: u32) -> Self {
+        Modal { ended: Some(value), ..self }
+    }
+}
+
 /// DialogBoxParamA の続きの段 (戻ってきたメッセージ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogStep {
@@ -127,18 +141,24 @@ pub enum DialogStep {
 #[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 #[must_use]
 pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
-    if c == 0 {
-        return -1;
-    }
-    let product = i64::from(a).saturating_mul(i64::from(b));
+    // `c` が 0 か商が 32 ビットに収まらなければ、Windows の MulDiv は -1 を返す (契約の「後」)。
+    rounded_quotient(a, b, c).unwrap_or(-1)
+}
+
+/// `a` × `b` ÷ `c` を半分は 0 から遠い方へ丸めた商。
+///
+/// # 契約
+/// - 拒む: `c` が 0 か、商が 32 ビットに収まらなければ `None`
+/// - 後: 丸めた商 @test(mul_div_rounds_halves_away_from_zero) @kani(user_dialog_mul_div_rounds)
+///
+/// 篩型で絞らない: 値はどの値でも (64 ビットで計算する)
+#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
+fn rounded_quotient(a: i32, b: i32, c: i32) -> Option<i32> {
+    let product = i64::from(a).checked_mul(i64::from(b))?;
     let divisor = i64::from(c);
-    let half = divisor.abs() / 2;
-    let rounded = if (product < 0) == (divisor < 0) { product.saturating_add(half) / divisor } else { product.saturating_sub(half) / divisor };
-    // 商が 32 ビットに収まらなければ Windows の MulDiv は -1 を返す (契約の「後」)。
-    match i32::try_from(rounded) {
-        Ok(quotient) => quotient,
-        Err(_) => -1,
-    }
+    let half = divisor.unsigned_abs().checked_div(2).and_then(|half| i64::try_from(half).ok())?;
+    let rounded = if (product < 0) == (divisor < 0) { product.checked_add(half)?.checked_div(divisor)? } else { product.checked_sub(half)?.checked_div(divisor)? };
+    i32::try_from(rounded).ok()
 }
 
 /// ダイアログの単位 (x, y, cx, cy) を基準の単位 `units` で画素にする (各々を MulDiv。横は 4、縦は 8 で割る)。
@@ -163,15 +183,18 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
 #[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 #[must_use]
 pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
-    let room = i64::from(high) - i64::from(low) - i64::from(size);
-    i32::try_from(i64::from(low) + room / 2).ok()
+    let room = i64::from(high).checked_sub(i64::from(low))?.checked_sub(i64::from(size))?;
+    i32::try_from(i64::from(low).checked_add(room.checked_div(2)?)?).ok()
 }
 
 /// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, LOGPIXELSY, 72))。
 ///
 /// # 契約
 /// - 後: 8 ポイントは -11 (Windows 実機 guest/dialog.golden の font.height) @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
 #[must_use]
+#[flux_rs::spec(fn(u16) -> i32)]
 fn font_height(points: u16) -> i32 {
     mul_div(i32::from(points), LOGPIXELSY, 72).saturating_neg()
 }
@@ -213,6 +236,7 @@ fn extra_word(extra: &[u8], offset: usize) -> u32 {
 /// # 契約
 /// - 後: 4 バイトが追加のバイトの中なら `value` の小さい端
 /// - 変える: extra
+#[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put_word(extra: &mut [u8], offset: usize, value: u32) {
     if let Some(slot) = extra.get_mut(offset..offset.saturating_add(4)) {
         slot.copy_from_slice(&value.to_le_bytes());
@@ -222,7 +246,8 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 /// ダイアログ `hwnd` の状態。
 ///
 /// # 契約
-/// - 後: ダイアログならその状態、他は `None`
+/// - 拒む: ダイアログでなければ `None`
+/// - 後: ダイアログならその状態
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<&Modal>)]
@@ -238,6 +263,8 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 /// # 契約
 /// - 拒む: ダイアログでなければ内部の不変条件の違反
 /// - 後: その状態
+/// - 変える: user.windows
+/// - 失敗: 何も変えない
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
@@ -248,18 +275,34 @@ fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
 /// 親 `parent` の、番号 `id` の (直の) 子。
 ///
 /// # 契約
-/// - 後: 子の並びの順で最初の、番号が `id` の子 (無ければ `None`) @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 親が無いか、番号が `id` の子が無ければ `None`
+/// - 後: 子の並びの順で最初の、番号が `id` の子 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, u32) -> Option<Hwnd>)]
 fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
-    window.children.iter().copied().find(|child| user.windows.get(child).is_some_and(|entry| entry.family == Family::Child { parent, id }))
+    let children: Vec<(Hwnd, Family)> = window.children.iter().filter_map(|child| user.windows.get(child).map(|entry| (*child, entry.family))).collect();
+    first_item(&children, parent, id)
+}
+
+/// 子の並び `children` (番号と家族の位置) のうち、親 `parent` の番号 `id` の最初の子。
+///
+/// # 契約
+/// - 拒む: 当てはまる子が無ければ `None`
+/// - 後: 並びの順で最初の、家族の位置が (`parent` の子、番号 `id`) の子 (Windows 実機 guest/dialog.golden の item.ok・item.missing) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_item_lookup)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[(Hwnd, Family)], Hwnd, u32) -> Option<Hwnd>)]
+pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<Hwnd> {
+    children.iter().find(|(_, family)| *family == Family::Child { parent, id }).map(|(child, _)| *child)
 }
 
 /// ダイアログの最初の WS_TABSTOP の子 (WS_VISIBLE があり WS_DISABLED が無いもの)。
 ///
 /// # 契約
+/// - 拒む: 当てはまる子が無ければ `None`
 /// - 後: 子の並びの順で最初の、WS_TABSTOP と WS_VISIBLE があり WS_DISABLED が無い子 (Windows 実機 guest/dialog.golden の init.wparam) @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
@@ -290,6 +333,9 @@ struct Shape {
 /// - 後: 生きた (作り終えた) 新しいウィンドウを登録し、クラスのウィンドウの数を足してハンドルを返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
+///
+/// 篩型で絞らない: インスタンスはどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Shape) -> Result<Hwnd, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
@@ -337,26 +383,25 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hw
 ///
 /// # 契約
 /// - 後: 枠の幅の和 @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
+#[flux_rs::spec(fn(u32, u32) -> i32)]
 const fn child_edge(style: u32, ex_style: u32) -> i32 {
-    let mut edge = 0;
-    if style & control::WS_BORDER != 0 {
-        edge += 1;
-    }
-    if ex_style & control::WS_EX_STATICEDGE != 0 {
-        edge += 1;
-    }
-    if ex_style & control::WS_EX_CLIENTEDGE != 0 {
-        edge += 2;
-    }
-    edge
+    let border: i32 = if style & control::WS_BORDER != 0 { 1 } else { 0 };
+    let static_edge = if ex_style & control::WS_EX_STATICEDGE != 0 { 1 } else { 0 };
+    let client_edge = if ex_style & control::WS_EX_CLIENTEDGE != 0 { 2 } else { 0 };
+    border.saturating_add(static_edge).saturating_add(client_edge)
 }
 
 /// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
 ///
 /// # 契約
 /// - 後: 内側の長方形 (右と下は左と上より小さくならない)
+///
+/// 篩型で絞らない: 幅はどの値でも (飽和で計算する)
 #[must_use]
+#[flux_rs::spec(fn(Rect, i32) -> Rect)]
 fn inset(rect: Rect, edge: i32) -> Rect {
     let left = rect.left.saturating_add(edge);
     let top = rect.top.saturating_add(edge);
@@ -404,6 +449,9 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 /// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
+///
+/// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, &Template, u32, u32) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgproc: u32, param: u32) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     let style = template.style;
@@ -477,14 +525,14 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other => (cy, other),
+            other @ (Kind::TextStatic | Kind::ImageStatic | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
         let window = Rect { left, top, right: left.saturating_add(cx), bottom: top.saturating_add(cy) };
         let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
         let client = inset(window, child_edge(plan.style, ex_style));
-        if let Kind::PushButton { default: true } = kind {
+        if kind == (Kind::PushButton { default: true }) {
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
         let combo = matches!(kind, Kind::ComboBox { .. });
@@ -523,6 +571,8 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作るか壊し始める途中で止まる
 /// - 順序: WM_SETFONT → 子 → WM_INITDIALOG → WM_CHANGEUISTATE → 壊す
+///
+/// 篩型で絞らない: 手続きの答えはどの値でも (0 か否かを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DialogStep, u32) -> Result<Reply, End>)]
 pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, step: DialogStep, result: u32) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
@@ -578,7 +628,8 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
     if super::family::shown(ctx.dll(), handle) {
         return Err(unsupported(API, User32Case::EndVisibleDialog));
     }
-    modal_mut(ctx.dll_mut(), handle)?.ended = Some(result);
+    let modal = modal_mut(ctx.dll_mut(), handle)?;
+    *modal = modal.ended_with(result);
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
     let steps = vec![Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing })];
     super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
@@ -611,7 +662,10 @@ fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): 
 ///
 /// # 契約
 /// - 後: その六種なら真 @kani(user_dialog_direct_results)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
+#[flux_rs::spec(fn(u32) -> bool)]
 pub const fn direct_result(message: u32) -> bool {
     matches!(message, 0x0132..=0x0138 | 0x0039 | 0x002E | 0x002F | 0x0037 | WM_INITDIALOG)
 }
@@ -623,6 +677,8 @@ pub const fn direct_result(message: u32) -> bool {
 /// - 後: 0 なら (ダイアログが残っていれば) 既定の処理、0 でなければ [`direct_result`] のメッセージと壊されたダイアログは答えを、他は DWLP_MSGRESULT を返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
+///
+/// 篩型で絞らない: メッセージの番号と引数と答えはどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, result: u32) -> Result<Reply, End> {
     let Some(window) = ctx.dll().window(hwnd.0) else {
@@ -646,6 +702,9 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
+///
+/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;

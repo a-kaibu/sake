@@ -82,3 +82,31 @@ fn gdi_text_length() {
     };
     assert_eq!(text_length(len, stock), wanted);
 }
+
+/// GetTextFaceA のメモリのフォントの名前: NUL の前の ASCII の字はそのまま 1 バイトになり、ASCII でない字があれば拒む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_face_ascii() {
+    let units: [u16; 3] = kani::any();
+    let got = super::text::ascii_face(&units);
+    let end = if units[0] == 0 { 0 } else if units[1] == 0 { 1 } else if units[2] == 0 { 2 } else { 3 };
+    let ascii = (0..end).all(|at| units[at] < 0x80);
+    match got {
+        Some(bytes) => {
+            assert!(ascii);
+            assert_eq!(bytes.len(), end);
+            for at in 0..end {
+                assert_eq!(u16::from(bytes[at]), units[at]);
+            }
+        }
+        None => assert!(!ascii),
+    }
+}
+
+/// GetObjectA の消したフォント: DC に選んだままなら拒み、他は 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_deleted_font_object() {
+    let selected: bool = kani::any();
+    assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::win::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
+}

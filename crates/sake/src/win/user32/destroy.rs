@@ -83,10 +83,13 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
 /// 子孫の WM_DESTROY、子孫の WM_NCDESTROY を子が先の順に送ってから親の WM_NCDESTROY)。
 ///
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
 /// - 後: `index` 番目の子孫があれば破棄の途中にして WM_DESTROY を送り、無ければ [`nc_destroy_next`] @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 子を破棄の途中にした後で送り先が無いと分かる (内部の不変条件の違反)
+///
+/// 篩型で絞らない: 位置と値はどの値でも (範囲外の位置は子孫の終わり)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32) -> Result<Reply, End> {
     let doomed = super::family::descendants(ctx.dll(), hwnd);
     let Some(child) = usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied() else {
@@ -101,9 +104,13 @@ fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32)
 /// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ `hwnd` へ送る。
 ///
 /// # 契約
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
 /// - 後: 子孫があればその WM_NCDESTROY、無ければ `hwnd` の WM_NCDESTROY を送る答え @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_destroy_next(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     match super::family::first_leaf(ctx.dll(), hwnd) {
         Some(leaf) => send(ctx, leaf, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildNcDestroy, done }),

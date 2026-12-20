@@ -52,20 +52,102 @@ const GW_CHILD: u32 = 5;
 /// 子の並び `siblings` の中の `hwnd` から、GetWindow の `cmd` (GW_HWNDFIRST・GW_HWNDLAST・GW_HWNDNEXT・GW_HWNDPREV) が指す兄弟。
 ///
 /// # 契約
-/// - 拒む: `hwnd` が並びに無いか、兄弟を指さない `cmd` なら `None`
-/// - 後: 最初・最後・次・前の兄弟 (無ければ `Some(None)`) @test(sibling_steps_follow_the_child_order) @kani(user_family_sibling_step)
+/// - 拒む: `hwnd` が並びに無いか、兄弟を指さない `cmd` なら `NotSibling`
+/// - 後: 最初・最後・次・前の兄弟 (無ければ `Ok(None)`) @test(sibling_steps_follow_the_child_order) @kani(user_family_sibling_step)
 ///
 /// 篩型で絞らない: 番号はどの値でも (並びを引くだけ)
-#[flux_rs::spec(fn(&[Hwnd], Hwnd, u32) -> Option<Option<Hwnd>>)]
-pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Option<Option<Hwnd>> {
-    let at = siblings.iter().position(|entry| *entry == hwnd)?;
+#[flux_rs::spec(fn(&[Hwnd], Hwnd, u32) -> Result<Option<Hwnd>, NotSibling>)]
+pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<Hwnd>, NotSibling> {
+    let at = siblings.iter().position(|entry| *entry == hwnd).ok_or(NotSibling)?;
     match cmd {
-        GW_HWNDFIRST => Some(siblings.first().copied()),
-        GW_HWNDLAST => Some(siblings.last().copied()),
-        GW_HWNDNEXT => Some(siblings.get(at.checked_add(1)?).copied()),
-        GW_HWNDPREV => Some(at.checked_sub(1).and_then(|prev| siblings.get(prev)).copied()),
-        _ => None,
+        GW_HWNDFIRST => Ok(siblings.first().copied()),
+        GW_HWNDLAST => Ok(siblings.last().copied()),
+        GW_HWNDNEXT => Ok(at.checked_add(1).and_then(|next| siblings.get(next)).copied()),
+        GW_HWNDPREV => Ok(at.checked_sub(1).and_then(|prev| siblings.get(prev)).copied()),
+        _ => Err(NotSibling),
     }
+}
+
+/// [`sibling`] が兄弟を辿れない (`hwnd` が並びに無いか、兄弟を指さない番号)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct NotSibling;
+
+/// 親の語 (GetWindowLongA の GWL_HWNDPARENT と GetParent の答え)。
+///
+/// # 契約
+/// - 後: 子は親の番号、親の無いウィンドウは 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(Family) -> u32)]
+pub(super) const fn parent_word(family: Family) -> u32 {
+    match family {
+        Family::Child { parent, .. } => parent.0,
+        Family::Top => 0,
+    }
+}
+
+/// 番号の語 (GetWindowLongA の GWL_ID と GetDlgCtrlID の答え)。
+///
+/// # 契約
+/// - 後: 子はその番号、親の無いウィンドウは 0 (Windows 実機 guest/dialog.golden の ctrlid.dlg) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(Family) -> u32)]
+pub(super) const fn id_word(family: Family) -> u32 {
+    match family {
+        Family::Child { id, .. } => id,
+        Family::Top => 0,
+    }
+}
+
+/// EnumWindows と FindWindowA が見るウィンドウか (親の無いウィンドウだけ。子は親の下に隠れる)。
+///
+/// # 契約
+/// - 後: 親の無いウィンドウなら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+#[must_use]
+#[flux_rs::spec(fn(Family) -> bool)]
+pub(super) const fn listed(family: Family) -> bool {
+    matches!(family, Family::Top)
+}
+
+/// WS_DISABLED を `disabled` に合わせた様式 (EnableWindow)。
+///
+/// # 契約
+/// - 後: `disabled` なら WS_DISABLED を足し、他は外す。他のビットは変えない @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_window_disabled_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを替えるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> u32)]
+pub(super) const fn disabled_style(style: u32, disabled: bool) -> u32 {
+    if disabled { style | WS_DISABLED } else { style & !WS_DISABLED }
+}
+
+/// IsWindowEnabled の答え。
+///
+/// # 契約
+/// - 後: WS_DISABLED が無ければ TRUE、あれば FALSE (Windows 実機 guest/dialog.golden の enable.off・enable.on) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_window_disabled_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn enabled_answer(style: u32) -> u32 {
+    if style & WS_DISABLED == 0 { TRUE } else { FALSE }
+}
+
+/// GetClassNameA が書くバイト: 名前を `room` バイトまでで切り、NUL を足す。
+///
+/// # 契約
+/// - 後: 名前の先頭の min(長さ, `room`) バイトと NUL (Windows 実機 guest/dialog.golden の dlg.class) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_class_name_clipped)
+///
+/// 篩型で絞らない: 長さはどの値でも (切るだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[u8], usize) -> Vec<u8>)]
+pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
+    let mut bytes: Vec<u8> = name.iter().take(room).copied().collect();
+    bytes.push(0);
+    bytes
 }
 
 /// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
@@ -77,7 +159,7 @@ pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Option<Option<
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
 pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
-    let mut pending: Vec<Hwnd> = user.windows.get(&hwnd).map(|window| window.children.iter().rev().copied().collect()).unwrap_or_default();
+    let mut pending: Vec<Hwnd> = user.windows.get(&hwnd).map_or_default(|window| window.children.iter().rev().copied().collect());
     while let Some(next) = pending.pop() {
         found.push(next);
         if let Some(window) = user.windows.get(&next) {
@@ -90,7 +172,8 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
 /// `hwnd` の子孫のうち、子を持たない最初のもの (子孫を子が先の順に並べたときの先頭)。
 ///
 /// # 契約
-/// - 後: 子が無ければ `None`。他は最初の子から最初の子へ辿った、子を持たないウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 子が無ければ `None`
+/// - 後: 最初の子から最初の子へ辿った、子を持たないウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<Hwnd>)]
@@ -112,21 +195,46 @@ pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 pub(super) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
-        let Some(window) = user.windows.get(&at) else { return false };
-        if !window.visible {
-            return false;
+        match shown_step(user.windows.get(&at).map(|window| (window.visible, window.family))) {
+            Shown::Yes => return true,
+            Shown::No => return false,
+            Shown::Up(parent) => at = parent,
         }
-        match window.family {
-            Family::Top => return true,
-            Family::Child { parent, .. } => at = parent,
-        }
+    }
+}
+
+/// [`shown`] の一段の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// 見える。
+    Yes,
+    /// 見えない。
+    No,
+    /// 親を見る。
+    Up(Hwnd),
+}
+
+/// [`shown`] の一段: ウィンドウ (見えるか、家族の位置) から、見えるか・見えないか・親を見るか。
+///
+/// # 契約
+/// - 後: 無いか隠れていれば `No`、見える親の無いウィンドウは `Yes`、見える子は親を見る `Up` (Windows 実機 guest/dialog.golden の dlg.visible と子の visible) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_shown_step)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[must_use]
+#[flux_rs::spec(fn(Option<(bool, Family)>) -> Shown)]
+pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
+    match window {
+        None | Some((false, _)) => Shown::No,
+        Some((true, Family::Top)) => Shown::Yes,
+        Some((true, Family::Child { parent, .. })) => Shown::Up(parent),
     }
 }
 
 /// ウィンドウ `hwnd` のクライアントの左上の画面の座標 (0 はデスクトップの (0, 0))。
 ///
 /// # 契約
-/// - 後: 0 なら (0, 0)、在るウィンドウはクライアントの左上、無ければ `None` @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウなら `None`
+/// - 後: 0 なら (0, 0)、在るウィンドウはクライアントの左上 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, u32) -> Option<(i32, i32)>)]
@@ -156,7 +264,7 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Re
         (GW_OWNER, _) => None,
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
             let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
-            sibling(&parent.children, Hwnd(hwnd), cmd).ok_or(state("親の子の並びに子が無い"))?
+            sibling(&parent.children, Hwnd(hwnd), cmd).map_err(|NotSibling| state("親の子の並びに子が無い"))?
         }
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top) => return Err(unsupported(API, User32Case::TopLevelSibling)),
         _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
@@ -177,11 +285,10 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    match window.family {
-        Family::Child { id, .. } => Ok(Reply::Return(id)),
-        Family::Top if window.menu.is_some() => Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId)),
-        Family::Top => Ok(Reply::Return(0)),
+    if window.family == Family::Top && window.menu.is_some() {
+        return Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId));
     }
+    Ok(Reply::Return(id_word(window.family)))
 }
 
 /// # 契約
@@ -205,10 +312,8 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
         return Err(unsupported(API, User32Case::WideClassName));
     }
     let room = size.checked_sub(1).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
-    let bytes_of_room = class.name.iter().take(usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
-    let mut bytes: Vec<u8> = bytes_of_room.copied().collect();
-    let count = u32::try_from(bytes.len()).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
-    bytes.push(0);
+    let bytes = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
+    let count = u32::try_from(bytes.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
     if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
         return Ok(reply);
     }
@@ -224,8 +329,9 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
 #[flux_rs::spec(fn(&[u8], i32, i32) -> Vec<u8>)]
 pub(super) fn moved_points(bytes: &[u8], dx: i32, dy: i32) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
-    for (index, word) in bytes.chunks_exact(4).enumerate() {
-        let value = word.try_into().map_or(0, i32::from_le_bytes);
+    let (words, _) = bytes.as_chunks::<4>();
+    for (index, word) in words.iter().enumerate() {
+        let value = i32::from_le_bytes(*word);
         let delta = if index % 2 == 0 { dx } else { dy };
         out.extend_from_slice(&value.wrapping_add(delta).to_le_bytes());
     }
@@ -266,7 +372,7 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
 /// - 後: WS_DISABLED が無ければ TRUE、あれば FALSE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -275,7 +381,7 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd, FALSE)? {
-        Ok(window) => Ok(Reply::Return(u32::from(window.style & WS_DISABLED == 0))),
+        Ok(window) => Ok(Reply::Return(enabled_answer(window.style))),
         Err(reply) => Ok(reply),
     }
 }
@@ -330,11 +436,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
 /// - 失敗: 何も変えない
 fn set_disabled(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, disabled: bool) -> Result<(), End> {
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("止めるウィンドウが無い"))?;
-    if disabled {
-        window.style |= WS_DISABLED;
-    } else {
-        window.style &= !WS_DISABLED;
-    }
+    window.style = disabled_style(window.style, disabled);
     Ok(())
 }
 

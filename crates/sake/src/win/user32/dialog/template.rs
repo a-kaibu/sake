@@ -9,6 +9,9 @@
 //! 解釈は純粋 (ゲストのメモリにも状態にも触れない)。長さが足りない・文字列が終わらない・知らないクラスの番号は
 //! 型の違う誤りで返す。
 
+#[cfg(kani)]
+mod proofs;
+
 /// DS_SETFONT (頭の後に書体がある)。
 pub const DS_SETFONT: u32 = 0x0040;
 /// DLGTEMPLATEEX の印 (二つ目の語)。
@@ -48,7 +51,7 @@ pub enum ItemClass {
 
 /// ダイアログの単位の位置と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Units {
+pub struct DlgRect {
     /// 左。
     pub x: i16,
     /// 上。
@@ -84,7 +87,7 @@ pub struct Item {
     /// WS_EX_* の様式。
     pub ex_style: u32,
     /// 位置と大きさ。
-    pub units: Units,
+    pub units: DlgRect,
     /// 項目の番号 (DLGTEMPLATE は 16 ビットのまま、DLGTEMPLATEEX は 32 ビット)。
     pub id: u32,
     /// クラス。
@@ -116,7 +119,7 @@ pub struct Template {
     /// WS_EX_* の様式。
     pub ex_style: u32,
     /// 位置と大きさ。
-    pub units: Units,
+    pub units: DlgRect,
     /// メニュー (無ければ `None`)。
     pub menu: Option<Name>,
     /// ウィンドウのクラス (無ければ `None` で、ダイアログのクラス #32770)。
@@ -240,7 +243,7 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 拒む: 読めなければ `Truncated`
-    /// - 後: 0 なら `None`、0xFFFF なら次の語の番号、他はその語からの 0 で終わる文字列 @test(templates_round_trip_through_the_encoder)
+    /// - 後: 0 なら `None`、0xFFFF なら次の語の番号、他はその語からの 0 で終わる文字列 @test(templates_round_trip_through_the_encoder) @kani(user_dialog_template_names)
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
     ///
@@ -338,9 +341,9 @@ impl Reader<'_> {
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
     ///
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Result<Units, TemplateError>)]
-    fn units(&mut self) -> Result<Units, TemplateError> {
-        Ok(Units { x: self.short()?, y: self.short()?, cx: self.short()?, cy: self.short()? })
+    #[flux_rs::spec(fn(&mut Self) -> Result<DlgRect, TemplateError>)]
+    fn units(&mut self) -> Result<DlgRect, TemplateError> {
+        Ok(DlgRect { x: self.short()?, y: self.short()?, cx: self.short()?, cy: self.short()? })
     }
 
     /// 一つの項目 (4 バイトの境から)。
@@ -382,7 +385,7 @@ impl Reader<'_> {
 ///
 /// # 契約
 /// - 拒む: バイトが足りなければ `Truncated`、版が 1 でない DLGTEMPLATEEX は `Version`、題名が番号なら `TitleOrdinal`、項目のクラスの番号が六つの外なら `ClassOrdinal`
-/// - 後: 先頭の 2 語が 1 と 0xFFFF なら DLGTEMPLATEEX、他は DLGTEMPLATE として、頭・メニュー・クラス・題名・(DS_SETFONT なら) 書体・項目の数だけの項目 @test(templates_round_trip_through_the_encoder) @test(the_trial_startdlg_template_parses) @kani(user_dialog_template_never_panics)
+/// - 後: 先頭の 2 語が 1 と 0xFFFF なら DLGTEMPLATEEX、他は DLGTEMPLATE として、頭・メニュー・クラス・題名・(DS_SETFONT なら) 書体・項目の数だけの項目 @test(templates_round_trip_through_the_encoder) @test(the_trial_startdlg_template_parses)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> Result<Template, TemplateError>)]

@@ -1,15 +1,16 @@
-//! ダイアログの規則の証明: MulDiv の丸め、単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ、テンプレートの解釈。
+//! ダイアログの規則の証明: MulDiv の丸め、単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
 use super::{centered, direct_result, mul_div, to_pixels};
 
-/// MulDiv は正確な商から半分より遠くない (0 で割れば -1)。
+/// MulDiv は正確な商から半分より遠くない (0 で割れば -1、商が 32 ビットを超えれば -1)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_dialog_mul_div_rounds() {
     let a: i32 = kani::any();
     let b: i32 = kani::any();
     let c: i32 = kani::any();
-    kani::assume(a.unsigned_abs() < 0x1_0000 && b.unsigned_abs() < 0x1_0000);
+    kani::assume(a.unsigned_abs() < 0x8000 && b.unsigned_abs() < 0x8000);
+    assert_eq!(mul_div(i32::MAX, 4, 1), -1);
     let got = mul_div(a, b, c);
     if c == 0 {
         assert_eq!(got, -1);
@@ -61,10 +62,34 @@ fn user_dialog_direct_results() {
     assert_eq!(direct_result(message), expected);
 }
 
-/// どんな 16 バイトのテンプレートも解釈は止まらずに答える。
+/// GetDlgItem の子: 並びの順で最初の、親と番号の当たる子。他の親の子と親の無いウィンドウは当たらない。
 #[kani::proof]
-#[kani::unwind(18)]
-fn user_dialog_template_never_panics() {
-    let bytes: [u8; 16] = kani::any();
-    let _ = super::template::parse(&bytes);
+#[kani::unwind(4)]
+fn user_dialog_item_lookup() {
+    use super::super::{Family, Hwnd};
+    let parent = Hwnd(kani::any());
+    let id: u32 = kani::any();
+    let families = [
+        if kani::any() { Family::Top } else { Family::Child { parent: Hwnd(kani::any()), id: kani::any() } },
+        if kani::any() { Family::Top } else { Family::Child { parent: Hwnd(kani::any()), id: kani::any() } },
+        if kani::any() { Family::Top } else { Family::Child { parent: Hwnd(kani::any()), id: kani::any() } },
+    ];
+    let children = [(Hwnd(1), families[0]), (Hwnd(2), families[1]), (Hwnd(3), families[2])];
+    let wanted = Family::Child { parent, id };
+    let expected = if families[0] == wanted { Some(Hwnd(1)) } else if families[1] == wanted { Some(Hwnd(2)) } else if families[2] == wanted { Some(Hwnd(3)) } else { None };
+    assert_eq!(super::first_item(&children, parent, id), expected);
+}
+
+/// EndDialog の値: 最後に覚えた値が答えになり、他の欄は変えない。系の基準の単位は横 8、縦 16。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_dialog_end_value() {
+    let modal = super::Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), focus: None, ended: None, param: kani::any() };
+    let first: u32 = kani::any();
+    let last: u32 = kani::any();
+    let got = modal.ended_with(first).ended_with(last);
+    assert_eq!(got.ended, Some(last));
+    assert_eq!(super::Modal { ended: None, ..got }, modal);
+    assert_eq!(super::SYSTEM_BASE_UNITS & 0xFFFF, 8);
+    assert_eq!(super::SYSTEM_BASE_UNITS >> 16, 16);
 }

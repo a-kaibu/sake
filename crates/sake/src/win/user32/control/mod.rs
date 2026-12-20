@@ -124,7 +124,10 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: Windows 実機 (guest/dialog.golden の class) の綴り @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> &'static [u8])]
     pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Dialog => b"#32770",
@@ -140,7 +143,10 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: 0xC000 より小さい、クラスごとに違う番号 @kani(user_system_class_atoms_differ)
+    ///
+    /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn atom(self) -> u16 {
         match self {
             Self::Dialog => 0x8002,
@@ -155,8 +161,11 @@ impl SystemClass {
     /// ウィンドウごとの追加のバイト数 (ダイアログは DLGWINDOWEXTRA。コントロールは読ませない)。
     ///
     /// # 契約
-    /// - 後: ダイアログは 30、他は 0
+    /// - 後: ダイアログは 30、他は 0 (DWLP_MSGRESULT・DWLP_DLGPROC・DWLP_USER の 3 語と Windows の内部の欄) @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
@@ -338,7 +347,10 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: Windows 実機 (guest/dialog.golden の code) の値 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_dialog_codes)
+    ///
+    /// 篩型で絞らない: 表の定数を返すだけ (証明 user_control_dialog_codes)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn dialog_code(&self) -> u32 {
         const DLGC_WANTARROWS: u32 = 0x0001;
         const DLGC_WANTALLKEYS: u32 = 0x0004;
@@ -397,7 +409,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
     let upper = style & 0xFFFF_0000;
     let class = match class {
         ItemClass::Named(name) => named(name),
-        other => other.clone(),
+        ItemClass::Button | ItemClass::Edit | ItemClass::Static | ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::ComboBox => class.clone(),
     };
     match &class {
         ItemClass::Static => {
@@ -457,7 +469,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
 /// 篩型で絞らない: 大きさはどの値でも (飽和して減らす)
 #[flux_rs::spec(fn(&Kind, i32, i32) -> (i32, i32))]
 #[must_use]
-pub fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
+pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
@@ -499,7 +511,10 @@ fn named(name: &[u16]) -> ItemClass {
 ///
 /// # 契約
 /// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを選ぶだけ)
 #[must_use]
+#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn combo_edit_style(combo_style: u32) -> u32 {
     if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
@@ -646,14 +661,17 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
 /// - 後: コントロールのフォントが `font`
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: フォントのハンドルはどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    match ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
-        Some(Role::Control(control)) => {
-            control.font = font;
-            Ok(())
-        }
-        Some(Role::Guest | Role::Dialog(_)) | None => Err(state("フォントを覚えるコントロールが無い")),
+    if !ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
+        return Err(state("フォントを覚えるコントロールが無い"));
     }
+    if let Some(Role::Control(control)) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+        control.font = font;
+    }
+    Ok(())
 }
 
 /// コンボボックスの一覧のメッセージ (CB_ADDSTRING・CB_GETCOUNT)。
@@ -681,9 +699,10 @@ fn combo_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, lparam: 
     };
     let count = u32::try_from(items.len()).map_err(|_| state("コンボボックスの項目の数が 32 ビットを超えた"))?;
     let Some(text) = text else { return Ok(Reply::Return(count)) };
-    let next = count.checked_add(1).ok_or(state("コンボボックスの項目の数が 32 ビットを超えた"))?;
+    // 足した項目の位置は今の数。次の CB_GETCOUNT の数 (今の数 + 1) も 32 ビットに収まることを先に確かめる。
+    count.checked_add(1).ok_or(state("コンボボックスの項目の数が 32 ビットを超えた"))?;
     items.push(text);
-    Ok(Reply::Return(next - 1))
+    Ok(Reply::Return(count))
 }
 
 /// 進み具合の棒のメッセージ (PBM_SETPOS・PBM_GETPOS)。
@@ -700,12 +719,12 @@ fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpara
     if message == PBM_SETPOS && super::family::shown(ctx.dll(), hwnd) {
         return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
     }
-    let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+    let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(state("進み具合の棒が無い"));
     };
-    let old = *pos;
-    if message == PBM_SETPOS {
-        *pos = clamp(wparam.cast_signed(), *low, *high);
+    let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
+    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+        *pos = new;
     }
     Ok(Reply::Return(old.cast_unsigned()))
 }

@@ -368,6 +368,19 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     Ok(Reply::Return(1))
 }
 
+/// 族の名前 (UTF-16、NUL か終わりまで) の ASCII のバイト (GetTextFaceA が書く書体の名前)。
+///
+/// # 契約
+/// - 拒む: NUL の前に ASCII でない字があれば `None`
+/// - 後: NUL の前の各々の字を 1 バイトにした並び (Windows 実機 guest/dialog.golden の probe.face) @test(sake::guests dialog::the_default_host_matches_windows) @kani(gdi_face_ascii)
+///
+/// 篩型で絞らない: 長さはどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[u16]) -> Option<Vec<u8>>)]
+pub fn ascii_face(family: &[u16]) -> Option<Vec<u8>> {
+    family.iter().take_while(|&&unit| unit != 0).map(|&unit| u8::try_from(unit).ok().filter(u8::is_ascii)).collect()
+}
+
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでもないフォント、ASCII でないメモリのフォントの名前、0 の大きさ、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 (既定のフォントは "System"、メモリのフォントはその族の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
@@ -383,15 +396,11 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     // メモリのフォントは、登録したフォントの族の名前 (Windows 実機 guest/dialog.golden の probe.face)。
-    let face = match memfont_of(ctx.dll(), dc) {
-        Some((ttf, _)) => {
-            let family: Option<Vec<u8>> = ttf.family.iter().take_while(|&&unit| unit != 0).map(|&unit| u8::try_from(unit).ok().filter(u8::is_ascii)).collect();
-            family.ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
-        }
-        None => {
-            default_font(ctx, API, dc)?;
-            SYSTEM.to_vec()
-        }
+    let face = if let Some((ttf, _)) = memfont_of(ctx.dll(), dc) {
+        ascii_face(&ttf.family).ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
+    } else {
+        default_font(ctx, API, dc)?;
+        SYSTEM.to_vec()
     };
     let face = face.as_slice();
     if size == 0 {

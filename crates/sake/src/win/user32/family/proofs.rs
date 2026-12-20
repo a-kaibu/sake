@@ -14,11 +14,11 @@ fn user_family_sibling_step() {
     let cmd: u32 = kani::any();
     let got = sibling(&children, children[at], cmd);
     match cmd {
-        0 => assert_eq!(got, Some(Some(children[0]))),
-        1 => assert_eq!(got, Some(Some(children[2]))),
-        2 => assert_eq!(got, Some(if at < 2 { Some(children[at + 1]) } else { None })),
-        3 => assert_eq!(got, Some(if at > 0 { Some(children[at - 1]) } else { None })),
-        _ => assert_eq!(got, None),
+        0 => assert_eq!(got, Ok(Some(children[0]))),
+        1 => assert_eq!(got, Ok(Some(children[2]))),
+        2 => assert_eq!(got, Ok(if at < 2 { Some(children[at + 1]) } else { None })),
+        3 => assert_eq!(got, Ok(if at > 0 { Some(children[at - 1]) } else { None })),
+        _ => assert_eq!(got, Err(super::NotSibling)),
     }
 }
 
@@ -39,4 +39,61 @@ fn user_family_points_moved() {
     let got_y = i32::from_le_bytes([moved[4], moved[5], moved[6], moved[7]]);
     assert_eq!(got_x, x.wrapping_add(dx));
     assert_eq!(got_y, y.wrapping_add(dy));
+}
+
+/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。列挙に現れるのは親の無いウィンドウだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_family_long_words() {
+    let parent = Hwnd(kani::any());
+    let id: u32 = kani::any();
+    let child = super::super::Family::Child { parent, id };
+    assert_eq!(super::parent_word(child), parent.0);
+    assert_eq!(super::id_word(child), id);
+    assert!(!super::listed(child));
+    let top = super::super::Family::Top;
+    assert_eq!(super::parent_word(top), 0);
+    assert_eq!(super::id_word(top), 0);
+    assert!(super::listed(top));
+}
+
+/// WS_DISABLED: 止めると足し、動かすと外し、他のビットは変えない。IsWindowEnabled はその逆。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_window_disabled_style() {
+    let style: u32 = kani::any();
+    let disabled: bool = kani::any();
+    let got = super::disabled_style(style, disabled);
+    assert_eq!(got & !super::WS_DISABLED, style & !super::WS_DISABLED);
+    assert_eq!(got & super::WS_DISABLED != 0, disabled);
+    assert_eq!(super::enabled_answer(got), u32::from(!disabled));
+}
+
+/// GetClassNameA が書くバイト: 名前の先頭の min(長さ, 余地) バイトと NUL。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_class_name_clipped() {
+    let name: [u8; 3] = kani::any();
+    let room: usize = kani::any();
+    kani::assume(room <= 4);
+    let got = super::clipped_name(&name, room);
+    let kept = if room < 3 { room } else { 3 };
+    assert_eq!(got.len(), kept + 1);
+    for at in 0..kept {
+        assert_eq!(got[at], name[at]);
+    }
+    assert_eq!(got[kept], 0);
+}
+
+/// IsWindowVisible の一段: 無いか隠れたウィンドウは見えず、見える親の無いウィンドウは見え、見える子は親で決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_family_shown_step() {
+    use super::{Shown, shown_step};
+    use super::super::Family;
+    let parent = Hwnd(kani::any());
+    let family = if kani::any() { Family::Top } else { Family::Child { parent, id: kani::any() } };
+    assert_eq!(shown_step(None), Shown::No);
+    assert_eq!(shown_step(Some((false, family))), Shown::No);
+    assert_eq!(shown_step(Some((true, family))), if family == Family::Top { Shown::Yes } else { Shown::Up(parent) });
 }

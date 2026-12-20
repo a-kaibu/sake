@@ -3,19 +3,19 @@
 use proptest::prelude::*;
 
 use super::super::Hwnd;
-use super::{moved_points, sibling};
+use super::{NotSibling, moved_points, sibling};
 
 #[test]
 fn sibling_steps_follow_the_child_order() {
     let children = [Hwnd(10), Hwnd(11), Hwnd(12)];
-    assert_eq!(sibling(&children, Hwnd(10), 2), Some(Some(Hwnd(11))));
-    assert_eq!(sibling(&children, Hwnd(12), 2), Some(None));
-    assert_eq!(sibling(&children, Hwnd(10), 3), Some(None));
-    assert_eq!(sibling(&children, Hwnd(12), 3), Some(Some(Hwnd(11))));
-    assert_eq!(sibling(&children, Hwnd(11), 0), Some(Some(Hwnd(10))));
-    assert_eq!(sibling(&children, Hwnd(11), 1), Some(Some(Hwnd(12))));
-    assert_eq!(sibling(&children, Hwnd(99), 2), None);
-    assert_eq!(sibling(&children, Hwnd(10), 5), None);
+    assert_eq!(sibling(&children, Hwnd(10), 2), Ok(Some(Hwnd(11))));
+    assert_eq!(sibling(&children, Hwnd(12), 2), Ok(None));
+    assert_eq!(sibling(&children, Hwnd(10), 3), Ok(None));
+    assert_eq!(sibling(&children, Hwnd(12), 3), Ok(Some(Hwnd(11))));
+    assert_eq!(sibling(&children, Hwnd(11), 0), Ok(Some(Hwnd(10))));
+    assert_eq!(sibling(&children, Hwnd(11), 1), Ok(Some(Hwnd(12))));
+    assert_eq!(sibling(&children, Hwnd(99), 2), Err(NotSibling));
+    assert_eq!(sibling(&children, Hwnd(10), 5), Err(NotSibling));
 }
 
 proptest! {
@@ -25,8 +25,8 @@ proptest! {
         let bytes: Vec<u8> = points.iter().flat_map(|value| value.to_le_bytes()).collect();
         let moved = moved_points(&bytes, dx, dy);
         prop_assert_eq!(moved.len(), bytes.len());
-        for (index, (word, value)) in moved.chunks_exact(4).zip(&points).enumerate() {
-            let got = i32::from_le_bytes(word.try_into().unwrap());
+        for (index, (word, value)) in moved.as_chunks::<4>().0.iter().zip(&points).enumerate() {
+            let got = i32::from_le_bytes(*word);
             let delta = if index % 2 == 0 { dx } else { dy };
             prop_assert_eq!(got, value.wrapping_add(delta));
         }

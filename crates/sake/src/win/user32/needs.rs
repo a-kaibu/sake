@@ -197,6 +197,7 @@ pub(super) fn api_gate(ctx: &mut Ctx<'_, '_, User>, dll: crate::win::api::Dll, n
 ///
 /// # 契約
 /// - 後: comctl32 を import したか読み込んでいれば真 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
@@ -211,7 +212,7 @@ pub(super) fn comctl32_loaded(ctx: &mut Ctx<'_, '_, User>) -> bool {
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 新しいフォントのハンドル @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる (オブジェクトの表には足さない)
 ///
 /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, i32, u32, &[u8]) -> Result<Hgdi, End>)]
@@ -223,7 +224,9 @@ pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32,
 /// フォント `font` のダイアログの基準の単位 ([`crate::win::gdi32::Gdi::base_units`])。
 ///
 /// # 契約
+/// - 拒む: [`crate::win::gdi32::Gdi::base_units`] の拒むもの
 /// - 後: [`crate::win::gdi32::Gdi::base_units`] と同じ @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError>)]

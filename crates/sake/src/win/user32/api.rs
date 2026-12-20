@@ -513,6 +513,20 @@ fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
     Ok(Reply::Return(u32::from(ctx.dll().window(hwnd).is_some())))
 }
 
+/// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
+/// Windows の内部の欄) を指すか。
+///
+/// # 契約
+/// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
+///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> bool)]
+pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
+    control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
+}
+
 /// # 契約
 /// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(sake::guests dialog::the_default_host_matches_windows)
@@ -530,18 +544,12 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
     let value = match index {
         GWL_WNDPROC => window.proc_addr,
         GWL_HINSTANCE => window.instance,
-        GWL_HWNDPARENT => match window.family {
-            super::Family::Child { parent, .. } => parent.0,
-            super::Family::Top => 0,
-        },
-        GWL_ID => match window.family {
-            super::Family::Child { id, .. } => id,
-            super::Family::Top => 0,
-        },
+        GWL_HWNDPARENT => super::family::parent_word(window.family),
+        GWL_ID => super::family::id_word(window.family),
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,
-        _ if matches!(window.role, super::Role::Control(_)) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
         offset => match extra_word(&window.extra, offset) {
             Some(value) => value,
             None => return ctx.fail(WinError::INVALID_INDEX, 0),
@@ -584,7 +592,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }
-        _ if matches!(window.role, super::Role::Control(_)) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

@@ -140,10 +140,7 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
     match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => match window.family {
-            super::Family::Child { parent, .. } => Ok(Reply::Return(parent.0)),
-            super::Family::Top => Ok(Reply::Return(0)),
-        },
+        Ok(window) => Ok(Reply::Return(super::family::parent_word(window.family))),
         Err(reply) => Ok(reply),
     }
 }

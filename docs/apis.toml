@@ -870,14 +870,14 @@ verified = ["loadbitmap.golden: mono, four, eight, eightused, rgb555, rgb565, rg
 module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば TRUE。壊したウィンドウは来ない。最後のエラーは変えない。"
-unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::WindowDestroyedInCallback"]
+unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::WindowDestroyedInCallback", "User32Case::ComboListWindow"]
 verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone"]
 
 [[api]]
 module = "user32"
 name = "FindWindowA"
 contract = "このプロセスの最上位のウィンドウのうち、クラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、空の文字列は空の題だけ、他は大文字と小文字を区別せずに全体が等しい) の当たる最も新しいもの (Z 順の上) を返す。無ければ 0 (登録していないクラスも)。最後のエラーは変えない。"
-unsupported = ["User32Case::NameOver256Bytes", "User32Case::FindTitleNonAsciiIn1252", "User32Case::FindWithDyingWindow", "User32Case::FindAmongVisible"]
+unsupported = ["User32Case::NameOver256Bytes", "User32Case::FindTitleNonAsciiIn1252", "User32Case::FindWithDyingWindow", "User32Case::FindAmongVisible", "User32Case::ComboListWindow"]
 verified = ["findwin.golden: find.class_title, find.class_lower, find.title_lower, find.title_only, find.title_only_upper, find.class_only, find.class_atom, find.class_empty_title, find.missing_title, find.missing_title_only, find.unregistered_class, find.unregistered_class_title, find.title_prefix, find.after_destroy_empty, find.after_destroy_class_only, find.after_destroy_beta, find.after_destroy_class_only_again, find.after_destroy_all"]
 
 [[api]]
@@ -1621,7 +1621,7 @@ verified = ["monitors.golden: info.40, info.72, info.0, info.39, info.44, info.7
 [[api]]
 module = "gdi32"
 name = "GetObjectA"
-contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。ビットマップで出力先が NULL なら大きさ 0 で 24。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
+contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。ビットマップで出力先が NULL なら大きさ 0 で 24。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。 消したフォントで、どの DC にも選ばれていないものは何も書かずに 0 (最後のエラーは変えない)。"
 unsupported = [
     "Gdi32Case::NotDcOrGdiObject",
     "Gdi32Case::DeletedSelectedPen",
@@ -1637,7 +1637,7 @@ unsupported = [
     "Gdi32Case::BrushSizeBelow8",
     "Gdi32Case::UnwritableOut",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0"]
+verified = ["gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0", "dialog.golden: font.after"]
 
 [[api]]
 module = "gdi32"
@@ -1656,7 +1656,7 @@ verified = ["palette.golden: count, count.nonzero_null, all, more, tail, last, p
 [[api]]
 module = "user32"
 name = "GetParent"
-contract = "親も持ち主も持つウィンドウは作れないので、あるウィンドウには NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "子は親 (ダイアログの子のコントロール)、最上位のウィンドウ (持ち主を持つものは作れない) は NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["sdlwindow.golden: parent, parent.gone"]
 
@@ -1861,7 +1861,7 @@ verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, 
 [[api]]
 module = "gdi32"
 name = "GetTextFaceA"
-contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ZeroSize", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gditext.golden: face.len, face.short, face.null"]
 
@@ -1980,8 +1980,8 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 [[api]]
 module = "user32"
 name = "GetWindowLongA"
-contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (0)・GWL_ID (0)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = []
+contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (最上位は 0、子は親)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::ControlExtraBytes"]
 verified = ["window.golden: userdata, userdata.new"]
 
 [[api]]
@@ -4119,7 +4119,7 @@ verified = ["window.golden: iswindow"]
 [[api]]
 module = "user32"
 name = "IsWindowVisible"
-contract = "見えるウィンドウは TRUE、隠れたウィンドウは FALSE。"
+contract = "自分と全ての先祖が見えるウィンドウは TRUE、他は FALSE。"
 unsupported = ["User32Case::MissingWindow"]
 verified = ["sdlwindow.golden: created, shown, foreground"]
 
@@ -5303,7 +5303,7 @@ verified = ["gdi.golden: viewport, viewport.old.x, origin.moved, getpixel.logica
 module = "user32"
 name = "SetWindowLongA"
 contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式だけ: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。"
-unsupported = ["User32Case::RewriteStyleModuleParentId", "User32Case::ChangeStyle", "User32Case::StyleStructRewritten"]
+unsupported = ["User32Case::RewriteStyleModuleParentId", "User32Case::ChangeStyle", "User32Case::StyleStructRewritten", "User32Case::ControlExtraBytes"]
 verified = ["window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after"]
 
 [[api]]
@@ -7496,3 +7496,115 @@ name = "wsprintfA"
 contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
 verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty"]
+
+[[api]]
+module = "user32"
+name = "DialogBoxParamA"
+contract = "資源の RT_DIALOG のテンプレート (DLGTEMPLATE と DLGTEMPLATEEX) からモーダルのダイアログを作る。無い名前は -1 と ERROR_RESOURCE_NAME_NOT_FOUND。ダイアログ (#32770、手続きは DefDlgProcA) は WS_VISIBLE を外し WS_CLIPSIBLINGS と DS_3DLOOK を足した様式、WS_EX_WINDOWEDGE・WS_EX_CONTROLPARENT (DS_MODALFRAME なら WS_EX_DLGMODALFRAME も) の拡張の様式で隠したまま作り、クライアントの大きさはダイアログの単位をテンプレートの書体の基準の単位で一つずつ MulDiv した値、DS_CENTER は作業の領域の真ん中 (切り捨て)。ダイアログの手続きへ WM_SETFONT (フォント、0) を送り、子をテンプレートの順に作る (WS_EX_NOPARENTNOTIFY を足す。DS_3DLOOK は WS_BORDER を WS_EX_CLIENTEDGE に替える。ComboBox は WS_VSCROLL を外し CBS_HASSTRINGS を足して高さを文字の高さ + 8 にし、中に番号 1001 の Edit を作る。msctls_progress32 は WS_BORDER を WS_EX_STATICEDGE に替える。SS_ETCHEDHORZ・SS_ETCHEDVERT は細い向きを 2、長い向きを 2 減らし、SS_SUNKEN と刻んだ線は WS_EX_STATICEDGE)。WM_INITDIALOG (最初の WS_TABSTOP の子、引数) を送り、その中で EndDialog が呼ばれていれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送ってから壊し (0x0090・WM_DESTROY・子・WM_NCDESTROY)、最後の EndDialog の値を最後のエラー 0 で返す。テンプレートのフォントは壊した後で消す。"
+unsupported = ["User32Case::DialogOwner", "User32Case::NullInstanceDialog", "User32Case::ModuleWithoutDialogs", "User32Case::MalformedDialogTemplate", "User32Case::DialogMenuOrClass", "User32Case::UnmeasuredDialogStyle", "User32Case::DialogWithoutFont", "User32Case::DialogTextNotAnsi", "User32Case::DialogFontNotMemoryFont", "User32Case::DialogLargerThanWorkArea", "User32Case::ControlCreationData", "User32Case::ControlTextResourceId", "User32Case::DialogDestroyedWhileCreating", "User32Case::DialogWithoutTabStop", "User32Case::DialogSubclassed", "User32Case::DialogShow", "User32Case::ControlWithoutChildStyle", "User32Case::UnmeasuredControlExtendedStyle", "User32Case::UnmeasuredControlStyle", "User32Case::ImageStaticWithResource", "User32Case::ProgressWithoutComctl32", "User32Case::UnmeasuredControlClass"]
+verified = ["dialog.golden: missing.result, missing.error, init.wparam, dlg.style, dlg.ex, dlg.id, dlg.visible, dlg.parent, dlg.width, dlg.height, dlg.center_dx, dlg.center_dy, dlg.client, dlg.class, init.result, font.after, edges.result", "dialog.golden: (init の child と inner、edges の edge の全ての行と、ダイアログの手続きが受けた msg の行)"]
+
+[[api]]
+module = "user32"
+name = "EndDialog"
+contract = "ダイアログの値を覚え、SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を (呼ぶたびに) 送って TRUE を返す。最後のエラーは変えない。隠れたダイアログには WM_WINDOWPOSCHANGED を送らない。ダイアログは WM_INITDIALOG の後で壊す。"
+unsupported = ["User32Case::EndNonDialog", "User32Case::EndVisibleDialog"]
+verified = ["dialog.golden: end, end.error, end.again", "dialog.golden: (ダイアログの手続きが受けた msg 0x00000046 の行)"]
+
+[[api]]
+module = "user32"
+name = "DefDlgProcA"
+contract = "DWLP_MSGRESULT を 0 にしてダイアログの手続き (DWLP_DLGPROC) を呼ぶ。答えが 0 なら既定の処理: WM_SETFONT・WM_INITDIALOG は 0、WM_GETFONT はテンプレートのフォント、DM_GETDEFID は既定の押しボタンの番号に DC_HASDEFID を上位に付けた値、WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0、WM_NCDESTROY はテンプレートのフォントを消してから DefWindowProcA、他は DefWindowProcA。答えが 0 でなければ WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG は答えを、他は DWLP_MSGRESULT を返す。"
+unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState"]
+verified = ["dialog.golden: defid, font.present, font.object, font.height, font.weight, font.face"]
+
+[[api]]
+module = "user32"
+name = "GetDlgItem"
+contract = "親の直の子のうち、番号の当たる最初のもの。無ければ NULL と ERROR_CONTROL_ID_NOT_FOUND、無い親は NULL と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["dialog.golden: item.missing, item.missing.error, item.ok"]
+
+[[api]]
+module = "user32"
+name = "SetDlgItemTextA"
+contract = "番号の子へ WM_SETTEXT を送り、その答えを返す (子があれば最後のエラーを 0 にする)。無い子は FALSE と ERROR_CONTROL_ID_NOT_FOUND。"
+unsupported = ["User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong"]
+verified = ["dialog.golden: settext, settext.error, settext.missing, settext.missing.error"]
+
+[[api]]
+module = "user32"
+name = "GetDlgItemTextA"
+contract = "番号の子の GetWindowTextA。無い子は入れ物の先頭を 0 にし (大きさが 0 でなければ)、0 と ERROR_CONTROL_ID_NOT_FOUND。"
+unsupported = []
+verified = ["dialog.golden: gettext, gettext.text, gettext.short, gettext.short.text, gettext.missing, gettext.missing.error, gettext.missing.cleared"]
+
+[[api]]
+module = "user32"
+name = "SendDlgItemMessageA"
+contract = "番号の子へメッセージを送り、その答えを返す。無い子は 0 と ERROR_CONTROL_ID_NOT_FOUND。"
+unsupported = ["User32Case::UnmeasuredControlMessage", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage"]
+verified = ["dialog.golden: cb.add, cb.add2, cb.count, pb.set, pb.get, send.missing, send.missing.error"]
+
+[[api]]
+module = "user32"
+name = "MapDialogRect"
+contract = "ダイアログの基準の単位で RECT の左右を MulDiv(値, 横, 4)、上下を MulDiv(値, 縦, 8) にして書き、TRUE。"
+unsupported = ["User32Case::MapNonDialog"]
+verified = ["dialog.golden: map.ok, map.4x8, map.image"]
+
+[[api]]
+module = "user32"
+name = "GetDialogBaseUnits"
+contract = "系の書体の基準の単位 0x00100008 (横 8、縦 16)。最後のエラーは変えない。"
+unsupported = []
+verified = ["dialog.golden: base.units"]
+
+[[api]]
+module = "user32"
+name = "GetWindow"
+contract = "子の GW_HWNDFIRST・GW_HWNDLAST・GW_HWNDNEXT・GW_HWNDPREV は親の子の並び (作った順) の最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は子と持ち主の無いウィンドウで NULL。無ければ NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::TopLevelSibling", "User32Case::OtherGetWindowCommand"]
+verified = ["dialog.golden: owner", "dialog.golden: (init の child と inner、edges の edge の並び)"]
+
+[[api]]
+module = "user32"
+name = "GetDlgCtrlID"
+contract = "子はその番号、メニューの無い最上位のウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::TopLevelMenuAsId"]
+verified = ["dialog.golden: ctrlid.dlg", "dialog.golden: (init の child・inner と edges の edge の id)"]
+
+[[api]]
+module = "user32"
+name = "GetClassNameA"
+contract = "クラスの名前 (登録した綴り、システムのクラスは Button・Edit・Static・ComboBox・msctls_progress32・#32770) を大きさ -1 までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::WideClassName", "User32Case::ZeroSizeBuffer"]
+verified = ["dialog.golden: dlg.class", "dialog.golden: (init の child と inner の class)"]
+
+[[api]]
+module = "user32"
+name = "MapWindowPoints"
+contract = "元と先のクライアントの左上の差 (NULL はデスクトップ) を点の各々に足して書き、差の x を下位、y を上位の 16 ビットにした値を返す (最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::TooManyPoints"]
+verified = ["dialog.golden: (init の child・inner と edges の edge の rect)"]
+
+[[api]]
+module = "user32"
+name = "IsWindowEnabled"
+contract = "WS_DISABLED が無ければ TRUE、あれば FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["dialog.golden: enable.off, enable.off.again, enable.on"]
+
+[[api]]
+module = "user32"
+name = "EnableWindow"
+contract = "システムのコントロールの状態を替え、前に止まっていれば TRUE、動いていれば FALSE を返す。止めるときは WS_DISABLED を足して WM_CANCELMODE と WM_ENABLE (FALSE) を、動かすときは外して WM_ENABLE (TRUE) を送る。状態が変わらなければ何も送らない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::EnableNonControl", "User32Case::EnableSubclassedControl", "User32Case::DisableFocusedControl"]
+verified = ["dialog.golden: enable.off, enable.off.again, enable.on"]
+
+[[api]]
+module = "sake"
+name = "ControlProc"
+contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置。"
+unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage"]
+verified = ["dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)"]
