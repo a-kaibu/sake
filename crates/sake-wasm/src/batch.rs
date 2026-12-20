@@ -20,10 +20,13 @@ const MAGIC: [u8; 8] = *b"\0asm\x01\0\0\0";
 /// export の種類: 関数。
 const FUNC_EXPORT: u8 = 0;
 
-/// まとめた module と、その関数の数。
+/// まとめた module と、その関数の数 (篩型の不変条件で 1 以上)。
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[flux_rs::refined_by(n: int)]
+#[flux_rs::invariant(1 <= n)]
 pub struct Batch {
     bytes: Vec<u8>,
+    #[flux_rs::field(usize[n])]
     count: usize,
 }
 
@@ -54,6 +57,9 @@ impl Batch {
             return None;
         }
         let count = parts.len();
+        if count == 0 {
+            return None;
+        }
         let mut functions = Vec::new();
         unsigned(&mut functions, u64::try_from(count).ok()?);
         let mut exports = Vec::new();
