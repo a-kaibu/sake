@@ -1,5 +1,6 @@
 //! つなぎの module (sake_wasm::chain) の呼び口 `call` の試験: wasmi の上で、ホストの記憶と状態の記憶を別に作り、
-//! 呼び口の `call` がブロックの前後で状態の記憶を写し、欄が無ければ何も写さずに -1 を返すことを確かめる。
+//! 呼び口の `call` がブロックの前後で状態の記憶を写し、欄が無ければ何も写さずに -1 を返すことと、初回呼び出しの
+//! `warm` が TF だけを立ててブロックを一度呼び、Interpret で返ったかを答えることを確かめる。
 
 use sake_wasm::abi::STATE_LEN;
 use sake_wasm::chain;
@@ -14,8 +15,8 @@ const AT: usize = 0x100;
 /// ブロックが返す番号。
 const RETURNED: i32 = 7;
 
-/// 状態の記憶の 0 の語に実行量 (の下位 32 ビット) を足して [`RETURNED`] を返すブロック。
-fn block() -> Vec<u8> {
+/// ブロックの module (`run` だけを export し、状態の記憶を import する)。本体は `body`。
+fn module_with(body: &Function) -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function([ValType::I64], [ValType::I32]);
     let mut imports = ImportSection::new();
@@ -24,7 +25,54 @@ fn block() -> Vec<u8> {
     functions.function(0);
     let mut exports = ExportSection::new();
     exports.export("run", ExportKind::Func, 0);
-    let word = MemArg { offset: 0, align: 2, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None };
+    let mut code = CodeSection::new();
+    code.function(body);
+    let mut module = wasm_encoder::Module::new();
+    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
+    module.finish()
+}
+
+/// 語の読み書きの指定 (状態の記憶、`offset`)。
+const fn word_at(offset: u64) -> MemArg {
+    MemArg { offset, align: 2, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
+}
+
+/// 入口で見た状態の記憶の EFLAGS・LAZY_OP・実行量を状態の記憶の外 ([`PROBE`] から) に書き、EFLAGS に TF があれば
+/// Interpret、無ければ [`RETURNED`] を返すブロック (生成したブロックの入口と同じ約束)。
+fn probe() -> Vec<u8> {
+    let at = |offset: u32| word_at(u64::from(offset));
+    let mut body = Function::new([]);
+    for (slot, offset) in [(PROBE, sake_wasm::abi::FLAGS), (PROBE_LAZY, sake_wasm::abi::LAZY_OP)] {
+        body.instruction(&Instruction::I32Const(0));
+        body.instruction(&Instruction::I32Const(0));
+        body.instruction(&Instruction::I32Load(at(offset)));
+        body.instruction(&Instruction::I32Store(word_at(slot)));
+    }
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::LocalGet(0));
+    body.instruction(&Instruction::I32WrapI64);
+    body.instruction(&Instruction::I32Store(word_at(PROBE_BUDGET)));
+    body.instruction(&Instruction::I32Const(sake_wasm::abi::Code::Interpret.number()));
+    body.instruction(&Instruction::I32Const(RETURNED));
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::I32Load(at(sake_wasm::abi::FLAGS)));
+    body.instruction(&Instruction::I32Const(sake_cpu::Flags::TF.cast_signed()));
+    body.instruction(&Instruction::I32And);
+    body.instruction(&Instruction::Select);
+    body.instruction(&Instruction::End);
+    module_with(&body)
+}
+
+/// [`probe`] が入口の EFLAGS を書く状態の記憶の位置 (状態の記憶と欄の印の外)。
+const PROBE: u64 = 0x8000;
+/// [`probe`] が入口の LAZY_OP を書く位置。
+const PROBE_LAZY: u64 = 0x8004;
+/// [`probe`] が実行量 (の下位 32 ビット) を書く位置。
+const PROBE_BUDGET: u64 = 0x8008;
+
+/// 状態の記憶の 0 の語に実行量 (の下位 32 ビット) を足して [`RETURNED`] を返すブロック。
+fn block() -> Vec<u8> {
+    let word = word_at(0);
     let mut body = Function::new([]);
     body.instruction(&Instruction::I32Const(0));
     body.instruction(&Instruction::I32Const(0));
@@ -35,11 +83,7 @@ fn block() -> Vec<u8> {
     body.instruction(&Instruction::I32Store(word));
     body.instruction(&Instruction::I32Const(RETURNED));
     body.instruction(&Instruction::End);
-    let mut code = CodeSection::new();
-    code.function(&body);
-    let mut module = wasm_encoder::Module::new();
-    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
-    module.finish()
+    module_with(&body)
 }
 
 /// 呼び口とブロックの Instance と、二つの記憶と表。
@@ -49,7 +93,9 @@ struct World {
     guest: Memory,
     blocks: Table,
     call: wasmi::TypedFunc<(i32, i32, i64), i32>,
+    warm: wasmi::TypedFunc<i32, i32>,
     run: Func,
+    probe: Func,
 }
 
 /// 状態の記憶の初めのバイト (ブロックが入る前に写されなければ残る)。
@@ -96,8 +142,11 @@ fn world() -> Outcome<World> {
     let caller = instantiate(&mut store, &chain::module(), &[("state", state.into()), ("guest", guest.into()), ("links", links.into()), ("blocks", blocks.into())])?;
     let block = instantiate(&mut store, &block(), &[("state", state.into())])?;
     let call = caller.get_typed_func::<(i32, i32, i64), i32>(&store, chain::CALL_EXPORT).map_err(|error| format!("{error:?}"))?;
+    let warm = caller.get_typed_func::<i32, i32>(&store, chain::WARM_EXPORT).map_err(|error| format!("{error:?}"))?;
     let run = block.get_func(&store, "run").ok_or("ブロックに run が無い")?;
-    Ok(World { store, state, guest, blocks, call, run })
+    let probed = instantiate(&mut store, &probe(), &[("state", state.into())])?;
+    let probe = probed.get_func(&store, "run").ok_or("探りのブロックに run が無い")?;
+    Ok(World { store, state, guest, blocks, call, warm, run, probe })
 }
 
 /// 欄のブロックを呼ぶと、状態の記憶をホストの記憶から写してから呼び、返った後に全て写し戻す。
@@ -145,6 +194,60 @@ fn the_caller_answers_missing_for_an_empty_or_outside_slot() -> Outcome<()> {
     }
     if bytes(&world.store, world.state, 0, STATE_LEN)?.iter().any(|byte| *byte != STALE) {
         return Err("欄が無いのに状態の記憶を写した".to_owned());
+    }
+    Ok(())
+}
+
+/// 表の欄 `slot` に関数 `run` を置く (表が足りなければ伸ばす)。
+fn place(world: &mut World, slot: u64, run: Func) -> Outcome<()> {
+    let size = world.blocks.size(&world.store);
+    if let Some(more) = slot.checked_add(1).and_then(|end| end.checked_sub(size)).filter(|more| *more > 0) {
+        world.blocks.grow(&mut world.store, more, Ref::Func(Nullable::Null)).map_err(|error| format!("{error:?}"))?;
+    }
+    world.blocks.set(&mut world.store, slot, Ref::Func(Nullable::Val(run))).map_err(|error| format!("{error:?}"))
+}
+
+/// 初回呼び出しは、状態の記憶に何が残っていても EFLAGS を TF だけ、遅延したフラグを無しにして、実行量 1 でブロックを
+/// 一度呼ぶ。入口で TF を見て Interpret で返るブロックには 1 を答える。
+#[test]
+fn the_first_call_runs_the_block_with_only_the_trap_flag() -> Outcome<()> {
+    let mut world = world()?;
+    let probe = world.probe;
+    place(&mut world, 2, probe)?;
+    let ok = world.warm.call(&mut world.store, 2).map_err(|error| format!("{error:?}"))?;
+    let seen = |at: u64| word(&world.store, world.state, usize::try_from(at).unwrap_or(usize::MAX));
+    let (flags, lazy, budget) = (seen(PROBE)?, seen(PROBE_LAZY)?, seen(PROBE_BUDGET)?);
+    if (ok, flags, lazy, budget) != (1, sake_cpu::Flags::TF, 0, 1) {
+        return Err(format!("答え {ok}、入口の EFLAGS {flags:#x}、LAZY_OP {lazy:#x}、実行量 {budget} (STALE の記憶のまま呼んだか)"));
+    }
+    Ok(())
+}
+
+/// TF を見ずに命令を実行して Interpret 以外で返るブロックには 0 を答える (ホストは読み込みを失敗にする)。
+#[test]
+fn the_first_call_answers_zero_when_the_block_runs_instructions() -> Outcome<()> {
+    let mut world = world()?;
+    let run = world.run;
+    place(&mut world, 0, run)?;
+    let ok = world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}"))?;
+    if ok != 0 {
+        return Err(format!("命令を実行したブロックに {ok} を答えた"));
+    }
+    Ok(())
+}
+
+/// 欄が表の外か空なら、何も呼ばずに MISSING を答える。
+#[test]
+fn the_first_call_answers_missing_for_an_empty_or_outside_slot() -> Outcome<()> {
+    let mut world = world()?;
+    let outside = world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}"))?;
+    world.blocks.grow(&mut world.store, 1, Ref::Func(Nullable::Null)).map_err(|error| format!("{error:?}"))?;
+    let empty = world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}"))?;
+    if (outside, empty) != (chain::MISSING, chain::MISSING) {
+        return Err(format!("表の外 {outside}、空 {empty}"));
+    }
+    if bytes(&world.store, world.state, 0, STATE_LEN)?.iter().any(|byte| *byte != STALE) {
+        return Err("欄が無いのに状態の記憶を書いた".to_owned());
     }
     Ok(())
 }

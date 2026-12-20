@@ -1,11 +1,10 @@
-//! 規則の種類の約束: 実装の行を文字列で固定する規則 (`Kind::Pin`) を増やさず、誤りが戻らないことを試験で守る。
+//! 試験で守る約束: 実装の行を文字列で固定していた規則 (Pin) を消した代わりに、誤りが戻らないことを試験で守る。
 //!
-//! - `pins-frozen`: `Kind::Pin` の規則は docs/lint-pins.txt に凍結したものだけ。行を文字列で切り出す道具
-//!   (`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
-//! - `guards-tested`: Pin を消した代わりに誤りを捕まえる試験を docs/guards.toml に挙げ、その試験が docs/tests.txt に
+//! - `guards-tested`: 消した規則の代わりに誤りを捕まえる試験を docs/guards.toml に挙げ、その試験が docs/tests.txt に
 //!   ある (docs/tests.txt の試験が実在し、CI で走ったことは test-budget と scripts/ci/test.sh が確かめる)。
 //!
-//! Pin を消すときは、規則の壊し方 (`breaks`) を製品のコードに当てて、挙げた試験が落ちることを確かめてから消す。
+//! Pin は全て型・API・構造の規則・試験へ移して消した。規則の種類 ([`crate::Kind`]) に Pin は無く、行を文字列で
+//! 切り出す道具も無いので、行を固定する規則は書けない。
 
 use serde::Deserialize;
 
@@ -13,15 +12,10 @@ use crate::doc::{self, Spanned};
 use crate::scope::TESTS_TXT;
 use crate::{Repo, Report, Rule};
 
-/// 凍結した Pin の一覧。
-pub(crate) const PINS: &str = "docs/lint-pins.txt";
 /// 試験で守る約束の台帳。
 pub(crate) const GUARDS: &str = "docs/guards.toml";
 /// 規則を書くディレクトリ。
 const LINT_SRC: &str = "crates/sake-lint/src/";
-/// 道具を定めるファイル (定める所は呼び出しに数えない)。
-const DEFINERS: [&str; 1] = ["crates/sake-lint/src/lib.rs"];
-
 /// 規則の宣言から読んだ名前と種類。
 fn declared(repo: &Repo) -> Vec<(String, String, String)> {
     let mut found = Vec::new();
@@ -36,61 +30,6 @@ fn declared(repo: &Repo) -> Vec<(String, String, String)> {
         }
     }
     found
-}
-
-/// docs/lint-pins.txt の行 (名前、ファイル、行番号)。
-fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
-    let mut rows = Vec::new();
-    let mut last = String::new();
-    for (at, line) in (1..).zip(repo.text(PINS).lines()) {
-        if line.starts_with('#') || line.is_empty() {
-            continue;
-        }
-        let Some((id, file)) = line.split_once('\t') else {
-            report.add(PINS, at, format!("`{line}` は「規則の名前<TAB>ファイル」でない"));
-            continue;
-        };
-        if id <= last.as_str() {
-            report.add(PINS, at, format!("`{id}` が名前の順でないか重なる"));
-        }
-        id.clone_into(&mut last);
-        rows.push((id.to_owned(), file.to_owned(), at));
-    }
-    rows
-}
-
-/// 行を文字列で切り出す道具を呼ぶか (関数の本体を切り出す道具は消した: 呼べば型の誤りになる)。
-fn calls_pin_tools(text: &str) -> bool {
-    text.contains(".keeps(")
-}
-
-/// Pin の規則は凍結した一覧のものだけで、行を切り出す道具は一覧のファイルだけが呼ぶ。
-pub fn pins_frozen(repo: &Repo, report: &mut Report) {
-    let rules = declared(repo);
-    let rows = frozen(repo, report);
-    for (id, kind, path) in &rules {
-        if kind == "Pin" && !rows.iter().any(|(row, _, _)| row == id) {
-            report.add(path, 1, format!("Pin の規則 `{id}` を足した: 実装の行を固定する規則は増やさない。型・API・compile-fail の試験・構造の規則か docs/guards.toml の試験で守る"));
-        }
-    }
-    for (id, file, at) in &rows {
-        match rules.iter().find(|(rule, _, _)| rule == id) {
-            None => report.add(PINS, *at, format!("`{id}` という規則が無い (消した Pin は一覧からも消す)")),
-            Some((_, kind, _)) if kind != "Pin" => report.add(PINS, *at, format!("`{id}` は Pin でない (Pin でなくなったら一覧から消す)")),
-            Some(_) => {}
-        }
-        if !repo.has(file) {
-            report.add(PINS, *at, format!("`{file}` が無い"));
-        }
-    }
-    for (path, text) in repo.under(LINT_SRC, ".rs") {
-        if DEFINERS.contains(&path) || path.ends_with("/tests.rs") || path == "crates/sake-lint/src/pins.rs" {
-            continue;
-        }
-        if calls_pin_tools(text) && !rows.iter().any(|(_, file, _)| file == path) {
-            report.add(path, 1, "行を文字列で切り出す道具 (keeps) を、凍結した Pin のファイルの外で使った");
-        }
-    }
 }
 
 /// 台帳の一つの約束。
@@ -181,29 +120,6 @@ fn without_visibility(code: &str) -> &str {
     rest.strip_prefix(' ').unwrap_or(code)
 }
 
-/// 自己試験: 構造の規則を Pin にする。
-fn structure_to_pin(repo: &mut Repo) {
-    repo.edit("crates/sake-lint/src/rules.rs", |text| text.replacen("id: \"dup\", kind: crate::Kind::Structure,", "id: \"dup\", kind: crate::Kind::Pin,", 1));
-}
-
-/// 自己試験: 一覧から Pin を一つ (注釈でない最初の行を) 落とす。
-fn unlisted_pin(repo: &mut Repo) {
-    repo.edit(PINS, |text| {
-        let first = text.lines().find(|line| !line.starts_with('#') && !line.trim().is_empty()).unwrap_or("");
-        text.replacen(&format!("{first}\n"), "", 1)
-    });
-}
-
-/// 自己試験: 構造の規則のファイルで行を固定する。
-fn keeps_in_structure(repo: &mut Repo) {
-    repo.append("crates/sake-lint/src/size.rs", "fn pinned(repo: &Repo, report: &mut Report) { report.keeps(repo, &[]); }");
-}
-
-/// 自己試験: 一覧に無い規則の名前を残す。
-fn stale_row(repo: &mut Repo) {
-    repo.edit(PINS, |text| format!("{text}zz-gone\tcrates/sake-lint/src/tickgrid.rs\n"));
-}
-
 /// 自己試験: 台帳の試験の名前を docs/tests.txt に無いものにする。
 fn missing_test(repo: &mut Repo) {
     repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"zz-gone\"\nkeeps = \"x\"\ntests = [\"sake::nothing nothing::here\"]\nfunctions = [\"crates/sake/src/win/kernel32/lstr.rs lstrlen_a\"]\n"));
@@ -228,15 +144,6 @@ fn no_functions(repo: &mut Repo) {
 fn live_rule(repo: &mut Repo) {
     repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"dup\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\nfunctions = [\"crates/sake/src/win/kernel32/lstr.rs lstrlen_a\"]\n"));
 }
-
-/// 規則: Pin の凍結。
-pub(crate) const FROZEN_RULE: Rule = Rule {
-    id: "pins-frozen",
-    kind: crate::Kind::Structure,
-    about: "実装の行を文字列で固定する規則 (Kind::Pin) は docs/lint-pins.txt に凍結したものだけで増やさず、行を切り出す道具 (body・keeps) はそのファイルだけが使う",
-    check: pins_frozen,
-    breaks: &[structure_to_pin, unlisted_pin, keeps_in_structure, stale_row],
-};
 
 /// 規則: 試験で守る約束。
 pub(crate) const GUARDS_RULE: Rule = Rule {

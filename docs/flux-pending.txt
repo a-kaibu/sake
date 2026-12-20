@@ -1838,6 +1838,8 @@ crates/sake-wasm/src/body.rs	unsigned
 crates/sake-wasm/src/body.rs	unsigned_len
 crates/sake-wasm/src/chain.rs	materialize
 crates/sake-wasm/src/chain.rs	module
+crates/sake-wasm/src/chain.rs	refuse_missing
+crates/sake-wasm/src/chain.rs	store_state_word
 crates/sake-wasm/src/compiler.rs	Compiler::compile
 crates/sake-wasm/src/dispatch.rs	Engine::held
 crates/sake-wasm/src/dispatch.rs	Engine::link

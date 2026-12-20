@@ -112,7 +112,7 @@ mod node {
                 .arg(wasm())
                 .arg(dir.join("headless.exe"))
                 .arg(&dir)
-                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--fresh-blocks", "--args", "kernel32!Write*", "--args-limit", "1"])
+                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--args", "kernel32!Write*", "--args-limit", "1"])
                 .args(extra)
                 .output()
                 .unwrap();
@@ -142,12 +142,12 @@ mod node {
         }
     }
 
-    /// ブロックの module のバイト列を毎回違えても (性能のゲートの測り方、V8 が機械語を使い回さない)、
-    /// 出力は Windows 実機と同じで、読み込んだ module はどれも初回呼び出しを済ませ、全て返る。
+    /// 同じプロセスで繰り返しても (ブロックの module のバイト列はいつも違え、V8 が機械語を使い回さない)、出力は
+    /// Windows 実機と同じで、読み込んだ module の関数はどれも初回呼び出し (つなぎの module の warm) を済ませ、全て返る。
     #[test]
     fn fresh_block_bytes_run_the_same_as_windows() {
         let dir = guests("fresh");
-        let fresh = run_args(&dir, "headless.exe", false, &["--fresh-blocks", "--repeat", "2"]);
+        let fresh = run_args(&dir, "headless.exe", false, &["--repeat", "2"]);
         let exit = i32::try_from(HEADLESS_EXIT).unwrap();
         assert_eq!(fresh.code, Some(exit));
         assert_eq!(String::from_utf8_lossy(&fresh.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN).repeat(2));
@@ -156,7 +156,7 @@ mod node {
     }
 
     /// 一つのプロセスに node/sake.mjs の写しが二つあっても (性能のゲートの前後の比較は変更前のリポジトリの
-    /// sake.mjs も読み込む)、交互に作った freshBlocks のバイト列は全て違い、どれも Wasm の module として読める。
+    /// sake.mjs も読み込む)、交互に作った fresh なバイト列は全て違い、どれも Wasm の module として読める。
     /// 写しごとに番号を数えると、変更前が変更後と同じバイト列を読み込み V8 の機械語を使い回して、変更前だけが
     /// 速く測れる (前後の比較が変更の無い PR でも 1.15 を超えた)。
     #[test]
@@ -188,6 +188,15 @@ process.stdout.write(`${seen.size}
             .unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "128");
+    }
+
+    /// 性能のゲートの前後の比較の子プロセス (`bench.mjs --ab`) は、背景のスレッドのある Node では測らずに失敗する
+    /// (背景のコンパイル・GC の終わる時機で比が揺れ、変えていない PR が落ちる)。親は `--single-threaded` で動かす。
+    #[test]
+    fn the_ab_child_refuses_to_measure_with_background_threads() {
+        let output = Command::new("node").arg(repository().join("node/bench.mjs")).args(["--ab", "sake_node.wasm", "guests", ".", "headless", "1"]).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("--single-threaded"), "{}", String::from_utf8_lossy(&output.stderr));
     }
 
     fn url(path: &Path) -> String {

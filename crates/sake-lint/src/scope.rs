@@ -108,6 +108,10 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !flux.contains(FLUX_BREAK) || flux.contains("& 31") {
         report.add(FLUX_SH, 1, format!("検査器の効き目を、実際に桁あふれする変更 (`{FLUX_BREAK}`) で確かめていない"));
     }
+    // 全ての crate を一度の cargo flux で検査する (crate ごとに呼ぶと features の組が変わり、共通の依存を何度も検査し直す)。
+    if !flux.contains("cargo flux \"${packages[@]}\"") || flux.contains("cargo flux -p \"$") {
+        report.add(FLUX_SH, 1, "cargo flux を crate ごとに呼んでいる (全ての crate を一度に `cargo flux \"${packages[@]}\"` で検査する)");
+    }
     let alu = repo.text(ALU_RS).replace("\r\n", "\n");
     if !alu.contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
         report.add(ALU_RS, 1, "flux.sh が壊す shift の回数 0 の扱いが無い (壊す変更を合わせる)");
@@ -334,6 +338,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
 /// 自己試験の壊し方。
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+        |repo| repo.edit(FLUX_SH, |text| text.replace("RUSTFLAGS=\"-L $lib\" cargo flux \"${packages[@]}\"", "for name in \"${crates[@]}\"; do RUSTFLAGS=\"-L $lib\" cargo flux -p \"$name\"; done")),
         |repo| repo.edit(FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
         |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
         |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
