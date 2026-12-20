@@ -814,7 +814,7 @@ verified = ["findfile.golden: all.end, list.again, list.again.error"]
 [[api]]
 module = "kernel32"
 name = "FindResourceA"
-contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。互換層の kernel32 のハンドルは空の資源のディレクトリを持つものとする (中身は未測定 — 無い種類は TYPE_NOT_FOUND)。"
+contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。複数の言語があれば中立・利用者の地域の第一言語・英語・最初の優先順で選ぶ (membad プローブで測定)。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。互換層の kernel32 のハンドルは空の資源のディレクトリを持つものとする (中身は未測定 — 無い種類は TYPE_NOT_FOUND)。"
 unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "User32Case::NameOver256Bytes", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle"]
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
@@ -3851,7 +3851,7 @@ verified = ["findres.golden: named.load, numbered.load, typed.load, load.null, l
 [[api]]
 module = "user32"
 name = "LoadStringA"
-contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。資源のディレクトリか文字列の表が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
+contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む。複数なら中立・利用者の地域の第一言語・英語・最初の優先順で選ぶ — membad プローブで測定) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。資源のディレクトリか文字列の表が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
 unsupported = [
     "User32Case::NegativeLength",
     "User32Case::NotImageHandle",
