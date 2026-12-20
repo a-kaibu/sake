@@ -47,7 +47,7 @@ impl Batch {
     ///
     /// # 契約
     /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数一つ・export 一つ・code 一つ) でない、頭か関数の型が違えば `None`
-    /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch)
+    /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch) @test(every_part_of_the_head_must_match_to_batch)
     #[must_use]
     #[flux_rs::sig(fn(modules: &[&[u8]]) -> Option<Batch>)]
     pub fn of(modules: &[&[u8]]) -> Option<Batch> {

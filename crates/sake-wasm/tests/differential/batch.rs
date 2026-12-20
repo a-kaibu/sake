@@ -217,3 +217,30 @@ fn a_batch_holds_at_most_batch_most_blocks() {
     let loads = &translator.engine().1;
     assert_eq!((stats.translated, loads.functions, loads.largest, loads.loads), (u64::from(STEPS) + 1, usize::from(STEPS) + 1, BATCH_MOST, 2), "{stats:?}");
 }
+
+/// 型 `types`・import `imports`・関数の型 `ty`・関数の番号 `run` を持つ、本体が空のブロックの形の module。
+fn shaped(types: &[u8], imports: &[u8], ty: u8, run: u8) -> Vec<u8> {
+    let mut module = b"\0asm\x01\0\0\0".to_vec();
+    for (id, body) in [(1u8, types.to_vec()), (2, imports.to_vec()), (3, vec![1, ty]), (7, vec![1, 3, b'r', b'u', b'n', 0, run]), (10, vec![1, 2, 0, 0x0B])] {
+        module.push(id);
+        module.push(u8::try_from(body.len()).unwrap());
+        module.extend_from_slice(&body);
+    }
+    module
+}
+
+#[test]
+fn every_part_of_the_head_must_match_to_batch() {
+    let base = shaped(&[1, 0x60, 0, 0], &[0], 0, 0);
+    assert_eq!(Batch::of(&[&base, &base]).map(|batch| batch.count()), Some(2));
+    let others = [
+        shaped(&[1, 0x60, 1, 0x7F, 0], &[0], 0, 0),
+        shaped(&[1, 0x60, 0, 0], &[1, 1, b'e', 1, b'f', 0, 0], 0, 0),
+        shaped(&[1, 0x60, 0, 0], &[0], 1, 0),
+        shaped(&[1, 0x60, 0, 0], &[0], 0, 1),
+    ];
+    for other in &others {
+        assert!(Batch::of(&[other.as_slice()]).is_some());
+        assert_eq!(Batch::of(&[&base, other]), None);
+    }
+}
