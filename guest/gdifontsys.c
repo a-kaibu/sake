@@ -254,6 +254,30 @@ void entry(void) {
             line("ggo.xtu.oy", (DWORD)(gm[12] | (gm[13] << 8)));
         }
     }
+    {
+        /* 既定の System フォント (何も選ばない): 全角は MS Gothic の ppem16 の打ち込み */
+        DWORD *dp;
+        HBITMAP bm = makedib(&dp);
+        HDC sd = CreateCompatibleDC(NULL);
+        SelectObject(sd, bm);
+        SetTextColor(sd, RGB(255, 255, 255));
+        SetBkMode(sd, 1);
+        SetTextAlign(sd, 0);
+        measure(sd, "sys.hira", "\x82\xa0", 2);
+        measure(sd, "sys.mix", "a\x82\xa0" "b", 4);
+        measure(sd, "sys.kanji", "\x8a\xbf", 2);
+        dwclear(dp);
+        TextOutA(sd, 0, 0, "\x82\xa0", 2);
+        dwdump("sys.d.hira:\r\n", dp);
+        dwclear(dp);
+        TextOutA(sd, 0, 0, "\x8a\xbf", 2);
+        dwdump("sys.d.kanji:\r\n", dp);
+        dwclear(dp);
+        TextOutA(sd, 0, 0, "a\x82\xa0" "b", 4);
+        dwdump("sys.d.mix:\r\n", dp);
+        DeleteObject(bm);
+        DeleteDC(sd);
+    }
     DeleteObject(font);
     DeleteDC(dc);
     put("gdifontsys: exit\r\n");

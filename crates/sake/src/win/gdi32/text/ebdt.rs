@@ -65,6 +65,29 @@ impl BitmapGlyph {
         let index = usize::from(y) * usize::from(self.width) + usize::from(x);
         self.bits.get(index / 8).is_some_and(|byte| byte >> (7 - index % 8) & 1 == 1)
     }
+
+    /// 灯る画素の座標の列: (x, y) はグリフの原点から — 横は bearing_x + 列、
+    /// 縦はベースラインから上向きに bearing_y − 行 − 1 (textdraw/textfont の共通の形)。
+    ///
+    /// 篩型で絞らない: 打ち込みは任意の読み込みの結果
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 灯る画素の (x, y) の列。オーバーフローなら `None` @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    #[flux_rs::sig(fn(&BitmapGlyph) -> Option<Vec<(i64, i64)>>)]
+    pub fn pixel_coords(&self) -> Option<Vec<(i64, i64)>> {
+        let mut out = Vec::new();
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if self.bit(x, y) {
+                    let i = i64::from(self.bearing_x).checked_add(i64::from(x))?;
+                    let j = i64::from(self.bearing_y).checked_sub(i64::from(y))?.checked_sub(1)?;
+                    out.push((i, j));
+                }
+            }
+        }
+        Some(out)
+    }
 }
 
 

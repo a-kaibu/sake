@@ -144,6 +144,57 @@ fn system_raster(gdi: &Gdi) -> Option<&crate::win::gdi32::fon::RasterFont> {
     gdi.system_raster.as_ref()?.as_ref()
 }
 
+/// System の全角のリンク先 (MS Gothic) をまだ読んでいなければホストから読んで覚える。
+///
+/// 篩型で絞らない: 読み込みの結果はホスト次第
+///
+/// # 契約
+/// - 後: gdi.system_dbcs が読み込みの結果 (成否のどちらでも) に決まる
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&mut Ctx<Gdi>))]
+fn load_system_dbcs(ctx: &mut Ctx<'_, '_, Gdi>) {
+    if ctx.dll().system_dbcs.is_none() {
+        let bytes = {
+            let (_, _, env) = ctx.parts();
+            env.host.system_font_file("msgothic.ttc")
+        };
+        let parsed = bytes.and_then(|bytes| crate::win::gdi32::text::ttf::parse(&bytes));
+        ctx.dll_mut().system_dbcs = Some(parsed);
+    }
+}
+
+/// System の全角のリンク先 (MS Gothic) の面 (読み込み済みのときだけ)。
+///
+/// 篩型で絞らない: 面は任意の読み込みの結果
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: ホストに msgothic.ttc があれば読んだ面。無ければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&Gdi) -> Option<&crate::win::gdi32::text::ttf::Ttf>)]
+fn system_dbcs(gdi: &Gdi) -> Option<&crate::win::gdi32::text::ttf::Ttf> {
+    gdi.system_dbcs.as_ref()?.as_ref()
+}
+
+/// System の全角の打ち込み: 実機は MS Gothic の ppem16 の打ち込みをそのまま置く
+/// (fwprobe プローブで画素単位の一致を測定 — 前進幅はストライクの advance)。
+///
+/// 篩型で絞らない: 符号位置は任意の値
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 符号位置のグリフが ppem16 の打ち込みにあれば (画素の列, 進み)。無ければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&crate::win::gdi32::text::ttf::Ttf, u32) -> Option<(Vec<(i64, i64)>, i64)>)]
+fn dbcs_strike_pixels(ttf: &crate::win::gdi32::text::ttf::Ttf, cp: u32) -> Option<(Vec<(i64, i64)>, i64)> {
+    let bitmaps = ttf.bitmaps.as_ref()?;
+    let glyph = bitmaps.glyph(16, crate::win::gdi32::text::ttf::glyph_of(ttf, cp))?;
+    Some((glyph.pixel_coords()?, i64::from(glyph.advance)))
+}
+
 /// ラスタフォントの字の番号への写像: ASCII はそのまま、半角カナは unicode (0xff61-0xff9f)
 /// から cp932 のバイト (0xa1-0xdf) へ戻す。
 ///
@@ -201,8 +252,11 @@ fn collect_pixels(gdi: &Gdi, api: &'static str, backend: Backend, dc_handle: u32
             // 実機の System は打ち込みのまま 1 対 1 で置く — 上下の切り詰めは無い。
             for (at, &c) in cps.iter().enumerate() {
                 let pen = positions.get(at).copied().unwrap_or(0);
-                let cp = raster_cp(c).ok_or(unsupported(api, Gdi32Case::GlyphNotInSystemFont))?;
-                let px = raster.pixels(cp).ok_or(unsupported(api, Gdi32Case::GlyphNotInSystemFont))?;
+                // 全角は MS Gothic の ppem16 の打ち込み (実機で画素単位の一致を測定)。
+                let px = match raster_cp(c).and_then(|cp| raster.pixels(cp)) {
+                    Some(px) => px,
+                    None => system_dbcs(gdi).and_then(|ttf| dbcs_strike_pixels(ttf, c)).map(|(px, _)| px).ok_or(unsupported(api, Gdi32Case::GlyphNotInSystemFont))?,
+                };
                 for (i, j) in px {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
                 }
@@ -233,10 +287,39 @@ fn backend_of(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32) -> 
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     load_system_raster(ctx);
+    load_system_dbcs(ctx);
     if system_raster(ctx.dll()).is_none() {
         return Err(unsupported(api, Gdi32Case::NoSystemRasterFont));
     }
     Ok(Backend::Raster)
+}
+
+/// ラスタの経路の文字ごとの進み: 1 バイトは jvgasys の幅、全角は MS Gothic の打ち込みの advance。
+/// `dx` の指定があればそれが優先される。
+///
+/// 篩型で絞らない: 符号位置は任意の値の列
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列。`dbcs` は読み込み済みのリンク先 (無ければ `None`)
+/// - 拒む: System の字の無い文字なら `End`
+/// - 後: 文字ごとの進みの列 (`cps` と同じ数)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&str, &crate::win::gdi32::fon::RasterFont, Option<&crate::win::gdi32::text::ttf::Ttf>, &[u32], i64, Option<&[i32]>) -> Result<Vec<i64>, End>)]
+fn raster_advances(api: &'static str, raster: &crate::win::gdi32::fon::RasterFont, dbcs: Option<&crate::win::gdi32::text::ttf::Ttf>, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Result<Vec<i64>, End> {
+    let mut adv = Vec::new();
+    for (at, &cp) in cps.iter().enumerate() {
+        if let Some(dx) = dx {
+            adv.push(i64::from(dx.get(at).copied().unwrap_or(0)));
+        } else {
+            let w = match raster_cp(cp).map(|c| raster.width(c)) {
+                Some(w) if w != 0 => Some(w),
+                _ => dbcs.and_then(|ttf| dbcs_strike_pixels(ttf, cp)).map(|(_, a)| a),
+            };
+            adv.push(w.ok_or(unsupported(api, Gdi32Case::GlyphNotInSystemFont))?.wrapping_add(extra));
+        }
+    }
+    Ok(adv)
 }
 
 /// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
@@ -268,15 +351,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         }
         Backend::Raster => {
             let raster = system_raster(ctx.dll()).ok_or(crate::win::state("ラスタフォントの札が揃わない"))?;
-            let mut adv = Vec::new();
-            for (at, &cp) in cps.iter().enumerate() {
-                if let Some(dx) = dx.as_deref() {
-                    adv.push(i64::from(dx.get(at).copied().unwrap_or(0)));
-                } else {
-                    let c = raster_cp(cp).ok_or(unsupported(api, Gdi32Case::GlyphNotInSystemFont))?;
-                    adv.push(raster.width(c).wrapping_add(extra));
-                }
-            }
+            let adv = raster_advances(api, raster, system_dbcs(ctx.dll()), cps, extra, dx.as_deref())?;
             (adv, raster.height, raster.ascent)
         }
     };

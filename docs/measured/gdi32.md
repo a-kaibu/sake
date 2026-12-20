@@ -49,6 +49,16 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の 4 つのベジェを HFD で平坦化して GIQ の線でなぞる規則。
 ペンつきの塗りは先に平坦化した形を 28.4 の走査線で塗ってから輪郭を引く。この規則は幅・高さ 1..40 の全掃引で実機と一致した。
 
+## System フォントの全角 — MS Gothic の打ち込み (2026-02 測定で確定)
+
+- 日本語 Windows の System は**全角をフォントリンクで MS Gothic から描く** —
+  実機の あ・漢 の描画は MS Gothic の **ppem16 の打ち込み**と画素単位で一致する
+  (fwprobe/fwmet プローブ — vga932.fon や jvgasys.fon の中には無い)。
+  gdifontsys の sys.* セクションで画素単位の三者一致。
+- 規則: 前進幅はストライクの advance (全角は 16)、混合の文字列は幅の和
+  (aあ=24=8+16)。配置は打ち込みの bearing — ベースラインは System の ascent 16。
+- 打ち込みの無い字 (稀な漢字) はおそらくアウトラインの走査変換 — 未測定の井戸。
+
 ## メモリフォント/TextOut の確定済みの規則
 
 - TextOutA/ExtTextOutA のメモリフォント描画、高さ 0 の既定の大きさ、cmap の形式 12 の抜け、合成斜体のドロップアウト、GetGlyphOutlineA (GGO_BITMAP) は実装済みで三者一致。

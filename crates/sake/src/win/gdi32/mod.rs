@@ -309,6 +309,9 @@ pub struct Gdi {
     pub(crate) system_font_files: std::collections::BTreeMap<&'static str, Option<Vec<u8>>>,
     /// 既定の System フォントのラスタの面 (読み込み済みかどうかと読めたかの二重 — 無いファイルも再び読まない)。
     pub(crate) system_raster: Option<Option<fon::RasterFont>>,
+    /// System の全角のリンク先 (MS Gothic) — 読み込みを試した結果を覚える
+    /// (無ければ `Some(None)`。二度読まない)。
+    pub(crate) system_dbcs: Option<Option<text::ttf::Ttf>>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
 }
@@ -320,7 +323,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, system_dbcs: None, next_memfont: 1 }
     }
 }
 
