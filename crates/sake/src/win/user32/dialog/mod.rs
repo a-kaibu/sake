@@ -18,16 +18,15 @@
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub mod template;
+pub(super) mod items;
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]
 mod proofs;
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::pe::Key;
 use crate::run::CodePage;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
@@ -42,16 +41,10 @@ use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
 
 /// ダイアログの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 3] = [
     api!(User32, "DialogBoxParamA", dialog_box_param_a),
     api!(User32, "EndDialog", end_dialog),
     api!(User32, "DefDlgProcA", def_dlg_proc_a),
-    api!(User32, "GetDlgItem", get_dlg_item),
-    api!(User32, "SetDlgItemTextA", set_dlg_item_text_a),
-    api!(User32, "GetDlgItemTextA", get_dlg_item_text_a),
-    api!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
-    api!(User32, "MapDialogRect", map_dialog_rect),
-    api!(User32, "GetDialogBaseUnits", get_dialog_base_units),
 ];
 
 /// RT_DIALOG。
@@ -98,7 +91,7 @@ const LOGPIXELSY: i32 = 96;
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
 /// ダイアログの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Modal {
     /// テンプレートの書体のフォント (DS_SETFONT)。
     pub font: u32,
@@ -141,7 +134,11 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
     let divisor = i64::from(c);
     let half = divisor.abs() / 2;
     let rounded = if (product < 0) == (divisor < 0) { product.saturating_add(half) / divisor } else { product.saturating_sub(half) / divisor };
-    i32::try_from(rounded).unwrap_or(-1)
+    // 商が 32 ビットに収まらなければ Windows の MulDiv は -1 を返す (契約の「後」)。
+    match i32::try_from(rounded) {
+        Ok(quotient) => quotient,
+        Err(_) => -1,
+    }
 }
 
 /// ダイアログの単位 (x, y, cx, cy) を基準の単位 `units` で画素にする (各々を MulDiv。横は 4、縦は 8 で割る)。
@@ -159,14 +156,15 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
 /// 大きさ `size` の箱を範囲 `low`..`high` の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
 ///
 /// # 契約
+/// - 拒む: 左端が 32 ビットに収まらなければ `None`
 /// - 後: `low` + (`high` - `low` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_dialog_centered)
 ///
-/// 篩型で絞らない: 値はどの値でも (折り返さずに計算する)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
+/// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
+#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 #[must_use]
-pub fn centered(low: i32, high: i32, size: i32) -> i32 {
-    let room = i64::from(high).saturating_sub(i64::from(low)).saturating_sub(i64::from(size));
-    i32::try_from(i64::from(low).saturating_add(room / 2)).unwrap_or(low)
+pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
+    let room = i64::from(high) - i64::from(low) - i64::from(size);
+    i32::try_from(i64::from(low) + room / 2).ok()
 }
 
 /// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, LOGPIXELSY, 72))。
@@ -187,8 +185,8 @@ fn font_height(points: u16) -> i32 {
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(CodePage, &[u16]) -> Option<Vec<u8>>)]
 fn ansi(code_page: CodePage, units: &[u16]) -> Option<Vec<u8>> {
-    if units.iter().all(|unit| *unit < 0x80) {
-        return Some(units.iter().map(|unit| u8::try_from(*unit).unwrap_or(0)).collect());
+    if let Some(bytes) = units.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect::<Option<Vec<u8>>>() {
+        return Some(bytes);
     }
     match code_page {
         CodePage::Western => None,
@@ -423,7 +421,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), &face)?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|_| unsupported(API, User32Case::DialogFontNotMemoryFont))?;
-    let units = (i32::try_from(across).unwrap_or(0), i32::try_from(down).unwrap_or(0));
+    let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
     let frame = super::frame::placement(upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
@@ -434,8 +432,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
-    let left = centered(work.left, work.right, outer_width);
-    let top = centered(work.top, work.bottom, outer_height);
+    let left = centered(work.left, work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+    let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
     let ex_style = frame.ex_style | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
@@ -448,7 +446,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     let entry = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作ったダイアログが無い"))?;
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
-    super::api::send(ctx, hwnd, control::WM_SETFONT, Arg::Value(handle.0), Arg::Value(0), Then::Dialog { hwnd, step: DialogStep::Font })
+    let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
+    control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
 
 /// テンプレートの項目の子を全て作る (WM_SETFONT はフォントを覚えるだけと同じ)。
@@ -536,7 +535,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             create_children(ctx, hwnd, &template)?;
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let param = modal(ctx.dll(), hwnd).map_or(0, |modal| modal.param);
-            super::api::send(ctx, hwnd, WM_INITDIALOG, Arg::Value(first.0), Arg::Value(param), Then::Dialog { hwnd, step: DialogStep::Init })
+            let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
+            control::send_dialog(ctx, own, WM_INITDIALOG, first.0, param, Then::Dialog { hwnd, step: DialogStep::Init })
         }
         DialogStep::Init => {
             if result != 0 {
@@ -546,12 +546,13 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
                 return Err(unsupported(API, User32Case::DialogShow));
             }
-            super::api::send(ctx, hwnd, WM_CHANGEUISTATE, Arg::Value(UIS_INITIALIZE), Arg::Value(0), Then::Dialog { hwnd, step: DialogStep::UiState })
+            let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
+            control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, Then::Dialog { hwnd, step: DialogStep::UiState })
         }
         DialogStep::UiState => {
             let ended = modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).ok_or(state("終わったダイアログの値が無い"))?;
             ctx.dll_mut().dialogs.remove(&hwnd);
-            super::api::begin_destroy(ctx, hwnd.0, ended)
+            super::destroy::begin_destroy(ctx, hwnd.0, ended)
         }
     }
 }
@@ -663,128 +664,4 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
         }
         _ => super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
     }
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 番号 `id` の子。無ければ ERROR_CONTROL_ID_NOT_FOUND、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, 0)? {
-        Ok(child) => Ok(Reply::Return(child.0)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// 親 `hwnd` の番号 `id` の子。無ければ最後のエラーを書いて `value` を返す答え。
-///
-/// # 契約
-/// - 後: 子。無い親は ERROR_INVALID_WINDOW_HANDLE、無い番号は ERROR_CONTROL_ID_NOT_FOUND で `value` を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<Result<Hwnd, Reply>, End> {
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, value)? {
-        return Ok(Err(reply));
-    }
-    match child_by_id(ctx.dll(), Hwnd(hwnd), id) {
-        Some(child) => Ok(Ok(child)),
-        None => Ok(Err(ctx.fail(WinError::CONTROL_ID_NOT_FOUND, value)?)),
-    }
-}
-
-/// # 契約
-/// - 拒む: SetWindowTextA の拒むもの
-/// - 後: 子があれば最後のエラーを 0 にして WM_SETTEXT を送った答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (u32, u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, FALSE)? {
-        Ok(child) => {
-            // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
-            ctx.set_last_error(WinError::SUCCESS)?;
-            super::msg::set_window_text_a(ctx, (child.0, text))
-        }
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// # 契約
-/// - 拒む: GetWindowTextA の拒むもの
-/// - 後: 子の GetWindowTextA の答え。無い子は入れ物の先頭を 0 にし (大きさが 0 でなければ)、ERROR_CONTROL_ID_NOT_FOUND で 0 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    match item(ctx, hwnd, id, 0)? {
-        Ok(child) => super::wintext::get_window_text_a(ctx, (child.0, buffer, size)),
-        Err(reply) => {
-            if size != 0
-                && let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)?
-            {
-                return Ok(fault);
-            }
-            Ok(reply)
-        }
-    }
-}
-
-/// # 契約
-/// - 拒む: SendMessageA の拒むもの
-/// - 後: 子へメッセージを送った答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で 0 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, 0)? {
-        Ok(child) => super::msg::send_message_a(ctx, (child.0, message, wparam, lparam)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// # 契約
-/// - 拒む: ダイアログでないウィンドウなら `End`
-/// - 後: RECT の四つを基準の単位で画素にして書き ([`to_pixels`] の左右と上下)、TRUE。読み書きできなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーか RECT を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, FALSE)? {
-        return Ok(reply);
-    }
-    let units = modal(ctx.dll(), Hwnd(hwnd)).map(|modal| modal.units).ok_or(unsupported("MapDialogRect", User32Case::MapNonDialog))?;
-    let bytes = match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(rect)).or_raise(at)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    let given = Rect::from_bytes(bytes);
-    let [left, top, right, bottom] = to_pixels([given.left, given.top, given.right, given.bottom], units);
-    let mapped = Rect { left, top, right, bottom };
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &mapped.bytes()).or_raise(at)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 系の書体の基準の単位 0x00100008 (縦 16、横 8。Windows 実機 guest/dialog.golden の base.units) @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-const fn get_dialog_base_units(_: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(SYSTEM_BASE_UNITS))
 }

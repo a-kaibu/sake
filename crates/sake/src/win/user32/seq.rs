@@ -21,6 +21,7 @@ use kome::ThreadId;
 
 use super::retrieve::Retrieve;
 use super::{Hwnd, input};
+use super::control::OwnControl;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
@@ -188,6 +189,18 @@ impl Send {
     #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Send)]
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
+    }
+
+    /// 手続きが ControlProc のままのコントロールへ、値の引数で、結果を使わない。
+    ///
+    /// # 契約
+    /// - 後: 値の引数で、結果を確かめない送る段 (受けるのは ControlProc) @test(sake::guests dialog::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(OwnControl, u32, u32, u32) -> Send)]
+    pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
+        Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
 }
 
@@ -604,7 +617,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
-        Done::Destroy { hwnd, done } => super::api::destroy_hidden(ctx, hwnd, done),
+        Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),

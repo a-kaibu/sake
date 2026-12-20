@@ -14,16 +14,12 @@ const SENDS: [&str; 4] = ["send(", "Send::values(", "Send {", "call(win,"];
 
 /// 送る形のある行の WM_X と行。
 fn sent(text: &str) -> Vec<(String, usize)> {
-    let mut names = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        if !SENDS.iter().any(|form| line.contains(form)) {
-            continue;
-        }
-        for word in line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).filter(|word| word.starts_with("WM_")) {
-            names.push((word.to_owned(), at.saturating_add(1)));
-        }
-    }
-    names
+    sent_by(text, &SENDS)
+}
+
+/// match の腕の型 `body` の中に、名前 `name` が一つの語として現れるか。
+fn handles(body: &str, name: &str) -> bool {
+    patterns(body).any(|pattern| pattern.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|word| word == name))
 }
 
 /// DefWindowProcA の本体。
@@ -51,12 +47,75 @@ pub fn default_handles_sent(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under(USER_DIR, ".rs") {
         for (name, line) in sent(text) {
             // match の腕の型 (`=>` の前と、`|` で続く行) の中に、その名前が一つの語として現れる。
-            let handled = patterns(body).any(|pattern| pattern.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|word| word == name));
-            if !handled {
+            if !handles(body, &name) {
                 report.add(path, line, format!("sake が送る {name} を DefWindowProcA が扱わない"));
             }
         }
     }
+}
+
+/// システムのコントロールの手続き (ControlProc)。
+const CONTROL_RS: &str = "crates/sake/src/win/user32/control/mod.rs";
+/// DefDlgProcA の既定の処理。
+const DIALOG_RS: &str = "crates/sake/src/win/user32/dialog/mod.rs";
+
+/// 関数 `name` の本体 (`fn name(` から次の行頭の `fn ` か `pub` の関数まで)。
+fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
+    let Some(start) = text.find(&format!("fn {name}(")) else { return "" };
+    let rest = text.get(start..).unwrap_or("");
+    let end = ["\nfn ", "\npub fn ", "\npub(super) fn ", "\npub(in crate::win) fn ", "\nconst fn ", "\npub const fn "]
+        .iter()
+        .filter_map(|next| rest.get(1..).and_then(|tail| tail.find(next)))
+        .min()
+        .map_or(rest.len(), |end| end.saturating_add(1));
+    rest.get(..end).unwrap_or(rest)
+}
+
+/// 形 `forms` のある行の WM_X と行。
+fn sent_by(text: &str, forms: &[&str]) -> Vec<(String, usize)> {
+    let mut names = Vec::new();
+    for (at, line) in text.lines().enumerate() {
+        if !forms.iter().any(|form| line.contains(form)) {
+            continue;
+        }
+        for word in line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).filter(|word| word.starts_with("WM_")) {
+            names.push((word.to_owned(), at.saturating_add(1)));
+        }
+    }
+    names
+}
+
+/// sake の手続きのままのコントロール (`send_control(`・`Send::control(`) へ送るメッセージは ControlProc が、
+/// sake の手続きのままのダイアログ (`send_dialog(`) へ送るメッセージは DefDlgProcA の既定の処理が扱う。
+pub fn own_procedures_handle_sent(repo: &Repo, report: &mut Report) {
+    let targets: [(&str, &str, &str, &[&str]); 2] = [
+        (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control("]),
+        (DIALOG_RS, "default", "DefDlgProcA の既定の処理", &["send_dialog("]),
+    ];
+    for (file, function, title, forms) in targets {
+        let body = fn_body(repo.text(file), function);
+        if body.is_empty() {
+            report.add(file, 1, format!("{title} (fn {function}) が無い"));
+            continue;
+        }
+        for (path, text) in repo.under(USER_DIR, ".rs") {
+            for (name, line) in sent_by(text, forms) {
+                if !handles(body, &name) {
+                    report.add(path, line, format!("sake が送る {name} を {title} が扱わない"));
+                }
+            }
+        }
+    }
+}
+
+/// 自己試験: ControlProc が WM_CANCELMODE を扱わなくなる。
+pub(crate) fn unhandled_cancel_mode(repo: &mut Repo) {
+    repo.edit(CONTROL_RS, |text| text.replace("        WM_ENABLE | WM_CANCELMODE => {", "        WM_ENABLE => {"));
+}
+
+/// 自己試験: DefDlgProcA の既定の処理が WM_INITDIALOG を扱わなくなる。
+pub(crate) fn unhandled_init_dialog(repo: &mut Repo) {
+    repo.edit(DIALOG_RS, |text| text.replace("        control::WM_SETFONT | WM_INITDIALOG => Ok(Reply::Return(0)),", "        control::WM_SETFONT => Ok(Reply::Return(0)),"));
 }
 
 /// 自己試験: DefWindowProcA が 0x0090 を扱わなくなる。

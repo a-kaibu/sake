@@ -1,0 +1,167 @@
+//! ウィンドウの破棄の順序 (DestroyWindow の WM_UAHDESTROYWINDOW・隠す・WM_DESTROY を親から子へ・WM_NCDESTROY を子から親へ)。
+
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
+use super::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW, send, window_or_fail};
+use kome::ThreadId;
+use super::{Hwnd, Life};
+use crate::win::error::WinError;
+use crate::end::End;
+use crate::win::api::{FALSE, unsupported};
+use crate::win::callback::{Arg, DestroyStep, Then};
+use crate::win::{Reply, state};
+
+/// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
+///
+/// # 契約
+/// - 拒む: 作成か破棄の途中のウィンドウなら `End`
+/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
+/// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    const API: &str = "DestroyWindow";
+    let window = match window_or_fail(ctx, hwnd, FALSE)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    if window.thread != at.thread {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    match window.life {
+        Life::Alive => {}
+        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+    }
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
+        window.life = Life::Destroying;
+    }
+    // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
+    ctx.set_last_error(WinError::SUCCESS)?;
+    send(ctx, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
+}
+
+/// # 契約
+/// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
+/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
+/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
+pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
+    match step {
+        DestroyStep::UahDestroy => {
+            if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
+                let steps = hide_steps(ctx, hwnd)?;
+                return super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done });
+            }
+            destroy_hidden(ctx, hwnd, done)
+        }
+        DestroyStep::Destroy => destroy_child(ctx, hwnd, 0, done),
+        DestroyStep::ChildDestroy(index) => destroy_child(ctx, hwnd, index.saturating_add(1), done),
+        DestroyStep::ChildNcDestroy => {
+            let leaf = super::family::first_leaf(ctx.dll(), hwnd).ok_or(state("壊した子孫が無い"))?;
+            let window = ctx.dll_mut().forget(leaf).ok_or(state("壊した子孫が無い"))?;
+            super::needs::release_props(ctx, &window.props);
+            nc_destroy_next(ctx, hwnd, done)
+        }
+        DestroyStep::NcDestroy => {
+            let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
+            super::needs::release_props(ctx, &window.props);
+            Ok(Reply::Return(done))
+        }
+    }
+}
+
+/// 子孫の WM_DESTROY を親が先の順に送る (`index` 番目から)。送り終えたら子孫の WM_NCDESTROY へ移る (Windows: 親の WM_DESTROY の後で
+/// 子孫の WM_DESTROY、子孫の WM_NCDESTROY を子が先の順に送ってから親の WM_NCDESTROY)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `index` 番目の子孫があれば破棄の途中にして WM_DESTROY を送り、無ければ [`nc_destroy_next`] @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32) -> Result<Reply, End> {
+    let doomed = super::family::descendants(ctx.dll(), hwnd);
+    let Some(child) = usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied() else {
+        return nc_destroy_next(ctx, hwnd, done);
+    };
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&child) {
+        window.life = Life::Destroying;
+    }
+    send(ctx, child, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildDestroy(index), done })
+}
+
+/// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ `hwnd` へ送る。
+///
+/// # 契約
+/// - 後: 子孫があればその WM_NCDESTROY、無ければ `hwnd` の WM_NCDESTROY を送る答え @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn nc_destroy_next(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    match super::family::first_leaf(ctx.dll(), hwnd) {
+        Some(leaf) => send(ctx, leaf, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildNcDestroy, done }),
+        None => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
+    }
+}
+
+/// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
+///
+/// # 契約
+/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。最後に並べ直しの段
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
+    use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
+    const API: &str = "DestroyWindow";
+    const SWP_HIDE: u32 = 0x0097;
+    const SWP_HIDDEN: u32 = 0x2000_1897;
+    let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
+    let rect = window.window;
+    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
+    let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
+    let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
+    let mut steps = vec![
+        send(super::input::WM_WINDOWPOSCHANGING, pos([0; 4], SWP_HIDE)),
+        Step::Effect(Effect::Hide(hwnd)),
+        send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
+    ];
+    if ctx.dll().desktop.active == Some(hwnd) {
+        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
+        if others {
+            return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
+        }
+        let behind = ctx.dll().desktop.behind;
+        ctx.dll_mut().desktop.active = None;
+        ctx.dll_mut().desktop.behind = false;
+        // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
+        if behind {
+            steps.push(Step::DropFocus);
+        } else {
+            steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
+        }
+    }
+    steps.push(Step::Effect(Effect::Arranged));
+    Ok(steps)
+}
+
+/// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
+}

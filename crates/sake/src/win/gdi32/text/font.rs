@@ -27,6 +27,7 @@ use crate::win::Reply;
 use kome::Resource;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Gdi, Hgdi};
+use crate::win::division::floor_div;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 4] = [
@@ -403,17 +404,18 @@ impl Gdi {
     /// tmHeight (Windows 実機 guest/dialog.golden: 英字の幅 303・tmHeight 12 の書体で 6 と 12)。
     ///
     /// # 契約
-    /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントに結びつかなければ `NotMemoryFont`、大きさか幅が決まらなければ `Unsized`
+    /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントに結びつかなければ `NotMemoryFont`、大きさか幅が決まらないか 32 ビットに収まらなければ `Unsized`
     /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight @test(sake::guests dialog::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i64, i64), BaseUnitsError>)]
-    pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i64, i64), BaseUnitsError> {
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
+    pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let index = logical.bound_memfont_slot().ok_or(BaseUnitsError::NotMemoryFont)?;
         let (_, ttf) = self.memfonts.get(index).ok_or(BaseUnitsError::NotMemoryFont)?;
         let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
         let width = super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width;
-        Ok((width.div_euclid(26).saturating_add(1).div_euclid(2), height))
+        let across = floor_div(floor_div(width, 26).saturating_add(1), 2);
+        Ok((i32::try_from(across).map_err(|_| BaseUnitsError::Unsized)?, i32::try_from(height).map_err(|_| BaseUnitsError::Unsized)?))
     }
 }

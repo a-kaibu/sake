@@ -62,6 +62,12 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
+sake win::user32::dialog::tests::mul_div_rounds_halves_away_from_zero
+sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
+sake win::user32::dialog::tests::the_trial_startdlg_template_parses
+sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
+sake win::user32::family::tests::points_move_by_the_origin_difference
+sake win::user32::family::tests::sibling_steps_follow_the_child_order
 sake win::user32::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
 sake win::user32::geometry_tests::exhaustive_adjust_window_styles
 sake win::user32::geometry_tests::exhaustive_client_coordinates
@@ -738,6 +744,8 @@ sake::guests devcaps::any_working_host_matches_windows
 sake::guests devcaps::the_default_host_matches_windows
 sake::guests devopen::any_working_host_matches_windows
 sake::guests devopen::the_default_host_matches_windows
+sake::guests dialog::any_working_host_matches_windows
+sake::guests dialog::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows

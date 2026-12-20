@@ -204,14 +204,15 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
     if class.encoding == ClassEncoding::Wide {
         return Err(unsupported(API, User32Case::WideClassName));
     }
-    let room = usize::try_from(size).ok().and_then(|size| size.checked_sub(1)).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
-    let count = class.name.len().min(room);
-    let mut bytes = class.name.get(..count).map_or_default(<[u8]>::to_vec);
+    let room = size.checked_sub(1).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
+    let bytes_of_room = class.name.iter().take(usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
+    let mut bytes: Vec<u8> = bytes_of_room.copied().collect();
+    let count = u32::try_from(bytes.len()).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
     bytes.push(0);
     if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))
+    Ok(Reply::Return(count))
 }
 
 /// 点 `count` 個の (x, y) の 32 ビットの組を `dx`・`dy` だけ動かしたバイト。
@@ -299,22 +300,22 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
         return Err(unsupported(API, User32Case::EnableNonControl));
     }
     let was_disabled = window.style & WS_DISABLED != 0;
-    if !super::control::own_procedure(ctx, Hwnd(hwnd))? {
+    let Some(own) = super::control::own_control(ctx, Hwnd(hwnd))? else {
         return Err(unsupported(API, User32Case::EnableSubclassedControl));
-    }
-    let handle = Hwnd(hwnd);
+    };
+    let handle = own.hwnd();
     let steps = match (enable != 0, was_disabled) {
         (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
         (true, true) => {
             set_disabled(ctx, handle, false)?;
-            vec![Step::Send(Send::values(handle, WM_ENABLE, TRUE, 0))]
+            vec![Step::Send(Send::control(own, WM_ENABLE, TRUE, 0))]
         }
         (false, false) => {
             if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;
-            vec![Step::Send(Send::values(handle, WM_CANCELMODE, 0, 0)), Step::Send(Send::values(handle, WM_ENABLE, FALSE, 0))]
+            vec![Step::Send(Send::control(own, WM_CANCELMODE, 0, 0)), Step::Send(Send::control(own, WM_ENABLE, FALSE, 0))]
         }
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))

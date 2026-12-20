@@ -44,7 +44,7 @@ fn user_dialog_centered() {
     let size = i32::from(kani::any::<u16>());
     kani::assume(size <= width);
     let high = low + width;
-    let left = centered(low, high, size);
+    let Some(left) = centered(low, high, size) else { panic!("収まる箱の左端は 32 ビットに収まる") };
     let before = left - low;
     let after = high - (left + size);
     assert!(after - before == 0 || after - before == 1);
@@ -55,7 +55,9 @@ fn user_dialog_centered() {
 #[kani::unwind(1)]
 fn user_dialog_direct_results() {
     let message: u32 = kani::any();
-    let expected = (0x0132..=0x0138).contains(&message) || [0x0039, 0x002E, 0x002F, 0x0037, 0x0110].contains(&message);
+    let colour = 0x0132 <= message && message <= 0x0138;
+    let named = message == 0x0039 || message == 0x002E || message == 0x002F || message == 0x0037 || message == 0x0110;
+    let expected = colour || named;
     assert_eq!(direct_result(message), expected);
 }
 

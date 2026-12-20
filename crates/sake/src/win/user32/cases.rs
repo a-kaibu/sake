@@ -64,6 +64,7 @@ cases! {
         DialogMenuOrClass = "メニューかクラスのあるダイアログのテンプレート",
         DialogOwner = "持ち主のあるダイアログ",
         DialogShow = "WM_INITDIALOG の後で見せるダイアログ",
+        DialogSubclassed = "作成の途中でゲストが手続きを差し替えたダイアログ",
         DialogTextNotAnsi = "設定の code page にできないダイアログの文字",
         DialogWithoutFont = "DS_SETFONT の無いダイアログのテンプレート",
         DialogWithoutTabStop = "WS_TABSTOP の子の無いダイアログ",

@@ -130,3 +130,15 @@ temp_name_shape	8	u16 の全ての番号と区切りの有無
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
+user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
+user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
+user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
+user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
+user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
+user_dialog_mul_div_rounds	1	任意の i32 の三つの値。MulDiv の結果が正確な商から半分以内、0 で割れば -1。ゲストのメモリを除く
+user_dialog_units_to_pixels	1	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
+user_dialog_centered	1	任意の i32 の外枠と箱の大きさ。左右の余りの差が 0 か 1。作業領域の取得を除く
+user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続きの答えをそのまま返すのが WM_CTLCOLOR* と五つのメッセージだけであること。手続きの呼び出しを除く
+user_dialog_template_never_panics	18	任意の 16 バイトのテンプレート。解釈が止まらずに答えるか拒むこと。より長いテンプレートと資源の探索を除く
+user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
+user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く

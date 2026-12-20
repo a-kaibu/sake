@@ -49,6 +49,7 @@ pub(super) mod bytemap;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod destroy;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -800,12 +801,13 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 29] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 30] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
     &dialog::APIS,
+    &dialog::items::APIS,
     &family::APIS,
     &cursor::APIS,
     &display::APIS,

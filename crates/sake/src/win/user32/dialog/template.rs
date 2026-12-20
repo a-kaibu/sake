@@ -163,10 +163,9 @@ impl Reader<'_> {
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u16, TemplateError>)]
     fn word(&mut self) -> Result<u16, TemplateError> {
-        let end = self.at.checked_add(2).ok_or(TemplateError::Truncated { at: self.at })?;
-        let Some(&[low, high]) = self.bytes.get(self.at..end) else { return Err(TemplateError::Truncated { at: self.at }) };
-        self.at = end;
-        Ok(u16::from_le_bytes([low, high]))
+        let value = self.peek()?;
+        self.at = self.at.checked_add(2).ok_or(TemplateError::Truncated { at: self.at })?;
+        Ok(value)
     }
 
     /// 32 ビットの語を読んで進む。
