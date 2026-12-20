@@ -22,6 +22,21 @@ fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<
     data.get(..crate::guest::host_len(done)).map(Some).ok_or(state("転送量より短い内容"))
 }
 
+/// RDTSC の刻みの周波数 (1 GHz)。実機の周波数は CPU ごとに違い、ゲームは時計と比べて測る (BGI は 1 秒の
+/// timeGetTime の間の差を 1000000 で割って MHz にする) ので、決まった値を名乗る。
+pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
+
+/// 時刻 `now` の RDTSC の値。
+///
+/// # 契約
+/// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
+#[flux_rs::spec(fn(Instant) -> u64)]
+pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
+    now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
+}
+
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
 ///
 /// # 契約
@@ -169,6 +184,20 @@ impl Windows {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Edx, high);
         self.resume(env, thread, frame, low)
+    }
+
+    /// スレッド `thread` が RDTSC に当たった (CPU は命令の前の状態)。時刻の刻みの数を EDX:EAX に書いて次の命令へ進める。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: EDX:EAX を kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] の 1 GHz で刻む数。時刻とともに減らない)、EIP を RDTSC の次 (2 バイト先) にして実行待ちへ戻す @test(sake::guests rdtsc::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — レジスタを書いた後でスレッドを続けられずに止まる @test(sake::guests rdtsc::the_default_host_matches_windows)
+    pub fn time_stamp(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+        self.quiet_ended(env)?;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let frame = Frame { ret: cpu.eip.wrapping_add(2), esp: cpu.reg(Reg::Esp) };
+        self.resume64(env, thread, frame, time_stamp_count(env.kernel.now()))
     }
 
     /// 登録してあった待機の結果が確定した。

@@ -309,7 +309,10 @@ fn cpuid_reports_only_the_implemented_features() {
     assert_eq!((signature >> 8 & 0xF, features_ecx), (6, 0));
     // CLFLUSH の行は 8 語 (64 バイト、guest/sse.golden の cpuid.clflush_line)。
     assert_eq!(line >> 8 & 0xFF, 8);
-    for leaf in [2, 7, 0x8000_0000, 0x8000_0001, u32::MAX] {
+    // 拡張の範囲: 最大の番号は 0x80000001、拡張の機能は名乗らない。
+    assert_eq!(run_cpuid(0x8000_0000), [0x8000_0001, 0, 0, 0]);
+    assert_eq!(run_cpuid(0x8000_0001), [0, 0, 0, 0]);
+    for leaf in [2, 7, 0x8000_0002, 0x8000_0008, u32::MAX] {
         assert_eq!(run_cpuid(leaf), run_cpuid(1), "番号 {leaf:#x}");
     }
     let decodes = |bytes: &[u8]| {

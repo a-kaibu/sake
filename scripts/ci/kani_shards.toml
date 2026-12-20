@@ -182,5 +182,6 @@ proofs = [
     "sake:profile_fit_rules",
     "sake:profile_int_rules",
     "sake:folders_wide_errors",
+    "sake:time_stamp_follows_the_clock",
   ],
 ]

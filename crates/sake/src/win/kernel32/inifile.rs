@@ -147,20 +147,12 @@ const fn blank(unit: u16) -> bool {
 /// - 後: 先頭と末尾の空白とタブを全て除いた、`units` の中の切れ端 @test(profile_lines_follow_the_measured_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[must_use]
 #[flux_rs::spec(fn(&[u16]) -> &[u16])]
 pub fn trim(units: &[u16]) -> &[u16] {
-    let mut rest = units;
-    while let [first, tail @ ..] = rest
-        && blank(*first)
-    {
-        rest = tail;
-    }
-    while let [head @ .., last] = rest
-        && blank(*last)
-    {
-        rest = head;
-    }
-    rest
+    let start = units.iter().position(|unit| !blank(*unit)).unwrap_or(units.len());
+    let end = units.iter().rposition(|unit| !blank(*unit)).map_or(start, |last| last.saturating_add(1));
+    units.get(start..end).unwrap_or_default()
 }
 
 /// 値を囲む同じ引用符を外す。
@@ -169,10 +161,11 @@ pub fn trim(units: &[u16]) -> &[u16] {
 /// - 後: 2 文字以上で先頭と末尾が同じ `"` か `'` なら、それを外した中身と真。他はそのままと偽 @test(profile_lines_follow_the_measured_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[must_use]
 #[flux_rs::spec(fn(&[u16]) -> (&[u16], bool))]
 pub fn unquote(units: &[u16]) -> (&[u16], bool) {
-    match units {
-        [first, inner @ .., last] if first == last && matches!(*first, 0x22 | 0x27) => (inner, true),
+    match (units.first(), units.last(), units.get(1..units.len().saturating_sub(1))) {
+        (Some(first), Some(last), Some(inner)) if units.len() >= 2 && first == last && matches!(*first, 0x22 | 0x27) => (inner, true),
         _ => (units, false),
     }
 }
@@ -193,22 +186,25 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
     let mut lines = text.split(|unit| *unit == 0x0A).peekable();
     while let Some(raw) = lines.next() {
         let last = lines.peek().is_none();
-        let line = match raw {
-            [head @ .., 0x0D] if !last => head,
-            _ if !last => return Err(Kernel32Case::ProfileBareLineFeed),
-            _ => raw,
+        let line = if last {
+            raw
+        } else if raw.last() == Some(&0x0D) {
+            raw.get(..raw.len().saturating_sub(1)).unwrap_or_default()
+        } else {
+            return Err(Kernel32Case::ProfileBareLineFeed);
         };
         if line.contains(&0x0D) {
             return Err(Kernel32Case::ProfileBareCarriageReturn);
         }
         let trimmed = trim(line);
         match (line.first(), trimmed.first()) {
-            (_, None) => {}
-            (Some(0x3B), _) => {}
+            (_, None) | (Some(0x3B), _) => {}
             (_, Some(0x3B)) => return Err(Kernel32Case::ProfileIndentedComment),
             (Some(0x5B), _) => {
-                let [0x5B, inner @ .., 0x5D] = line else { return Err(Kernel32Case::ProfileSectionUnclosed) };
-                let name = trim(inner);
+                if line.len() < 2 || line.last() != Some(&0x5D) {
+                    return Err(Kernel32Case::ProfileSectionUnclosed);
+                }
+                let name = trim(line.get(1..line.len().saturating_sub(1)).unwrap_or_default());
                 if name.is_empty() || name.contains(&0x5D) {
                     return Err(Kernel32Case::ProfileSectionNameUnmeasured);
                 }
@@ -495,8 +491,8 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Res
 /// # 契約
 /// - 拒む: `read_text` の拒むもの、除いた後に空の名前 (測っていない) は `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: NULL なら `None`、他は前後の空白とタブを除いた名前 (引数の空白を除くことは guest/profile.golden の padded_raw・key_spaces)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Vec<u16>>, End>)]
@@ -691,10 +687,8 @@ fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, 
     let key = read_label(ctx, API, key)?;
     let default = read_text(ctx, API, default)?.unwrap_or_default();
     // 既定の値は後ろの空白だけを除く (guest/profile.golden の missing_trail)。前の空白と後ろのタブは測っていない。
-    let mut kept = default.as_slice();
-    while let [head @ .., 0x20] = kept {
-        kept = head;
-    }
+    let end = default.iter().rposition(|unit| *unit != 0x20).map_or(0, |last| last.saturating_add(1));
+    let kept = default.get(..end).unwrap_or_default();
     if matches!(kept.first(), Some(0x20 | 0x09)) || matches!(kept.last(), Some(0x09)) {
         return Err(unsupported(API, Kernel32Case::ProfileDefaultBlankUnmeasured));
     }

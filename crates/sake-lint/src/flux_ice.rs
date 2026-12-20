@@ -304,6 +304,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
             if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
                 report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
+            } else if rest_binding_elsewhere(line) {
+                report.add(path, at.saturating_add(1), "スライスの型紙の途中か while let・if let・let-else で残りを名前に束ねる (`[head @ .., last]`・`while let [first, tail @ ..]`) と Flux が止まる (unsupported statement。first・last・get(i..j) で読む)");
             }
             if inclusive_range_get(line) {
                 report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
@@ -486,7 +488,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 32] = [optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 34] = [rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
@@ -510,6 +512,40 @@ fn lifetime_in_sig(repo: &mut Repo) {
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
 fn dyn_fn_argument(repo: &mut Repo) {
     repo.edit("crates/sake-ssa/src/smt/outcome.rs", |text| format!("{text}\nfn broken(value: Value, v: {}Value) -> String) -> String {{ v(value) }}\n", "&dyn Fn("));
+}
+
+/// 行が、既に他の検査が拾う形 (`let [..., rest @ ..] = `・腕の `[..., rest @ ..] =>`) の他で、スライスの型紙の中で
+/// 残りを名前に束ねるか (`x @ ..` が `[` か `,` の後にある)。
+///
+/// # 契約
+/// - 後: 注釈でない行の `[` か `, ` の直後の名前に ` @ ..` が続き、他の二つの検査の形でなければ真
+fn rest_binding_elsewhere(line: &str) -> bool {
+    let code = line.trim_start();
+    if code.starts_with("//") || (code.starts_with('[') && line.contains(" @ ..]") && line.contains("=>")) {
+        return false;
+    }
+    let bytes = line.as_bytes();
+    let mut at = 0;
+    while let Some(found) = line.get(at..).and_then(|rest| rest.find(" @ ..")) {
+        let end = at.saturating_add(found);
+        let start = line.get(..end).map_or(0, |head| head.rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |i| i.saturating_add(1)));
+        let before = line.get(..start).map(str::trim_end).and_then(|head| head.as_bytes().last().copied());
+        if start < end && matches!(before, Some(b'[' | b',')) && bytes.get(start).is_some_and(|b| !b.is_ascii_digit()) {
+            return true;
+        }
+        at = end.saturating_add(5);
+    }
+    false
+}
+
+/// 自己試験: 空白を除く繰り返しを、while let のスライスの型紙で残りを束ねて書く (PR #119 の flux の失敗、inifile.rs)。
+fn rest_while_let(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(mut rest: &[u8]) -> usize {{\n    while let [_, {}] = rest {{\n        rest = tail;\n    }}\n    rest.len()\n}}\n", "tail @ .."));
+}
+
+/// 自己試験: 末尾を外すのに、スライスの型紙の途中で残りを束ねる (PR #119 の flux の失敗、inifile.rs)。
+fn rest_middle(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(line: &[u8]) -> &[u8] {{\n    let [{}, 13] = line else {{ return line }};\n    head\n}}\n", "head @ .."));
 }
 
 /// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
