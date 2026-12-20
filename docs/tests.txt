@@ -32,12 +32,14 @@ sake win::gdi32::wide::tests::whole_pixel_translations_preserve_wide_outlines
 sake win::gdi32::wide::tests::width5_square_miter_has_the_measured_outer_points
 sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
+sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
 sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
+sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
 sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
@@ -59,7 +61,7 @@ sake win::pixels::tests::masks_from_words_take_contiguous_fields
 sake win::pixels::tests::masks_pack_and_unpack_each_channel
 sake win::pixels::tests::pixels_read_and_write_their_bytes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
-sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table
+sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
 sake win::user32::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
@@ -600,6 +602,7 @@ sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows
 sake::guests charlower::the_default_host_matches_windows
+sake::guests charlower_matches_japanese_windows
 sake::guests classexa::any_working_host_matches_windows
 sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
@@ -766,8 +769,10 @@ sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
+sake::guests every_japanese_golden_has_a_test
 sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
+sake::guests exename_matches_japanese_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -926,6 +931,7 @@ sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
+sake::guests loadstr_matches_japanese_windows
 sake::guests loadstrw::any_working_host_matches_windows
 sake::guests loadstrw::the_default_host_matches_windows
 sake::guests locale::any_working_host_matches_windows
@@ -942,6 +948,7 @@ sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
 sake::guests mbcs::the_default_host_matches_windows
+sake::guests mbcs_matches_japanese_windows
 sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
@@ -998,8 +1005,10 @@ sake::guests nchit::any_working_host_matches_windows
 sake::guests nchit::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
 sake::guests nls::the_default_host_matches_windows
+sake::guests nls_matches_japanese_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
+sake::guests oemchar_matches_japanese_windows
 sake::guests olepicture::any_working_host_matches_windows
 sake::guests olepicture::the_default_host_matches_windows
 sake::guests onceadjust::any_working_host_matches_windows

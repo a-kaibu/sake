@@ -68,6 +68,10 @@ proofs = [
   ],
   [
     "sake:user_metric_wide_history_scope",
+    "sake:user_japanese_byte_maps",
+    "sake:user_load_string_japanese_bytes",
+    "sake:kernel32_japanese_screen_names",
+    "sake:crt_setmbcp_unsupported_matches_the_pair",
     "sake:performance_count_is_monotonic_and_never_zero",
     "sake:file_read_completion_selects_only_reported_prefix",
     "sake:crt_read_unsupported_matches_the_exact_pair",

@@ -23,6 +23,62 @@ fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(
     }
 }
 
+/// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と既定の ANSI コードページ 932 で動かし、日本語版
+/// Windows 実機の標準出力 (guest/<名前>.ja-golden) と比べる。
+#[cfg(test)]
+fn matches_japanese_windows(name: &str) -> Result<(), String> {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
+    let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
+    let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
+    let program = sake::run::Program::exe(guest.exe).named(file);
+    scenario::matches_windows(program, *golden, guest.exit, sake_host_fake::Behavior::default())
+}
+
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
+#[test]
+fn every_japanese_golden_has_a_test() {
+    let tested = ["charlower", "exename", "loadstr", "mbcs", "nls", "oemchar"];
+    for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
+        assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
+    }
+}
+
+/// `guest/charlower.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn charlower_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("charlower"), Ok(()));
+}
+
+/// `guest/exename.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn exename_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("exename"), Ok(()));
+}
+
+/// `guest/loadstr.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn loadstr_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("loadstr"), Ok(()));
+}
+
+/// `guest/mbcs.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn mbcs_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("mbcs"), Ok(()));
+}
+
+/// `guest/nls.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn nls_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("nls"), Ok(()));
+}
+
+/// `guest/oemchar.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn oemchar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
+}
+
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
 #[cfg(test)]
 struct Regression {

@@ -59,6 +59,25 @@ pub enum Kind {
     Name = 4,
 }
 
+impl Kind {
+    /// 種類のバイト ([`kind_of`] の逆)。
+    ///
+    /// # 契約
+    /// - 後: `kind_of(k.byte()) == Some(k)` @kani(shell_item_kinds)
+    ///
+    /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
+    #[flux_rs::spec(fn(Kind) -> u8)]
+    #[must_use]
+    pub const fn byte(self) -> u8 {
+        match self {
+            Kind::Whole => 1,
+            Kind::Computer => 2,
+            Kind::Drive => 3,
+            Kind::Name => 4,
+        }
+    }
+}
+
 /// 種類のバイト `byte` の種類。
 ///
 /// # 契約
@@ -111,7 +130,7 @@ fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
         let size = u16::try_from(text.len().checked_add(5)?).ok()?;
         bytes.extend_from_slice(&size.to_le_bytes());
         bytes.extend_from_slice(&MARK);
-        bytes.push(kind as u8);
+        bytes.push(kind.byte());
         bytes.extend_from_slice(text);
     }
     bytes.extend_from_slice(&[0, 0]);

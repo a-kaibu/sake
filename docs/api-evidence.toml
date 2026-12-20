@@ -646,6 +646,18 @@ apis = ["kernel32!EnumSystemLocalesA"]
 clauses = []
 kani = "locale_listing_flags"
 domain = "EnumSystemLocalesA の旗の扱い"
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharNextA"]
+clauses = []
+kani = "user_japanese_byte_maps"
+test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
+domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!LoadStringA"]
+clauses = []
+kani = "user_load_string_japanese_bytes"
+test = "sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes"
+domain = "全ての UTF-16 の単位の 932 の ANSI のバイト数と ASCII。資源の塊の読み込みと切り詰めを除く"
 
 [[check]]
 apis = ["kernel32!GetLocaleInfoA"]
@@ -826,3 +838,11 @@ apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
 clauses = []
 kani = "shell_item_kinds"
 domain = "SHGetPathFromIDListA の項目の読み方"
+kani = "kernel32_japanese_screen_names"
+test = "sake win::kernel32::nls::tests::japanese_screen_names_come_first"
+domain = "種類 0x0000-0x0080 と 0x1000-0x1020 × 英語・日本語の地域。日本語の設定の値の引き方と 0 の終わり。ゲストへの書き込みと長さの扱いを除く"
+
+[[check]]
+apis = ["msvcrt!_setmbcp"]
+clauses = []
+kani = "crt_setmbcp_unsupported_matches_the_pair"

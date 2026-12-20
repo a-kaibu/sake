@@ -32,3 +32,14 @@ fn the_table_matches_the_golden() {
     let listed: Vec<String> = ALTERNATE_SORTS.iter().map(|lcid| format!("{lcid:08x}")).collect();
     assert_eq!(alternate, Some(format!("enum.alternate: {}", listed.join(" "))).as_deref());
 }
+
+/// 測った全ての種類と、表に無い種類で、日本語の設定の地域の値の性質が成り立つ (Kani の
+/// `kernel32_japanese_screen_names` と同じ性質)。
+#[test]
+fn japanese_screen_names_come_first() {
+    for kind in (0..=0x0080).chain(0x1000..=0x1020) {
+        for japanese in [false, true] {
+            super::japanese_screen_holds(kind, japanese);
+        }
+    }
+}

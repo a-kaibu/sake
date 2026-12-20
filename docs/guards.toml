@@ -1015,13 +1015,13 @@ functions = [
 
 [[guard]]
 replaces = "measured-indices:japanese-oem"
-keeps = "日本語の設定の OemToCharA・CharToOemA は 932 の一バイトの文字を測った 932 の表で読んで戻す (そのまま写すと思い込まない)"
+keeps = "日本語の設定の OemToCharA・CharToOemA は、日本語版 Windows 実機 (OEM も ANSI も 932) どおりどのバイトもそのまま写す (guest/oemchar.ja-golden)"
 tests = [
-    "sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table",
+    "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay",
+    "sake::guests oemchar_matches_japanese_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/bytemap.rs japanese_unit",
-    "crates/sake/src/win/user32/bytemap.rs japanese_byte",
+    "crates/sake/src/win/user32/bytemap.rs map",
 ]
 
 [[guard]]

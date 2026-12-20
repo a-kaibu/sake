@@ -8,6 +8,9 @@ use super::{Kind, append_item, kind_of};
 fn shell_item_kinds() {
     let byte: u8 = kani::any();
     assert_eq!(kind_of(byte).is_some(), (1..=4).contains(&byte));
+    if let Some(kind) = kind_of(byte) {
+        assert_eq!(kind.byte(), byte);
+    }
     let item: [u8; 3] = kani::any();
     let mut path = Vec::new();
     let answer = append_item(&mut path, &item);
