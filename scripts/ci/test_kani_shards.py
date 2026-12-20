@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import kani_batch_receipt
 import kani_shards as kani
 
 
@@ -110,6 +111,43 @@ class Shards(unittest.TestCase):
         self.paths[0].write_text('{"shard":0,' + text[1:], encoding="utf-8")
         with self.assertRaises(ValueError):
             self.verify()
+
+
+class ClockBatch(unittest.TestCase):
+    names = ["win::winmm::proofs::first", "win::winmm::proofs::second", "win::winmm::proofs::third"]
+
+    def report(self):
+        return {"verification_results": {
+            "summary": {"total_harnesses": 3, "executed": 3, "successful": 3,
+                        "failed": 0, "status": "completed"},
+            "results": [{"harness_id": name, "status": "Success"} for name in reversed(self.names)],
+        }}
+
+    def test_exact_result_set_matches_independent_of_order(self):
+        kani_batch_receipt.verify(self.report(), self.names)
+
+    def test_rejects_missing_duplicate_extra_failed_and_incomplete_results(self):
+        for change in ("missing", "duplicate", "extra", "failure", "incomplete", "short-count", "bool-zero"):
+            with self.subTest(change=change):
+                report = self.report()
+                receipt = report["verification_results"]
+                results = receipt["results"]
+                if change == "missing":
+                    results.pop()
+                elif change == "duplicate":
+                    results[1] = results[0]
+                elif change == "extra":
+                    results[0]["harness_id"] = "other::first"
+                elif change == "failure":
+                    results[0]["status"] = "Failure"
+                elif change == "incomplete":
+                    receipt["summary"]["status"] = "completed_with_fail_fast"
+                elif change == "short-count":
+                    receipt["summary"]["successful"] = 2
+                elif change == "bool-zero":
+                    receipt["summary"]["failed"] = False
+                with self.assertRaises(ValueError):
+                    kani_batch_receipt.verify(report, self.names)
 
 
 if __name__ == "__main__":
