@@ -1,4 +1,5 @@
 nchit: start
+last_input=0x00000002
 class=0x00000001
 class.under=0x00000001
 windows=0x00000001

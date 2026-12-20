@@ -37,7 +37,10 @@ impl Hit {
     ///
     /// # 契約
     /// - 後: HTCLIENT は `Client`、HTTRANSPARENT は `Transparent`、他は `Outside` @test(sake::guests nchit::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 戻り値はどの値でも (手続きが返した値を分けるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Hit)]
     pub const fn of(result: u32) -> Hit {
         match result {
             HTCLIENT => Hit::Client,
@@ -50,7 +53,10 @@ impl Hit {
     ///
     /// # 契約
     /// - 後: `of` の逆 @test(sake::guests nchit::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (手続きが返した値を写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Hit) -> u32)]
     pub const fn code(self) -> u32 {
         match self {
             Hit::Client => HTCLIENT,

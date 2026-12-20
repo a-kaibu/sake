@@ -211,6 +211,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     idle = CreateEventA(NULL, TRUE, FALSE, NULL);
     put("nchit: start\r\n");
+    line("last_input", take_last_input());
 
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
