@@ -64,3 +64,14 @@ processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
+object_name_namespaces	10	dropped_prefix の長さ 0..9 の全バイト列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
+given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
+default_locale_of_code_page	1	locale_of の両方のコードページの設定。
+system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
+load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
+proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
+thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
+lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
+f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
+f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X・FYL2XP1・F2XM1。級数と log2 は本物の範囲 (2^-20000 から 2^20) の任意の値に置き換える (値は実機と libm の比較)
+printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。

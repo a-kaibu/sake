@@ -392,3 +392,88 @@ apis = ["kernel32!HeapSetInformation"]
 clauses = []
 kani = "heap_set_information_steps"
 domain = "HeapSetInformation の種類・置き場・長さ・値からの答えの決め方 (全 u32)。ヒープのハンドルの確かめ、値の読み込みのアクセス違反は guest/sysmisc.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!OpenMutexA"]
+clauses = []
+kani = "object_name_namespaces"
+domain = "イベントと mutex の名前の名前空間の扱い (長さ 0..9 の全バイト列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!InitializeCriticalSectionAndSpinCount"]
+clauses = []
+kani = "given_spin_bits"
+domain = "InitializeCriticalSectionAndSpinCount の SpinCount の値 (全 u32)。構造体の他の欄と書き込みは guest/spincount.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetSystemDefaultLCID"]
+clauses = []
+kani = "default_locale_of_code_page"
+domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!SystemTimeToFileTime"]
+clauses = []
+kani = "system_time_fields"
+domain = "SystemTimeToFileTime の欄の確かめ方 (全 u64 の欄) と決まった日時の値。全ての日付の日の数と書き込みは guest/trialmisc.c・guest/dostime.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!LoadLibraryExW"]
+clauses = []
+kani = "load_ex_routes"
+test = "sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors"
+domain = "LoadLibraryExW の旗の扱い (全 u32) と旗ごとの最後のエラーの選び方。測った名前の表は単体試験、名前の読み込みとハンドルは guest/loadexw.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetProcAddress"]
+clauses = []
+kani = "proc_lookup_decision"
+domain = "GetProcAddress の表の DLL の結果の決め方 (export の 3 通り × 関数の有無)。export の表そのものと序数、入口の番地は guest/exports.c・guest/dynamic.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!DisableThreadLibraryCalls"]
+clauses = []
+kani = "thread_calls_decision"
+domain = "DisableThreadLibraryCalls のハンドルの種類からの答え (全 32 通り)。ハンドルの種類の見分け方と知らせが止まることは guest/sysmisc.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!lstrcatA"]
+clauses = []
+kani = "lstrcat_backward_writes"
+domain = "lstrcatA の書き込みの順 (任意の書き先の終わり、長さ 0..3)。終わりの探し方、読み切ってから書くこと、fault での止まり方は guest/lstr.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!floor", "msvcrt!ceil", "msvcrt!_ftol"]
+clauses = []
+kani = "f80_conversions_never_panic"
+domain = "C の実装が使う x87 の FRNDINT (整数への丸め) と FISTP (64 ビットの整数への丸め) の sake-cpu の実装が、全ての 80 ビットの値と方向で止まらないこと。値、制御語の戻し方、errno は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!ldexp", "msvcrt!_CIpow"]
+clauses = []
+kani = "f80_scale_never_panics"
+domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!_CIpow"]
+clauses = []
+kani = "f80_log_and_exp_never_panic"
+domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!frexp"]
+clauses = []
+kani = "f80_mul_never_panics"
+domain = "C の実装が非正規化数の正規化に使う x87 の掛け算の sake-cpu の実装が全ての値の組・精度・方向で止まらないこと。ビットの分け方、±0・無限大・NaN と errno は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!_adjust_fdiv"]
+clauses = []
+kani = "f80_div_never_panics"
+domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["user32!wsprintfA"]
+clauses = []
+kani = "printf_fill_and_refusal"
+domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"

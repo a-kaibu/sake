@@ -85,23 +85,34 @@ const GLOBAL: &[u8] = b"Global\\";
 /// (印の無い名前はバックスラッシュを含まないので重ならない)。
 ///
 /// # 契約
-/// - 拒む: `Local\`・`Global\` 以外のバックスラッシュ (他の名前空間)、印の後のバックスラッシュは `api` の `Unsupported`
-/// - 後: `Local\` を外した名前か、`Global\` の付いた名前か、バックスラッシュの無い名前 @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 拒む: [`dropped_prefix`] が None なら `api` の `Unsupported`
+/// - 後: 名前から [`dropped_prefix`] のバイトを外した鍵 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
 #[flux_rs::sig(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
-fn namespaced(api: &'static str, text: Vec<u8>) -> Result<Vec<u8>, End> {
-    let (key, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
-        (rest.to_vec(), rest)
+fn namespaced(api: &'static str, mut text: Vec<u8>) -> Result<Vec<u8>, End> {
+    let Some(dropped) = dropped_prefix(&text) else { return Err(unsupported(api, Kernel32Case::NameWithBackslash)) };
+    text.drain(..dropped);
+    Ok(text)
+}
+
+/// 名前の鍵にするとき先頭から外すバイトの数。
+///
+/// # 契約
+/// - 拒む: `Local\`・`Global\` 以外のバックスラッシュ (他の名前空間)、印の後のバックスラッシュは None
+/// - 後: `Local\` で始まれば 6、他 (`Global\` で始まるか、バックスラッシュの無い名前) は 0 @kani(object_name_namespaces)
+///
+/// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
+#[flux_rs::sig(fn(&[u8]) -> Option<usize>)]
+fn dropped_prefix(text: &[u8]) -> Option<usize> {
+    let (dropped, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
+        (LOCAL.len(), rest)
     } else if let Some(rest) = text.strip_prefix(GLOBAL) {
-        (text.clone(), rest)
+        (0, rest)
     } else {
-        (text.clone(), text.as_slice())
+        (0, text)
     };
-    if rest.contains(&b'\\') {
-        return Err(unsupported(api, Kernel32Case::NameWithBackslash));
-    }
-    Ok(key)
+    if rest.contains(&b'\\') { None } else { Some(dropped) }
 }
 
 /// 一つのオブジェクトの名前とハンドルの数。
@@ -202,3 +213,6 @@ impl Objects {
         Ok(Closed::Last)
     }
 }
+
+#[cfg(kani)]
+mod proofs;

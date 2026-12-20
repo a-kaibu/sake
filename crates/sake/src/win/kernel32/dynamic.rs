@@ -245,6 +245,41 @@ const ROUTES: [Route; 23] = [
     Route { name: "user32", target: "user32", system32: After::Set(SXS_KEY_NOT_FOUND), plain: After::Keep },
 ];
 
+impl Route {
+    /// 旗の後の最後のエラー。
+    ///
+    /// # 契約
+    /// - 後: LOAD_LIBRARY_SEARCH_SYSTEM32 なら `system32`、旗 0 なら `plain` @kani(load_ex_routes)
+    const fn after(&self, system32: bool) -> After {
+        if system32 { self.system32 } else { self.plain }
+    }
+}
+
+/// `LoadLibraryExW` の旗が LOAD_LIBRARY_SEARCH_SYSTEM32 か。
+///
+/// # 契約
+/// - 拒む: 0 と LOAD_LIBRARY_SEARCH_SYSTEM32 の他 (測っていない旗) は None
+/// - 後: LOAD_LIBRARY_SEARCH_SYSTEM32 なら真、0 なら偽 @kani(load_ex_routes)
+///
+/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32) -> Option<bool>)]
+const fn search_system32(flags: u32) -> Option<bool> {
+    match flags {
+        0 => Some(false),
+        LOAD_LIBRARY_SEARCH_SYSTEM32 => Some(true),
+        _ => None,
+    }
+}
+
+/// 測った名前 `stem` の道。
+///
+/// # 契約
+/// - 拒む: 測っていない名前は None
+/// - 後: 同じ名前の道 (名前は表で一つずつ) @test(the_measured_routes_are_unique_and_keep_errors)
+fn route_of(stem: &str) -> Option<&'static Route> {
+    ROUTES.iter().find(|route| route.name == stem)
+}
+
 /// DLL を UTF-16 の名前と旗で読み込む。
 ///
 /// # 契約
@@ -262,11 +297,7 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     if file != 0 {
         return Err(unsupported(API, Kernel32Case::NonzeroReservedArg));
     }
-    let system32 = match flags {
-        0 => false,
-        LOAD_LIBRARY_SEARCH_SYSTEM32 => true,
-        _ => return Err(unsupported(API, Kernel32Case::OtherLoadFlags)),
-    };
+    let Some(system32) = search_system32(flags) else { return Err(unsupported(API, Kernel32Case::OtherLoadFlags)) };
     if name.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullName));
     }
@@ -279,11 +310,11 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     }
     let wanted = compared(&text);
     let stem = module_stem(&wanted).to_owned();
-    if let Some(route) = ROUTES.iter().find(|route| route.name == stem) {
+    if let Some(route) = route_of(&stem) {
         let module = ctx.dll_mut().table_modules.entry(route.target.to_owned()).or_default();
         module.loads = module.loads.checked_add(1).ok_or(unsupported(API, Kernel32Case::LoadCountOverflow))?;
         let handle = needs::table_handle(ctx, route.target)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
-        if let After::Set(error) = if system32 { route.system32 } else { route.plain } {
+        if let After::Set(error) = route.after(system32) {
             ctx.set_last_error(error)?;
         }
         return Ok(Reply::Return(handle));
@@ -472,9 +503,9 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
 
 /// 表の DLL の名前を引いた結果。
 #[derive(Debug)]
-enum Lookup {
+enum Lookup<S> {
     /// 互換層の関数。
-    Api(&'static Api),
+    Api(S),
     /// Windows の DLL が export するが、互換層が持たない関数 (呼ばれたら止まる入口)。
     Missing,
     /// Windows の DLL が export しない名前 (NULL と ERROR_PROC_NOT_FOUND)。
@@ -490,7 +521,7 @@ enum Lookup {
 /// # 契約
 /// - 後: Windows が export し互換層の表に在れば `Api`、互換層に無ければ `Missing`、Windows が export しなければ `Absent`、
 ///   export を測っていない DLL は `Unmeasured` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-fn table_symbol(stem: &str, name: &str) -> Lookup {
+fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
     let symbol = Symbol::Name(name.to_owned());
     let own = crate::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(crate::win::api::Dll::Kernel32) } else { own };
@@ -500,6 +531,14 @@ fn table_symbol(stem: &str, name: &str) -> Lookup {
         Some(crate::win::api::Dll::Sake) => Some(spec.is_some()),
         _ => crate::win::exports::exported(stem, name),
     };
+    lookup(exported, spec)
+}
+
+/// Windows が export するか (`exported`、測っていなければ None) と互換層の関数 (`spec`) からの結果。
+///
+/// # 契約
+/// - 後: export し関数があれば `Api`、関数が無ければ `Missing`、export しなければ `Absent`、測っていなければ `Unmeasured` @kani(proc_lookup_decision)
+const fn lookup<S: Copy>(exported: Option<bool>, spec: Option<S>) -> Lookup<S> {
     match (exported, spec) {
         (Some(true), Some(spec)) => Lookup::Api(spec),
         (Some(true), None) => Lookup::Missing,
@@ -517,19 +556,88 @@ fn table_symbol(stem: &str, name: &str) -> Lookup {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,)) -> Result<Reply, End> {
     let module = module.get();
-    if module != 0 && module == ctx.core().image_base {
-        if ctx.core().tls.is_some() {
-            return Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks));
-        }
-        return Ok(Reply::Return(TRUE));
-    }
-    if let Some(loaded) = ctx.parts().1.modules.iter_mut().find(|loaded| loaded.base == module) {
-        loaded.thread_calls = false;
-        return Ok(Reply::Return(TRUE));
-    }
+    let exe = module != 0 && module == ctx.core().image_base;
+    let guest = ctx.core().modules.iter().position(|loaded| loaded.base == module);
     let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| ctx.dll().table_modules.get(&stem).is_some_and(|table| table.imported || table.loads != 0));
-    if module != 0 && loaded_table {
-        return Ok(Reply::Return(TRUE));
+    match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.core().tls.is_some(), guest: guest.is_some(), loaded_table }) {
+        ThreadCalls::Unmeasured => Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks)),
+        ThreadCalls::Done => Ok(Reply::Return(TRUE)),
+        ThreadCalls::StopGuest => {
+            if let Some(loaded) = guest.and_then(|index| ctx.parts().1.modules.get_mut(index)) {
+                loaded.thread_calls = false;
+            }
+            Ok(Reply::Return(TRUE))
+        }
+        ThreadCalls::NotFound => ctx.fail(WinError::MOD_NOT_FOUND, FALSE),
     }
-    ctx.fail(WinError::MOD_NOT_FOUND, FALSE)
+}
+
+/// DisableThreadLibraryCalls に渡したハンドルが何か。
+#[derive(Clone, Copy, Debug)]
+struct HandleKind {
+    /// NULL。
+    null: bool,
+    /// 実行ファイルの基底。
+    exe: bool,
+    /// 実行ファイルが TLS の関数を持つ。
+    exe_tls: bool,
+    /// 読み込んだゲストの DLL の基底。
+    guest: bool,
+    /// 読み込んだ表の DLL のハンドル。
+    loaded_table: bool,
+}
+
+/// DisableThreadLibraryCalls の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ThreadCalls {
+    /// Windows で測っていない (TLS の関数を持つ実行ファイル)。
+    Unmeasured,
+    /// 何も変えず TRUE。
+    Done,
+    /// ゲストの DLL の知らせを止めて TRUE。
+    StopGuest,
+    /// MOD_NOT_FOUND で FALSE。
+    NotFound,
+}
+
+/// ハンドルの種類からの答え (guest/sysmisc.golden の threadcalls.*)。
+///
+/// # 契約
+/// - 後: 実行ファイルは TLS の関数があれば測っていない・無ければ TRUE、ゲストの DLL は知らせを止めて TRUE、NULL でない読み込んだ表の DLL は TRUE、他は MOD_NOT_FOUND @kani(thread_calls_decision)
+const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
+    if module.exe {
+        return if module.exe_tls { ThreadCalls::Unmeasured } else { ThreadCalls::Done };
+    }
+    if module.guest {
+        return ThreadCalls::StopGuest;
+    }
+    if !module.null && module.loaded_table { ThreadCalls::Done } else { ThreadCalls::NotFound }
+}
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::{After, ROUTES, SXS_KEY_NOT_FOUND, route_of};
+    use crate::win::error::WinError;
+
+    /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
+    /// ERROR_FILE_NOT_FOUND) と user32 (LOAD_LIBRARY_SEARCH_SYSTEM32 だけ ERROR_SXS_KEY_NOT_FOUND) だけ (guest/loadexw.golden)。
+    #[test]
+    fn the_measured_routes_are_unique_and_keep_errors() {
+        for pair in ROUTES.windows(2) {
+            assert!(pair.first().map(|route| route.name) < pair.get(1).map(|route| route.name), "{pair:?}");
+        }
+        for route in &ROUTES {
+            assert!(route_of(route.name).is_some_and(|found| found.name == route.name && found.target == route.target), "{}", route.name);
+            let (system32, plain) = match route.name {
+                "api-ms-win-core-winrt-l1-1-0" => (After::Set(WinError::FILE_NOT_FOUND), After::Set(WinError::FILE_NOT_FOUND)),
+                "user32" => (After::Set(SXS_KEY_NOT_FOUND), After::Keep),
+                _ => (After::Keep, After::Keep),
+            };
+            assert_eq!((route.after(true), route.after(false)), (system32, plain), "{}", route.name);
+        }
+        assert!(route_of("api-ms-win-core-unmeasured-l1-1-0").is_none());
+    }
 }

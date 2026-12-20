@@ -1,0 +1,55 @@
+//! LoadLibraryExW の旗と道の最後のエラー (`search_system32`・`Route::after`。測った名前の表は単体試験)、GetProcAddress の表の DLL の
+//! 結果の決め方 (`lookup`)、DisableThreadLibraryCalls の答え (`thread_calls_answer`) の性質。ゲストの名前の読み込み、
+//! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
+//! guest/dynamic.c・guest/sysmisc.c の縦断試験。
+
+use super::{After, HandleKind, LOAD_LIBRARY_SEARCH_SYSTEM32, Lookup, Route, ThreadCalls, lookup, search_system32, thread_calls_answer};
+use crate::win::error::WinError;
+
+fn any_after() -> After {
+    if kani::any() { After::Keep } else { After::Set(WinError(kani::any())) }
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn load_ex_routes() {
+    let flags: u32 = kani::any();
+    match search_system32(flags) {
+        Some(system32) => assert_eq!(system32, flags == LOAD_LIBRARY_SEARCH_SYSTEM32),
+        None => assert!(flags != 0 && flags != LOAD_LIBRARY_SEARCH_SYSTEM32),
+    }
+    // 旗ごとの最後のエラーは、その旗の欄。
+    let route = Route { name: "", target: "", system32: any_after(), plain: any_after() };
+    assert_eq!(route.after(true), route.system32);
+    assert_eq!(route.after(false), route.plain);
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn proc_lookup_decision() {
+    let exported: Option<bool> = kani::any();
+    // 互換層の関数は任意の値で表す (結果はそれをそのまま運ぶ)。
+    let spec: Option<u8> = kani::any();
+    match lookup(exported, spec) {
+        Lookup::Api(found) => {
+            assert_eq!(exported, Some(true));
+            assert_eq!(spec, Some(found));
+        }
+        Lookup::Missing => assert!(exported == Some(true) && spec.is_none()),
+        Lookup::Absent => assert_eq!(exported, Some(false)),
+        Lookup::Unmeasured => assert!(exported.is_none()),
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn thread_calls_decision() {
+    let kind = HandleKind { null: kani::any(), exe: kani::any(), exe_tls: kani::any(), guest: kani::any(), loaded_table: kani::any() };
+    let answer = thread_calls_answer(kind);
+    match answer {
+        ThreadCalls::Unmeasured => assert!(kind.exe && kind.exe_tls),
+        ThreadCalls::Done => assert!((kind.exe && !kind.exe_tls) || (!kind.exe && !kind.guest && !kind.null && kind.loaded_table)),
+        ThreadCalls::StopGuest => assert!(!kind.exe && kind.guest),
+        ThreadCalls::NotFound => assert!(!kind.exe && !kind.guest && (kind.null || !kind.loaded_table)),
+    }
+}

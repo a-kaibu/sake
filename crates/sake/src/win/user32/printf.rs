@@ -119,27 +119,78 @@ fn piece(format: &[u8], mut at: usize) -> Result<(Piece, usize), End> {
 /// 幅に合わせて詰める。
 ///
 /// # 契約
-/// - 後: `body` が幅より短ければ、左寄せなら後ろに空白、0 埋めなら `sign` と `body` の間に 0、他は前に空白を足す
+/// - 後: [`fill_of`] の場所に、その数の空白か 0 を足して `sign` と `body` を並べる
 /// - 変える: out
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&mut Vec<u8>, Spec, &[u8], &[u8]))]
 fn pad(out: &mut Vec<u8>, spec: Spec, sign: &[u8], body: &[u8]) {
-    let length = sign.len().saturating_add(body.len());
-    let fill = spec.width.saturating_sub(length);
-    if spec.left {
-        out.extend_from_slice(sign);
-        out.extend_from_slice(body);
-        out.resize(out.len().saturating_add(fill), b' ');
-    } else if spec.zero {
-        out.extend_from_slice(sign);
-        out.resize(out.len().saturating_add(fill), b'0');
-        out.extend_from_slice(body);
-    } else {
-        out.resize(out.len().saturating_add(fill), b' ');
-        out.extend_from_slice(sign);
-        out.extend_from_slice(body);
+    let (place, fill) = fill_of(spec, sign.len().saturating_add(body.len()));
+    match place {
+        Fill::After => {
+            out.extend_from_slice(sign);
+            out.extend_from_slice(body);
+            out.resize(out.len().saturating_add(fill), b' ');
+        }
+        Fill::Zeros => {
+            out.extend_from_slice(sign);
+            out.resize(out.len().saturating_add(fill), b'0');
+            out.extend_from_slice(body);
+        }
+        Fill::Before => {
+            out.resize(out.len().saturating_add(fill), b' ');
+            out.extend_from_slice(sign);
+            out.extend_from_slice(body);
+        }
     }
+}
+
+/// 詰める場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fill {
+    /// 後ろに空白 (左寄せ)。
+    After,
+    /// 符号と数字の間に 0 (0 埋め)。
+    Zeros,
+    /// 前に空白。
+    Before,
+}
+
+/// 符号と数字を合わせた長さ `length` を幅に合わせる場所と数。
+///
+/// # 契約
+/// - 後: 左寄せなら後ろ、0 埋めなら間、他は前に、幅から `length` を引いた数 (短くなければ 0) @kani(printf_fill_and_refusal)
+///
+/// 篩型で絞らない: 長さは書く文字の数で、幅は書式の数
+#[flux_rs::sig(fn(Spec, usize) -> (Fill, usize))]
+const fn fill_of(spec: Spec, length: usize) -> (Fill, usize) {
+    let fill = spec.width.saturating_sub(length);
+    let place = if spec.left {
+        Fill::After
+    } else if spec.zero {
+        Fill::Zeros
+    } else {
+        Fill::Before
+    };
+    (place, fill)
+}
+
+/// 整数の書式で Windows で測っていない組。
+///
+/// # 契約
+/// - 後: 精度、`#` と幅か 0 埋め、0 埋めと左寄せ、`h` で 16 ビットに収まらない値、負の値の 0 埋め、10 進の `#` なら真 @kani(printf_fill_and_refusal)
+///
+/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u8, Spec, u32) -> bool)]
+fn integer_unmeasured(kind: u8, spec: Spec, value: u32) -> bool {
+    let decimal_signed = matches!(kind, b'd' | b'i');
+    let signed = value.cast_signed();
+    spec.precision.is_some()
+        || (spec.prefix && (spec.width != 0 || spec.zero))
+        || (spec.zero && spec.left)
+        || (spec.short && !(u16::try_from(value).is_ok() || (decimal_signed && i16::try_from(signed).is_ok())))
+        || (spec.zero && decimal_signed && signed < 0)
+        || (spec.prefix && matches!(kind, b'd' | b'i' | b'u'))
 }
 
 /// 整数の書式を書く。
@@ -153,14 +204,10 @@ fn pad(out: &mut Vec<u8>, spec: Spec, sign: &[u8], body: &[u8]) {
 /// 篩型で絞らない: 値はゲストの引数で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Vec<u8>, u8, Spec, u32) -> Result<(), End>)]
 fn integer(out: &mut Vec<u8>, kind: u8, spec: Spec, value: u32) -> Result<(), End> {
-    let refuse = || Err(unsupported(API, User32Case::PrintfUnmeasuredFormat));
-    if spec.precision.is_some() || (spec.prefix && (spec.width != 0 || spec.zero)) || (spec.zero && spec.left) {
-        return refuse();
+    if integer_unmeasured(kind, spec, value) {
+        return Err(unsupported(API, User32Case::PrintfUnmeasuredFormat));
     }
     let signed = value.cast_signed();
-    if spec.short && !(u16::try_from(value).is_ok() || (matches!(kind, b'd' | b'i') && i16::try_from(signed).is_ok())) {
-        return refuse();
-    }
     let (sign, body): (&[u8], String) = match kind {
         b'd' | b'i' if signed < 0 => (b"-", signed.unsigned_abs().to_string()),
         b'd' | b'i' | b'u' => (b"", value.to_string()),
@@ -168,9 +215,6 @@ fn integer(out: &mut Vec<u8>, kind: u8, spec: Spec, value: u32) -> Result<(), En
         b'X' => (if spec.prefix { b"0X" } else { b"" }, format!("{value:X}")),
         _ => return Err(state("整数の書式でない種類")),
     };
-    if (spec.zero && !sign.is_empty() && sign == b"-") || (spec.prefix && matches!(kind, b'd' | b'i' | b'u')) {
-        return refuse();
-    }
     pad(out, spec, sign, body.as_bytes());
     Ok(())
 }
@@ -316,3 +360,6 @@ fn wsprintf_a(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
         Err(reply) => Ok(reply),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

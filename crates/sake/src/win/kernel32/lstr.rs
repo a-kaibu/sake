@@ -147,16 +147,28 @@ fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, 
 fn append(mem: &mut abi::Batch<'_, '_>, to: Va, from: Va) -> Result<(), MemFault> {
     let end = to.get().wrapping_add(length_of(mem, to.get())?);
     let tail = terminated(mem, from)?;
-    let mut at = end;
-    let mut writes = Vec::with_capacity(tail.len());
-    for byte in tail {
-        writes.push((Va::new(at), byte));
-        at = at.wrapping_add(1);
-    }
-    for (place, byte) in writes.into_iter().rev() {
-        mem.write(place, &[byte])?;
+    for order in 0..tail.len() {
+        if let Some((place, byte)) = backward_write(end, &tail, order) {
+            mem.write(place, &[byte])?;
+        }
     }
     Ok(())
+}
+
+/// `end` から `tail` を後ろのバイトから順に置くときの、`order` 番目の書き込み。
+///
+/// # 契約
+/// - 拒む: `order` が長さ以上なら None
+/// - 後: `end` + (長さ - 1 - `order`) (32 ビットで回る) の番地と `tail` の (長さ - 1 - `order`) 番目のバイト @kani(lstrcat_backward_writes)
+///
+/// 篩型で絞らない: 番地はゲストの値で u32 の全ての値をとり、バイトはゲストのメモリの値
+#[flux_rs::sig(fn(u32, &[u8], usize) -> Option<(Va, u8)>)]
+fn backward_write(end: u32, tail: &[u8], order: usize) -> Option<(Va, u8)> {
+    let offset = tail.len().checked_sub(order)?.checked_sub(1)?;
+    let byte = *tail.get(offset)?;
+    // 番地は 32 ビットで回るので、ずれの下位 32 ビットを足す。
+    let [b0, b1, b2, b3, ..] = offset.to_le_bytes();
+    Some((Va::new(end.wrapping_add(u32::from_le_bytes([b0, b1, b2, b3]))), byte))
 }
 
 /// 0 で終わるバイト列を、終わりの 0 を含めて読む。
@@ -193,3 +205,6 @@ fn lstrcat_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (Va, Va)) -> Result<Re
         Err(_) => Ok(Reply::Return(0)),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

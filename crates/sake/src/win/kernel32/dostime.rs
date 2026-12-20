@@ -138,17 +138,41 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 /// SYSTEMTIME の欄 (年・月・曜日・日・時・分・秒・ミリ秒) の FILETIME。
 ///
 /// # 契約
-/// - 拒む: 欄が 8 つでないか、年・月・日・時・分・秒・ミリ秒のどれかが誤りなら None
+/// - 拒む: [`time_fields`] が None なら None
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[flux_rs::sig(fn(&[u64]) -> Option<u64>)]
 fn from_fields(fields: &[u64]) -> Option<u64> {
+    let TimeFields { date, time, milliseconds } = time_fields(fields)?;
+    Some(ticks_at(date, time).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
+}
+
+/// 確かめた SYSTEMTIME の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TimeFields {
+    /// 年・月・日。
+    date: (u64, u64, u64),
+    /// 時・分・秒。
+    time: (u64, u64, u64),
+    /// ミリ秒。
+    milliseconds: u64,
+}
+
+/// SYSTEMTIME の欄を確かめる (曜日は見ない)。
+///
+/// # 契約
+/// - 拒む: 欄が 8 つでないか、年が 1601..=30827 の外、日がその月に無い、時・分・秒・ミリ秒が範囲の外なら None
+/// - 後: 曜日を除いた欄 @kani(system_time_fields)
+///
+/// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
+#[flux_rs::sig(fn(&[u64]) -> Option<TimeFields>)]
+fn time_fields(fields: &[u64]) -> Option<TimeFields> {
     let &[year, month, _weekday, day, hour, minute, second, milliseconds] = fields else { return None };
     if !SYSTEM_YEARS.contains(&year) || day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 || milliseconds >= 1000 {
         return None;
     }
-    Some(ticks_at((year, month, day), (hour, minute, second)).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
+    Some(TimeFields { date: (year, month, day), time: (hour, minute, second), milliseconds })
 }
 
 /// 1601 年 1 月 1 日から、年 `year` の月 `month` の 1 日までの日の数。
@@ -166,6 +190,9 @@ fn days_before(year: u64, month: u64) -> u64 {
     }
     days
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

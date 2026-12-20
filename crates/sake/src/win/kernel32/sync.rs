@@ -63,7 +63,7 @@ const SPIN_BITS: u32 = 0x00FF_FFFF;
 /// 回る回数を渡す初期化が SpinCount に置く値。
 ///
 /// # 契約
-/// - 後: `spin` の下位 24 ビット。それが 0 なら既定の印と回数 (どちらも 0 でない) @test(sake::guests spincount::the_default_host_matches_windows)
+/// - 後: `spin` の下位 24 ビット。それが 0 なら既定の印と回数 (どちらも 0 でない) @test(sake::guests spincount::the_default_host_matches_windows) @kani(given_spin_bits)
 #[flux_rs::sig(fn(u32) -> u32{v: v != 0})]
 const fn given_spin(spin: u32) -> u32 {
     let given = spin & SPIN_BITS;
@@ -367,3 +367,6 @@ fn leave_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Res
     }
     Ok(mirror(ctx, Va::new(cs), at.eip)?.unwrap_or(Reply::Return(0)))
 }
+
+#[cfg(kani)]
+mod proofs;

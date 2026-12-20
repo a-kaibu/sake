@@ -240,3 +240,14 @@ fn fpu_words_round_trip() {
         assert_eq!(fpu.tags(), before);
     }
 }
+
+/// FSCALE が任意の 80 ビットの値の組と方向で止まらず、±0 でずらせば有限の値はそのまま。
+#[kani::proof]
+fn f80_scale_never_panics() {
+    let (value, by) = (any_f80(), any_f80());
+    let rounding = any_rounding();
+    let scaled = value.scale(by, rounding);
+    if by.class() == crate::f80::Class::Zero && value.class() == crate::f80::Class::Normal {
+        assert_eq!(scaled.value, value);
+    }
+}

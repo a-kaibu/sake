@@ -48,7 +48,16 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 /// # 契約
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
 const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
-    match ctx.core().code_page {
+    locale_of(ctx.core().code_page)
+}
+
+/// コードページの設定の地域。
+///
+/// # 契約
+/// - 後: 932 (日本語) なら 0x0411、1252 (西欧) なら 0x0409 @kani(default_locale_of_code_page)
+#[flux_rs::sig(fn(CodePage) -> u32{v: v == 0x0409 || v == 0x0411})]
+const fn locale_of(code_page: CodePage) -> u32 {
+    match code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,
     }
@@ -131,3 +140,6 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
     }
     Ok(Reply::Return(need))
 }
+
+#[cfg(kani)]
+mod proofs;
