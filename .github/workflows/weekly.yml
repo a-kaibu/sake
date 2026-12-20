@@ -64,12 +64,16 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
           command -v z3 || sudo apt-get install -y --no-install-recommends z3
-          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
-          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+          scripts/ci/nextest.sh
+          scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: mutants
@@ -94,17 +98,19 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    env:
-      CARGO_INCREMENTAL: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
           command -v z3 || sudo apt-get install -y --no-install-recommends z3
-          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
-          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+          scripts/ci/nextest.sh
+          scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: guards
