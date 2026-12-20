@@ -369,7 +369,7 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     let stride = if fvf == 0x1c4 { 32 } else { fvf_stride(fvf) };
     let first = memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
     if fvf != 0x1c4 {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: first, count: drawing, flags, indices: None });
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: first, count: drawing, indices: None });
     }
     let bytes_len = drawing.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, API, first, bytes_len)?;
@@ -393,7 +393,7 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddr
         VbDraw::Reply(code) => return Ok(Reply::Return(code)),
     };
     if fvf != 0x1c4 {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: memory, count: numverts, flags, indices: Some((indices, index_count)) });
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: memory, count: numverts, indices: Some((indices, index_count)) });
     }
     let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, API, memory, bytes_len)?;

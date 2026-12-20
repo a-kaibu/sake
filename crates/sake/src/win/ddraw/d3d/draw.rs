@@ -115,7 +115,6 @@ struct TlDrawArgs {
     primtype: u32,
     vertices: u32,
     count: u32,
-    flags: u32,
     indices: Option<(u32, u32)>,
 }
 
@@ -124,7 +123,7 @@ struct TlDrawArgs {
 ///
 /// # 契約
 /// - 前: this は IDirect3DDevice7 のオブジェクトとして API 層で確かめられる
-/// - 拒む: 0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
+/// - 拒む: 読めない頂点か索引、頂点の数を超える索引なら `End`
 /// - 後: 未知の primitive の種類は何もせず DD_OK。それ以外は画面座標の頂点を描く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
@@ -133,10 +132,8 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    let TlDrawArgs { api, this, primtype, vertices, count, flags, indices } = args;
-    if flags != 0 {
-        return Err(unsupported(api, DdrawCase::NonzeroFlag));
-    }
+    // 実機: 旗は WAIT (1) から未定義の値まで全部読まずに描く (d3d7tri.golden の draw-fwait/foutoforder/fdonotclip/fdonotupdate/fdonotlight/f32)。
+    let TlDrawArgs { api, this, primtype, vertices, count, indices } = args;
     let _ = device7(ctx.dll(), api, this)?;
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
@@ -156,14 +153,14 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
 
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
-///   0 でないフラグ、読めない頂点、主面の描画先なら `End`
+///   読めない頂点、主面の描画先なら `End`
 /// - 後: 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、
 ///   中か境界の上なら灯る。カリング (ステート 22) は既定の 3 なら時計回りを描かない。
 ///   それ以外の種類 (未知の 99 を含む) は何もせず DD_OK。頂点の数が足りなければ描ける分だけ。
 ///   シーンの外でも描く (d3d7tri.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か帯の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, _flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
@@ -172,20 +169,20 @@ pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
         return Ok(Reply::Return(E_FAIL));
     }
     if fvf != D3DFVF_TLVERTEX {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: None });
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, indices: None });
     }
-    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: None })
+    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, indices: None })
 }
 
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
-///   0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
+///   読めない頂点か索引、頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の
 ///   倍数でなければ描ける分だけ。それ以外の種類 (未知の 99 を含む) は何もせず DD_OK
 ///   (d3d7idx.golden) @test(sake::guests d3d7idx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, indices, index_count, _flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
@@ -195,9 +192,9 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>
     }
     let xyz = fvf != D3DFVF_TLVERTEX;
     if xyz {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, indices: Some((indices, index_count)) });
     }
-    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
+    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, indices: Some((indices, index_count)) })
 }
 
 /// strided の描画に渡す引数の束。
@@ -208,25 +205,21 @@ struct StridedDrawArgs {
     fvf: u32,
     data: u32,
     count: u32,
-    flags: u32,
     indices: Option<(u32, u32)>,
 }
 
 /// strided の XYZ 頂点を平らにして描く — DrawPrimitiveStrided と indexed で共有。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引なら `End`
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない構造や頂点か索引なら `End`
 /// - 後: 位置が XYZ でなければ 0x887602e1。XYZ なら配列を stride にしたがって読み、平らな頂点の
 ///   描画と同じく変換して描く。ライティングが切れていれば法線の配列は読まない
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Result<Reply, End> {
-    let StridedDrawArgs { api, this, primtype, fvf, data, count, flags, indices } = args;
+    let StridedDrawArgs { api, this, primtype, fvf, data, count, indices } = args;
     const D3DERR_INVALIDVERTEXTYPE: u32 = 0x8876_02e1;
-    if flags != 0 {
-        return Err(unsupported(api, DdrawCase::NonzeroFlag));
-    }
     let dev = device7(ctx.dll(), api, this)?;
     if fvf & 0x0e != 0x02 {
         // 実機: TLVERTEX (XYZRHW) は変換済みなので strided では受けず、primitive の種類・
@@ -242,24 +235,24 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
 }
 
 /// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点なら `End`
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない構造や頂点なら `End`
 /// - 後: XYZ 系の頂点を strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, _flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveStrided";
-    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: None })
+    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, indices: None })
 }
 
 /// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引、
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない構造や頂点か索引、
 ///   頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点で strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, indices, index_count, _flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveStrided";
-    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })
+    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, indices: Some((indices, index_count)) })
 }

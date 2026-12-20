@@ -35,27 +35,24 @@ pub(super) struct XyzDrawArgs {
     pub(super) fvf: u32,
     pub(super) vertices: u32,
     pub(super) count: u32,
-    pub(super) flags: u32,
     pub(super) indices: Option<(u32, u32)>,
 }
 
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもスポットでもない灯った光、
-///   読めない頂点か索引、0 でないフラグなら `End`
+///   読めない頂点か索引なら `End`
 /// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
 ///   w で割ってビューポートに写して描く。ライティング (137) が有効で法線が無ければ黒
 ///   (実機: d3d7vert.golden)。DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
 pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Reply, End> {
-    let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
+    let XyzDrawArgs { api, this, primtype, fvf, vertices, count, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    if flags != 0 {
-        return Err(unsupported(api, DdrawCase::NonzeroFlag));
-    }
+    // 実機: 旗は全部読まない (d3d7tri.golden — TL と同じ D3DDP の名前空間)。
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {

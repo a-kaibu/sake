@@ -36,7 +36,6 @@ cases! {
         FramedWindowClipperToPrimary = "枠のあるウィンドウのクリッパの主面への転送",
         IndexBeyondVertices = "頂点の数を超える索引",
         LoadMixedTextureFormats = "形式の違うテクスチャの間の Load",
-        NonzeroFlag = "0 でないフラグ",
         Not8BitOrPaletteAttachedOrDetach = "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し",
         NotDirect3d7 = "IDirect3D7 のオブジェクトでないポインタ",
         NotDirect3dDevice7 = "IDirect3DDevice7 のオブジェクトでないポインタ",
