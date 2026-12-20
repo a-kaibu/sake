@@ -382,7 +382,7 @@ verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmu
 [[api]]
 module = "gdi32"
 name = "CreatePalette"
-contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。見出しを読めなければ access violation。項目を読めなければ読めない項目を 0 とする。"
+contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。見出しを読めなければ access violation。項目が (一部でも) 読めなければ 0 (最後のエラーは変えない)。"
 unsupported = ["Gdi32Case::Over1025Entries"]
 verified = ["palette.golden: create.16, create.version0, create.version200, create.zero, create.one, create.1024, create.1025, create.null"]
 
@@ -6823,7 +6823,6 @@ unsupported = [
     "DsoundCase::UnreadableArgs",
     "DsoundCase::NotNotify",
     "DsoundCase::NotifyFacadeBody",
-    "DsoundCase::NotifyTargetNotBuffer",
     "DsoundCase::TooManyNotifications",
 ]
 verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait, use-clear, use-set"]

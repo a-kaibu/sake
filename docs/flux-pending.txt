@@ -955,6 +955,8 @@ crates/sake/src/win/dsound/mod.rs	cursor
 crates/sake/src/win/dsound/needs.rs	allocate_sound
 crates/sake/src/win/dsound/needs.rs	spawn_notifier
 crates/sake/src/win/dsound/notify.rs	distance
+crates/sake/src/win/dsound/notify.rs	held_buffer
+crates/sake/src/win/dsound/notify.rs	held_buffer_mut
 crates/sake/src/win/dsound/notify.rs	nanos_for
 crates/sake/src/win/dsound/notify.rs	notify_buffer
 crates/sake/src/win/dsound/notify.rs	poke_service

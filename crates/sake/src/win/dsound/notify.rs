@@ -1,7 +1,7 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
 use crate::win::cases::DsoundCase;
-use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dnew_object, dread, dretain, dwrite};
+use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Notification};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -28,6 +28,30 @@ fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
         },
         Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } => Err(unsupported(API, DsoundCase::NotNotify)),
     }
+}
+
+/// 通知対象のバッファ — notify は対象を保持している (notify_hold) ので必ず生きたバッファ。
+///
+/// # 契約
+/// - 前: `target` は [`notify_buffer`] の返した対象 @caller
+/// - 拒む: 対象がバッファでなければ不変条件違反で `End`
+/// - 後: バッファ
+fn held_buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, target: u32) -> Result<&'a super::Buffer, End> {
+    let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(crate::win::state("通知対象がバッファでない")) };
+    Ok(buffer)
+}
+
+/// 通知対象のバッファ (書き換えられる形) — [`held_buffer`] と同じ不変条件。
+///
+/// # 契約
+/// - 前: `target` は [`notify_buffer`] の返した対象 @caller
+/// - 拒む: 対象がバッファでなければ不変条件違反で `End`
+/// - 後: 書き換えられるバッファ
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn held_buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, target: u32) -> Result<&'a mut super::Buffer, End> {
+    let Kind::Buffer(buffer) = dobject_mut(ctx, API, target)? else { return Err(crate::win::state("通知対象がバッファでない")) };
+    Ok(buffer)
 }
 
 /// QueryInterface — 実機: 自身は同じポインタ、IUnknown は別の facade。
@@ -91,16 +115,13 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (u32, u32, u32)) -> Result<Reply, End> {
     let target = notify_buffer(ctx, this)?;
     let now = ctx.now();
-    let playing = {
-        let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.is_playing(now)
-    };
+    let playing = held_buffer(ctx, target)?.is_playing(now);
     if playing {
         return Ok(Reply::Return(DSERR_INVALIDCALL));
     }
     if count == 0 {
         let now = ctx.now();
-        let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
+        let buffer = held_buffer_mut(ctx, target)?;
         buffer.notifications.clear();
         reset_tracking(buffer, now);
         return Ok(Reply::Return(DS_OK));
@@ -110,8 +131,7 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     }
     let len = count.checked_mul(8).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
     let bytes = dread(ctx, API, positions, len)?;
-    let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-    let size = buffer.bytes;
+    let size = held_buffer(ctx, target)?.bytes;
     let mut found = Vec::new();
     for index in 0..crate::guest::host_len(count) {
         let at = index.saturating_mul(8);
@@ -126,7 +146,7 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
         found.push(Notification { offset, event });
     }
     let now = ctx.now();
-    let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
+    let buffer = held_buffer_mut(ctx, target)?;
     buffer.notifications = found;
     reset_tracking(buffer, now);
     scan(ctx, target)?;
@@ -221,7 +241,7 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
     let now = ctx.now();
     let mut fire = Vec::new();
     {
-        let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
+        let buffer = held_buffer_mut(ctx, target)?;
         let playing = buffer.is_playing(now);
         let looping = buffer.is_looping();
         let interval_looping = if playing { looping } else { buffer.notify_looping };
@@ -267,10 +287,7 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
 pub(crate) fn poke_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
-    let existing = {
-        let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.notify_service
-    };
+    let existing = held_buffer(ctx, target)?.notify_service;
     if let Some((_, wake)) = existing {
         ctx.raise_signal(wake)?;
     }
@@ -287,18 +304,14 @@ const RETRIES: usize = 8;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源かスレッドを作る途中で止まる
 pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
-    let existing = {
-        let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.notify_service
-    };
+    let existing = held_buffer(ctx, target)?.notify_service;
     if existing.is_some() {
         return poke_service(ctx, target);
     }
     let (service, wake) = super::needs::spawn_notifier(ctx, target)?;
     ctx.dll_mut().services.insert(service, (target, wake));
     {
-        let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        buffer.notify_service = Some((service, wake));
+        held_buffer_mut(ctx, target)?.notify_service = Some((service, wake));
     }
     ctx.raise_signal(wake)?;
     Ok(())
@@ -390,8 +403,7 @@ fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>) -> Result<Reply, End> {
         super::playback::advance(ctx, target)?;
         scan(ctx, target)?;
         let now = ctx.now();
-        let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
+        let deadline = next_due(held_buffer(ctx, target)?, now).map_or(kome::Deadline::Never, kome::Deadline::At);
         match crate::end::or_limit(ctx.env().kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
             Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(crate::win::Pending::Wave)),
             Ok(kome::WaitStart::Done(_)) => {}

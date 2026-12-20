@@ -14,7 +14,6 @@ cases! {
         NotNotify = "Notify でないオブジェクト",
         NotSoundBuffer = "バッファでない DirectSound のオブジェクト",
         NotifyFacadeBody = "Notify でない facade の本体",
-        NotifyTargetNotBuffer = "バッファでない通知対象",
         OtherDeviceGuid = "規定でない装置の GUID",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
