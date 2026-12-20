@@ -19,6 +19,7 @@ pub mod frame;
 pub mod input;
 mod layout;
 pub mod msg;
+pub(crate) mod peek;
 pub mod rects;
 pub mod paint;
 pub(crate) mod place;
@@ -439,6 +440,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
+    quiet: peek::Quiet,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

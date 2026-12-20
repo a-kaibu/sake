@@ -171,7 +171,7 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 | retranslate-only-when-needed / file-write-loop | 作って書いて閉じる繰り返しは訳し直さず、書いたバイトだけをホストへ運ぶ |
 | copy-once / partial-write | 大きな書き込みをホストが 4 KiB ずつ終えても、増える確保は書き込みの大きさまで |
 | pass-once / optimizing-scenarios | 簡約は持ち上げごとに一度、読み出しを除いたブロックだけもう一度。重複ロードの削減は持ち上げごとに一度 |
-| api-cost / api-calls | 互換層を通る API (gateloop)、ゲストの中の kernelbase.dll が答える状態を読むだけの API (apiloop) と競合しないクリティカルセクションの出入り (sectionloop) の一回の呼び出しを、ホストの命令の上限 (`API_CALL_INSTRUCTIONS`) 以内で済ませる |
+| api-cost / api-calls | 互換層を通る API (gateloop)、ゲストの中の kernelbase.dll が答える状態を読むだけの API (apiloop) 、競合しないクリティカルセクションの出入り (sectionloop) と空の列を覗く PeekMessageA (peekloop) の一回の呼び出しを、ホストの命令の上限 (`API_CALL_INSTRUCTIONS`) 以内で済ませる |
 | api-cost / clock-reads | 互換層を通る API を呼ぶたびにはホストの時計を読まない (gateloop の 128 回の差で一回まで)。V8 では時計を読むたびに JS と Wasm を行き来する |
 | no-leak / api-loops | API の繰り返しを倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大 (体感の指標 experience.peak.*) は増えない |
 

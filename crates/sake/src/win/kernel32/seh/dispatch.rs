@@ -84,9 +84,10 @@ impl Windows {
     /// # 契約
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
+        self.quiet_ended(env)?;
         if let Detail::Access(touched) = exception.detail
             && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
         {
@@ -422,8 +423,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
@@ -469,8 +470,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Nested) -> Result<(), End>)]

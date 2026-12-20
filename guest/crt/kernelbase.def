@@ -10,3 +10,4 @@ GetCurrentProcessId
 IsDebuggerPresent
 TlsGetValue
 TlsSetValue
+PeekMessageA

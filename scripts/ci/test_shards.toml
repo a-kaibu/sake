@@ -11,7 +11,7 @@ targets = [
   [
     "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
     "divide", "exec", "exports", "filesec", "gdi", "handles", "host", "iced", "link",
-    "memory", "messages", "moduleowner", "node", "path", "scratch", "update"
+    "memory", "messages", "moduleowner", "node", "path", "peekquiet", "scratch", "update"
   ],
   [
     "abort", "amsgexit", "classexw", "ddraw", "decode", "differential", "dsound", "gate",

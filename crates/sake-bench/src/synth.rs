@@ -5,7 +5,7 @@
 
 use core::num::NonZeroU32;
 
-use sake_testkit::synth::{Arg, Call, Name, program_after, program_prepared, program_repeated};
+use sake_testkit::synth::{Arg, Call, Dll, Name, program_after, program_prepared, program_repeated};
 
 /// RAM の繰り返しの回数 (1x の形)。
 pub const LOOP: u32 = 4096;
@@ -231,6 +231,17 @@ pub fn gate_loop<const TIMES: u32>() -> Vec<u8> {
 #[must_use]
 pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
     program_repeated(&[call("GetLastError", &[]), call("GetCurrentThreadId", &[])], &[], times::<TIMES>())
+}
+
+/// 列の空のスレッドで、選び方の無い PeekMessageA (PM_REMOVE) を二度ずつ `TIMES` 回呼ぶ実行ファイル。最初の呼び出しが
+/// 列を空と確かめた後は、ゲストの中の kernelbase.dll が互換層へ入らずに 0 を返す。
+///
+/// # 契約
+/// - 後: PeekMessageA の呼び出し二つを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn peek_loop<const TIMES: u32>() -> Vec<u8> {
+    let peek = Call { dll: Dll::User32, function: "PeekMessageA", args: vec![Arg::Data(0), Arg::Value(0), Arg::Value(0), Arg::Value(0), Arg::Value(1)] };
+    program_repeated(&[peek.clone(), peek], &[0; 28], times::<TIMES>())
 }
 
 /// クリティカルセクションを一つ初期化し、入って抜ける (EnterCriticalSection と LeaveCriticalSection) のを

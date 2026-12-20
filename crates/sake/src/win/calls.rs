@@ -62,6 +62,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
+        self.quiet_ended(env)?;
         let offset = addr.wrapping_sub(GATE_FIRST);
         let target = if offset.is_multiple_of(GATE_SLOT) {
             usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)).cloned()
@@ -178,6 +179,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
+        self.quiet_ended(env)?;
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
@@ -240,6 +242,7 @@ impl Windows {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
     pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
+        self.quiet_ended(env)?;
         let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.core.process;
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
@@ -296,6 +299,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::guests threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
+        self.quiet_ended(env)?;
         if self.core.records.take_discarded(thread) {
             return Ok(());
         }
@@ -385,6 +389,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
+        self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.core.handles.clear();
         self.release_host(env);

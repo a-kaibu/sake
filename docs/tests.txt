@@ -70,6 +70,7 @@ sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
 sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
+sake win::user32::peek::tests::only_a_peek_without_a_range_arms
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
@@ -1158,6 +1159,8 @@ sake::path path::search_names_split_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
+sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives
+sake::peekquiet translated_peek_loops_see_the_timer
 sake::printf printf::the_random_doubles_have_the_exact_digits
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments

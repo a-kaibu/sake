@@ -122,7 +122,7 @@ test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
 domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
 
 [[check]]
-apis = ["user32!GetMessageA", "user32!PeekMessageA"]
+apis = ["user32!GetMessageA", "sake!PeekMessageHost"]
 clauses = []
 kani = "user_message_filter"
 test = "sake::messages messages::exhaustive_message_ranges"
@@ -322,6 +322,11 @@ kani = "kernelbase_critsec_enter"
 apis = ["kernelbase!TryEnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!PeekMessageA"]
+clauses = []
+kani = "kernelbase_peek_message"
 
 [[check]]
 apis = ["kernelbase!LeaveCriticalSection"]

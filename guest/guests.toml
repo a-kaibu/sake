@@ -862,6 +862,12 @@ about = "タイマの WM_TIMER が出る順 (割り込みの格子と作った�
 golden = true
 
 [[guest]]
+name = "peekquiet"
+about = "空の列を見た PeekMessageA の後で、同じスレッドの投函・他のスレッドの投函・タイマーの期限のどれでも次の PeekMessageA が取り出すことを確かめるゲスト (`guest/peekquiet.c`)。タイマーを待つ間は API を呼ばずに回すので、命令ごとに時刻の進むホストで動かす (`crates/sake/tests/peekquiet.rs`)。"
+golden = true
+own = true
+
+[[guest]]
 name = "fileshare"
 about = "CreateFileA の共有の衝突の全ての組 (アクセス 3 通り × 共有 8 通りの二つのハンドル) を確かめるゲスト (`guest/fileshare.c`)。"
 golden = true

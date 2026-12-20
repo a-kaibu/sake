@@ -1,10 +1,11 @@
-//! ユーザーモードだけで済む kernel32 の関数 (クリティカルセクションの出入り・最後のエラー・スレッドとプロセスの
-//! 番号・TLS の値)。Windows では ntdll・kernelbase がシステムコールなしで済ませる関数で、sake ではゲストの中で
-//! 動く C の DLL (sake-crt の kernelbase.dll、guest/crt/kernelbase.c) が持つ。互換層の境界を出ないので、呼び出しに
-//! 翻訳したコードの出入りも互換層の処理も要らない。
+//! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・最後のエラー・スレッドとプロセスの
+//! 番号・TLS の値と、user32 の PeekMessageA の「列が空」の答え)。Windows では ntdll・kernelbase・user32 が
+//! システムコールなしで済ませる関数で、sake ではゲストの中で動く C の DLL (sake-crt の kernelbase.dll、
+//! guest/crt/kernelbase.c) が持つ。互換層の境界を出ないので、呼び出しに翻訳したコードの出入りも互換層の処理も
+//! 要らない。
 //!
-//! kernel32 のこれらの名前は、import・転送・GetProcAddress のどれでも kernelbase.dll の同じ名前の export に
-//! 結びつける (互換層の関数の表には無い)。プロセスの初めに、実行ファイルの依存より先に kernelbase.dll を読む。
+//! これらの名前は、import・転送・GetProcAddress のどれでも kernelbase.dll の同じ名前の export に結びつける
+//! (互換層の関数の表には無い)。プロセスの初めに、実行ファイルの依存より先に kernelbase.dll を読む。
 
 use crate::end::End;
 use crate::pe::Symbol;
@@ -12,39 +13,43 @@ use crate::pe::Symbol;
 use super::Windows;
 use super::api::Dll;
 
-/// ゲストの中で動く kernel32 の関数を持つ DLL。
+/// ゲストの中で動く関数を持つ DLL。
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
-/// kernelbase.dll の同じ名前の export に結びつける kernel32 の関数。
-pub(super) const IN_GUEST: [&str; 10] = [
-    "EnterCriticalSection",
-    "TryEnterCriticalSection",
-    "LeaveCriticalSection",
-    "GetLastError",
-    "SetLastError",
-    "GetCurrentThreadId",
-    "GetCurrentProcessId",
-    "IsDebuggerPresent",
-    "TlsGetValue",
-    "TlsSetValue",
+/// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
+pub(super) const IN_GUEST: [(Dll, &str); 11] = [
+    (Dll::Kernel32, "EnterCriticalSection"),
+    (Dll::Kernel32, "TryEnterCriticalSection"),
+    (Dll::Kernel32, "LeaveCriticalSection"),
+    (Dll::Kernel32, "GetLastError"),
+    (Dll::Kernel32, "SetLastError"),
+    (Dll::Kernel32, "GetCurrentThreadId"),
+    (Dll::Kernel32, "GetCurrentProcessId"),
+    (Dll::Kernel32, "IsDebuggerPresent"),
+    (Dll::Kernel32, "TlsGetValue"),
+    (Dll::Kernel32, "TlsSetValue"),
+    (Dll::User32, "PeekMessageA"),
 ];
 
 /// モジュール `module` の `symbol` が kernelbase.dll の関数なら、その名前。
 ///
 /// # 契約
-/// - 拒む: kernel32 でないか、名前が IN_GUEST に無ければ `None` @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
+/// - 拒む: DLL と名前の組が IN_GUEST に無ければ `None` @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
 /// - 後: IN_GUEST の同じ名前
 #[flux_rs::sig(fn(&str, &Symbol) -> Option<&str>)]
 fn in_guest(module: &str, symbol: &Symbol) -> Option<&'static str> {
     let Symbol::Name(name) = symbol else { return None };
-    if Dll::named(module) != Some(Dll::Kernel32) {
-        return None;
+    let dll = Dll::named(module)?;
+    for (owner, known) in IN_GUEST {
+        if owner == dll && known == name {
+            return Some(known);
+        }
     }
-    IN_GUEST.into_iter().find(|known| known == name)
+    None
 }
 
 impl Windows {
-    /// kernel32 の `symbol` がゲストの中で動く関数なら、kernelbase.dll のその export のアドレス。
+    /// `module` の `symbol` がゲストの中で動く関数なら、kernelbase.dll のその export のアドレス。
     ///
     /// 篩型で絞らない: アドレスは kernelbase.dll を置いた所によって決まる。
     ///
@@ -63,17 +68,17 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::{IN_GUEST, USERLAND};
-    use crate::win::api::{Dll, find};
+    use crate::win::api::find;
 
-    /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層の kernel32 の表には無い (二つの実装が
+    /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
     /// 食い違わない)。
     #[test]
     fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
         let image = crate::pe::parse_dll_with_export_names(bytes, &[]).unwrap();
-        for name in IN_GUEST {
+        for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
-            assert!(find(Dll::Kernel32, name).is_none(), "{name} が互換層の kernel32 の表にもある");
+            assert!(find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }
 }

@@ -102,5 +102,6 @@ proofs = [
     "sake:module_lookup_decisions",
     "sake:calendar_text_encoding",
     "sake:packed_rle_rules",
+    "guest-crt:kernelbase_peek_message",
   ],
 ]
