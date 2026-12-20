@@ -28,8 +28,10 @@ pub static APIS: [Api; 4] = [
 
 /// HWND_NOTOPMOST。
 const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
-/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
+/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS・SWP_NOZORDER・SWP_NOACTIVATE。
 const SWP_NOMOVE: u32 = 0x0002;
+const SWP_NOZORDER: u32 = 0x0004;
+const SWP_NOACTIVATE: u32 = 0x0010;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 const SWP_NOCOPYBITS: u32 = 0x0100;
 /// WM_NCCALCSIZE の WINDOWPOS の flags (SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE が付く。Windows 実機)。
@@ -48,17 +50,54 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: HWND_NOTOPMOST 以外の Z 順 (SWP_NOZORDER のとき `after` は読まれない)、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`。
+///   SWP_NOZORDER の経路では SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE 以外の組、見えるウィンドウなら `End`
+/// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む。
+///   隠れたウィンドウへの SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE は大きさだけを変えて TRUE — 別のスレッドのウィンドウでも動き、活性化も描画も無く、最後のエラーを変えない (membad プローブの xthread.setpos) @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えるか WM_DWMNCRENDERINGCHANGED を積んだ後で列を始める途中で止まる
-/// - 順序: 移す先を覚え、WM_DWMNCRENDERINGCHANGED を積んでから列を始める
+/// - 失敗: 変えうる ctx — WM_DWMNCRENDERINGCHANGED を積んだ後で、移す先を覚えるか列を始める途中で止まる
+/// - 順序: WM_DWMNCRENDERINGCHANGED を積んでから、移す先を覚えて列を始める
 fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
+    // 実機 (membad プローブの xthread.setpos): 別のスレッドの窓も動かせる。
+    let _ = window.thread;
+    // 置く列の骨格 — 大きさの計算 (WM_WINDOWPOSCHANGING・WM_GETMINMAXINFO・WM_NCCALCSIZE) と終わり
+    // (WM_WINDOWPOSCHANGED) は共通で、間に見せるか活性化の段を挟むかは経路ごと。この領域は篩型を書いていない
+    // (docs/flux-pending.txt) ので、分けるのは注釈の要らないクロージャにする。
+    let step = |handle: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check| -> Step { Step::Send(Send { hwnd: handle, message, wparam, lparam, check }) };
+    let step_pos = |handle: Hwnd, message: u32, rect: [i32; 4], flags: u32| -> Step {
+        step(handle, message, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags }), Check::Nothing)
+    };
+    let arrange = |ctx: &mut Ctx<'_, '_, User>, at: crate::win::api::At, hwnd: u32, origin: Rect, dims: [u32; 4], flags: u32, middle: Vec<Step>| -> Result<Reply, End> {
+        let [x, y, cx, cy] = dims;
+        let handle = Hwnd(hwnd);
+        let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
+        ctx.dll_mut().placing.insert(handle, target);
+        let requested = [x, y, cx, cy].map(u32::cast_signed);
+        let mut steps = vec![
+            step_pos(handle, WM_WINDOWPOSCHANGING, requested, flags),
+            step(handle, WM_GETMINMAXINFO, Param::Value(0), Param::MinMax(handle), Check::Track(handle)),
+            step(handle, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
+        ];
+        steps.extend(middle);
+        steps.extend([
+            step(handle, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
+            Step::Effect(Effect::Arranged),
+        ]);
+        seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+    };
+    // 実機: SWP_NOZORDER のとき `after` は読まれない (membad プローブの xthread.setpos は
+    // HWND_TOP (0) と SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE で TRUE・エラー温存)。
+    if flags & SWP_NOZORDER != 0 {
+        if flags != SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE {
+            return Err(unsupported(API, User32Case::OtherNozorderFlags));
+        }
+        if window.visible {
+            return Err(unsupported(API, User32Case::VisibleNozorderMove));
+        }
+        return arrange(ctx, at, hwnd, window.window, [x, y, cx, cy], flags, Vec::new());
     }
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
@@ -74,30 +113,20 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     let handle = Hwnd(hwnd);
     let origin = window.window;
-    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
-    ctx.dll_mut().placing.insert(handle, target);
     let (user, core, env) = ctx.parts();
     deliver(user, core.process, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
-    let requested = [x, y, cx, cy].map(u32::cast_signed);
-    let steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(requested, flags), Check::Nothing),
-        send(WM_GETMINMAXINFO, Param::Value(0), Param::MinMax(handle), Check::Track(handle)),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
+    let middle = vec![
         Step::Effect(Effect::Show(handle)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_ZORDER), Check::Nothing),
+        step_pos(handle, WM_WINDOWPOSCHANGING, [0; 4], SWP_ZORDER),
         Step::Effect(Effect::ActivateBehind(handle)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+        step(handle, WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+        step(handle, WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+        step(handle, WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
-        Step::Effect(Effect::Arranged),
+        step(handle, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        step(handle, WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
     ];
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+    arrange(ctx, at, hwnd, origin, [x, y, cx, cy], flags, middle)
 }
 
 /// # 契約
