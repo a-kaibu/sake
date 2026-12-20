@@ -5,6 +5,7 @@
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
 
+pub mod mmx;
 pub mod sse;
 pub mod x87;
 
@@ -357,6 +358,7 @@ impl Op {
             | Op::Into
             | Op::X87(_)
             | Op::Sse(_)
+            | Op::Mmx(_)
             | Op::Cpuid => return false,
         };
         matches!(place, Place::Mem(_))
@@ -673,6 +675,8 @@ pub enum Op {
     X87(x87::X87),
     /// SSE・SSE2 の命令。
     Sse(sse::Sse),
+    /// MMX の命令 (MM レジスタを読み書きする命令と EMMS)。
+    Mmx(mmx::Mmx),
     /// CPUID: EAX の番号の CPU の機能の表を EAX・EBX・ECX・EDX へ書く (sake-cpu の決まった表)。
     Cpuid,
 }

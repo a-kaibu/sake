@@ -7,8 +7,8 @@ const START: u32 = 0x1000;
 #[test]
 fn the_compiler_reports_why_it_has_no_block() {
     let compiler = Compiler::default();
-    // 空、途中で切れた mov、無効な LOCK、解読しない MMX、接頭辞だけで長さを使い切る命令。
-    for bytes in [&[][..], &[0xB8, 1], &[0xF0, 0x90], &[0x0F, 0x6F, 7], &[0x66; 15]] {
+    // 空、途中で切れた mov、無効な LOCK、解読しない 3DNow! (CPUID が示さない)、途中で切れた MMX、接頭辞だけで長さを使い切る命令。
+    for bytes in [&[][..], &[0xB8, 1], &[0xF0, 0x90], &[0x0F, 0x0F, 0xC1, 0x9E], &[0x0F, 0x6F, 0x44], &[0x66; 15]] {
         assert_eq!(compiler.compile(START, bytes, None), Err(Error::Empty(Stop::Undecodable)));
     }
     let rotate = [0xD1, 0xC0]; // rol eax,1 は解読できるが持ち上げない。

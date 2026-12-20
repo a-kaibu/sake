@@ -468,7 +468,7 @@ fn reserved_x87_encodings_raise_invalid_opcode_on_the_real_cpu() {
 }
 
 /// 命令 `bytes` を別のプロセスで実行し、SIGILL で止まったか。
-fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
+pub(super) fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
     // 例外は全て隠した初めの状態 (FNINIT) で、メモリのオペランドは scratch の中。
     let mut program = vec![0xDB, 0xE3];
     program.extend_from_slice(bytes);

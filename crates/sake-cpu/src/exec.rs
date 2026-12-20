@@ -310,26 +310,38 @@ enum Saved {
     },
 }
 
+/// MMX の命令の書き込みが失敗したときにも残る、x87 から MMX の状態への移り (Intel の実機で測った振る舞い:
+/// checks/x86-oracle の mmx_faults_keep_the_measured_transition)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StoreFault {
+    /// TOP だけが 0 になる (MOVD m32, mm・MOVQ m64, mm・MOVNTQ)。
+    Top,
+    /// TOP が 0 になり、全てのレジスタが空きでなくなる (MASKMOVQ)。
+    Enter,
+}
+
 /// 命令の後に起こすトラップと、書き込み。
 struct Done {
     store: Option<Store>,
     saved: Option<Saved>,
     after: Option<Trap>,
+    /// 書き込みが失敗したときにも残る x87 の状態の変化 (MMX の書き込みの命令だけ)。
+    fault: Option<StoreFault>,
 }
 
 impl Done {
-    const NOTHING: Done = Done { store: None, saved: None, after: None };
+    const NOTHING: Done = Done { store: None, saved: None, after: None, fault: None };
 
     /// # 契約
     /// - 後: 書き込み `store` だけをして、後のトラップの無い完了
     const fn store(store: Option<Store>) -> Done {
-        Done { store, saved: None, after: None }
+        Done { store, saved: None, after: None, fault: None }
     }
 
     /// # 契約
     /// - 後: FNSAVE・FXSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
     const fn saved(saved: Saved) -> Done {
-        Done { store: None, saved: Some(saved), after: None }
+        Done { store: None, saved: Some(saved), after: None, fault: None }
     }
 }
 
@@ -601,7 +613,7 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(the_reference_interpreter_matches_the_real_cpu) @test(a_faulting_store_changes_nothing) @test(push_and_pop_move_the_stack_by_four)
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
-/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグだけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグ (MMX の変換では x87 から MMX の状態への移りも) だけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (MMX の命令の書き込みの fault では、実機と同じく x87 の TOP を 0 にし、MASKMOVQ は全てのレジスタを空きでなくもする。Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let decoded = decode_at(bus, cpu.eip);
     step_decoded(cpu, bus, decoded)
@@ -673,18 +685,32 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
     let (next, undefined) = (ctx.next, ctx.undefined);
     let done = match done {
         Ok(done) => done,
-        // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
+        // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。MM レジスタを書く変換 (CVTPS2PI など) は、
+        // x87 から MMX の状態への移り (TOP と空きの印) を済ませた後で止まる。#XM を起こす命令で x87 の写しを書くのは
+        // その移りだけ (SSE の命令は x87 の写しを作らない)。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
                 cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
+            }
+            if let Some(fpu) = fpu {
+                cpu.fpu = fpu;
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
         Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
         Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_))) => return Err(exit),
     };
-    if let Some(store) = done.store {
-        store.write(bus)?;
+    if let Some(store) = done.store
+        && let Err(exit) = store.write(bus)
+    {
+        match done.fault {
+            Some(StoreFault::Top) => cpu.fpu.clear_top(),
+            Some(StoreFault::Enter) => {
+                let _ = cpu.fpu.enter_mmx();
+            }
+            None => {}
+        }
+        return Err(exit);
     }
     match done.saved {
         Some(Saved::X87 { addr, layout }) => {

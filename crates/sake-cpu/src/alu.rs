@@ -116,11 +116,12 @@ const fn szp(width: Width, result: u32) -> u32 {
 /// 64 ビットの下位 32 ビット。
 ///
 /// # 契約
-/// - 後: `value` の下位 32 ビット
+/// - 後: `value` の下位 32 ビット @test(the_reference_interpreter_matches_the_real_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: バイト列からの再構成はビット演算で、値の関係は篩型に載らない
 #[flux_rs::spec(fn(u64) -> u32)]
-const fn low32(value: u64) -> u32 {
+#[must_use]
+pub const fn low32(value: u64) -> u32 {
     let bytes = value.to_le_bytes();
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
