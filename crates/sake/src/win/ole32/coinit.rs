@@ -44,6 +44,17 @@ pub struct Com {
     guids: u64,
 }
 
+impl Com {
+    /// スレッド `thread` が COM を初期化しているか。
+    ///
+    /// # 契約
+    /// - 後: CoInitialize の回数が 0 でなければ真 @test(sake::guests comboedit::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn initialized(&self, thread: ThreadId) -> bool {
+        self.counts.get(&thread).is_some_and(|count| *count != 0)
+    }
+}
+
 /// SplitMix64 の一段。
 ///
 /// # 契約

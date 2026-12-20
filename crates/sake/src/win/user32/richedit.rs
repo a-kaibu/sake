@@ -60,7 +60,8 @@ const EM_EXLIMITTEXT: u32 = 0x0435;
 /// 大文字にしたクラスの名前 `key` の RichEdit のクラス。
 ///
 /// # 契約
-/// - 後: RICHEDIT と RICHEDIT20A はそのクラス、他は `None` @test(rich_classes_are_named_like_windows)
+/// - 拒む: RICHEDIT と RICHEDIT20A でない名前は `None`
+/// - 後: RICHEDIT と RICHEDIT20A はそのクラス @test(rich_classes_are_named_like_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
@@ -72,13 +73,13 @@ pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
 /// 名前 `key` の RichEdit のクラスが今在るか (riched32 を読み込んだか)。
 ///
 /// # 契約
+/// - 拒む: RichEdit のクラスの名前でないか、riched32 を読み込んでいなければ `None`
 /// - 後: RichEdit のクラスの名前で、riched32 を読み込んでいればそのクラス @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u8]) -> Option<SystemClass>)]
-pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
+#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<SystemClass>)]
+pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
     class_named(key).filter(|_| super::needs::table_loaded(ctx, "riched32"))
 }
 
@@ -218,7 +219,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     };
     let limit = *limit;
     match message {
-        control::WM_GETFONT => Ok(Reply::Return(0)),
+        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, hwnd))),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
@@ -236,7 +237,6 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             }
             Ok(Reply::Return(0))
         }
-        WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)),
     }
 }

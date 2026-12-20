@@ -712,14 +712,13 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
     const API: &str = "DefDlgProcA";
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     match message {
-        control::WM_SETFONT | WM_INITDIALOG => Ok(Reply::Return(0)),
+        control::WM_SETFONT | WM_INITDIALOG | super::richedit::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         control::WM_GETFONT => Ok(Reply::Return(modal.font)),
         DM_GETDEFID => match modal.def_id {
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
         },
         WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
-        super::richedit::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
         WM_NCDESTROY => {
             super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));

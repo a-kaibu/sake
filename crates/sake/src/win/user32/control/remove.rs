@@ -9,7 +9,6 @@ use crate::end::End;
 use crate::win::state;
 use crate::win::user32::User;
 use crate::win::ctx::Ctx;
-use super::super::family::{self, Family};
 use super::super::Life;
 use super::OwnControl;
 
@@ -20,17 +19,12 @@ const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// フォーカスを持たないなら真。
 ///
 /// # 契約
+/// - 拒む: 測った形でなければ偽
 /// - 後: 測った形なら真 @test(sake::guests richedit::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn removable(user: &User, control: OwnControl) -> bool {
-    let hwnd = control.hwnd();
-    let Some(window) = user.window(hwnd.0) else { return false };
-    let Family::Child { parent, .. } = window.family else { return false };
-    matches!(window.life, Life::Alive)
-        && window.children.is_empty()
-        && window.ex_style & WS_EX_NOPARENTNOTIFY != 0
-        && !family::shown(user, parent)
-        && user.queues.values().all(|queue| queue.focus != Some(hwnd))
+    super::hide::quiet_child(user, control)
+        .is_some_and(|window| matches!(window.life, Life::Alive) && window.children.is_empty() && window.ex_style & WS_EX_NOPARENTNOTIFY != 0)
 }
 
 /// [`removable`] のコントロール `control` を壊す。

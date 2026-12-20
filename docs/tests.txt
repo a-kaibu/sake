@@ -38,6 +38,8 @@ sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
+sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
@@ -70,6 +72,7 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
+sake win::user32::control::order::tests::control_moves_right_after_the_sibling
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
 sake win::user32::dialog::tests::the_trial_startdlg_template_parses
 sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
@@ -89,6 +92,8 @@ sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
+sake win::user32::richedit::tests::only_the_measured_creation_is_taken
+sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
@@ -631,6 +636,8 @@ sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
+sake::guests comboedit::any_working_host_matches_windows
+sake::guests comboedit::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows

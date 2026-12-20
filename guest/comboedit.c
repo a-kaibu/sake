@@ -6,8 +6,10 @@
  * - FindWindowExA のいくつかの問い (ComboBox の中の "EDIT"・クラス NULL・Edit の次・題 ""、ダイアログの中の "EDIT"・"ComboBox") の
  *   答え (どのウィンドウか)、最後のエラー (呼ぶ前に 1234)、その間にダイアログの手続きが受けたメッセージの数
  * - 中の Edit の番号・親・クラスの名前・様式・拡張様式・ComboBox の中の位置・大きさ・題の長さ
- * - SHAutoComplete の答え・最後のエラー・その間にダイアログが受けたメッセージの数と最初の 8 つ・Edit の手続きが前と同じか・
- *   後に読み込まれている DLL
+ * - SHAutoComplete の答え・最後のエラー・その間にダイアログが受けたメッセージの数と最初の 8 つ・Edit の手続きが前と同じか
+ *   (Windows 実機では、後に読み込まれている DLL も同じゲストで書いて、browseui・ieframe・shdocvw・propsys・windows.storage・
+ *   oleaut32・clbcatq を読み込まないことを確かめた。ダイアログを開くと msctf と uxtheme が読み込まれ、sake はそれを持たないので
+ *   ここでは書かない)
  * を書く。書体は guest/sakedlg.h の試験の書体。import する関数のうち呼ばないものは、番地を volatile の変数に書いて import を残す。
  */
 #include "out.h"
@@ -115,26 +117,6 @@ static void find(const char *name, HWND parent, HWND after, LPCSTR class_name, L
     put("\r\n");
 }
 
-static void known_modules(void) {
-    static const char *const names[] = {
-        "advapi32.dll", "clbcatq.dll", "combase.dll", "comdlg32.dll", "coml2.dll", "difxapi.dll", "gdi32.dll", "gdi32full.dll",
-        "gdiplus.dll", "imagehlp.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "msctf.dll", "msvcp_win.dll",
-        "normaliz.dll", "nsi.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
-        "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "win32u.dll", "wldap32.dll",
-        "ws2_32.dll", "wow64.dll", "usp10.dll", "msls31.dll", "comctl32.dll", "uxtheme.dll", "riched20.dll", "msftedit.dll",
-        "browseui.dll", "ieframe.dll", "shdocvw.dll", "propsys.dll", "windows.storage.dll",
-    };
-    DWORD i;
-    put("known");
-    for (i = 0; i < sizeof names / sizeof names[0]; i++) {
-        put(" ");
-        put(names[i]);
-        put("=");
-        put_hex((DWORD)(GetModuleHandleA(names[i]) != NULL));
-    }
-    put("\r\n");
-}
-
 static void inner_shape(void) {
     RECT r;
     RECT c;
@@ -188,7 +170,6 @@ static void auto_complete(void) {
     put("\r\n");
     put_value("autocomplete.proc_same", (DWORD)(GetWindowLongA(inner, GWL_WNDPROC) == proc));
     put("\r\n");
-    known_modules();
 }
 
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {

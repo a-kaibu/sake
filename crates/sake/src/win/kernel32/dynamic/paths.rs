@@ -130,7 +130,8 @@ impl Kernel32 {
     /// 読み込んだクラスだけの DLL `class` を初めて読み込んだときに使った組。
     ///
     /// # 契約
-    /// - 後: 読み込んでいて組を覚えていればその組、他は `None` @test(sake::guests richctl::the_default_host_matches_windows)
+    /// - 拒む: 読み込んでいないか組を覚えていなければ `None`
+    /// - 後: 読み込んでいて組を覚えていればその組 @test(sake::guests richctl::the_default_host_matches_windows)
     fn class_set(&self, class: &ClassDll) -> Option<&'static MeasuredSet> {
         let module = self.table_modules.get(class.name).filter(|module| module.imported || module.loads != 0)?;
         module.measured_set.and_then(|index| class.sets.get(index))
@@ -149,7 +150,11 @@ impl Kernel32 {
 /// 読み込む前の測っていない表の DLL `unmeasured` (名前の順) と同じ集まりを import した、クラスだけの DLL `class` の測った組の番号。
 ///
 /// # 契約
-/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその番号、無ければ `None` @test(class_dll_sets_match_their_goldens)
+/// - 拒む: 同じ集まりの組が無ければ `None`
+/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその番号 @test(class_dll_sets_match_their_goldens)
+///
+/// 篩型で絞らない: 返す番号は組の並びの位置 (position が返す)
+#[flux_rs::spec(fn(&ClassDll, &[&str]) -> Option<usize>)]
 pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<usize> {
     class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))
 }
@@ -271,7 +276,7 @@ mod tests {
         for class in &CLASS_DLLS {
             for set in class.sets {
                 let path = set.guest;
-                let golden = GOLDENS.iter().find(|(guest, _)| *guest == set.guest).map(|(_, text)| *text).unwrap_or_default();
+                let golden = GOLDENS.iter().find(|(guest, _)| *guest == set.guest).map_or("", |(_, text)| *text);
                 // known の行と、読み込みの行の riched20・msftedit (guest/richedit.golden)。
                 let mut fields: Vec<&str> = Vec::new();
                 for line in golden.lines() {

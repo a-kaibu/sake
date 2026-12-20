@@ -14,6 +14,12 @@
 //! - 呼び返しが 0 を返せばそこで止めて FALSE、全て呼べば TRUE。どちらも最後のエラーは変えない。
 //! - 壊したウィンドウは来ない。sake のプロセスの外のウィンドウは無いので、このプロセスのウィンドウだけを数える。
 //!
+//! `FindWindowExA` を Windows 実機 (808、guest/comboedit.golden、隠れたダイアログの WM_INITDIALOG の中) で測った規則:
+//! - 親の直の子だけを Z 順 (子の並び) に見る (ダイアログから探しても ComboBox の中の Edit は当たらない)。`after` が NULL なら
+//!   最初の子から、子なら次の子から。クラスと題は `FindWindowA` と同じ照合で、最初に当たる子を返し、無ければ 0。
+//! - 当たっても当たらなくても最後のエラーは変えず、ダイアログの手続きには何も送らない。
+//! - CBS_DROPDOWN の ComboBox の子は中の Edit (番号 1001、クラス Edit、題は空) だけ。
+//!
 //! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
@@ -36,9 +42,10 @@ use crate::win::{Reply, state};
 mod proofs;
 
 /// 最上位のウィンドウの列挙の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(User32, "EnumWindows", enum_windows),
     api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "FindWindowExA", find_window_ex_a),
     api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
 ];
 
@@ -141,6 +148,68 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
     Ok(Reply::Return(id))
 }
 
+/// # 契約
+/// - 拒む: NULL・HWND_MESSAGE・無い親、親の子でない `after`、見える親、作成か破棄の途中の子、登録もシステムのクラスでもない
+///   クラスの名前、文字を持つ Edit の題との照合、`FindWindowA` の拒む名前と題は `Unsupported`。名前を読めなければ access violation
+/// - 後: 親の直の子のうち `after` の後 (NULL なら最初) からクラスと題の当たる最初の子を返し、無ければ 0。最後のエラーは変えない @test(sake::guests comboedit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, window_name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const FIND: &str = "FindWindowExA";
+    let (class, title) = match wanted(ctx, FIND, class_name, window_name)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
+    if let ClassWanted::Key(key) = &class
+        && !ctx.dll().classes.values().any(|registered| registered.key == *key)
+        && !super::api::SYSTEM_CLASSES.contains(&key.as_slice())
+    {
+        return Err(unsupported(FIND, User32Case::FindUnregisteredClass));
+    }
+    let code_page = ctx.core().code_page;
+    let user = ctx.dll();
+    let Some(window) = user.window(parent) else {
+        return Err(unsupported(FIND, User32Case::FindChildOfNoWindow));
+    };
+    if super::family::shown(user, Hwnd(parent)) {
+        return Err(unsupported(FIND, User32Case::FindAmongVisible));
+    }
+    let start = if after == 0 {
+        0
+    } else {
+        let at = window.children.iter().position(|child| child.0 == after).ok_or(unsupported(FIND, User32Case::FindAfterNotChild))?;
+        at.checked_add(1).ok_or(state("子の位置"))?
+    };
+    for hwnd in window.children.iter().skip(start) {
+        let child = user.windows.get(hwnd).ok_or(state("子のウィンドウが無い"))?;
+        if child.life != Life::Alive {
+            return Err(unsupported(FIND, User32Case::FindWithDyingWindow));
+        }
+        let class_matches = match &class {
+            ClassWanted::Any => true,
+            ClassWanted::Atom(atom) => child.atom == *atom,
+            ClassWanted::Key(key) => user.classes.get(&child.atom).is_some_and(|registered| registered.key == *key),
+        };
+        let title_matches = match &title {
+            None => true,
+            Some(wanted) => {
+                // Edit は文字を自分で持つので、文字を持つ Edit の題 (ウィンドウの名前) は測っていない。
+                if super::control::edits_text(&child.role) && !child.text.is_empty() {
+                    return Err(unsupported(FIND, User32Case::FindEditTitle));
+                }
+                folded_title(&child.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted
+            }
+        };
+        if class_matches && title_matches {
+            return Ok(Reply::Return(hwnd.0));
+        }
+    }
+    Ok(Reply::Return(0))
+}
+
 /// 題を比べるための形: 既定の ANSI コードページから UTF-16 にし、名前の照合の大文字の表で畳んだ単位。
 ///
 /// # 契約
@@ -156,6 +225,33 @@ fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
         CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(text, crate::win::kernel32::codepage::cp932::Invalid::Replace).ok()?,
     };
     Some(units.into_iter().map(crate::host::fold_unit).collect())
+}
+
+/// 探すクラスと題 (畳んだ単位、NULL なら `None`) をゲストの引数から読む (`FindWindowA` と `FindWindowExA`)。
+///
+/// # 契約
+/// - 拒む: 256 バイトを超える名前、HIWORD が 0 で 0 でない題、1252 で ASCII でない題は `Unsupported`。名前を読めなければ access violation の `Err(reply)`
+/// - 後: クラス (名前は大文字にした形、アトム、NULL は全て) と題 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests comboedit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End>)]
+fn wanted(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class_name: u32, window_name: u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End> {
+    let class = match super::api::name(ctx, api, class_name)? {
+        Ok(Ok(text)) => ClassWanted::Key(class_key(&text)),
+        Ok(Err(0)) => ClassWanted::Any,
+        Ok(Err(atom)) => ClassWanted::Atom(atom),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let code_page = ctx.core().code_page;
+    let title = match super::api::name(ctx, api, window_name)? {
+        Ok(Ok(text)) => Some(folded_title(&text, code_page).ok_or(unsupported(api, User32Case::FindTitleNonAsciiIn1252))?),
+        Ok(Err(0)) => None,
+        Ok(Err(_)) => return Err(unsupported(api, User32Case::NameOver256Bytes)),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok((class, title)))
 }
 
 /// 探すクラス。
@@ -178,19 +274,11 @@ enum ClassWanted {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u32)) -> Result<Reply, End> {
     const FIND: &str = "FindWindowA";
-    let class = match super::api::name(ctx, FIND, class_name)? {
-        Ok(Ok(text)) => ClassWanted::Key(class_key(&text)),
-        Ok(Err(0)) => ClassWanted::Any,
-        Ok(Err(atom)) => ClassWanted::Atom(atom),
+    let (class, title) = match wanted(ctx, FIND, class_name, window_name)? {
+        Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
     let code_page = ctx.core().code_page;
-    let title = match super::api::name(ctx, FIND, window_name)? {
-        Ok(Ok(text)) => Some(folded_title(&text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))?),
-        Ok(Err(0)) => None,
-        Ok(Err(_)) => return Err(unsupported(FIND, User32Case::NameOver256Bytes)),
-        Err(reply) => return Ok(reply),
-    };
     let user = ctx.dll();
     let mut found = None;
     // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。

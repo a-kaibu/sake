@@ -19,7 +19,8 @@ pub(in crate::win::user32) const REORDER_FLAGS: u32 = 0x0001 | 0x0002 | 0x0200;
 /// コントロール `control` を同じ親の子 `after` の次に置けるか: 二つが別の、同じ見えない親の子なら、その親。
 ///
 /// # 契約
-/// - 後: 同じ見えない親の別の子同士ならその親、他は `None` @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 拒む: 同じ見えない親の別の子同士でなければ `None`
+/// - 後: 同じ見えない親の別の子同士ならその親 @test(sake::guests richedit::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn reorderable(user: &User, control: OwnControl, after: OwnControl) -> Option<Hwnd> {
     let parent_of = |hwnd: Hwnd| match user.window(hwnd.0).map(|window| window.family) {
@@ -49,13 +50,17 @@ pub(in crate::win::user32) fn reorder(ctx: &mut Ctx<'_, '_, User>, parent: Hwnd,
 /// # 契約
 /// - 拒む: どちらかが並びに無いか同じなら `None` で何も変えない
 /// - 後: 他の順はそのままで `moved` が `after` のすぐ後 @test(control_moves_right_after_the_sibling)
+/// - 変える: children
+/// - 失敗: 何も変えない
 fn placed_after(children: &mut Vec<Hwnd>, moved: Hwnd, after: Hwnd) -> Option<()> {
-    if moved == after || !children.contains(&after) {
+    if moved == after {
         return None;
     }
     let from = children.iter().position(|&child| child == moved)?;
+    let at = children.iter().position(|&child| child == after)?;
+    // `moved` を抜くと、それより後ろの `after` は一つ前に詰まる。
+    let to = if from < at { at } else { at.checked_add(1)? };
     children.remove(from);
-    let to = children.iter().position(|&child| child == after)?.checked_add(1)?;
     children.insert(to, moved);
     Some(())
 }

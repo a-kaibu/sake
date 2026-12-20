@@ -1942,4 +1942,5 @@ codepage = 1252
 [[guest]]
 name = "comboedit"
 about = "CBS_DROPDOWN の ComboBox の中の Edit を FindWindowExA で探し、shlwapi の SHAutoComplete を COM を初期化せずに呼ぶゲスト (`guest/comboedit.c`、資源は `guest/comboedit.rc`、体験版 206195984562 の手順)。"
+golden = true
 codepage = 1252

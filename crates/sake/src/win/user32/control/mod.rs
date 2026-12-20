@@ -151,7 +151,8 @@ impl SystemClass {
     /// クラス (RICHEDIT・RichEdit20A) はゲストのクラスと同じアトムの表から登録したときに取るので `None`。
     ///
     /// # 契約
-    /// - 後: user32 のクラスは 0xC000 より小さい、クラスごとに違う番号、DLL のクラスは `None` @kani(user_system_class_atoms_differ)
+    /// - 拒む: DLL のクラスは `None`
+    /// - 後: user32 のクラスは 0xC000 より小さい、クラスごとに違う番号 @kani(user_system_class_atoms_differ)
     ///
     /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
@@ -713,9 +714,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             Ok(Reply::Return(0))
         }
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
-        CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => combo_message(ctx, handle, message, lparam),
-        PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => progress_message(ctx, handle, message, wparam),
-        STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => static_image(ctx, handle, message, wparam, lparam),
+        CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => messages::combo_message(ctx, handle, message, lparam),
+        PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message, wparam),
+        STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message, wparam, lparam),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
@@ -740,112 +741,32 @@ fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), En
     Ok(())
 }
 
-/// コンボボックスの一覧のメッセージ (CB_ADDSTRING・CB_GETCOUNT)。
+/// ウィンドウの役 `role` が文字を自分で持つ Edit の仲間 (Edit・ComboBox・RICHEDIT) か。
 ///
 /// # 契約
-/// - 拒む: コンボボックスでなければ内部の不変条件の違反、長すぎる文字なら `End`
-/// - 後: CB_ADDSTRING は文字を一覧の終わりに足してその位置、CB_GETCOUNT は項目の数 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-fn combo_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, lparam: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    let text = if message == CB_ADDSTRING {
-        match abi::read_name(ctx.core().process, ctx.env(), Va::new(lparam), TEXT_LIMIT, unsupported("ControlProc", User32Case::ControlTextTooLong)).or_raise(at)? {
-            Ok(text) => Some(text),
-            Err(reply) => return Ok(reply),
-        }
-    } else {
-        None
-    };
-    let Some(Role::Control(Control { kind: Kind::ComboBox { items, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) else {
-        return Err(state("一覧を持つコンボボックスが無い"));
-    };
-    let count = u32::try_from(items.len()).map_err(|_| state("コンボボックスの項目の数が 32 ビットを超えた"))?;
-    let Some(text) = text else { return Ok(Reply::Return(count)) };
-    // 足した項目の位置は今の数。次の CB_GETCOUNT の数 (今の数 + 1) も 32 ビットに収まることを先に確かめる。
-    count.checked_add(1).ok_or(state("コンボボックスの項目の数が 32 ビットを超えた"))?;
-    items.push(text);
-    Ok(Reply::Return(count))
+/// - 拒む: 他の役なら偽
+/// - 後: Edit・ComboBox・RICHEDIT のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
+#[must_use]
+pub(super) const fn edits_text(role: &Role) -> bool {
+    matches!(role, Role::Control(Control { kind: Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. }, .. }))
 }
 
-/// 進み具合の棒のメッセージ (PBM_SETPOS・PBM_GETPOS)。
-///
-/// # 契約
-/// - 拒む: 進み具合の棒でなければ内部の不変条件の違反、見える棒の位置を変えるなら `End`
-/// - 後: PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
-    if message == PBM_SETPOS && super::family::shown(ctx.dll(), hwnd) {
-        return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
+impl User {
+    /// ウィンドウ `hwnd` がスレッド `thread` の作った生きた Edit のコントロール (ComboBox の中の Edit を含む) か。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、作成か破棄の途中のウィンドウ、Edit でないウィンドウは偽
+    /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
+        self.windows.get(&hwnd).is_some_and(|window| {
+            window.thread == thread && window.life == super::Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
+        })
     }
-    let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
-        return Err(state("進み具合の棒が無い"));
-    };
-    let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
-    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
-        *pos = new;
-    }
-    Ok(Reply::Return(old.cast_unsigned()))
-}
-
-/// 像の Static のメッセージ (STM_SETIMAGE・STM_GETIMAGE の IMAGE_BITMAP)。
-///
-/// Windows 実機 (guest/dialog.golden の image): STM_SETIMAGE は前の像 (初めは 0) を返して最後のエラーを変えず、
-/// 左上を動かさずにウィンドウをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。
-///
-/// # 契約
-/// - 拒む: 像の Static でなければ内部の不変条件の違反。IMAGE_BITMAP の他の種類、NULL・ビットマップでないハンドル、
-///   SS_CENTERIMAGE、ウィンドウとクライアントの長方形の違う (枠のある) Static は測っていないので `End`。見える Static の像を替えるなら `End`
-/// - 後: STM_SETIMAGE は像を替えて大きさをビットマップの幅と高さにし前の像、STM_GETIMAGE は今の像 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
-fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    const API: &str = "ControlProc";
-    let Some(window) = ctx.dll().window(hwnd.0) else {
-        return Err(state("像の Static が無い"));
-    };
-    let Role::Control(Control { kind: Kind::ImageStatic { image: old }, .. }) = window.role else {
-        return Err(state("像の Static でない"));
-    };
-    if wparam != IMAGE_BITMAP {
-        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
-    }
-    if message == STM_GETIMAGE {
-        return Ok(Reply::Return(old));
-    }
-    if lparam == 0 || window.style & SS_CENTERIMAGE != 0 || window.window != window.client {
-        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
-    }
-    if super::family::shown(ctx.dll(), hwnd) {
-        return Err(unsupported(API, User32Case::VisibleControlRepaint));
-    }
-    let Some((cx, cy)) = super::needs::bitmap_size(ctx, crate::win::gdi32::Hgdi(lparam)) else {
-        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
-    };
-    let left = window.window.left;
-    let top = window.window.top;
-    let right = i32::try_from(cx).ok().and_then(|cx| left.checked_add(cx)).ok_or(state("像の Static の右端が 32 ビットを超えた"))?;
-    let bottom = i32::try_from(cy).ok().and_then(|cy| top.checked_add(cy)).ok_or(state("像の Static の下端が 32 ビットを超えた"))?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("像の Static が無い"))?;
-    window.window = super::Rect { left, top, right, bottom };
-    window.client = window.window;
-    if let Role::Control(Control { kind: Kind::ImageStatic { image }, .. }) = &mut window.role {
-        *image = lparam;
-    }
-    Ok(Reply::Return(old))
 }
 
 pub(super) mod hide;
+mod messages;
 pub(super) mod order;
 pub(super) mod remove;
 

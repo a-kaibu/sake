@@ -7,7 +7,7 @@
 
 use crate::end::End;
 use crate::win::state;
-use crate::win::user32::User;
+use crate::win::user32::{User, Window};
 use crate::win::ctx::Ctx;
 use super::super::family::{self, Family};
 use super::OwnControl;
@@ -15,16 +15,28 @@ use super::OwnControl;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 
+/// 見えない親の子で、フォーカスを持たないコントロール `control` のウィンドウ ([`hideable`] と [`super::remove::removable`] の
+/// 測った形の共通の条件)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無いか、子でないか、親が見えるか、フォーカスを持てば `None`
+/// - 後: そのウィンドウ @test(sake::guests richedit::the_default_host_matches_windows)
+#[must_use]
+pub(in crate::win::user32) fn quiet_child(user: &User, control: OwnControl) -> Option<&Window> {
+    let hwnd = control.hwnd();
+    let window = user.window(hwnd.0)?;
+    let Family::Child { parent, .. } = window.family else { return None };
+    (!family::shown(user, parent) && user.queues.values().all(|queue| queue.focus != Some(hwnd))).then_some(window)
+}
+
 /// コントロール `control` を隠せるか: WS_VISIBLE で、親が見えず、フォーカスを持たない子なら真。
 ///
 /// # 契約
+/// - 拒む: 測った形でなければ偽
 /// - 後: 測った形 (見えない親の WS_VISIBLE の子でフォーカスが無い) なら真 @test(sake::guests richedit::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn hideable(user: &User, control: OwnControl) -> bool {
-    let hwnd = control.hwnd();
-    let Some(window) = user.window(hwnd.0) else { return false };
-    let Family::Child { parent, .. } = window.family else { return false };
-    window.style & WS_VISIBLE != 0 && !family::shown(user, parent) && user.queues.values().all(|queue| queue.focus != Some(hwnd))
+    quiet_child(user, control).is_some_and(|window| window.style & WS_VISIBLE != 0)
 }
 
 /// [`hideable`] のコントロール `control` を隠す。

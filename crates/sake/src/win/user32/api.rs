@@ -197,6 +197,24 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
     Ok(Reply::Return(TRUE))
 }
 
+/// モジュール `instance` に登録した名前 `key` (大文字にした名前) のゲストのクラスのアトム。
+///
+/// # 契約
+/// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
+/// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 整数はアトムとモジュールの値をそのまま渡すだけ
+#[flux_rs::spec(fn(&Ctx<User>, &str, &[u8], u32) -> Result<Option<u16>, End>)]
+fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
+    let found = ctx.dll().find_class(key, instance);
+    if found.is_none() && super::richedit::present(ctx, key).is_some() {
+        return Err(unsupported(api, User32Case::GlobalClassLookup));
+    }
+    Ok(found)
+}
+
 /// # 契約
 /// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
@@ -214,11 +232,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     let found = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(&text);
-            let found = ctx.dll().find_class(&key, instance);
-            if found.is_none() && super::richedit::present(ctx, &key).is_some() {
-                return Err(unsupported(API, User32Case::GlobalClassLookup));
-            }
-            found
+            module_class(ctx, API, &key, instance)?
         }
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
@@ -310,11 +324,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Err(unsupported(API, User32Case::SystemClass));
             }
-            let found = ctx.dll().find_class(&key, instance);
-            if found.is_none() && super::richedit::present(ctx, &key).is_some() {
-                return Err(unsupported(API, User32Case::GlobalClassLookup));
-            }
-            found
+            module_class(ctx, API, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
