@@ -364,8 +364,8 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 **同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs や
 profile-cpu.mjs のように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
 コンパイルも起きず、背景で最適化した (TurboFan の) 機械語がすぐ走る。新しいゲームで初めて訳したブロックはそうならない。
-`new Sake(root, { freshBlocks: true })` (node/run.mjs `--fresh-blocks`) は、ブロックの module の末尾にプロセスで通しの
-番号の custom section を足してバイト列を毎回違える。性能のゲートはこれで測る。
+node/sake.mjs は、ブロックの module の末尾にプロセスで通しの番号の custom section を足してバイト列をいつも違える
+(以前は `freshBlocks` で選べたが、選べると測り方を間違えうるので選べなくした)。下の表の「同じバイト列」は選べた頃の測定。
 
 compute、Node v22.23.5、4 コアの共有ホスト。各形 16 プロセス、各プロセスで 4 回実行。「冷えた」は各プロセスの 1 回目
 (sake_node.wasm 自身の遅延コンパイルを含む)、「温まった」は 2〜4 回目 (48 観測) の中央値。読み込みは `instantiate_ms`
@@ -413,10 +413,14 @@ compute の合計は同じ 873 ms、違う 1,297 ms。新しいゲームの条�
 なった記録と同じ向き (早く訳しすぎると生成の費用を回収できない) である。`--no-liftoff` (最初から TurboFan) では
 初回呼び出しが 52 個で約 28 ms になり (Liftoff では約 2.2 ms)、これも unkernel の Liftoff を切ると遅くなった記録と同じ向き。
 
-lint v8-first-call は、初回呼び出しを外す・状態を書き戻さない・Interpret 以外を受け入れる・TF や EFLAGS の位置や
-Interpret の番号が Rust と食い違う・ゲートが同じバイト列で測る・通し番号を Sake ごとに数え直す、のどれでも落ちる。
-試験 `node::fresh_block_bytes_run_the_same_as_windows` は、バイト列を違えても出力が Windows 実機と同じで、読み込んだ
-module がどれも初回呼び出しを済ませ、全て返ることを確かめる。性能のゲートの基準 (docs/bench.json) の v8 の
+初回呼び出しはつなぎの module の `warm` (crates/sake-wasm/src/chain.rs) が行う: EFLAGS を TF だけにし遅延したフラグを
+消してブロックを一度呼び、Interpret で返ったかを答える。TF・EFLAGS の位置・Interpret の番号は Rust の定数から生成する
+ので、JavaScript に写しは無い (試験 `caller::the_first_call_*`)。ホストは warm が答えた関数だけを初回呼び出しに数え、
+答えない関数があれば読み込みを失敗にする。ブロックの module のバイト列はいつも違える (Sake に選ぶ口は無い)。前後の比較の
+子プロセスは `--single-threaded` でなければ測らない (試験 `node::the_ab_child_refuses_to_measure_with_background_threads`)。
+性能のゲートは測った全ての `_ms` を基準に書く。試験 `node::fresh_block_bytes_run_the_same_as_windows` は、同じプロセスで
+繰り返しても出力が Windows 実機と同じで、読み込んだ関数がどれも初回呼び出しを済ませ、全て返ることを確かめる。
+性能のゲートの基準 (docs/bench.json) の v8 の
 `run_ms`・`instantiate_ms`・`first_call_ms` は、この条件でこの機械で測り直した。
 
 ## 遅延したフラグ (2026-12-06)
