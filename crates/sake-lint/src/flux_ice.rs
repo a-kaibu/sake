@@ -63,8 +63,8 @@
 //!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
 //! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
-//! - map_or_default の閉包の中で繰り返しを集める (`get(&k).map_or_default(|w| w.children.iter().rev().copied().collect())`):
-//!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。if let で取り出して extend で足す。
+//! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
+//!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
 
 mod guards;
 
@@ -293,8 +293,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
             }
-            if line.contains(".map_or_default(|") && line.contains(".collect()") {
-                report.add(path, at.saturating_add(1), "map_or_default の閉包の中で繰り返しを集めると Flux が ICE で止まる (impossible case reached。if let で取り出して extend で足す)");
+            if line.contains(".rev().copied()") {
+                report.add(path, at.saturating_add(1), "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)");
             }
             if sliced_array(line) {
                 report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
@@ -481,9 +481,9 @@ fn take_while_double_ref(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/gdi32/text/mod.rs", |text| format!("{text}\nfn broken(units: &[u16]) -> usize {{ units.iter(){}unit| unit != 0).count() }}\n", ".take_while(|&&"));
 }
 
-/// 自己試験: 子孫をたどる並びを、map_or_default の閉包の中で集める。
+/// 自己試験: 子孫をたどる山に、逆にした子の並びを写して積む。
 fn collected_default(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {{ user.windows.get(&hwnd){}window| window.children.iter().copied().collect()) }}\n", ".map_or_default(|"));
+    repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
 pub(crate) const BREAKS: [fn(&mut Repo); 32] = [optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];

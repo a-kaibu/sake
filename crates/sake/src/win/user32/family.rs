@@ -186,15 +186,33 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
     let mut pending: Vec<Hwnd> = Vec::new();
     if let Some(window) = user.windows.get(&hwnd) {
-        pending.extend(window.children.iter().rev().copied());
+        push_reversed(&mut pending, &window.children);
     }
     while let Some(next) = pending.pop() {
         found.push(next);
         if let Some(window) = user.windows.get(&next) {
-            pending.extend(window.children.iter().rev().copied());
+            push_reversed(&mut pending, &window.children);
         }
     }
     found
+}
+
+/// 子の並び `children` を後ろから `pending` に積む (積んだ山から取り出すと前の子から出る)。
+///
+/// # 契約
+/// - 後: `pending` の後ろに `children` を逆の順に足した @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: pending
+///
+/// 篩型で絞らない: 長さはどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Vec<Hwnd>, &[Hwnd]))]
+fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
+    let mut index = children.len();
+    while let Some(previous) = index.checked_sub(1) {
+        index = previous;
+        if let Some(&child) = children.get(index) {
+            pending.push(child);
+        }
+    }
 }
 
 /// `hwnd` の子孫のうち、子を持たない最初のもの (子孫を子が先の順に並べたときの先頭)。
