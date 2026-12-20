@@ -321,6 +321,10 @@ mod tests {
         assert_eq!(PI.round(false, Precision::Extended, Rounding::Nearest).value.significand, 0xC90F_DAA2_2168_C235);
         let three = SQRT3.mul(SQRT3);
         assert!(three.add(Wide::from_fixed(-3, 0)).exponent < -120);
+        // tan(π/12) = 2 - √3。
+        let two = Wide::from_fixed(2, 0);
+        assert!(TAN_PI_12.add(SQRT3).add(two.neg()).exponent < -120);
+        assert_eq!(TAN_PI_12.exponent, -2);
     }
 
     #[test]

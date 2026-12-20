@@ -142,6 +142,10 @@ fn demanded_bits_cover_every_observed_bit() {
         let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
         let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step).into_iter().flatten())).collect();
         for step in &block.steps {
+            // 状態の根は、八つのレジスタと EIP の全てのビット (EFLAGS の根は書き方で決まる)。
+            let uses = state_uses(&block, step);
+            let regs_and_eip: Vec<Option<(sake_ssa::ir::Value, u32)>> = step.after.regs.iter().chain([&step.after.eip]).map(|value| Some((*value, ALL))).collect();
+            assert_eq!(uses[..9], regs_and_eip[..], "種 {seed}");
             writes[match flags_write(&block, step) {
                 FlagsWrite::Unchanged => 0,
                 FlagsWrite::Lazy(_) => 1,

@@ -109,6 +109,24 @@ fn ieee_arithmetic_matches_the_reference_cases() {
 
 /// 小ささ (下位桁あふれ) は丸めた後で判定する (SSE と同じ)。最小の正規化数 2^-1022 の近くの積で、偏った指数が
 /// 0 と -1 のとき、繰り上がって最小の正規化数になれば小さくなく (UE なし)、ならなければ小さい (不正確なら UE)。
+/// 平方数の平方根は厳密 (不正確を立てない)。平方数でなければ立てる。
+#[test]
+fn square_roots_of_squares_are_exact() {
+    for x in [1.0f64, 4.0, 9.0, 2.25, 0.25, 1024.0, 1.0e10, 9.536_743_164_062_5e-7] {
+        let double = ieee::sqrt(Size::Double, x.to_bits(), N);
+        assert_eq!((f64::from_bits(double.bits), double.raised), (x.sqrt(), NONE), "{x}");
+    }
+    for z in [1.0f32, 4.0, 9.0, 2.25, 0.25, 1024.0, 1.0e10] {
+        assert_eq!(ieee::sqrt(Size::Single, u64::from(z.to_bits()), N).raised, NONE, "{z}");
+    }
+    for x in [2.0f64, 3.0, 5.0] {
+        assert_eq!(ieee::sqrt(Size::Double, x.to_bits(), N).raised, PE, "{x}");
+    }
+    for z in [2.0f32, 3.0, 5.0] {
+        assert_eq!(ieee::sqrt(Size::Single, u64::from(z.to_bits()), N).raised, PE, "{z}");
+    }
+}
+
 #[test]
 fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
     let pow = |e: i32| 2.0f64.powi(e);

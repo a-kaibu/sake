@@ -141,6 +141,7 @@ sake-cpu f80::wide::tests::products_truncate_the_exact_double_width_product
 sake-cpu f80::wide::tests::wide_arithmetic_matches_exact_fractions
 sake-cpu fpu::tests::empty_bits_and_the_top_field_are_per_register
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
+sake-cpu sse::tests::each_xmm_register_holds_its_own_value
 sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
 sake-cpu state::tests::sign_extension_and_parts_match_integer_conversions
 sake-cpu tests::widening_helpers_cover_the_whole_input_range
@@ -175,6 +176,7 @@ sake-cpu::ieee approximations_stay_within_the_documented_error
 sake-cpu::ieee ieee_arithmetic_matches_the_host_when_rounding_to_nearest
 sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
 sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
+sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-harness::scratch a_missing_parent_is_an_error

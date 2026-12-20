@@ -11,7 +11,9 @@ use super::wide::Wide;
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped};
 
 /// 実機の簡約に使う π × 2^64 の 66 ビットの近似。
-const PI_66: u128 = (0xC90F_DAA2_2168_C234u128 << 2) | 3;
+const PI_66: u128 = 0x3_243F_6A88_85A3_08D3;
+// FLDPI の切り捨てた 64 ビットの仮数 C90FDAA22168C234 の下に、π の続きの 2 ビット (11) を足したもの。
+const _: () = assert!(PI_66 >> 2 == 0xC90F_DAA2_2168_C234 && PI_66 % 4 == 3);
 /// 実機がこの指数より小さい引数で級数を使わない境目 (checks/x86-oracle で測った)。
 const TINY: i32 = -68;
 
@@ -63,18 +65,18 @@ fn sin_cos(r: Wide) -> (Wide, Wide) {
     let square = r.mul(r);
     let (mut sin, mut cos) = (r, Wide::ONE);
     let (mut sin_term, mut cos_term) = (r, Wide::ONE);
-    let mut n: u64 = 1;
-    loop {
+    // 項は多くて 40 組 (n = 1, 3, …, 79)。
+    for n in (1u64..80).step_by(2) {
         // sin の項 r^(2k+1)/(2k+1)!、cos の項 r^(2k)/(2k)! を、符号を替えながら次へ進める。
         cos_term = cos_term.mul(square).div_small(n.wrapping_mul(n.wrapping_add(1))).neg();
         sin_term = sin_term.mul(square).div_small(n.wrapping_add(1).wrapping_mul(n.wrapping_add(2))).neg();
         cos = cos.add(cos_term);
         sin = sin.add(sin_term);
-        n = n.wrapping_add(2);
-        if (sin_term.negligible(r.exponent) && cos_term.negligible(0)) || n > 80 {
-            return (sin, cos);
+        if sin_term.negligible(r.exponent) && cos_term.negligible(0) {
+            break;
         }
     }
+    (sin, cos)
 }
 
 /// FSIN・FCOS・FSINCOS・FPTAN の命令。

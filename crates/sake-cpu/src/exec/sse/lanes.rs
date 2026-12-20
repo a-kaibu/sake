@@ -32,6 +32,20 @@ pub(super) const fn count(width: Lane) -> u32 {
     }
 }
 
+/// 128 ビットの半分の中の幅 `width` の欄の数 ([`count`] の半分)。
+///
+/// # 契約
+/// - 後: 8・4・2・1 @test(unpacks_interleave_the_low_or_high_halves)
+#[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 8 } else if w == Lane::W { 4 } else if w == Lane::D { 2 } else { 1 }])]
+const fn half_count(width: Lane) -> u32 {
+    match width {
+        Lane::B => 8,
+        Lane::W => 4,
+        Lane::D => 2,
+        Lane::Q => 1,
+    }
+}
+
 /// 幅 `width` の符号付きの値の範囲。
 ///
 /// # 契約
@@ -301,7 +315,7 @@ fn word_product(a: u128, b: u128, at: u32) -> i64 {
 #[flux_rs::spec(fn(Lane, u32, u128, u128) -> u128)]
 fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
-    for index in 0..count(width) / 2 {
+    for index in 0..half_count(width) {
         value = with_lane(value, width, index.wrapping_mul(2), lane(a, width, base.wrapping_add(index)));
         value = with_lane(value, width, index.wrapping_mul(2).wrapping_add(1), lane(b, width, base.wrapping_add(index)));
     }
@@ -349,7 +363,7 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
     match op {
         Mix::UnpackLow(width) => unpack(width, 0, a, b),
-        Mix::UnpackHigh(width) => unpack(width, count(width) / 2, a, b),
+        Mix::UnpackHigh(width) => unpack(width, half_count(width), a, b),
         Mix::PackSigned(width) => {
             let narrow = narrower(width);
             let (min, max) = range(narrow);
