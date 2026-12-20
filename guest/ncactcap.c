@@ -1,7 +1,7 @@
 /*
  * 題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理が送るメッセージを確かめる (user32 の DefWindowProcA)。
  * メニューの無い、題名の欄のあるポップアップ (様式 0x82CA0000、0x0 と 200x100) を隠れたまま作り、DefWindowProcA を直に
- * WM_NCACTIVATE (wParam 0 と 1) で呼ぶ。ShowWindow(SW_SHOWNA) で見せてからもう一度呼ぶ。
+ * WM_NCACTIVATE (wParam 0 と 1) で呼ぶ (見えるウィンドウは guest/showpopcap.c が確かめる)。
  *
  * 既定の処理の中で手続きに届くメッセージを入れ子の深さをつけて書く (WM_GETICON は wParam、他は番号だけ)。他のプロセスが
  * 送る WM_GETOBJECT と、lParam のある WM_GETICON (タスクバーが DPI をつけて送る) は書かない。
@@ -10,13 +10,10 @@
 #include "out.h"
 #include "user.h"
 
-IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
-
 #define WS_TRIAL 0x82CA0000u
 #define MARK 1234u
 #define WM_GETOBJECT 0x003Du
 #define WM_NCACTIVATE 0x0086u
-#define SW_SHOWNA 8
 
 static int depth;
 static int logging;
@@ -88,10 +85,6 @@ void entry(void) {
     call("hidden_empty.on", empty, 1);
     call("hidden_sized.off", sized, 0);
     call("hidden_sized.on", sized, 1);
-    ShowWindow(empty, SW_SHOWNA);
-    ShowWindow(sized, SW_SHOWNA);
-    call("shown_empty.off", empty, 0);
-    call("shown_empty.on", empty, 1);
     DestroyWindow(empty);
     DestroyWindow(sized);
     put("ncactcap: exit\r\n");
