@@ -58,12 +58,32 @@ fn placed_after(children: &mut Vec<Hwnd>, moved: Hwnd, after: Hwnd) -> Option<()
     }
     let from = children.iter().position(|&child| child == moved)?;
     let at = children.iter().position(|&child| child == after)?;
-    // `moved` を抜くと、それより後ろの `after` は一つ前に詰まる。
-    let to = if from < at { at } else { at.checked_add(1)? };
+    let to = reinsert_at(from, at)?;
     children.remove(from);
     children.insert(to, moved);
     Some(())
 }
+
+/// 並びの `from` の子を抜いてから、元の `at` の子のすぐ後に入れ直す位置。`from` を抜くと、それより後ろの子は一つ前に詰まる。
+///
+/// # 契約
+/// - 拒む: `from == at` か、入れ直す位置が usize を超えれば `None`
+/// - 後: `from < at` なら `at`、`from > at` なら `at + 1` @kani(reorder_index) @test(control_moves_right_after_the_sibling)
+///
+/// 篩型で絞らない: 位置は並びの位置 (position が返す)
+#[flux_rs::spec(fn(usize, usize) -> Option<usize>)]
+const fn reinsert_at(from: usize, at: usize) -> Option<usize> {
+    if from == at {
+        None
+    } else if from < at {
+        Some(at)
+    } else {
+        at.checked_add(1)
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

@@ -20,6 +20,8 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
+pub(super) mod expand;
+
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "GetEnvironmentVariableA", get_environment_variable_a),

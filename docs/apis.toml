@@ -981,6 +981,13 @@ verified = ["calinfo.golden: enum, flag, stop, null, bad"]
 
 [[api]]
 module = "kernel32"
+name = "ExpandEnvironmentStringsA"
+contract = "書いた変数の %名前% を値に替え (名前は大文字と小文字を区別しない)、無い変数・%%・閉じない % はそのまま残す。展開の UTF-16 の単位の数 (0 を含む) 以下の大きさなら先頭に 0 だけを書いて ANSI のバイトの数 (0 を含む) + 1、それより大きくバイトの数より小さければ先頭に 0 だけを書いてバイトの数、他は全てを書いてバイトの数を返す。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::ExpandUnmeasuredDestination", "Kernel32Case::NameOrValueOver32767Chars", "Kernel32Case::ExpandPercentInValue", "Kernel32Case::ExpandAfterKeptName", "Kernel32Case::ExpandUntranslatable"]
+verified = ["expandenv.ja-golden: ascii, ascii.exact, ascii.short, ascii.zero, title, title.exact, title.chars, title.short, title.zero, var, var.lower, var.missing, var.open, var.empty, var.word, var.word.exact, var.short"]
+
+[[api]]
+module = "kernel32"
 name = "ExitProcess"
 contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。他のスレッドを終わらせた後、呼んだスレッドで、読み込んだ DLL の初期化の関数を初期化の逆の順に、続けて実行ファイルの TLS の関数を、DLL_PROCESS_DETACH (0) で呼んでから終わる (DLL の三つ目の引数は NULL でない)。最初のスレッドが入口から戻ったときも同じ。"
 unsupported = []

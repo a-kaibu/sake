@@ -122,7 +122,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
     let (atom, proc_addr) = control::ensure_class(ctx, class)?;
-    let fields = [CLASS_STYLE, proc_addr, 0, class.window_extra(), 0, 0, 0, CLASS_BACKGROUND, 0, class_name, 0];
+    let fields = class_info_words(proc_addr, class.window_extra(), class_name);
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
     let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExA))?;
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
@@ -130,6 +130,22 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     }
     Ok(Reply::Return(u32::from(atom)))
 }
+
+/// RichEdit のクラスの WNDCLASSEXA の cbSize の後の 11 語 (style・lpfnWndProc・cbClsExtra・cbWndExtra・hInstance・hIcon・
+/// hCursor・hbrBackground・lpszMenuName・lpszClassName・hIconSm)。
+///
+/// # 契約
+/// - 後: 様式 [`CLASS_STYLE`]・手続き `proc_addr`・追加のバイト `window_extra`・背景 [`CLASS_BACKGROUND`]・照会した名前 `name`、他は 0 @kani(rich_class_info_words) @test(sake::guests richedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (並べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, u32, u32) -> [u32; 11])]
+pub(super) const fn class_info_words(proc_addr: u32, window_extra: u32, name: u32) -> [u32; 11] {
+    [CLASS_STYLE, proc_addr, 0, window_extra, 0, 0, 0, CLASS_BACKGROUND, 0, name, 0]
+}
+
+#[cfg(kani)]
+mod proofs;
 
 /// 作成の引数 (CreateWindowExA の順) が測った RICHEDIT の作り方か。
 ///

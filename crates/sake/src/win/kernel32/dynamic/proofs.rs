@@ -121,3 +121,22 @@ fn full_name_fresh_errors() {
         assert_eq!(got, FreshError::Unmeasured);
     }
 }
+
+/// クラスだけの DLL の手放しの規則: 最後の読み込みはいつも止め、数えた DLL は読み込んだクラスだけの DLL があって import に無い
+/// ときだけ止め、実行ファイルが import する DLL と数えていない DLL は止めない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn class_dll_release_rule() {
+    use super::Release;
+    let (last, counted, loaded, imported): (bool, bool, bool, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let refused = Release { class_last: last, counted, class_loaded: loaded, imported }.refused();
+    if last {
+        assert!(refused);
+    }
+    if !last && (imported || !counted || !loaded) {
+        assert!(!refused);
+    }
+    if counted && loaded && !imported {
+        assert!(refused);
+    }
+}

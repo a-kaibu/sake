@@ -174,3 +174,10 @@
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
+
+## riched32 の読み込みと一緒に読み込まれる DLL (guest/richedit.golden・richctl.golden、808、2026-12-20)
+
+- LoadLibraryA("riched32.dll") は成功し、最後のエラーを 0 にする。riched20・usp10・msls31・msvcrt なども一緒に読み込まれ、riched20 は名前で読み込むと同じハンドル。msftedit は読み込まれない。
+- 他に読み込まれる DLL は実行ファイルの import の組で変わる (kernel32 と user32 だけの実行ファイルと、体験版 206195984562 と同じ advapi32・comctl32・comdlg32・gdi32・shell32・ole32 を import する実行ファイルでは、shlwapi・combase・shcore などの有無が違う)。
+- 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
+- Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。

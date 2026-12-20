@@ -1120,3 +1120,45 @@ apis = ["kernel32!WaitForSingleObjectEx"]
 clauses = []
 kani = "wait_alertable_without_apcs"
 domain = "警告可能な待ちの割り込みの受け方"
+
+[[check]]
+apis = ["kernel32!ExpandEnvironmentStringsA"]
+clauses = []
+kani = "expand_fit_rule"
+domain = "ExpandEnvironmentStringsA の書き先の大きさと答え (UTF-16 の単位の数・ANSI のバイトの数・大きさの全ての値)"
+
+[[check]]
+apis = ["kernel32!FreeLibrary"]
+clauses = []
+kani = "class_dll_release_rule"
+domain = "FreeLibrary の riched32 の後の測っていない手放しの規則"
+
+[[check]]
+apis = ["shlwapi!SHAutoComplete"]
+clauses = []
+kani = "autocomplete_refusals"
+domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
+
+[[check]]
+apis = ["user32!DestroyWindow"]
+clauses = []
+kani = "control_removal_rule"
+domain = "DestroyWindow の見えないダイアログの中のコントロールをメッセージなしで壊せる形"
+
+[[check]]
+apis = ["user32!FindWindowExA"]
+clauses = []
+kani = "find_child_start"
+domain = "FindWindowExA の見始める子の位置"
+
+[[check]]
+apis = ["user32!GetClassInfoExA"]
+clauses = []
+kani = "rich_class_info_words"
+domain = "GetClassInfoExA の RichEdit のクラスの WNDCLASSEXA の欄"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "reorder_index"
+domain = "SetWindowPos の重ね順の入れ直しの位置"

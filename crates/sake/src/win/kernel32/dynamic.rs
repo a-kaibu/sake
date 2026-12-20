@@ -599,7 +599,7 @@ fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
 /// 読み込んだ DLL を放す) になるか。
 ///
 /// # 契約
-/// - 後: import に無いクラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で import に無いものなら真 @test(class_dll_release_is_refused_only_where_unmeasured)
+/// - 後: import に無いクラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で import に無いものなら真 ([`Release::refused`]) @test(class_dll_release_is_refused_only_where_unmeasured)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&TableModules, &str) -> bool)]
@@ -608,9 +608,8 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
         let loaded = modules.get(dll).is_some_and(|module| module.imported || module.loads != 0);
         let last = modules.get(dll).is_some_and(|module| !module.imported && module.loads == 1);
         let counted = companions.contains(&stem) || sets.iter().any(|set| set.extra.contains(&stem));
-        // 実行ファイルが import する DLL は放しても読み込んだまま (GetModuleHandleA で見え続ける) なので測った通り。
         let imported = modules.get(stem).is_some_and(|module| module.imported);
-        (dll == stem && last) || (counted && loaded && !imported)
+        Release { class_last: dll == stem && last, counted, class_loaded: loaded, imported }.refused()
     })
 }
 
@@ -801,6 +800,7 @@ mod paths;
 pub(in crate::win) use paths::{PathSource, TablePath, path_source};
 use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
 pub(in crate::win) use paths::{CLASS_DLLS, ClassDll};
+use paths::Release;
 use fullname::load_full_name;
 mod absent;
 mod fullname;

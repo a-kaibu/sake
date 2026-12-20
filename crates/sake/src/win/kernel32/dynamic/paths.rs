@@ -259,6 +259,32 @@ pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
     fixed && !file.is_empty() && !file.iter().any(|byte| matches!(byte, b'\\' | b'/'))
 }
 
+/// 表の DLL を一つ放すときの形 ([`Release::refused`] の入力)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::kernel32) struct Release {
+    /// クラスだけの DLL そのものの最後の読み込みか。
+    pub(in crate::win::kernel32) class_last: bool,
+    /// 読み込んだクラスだけの DLL が数えうる DLL か。
+    pub(in crate::win::kernel32) counted: bool,
+    /// そのクラスだけの DLL が読み込まれているか。
+    pub(in crate::win::kernel32) class_loaded: bool,
+    /// 実行ファイルが import する DLL か。
+    pub(in crate::win::kernel32) imported: bool,
+}
+
+impl Release {
+    /// 測っていない手放しになるか: クラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えた DLL で実行ファイルが
+    /// import しないもの。実行ファイルが import する DLL は放しても読み込んだまま (GetModuleHandleA で見え続ける) なので測った通り。
+    ///
+    /// # 契約
+    /// - 後: `class_last` か、`counted` かつ `class_loaded` かつ import しないなら真 @kani(class_dll_release_rule) @test(class_dll_release_is_refused_only_where_unmeasured)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(in crate::win::kernel32) const fn refused(self) -> bool {
+        self.class_last || (self.counted && self.class_loaded && !self.imported)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CLASS_DLLS, matching_set};

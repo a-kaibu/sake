@@ -27,6 +27,30 @@ const SHACF_FILESYS_ONLY: u32 = 0x0000_0010;
 /// E_OUTOFMEMORY。
 const E_OUTOFMEMORY: u32 = 0x8007_000E;
 
+/// 旗 `flags`、このスレッドの Edit か (`edit`)、COM を初期化したか (`com`) から、何も付けない答え。
+///
+/// # 契約
+/// - 拒む: SHACF_FILESYS_ONLY の他の旗、Edit でないウィンドウ、COM を初期化したスレッドは `Err` の使い方 (この順に確かめる)
+/// - 後: 測った形なら E_OUTOFMEMORY @kani(autocomplete_refusals) @test(sake::guests comboedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool, bool) -> Result<u32, ShlwapiCase>)]
+pub(super) const fn unattached(flags: u32, edit: bool, com: bool) -> Result<u32, ShlwapiCase> {
+    if flags != SHACF_FILESYS_ONLY {
+        return Err(ShlwapiCase::UnmeasuredAutoCompleteFlags);
+    }
+    if !edit {
+        return Err(ShlwapiCase::UnmeasuredAutoCompleteWindow);
+    }
+    if com {
+        return Err(ShlwapiCase::AutoCompleteWithCom);
+    }
+    Ok(E_OUTOFMEMORY)
+}
+
+#[cfg(kani)]
+mod proofs;
+
 /// # 契約
 /// - 拒む: COM を初期化したスレッド、SHACF_FILESYS_ONLY の他の旗、このスレッドの Edit のコントロールでないウィンドウは `Unsupported`
 /// - 後: 何も付けずに E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする @test(sake::guests comboedit::the_default_host_matches_windows)
@@ -38,14 +62,8 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 fn sh_auto_complete(ctx: &mut Ctx<'_, '_, Shlwapi>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SHAutoComplete";
     let at = ctx.at();
-    if flags != SHACF_FILESYS_ONLY {
-        return Err(unsupported(API, ShlwapiCase::UnmeasuredAutoCompleteFlags));
-    }
-    if !needs::own_edit(ctx, Hwnd(hwnd), at.thread) {
-        return Err(unsupported(API, ShlwapiCase::UnmeasuredAutoCompleteWindow));
-    }
-    if needs::com_initialized(ctx, at.thread) {
-        return Err(unsupported(API, ShlwapiCase::AutoCompleteWithCom));
-    }
-    ctx.fail(WinError::TOO_MANY_POSTS, E_OUTOFMEMORY)
+    let edit = needs::own_edit(ctx, Hwnd(hwnd), at.thread);
+    let com = needs::com_initialized(ctx, at.thread);
+    let answer = unattached(flags, edit, com).map_err(|case| unsupported(API, case))?;
+    ctx.fail(WinError::TOO_MANY_POSTS, answer)
 }

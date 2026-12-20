@@ -24,8 +24,24 @@ const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 #[must_use]
 pub(in crate::win::user32) fn removable(user: &User, control: OwnControl) -> bool {
     super::hide::quiet_child(user, control)
-        .is_some_and(|window| matches!(window.life, Life::Alive) && window.children.is_empty() && window.ex_style & WS_EX_NOPARENTNOTIFY != 0)
+        .is_some_and(|window| quiet_removal(matches!(window.life, Life::Alive), window.children.is_empty(), window.ex_style))
 }
+
+/// 見えない親の子を、メッセージなしで壊せる形か: 生きていて (`alive`)、子が無く (`childless`)、拡張の様式 `ex_style` に
+/// WS_EX_NOPARENTNOTIFY がある。
+///
+/// # 契約
+/// - 後: 三つが全て成り立てば真 @kani(control_removal_rule) @test(sake::guests richedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
+pub(super) const fn quiet_removal(alive: bool, childless: bool, ex_style: u32) -> bool {
+    alive && childless && ex_style & WS_EX_NOPARENTNOTIFY != 0
+}
+
+#[cfg(kani)]
+mod proofs;
 
 /// [`removable`] のコントロール `control` を壊す。
 ///

@@ -177,12 +177,12 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
     if super::family::shown(user, Hwnd(parent)) {
         return Err(unsupported(FIND, User32Case::FindAmongVisible));
     }
-    let start = if after == 0 {
-        0
+    let after_at = if after == 0 {
+        None
     } else {
-        let at = window.children.iter().position(|child| child.0 == after).ok_or(unsupported(FIND, User32Case::FindAfterNotChild))?;
-        at.checked_add(1).ok_or(state("子の位置"))?
+        Some(window.children.iter().position(|child| child.0 == after).ok_or(unsupported(FIND, User32Case::FindAfterNotChild))?)
     };
+    let start = search_start(after_at).ok_or(state("子の位置"))?;
     for hwnd in window.children.iter().skip(start) {
         let child = user.windows.get(hwnd).ok_or(state("子のウィンドウが無い"))?;
         if child.life != Life::Alive {
@@ -208,6 +208,21 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
         }
     }
     Ok(Reply::Return(0))
+}
+
+/// FindWindowExA が見始める子の位置: `after` が NULL (`None`) なら最初の子、子 (並びの `at`) ならその次。
+///
+/// # 契約
+/// - 拒む: 次の位置が usize を超えれば `None`
+/// - 後: `None` は 0、`Some(at)` は `at + 1` @kani(find_child_start) @test(sake::guests comboedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置は子の並びの位置 (position が返す)
+#[flux_rs::spec(fn(Option<usize>) -> Option<usize>)]
+const fn search_start(after_at: Option<usize>) -> Option<usize> {
+    match after_at {
+        None => Some(0),
+        Some(at) => at.checked_add(1),
+    }
 }
 
 /// 題を比べるための形: 既定の ANSI コードページから UTF-16 にし、名前の照合の大文字の表で畳んだ単位。
