@@ -264,6 +264,7 @@ sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_a
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
 sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
+sake-ssa::ssa atomic::lock_ranges_keep_their_exact_effect_boundaries
 sake-ssa::ssa faults::effects_say_which_float_state_they_touch
 sake-ssa::ssa faults::loads_are_reused_across_x87_steps_that_do_not_write
 sake-ssa::ssa faults::narrow_loads_are_known_to_fit_their_width
