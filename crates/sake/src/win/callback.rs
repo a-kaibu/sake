@@ -98,8 +98,8 @@ pub enum Then {
         /// 次に呼ぶ形式の番号。
         next: usize,
     },
-    /// EnumCalendarInfoA の次の文字列 ([`crate::win::kernel32::calendar`])。
-    Calendar {
+    /// EnumCalendarInfoA・EnumSystemLocalesA の次の文字列 ([`crate::win::kernel32::text_calls`])。
+    Texts {
         /// 呼び返しのアドレス。
         target: u32,
         /// 残りの文字列 (終わりの 0 を含むバイト)。

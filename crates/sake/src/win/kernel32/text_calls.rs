@@ -1,0 +1,37 @@
+//! 文字列を一つずつ呼び戻しへ渡す列挙 (kernel32 の `EnumCalendarInfoA`・`EnumSystemLocalesA`)。呼び戻しが 0 を返すか
+//! 文字列が尽きれば列挙は TRUE を返す。
+
+use crate::win::Reply;
+use crate::win::api::TRUE;
+use crate::win::callback::{Arg, Callback, Then};
+
+/// 残りの文字列 `rest` の最初を呼び戻し `proc` へ渡す答え。
+///
+/// # 契約
+/// - 拒む: 残りが無ければ `None`
+/// - 後: 最初の文字列をスタックに置いて呼び、続きは残り @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests locales::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 呼び戻しのアドレスはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(u32, Vec<Vec<u8>>) -> Option<Reply>)]
+pub(in crate::win) fn next_call(proc: u32, mut rest: Vec<Vec<u8>>) -> Option<Reply> {
+    if rest.is_empty() {
+        return None;
+    }
+    let first = rest.remove(0);
+    Some(Reply::Call(Callback { target: proc, args: vec![Arg::Block(first)], then: Then::Texts { target: proc, rest } }))
+}
+
+/// 呼び戻しが `result` を返した後。0 なら止め、さもなければ次の文字列。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 0 か残りが無ければ TRUE、さもなければ次の文字列で呼ぶ @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests locales::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 呼び戻しの値はどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(u32, Vec<Vec<u8>>, u32) -> Reply)]
+pub(in crate::win) fn returned(target: u32, rest: Vec<Vec<u8>>, result: u32) -> Reply {
+    if result == 0 {
+        return Reply::Return(TRUE);
+    }
+    next_call(target, rest).unwrap_or(Reply::Return(TRUE))
+}

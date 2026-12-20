@@ -1,11 +1,12 @@
 //! 地域の情報 (kernel32 の `GetLocaleInfoA`・`GetThreadLocale`・`GetUserDefaultLCID`・
-//! `GetSystemDefaultLangID`)。
+//! `GetSystemDefaultLangID`) と地域の列挙 (`EnumSystemLocalesA`)。
 //!
 //! 扱う地域は英語 (米国、0x0409) と日本語 (日本、0x0411) で、LOCALE_USER_DEFAULT と
 //! LOCALE_SYSTEM_DEFAULT、スレッド・利用者・システムの既定の地域は実行の設定の既定の ANSI コードページの
 //! 地域 (932 なら日本語、1252 なら英語) を指す。値は Windows 実機で測ったバイト ([`crate::win::kernel32::nls_table`]、
 //! guest/nls.golden・guest/lcdump.golden)。画面の言語で変わる名前は英語の画面で測ったので、
-//! 日本語の設定では扱わない。
+//! 日本語の設定では扱わない。他の地域は、Visual C++ の C のランタイムの setlocale が列挙の呼び返しで読む 7 つの種類
+//! だけを測った表 ([`installed`]、guest/locales.golden) で答える。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -18,10 +19,16 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::text_calls;
+use crate::win::api::{FALSE, TRUE};
+use installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
+
+mod installed;
 
 /// 地域の情報の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
+    api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
     api!(Kernel32, "GetThreadLocale", default_lcid),
     api!(Kernel32, "GetUserDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
@@ -105,15 +112,20 @@ const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
+    let number = kind & LOCALE_RETURN_NUMBER != 0;
+    let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
+    let code_page = ctx.core().code_page;
     let japanese = match locale {
         EN_US => false,
         JA_JP => true,
-        default if DEFAULTS.contains(&default) => ctx.core().code_page == CodePage::Japanese,
-        _ => return Err(unsupported(API, Kernel32Case::OtherRegion)),
+        default if DEFAULTS.contains(&default) => code_page == CodePage::Japanese,
+        other => {
+            let region = INSTALLED.iter().find(|region| region.lcid == other).ok_or(unsupported(API, Kernel32Case::OtherRegion))?;
+            let text = installed_value(region, base, code_page)?;
+            return answer(ctx, base, number, &text, false, out, len);
+        }
     };
-    let number = kind & LOCALE_RETURN_NUMBER != 0;
-    let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
-    if LOCALIZED.contains(&base) && ctx.core().code_page == CodePage::Japanese {
+    if LOCALIZED.contains(&base) && code_page == CodePage::Japanese {
         return Err(unsupported(API, Kernel32Case::LocalizedName));
     }
     let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
@@ -123,6 +135,21 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
         Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
         Entry::InvalidFlags => return ctx.fail(WinError::INVALID_FLAGS, 0),
     };
+    answer(ctx, base, number, text, clears, out, len)
+}
+
+/// 種類 `base` の値 `text` (0 で終わるバイト) を書く。
+///
+/// # 契約
+/// - 拒む: 数で返せない種類、最後のエラーを 0 にする名前の長さだけ・足りない場所・数での問い合わせ、書けない場所は `Unsupported`
+/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。数なら DWORD を書いて 4。`clears` なら書いた後で最後のエラーを 0 にする @test(sake::guests nls::the_default_host_matches_windows) @test(sake::guests locales::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, bool, &[u8], bool, u32, u32) -> Result<Reply, End>)]
+fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32, number: bool, text: &[u8], clears: bool, out: u32, len: u32) -> Result<Reply, End> {
+    const API: &str = "GetLocaleInfoA";
     let bytes = if number {
         let (_, radix) = NUMBERS.iter().find(|(candidate, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::KindNotNumeric))?;
         let digits = text.strip_suffix(&[0]).and_then(|digits| core::str::from_utf8(digits).ok()).ok_or(crate::win::state("数の種類の値"))?;
@@ -153,5 +180,109 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
     Ok(Reply::Return(need))
 }
 
+/// 表の地域 `region` の種類 `base` の値を、既定の ANSI コードページ `code_page` の 0 で終わるバイトで。
+///
+/// # 契約
+/// - 拒む: 表の 7 つの種類の他は `Unsupported` (UnmeasuredKindInRegion)
+/// - 後: LOCALE_ILANGUAGE は番号の下の 16 ビットの 4 桁の小文字の 16 進、コードページは 10 進、略称と英語の名前は表のバイト (地域にコードページが無い名前は `code_page` で測ったもの) @test(sake::guests locales::the_default_host_matches_windows) @kani(installed_region_values)
+///
+/// 篩型で絞らない: 種類はどの値でも (表と比べるだけ)
+#[flux_rs::spec(fn(&Installed, u32, CodePage) -> Result<Vec<u8>, End>)]
+fn installed_value(region: &Installed, base: u32, code_page: CodePage) -> Result<Vec<u8>, End> {
+    let name = |name: Name| match (name, code_page) {
+        (Name::Fixed(bytes), _) | (Name::BySystem { western: bytes, .. }, CodePage::Western) | (Name::BySystem { japanese: bytes, .. }, CodePage::Japanese) => bytes.to_vec(),
+    };
+    let mut bytes = match base {
+        0x0001 => hex4(region.lcid).to_vec(),
+        0x0003 => region.language_abbrev.to_vec(),
+        0x0007 => region.country_abbrev.to_vec(),
+        0x000B => region.oem.to_string().into_bytes(),
+        0x1004 => region.ansi.to_string().into_bytes(),
+        0x1001 => name(region.language),
+        0x1002 => name(region.country),
+        _ => return Err(unsupported("GetLocaleInfoA", Kernel32Case::UnmeasuredKindInRegion)),
+    };
+    bytes.push(0);
+    Ok(bytes)
+}
+
+/// 番号 `lcid` の下の 16 ビットの 4 桁の小文字の 16 進 (LOCALE_ILANGUAGE)。
+///
+/// # 契約
+/// - 後: 上の桁から順に、各 4 ビットの 0-9a-f @kani(installed_region_values)
+#[flux_rs::sig(fn(u32) -> [u8; 4])]
+fn hex4(lcid: u32) -> [u8; 4] {
+    let [low, high, _, _] = lcid.to_le_bytes();
+    let digit = |nibble: u8| match nibble & 0xF {
+        decimal @ 0..=9 => b'0'.wrapping_add(decimal),
+        // b'W' は b'a' より 10 小さい。
+        letter => b'W'.wrapping_add(letter),
+    };
+    [digit(high >> 4), digit(high), digit(low >> 4), digit(low)]
+}
+
+/// EnumSystemLocalesA の旗の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Listing {
+    /// LCID_INSTALLED の地域 (LCID_SUPPORTED と 0 も同じ)。
+    Installed,
+    /// LCID_ALTERNATE_SORTS の地域。
+    AlternateSorts,
+    /// 呼ばずに FALSE と ERROR_INVALID_FLAGS。
+    Refused,
+    /// 測っていない。
+    Unmeasured,
+}
+
+/// LCID_INSTALLED・LCID_SUPPORTED・LCID_ALTERNATE_SORTS。
+const LCID_INSTALLED: u32 = 1;
+const LCID_SUPPORTED: u32 = 2;
+const LCID_ALTERNATE_SORTS: u32 = 4;
+
+/// 旗 `flags` の列挙。Windows 実機 (guest/locales.golden) は 0・LCID_INSTALLED・LCID_SUPPORTED で同じ地域を、
+/// LCID_ALTERNATE_SORTS で並べ方の違う地域を渡し、LCID_INSTALLED | LCID_SUPPORTED と 8 は断る。
+///
+/// # 契約
+/// - 後: 0・1・2 は Installed、4 は AlternateSorts、3 と 8 は Refused、他は Unmeasured @kani(locale_listing_flags)
+///
+/// 篩型で絞らない: 旗はどの値でも (表と比べるだけ)
+#[flux_rs::sig(fn(u32) -> Listing)]
+const fn listing(flags: u32) -> Listing {
+    match flags {
+        0 | LCID_INSTALLED | LCID_SUPPORTED => Listing::Installed,
+        LCID_ALTERNATE_SORTS => Listing::AlternateSorts,
+        3 | 8 => Listing::Refused,
+        _ => Listing::Unmeasured,
+    }
+}
+
+/// `EnumSystemLocalesA`。
+///
+/// # 契約
+/// - 拒む: 呼び戻しが NULL か測っていない旗は `Unsupported`
+/// - 後: [`listing`] が断れば FALSE と ERROR_INVALID_FLAGS。さもなければ地域の番号を 8 桁の小文字の 16 進の文字列にして表の順に一つずつ呼び戻しへ渡し、0 が返るか尽きれば TRUE。最後のエラーは変えない @test(sake::guests locales::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "EnumSystemLocalesA";
+    if proc == 0 {
+        return Err(unsupported(API, Kernel32Case::NullLocaleCallback));
+    }
+    let lcids: Vec<u32> = match listing(flags) {
+        Listing::Installed => INSTALLED.iter().map(|entry| entry.lcid).collect(),
+        Listing::AlternateSorts => ALTERNATE_SORTS.to_vec(),
+        Listing::Refused => return ctx.fail(WinError::INVALID_FLAGS, FALSE),
+        Listing::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags)),
+    };
+    let texts = lcids.iter().map(|lcid| format!("{lcid:08x}\0").into_bytes()).collect();
+    Ok(text_calls::next_call(proc, texts).unwrap_or(Reply::Return(TRUE)))
+}
+
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests;

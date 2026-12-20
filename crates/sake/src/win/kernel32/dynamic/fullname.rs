@@ -64,7 +64,7 @@ pub(super) enum FreshError {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
 #[flux_rs::sig(fn(&str) -> FreshError)]
-pub(super) fn full_name_fresh(stem: &str) -> FreshError {
+pub(super) const fn full_name_fresh(stem: &str) -> FreshError {
     match stem.as_bytes() {
         b"version" => FreshError::Kept,
         b"user32" => FreshError::Set(WinError::SXS_KEY_NOT_FOUND),

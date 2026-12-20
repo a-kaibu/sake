@@ -1156,6 +1156,7 @@ sake::moduleowner measured_owner_results_match_windows
 sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min
 sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_japanese_messages_match_japanese_windows
+sake::nls nls::the_locales_match_japanese_windows
 sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation
 sake::path path::a_plain_name_matches_itself_in_any_case
 sake::path path::any_name_is_plain_parts_or_refused

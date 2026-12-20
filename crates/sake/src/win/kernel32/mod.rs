@@ -5,6 +5,7 @@ mod needs;
 pub(super) mod affinity;
 pub mod atoms;
 pub(super) mod calendar;
+pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;

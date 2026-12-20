@@ -635,3 +635,15 @@ apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryExA"]
 clauses = []
 kani = "full_name_fresh_errors"
 domain = "LoadLibraryA の完全な名前で初めて読み込むときの最後のエラー"
+
+[[check]]
+apis = ["kernel32!EnumSystemLocalesA"]
+clauses = []
+kani = "locale_listing_flags"
+domain = "EnumSystemLocalesA の旗の扱い"
+
+[[check]]
+apis = ["kernel32!GetLocaleInfoA"]
+clauses = []
+kani = "installed_region_values"
+domain = "GetLocaleInfoA の表の地域の LOCALE_ILANGUAGE"

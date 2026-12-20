@@ -21,7 +21,7 @@ mod table;
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::kernel32::text_calls;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -308,36 +308,5 @@ fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar
         ctx.dll_mut().eras_read = true;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(next_call(proc, texts).unwrap_or(Reply::Return(TRUE)))
-}
-
-/// 残りの文字列 `rest` の最初を呼び戻し `proc` へ渡す答え。
-///
-/// # 契約
-/// - 拒む: 残りが無ければ `None`
-/// - 後: 最初の文字列をスタックに置いて呼び、続きは残り @test(sake::guests calinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 呼び戻しのアドレスはどの値でも (渡すだけ)
-#[flux_rs::spec(fn(u32, Vec<Vec<u8>>) -> Option<Reply>)]
-fn next_call(proc: u32, mut rest: Vec<Vec<u8>>) -> Option<Reply> {
-    if rest.is_empty() {
-        return None;
-    }
-    let first = rest.remove(0);
-    Some(Reply::Call(Callback { target: proc, args: vec![Arg::Block(first)], then: Then::Calendar { target: proc, rest } }))
-}
-
-/// 呼び戻しが `result` を返した後。0 なら止め、さもなければ次の文字列。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 0 か残りが無ければ TRUE、さもなければ次の文字列で呼ぶ @test(sake::guests calinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 呼び戻しの値はどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32, Vec<Vec<u8>>, u32) -> Reply)]
-pub(in crate::win) fn returned(target: u32, rest: Vec<Vec<u8>>, result: u32) -> Reply {
-    if result == 0 {
-        return Reply::Return(TRUE);
-    }
-    next_call(target, rest).unwrap_or(Reply::Return(TRUE))
+    Ok(text_calls::next_call(proc, texts).unwrap_or(Reply::Return(TRUE)))
 }

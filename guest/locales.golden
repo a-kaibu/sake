@@ -270,4 +270,8 @@ enum.alternate: 00010407 0001040e 00040411 00010437 0001007f 00050804 00020804 0
 enum.alternate returned=0x00000001 error=0x000004d2 calls=0x0000000e
 enum.bad:
 enum.bad returned=0x00000000 error=0x000003ec calls=0x00000000
+enum.stop: 00000436 0000045e 00003801
+enum.stop returned=0x00000001 error=0x000004d2 calls=0x00000003
+enum.stop_alternate: 00010407
+enum.stop_alternate returned=0x00000001 error=0x000004d2 calls=0x00000001
 locales: end

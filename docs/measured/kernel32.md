@@ -52,3 +52,27 @@
 - CRITICAL_SECTION_NO_DEBUG_INFO (0x01000000): SpinCount に 0x01000000 を足す (0 の回数は 0x030007D0)。
 - RTL_CRITICAL_SECTION_FLAG_DYNAMIC_SPIN (0x02000000): 渡した回数を使わず 0x020007D0。
 - RTL_CRITICAL_SECTION_FLAG_STATIC_INIT (0x04000000): 構造に何も書かずに TRUE。
+- RTL_CRITICAL_SECTION_FLAG_RESOURCE_TYPE (0x08000000): SpinCount に 0x08000000 を足す。
+- 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
+  ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
+
+## GetCommandLineW (guest/process.golden)
+
+- いつも同じ指し先で、GetCommandLineA とは別の所。各語は A 版の各バイトと同じ (ASCII のパス)。
+
+## LoadLibraryA の完全な名前 (guest/loadfull.golden)
+
+- `C:\Windows\system32\<名前>` (区切りは `\` か `/`、大文字と小文字は問わない) は名前だけのときと同じハンドル。
+- 初めて読み込むと GetModuleFileNameA は渡した綴りを返す (名前だけなら `C:\Windows\System32\<名前>`)。
+- 最後のエラー: version.dll は初めてでも変えない (名前だけで初めてなら 0 にする)。user32.dll を完全な名前で初めて読み込むと
+  ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
+- usp10.dll も読み込める (sake の表に無いので sake では見つからない)。
+
+## EnumSystemLocalesA と地域の表 (guest/locales.golden・locales.ja-golden)
+
+- 0・LCID_INSTALLED・LCID_SUPPORTED は同じ 259 の地域、LCID_ALTERNATE_SORTS は 14 の地域。番号は 8 桁の小文字の 16 進。
+- LCID_INSTALLED | LCID_SUPPORTED と 8 は呼ばずに FALSE と ERROR_INVALID_FLAGS。呼び戻しが FALSE なら止めて TRUE。
+  最後のエラーは変えない。英語版 (CI) と日本語版 (808) で同じ順と同じ地域。
+- GetLocaleInfoA の英語の名前の A 版はその地域の ANSI コードページのバイトで、既定の ANSI コードページによらない
+  (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
+  コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。

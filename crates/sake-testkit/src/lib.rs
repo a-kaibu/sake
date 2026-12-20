@@ -18,6 +18,10 @@ pub const SJISPATH_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../..
 /// システムのメッセージの文を問うゲストが日本語版 Windows 実機 (808) で書く標準出力 (guest/formatmsg.c)。
 pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/formatmsg.ja-golden"));
 
+/// 地域を列挙するゲストが日本語版 Windows 実機 (808) で書く標準出力 (guest/locales.c)。地域にコードページの無い名前
+/// (Māori) だけが 1252 の出力と違う。
+pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
+
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
 pub const DLLBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dllbase.dll"));
 
