@@ -33,9 +33,30 @@ git worktree add --detach "$before" "$base"
 node node/bench.mjs "$wasm" "$guests" --against "$before"
 
 # 数のゲート (sake-bench): 試験のゲストを偽のホストで動かし、ホストの CPU の命令 (Cachegrind)・確保・翻訳・
-# 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts/ (シナリオごとのファイル) と照らす。
+# 参照実行器へ落ちた理由・ホストの境界・段の回数を、変更前の作業木で同じ機械が測った数と照らす。表はリポジトリに
+# 置かない (PR ごとに書き直す表が衝突の元だった)。増えた数があれば落ち、減った数などは CI の要約に書く。
+# 増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main への push は合流済み
+# なので、増えた数も報告だけにする。
+(cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
+before_counts="$PWD/target/bench/before-counts"
+rm -rf "$before_counts"
+(cd "$before" && target/release/sake bench --update --table "$before_counts")
+# 表を docs/perf-counts に置いていた頃の変更前は、生成物の一覧を作業木の docs/codegen に書く。
+if [ ! -d "$before_counts/codegen" ] && [ -d "$before/docs/codegen" ]; then
+    cp -r "$before/docs/codegen" "$before_counts/codegen"
+fi
 cargo build --release --locked -p sake-cli
-target/release/sake bench
+gate=(--table "$before_counts")
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    gate+=(--summary "$GITHUB_STEP_SUMMARY")
+fi
+if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
+    gate+=(--allow-increase)
+elif [ -n "${PR_NUMBER:-}" ] && gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx perf-increase; then
+    echo "PR にラベル perf-increase がある: 増えた数も報告だけにする"
+    gate+=(--allow-increase)
+fi
+target/release/sake bench "${gate[@]}"
 
 # ゲートが退行を検出できることも確かめる: 呼び返しの数の基準を一つ減らした写し、実行時間の比の
 # 下限を測った比より上げた写し、記憶の予算を測った値より下げた写しでは落ちなければならない。
@@ -85,17 +106,28 @@ if SAKE_BENCH="$broken" SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$gues
 fi
 echo "ok        予算を超えた --update は基準を書き直さなかった"
 
-# 数のゲートの効き目: 記録の数を一つ変えた写し (確保を一つ減らす・翻訳を一つ増やす)、ホストの CPU の命令の
-# 数を 1 割減らした写しでは落ちなければならない。
+# 数のゲートの効き目: 変更後を測った表の写しの数を一つ減らす (確保・翻訳・生成した命令の数) か、ホストの CPU の命令
+# の数を 1 割減らすと、変更後は増えたことになり、落ちなければならない。写しそのままと、増えたのを認めたときは通る。
 counts="$(mktemp -d)"
-trap 'rm -f "$broken" "$budget"; rm -rf "$counts"' EXIT
+probed="$(mktemp -d)"
+trap 'rm -f "$broken" "$budget"; rm -rf "$counts" "$probed"' EXIT
+for scenario in headless.optimizing codegen.cmp-jb codegen.ram-loop; do
+    target/release/sake bench --update --table "$probed" --only "$scenario" > /dev/null
+done
+for scenario in headless.optimizing codegen.cmp-jb; do
+    if ! target/release/sake bench --table "$probed" --only "$scenario" > /dev/null 2>&1; then
+        echo "同じ木を測った表 ($scenario) を数のゲートが拒んだ (数が測るたびに変わる)" >&2
+        exit 1
+    fi
+done
+echo "ok        同じ木を測った表を数のゲートが通した"
 for change in \
     'headless.optimizing allocs -1' \
-    'headless.optimizing jit.translated +1' \
+    'headless.optimizing jit.translated -1' \
     'headless.optimizing instructions *0.9' \
     'codegen.cmp-jb path.total -1' \
-    'codegen.ram-loop ssa.flags +1'; do
-    rm -rf "$counts" && cp -r docs/perf-counts "$counts"
+    'codegen.ram-loop ssa.flags -1'; do
+    rm -rf "$counts" && cp -r "$probed" "$counts"
     python3 -I - "$counts" "$change" <<'PY'
 import sys
 directory, change = sys.argv[1:]
@@ -107,6 +139,8 @@ for line in open(path, encoding="utf-8"):
     fields = line.rstrip("\n").split("\t")
     if len(fields) == 2 and fields[0] == name:
         value = int(fields[1])
+        if value == 0:
+            sys.exit(f"{scenario} の {name} が 0 で減らせない (別の数を選び直す)")
         fields[1] = str(int(value * float(edit[1:])) if edit[0] == "*" else value + int(edit))
         found = True
     lines.append("\t".join(fields) + "\n")
@@ -115,26 +149,13 @@ if not found:
 open(path, "w", encoding="utf-8").writelines(lines)
 PY
     if target/release/sake bench --table "$counts" --only "${change%% *}" > /dev/null 2>&1; then
-        echo "数を変えた写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
+        echo "変更後が増えたことになる写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
         exit 1
     fi
-    echo "ok        数を変えた写し ($change) を数のゲートが拒んだ"
+    echo "ok        変更後が増えたことになる写し ($change) を数のゲートが拒んだ"
 done
-
-# 生成物の一覧の効き目: docs/codegen の一覧を一行変えると落ちなければならない (数が同じでも、生成物の違いで落ちる)。
-listing=docs/codegen/cmp-jb.txt
-saved="$(mktemp)"
-trap 'rm -f "$broken" "$budget"; rm -rf "$counts"; cp "$saved" "$listing"; rm -f "$saved"' EXIT
-cp "$listing" "$saved"
-sed -i '0,/I32Store/s//I32Load/' "$listing"
-# 置き換える語が一覧から消えると何も変えずに通るので、変えたことを確かめる。
-if cmp -s "$listing" "$saved"; then
-    echo "生成物の一覧を変えられなかった ($listing に I32Store が無い。置き換える語を選び直す)" >&2
+if ! target/release/sake bench --table "$counts" --only codegen.ram-loop --allow-increase > /dev/null 2>&1; then
+    echo "増えたのを認めた (--allow-increase) のに数のゲートが落ちた" >&2
     exit 1
 fi
-if target/release/sake bench --no-instructions --only codegen.cmp-jb > /dev/null 2>&1; then
-    echo "生成物の一覧を変えた写しを数のゲートが通した (一覧の照合が効いていない)" >&2
-    exit 1
-fi
-cp "$saved" "$listing"
-echo "ok        生成物の一覧を変えた写しを数のゲートが拒んだ"
+echo "ok        増えたのを認めた実行を数のゲートが通した"

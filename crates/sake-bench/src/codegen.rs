@@ -2,8 +2,8 @@
 //!
 //! 決まった命令の列 (fixture) を、実行の統括と同じ道 ([`sake_wasm::tier::prepare`] と
 //! [`sake_wasm::tier::module`]) で Guest SSA と最適化の段の Wasm にして、その中身を種類ごとに数える。
-//! 数は表のファイル docs/perf-counts/codegen.<名前>.tsv に、生成物そのもの (SSA と Wasm の一覧) は
-//! docs/codegen/<名前>.txt に記録し、どちらも記録と一致しなければ落ちる。数が変わったときは、
+//! 数は表のファイル `<dir>/codegen.<名前>.tsv` に、生成物そのもの (SSA と Wasm の一覧) は
+//! `<dir>/codegen/<名前>.txt` に書き、変更前を測った表より数が増えれば落ちる。数が変わったときは、
 //! 一覧の差分で何が増えた・減ったかを読める。
 //!
 //! Wasm は二通りに数える: 関数の全ての命令 (`wasm.*`) と、抜け道を通らない筋の命令 (`path.*`: 出口の
@@ -154,7 +154,7 @@ pub fn measure(table: &mut Table, fixture: Fixture) -> Result<Generated, String>
     Ok(generated)
 }
 
-/// 生成物の一覧 (docs/codegen/<名前>.txt の中身)。
+/// 生成物の一覧 (`<dir>/codegen/<名前>.txt` の中身)。
 ///
 /// # 契約
 /// - 後: 命令の列の説明とバイト、SSA の一覧、Wasm の一覧を並べた文字列 @test(listings_are_deterministic)

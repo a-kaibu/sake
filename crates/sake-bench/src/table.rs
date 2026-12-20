@@ -1,10 +1,11 @@
-//! 計数の表 (docs/perf-counts/<シナリオ>.tsv) と、測った数との照らし合わせ。
+//! 計数の表 (シナリオごとに一つのファイル `<シナリオ>.tsv`、一行は `数の名前<TAB>値`) と、変更前の数との照らし合わせ。
 //!
-//! シナリオごとに一つのファイルで、一行は `数の名前<TAB>値`。一つのシナリオの数を書き直す変更は、そのファイルだけを
-//! 変える (他のシナリオの記録と競合しない)。数は決まった入力 (偽のホストの仮想の時計) から
-//! 決まるので、記録と違えば落ちる: 増えたら退行、減ったら記録を書き直す (`--update`)。
-//! ホストの CPU の命令の数 (`instructions`、Cachegrind) だけは C ライブラリの実装が CPU で変わるので、
-//! 記録の [`INSTRUCTION_LIMIT_PERCENT`] % を超えたら落ちる。
+//! 表はリポジトリに置かない (こた 2026-12-20: PR ごとに数十のファイルが食い違い、PR 同士が必ず衝突した)。CI は
+//! main との分かれ目 (変更前) を同じ機械で測って表に書き (`sake bench --update --table <dir>`)、変更後をその表と
+//! 照らす (scripts/ci/bench.sh)。数は決まった入力 (偽のホストの仮想の時計) から決まるので、変更前より増えたら
+//! 落ち、減った数は報告する (前後の差は CI の要約に出る)。増えることを認めた PR (ラベル `perf-increase`) は、
+//! 増えた数も落とさずに報告する。ホストの CPU の命令の数 (`instructions`、Cachegrind) だけは C ライブラリの
+//! 実装と機械で揺れるので、変更前の [`INSTRUCTION_LIMIT_PERCENT`] % を超えたら落ちる。
 
 use std::collections::BTreeMap;
 
@@ -59,34 +60,54 @@ pub fn write(table: &Table, scenario: &str) -> String {
     out
 }
 
-/// 記録 `recorded` と測った数 `measured` を照らす。`only` があれば、そのシナリオだけを照らす。
+/// 照らし合わせの結果。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Comparison {
+    /// 落ちる理由 (空なら通る)。
+    pub failures: Vec<String>,
+    /// 落とさずに報告する変化 (減った数・認めた増加・新しい数・測らなくなった数)。
+    pub notes: Vec<String>,
+}
+
+/// 増えることを認めるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Increase {
+    /// 増えた数で落ちる (既定)。
+    Refused,
+    /// 増えた数を報告だけする (ラベル `perf-increase` の PR、main の上の比較)。
+    Allowed,
+}
+
+/// 変更前の数 `before` と変更後の数 `measured` を照らす。`only` があれば、そのシナリオだけを照らす。
 ///
 /// # 契約
-/// - 後: 落ちる理由の全て: 記録より増えた数・減った数 (命令の数は上限を超えたときだけ)、記録に無い数、測らなかった記録の数。空なら通る @test(the_gate_refuses_every_kind_of_change) @test(the_gate_passes_only_identical_counts)
+/// - 後: 落ちる理由は、増えた数 (Increase::Refused のとき。命令の数は上限を超えたときだけ)。減った数・認めた増加・変更前に無い数・測らなくなった数は報告 @test(the_gate_refuses_increases_and_reports_the_rest) @test(the_gate_fails_exactly_on_increases)
 #[must_use]
-pub fn compare(recorded: &Table, measured: &Table, only: Option<&str>) -> Vec<String> {
-    let mut failures = Vec::new();
+pub fn compare(before: &Table, measured: &Table, only: Option<&str>, increase: Increase) -> Comparison {
+    let mut out = Comparison::default();
     let wanted = |scenario: &str| only.is_none_or(|only| only == scenario);
     for ((scenario, name), value) in measured {
-        let Some(old) = recorded.get(&(scenario.clone(), name.clone())) else {
-            failures.push(format!("{scenario} の {name} ({value}) が記録に無い。sake bench --update で書く"));
+        let Some(old) = before.get(&(scenario.clone(), name.clone())) else {
+            out.notes.push(format!("{scenario} の {name} ({value}) は変更前に無い新しい数"));
             continue;
         };
-        if name == INSTRUCTIONS {
+        let grew = if name == INSTRUCTIONS {
             let limit = old.saturating_mul(INSTRUCTION_LIMIT_PERCENT) / 100;
-            if *value > limit {
-                failures.push(format!("{scenario} の {name} が {value} で、上限 {limit} (記録 {old} の {INSTRUCTION_LIMIT_PERCENT} %) を超えた"));
-            }
-        } else if value > old {
-            failures.push(format!("{scenario} の {name} が {old} から {value} に増えた"));
-        } else if value < old {
-            failures.push(format!("{scenario} の {name} が {old} から {value} に減った。sake bench --update で記録を書き直す"));
+            (*value > limit).then(|| format!("{scenario} の {name} が {value} で、上限 {limit} (変更前 {old} の {INSTRUCTION_LIMIT_PERCENT} %) を超えた"))
+        } else {
+            (value > old).then(|| format!("{scenario} の {name} が {old} から {value} に増えた"))
+        };
+        match (grew, increase) {
+            (Some(reason), Increase::Refused) => out.failures.push(reason),
+            (Some(reason), Increase::Allowed) => out.notes.push(format!("{reason} (増加を認めた)")),
+            (None, _) if value < old => out.notes.push(format!("{scenario} の {name} が {old} から {value} に減った")),
+            (None, _) => {}
         }
     }
-    for (scenario, name) in recorded.keys() {
+    for (scenario, name) in before.keys() {
         if wanted(scenario) && !measured.contains_key(&(scenario.clone(), name.clone())) {
-            failures.push(format!("{scenario} の {name} を測らなかった (要らなければ sake bench --update で消す)"));
+            out.notes.push(format!("{scenario} の {name} を測らなくなった"));
         }
     }
-    failures
+    out
 }
