@@ -4,7 +4,7 @@
  * WM_SETFONT で渡して EM_EXLIMITTEXT で上限を 0x400000 にし、使用許諾の文章を IE の WebBrowser に出す前に隠す)。
  * 読み込みの答えと最後のエラー、一緒に読み込まれる DLL、RichEdit・RichEdit20A・RICHEDIT50W のクラスの形、体験版と同じ手順の
  * それぞれの答え・最後のエラー (呼ぶ前に 1234)・その間にダイアログの手続きが受けたメッセージの数と最初の 8 つ、作った後の
- * RichEdit の様式・大きさ・クラスの名前・書体・文字の数・上限を書く。書体は guest/sakedlg.h の試験の書体。
+ * RichEdit の様式・大きさ・クラスの名前・書体・文字の数・上限を書く (クラスのアトムは実行ごとに違うので、在るかだけを書く)。書体は guest/sakedlg.h の試験の書体。
  */
 #include "out.h"
 #include "user.h"
@@ -32,7 +32,7 @@ IMPORT BOOL WINAPI EndDialog(HWND hwnd, LRESULT result);
 IMPORT HWND WINAPI GetDlgItem(HWND dialog, int id);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 IMPORT HINSTANCE WINAPI LoadLibraryA(LPCSTR name);
-IMPORT BOOL WINAPI GetClassInfoExA(HINSTANCE instance, LPCSTR name, WNDCLASSEXA *info);
+IMPORT ATOM WINAPI GetClassInfoExA(HINSTANCE instance, LPCSTR name, WNDCLASSEXA *info);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -91,13 +91,13 @@ static void end(const char *name, DWORD answer) {
 
 static void class_info(const char *name) {
     WNDCLASSEXA info;
-    BOOL found;
+    ATOM found;
     info.size = sizeof info;
     SetLastError(MARK);
     found = GetClassInfoExA(NULL, name, &info);
     put("class.");
     put(name);
-    put_value(" found", (DWORD)found);
+    put_value(" found", (DWORD)(found != 0));
     put_value(" error", GetLastError());
     if (found) {
         put_value(" style", info.style);
@@ -109,6 +109,7 @@ static void class_info(const char *name) {
         put_value(" background", (DWORD)info.background);
         put_value(" menu", (DWORD)info.menu_name);
         put_value(" riched32", (DWORD)(info.instance == riched));
+        put_value(" riched20", (DWORD)(info.instance == GetModuleHandleA("riched20.dll")));
     }
     put("\r\n");
 }
@@ -183,6 +184,7 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         begin();
         end("setfont", (DWORD)SendMessageA(rich, WM_SETFONT, (WPARAM)font, 0));
         put_value("rich.font_is_dialog", (DWORD)((HWND)SendMessageA(rich, WM_GETFONT, 0, 0) == font));
+        put_value(" font", (DWORD)(SendMessageA(rich, WM_GETFONT, 0, 0) != 0));
         put("\r\n");
         begin();
         end("exlimit", (DWORD)SendMessageA(rich, EM_EXLIMITTEXT, 0, 0x400000));
