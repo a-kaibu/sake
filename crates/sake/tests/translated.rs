@@ -86,7 +86,8 @@ mod translated {
         assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
         // 書いたファイルの内容も比べた (参照実行器と同じで、空でない)。
-        assert_eq!(seen.files.iter().find(|(path, _)| format!("{path:?}").contains("written.txt")).map(|(_, bytes)| bytes.as_slice()), Some(&b"sake-wrote-this-file"[..]));
+        let written = sake::host::HostPath::new(vec!["written.txt".to_owned()]).folded();
+        assert_eq!(seen.files.get(&written).map(Vec::as_slice), Some(&b"sake-wrote-this-file"[..]));
         assert!(seen.open.is_empty() && seen.stderr.is_empty(), "{seen:?}");
         // 命令の大半を翻訳したコードが実行した (参照実行器へ落ちてばかりではない)。
         let stats = translator.stats();

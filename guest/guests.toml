@@ -846,6 +846,32 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "namecase"
+about = "NTFS の名前の照合 (大文字と小文字) を確かめるゲスト (`guest/namecase.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "quitqueue"
+about = "WM_QUIT を取り出す条件 (列に残る投函・タイマ・選び方) を確かめるゲスト (`guest/quitqueue.c`)。"
+golden = true
+
+[[guest]]
+name = "timerorder"
+about = "タイマの WM_TIMER が出る順 (割り込みの格子と作った順) を確かめるゲスト (`guest/timerorder.c`)。"
+golden = true
+
+[[guest]]
+name = "fileshare"
+about = "CreateFileA の共有の衝突の全ての組 (アクセス 3 通り × 共有 8 通りの二つのハンドル) を確かめるゲスト (`guest/fileshare.c`)。"
+golden = true
+
+[[guest]]
+name = "handlereuse"
+about = "閉じたハンドルの数値の再利用の順 (後に閉じたものから) と数値の間隔を確かめるゲスト (`guest/handlereuse.c`)。"
+golden = true
+
+[[guest]]
 name = "namedmutex"
 about = "名前つきの mutex (OpenMutexA・名前つきの CreateMutexA) を確かめるゲスト (`guest/namedmutex.c`)。"
 golden = true

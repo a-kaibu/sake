@@ -417,18 +417,24 @@ process.stdout.write(`${seen.size}
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FINDFILE_GOLDEN));
     }
 
-    /// Node のホストも名前の大文字と小文字を ASCII の外まで畳んで照合する (実ホストの fold_name と同じ):
-    /// 932 の「ａｂ.txt」で、置いてある「ＡＢ.txt」を開ける。
+    /// Node のホストも名前を Windows 実機の大文字の表で照合する (実ホストの fold_name と同じ表を sake_fold_unit で
+    /// 使う): 932 の「ａｂ.txt」で、置いてある「ＡＢ.txt」を開ける。JavaScript の toLowerCase では同じになる
+    /// Kelvin 記号 (U+212A) と k は Windows では別の名前なので、「k.txt」だけを置いて Kelvin 記号の名前は開けない
+    /// (guest/namecase.golden)。
     #[test]
-    fn node_names_are_matched_with_unicode_case_folding() {
+    fn node_names_are_matched_with_the_measured_upper_table() {
         use sake_testkit::synth::{Arg, Call, program};
         let dir = guests("fold");
         std::fs::write(dir.join("ＡＢ.txt"), b"wide").unwrap();
-        let open = Call::kernel32("CreateFileA", &[Arg::Data(0), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
-        let calls = [Call::kernel32("SetLastError", &[Arg::Value(5)]), open, Call::kernel32("GetLastError", &[])];
-        std::fs::write(dir.join("fold.exe"), program(&calls, b"C:\\\x82\x81\x82\x82.txt\0")).unwrap();
-        for reference in [false, true] {
-            assert_eq!(run(&dir, "fold.exe", reference).code, Some(0), "reference={reference}");
+        std::fs::write(dir.join("k.txt"), b"k").unwrap();
+        let open = |name: u32| Call::kernel32("CreateFileW", &[Arg::Data(name), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+        let wide = |text: &str| text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        for (name, code) in [("C:\\ａｂ.txt", 0), ("C:\\\u{212A}.txt", 2)] {
+            let calls = [Call::kernel32("SetLastError", &[Arg::Value(5)]), open(0), Call::kernel32("GetLastError", &[])];
+            std::fs::write(dir.join("fold.exe"), program(&calls, &wide(name))).unwrap();
+            for reference in [false, true] {
+                assert_eq!(run(&dir, "fold.exe", reference).code, Some(code), "{name} reference={reference}");
+            }
         }
     }
 

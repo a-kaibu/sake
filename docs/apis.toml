@@ -4196,9 +4196,9 @@ verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstin
 [[api]]
 module = "user32"
 name = "PeekMessageA"
-contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。番号の上限 0 は下限以上を選び、他は両端を含む区間の内側 (逆順なら外側) を選ぶ。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT (選び方に関わらず、列に投函が一つも残っていないときだけ)、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER (期限の後の時計の割り込みが早いものから、同じなら後に作ったものから) の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。番号の上限 0 は下限以上を選び、他は両端を含む区間の内側 (逆順なら外側) を選ぶ。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::QueueStatusFilter", "User32Case::HitOutsideClient"]
-verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.golden: peek.keep, peek.keep.msg"]
+verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.golden: peek.keep, peek.keep.msg", "quitqueue.golden: u1.0x00000000, u5.0x00000000, u6.0x00000000, u9c.0x00000000, u11b.0x00000000, p.rev.inside.0x00000000", "timerorder.golden: t1.0x00000000, t3.0x00000000, t4.0x00000000, t5.0x00000000"]
 
 [[api]]
 module = "gdi32"

@@ -194,7 +194,7 @@ sake-host-native::native_host native_host::an_empty_root_is_the_current_director
 sake-host-native::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake-host-native::native_host native_host::listings_agree_between_the_native_and_fake_hosts
-sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding
+sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
@@ -245,7 +245,7 @@ sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_i
 sake-node::node node::baseline_v8_blocks_match_the_reference
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
-sake-node::node node::node_names_are_matched_with_unicode_case_folding
+sake-node::node node::node_names_are_matched_with_the_measured_upper_table
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_ab_child_refuses_to_measure_with_background_threads
 sake-node::node node::the_audio_scenario_on_node_matches_windows
@@ -287,6 +287,7 @@ sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_a
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
 sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
+sake-ssa::ssa atomic::lock_ranges_keep_their_exact_effect_boundaries
 sake-ssa::ssa lazy::demanded_bits_cover_every_observed_bit
 sake-ssa::ssa lazy::lazy_codes_round_trip
 sake-ssa::ssa lazy::lazy_flags_describe_the_statepoints
@@ -697,6 +698,8 @@ sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
+sake::guests fileshare::any_working_host_matches_windows
+sake::guests fileshare::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
@@ -775,6 +778,8 @@ sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
 sake::guests gui::the_default_host_matches_windows
+sake::guests handlereuse::any_working_host_matches_windows
+sake::guests handlereuse::the_default_host_matches_windows
 sake::guests heap::any_working_host_matches_windows
 sake::guests heap::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
@@ -865,6 +870,8 @@ sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
 sake::guests mutex::the_default_host_matches_windows
+sake::guests namecase::any_working_host_matches_windows
+sake::guests namecase::the_default_host_matches_windows
 sake::guests namedmutex::any_working_host_matches_windows
 sake::guests namedmutex::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
@@ -907,6 +914,8 @@ sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
+sake::guests quitqueue::any_working_host_matches_windows
+sake::guests quitqueue::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
 sake::guests rescursor::any_working_host_matches_windows
@@ -975,6 +984,8 @@ sake::guests tickcount::any_working_host_matches_windows
 sake::guests tickcount::the_default_host_matches_windows
 sake::guests timecaps::any_working_host_matches_windows
 sake::guests timecaps::the_default_host_matches_windows
+sake::guests timerorder::any_working_host_matches_windows
+sake::guests timerorder::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
@@ -1025,9 +1036,11 @@ sake::headless slow_storage_does_not_change_the_result_and_time_passes
 sake::headless the_default_host_matches_windows
 sake::headless the_same_inputs_give_the_same_run
 sake::host host::a_continuation_starts_where_the_moved_bytes_end
+sake::host host::folding_follows_the_measured_upper_table
 sake::host host::folding_ignores_case_like_windows
 sake::host host::runs_never_repeat
 sake::host host::storage_errors_round_trip_their_codes
+sake::host host::the_upper_table_keeps_surrogates_apart
 sake::host host::unknown_codes_do_not_come_back
 sake::input input::a_host_without_input_gives_the_golden_run
 sake::input input::asynchronous_key_state_reports_presses_once

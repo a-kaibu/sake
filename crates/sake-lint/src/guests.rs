@@ -99,8 +99,8 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
                 wanted.push(id);
             }
         }
-        if guest.own && !repo.text(&format!("crates/sake/tests/{name}.rs")).contains(&format!("{}_GOLDEN", name.to_uppercase())) {
-            report.add(GUESTS_TOML, *at, format!("own なのに crates/sake/tests/{name}.rs が {}_GOLDEN と比べない", name.to_uppercase()));
+        if guest.own && !repo.text(&format!("crates/sake/tests/{name}.rs")).contains(&format!("{}_GOLDEN", name.to_ascii_uppercase())) {
+            report.add(GUESTS_TOML, *at, format!("own なのに crates/sake/tests/{name}.rs が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
         }
     }
     for (at, line) in listed.iter().enumerate() {

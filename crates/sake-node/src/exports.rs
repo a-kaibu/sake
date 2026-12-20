@@ -81,6 +81,20 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
     })
 }
 
+/// UTF-16 の単位一つを、名前の照合の大文字の表 (`sake::host::fold_unit`、Windows 実機の LCMAP_UPPERCASE と同じ表) で
+/// 写す。JavaScript のホストが node:fs の名前を Windows と同じく大文字と小文字の違いを除いて照合するのに使う
+/// (JavaScript の toLowerCase の表は Windows と違う)。16 ビットに収まらない値はそのまま返す。
+///
+/// 篩型で絞らない: JavaScript は 32 ビットの全ての値を渡しうる
+///
+/// # 契約
+/// - 後: 16 ビットに収まれば `fold_unit` の写し、他は `unit` そのまま @test(node_names_are_matched_with_the_measured_upper_table)
+#[unsafe(no_mangle)]
+#[flux_rs::sig(fn(u32) -> u32)]
+pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
+    u16::try_from(unit).map_or(unit, |unit| u32::from(sake::host::fold_unit(unit)))
+}
+
 /// 出力の領域の先頭。
 ///
 /// # 契約
