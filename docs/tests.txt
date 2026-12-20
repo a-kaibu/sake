@@ -317,6 +317,8 @@ sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::every_trap_round_trips_through_its_code
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
+sake-wasm::caller the_caller_answers_missing_for_an_empty_or_outside_slot
+sake-wasm::caller the_caller_copies_the_state_around_the_block_it_calls
 sake-wasm::compiler compact_exits_are_enabled_by_default_and_change_only_the_emission
 sake-wasm::compiler only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard
 sake-wasm::compiler the_compiler_reports_why_it_has_no_block
@@ -359,6 +361,11 @@ sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_a
 sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code
+sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run
+sake-wasm::differential keep::a_new_gate_stops_blocks_linked_before_it
+sake-wasm::differential keep::a_remapped_linked_block_between_runs_runs_the_new_code
+sake-wasm::differential keep::links_survive_between_runs_until_what_they_rely_on_changes
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction
@@ -423,6 +430,7 @@ sake-wasm::differential x87::x87_modules_declare_only_used_float_locals
 sake-wasm::differential x87::x87_pushes_onto_a_full_stack_fault_like_the_reference
 sake-wasm::differential x87::x87_range_edges_stay_in_the_optimizing_tier
 sake-wasm::differential x87::x87_truncating_stores_set_precision_like_the_reference
+sake-wasmi::chained_store a_chained_store_into_another_linked_block_runs_the_new_code
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
 sake-wasmi::x87 x87_state_crosses_the_wasmi_call
 sake::abort abort::the_stderr_is_compared

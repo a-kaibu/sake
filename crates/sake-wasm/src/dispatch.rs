@@ -123,7 +123,7 @@ pub trait Engine: sake_guestmem::region::RegionSource {
     /// [`crate::abi::decode`] で `cpu` へ戻す。メモリの import は `bus` で答え、最後に失敗した
     /// アクセスを返す。`store` の結果は [`crate::abi::Stored::of`] で、実行中のブロックの命令
     /// (状態の記憶の [`crate::abi::RUNNING`] を `chain` で引いたもの。つないでいないなら入口の
-    /// ブロックの `code`) に照らして作る。書き込みが見張った頁を書いたら ([`Backing::watched_writes`]
+    /// ブロックの `code`) に照らして作る。書き込みが見張った頁を書いたら ([`Backing::watch_epoch`]
     /// が増えたら)、その場で全てのつなぎを外し、[`Called::unlinked`] を立てる。
     ///
     /// # 契約
@@ -207,7 +207,7 @@ pub struct Translator<E, M> {
     bytes: usize,
     /// 置いたブロックを翻訳したメモリ。
     space: Option<Space>,
-    /// この実行 ([`Translator::run`] の一度) の間につないだブロック。
+    /// つないだブロック (印が保たれる間は実行をまたいで残す)。
     chain: Chain,
     /// 追い出しの時計の針: 次に追い出すかを調べるブロックの先頭 (この番地以上で最初のブロック、無ければ最初のブロック)。
     hand: u32,
@@ -448,7 +448,7 @@ impl<E, M> Translator<E, M> {
     }
 
     /// `size` バイトの module を読み込めるように、上限に届くなら時計の順 (CLOCK) でブロックを追い出す。前に
-    /// 針が通ってから使った (入口から呼んだ・この実行でつないだ) ブロックは印を消して一周だけ残し、使っていない
+    /// 針が通ってから使った (入口から呼んだ・いまつないでいる) ブロックは印を消して一周だけ残し、使っていない
     /// ブロックから追い出す。追い出す順は置いたブロックの番地と使った印だけで決まる (実行ごとに同じ)。全て
     /// 追い出したら、冷たい入口の数も忘れてコードの頁を外す (一つのブロックは上限に収まることを呼び出し側が
     /// 確かめてある)。
@@ -466,7 +466,7 @@ impl<E, M> Translator<E, M> {
             return;
         }
         let open = meter.enter(Frame::Phase(Phase::Flush));
-        // この実行でつないだブロックは、入口から呼ばずに走っていても使っている。
+        // つないでいるブロックは、入口から呼ばずに走っていても使っている。
         for (start, entry) in &mut self.blocks {
             if self.chain.running(*start).is_some() {
                 entry.used = true;
@@ -681,7 +681,7 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
-    /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にし、つなぎはこの実行の中だけ @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
+    /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にする。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外してから始め、成功した実行の終わりに印を封じる @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
     /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync
     /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
@@ -702,36 +702,40 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        let mut steps = 0u64;
         if self.space != Some(bus.space()) {
             self.forget::<B>();
             bus.release_code();
             self.space = Some(bus.space());
         }
-        // つなぎは一度の実行の中だけ: 実行の合間にホストが書いた命令、変わった境界・対応は、入口で
-        // 確かめ直すまでつながない。
-        self.unlink();
-        bus.unwatch();
+        // 前の実行の終わりに封じた印が保たれていれば、つなぎと見張りを残す (API の呼び出しや実行量の区切りで
+        // 戻るたびにつなぎ直さない)。保たれていなければ (実行の合間にホストがつないだブロックの頁を書いた、
+        // 境界・対応が変わった)、入口で確かめ直すまでつながない。
+        if !self.chain.resume(bus, gate) {
+            self.unlink();
+            bus.unwatch();
+        }
+        // 失敗した実行は封じない (`?` で返り、次の実行はつなぎを外してから始める)。
+        let mut steps = 0u64;
         let bounds = Bounds { gate, budget, limit: self.profile.block_limit, why: Fallback::Cold };
-        loop {
+        let ran = loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
-                return Ok(Ran { exit: Exit::Gate(cpu.eip), steps });
+                break Ran { exit: Exit::Gate(cpu.eip), steps };
             }
             if steps >= budget {
-                return Ok(Ran { exit: Exit::Budget, steps });
+                break Ran { exit: Exit::Budget, steps };
             }
             let eip = cpu.eip;
             if !self.current(bus, eip, gate) {
                 self.remove(eip);
                 if self.cold(eip) {
                     if let Some(ran) = interpret_block(cpu, bus, bounds, &mut steps, &mut self.stats, &mut self.coverage, meter) {
-                        return Ok(ran);
+                        break ran;
                     }
                     continue;
                 }
                 if !self.place(bus, eip, gate, meter)? {
                     if let Some(ran) = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.stats, &mut self.coverage, meter) {
-                        return Ok(ran);
+                        break ran;
                     }
                     continue;
                 }
@@ -785,25 +789,27 @@ impl<E, M> Translator<E, M> {
                     // 参照実行器と同じく、読んで書き戻す命令の読み出しの失敗は書き込みの失敗として報せる。
                     let fault = called.fault.ok_or(Broken::NoFault)?;
                     let fault = fetch_decode(bus, cpu.eip).map_or(fault, |inst| fault.reported_for(inst.op));
-                    return Ok(Ran { exit: Exit::Fault(fault), steps });
+                    break Ran { exit: Exit::Fault(fault), steps };
                 }
                 Code::Trap => {
                     let (kind, value) = called.trap;
                     let trap = trap_from(kind, value).ok_or(Broken::Trap(kind, value))?;
-                    return Ok(Ran { exit: Exit::Trap(trap), steps });
+                    break Ran { exit: Exit::Trap(trap), steps };
                 }
                 Code::Interpret => {
                     if let Some(ran) = interpret(cpu, bus, Fallback::Inside, &mut steps, &mut self.stats, &mut self.coverage, meter) {
-                        return Ok(ran);
+                        break ran;
                     }
                 }
                 // 周の入口へ戻った: 参照実行器が翻訳と同じ区切りまで (実行量の中で) 実行し直す。
                 Code::Short => {
                     if let Some(ran) = interpret_block(cpu, bus, Bounds { why: Fallback::Short, ..bounds }, &mut steps, &mut self.stats, &mut self.coverage, meter) {
-                        return Ok(ran);
+                        break ran;
                     }
                 }
             }
-        }
+        };
+        self.chain.seal(bus, gate);
+        Ok(ran)
     }
 }

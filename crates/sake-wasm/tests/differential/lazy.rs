@@ -17,7 +17,9 @@ fn flags_function() -> (Store<()>, Flags) {
     let links = Table::new(&mut store, TableType::new(RefType::Func, slots, Some(slots)), Ref::Func(wasmi::Nullable::Null)).unwrap();
     let mut linker = Linker::new(&engine);
     linker.define("env", "state", memory).unwrap();
+    linker.define("env", "guest", Memory::new(&mut store, MemoryType::new(1, None)).unwrap()).unwrap();
     linker.define("env", "links", links).unwrap();
+    linker.define("env", "blocks", Table::new(&mut store, TableType::new(RefType::Func, 0, None), Ref::Func(wasmi::Nullable::Null)).unwrap()).unwrap();
     let module = Module::new(&engine, sake_wasm::chain::module()).unwrap();
     let instance = linker.instantiate_and_start(&mut store, &module).unwrap();
     let flags = instance.get_typed_func::<(i32, i32, i32, i32), i32>(&store, sake_wasm::chain::FLAGS_EXPORT).unwrap();
