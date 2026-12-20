@@ -1429,9 +1429,9 @@ verified = ["menu.golden: top.item, sub.item, bad.id", "delphiapp.golden: sysmen
 [[api]]
 module = "user32"
 name = "GetMenuItemRect"
-contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。"
-unsupported = ["User32Case::MissingWindow", "User32Case::NotWindowMenuBar", "User32Case::MenuBarNotLaidOut", "User32Case::ItemOutOfRange"]
-verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]
+contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。位置で消して並べた長方形を忘れた行は、手続きへ WM_UAHINITMENU (旗 0x800) を一度送ってから並べ直す。"
+unsupported = ["User32Case::MissingWindow", "User32Case::NotWindowMenuBar", "User32Case::MenuBarNotRelaid", "User32Case::ItemOutOfRange"]
+verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx", "killmenu.golden: laid.item, unlaid.item, relaid.item"]
 
 [[api]]
 module = "user32"

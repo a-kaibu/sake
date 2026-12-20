@@ -95,6 +95,11 @@ fn arith_names(abi: &str) -> Vec<String> {
         .collect()
 }
 
+/// sake_node.wasm の import jit_call を、中継ぎの module (表 callers の欄 0 のつなぎの module の呼び口を呼ぶ) の
+/// export で与える行。JavaScript の関数で与えると、ブロックに入るたびに Wasm と JavaScript の境を越え、実行量は
+/// BigInt に、状態の記憶は JavaScript の写しになる (docs/measurements.md「ブロックを Wasm から直に呼ぶ」)。
+const TRAMPOLINE_CALL: &str = "      jit_call: this.trampoline.exports.jit_call,";
+
 /// Rust と JavaScript の関数の名前と、状態の記憶の位置が一致する。
 pub fn node_contract(repo: &Repo, report: &mut Report) {
     let script = repo.text(SAKE_MJS);
@@ -103,7 +108,11 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
         report.add(IMPORTS_RS, 1, "JavaScript が与える関数の宣言 (unsafe extern \"C\") が無い");
     }
     for (name, line) in &imports {
-        if !script.contains(&format!("      {name}: (")) {
+        if name == "jit_call" {
+            if !script.contains(TRAMPOLINE_CALL) {
+                report.add(IMPORTS_RS, *line, format!("jit_call を {SAKE_MJS} の中継ぎの module の export (`{}`) で与えていない: ブロックに入るたびに JavaScript を通る", TRAMPOLINE_CALL.trim()));
+            }
+        } else if !script.contains(&format!("      {name}: (")) {
             report.add(IMPORTS_RS, *line, format!("{name} を {SAKE_MJS} の imports() が与えていない"));
         }
     }
@@ -249,6 +258,11 @@ pub(crate) fn no_counts_gate(repo: &mut Repo) {
 /// 自己試験: CI が性能のゲートを走らせなくなる。
 pub(crate) fn no_bench_job(repo: &mut Repo) {
     repo.edit(crate::rules::CI, |text| text.replace("        run: scripts/ci/bench.sh\n", "        run: true\n"));
+}
+
+/// 自己試験: jit_call を JavaScript の関数で与える。
+pub(crate) fn javascript_call(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace(TRAMPOLINE_CALL, "      jit_call: (index, statePtr, budget) => -1,"));
 }
 
 /// 自己試験: JIT の予算が消える。

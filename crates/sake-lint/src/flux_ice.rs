@@ -44,8 +44,12 @@
 //! - trait object の繰り返しに `iter::once` を chain で続ける (`units.chain(core::iter::once(0))`): flux-infer の
 //!   infer.rs が篩の有無の違う二つの `Item` の型の比較で止まった (UTF-16 の名前を置く、process.rs)。
 //!   繰り返しの後に終わりの値を別に書く。
-//! - 二段の欄の `Option` を `if let Some(x) = &mut self.a.b` で借りて書く: Flux が「error jumping to join point」で
-//!   止まった (標本の後の命令の数、run/metered.rs)。`take()` で取り出して置き直す。
+//! - `loop` の中で、欄を可変で借りて分ける (`if let Some(last) = &mut self.observed.last_sample { .. }`): flux-refineck が
+//!   「error jumping to join point」で止まった (プロファイラの標本の間隔、run/metered.rs)。`take()` で取り出して
+//!   書き換え、入れ直す。
+//! - 列挙の腕を可変で借りて中身へ書く (`if let Time::Virtual(now) = &mut self.time { *now = .. }`): flux-refineck の
+//!   place_ty.rs が「cannot unfold in `NoUnfold` mode」で止まった (仮想の時計、sake-host-native)。値で取り出して
+//!   腕ごと入れ直す (`if let Time::Virtual(now) = self.time { self.time = Time::Virtual(..) }`)。
 
 mod guards;
 
@@ -60,6 +64,47 @@ fn guarded_copy(line: &str) -> bool {
     let Some(rest) = body.strip_prefix("Some(") else { return false };
     let Some((name, rest)) = rest.split_once(") if ") else { return false };
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && rest.ends_with(&format!("=> *{name},"))
+}
+
+/// 欄の列挙の腕を可変で借りた名前 (`if let 型::腕(名前) = &mut self.欄 {`) へ、続く 3 行のうちに `*名前 =` で書く行の番号。
+///
+/// # 契約
+/// - 後: 「if let 」で始まり「(名前) = &mut self.」を含む行の後 3 行に「*名前 = 」で始まる行があれば、その借りる行の番号 (0 始まり)
+fn written_through_variant(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let body = line.trim_start();
+        let Some(rest) = body.strip_prefix("if let ") else { continue };
+        let Some((pattern, _)) = rest.split_once(") = &mut self.") else { continue };
+        let Some((_, name)) = pattern.rsplit_once('(') else { continue };
+        let write = format!("*{name} = ");
+        if lines.iter().skip(at.saturating_add(1)).take(3).any(|next| next.trim_start().starts_with(&write)) {
+            found.push(at);
+        }
+    }
+    found
+}
+
+/// `loop {` の後 (同じ関数の中) で、欄を可変で借りて分ける行 (`if let Some(x) = &mut self.欄 {`) の番号。
+///
+/// # 契約
+/// - 後: 最後の `fn ` の行より後に `loop {` の行があり、その後の「if let Some(」と「 = &mut self.」を含む行の番号 (0 始まり)
+fn borrowed_in_loop(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut looping = false;
+    for (at, line) in lines.iter().enumerate() {
+        let body = line.trim_start();
+        if body.starts_with("fn ") || body.contains(" fn ") {
+            looping = false;
+        }
+        if body.starts_with("loop {") || body.contains("= loop {") {
+            looping = true;
+        }
+        if looping && body.starts_with("if let Some(") && body.contains(" = &mut self.") {
+            found.push(at);
+        }
+    }
+    found
 }
 
 /// 止まる書き方の印と、その理由。
@@ -158,18 +203,6 @@ fn filter_then_filter_map(lines: &[&str]) -> Vec<usize> {
     found
 }
 
-/// 二段の欄の `Option` を可変で借りる `if let` の行 (`if let Some(last) = &mut self.observed.last_sample {`)。
-///
-/// # 契約
-/// - 後: 字下げの後に「if let Some(名前) = &mut self.」で始まり、その後に `.` を一つ以上含み「 {」で終わる行か
-fn nested_field_borrow(line: &str) -> bool {
-    let body = line.trim_start();
-    let Some(rest) = body.strip_prefix("if let Some(") else { return false };
-    let Some((name, path)) = rest.split_once(") = &mut self.") else { return false };
-    let Some(path) = path.strip_suffix(" {") else { return false };
-    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && path.contains('.') && path.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'.')
-}
-
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -183,15 +216,18 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
         }
+        for at in written_through_variant(&lines) {
+            report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
+        }
+        for at in borrowed_in_loop(&lines) {
+            report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
+        }
         for at in filter_then_filter_map(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
         }
         for (at, line) in lines.iter().enumerate() {
             if line.split_once(".chain(").is_some_and(|(_, rest)| rest.trim_start_matches("core::").trim_start_matches("std::").starts_with("iter::once(")) {
                 report.add(path, at.saturating_add(1), "繰り返しに iter::once を chain で続けると Flux が ICE で止まる (篩の違う Item の比較。終わりの値は繰り返しの後に別に書く)");
-            }
-            if nested_field_borrow(line) {
-                report.add(path, at.saturating_add(1), "二段の欄の Option を `if let Some(x) = &mut self.a.b` で借りると Flux が止まる (error jumping to join point。take() で取り出して置き直す)");
             }
             if nested_tuple_loop(&lines, at) {
                 report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
@@ -354,15 +390,8 @@ fn chained_once(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 標本の後の命令の数を、二段の欄の借りで足す。
-fn borrowed_nested(repo: &mut Repo) {
-    repo.edit("crates/sake/src/run/metered.rs", |text| {
-        text.replacen("            if let Some(last) = self.observed.last_sample.take() {", &["            if let Some(last) = &mut self", ".observed.last_sample {"].concat(), 1)
-    });
-}
-
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 21] = [filter_lines, chained_once, borrowed_nested, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 22] = [filter_lines, chained_once, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
@@ -374,11 +403,33 @@ fn rest_binding(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/winmm/mci.rs", |text| format!("{text}\nfn broken(words: &[&str]) -> usize {{\n    let [_, {}] = words else {{ return 0 }};\n    rest.len()\n}}\n", "rest @ .."));
 }
 
+/// 自己試験: プロファイラの標本の間隔を、loop の中で欄を可変で借りて書き換える (PR #108 の flux の失敗)。
+fn borrowed_loop(repo: &mut Repo) {
+    repo.edit("crates/sake/src/run/metered.rs", |text| {
+        text.replacen(
+            "if let Some(mut last) = self.observed.last_sample.take() {\n                last.since = last.since.saturating_add(ran.steps);\n                self.observed.last_sample = Some(last);\n",
+            &["if let Some(last) = ", "&mut self.observed.last_sample {\n                last.since = last.since.saturating_add(ran.steps);\n"].concat(),
+            1,
+        )
+    });
+}
+
+/// 自己試験: 仮想の時計を、列挙の腕を可変で借りて進める (PR #108 の flux の失敗)。
+fn variant_write(repo: &mut Repo) {
+    repo.edit("crates/sake-host-native/src/lib.rs", |text| {
+        text.replacen(
+            "if let Time::Virtual(now) = self.time {\n            self.time = Time::Virtual(now.max(at));\n",
+            &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
+            1,
+        )
+    });
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、篩型の注釈の参照に寿命を書く、filter の次の行に filter_map を続ける、繰り返しに iter::once を chain で続ける、二段の欄の Option を &mut で借りる) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、篩型の注釈の参照に寿命を書く、filter の次の行に filter_map を続ける、繰り返しに iter::once を chain で続ける) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

@@ -17,7 +17,10 @@ cd "$(dirname "$0")/../.."
 repo="${SAKE_TRIALS_REPOSITORY:-$(printf '%s' "${GITHUB_REPOSITORY_OWNER:-a-kaibu}" | tr '[:upper:]' '[:lower:]')/sake-trials}"
 games="${SAKE_TRIALS_DIR:-target/trials}"
 out="target/trials-out"
-mkdir -p "$games" "$out"
+# 実行ごとの写し。ゲームは自分のディレクトリへ書く (セーブ・Windows\Temp) ので、取った体験版はそのまま残し、
+# 毎回まっさらな写しで動かす (前の実行が書いたものがあると実行が変わり、数が手元と CI で違う)。
+runs="target/trials-run"
+mkdir -p "$games" "$out" "$runs"
 
 python3 -B scripts/ci/test_trial_store.py
 python3 -B scripts/ci/test_trial_bench.py
@@ -28,7 +31,8 @@ sake="$(pwd)/target/release/sake"
 python3 -B scripts/ci/test_sokoban.py
 python3 -B scripts/ci/sokoban.py
 
-# 体験版を置き場から取る (取ったダイジェストを .layer に残し、同じなら取り直さない)。
+# 体験版を置き場から取る (取ったダイジェストを体験版のディレクトリの外の <sha>.layer に残し、同じなら取り直さない。
+# ディレクトリの中に置くとゲストがファイルの一覧で見て、実行が変わる)。
 while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
   case "$sha" in '#'* | '') continue ;; esac
   [ -n "${TRIALS_ONLY:-}" ] && [ "$sha" != "$TRIALS_ONLY" ] && continue
@@ -38,18 +42,29 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
     [ -d "$dir" ] || { echo "FAIL      $sha の層がまだ無い (trials-store のダイジェストを docs/trials.tsv に書く)" >&2; exit 1; }
     continue
   fi
-  if [ "$(cat "$dir/.layer" 2>/dev/null)" != "$layer" ]; then
+  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ]; then
     rm -rf "$dir"
     python3 -B scripts/ci/trial_store.py pull "$repo" "$layer" "$dir"
-    printf '%s' "$layer" > "$dir/.layer"
+    printf '%s' "$layer" > "$dir.layer"
   fi
 done < docs/trials.tsv
+
+# 体験版 $1 のまっさらな写しを $runs/$1.$2 に作り、実行ファイル $3 の絶対パスを出す。
+fresh() {
+  local sha="$1" kind="$2" exe="$3" work
+  work="$runs/$sha.$kind"
+  rm -rf "$work"
+  mkdir -p "$work"
+  cp -a "$games/$sha/." "$work/"
+  printf '%s\n' "$(cd "$(dirname "$work/$exe")" && pwd)/$(basename "$exe")"
+}
+export -f fresh
 
 # 継続ベンチ: 体験版ごとに一つの処理 (CPU の数だけ並べる)。
 bench_one() {
   local sha="$1" codepage="$2" steps="$3" exe="$4"
   local path start end
-  path="$(cd "$(dirname "$games/$sha/$exe")" && pwd)/$(basename "$exe")"
+  path="$(fresh "$sha" bench "$exe")"
   start="$(date +%s.%N)"
   (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --steps "$steps" --virtual-clock --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
   end="$(date +%s.%N)"
@@ -59,7 +74,7 @@ bench_one() {
 }
 export -f bench_one
 root="$(pwd)"
-export sake games out root
+export sake games out root runs
 awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $3 "\t" $6 }' docs/trials.tsv \
   | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
   | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage steps exe <<< "$1"; bench_one "$sha" "$codepage" "$steps" "$exe"' _
@@ -76,10 +91,11 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
   [ "$cross" = yes ] || continue
   [ -n "${TRIALS_ONLY:-}" ] && [ "$sha" != "$TRIALS_ONLY" ] && continue
   echo "== $sha $engine $about (実行器どうしの比較)"
-  path="$(cd "$(dirname "$games/$sha/$exe")" && pwd)/$(basename "$exe")"
+  path="$(fresh "$sha" record "$exe")"
   record="$(pwd)/$out/$sha.trace"
   (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --engine reference --codepage "$codepage" --steps "$steps" --virtual-clock --no-guest --record "$record" >/dev/null) || true
   for engine in baseline optimizing; do
+    path="$(fresh "$sha" "$engine" "$exe")"
     if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --engine "$engine" --no-guest --cross >/dev/null); then
       echo "ok        $sha $engine は参照実行器と同じ"
     else

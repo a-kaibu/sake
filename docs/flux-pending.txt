@@ -68,7 +68,6 @@ crates/sake-wasm/src/fast.rs	base
 crates/sake-wasm/src/fast.rs	guest
 crates/sake-wasm/src/fast.rs	open
 crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::held
-crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::instantiate
 crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::link
 crates/sake-wasmi/src/lib.rs	<WasmiRegion as BlockRegion>::base
 crates/sake-wasmi/src/lib.rs	<WasmiRegion as Region>::read
@@ -91,7 +90,7 @@ crates/sake/src/load.rs	patch
 crates/sake/src/load.rs	place
 crates/sake/src/load.rs	touch
 crates/sake/src/mem.rs	<Memory<'_> as Backing>::missed
-crates/sake/src/mem.rs	<Memory<'_> as Backing>::watched_writes
+crates/sake/src/mem.rs	<Memory<'_> as Backing>::watch_epoch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::fetch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::load
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::store
@@ -1825,7 +1824,6 @@ crates/sake-wasm/src/chain.rs	materialize
 crates/sake-wasm/src/chain.rs	module
 crates/sake-wasm/src/compiler.rs	Compiler::compile
 crates/sake-wasm/src/dispatch.rs	Engine::held
-crates/sake-wasm/src/dispatch.rs	Engine::instantiate
 crates/sake-wasm/src/dispatch.rs	Engine::link
 crates/sake-wasm/src/dispatch.rs	Translator<E,M>::block
 crates/sake-wasm/src/dispatch.rs	Translator<E,M>::blocks
@@ -2495,15 +2493,15 @@ crates/sake/src/win/user32/menu/mod.rs	draw_item_bytes
 crates/sake/src/win/user32/menu/mod.rs	draw_menu_bytes
 crates/sake/src/win/user32/menu/mod.rs	get_menu_item_count
 crates/sake/src/win/user32/menu/mod.rs	get_menu_item_id
-crates/sake/src/win/user32/menu/mod.rs	get_menu_item_rect
 crates/sake/src/win/user32/menu/mod.rs	get_sub_menu
-crates/sake/src/win/user32/menu/mod.rs	layout
 crates/sake/src/win/user32/menu/mod.rs	load_menu_a
 crates/sake/src/win/user32/menu/mod.rs	measure_item
 crates/sake/src/win/user32/menu/mod.rs	measured
 crates/sake/src/win/user32/menu/mod.rs	parse
 crates/sake/src/win/user32/menu/mod.rs	text_width
 crates/sake/src/win/user32/menu/mod.rs	widths
+crates/sake/src/win/user32/menu/rect.rs	get_menu_item_rect
+crates/sake/src/win/user32/menu/rect.rs	layout
 crates/sake/src/win/user32/menu/set.rs	draw_menu_bar
 crates/sake/src/win/user32/menu/set.rs	framable
 crates/sake/src/win/user32/menu/set.rs	frame_changed

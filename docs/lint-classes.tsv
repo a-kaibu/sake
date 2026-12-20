@@ -16,7 +16,7 @@ backing-removes	意味
 bench-gate	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
-ci-queue	方針	CI の待ち行列 (取り消し・変異の shard・増分ビルド)
+ci-queue	方針	CI の待ち行列 (取り消し・PR の変異試験は一つのジョブで残りは夜間・増分ビルド)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
 com-vtables	意味	
@@ -57,9 +57,9 @@ jit-tier	意味
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 link-table-owner	意味	
+links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
-menu-draw	意味	
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験
@@ -97,6 +97,7 @@ ssa-ledger	意味
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
 test-budget	方針	試験の上限
+test-targets-unique	意味	
 testfloat-covers	意味	
 trace-executor	意味	
 translated-sees-all	意味	

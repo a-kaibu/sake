@@ -6,11 +6,11 @@ targets = [
   [
     "acp", "adapter", "audio", "codeset", "critsec", "dll", "fake_host", "files",
     "gui", "insertmenu", "loadstrw", "mbcs", "metricwide", "nls", "onceadjust", "pe_object", "rawread",
-    "begin", "rebuild", "ssa", "tables", "tickcount64", "tls"
+    "begin", "caller", "chained_store", "rebuild", "ssa", "tables", "tickcount64", "tls"
   ],
   [
     "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
-    "divide", "exec", "filesec", "gdi", "handles", "host", "iced", "link",
+    "divide", "exec", "exports", "filesec", "gdi", "handles", "host", "iced", "link",
     "memory", "messages", "moduleowner", "node", "path", "scratch", "update"
   ],
   [

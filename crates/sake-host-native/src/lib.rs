@@ -348,8 +348,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
-        if let Time::Virtual(now) = &mut self.time {
-            *now = (*now).max(at);
+        if let Time::Virtual(now) = self.time {
+            self.time = Time::Virtual(now.max(at));
             return;
         }
         let now = self.elapsed();
@@ -362,8 +362,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら [`VIRTUAL_STEP`] の `steps` 倍だけ進める (あふれれば進めない)。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.time
     fn ran(&mut self, steps: u64) {
-        if let Time::Virtual(now) = &mut self.time {
-            *now = now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(*now);
+        if let Time::Virtual(now) = self.time {
+            self.time = Time::Virtual(now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(now));
         }
     }
 }
