@@ -1161,6 +1161,8 @@ sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
+sake::guests sysfont::any_working_host_matches_windows
+sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows
 sake::guests sysmisc::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows

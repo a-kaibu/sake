@@ -435,6 +435,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: scripts/ci/audio-device.ps1
+      - name: 機械のフォント (msgothic.ttc、システムのフォントの層の guest のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/system-fonts.ps1
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |
