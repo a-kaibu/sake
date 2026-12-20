@@ -6,6 +6,8 @@
 //! - PR ごとの変異試験は一つのジョブ (差分の変異 30 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
 //!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
 //!   夜間バッチでもいい」。PR ごとの 8 個の shard が枠を塞いでいた)。
+//! - Windows のジョブは、ツールチェーン・cargo のキャッシュ・一時ファイルを速い D: (RUNNER_TEMP) に置く。既定の
+//!   C: はネットワーク越しの遅いディスク。
 //! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
 //!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
 //!   一から作り直し、一件 260 秒かかっていた)。
@@ -27,6 +29,8 @@ const TYPES: &str = "    types: [opened, synchronize, reopened, closed]\n";
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
 /// 夜間の差分の変異の shard を変異の数から決める。
 const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n";
+/// Windows のジョブが D: に移す環境変数 (GITHUB_ENV に書く行)。
+const D_DRIVE: [&str; 4] = ["echo \"CARGO_HOME=$root\\\\cargo\"", "echo \"RUSTUP_HOME=$root\\\\rustup\"", "echo \"TEMP=$root\\\\tmp\"", "echo \"TMP=$root\\\\tmp\""];
 /// 変異試験の子のプロセスに渡す増分ビルド。
 const INCREMENTAL: &str = "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"1\"";
 
@@ -85,6 +89,11 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     if !repo.text(NIGHTLY).contains(PLANNED) {
         report.add(NIGHTLY, 1, "夜間の mutants diff の shard を plan が変異の数から決めていない");
     }
+    for line in D_DRIVE {
+        if !ci.contains(line) {
+            report.add(CI, 1, format!("Windows のジョブが `{line}` で D: に置いていない (C: は遅いディスク)"));
+        }
+    }
     for workflow in [CI, WEEKLY, NIGHTLY] {
         for (at, row) in repo.text(workflow).lines().enumerate() {
             if row.trim() == "CARGO_INCREMENTAL: \"1\"" {
@@ -132,6 +141,11 @@ fn env_incremental(repo: &mut Repo) {
     repo.edit(WEEKLY, |text| text.replacen("    runs-on: ubuntu-24.04\n", "    runs-on: ubuntu-24.04\n    env:\n      CARGO_INCREMENTAL: \"1\"\n", 1));
 }
 
+/// 自己試験: Windows の一時ファイルを C: のままにする。
+fn temp_on_c(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(D_DRIVE[2], "true"));
+}
+
 /// 自己試験: 変異試験の子のプロセスに増分ビルドを渡さない。
 fn script_incremental(repo: &mut Repo) {
     repo.edit(MUTANTS_PY, |text| text.replace(INCREMENTAL, "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"0\""));
@@ -141,7 +155,7 @@ fn script_incremental(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡す",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置く",
     check: ci_queue,
-    breaks: &[no_closed, no_cancel, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental],
+    breaks: &[no_closed, no_cancel, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
 };
