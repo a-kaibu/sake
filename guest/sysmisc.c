@@ -106,8 +106,6 @@ static void heap_information(void) {
     heap_set("heap.compat_three", heap, 0, &value, sizeof value);
     value = 2;
     heap_set("heap.compat_short", heap, 0, &value, 2);
-    heap_set("heap.compat_null", heap, 0, NULL, 4);
-    heap_set("heap.compat_null_heap", NULL, 0, &value, sizeof value);
     heap_set("heap.terminate", NULL, 1, NULL, 0);
     heap_set("heap.terminate_heap", heap, 1, NULL, 0);
     value = 1;

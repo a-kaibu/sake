@@ -502,6 +502,8 @@ sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
+sake::guests commctl::any_working_host_matches_windows
+sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
 sake::guests compcheck::the_default_host_matches_windows
 sake::guests compute::any_working_host_matches_windows
@@ -656,6 +658,8 @@ sake::guests floatlib::any_working_host_matches_windows
 sake::guests floatlib::the_default_host_matches_windows
 sake::guests fls::any_working_host_matches_windows
 sake::guests fls::the_default_host_matches_windows
+sake::guests flsorder::any_working_host_matches_windows
+sake::guests flsorder::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
@@ -950,6 +954,8 @@ sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
 sake::guests vmfail::any_working_host_matches_windows
 sake::guests vmfail::the_default_host_matches_windows
+sake::guests vprotimg::any_working_host_matches_windows
+sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows

@@ -1,4 +1,4 @@
-//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpynA`・`lstrlenA`)。
+//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpynA`・`lstrlenA`・`lstrcatA`)。
 //!
 //! Windows はこれらを例外を捕まえる枠の中で一バイトずつ読み書きし、読めない・書けないアドレスに
 //! 着いたらそこで止めて 0 (NULL) を返す。止まるまでに書いたバイトは残る (guest/lstr.golden の
@@ -14,8 +14,9 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "lstrcpyA", lstrcpy_a),
+    api!(Kernel32, "lstrcatA", lstrcat_a),
     api!(Kernel32, "lstrcpynA", lstrcpyn_a),
     api!(Kernel32, "lstrlenA", lstrlen_a),
 ];
@@ -129,6 +130,59 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32
 fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, text))? {
         Ok(len) => Ok(Reply::Return(len)),
+        Err(_) => Ok(Reply::Return(0)),
+    }
+}
+
+/// 書き先の終わりの 0 を探し、読み元を終わりの 0 まで読み切ってから、後ろのバイトから順に書く。
+/// Windows は読み元が途中で読めなければ何も書かず (guest/lstr.golden の cat.edge_from)、書き先の後ろが
+/// 書けなければ前のバイトも書かない (cat.edge)。lstrcpyA が前から書いて着いた所まで残すのと違う。
+///
+/// # 契約
+/// - 拒む: 書き先か読み元の 0 までに読めないアドレスがあれば何も書かずに fault。書けないアドレスに着いたら、それより後ろだけを書いて fault
+/// - 後: `to` の 0 で終わるバイト列の後に `from` の 0 で終わるバイト列を写した
+/// - 変える: mem
+/// - 失敗: 変えうる mem — 書けない所より後ろのバイトは書いてある
+/// - 順序: 書き先の終わりを数え、読み元を読み切ってから、後ろから一バイトずつ書く
+fn append(mem: &mut abi::Batch<'_, '_>, to: Va, from: Va) -> Result<(), MemFault> {
+    let end = to.get().wrapping_add(length_of(mem, to.get())?);
+    let (tail, last) = terminated(mem, from.get())?;
+    let mut at = end.wrapping_add(last);
+    for byte in tail.iter().rev() {
+        mem.write(Va::new(at), &[*byte])?;
+        at = at.wrapping_sub(1);
+    }
+    Ok(())
+}
+
+/// 0 で終わるバイト列を、終わりの 0 を含めて読む。
+///
+/// # 契約
+/// - 拒む: 終わりの 0 までに読めないアドレスがあれば fault
+/// - 後: 終わりの 0 を含めたバイト列と、終わりの 0 の位置 (= 長さ)
+/// - 変える: mem
+/// - 失敗: 変えうる mem — 理由を覚える
+fn terminated(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<(Vec<u8>, u32), MemFault> {
+    let mut bytes = Vec::new();
+    let mut offset = 0u32;
+    loop {
+        let byte = byte_at(mem, text.wrapping_add(offset))?;
+        bytes.push(byte);
+        if byte == 0 {
+            return Ok((bytes, offset));
+        }
+        offset = offset.wrapping_add(1);
+    }
+}
+
+/// # 契約
+/// - 拒む: メモリの経路の障害なら `End`
+/// - 後: 書き先の終わりに読み元を写し終えれば `to`。読めない・書けないアドレスに着けば 0 (読み元が読めなければ何も書かない) (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+fn lstrcat_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (Va, Va)) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| append(mem, to, from))? {
+        Ok(()) => Ok(Reply::Return(to.get())),
         Err(_) => Ok(Reply::Return(0)),
     }
 }

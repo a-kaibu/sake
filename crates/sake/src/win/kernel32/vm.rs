@@ -83,7 +83,7 @@ pub const MEM_IMAGE: u32 = 0x100_0000;
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
-const USER_LIMIT: u32 = 0x7FFE_FFFF;
+pub(super) const USER_LIMIT: u32 = 0x7FFE_FFFF;
 /// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
 /// 確保の先頭。VirtualQuery は [`HIGH_FIRST`] から [`HIGH_END`] の前までを、この先頭の予約だけの確保
 /// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。

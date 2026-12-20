@@ -5253,6 +5253,13 @@ verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
 
 [[api]]
 module = "kernel32"
+name = "lstrcatA"
+contract = "例外を捕まえる枠の中で書き先の終わりの 0 を探し、読み元を 0 まで読み切ってから後ろのバイトから書き、書き先を返す。読めないアドレスがあれば何も書かずに NULL、書けないアドレスに着いたらそれより後ろだけを書いて NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: cat.ok, cat.into_empty, cat.empty_from, cat.null_to, cat.null_from, cat.bad_from, cat.readonly, cat.edge, cat.edge_fits, cat.edge_unterminated, cat.edge_from"]
+
+[[api]]
+module = "kernel32"
 name = "lstrcpyA"
 contract = "例外を捕まえる枠の中で一バイト読んでは書き、0 まで写して書き先を返す。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
 unsupported = []

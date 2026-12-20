@@ -1457,3 +1457,21 @@ name = "fls"
 about = "ファイバーごとの記憶域 (FlsAlloc・FlsGetValue・FlsSetValue・FlsFree) を確かめるゲスト (`guest/fls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "flsorder"
+about = "FlsAlloc が返す番号の決まり方を問うゲスト (`guest/flsorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vprotimg"
+about = "イメージのページへの VirtualProtect を問うゲスト (`guest/vprotimg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "commctl"
+about = "comctl32 の初期化 (InitCommonControls・InitCommonControlsEx) を問うゲスト (`guest/commctl.c`)。"
+golden = true
+codepage = 1252
