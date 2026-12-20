@@ -69,6 +69,7 @@ TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+InitializeConditionVariable@4
 InitializeCriticalSection@4
 InitializeSListHead@4
 DeleteCriticalSection@4
@@ -182,3 +183,6 @@ FormatMessageA@28
 FormatMessageW@28
 EnumSystemLocalesA@8
 LCMapStringA@24
+AreFileApisANSI@0
+WakeConditionVariable@4
+WakeAllConditionVariable@4

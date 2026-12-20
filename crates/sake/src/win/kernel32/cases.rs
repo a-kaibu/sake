@@ -186,6 +186,7 @@ cases! {
         UnmeasuredLocaleName = "LCMapStringEx で測っていない地域の名前",
         UnmeasuredSortHandle = "1 でない LCMapStringEx の並べ方のハンドル",
         UnmeasuredVersionInfo = "大きさの欄が 0 でない LCMapStringEx の版の情報",
+        WaitingConditionVariable = "待つスレッドの列を指す (0 でない) 条件変数",
         UnmeasuredRights = "測っていない権利",
         UnmeasuredSortBytes = "0x00 か ASCII でないバイトの並べ方 (Windows で重みを測っていない)",
         UnpairedSurrogate = "対にならないサロゲート",

@@ -109,3 +109,4 @@ menu_item_state_bits	4	item_state: 全ての印・種類・番号と 0x1FF ま�
 lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと終わりの 0 と文字の幅
+condition_variable_init	1	InitializeConditionVariable の値は待つものの無い 0

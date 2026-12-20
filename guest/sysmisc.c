@@ -1,6 +1,7 @@
 /*
  * 起動で呼ばれる小さな kernel32 の関数の縦断シナリオ (GetSystemInfo・HeapSetInformation・
- * DisableThreadLibraryCalls・InitializeSListHead)。
+ * DisableThreadLibraryCalls・InitializeSListHead・
+ * InitializeConditionVariable・AreFileApisANSI)。
  *
  * - GetSystemInfo: 全ての欄。CPU に依る欄は CPUID と、プロセッサーの数とマスクは GetProcessAffinityMask の
  *   システムのマスクと比べた結果を書く。
@@ -8,6 +9,8 @@
  *   3 (資源の最適化)・他の種類と、長さ・NULL の組み合わせ。
  * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
  * - InitializeSListHead: 8 バイトに揃った頭と 4 バイトずれた頭 (前後のバイトと最後のエラー)。
+ * - InitializeConditionVariable: 揃った変数と 1 バイトずれた変数。待つものの無い変数の WakeConditionVariable・
+ *   WakeAllConditionVariable。現在のプロセスとスレッドの疑似ハンドルの CloseHandle。AreFileApisANSI の既定の答え。
  */
 #include "out.h"
 
@@ -33,6 +36,12 @@ IMPORT BOOL WINAPI HeapSetInformation(HANDLE heap, DWORD kind, void *info, DWORD
 IMPORT BOOL WINAPI DisableThreadLibraryCalls(HANDLE module);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT void WINAPI InitializeSListHead(void *head);
+IMPORT void WINAPI InitializeConditionVariable(void *variable);
+IMPORT BOOL WINAPI AreFileApisANSI(void);
+IMPORT void WINAPI WakeConditionVariable(void *variable);
+IMPORT void WINAPI WakeAllConditionVariable(void *variable);
+IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT HANDLE WINAPI GetCurrentThread(void);
 
 #define MARK 1234u
 
@@ -170,6 +179,75 @@ static void slist(void) {
     }
 }
 
+/* InitializeConditionVariable: 4 バイトに揃った所と 1 バイトずれた所の変数を、前後 4 バイトと共に 0xAB で埋めてから書く。
+ * AreFileApisANSI: 既定の答えと最後のエラー。 */
+static void condition_and_file_apis(void) {
+    static unsigned char area[32];
+    DWORD offsets[2];
+    DWORD k;
+    unsigned char *base = area;
+    while (((DWORD)base & 3u) != 0) {
+        base++;
+    }
+    offsets[0] = 8;
+    offsets[1] = 13;
+    for (k = 0; k < 2; k++) {
+        DWORD i;
+        unsigned char *at = base + offsets[k];
+        for (i = 0; i < 12; i++) {
+            at[i - 4] = 0xABu;
+        }
+        SetLastError(0x1234u);
+        InitializeConditionVariable(at);
+        put(k == 0 ? "condvar.aligned" : "condvar.off1");
+        put(" before=");
+        put_hex((DWORD)at[-4] | ((DWORD)at[-3] << 8) | ((DWORD)at[-2] << 16) | ((DWORD)at[-1] << 24));
+        put(" value=");
+        put_hex((DWORD)at[0] | ((DWORD)at[1] << 8) | ((DWORD)at[2] << 16) | ((DWORD)at[3] << 24));
+        put(" after=");
+        put_hex((DWORD)at[4] | ((DWORD)at[5] << 8) | ((DWORD)at[6] << 16) | ((DWORD)at[7] << 24));
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+    }
+    {
+        static DWORD variable;
+        variable = 0;
+        SetLastError(0x1234u);
+        WakeConditionVariable(&variable);
+        put("condvar.wake value=");
+        put_hex(variable);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+        SetLastError(0x1234u);
+        WakeAllConditionVariable(&variable);
+        put("condvar.wake_all value=");
+        put_hex(variable);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+    }
+    SetLastError(0x1234u);
+    put("close.current_process=");
+    put_hex((DWORD)CloseHandle(GetCurrentProcess()));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    SetLastError(0x1234u);
+    put("close.current_thread=");
+    put_hex((DWORD)CloseHandle(GetCurrentThread()));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    SetLastError(0x1234u);
+    put("fileapis.ansi=");
+    put_hex((DWORD)AreFileApisANSI());
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmisc: start\r\n");
@@ -180,6 +258,7 @@ void entry(void) {
     disable("disable.null", NULL);
     disable("disable.bogus", (HANDLE)0x12340000u);
     slist();
+    condition_and_file_apis();
     put("sysmisc: end\r\n");
     ExitProcess(42);
 }

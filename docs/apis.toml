@@ -3866,6 +3866,34 @@ unsupported = []
 verified = ["sysmisc.golden: slist.aligned, slist.off4"]
 
 [[api]]
+module = "kernel32"
+name = "InitializeConditionVariable"
+contract = "変数の 4 バイトを 0 (CONDITION_VARIABLE_INIT) にする (前後は変えない)。4 の倍数でない番地も同じ。最後のエラーは変えない。書けなければアクセス違反の例外。"
+unsupported = []
+verified = ["sysmisc.golden: condvar.aligned, condvar.off1"]
+
+[[api]]
+module = "kernel32"
+name = "WakeConditionVariable"
+contract = "待つものの無い (0 の) 変数は何も変えずに戻る。最後のエラーは変えない。読めなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::WaitingConditionVariable"]
+verified = ["sysmisc.golden: condvar.wake"]
+
+[[api]]
+module = "kernel32"
+name = "WakeAllConditionVariable"
+contract = "待つものの無い (0 の) 変数は何も変えずに戻る。最後のエラーは変えない。読めなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::WaitingConditionVariable"]
+verified = ["sysmisc.golden: condvar.wake_all"]
+
+[[api]]
+module = "kernel32"
+name = "AreFileApisANSI"
+contract = "TRUE (sake は SetFileApisToOEM を持たない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["sysmisc.golden: fileapis.ansi"]
+
+[[api]]
 module = "user32"
 name = "InsertMenuItemA"
 contract = "MIIM_ID | MIIM_TYPE (MFT_STRING) の項目を、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
