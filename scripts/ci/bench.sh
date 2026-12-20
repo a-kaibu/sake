@@ -43,6 +43,7 @@ broken="$(mktemp)"
 trap 'rm -f "$broken"' EXIT
 for change in \
     'bench.scenarios.headless_v8.baseline.helper_calls -= 1' \
+    'bench.scenarios.compute_v8.baseline.modules -= 1' \
     'bench.speedups[0].min = 1000' \
     'bench.scenarios.headless_v8.baseline.engine_bytes += 1'; do
     node -e '

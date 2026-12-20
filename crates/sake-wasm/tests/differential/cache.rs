@@ -99,7 +99,7 @@ impl Engine for Refusing {
     type Module = sake_wasmi::Block;
     type Error = sake_wasmi::Failure;
 
-    fn instantiate(&mut self, _wasm: &[u8]) -> Result<Self::Module, Self::Error> {
+    fn instantiate(&mut self, _batch: &sake_wasm::batch::Batch) -> Result<Vec<Self::Module>, Self::Error> {
         Err(sake_wasmi::Failure::State)
     }
 
