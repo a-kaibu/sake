@@ -230,11 +230,25 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends valgrind
           fi
+      - name: 変更前のコミット
+        id: base
+        run: echo "sha=$(scripts/ci/bench-base.sh)" >> "$GITHUB_OUTPUT"
+      - name: 変更前の成果物 (main の bench が残した sake_node.wasm と sake)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/sake-bench-built
+          key: sake-bench-built-${{ steps.base.outputs.sha }}
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: scripts/ci/bench.sh
+      - name: このコミットの成果物を残す (後の PR の変更前になる)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/sake-bench-built
+          key: sake-bench-built-${{ github.sha }}
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
