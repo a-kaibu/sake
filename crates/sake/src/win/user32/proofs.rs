@@ -198,3 +198,19 @@ fn user_control_extra_bytes() {
         || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
     assert_eq!(super::api::control_extra_bytes(index, control), control && !is_named);
 }
+
+/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
+/// 規則と同じ。任意の先頭と次のバイト。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_japanese_byte_maps() {
+    super::bytemap::japanese_byte_maps_hold(kani::any(), kani::any());
+}
+
+/// LoadStringA の 932 の ANSI: 任意の UTF-16 の単位が一バイトか二バイトになり (変換できなければ既定の文字)、ASCII は
+/// そのまま。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_load_string_japanese_bytes() {
+    crate::win::kernel32::codepage::japanese_ansi_holds(kani::any());
+}

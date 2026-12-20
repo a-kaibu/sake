@@ -1,0 +1,13 @@
+// guest/classmenu.c の資源: クラスのメニュー (番号 101) の、最上段に二つのポップアップのあるメニュー。
+LANGUAGE 0, 0
+101 MENU
+BEGIN
+    POPUP "Game"
+    BEGIN
+        MENUITEM "Quit", 100
+    END
+    POPUP "Help"
+    BEGIN
+        MENUITEM "About", 200
+    END
+END

@@ -4,7 +4,12 @@ cases! {
     /// shell32 の、扱わない使い方。
     Shell32Case, Shell32 {
         CreateFlag = "作る指定",
+        ForeignItemList = "sake が作っていない ITEMIDLIST",
+        HeapExhausted = "ITEMIDLIST のブロックを取れないヒープ",
         UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
+        UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
+        UnreadableItemList = "読めない ITEMIDLIST",
         UnwritableBuffer = "書けない入れ物",
+        UnwritableOut = "書けない出力先",
     }
 }

@@ -38,7 +38,6 @@ cases! {
         ControlTextTooLong = "32767 バイトを超えるコントロールの文字",
         ControlWithoutChildStyle = "WS_CHILD の無いテンプレートの項目",
         Cp932DoubleByteOrUnmapped = "日本語の設定の、932 の二バイトの文字か文字の無いバイト",
-        Cp932LeadByte = "日本語の設定の、932 の先頭のバイト",
         CreateRefused = "WM_NCCREATE か WM_CREATE が作成を拒む",
         CursorHandlesExhausted = "尽きたカーソルのハンドル",
         CursorNot32x32Mono = "32x32 の白黒でない資源のカーソル",

@@ -1,5 +1,5 @@
-//! GetSystemDefaultLCID などの既定の地域 (`locale_of`) の全てのコードページの設定についての性質。
-//! Windows 実機との照合は guest/lcdump.c の縦断試験。
+//! 地域の情報 (GetSystemDefaultLCID の既定の地域 `locale_of`・EnumSystemLocalesA・GetLocaleInfoA) の Kani ハーネス。
+//! 対象関数と入力範囲は docs/proofs.tsv。Windows 実機との照合は guest/lcdump.c・guest/locales.c の縦断試験。
 
 use super::locale_of;
 use crate::run::CodePage;
@@ -40,4 +40,16 @@ fn installed_region_values() {
         let expected = if nibble < 10 { b'0' + nibble } else { b'a' + (nibble - 10) };
         assert_eq!(*digit, expected);
     }
+}
+
+/// 画面の言語の表の任意の種類と任意の地域で、日本語の設定の値は画面の言語の表から引き、0 で終わる。
+/// 表に無い種類が英語の画面の表と同じになることは、試験 japanese_screen_names_come_first が測った全ての種類で確かめる
+/// (記号の種類で 160 余りの表を引くと 300 秒に収まらない)。
+#[kani::proof]
+#[kani::unwind(20)]
+fn kernel32_japanese_screen_names() {
+    let index: usize = kani::any();
+    kani::assume(index < super::JAPANESE_SCREEN.len());
+    let Some(&(kind, _, _)) = super::JAPANESE_SCREEN.get(index) else { return };
+    super::japanese_screen_holds(kind, kani::any());
 }

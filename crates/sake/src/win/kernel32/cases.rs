@@ -77,7 +77,6 @@ cases! {
         LoadBesideExeLater = "実行ファイルと同じ所の DLL を後から読み込む",
         LoadCountOverflow = "2^32 回重ねて読み込む",
         LoadExUnmeasuredModule = "LoadLibraryExW で測っていない、互換層が作る DLL か KnownDLLs の名前",
-        LocalizedName = "画面の言語で変わる名前 (日本語の設定)",
         MaskForNonThread = "スレッドでないハンドルに割り当てられないマスク",
         MessageBufferUnwritable = "FormatMessage の書けない入れ物",
         MessageCutInsideChar = "FormatMessageA で入れ物の終わりが二バイトの文字の途中に来る",

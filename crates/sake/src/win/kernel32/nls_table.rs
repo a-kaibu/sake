@@ -13,6 +13,15 @@ pub(in crate::win) enum Entry {
     InvalidFlags,
 }
 
+/// 日本語版 Windows 実機 (画面の言語も日本語) で、[`TABLE`] と違う値 (guest/lcdump.ja-golden)。画面の言語で書く名前で、
+/// 表示の名前は CP932、国と言語の名前と並べ方の名前は地域の ANSI コードページ (英語は 1252 なので `?`) のバイト。
+pub(in crate::win) const JAPANESE_SCREEN: [(u32, Entry, Entry); 4] = [
+    (0x0002, Entry::ClearsError(b"\x89\x70\x8c\xea\x20\x28\x95\xc4\x8d\x91\x29\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x8c\xea\x20\x28\x93\xfa\x96\x7b\x29\x00")),
+    (0x0006, Entry::Value(b"??\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x00")),
+    (0x006F, Entry::Value(b"??\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x8c\xea\x00")),
+    (0x1013, Entry::Value(b"???\x00"), Entry::Value(b"XJIS\x00")),
+];
+
 /// (種類, 英語 (米国) の値, 日本語 (日本) の値)。種類の順。
 pub(in crate::win) const TABLE: [(u32, Entry, Entry); 158] = [
     (0x0001, Entry::Value(b"0409\x00"), Entry::Value(b"0411\x00")),

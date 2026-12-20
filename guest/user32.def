@@ -149,3 +149,4 @@ MapWindowPoints@16
 IsWindowEnabled@4
 EnableWindow@8
 GetDlgCtrlID@4
+GetDesktopWindow@0
