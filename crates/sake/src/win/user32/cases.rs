@@ -113,7 +113,6 @@ cases! {
         NameNotNumber = "番号でない名前",
         NameOfRegisteredMessage = "登録したメッセージと同じ名前",
         NameOver255BytesOrNonAscii = "255 バイトを超えるか ASCII でない名前",
-        NameOver256Bytes = "256 バイトを超える名前",
         NameTooLong = "長すぎる名前",
         NcActivateHiddenWithMenu = "メニューの行のある隠れたウィンドウの WM_NCACTIVATE",
         NcActivateRefused = "非活性化を拒む WM_NCACTIVATE",

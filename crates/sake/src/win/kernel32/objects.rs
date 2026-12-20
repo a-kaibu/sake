@@ -15,7 +15,6 @@ use crate::win::abi::{self, Guest};
 
 use crate::win::api::unsupported;
 use crate::win::kernel32::mutex::MutexKey;
-use crate::win::kernel32::path::MAX_PATH_CHARS;
 use crate::win::{Env, state};
 use crate::end::End;
 use crate::guest::Va;
@@ -42,6 +41,8 @@ pub(in crate::win) enum Name {
     Empty,
     /// 名前。
     Text(ObjectName),
+    /// 限界を超える名前 — 実機は graceful に失敗させる (membad プローブの mutex.len33000)。
+    TooLong,
 }
 
 impl Name {
@@ -54,7 +55,8 @@ impl Name {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn given(self) -> Option<ObjectName> {
         match self {
-            Name::Null | Name::Empty => None,
+            // TooLong は呼び出し側が先に graceful な失敗にする (ここには来ないはず)。
+            Name::Null | Name::Empty | Name::TooLong => None,
             Name::Text(name) => Some(name),
         }
     }
@@ -63,7 +65,7 @@ impl Name {
 /// `api` の名前の引数 `name` を読む。
 ///
 /// # 契約
-/// - 拒む: 読めない名前、MAX_PATH を超える名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: 読めない名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: NULL・空・名前 @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
@@ -71,7 +73,12 @@ pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api
     if name == 0 {
         return Ok(Name::Null);
     }
-    let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
+    // 実機は MAX_PATH を超える名前でも作る (membad プローブの mutex.longname — 300 バイトで成功) ので、
+    // 限界は実用上届かない大きさに。限界を超える名前は unsupported ではなく graceful な失敗。
+    let text = match abi::read_c_string(process, env, Va::new(name), 32768).or_unsupported(api, Kernel32Case::UnreadableName)? {
+        Some(text) => text,
+        None => return Ok(Name::TooLong),
+    };
     if text.contains(&b'\\') {
         return Err(unsupported(api, Kernel32Case::NameWithBackslash));
     }

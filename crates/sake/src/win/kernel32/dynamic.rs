@@ -36,8 +36,6 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetProcAddress", get_proc_address),
 ];
 
-/// 名前の長さの上限 (MAX_PATH、0 を含まない)。
-const MAX_NAME: usize = 260;
 /// ERROR_PROC_NOT_FOUND。
 const PROC_NOT_FOUND: WinError = WinError(127);
 /// ERROR_INVALID_ORDINAL。
@@ -116,14 +114,17 @@ impl Windows {
 /// ゲストの 0 で終わる名前を読む。
 ///
 /// # 契約
-/// - 拒む: 260 バイトを超える名前と ASCII でない名前は `Unsupported`
-/// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: ASCII でない名前は `Unsupported`
+/// - 後: 名前の文字列 (限界を超える名前は決して一致しない名前)、読めなければアクセス違反の返事 @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
-    let bytes = match abi::read_name(ctx.process(), ctx.env(), Va::new(addr), MAX_NAME, unsupported(api, Kernel32Case::NameOver260Bytes)).or_raise(at)? {
-        Ok(bytes) => bytes,
+    // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
+    // 限界を超える名前は C 文字列として読めず決して一致しないので、一致しない名前として扱う。
+    let bytes = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), 32768).or_raise(at)? {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => vec![0],
         Err(reply) => return Ok(Err(reply)),
     };
     match String::from_utf8(bytes) {
@@ -207,8 +208,9 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Reply, End> {
+    // 実機は NULL の名前を graceful に失敗させる (membad プローブの llib.null は NULL)。
     if name == 0 {
-        return Err(unsupported(api, Kernel32Case::NullName));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let text = match read_name(ctx, api, name)? {
         Ok(text) => text,

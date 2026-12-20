@@ -99,7 +99,12 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
     const API: &str = "CreateMutexA";
     // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
     let _ = security;
-    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
+    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?;
+    // 実機は限界を超える名前を graceful に失敗させる (membad プローブの mutex.len33000 は NULL)。
+    if matches!(name, objects::Name::TooLong) {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    let name = name.given();
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Mutex(key)) => {
             let handle = another_handle(ctx, key)?;
@@ -152,7 +157,7 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
     }
     let usual = access != 0 && inherit == 0;
     let error = match objects::read_name(ctx.process(), ctx.env(), API, name)? {
-        Name::Null => WinError::INVALID_PARAMETER,
+        Name::Null | Name::TooLong => WinError::INVALID_PARAMETER,
         Name::Empty => WinError::INVALID_HANDLE,
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,

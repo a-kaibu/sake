@@ -109,15 +109,22 @@ pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
 ///
 /// # 契約
-/// - 拒む: 256 バイトを超える名前か、kome の失敗なら `End`
-/// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前。読めなければ access violation の答え
+/// - 拒む: kome の失敗なら `End`
+/// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前 (限界を超える名前は決して一致しない名前)。読めなければ access violation の答え
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
-    Ok(abi::read_name(process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, User32Case::NameOver256Bytes)).or_raise(at)?.map(Ok))
+    let _ = api;
+    // 実機は長い名前を graceful に失敗させる (membad プローブの regclass.longname は 0) — 読む限界は実用上
+    // 届かない大きさにし、限界を超える名前は 0 を含む (決して照合に一致せず、作っても実害のない) 名前として扱う。
+    let bytes = match abi::read_c_string(process, env, Va::new(addr), 32768).or_raise(at)? {
+        Ok(bytes) => bytes.unwrap_or_else(|| vec![0]),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok(Ok(bytes)))
 }
 
 /// 文脈のスレッドから読む [`guest_name`]。

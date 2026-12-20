@@ -301,7 +301,7 @@ verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e
 module = "kernel32"
 name = "CreateEventA"
 contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
 
 [[api]]
@@ -362,7 +362,7 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 module = "kernel32"
 name = "CreateMutexA"
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
-unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
 
 [[api]]
@@ -472,7 +472,6 @@ unsupported = [
     "User32Case::PopupDefaultPosition",
     "User32Case::SystemClass",
     "User32Case::CreateRefused",
-    "User32Case::NameOver256Bytes",
 ]
 verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)"]
 
@@ -494,7 +493,6 @@ unsupported = [
     "User32Case::OtherGetIcon",
     "User32Case::OtherLowMessage",
     "User32Case::ResourceIdTitle",
-    "User32Case::NameOver256Bytes",
     "User32Case::DestroyDyingWindow",
     "User32Case::ClientMoveOnly",
     "User32Case::ActivateInactiveWindow",
@@ -815,7 +813,7 @@ verified = ["findfile.golden: all.end, list.again, list.again.error"]
 module = "kernel32"
 name = "FindResourceA"
 contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。複数の言語があれば中立・利用者の地域の第一言語・英語・最初の優先順で選ぶ (membad プローブで測定)。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。互換層の kernel32 のハンドルは空の資源のディレクトリを持つものとする (中身は未測定 — 無い種類は TYPE_NOT_FOUND)。"
-unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "User32Case::NameOver256Bytes", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle"]
+unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle"]
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
 [[api]]
@@ -988,7 +986,7 @@ verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden:
 module = "user32"
 name = "GetClassInfoA"
 contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。"
-unsupported = ["User32Case::WideClass", "User32Case::NullModuleSystemClass", "User32Case::ClassIconReplaced", "User32Case::NameOver256Bytes", "User32Case::UnwritableWndClassA"]
+unsupported = ["User32Case::WideClass", "User32Case::NullModuleSystemClass", "User32Case::ClassIconReplaced", "User32Case::UnwritableWndClassA"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone"]
 
 [[api]]
@@ -1372,14 +1370,14 @@ verified = ["process.golden: module.error, module.length_matches, module.ends_wi
 module = "kernel32"
 name = "GetModuleHandleA"
 contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、\\\\ で始まる名前は NULL と ERROR_BAD_NETPATH、他に無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
-unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after"]
 
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleW"
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
-unsupported = ["Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
@@ -1461,7 +1459,7 @@ verified = ["gdiget.golden: polyfill.def, polyfill.get"]
 module = "kernel32"
 name = "GetProcAddress"
 contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
-unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::OrdinalNotInBuiltinTable"]
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::OrdinalNotInBuiltinTable"]
 verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
 
 [[api]]
@@ -3766,21 +3764,21 @@ verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e
 module = "user32"
 name = "LoadAcceleratorsA"
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::NameOver256Bytes", "User32Case::ModuleWithoutResources", "User32Case::BrokenAcceleratorResource", "User32Case::TableResourceTooLarge", "User32Case::UnreadableTableResource", "User32Case::AcceleratorHandlesExhausted"]
+unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::ModuleWithoutResources", "User32Case::BrokenAcceleratorResource", "User32Case::TableResourceTooLarge", "User32Case::UnreadableTableResource", "User32Case::AcceleratorHandlesExhausted"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
 module = "user32"
 name = "LoadCursorA"
 contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::CursorResourceTooLarge", "User32Case::UnreadableCursorResource", "User32Case::BrokenCursorSet", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorSetWithoutImage", "User32Case::CursorHandlesExhausted", "User32Case::ModuleWithoutResources", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::CursorResourceTooLarge", "User32Case::UnreadableCursorResource", "User32Case::BrokenCursorSet", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorSetWithoutImage", "User32Case::CursorHandlesExhausted", "User32Case::ModuleWithoutResources"]
 verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
 module = "user32"
 name = "LoadIconA"
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::ModuleWithoutResources", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::IconHandlesExhausted", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::ModuleWithoutResources", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::IconHandlesExhausted"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
 
 [[api]]
@@ -3801,7 +3799,7 @@ verified = ["keyboard.golden: load.us, load.activate"]
 module = "kernel32"
 name = "LoadLibraryA"
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow"]
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow"]
 verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load"]
 
 [[api]]
@@ -3811,8 +3809,6 @@ contract = "旗 0 は LoadLibraryA と同じ。LOAD_LIBRARY_AS_DATAFILE は区�
 unsupported = [
     "Kernel32Case::NonzeroReservedArg",
     "Kernel32Case::OtherLoadFlags",
-    "Kernel32Case::NullName",
-    "Kernel32Case::NameOver260Bytes",
     "Kernel32Case::NonAsciiName",
     "Kernel32Case::NameWithPath",
     "Kernel32Case::LoadBesideExeLater",
@@ -3834,7 +3830,7 @@ verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, 
 module = "user32"
 name = "LoadMenuA"
 contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。項目の印は MF_GRAYED (灰色) と MF_CHECKED を覚える。"
-unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::NameOver256Bytes", "User32Case::ModuleWithoutResources", "User32Case::TableResourceTooLarge", "User32Case::UnreadableTableResource", "User32Case::ExtendedMenuResource", "User32Case::BrokenMenuResource", "User32Case::SubmenusTooDeep", "User32Case::UnmeasuredItemMark", "User32Case::EmptyNameItem", "User32Case::MenuHandlesExhausted"]
+unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::ModuleWithoutResources", "User32Case::TableResourceTooLarge", "User32Case::UnreadableTableResource", "User32Case::ExtendedMenuResource", "User32Case::BrokenMenuResource", "User32Case::SubmenusTooDeep", "User32Case::UnmeasuredItemMark", "User32Case::EmptyNameItem", "User32Case::MenuHandlesExhausted"]
 verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
 
 [[api]]
@@ -4121,7 +4117,7 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 module = "kernel32"
 name = "OpenMutexA"
 contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithUnopenable", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithUnopenable", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release"]
 
 [[api]]
@@ -4383,7 +4379,6 @@ unsupported = [
     "User32Case::WindowExtraOver1024",
     "User32Case::MenuName",
     "User32Case::ClassNameByAtom",
-    "User32Case::NameOver256Bytes",
     "User32Case::NameOfRegisteredMessage",
 ]
 verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register"]
@@ -4405,14 +4400,14 @@ verified = ["classexw.golden: wide_register, folded_register, short_register, cr
 module = "user32"
 name = "RegisterClipboardFormatA"
 contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow"]
 verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
 
 [[api]]
 module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow"]
 verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty"]
 
 [[api]]
@@ -5068,7 +5063,7 @@ verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, u
 module = "user32"
 name = "UnregisterClassA"
 contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
-unsupported = ["User32Case::WideClass", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::WideClass"]
 verified = ["window.golden: unregister"]
 
 [[api]]

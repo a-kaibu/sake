@@ -69,8 +69,6 @@ cases! {
         NameNotAnsi = "ANSI にできない名前",
         NameNotAtom = "アトムにならない名前",
         NameOrValueOver32767Chars = "32767 文字を超える名前か値",
-        NameOver260Bytes = "260 バイトを超える名前",
-        NameOver260Chars = "260 文字を超える名前",
         NameOver32767Chars = "32767 文字を超える名前",
         NameOverMaxPath = "MAX_PATH を超える名前",
         NameTooLong = "長すぎる名前",

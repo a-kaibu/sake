@@ -24,8 +24,6 @@ pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
 ];
 
-/// 名前の長さの上限 (MAX_PATH、0 を含まない)。
-const MAX_NAME: usize = 260;
 
 /// 名前を、比べるファイルの名前 (小文字) にする。
 ///
@@ -114,9 +112,11 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     if name == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let text = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
+    // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
+    // 限界を超える名前は決して一致しないので、見つからなかったことにする。
+    let text = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), 32768).or_fault()? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver260Bytes)),
+        Ok(None) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
     let Ok(text) = String::from_utf8(text) else {
@@ -150,8 +150,9 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     let mut text = String::new();
     let mut addr = Va::new(name);
     loop {
-        if text.len() > MAX_NAME {
-            return Err(unsupported(API, Kernel32Case::NameOver260Chars));
+        // 実機は長い名前でも照合して失敗するだけ — 限界を超える名前は見つからなかったことにする。
+        if text.len() > 32768 {
+            return ctx.fail(WinError::MOD_NOT_FOUND, 0);
         }
         let mut unit = [0u8; 2];
         if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {

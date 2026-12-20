@@ -31,7 +31,12 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
     if security != 0 {
         return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
-    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
+    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?;
+    // 実機は限界を超える名前を graceful に失敗させる (membad プローブの mutex.len33000 — 名前空間は共有)。
+    if matches!(name, objects::Name::TooLong) {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    let name = name.given();
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Event(object)) => {
             match or_limit(ctx.env().kernel.retain_object(process, object))? {

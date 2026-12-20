@@ -20,3 +20,4 @@ fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win
 fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/win/ddraw/surface.rs#lock	大きさを確かめて入力に合わせて切り詰めて書く形は同じだが、片方は面の記述を写し片方はロックの結果を書く。小さい断片なので意図した写し
 exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#guid	GUID の小さい端の並べ方は COM の規格そのもので、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/oleaut32/picture/mod.rs#get_height crates/sake/src/win/oleaut32/picture/mod.rs#get_width	絵の幅と高さは同じ欄の読みと書き出しの形 — 測った規則を揃える。意図した写し
+fragment	crates/sake/src/win/kernel32/event.rs#create_event_a crates/sake/src/win/kernel32/mutex.rs#create_mutex_a	限界を超える名前を ERROR_INVALID_PARAMETER の失敗にする読み出しは、名前空間を共有するオブジェクトの作成に共通の測定済みの規則で並行するだけ。小さい断片なので共通にすると読めない。意図した写し
