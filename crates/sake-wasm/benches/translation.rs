@@ -72,7 +72,8 @@ impl Options {
     fn parse() -> Result<Self, String> {
         let mut options = Self { pipeline: Pipeline::Changed, millis: 400, case: None, length: None, smoke: false };
         let mut measuring = false;
-        for arg in std::env::args().skip(1) {
+        for arg in std::env::args_os().skip(1) {
+            let arg = arg.into_string().map_err(|arg| format!("引数が UTF-8 でない: {}", arg.display()))?;
             if arg == "--test" {
                 options.smoke = true;
                 continue;

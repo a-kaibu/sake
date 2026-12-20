@@ -168,6 +168,7 @@ sake-host-native::native_host native_host::each_open_gets_its_own_token_and_each
 sake-host-native::native_host native_host::listings_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding
 sake-host-native::native_host native_host::opening_follows_the_create_rules
+sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
@@ -218,6 +219,7 @@ sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::node_names_are_matched_with_unicode_case_folding
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
+sake-node::node node::the_ab_child_refuses_to_measure_with_background_threads
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
 sake-node::node node::the_compute_scenario_on_node_matches_windows
@@ -231,6 +233,7 @@ sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-prof fetch::tests::names_become_utf8_from_cp932
 sake-prof tests::any_profile_keeps_its_total_in_the_table
 sake-prof tests::diff_shows_what_moved_between_two_profiles
 sake-prof tests::folded_stacks_keep_every_nonzero_row
@@ -306,6 +309,9 @@ sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
 sake-wasm::caller the_caller_answers_missing_for_an_empty_or_outside_slot
 sake-wasm::caller the_caller_copies_the_state_around_the_block_it_calls
+sake-wasm::caller the_first_call_answers_missing_for_an_empty_or_outside_slot
+sake-wasm::caller the_first_call_answers_zero_when_the_block_runs_instructions
+sake-wasm::caller the_first_call_runs_the_block_with_only_the_trap_flag
 sake-wasm::compiler compact_exits_are_enabled_by_default_and_change_only_the_emission
 sake-wasm::compiler only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard
 sake-wasm::compiler the_compiler_reports_why_it_has_no_block
@@ -865,6 +871,8 @@ sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
+sake::guests perfcounter::any_working_host_matches_windows
+sake::guests perfcounter::the_default_host_matches_windows
 sake::guests printf::any_working_host_matches_windows
 sake::guests printf::the_default_host_matches_windows
 sake::guests process::any_working_host_matches_windows
@@ -1035,11 +1043,13 @@ sake::process process::the_command_line_quotes_the_path_and_appends_the_argument
 sake::profile profile::a_profiled_run_matches_the_plain_run_and_names_its_frames
 sake::profile profile::a_profiled_run_records_gauges_and_sound_starvation
 sake::profile profile::a_profiled_translated_run_names_the_translation_phases
+sake::profile profile::a_start_failure_is_the_end_of_the_profile
 sake::profile profile::an_unsupported_stop_names_its_caller_stack
 sake::profile profile::any_sampling_interval_gives_the_same_run
 sake::profile profile::captured_calls_carry_arguments_and_results
 sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
+sake::profile profile::sampling_keeps_its_interval_across_short_runs
 sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
