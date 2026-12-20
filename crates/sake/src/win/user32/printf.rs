@@ -26,7 +26,7 @@ use sake_cpu::Reg;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "wsprintfA", wsprintf_a),
+    api!(User32, "wsprintfA", wsprintf_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 書式と文字列を読む長さの上限 (wsprintfA の出力の上限と同じ 1024 文字)。

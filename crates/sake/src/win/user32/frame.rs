@@ -23,7 +23,7 @@ pub static APIS: [Api; 8] = [
     api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
     api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
     api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetWindowRect", get_window_rect),
+    api!(User32, "GetWindowRect", get_window_rect, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClientRect", get_client_rect),
     api!(User32, "ClientToScreen", client_to_screen),
     api!(User32, "ScreenToClient", screen_to_client),
