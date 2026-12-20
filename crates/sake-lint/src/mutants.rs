@@ -19,7 +19,7 @@ const WEEKLY: &str = ".github/workflows/weekly.yml";
 /// 照合する道具を PR ごとと週次の CI が走らせ、台帳の行が整っている。
 pub fn mutants_ledger(repo: &Repo, report: &mut Report) {
     for (workflow, step, why) in [
-        (CI, "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8", "PR の差分の行の変異を当てていない"),
+        (CI, "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} \"$COUNT\"", "PR の差分の行の変異を当てていない"),
         (CI, "run: python3 -B scripts/ci/mutants.py check", "台帳の形と、守る関数の書き方が cargo-mutants の名前に当たることを確かめていない"),
         (WEEKLY, "run: python3 scripts/ci/mutants.py guards ${{ matrix.shard }} 8", "docs/guards.toml の守る関数の変異を当てていない"),
         (WEEKLY, "          GUARDS_RESULT: ${{ needs.guards.result }}\n", "週次の報告へ守る関数の変異試験の結果を渡していない"),
