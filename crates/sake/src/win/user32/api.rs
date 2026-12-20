@@ -196,8 +196,8 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 ///
@@ -220,6 +220,9 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     require_ansi(API, class.encoding)?;
     if class.icon_replaced {
         return Err(unsupported(API, User32Case::ClassIconReplaced));
+    }
+    if class.menu_name.is_some() {
+        return Err(unsupported(API, User32Case::ClassMenuNameInfo));
     }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
@@ -256,10 +259,10 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、メニューでないハンドル・他のウィンドウのメニュー、モジュールに無いか [`super::menu::resource::load_resource_menu`] の拒むクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があればそのメニューを新しく作って持たせ、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
+/// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -273,9 +276,6 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         return Err(unsupported(API, User32Case::ParentOrOwner));
     }
     if menu != 0 {
-        if !placement.overlapped {
-            return Err(unsupported(API, User32Case::PopupWithMenu));
-        }
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(API, User32Case::NotMenuMenuHandle));
         }
@@ -300,7 +300,14 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     };
     require_ansi(API, class.encoding)?;
     let icon = class.icon;
+    let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
     let entry_error = entry_error(ctx, API, icon, placement.overlapped)?;
+    // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
+    // Windows 実機 guest/classmenu.golden)。
+    let menu = match class_menu {
+        Some((module, key)) => super::menu::resource::load_resource_menu(ctx, API, module, &key)?.ok_or(unsupported(API, User32Case::MissingClassMenu))?,
+        None => menu,
+    };
     let Some(class) = atom.and_then(|atom| ctx.dll_mut().classes.get_mut(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };

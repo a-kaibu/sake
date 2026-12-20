@@ -293,6 +293,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
             }
+            if line.contains(".split(|") && line.contains(".peekable()") {
+                report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
+            }
             if line.contains(".rev().copied()") {
                 report.add(path, at.saturating_add(1), "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)");
             }
@@ -429,6 +432,11 @@ fn inclusive_get(repo: &mut Repo) {
     repo.edit("crates/sake-host-fake/src/namespace.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
 }
 
+/// 自己試験: 閉包で分けたスライスの繰り返しを peekable にする。
+fn split_peekable(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).peekable().peek().is_some() }}\n", ".split(|"));
+}
+
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。
 fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
@@ -488,7 +496,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 34] = [rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 35] = [split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

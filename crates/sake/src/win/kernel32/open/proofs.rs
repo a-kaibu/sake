@@ -16,7 +16,7 @@ fn create_file_hint_flags() {
 /// 無いと測ったデバイスは、区切り二つと `.` と区切りの後の名前で決まる (区切りは `\` か `/`、大文字と小文字は区別しない)。
 /// 9 バイトまでの全ての名前。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(16)]
 fn absent_device_names() {
     use crate::win::kernel32::path::absent_device;
     let bytes: [u8; 9] = kani::any();

@@ -97,11 +97,11 @@ const fn ansi_fields_of_ex(fields: [u32; 12]) -> Option<([u32; 10], u32)> {
 }
 
 /// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、メニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を変えない) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows)
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::key_of`] の拒むメニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を変えない。メニューの名前は資源の名前として覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-/// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
+/// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
+/// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 10], u32) -> Result<Reply, End>)]
@@ -116,9 +116,15 @@ fn register_ansi(ctx: &mut Ctx<'_, '_, User>, api: &'static str, fields: [u32; 1
     if window_extra > EXTRA_LIMIT {
         return Err(unsupported(api, User32Case::WindowExtraOver1024));
     }
-    if menu_name != 0 {
-        return Err(unsupported(api, User32Case::MenuName));
-    }
+    let menu_name = if menu_name == 0 {
+        None
+    } else {
+        let at = ctx.at();
+        match super::rescursor::key_of(ctx.process(), ctx.env(), at, api, menu_name, super::rescursor::Hash::Refuse)? {
+            Ok(key) => Some(key),
+            Err(reply) => return Ok(reply),
+        }
+    };
     let text = match name(ctx, api, class_name)? {
         Ok(Ok(text)) => text,
         Ok(Err(_)) => return Err(unsupported(api, User32Case::ClassNameByAtom)),
@@ -126,7 +132,7 @@ fn register_ansi(ctx: &mut Ctx<'_, '_, User>, api: &'static str, fields: [u32; 1
     };
     let class = Class {
         encoding: ClassEncoding::Ansi, key: class_key(&text), name: text.clone(), atom: 0, instance, proc_addr, style, window_extra,
-        icon, icon_small, icon_replaced: false, background, cursor, windows: 0,
+        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: 0,
     };
     register(ctx, api, class)
 }
@@ -171,7 +177,7 @@ impl WideInput {
         }
         Ok(Class {
             encoding: ClassEncoding::Wide, name: key.clone(), key, atom: 0, instance: self.instance, proc_addr: self.proc_addr,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, windows: 0,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
         })
     }
 }
@@ -356,7 +362,7 @@ mod tests {
         assert_eq!(user.find_class(&key, 0x0050_0000), None);
         let expected = Class {
             encoding: ClassEncoding::Wide, key: key.clone(), name: key.clone(), atom, instance: owner, proc_addr: proc,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, windows: 0,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
         };
         for (api, encoding) in [("RegisterClassExW", ClassEncoding::Wide), ("RegisterClassA", ClassEncoding::Ansi)] {
             let duplicate = Class { encoding, atom: 0, proc_addr: 0x0040_1080, ..expected.clone() };

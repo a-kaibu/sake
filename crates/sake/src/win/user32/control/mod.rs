@@ -197,7 +197,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let entry = Class {
         encoding: ClassEncoding::Ansi, key: super::class_key(class.name()), name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style: 0, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, windows: 0,
+        style: 0, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
     };
     ctx.dll_mut().classes.insert(atom, entry);
     Ok((atom, proc_addr))
