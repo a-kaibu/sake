@@ -8,7 +8,7 @@ use sake_wasm::TargetProfile;
 use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::compiler::Compiler;
-use sake_wasm::dispatch::{Chain, Engine, Limits, Translator};
+use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Limits, Translator};
 use sake_wasmi::Wasmi;
 
 use super::harness::{CODE, DATA, case, program};
@@ -100,6 +100,8 @@ struct Counting(Wasmi, Loads);
 struct Loads {
     loads: usize,
     functions: usize,
+    /// 一度に読み込んだ関数の数の最大。
+    largest: usize,
 }
 
 impl sake_guestmem::region::RegionSource for Counting {
@@ -117,6 +119,7 @@ impl Engine for Counting {
     fn instantiate(&mut self, batch: &Batch) -> Result<Vec<Self::Module>, Self::Error> {
         self.1.loads = self.1.loads.wrapping_add(1);
         self.1.functions = self.1.functions.wrapping_add(batch.count());
+        self.1.largest = self.1.largest.max(batch.count());
         self.0.instantiate(batch)
     }
 
@@ -188,4 +191,29 @@ fn random_programs_run_the_same_when_batched() {
         functions = functions.wrapping_add(translator.engine().1.functions);
     }
     assert!(functions > loads.saturating_add(50), "読み込み {loads}、関数 {functions}");
+}
+
+/// 一周に 21 個の入口を通るループ (`mov ecx, 20; head: inc eax; jmp b1; b1: inc eax; jmp b2; … b20: dec ecx; jnz head; hlt`)。
+/// ループの頭が translate_after 回に届いたとき、残りの 20 個はどれも warm だが、一つの module にまとめるのは
+/// BATCH_MOST 個まで。残りは次に届いた入口と一緒に読み込む。
+#[test]
+fn a_batch_holds_at_most_batch_most_blocks() {
+    const STEPS: u8 = 20;
+    let mut code = vec![0xB9, 20, 0, 0, 0];
+    for _ in 0..STEPS {
+        code.extend([0x40, 0xEB, 0x00]);
+    }
+    let back = 5i32 - i32::try_from(code.len()).unwrap() - 2;
+    code.extend([0x49, 0x75, i8::try_from(back).unwrap().to_le_bytes()[0], 0xF4]);
+    let (ram, cpu) = program(&code);
+    let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
+    let expected = run(&mut expected_cpu, &mut expected_ram, None, 10_000);
+    let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
+    let got = translator.run(&mut got_cpu, &mut got_ram, None, 10_000).unwrap();
+    assert_eq!((got, got_cpu), (expected, expected_cpu));
+    assert_eq!(got_ram, expected_ram);
+    let stats = translator.stats();
+    let loads = &translator.engine().1;
+    assert_eq!((stats.translated, loads.functions, loads.largest, loads.loads), (u64::from(STEPS) + 1, usize::from(STEPS) + 1, BATCH_MOST, 2), "{stats:?}");
 }

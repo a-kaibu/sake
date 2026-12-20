@@ -20,7 +20,7 @@ impl<E, M> Translator<E, M> {
     /// 上限まで (翻訳する入口は数えるのをやめた時に warm から外れている)。
     ///
     /// # 契約
-    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(random_programs_run_the_same_when_batched)
+    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
     /// - 変える: bus, meter, self.cold, self.warm, self.heads, self.stats, batch
     pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, batch: &mut Vec<(Block, Tier)>, meter: &mut R) {
         let limit = self.profile.block_limit;
