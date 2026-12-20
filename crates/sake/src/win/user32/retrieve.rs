@@ -13,7 +13,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
-use super::hit::Hit;
+use super::hit::{Fate, Hit};
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
@@ -242,16 +242,19 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
         Stage::Fresh => Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } => {
             let hit = Hit::of(result);
-            if hit == Hit::Transparent {
+            if hit == Hit::Transparent && thread_window_below(ctx, thread, &entry) {
                 return Err(unsupported("GetMessageA", User32Case::HitTransparent));
             }
+            let wheel = matches!(entry.kind, Kind::Wheel { .. });
             match (entry.kind, retrieve.removes()) {
                 (Kind::Wheel { .. }, true) => finish(ctx, thread, retrieve, serial, hit),
+                (Kind::Key { .. } | Kind::Mouse { .. } | Kind::Wheel { .. }, false) if hit.fate(wheel) == Fate::Discard => finish(ctx, thread, retrieve, serial, hit),
                 (Kind::Key { .. } | Kind::Mouse { .. } | Kind::Wheel { .. }, false) => {
                     let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
                     deliver(ctx, thread, retrieve, hit.message(message))
                 }
                 (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
+                (Kind::Key { .. } | Kind::Mouse { .. }, true) if !hit.sets_cursor() => finish(ctx, thread, retrieve, serial, hit),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
                     let hwnd = Hwnd(entry.message.hwnd);
                     let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
@@ -261,6 +264,15 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
         }
         Stage::Cursoring { serial, hit } => finish(ctx, thread, retrieve, serial, hit),
     }
+}
+
+/// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。
+///
+/// # 契約
+/// - 後: 入力の宛先と違う、同じスレッドの見えるウィンドウで、その矩形が入力の点を含むものがあれば真
+fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
+    let pt = entry.message.pt;
+    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && window.visible && window.window.contains(pt.x, pt.y))
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
@@ -283,11 +295,12 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     (accepts && quick && same).then_some(Message { message: entry.message.message.wrapping_add(2), ..entry.message })
 }
 
-/// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。
+/// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。当たりが捨てるものなら、
+/// 取り除かない取り出しでも列から外して、次を選び直す。
 ///
 /// # 契約
 /// - 拒む: キューか入力のメッセージが無い、または書けなければ `End`
-/// - 後: 取り除くなら入力の列から外し、同期のキーの状態と二度押しの記録を変える。その後でメッセージを書いて返す
+/// - 後: 取り除くか捨てるなら入力の列から外し、同期のキーの状態と二度押しの記録を変える。捨てるなら初めから選び直し、他はメッセージを書いて返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列から外した後で書けずに止まる
 ///
@@ -296,7 +309,8 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, serial: u64, hit: Hit) -> Result<Reply, End> {
     let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let entry = queue.input.iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
-    if !retrieve.removes() {
+    let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
+    if !retrieve.removes() && fate == Fate::Deliver {
         return deliver(ctx, thread, retrieve, hit.message(entry.message));
     }
     let double = double_click(ctx, thread, &entry, hit);
@@ -326,5 +340,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         }
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave => {}
     }
-    deliver(ctx, thread, retrieve, hit.message(message))
+    match fate {
+        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message)),
+        Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),
+    }
 }

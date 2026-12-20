@@ -10,6 +10,7 @@
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 
@@ -68,8 +69,45 @@ pub struct Timers {
     last: u32,
     /// 時計のスレッドと、それを起こす資源。
     service: Option<(ThreadId, ObjectId)>,
-    /// `timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数 (分解能ごと)。
-    periods: BTreeMap<u32, u32>,
+}
+
+/// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
+/// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
+#[derive(Debug, Default)]
+pub struct Periods(BTreeMap<NonZeroU32, u32>);
+
+impl Periods {
+    /// 待ちが解ける時計の割り込みの間隔のナノ秒。要求が無ければ既定の 15.625 ミリ秒、あれば最も細かい要求
+    /// (15.625 ミリ秒より粗くはしない)。Windows 実機の timeBeginPeriod(1) の間、Sleep(n) は n + 1 ミリ秒で
+    /// 解ける (guest/sleepgrid.golden の period1.*)。
+    ///
+    /// # 契約
+    /// - 後: 要求の最小のミリ秒をナノ秒にした数と 15.625 ミリ秒の小さい方 (要求が無ければ 15.625 ミリ秒) @test(sake::guests sleepgrid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods) -> NonZeroU64)]
+    pub fn interval_nanos(&self) -> NonZeroU64 {
+        self.0.keys().next().map_or(TICK, |millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK))
+    }
+
+    /// 待ちを今 `now` から `millis` ミリ秒にしたときに解ける時刻: `now + millis` の後 (同じ時刻は含まない) の
+    /// 最初の時計の割り込み。Windows 実機は割り込みの直後からの Sleep(1) で割り込み 1 つ、Sleep(15) で 1 つ、
+    /// Sleep(16) で 2 つ、Sleep(31) で 2 つ、Sleep(32) で 3 つ待ち、timeBeginPeriod(1) の間は Sleep(n) で n + 1
+    /// ミリ秒待つ (guest/sleepgrid.golden)。
+    ///
+    /// # 契約
+    /// - 後: 位相を足した `now + millis` ミリ秒を割り込みの間隔で切り捨て、一つ進めた割り込みの時刻 @test(sake::guests sleepgrid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods, Instant, u32) -> Instant)]
+    pub fn wake_after(&self, now: Instant, millis: u32) -> Instant {
+        let interval = self.interval_nanos();
+        let due = now.nanos().saturating_add(u64::from(millis).saturating_mul(1_000_000)).saturating_add(TICK_PHASE_NANOS);
+        let next = (due / interval).saturating_add(1).saturating_mul(interval.get());
+        Instant::from_nanos(next.saturating_sub(TICK_PHASE_NANOS))
+    }
 }
 
 /// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
@@ -86,6 +124,18 @@ const fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, En
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は
 /// 起動からの割り込みの数 × 15.625 ミリ秒の切り捨てで、15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ (guest/tickcount.golden)。
 pub(super) const TICK_NANOS: u64 = 15_625_000;
+
+/// [`TICK_NANOS`] の 0 でない形 (割り込みの間隔で割るとき)。
+const TICK: NonZeroU64 = match NonZeroU64::new(TICK_NANOS) {
+    Some(tick) => tick,
+    None => panic!("割り込みの間隔は 0 でない"),
+};
+
+/// 1 ミリ秒のナノ秒。
+const MILLI: NonZeroU64 = match NonZeroU64::new(1_000_000) {
+    Some(milli) => milli,
+    None => panic!("1 ミリ秒は 0 でない"),
+};
 /// 割り込み 8 回分のミリ秒 (15.625 × 8)。
 pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 /// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
@@ -155,9 +205,21 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Timers, u32) -> Option<u32>)]
-fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
-    timers.periods.get(&period).copied().unwrap_or(0).checked_add(1)
+#[flux_rs::spec(fn(&Periods, NonZeroU32) -> Option<u32>)]
+fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
+    periods.0.get(&period).copied().unwrap_or(0).checked_add(1)
+}
+
+/// 要求できる分解能 (1 から 1000000 ミリ秒) なら、その 0 でない数。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 分解能はどの値でも (範囲を確かめるだけ)
+#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
+fn requested_period(period: u32) -> Option<NonZeroU32> {
+    NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }
 
 /// 分解能を要求する。
@@ -171,11 +233,11 @@ fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&period) {
+    let Some(period) = requested_period(period) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
-    }
-    let count = requested_count(&ctx.dll().timers, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
-    ctx.dll_mut().timers.periods.insert(period, count);
+    };
+    let count = requested_count(&ctx.core().periods, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
+    ctx.parts().1.periods.0.insert(period, count);
     Ok(Reply::Return(TIMERR_NOERROR))
 }
 
@@ -190,7 +252,10 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let periods = &mut ctx.dll_mut().timers.periods;
+    let Some(period) = requested_period(period) else {
+        return Ok(Reply::Return(TIMERR_NOCANDO));
+    };
+    let periods = &mut ctx.parts().1.periods.0;
     match periods.get_mut(&period) {
         Some(count) if *count > 1 => *count = count.saturating_sub(1),
         Some(_) => {

@@ -1,14 +1,14 @@
 //! 待機 (kernel32 の WaitForSingleObject)。
 
 use crate::win::cases::Kernel32Case;
-use kome::{
-    Deadline, Duration, Interruptible, WaitMode, WaitStart,
-};
+use kome::{Deadline, Instant, Interruptible, WaitMode, WaitStart};
+
+use crate::win::winmm::timer::Periods;
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, api, pseudo, unsupported};
-use crate::win::{Env, Pending, Reply, state};
+use crate::win::{Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -18,19 +18,20 @@ pub static APIS: [Api; 1] = [
     api!(Kernel32, "WaitForSingleObject", wait_for_single_object),
 ];
 
-/// 今から `millis` ミリ秒後の期限 (INFINITE なら無し)。
+/// 今から `millis` ミリ秒の待ちの期限 (INFINITE なら無し)。0 は今 (待たずに確かめるだけ)、他は時計の割り込みで
+/// 解ける ([`Periods::wake_after`]、Windows 実機: guest/sleepgrid.golden)。
 ///
 /// # 契約
-/// - 後: INFINITE か今の時刻に足せなければ `Deadline::Never`、他は今から `millis` ミリ秒後
+/// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
-#[flux_rs::spec(fn(&Env, u32) -> Deadline)]
-pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
-    if millis == INFINITE {
-        return Deadline::Never;
+#[flux_rs::spec(fn(&Periods, Instant, u32) -> Deadline)]
+pub(super) fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
+    match millis {
+        INFINITE => Deadline::Never,
+        0 => Deadline::At(now),
+        _ => Deadline::At(periods.wake_after(now, millis)),
     }
-    let span = Duration::from_nanos(u64::from(millis).saturating_mul(1_000_000));
-    env.kernel.now().checked_add(span).map_or(Deadline::Never, Deadline::At)
 }
 
 /// # 契約
@@ -45,7 +46,7 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u3
     let thread = ctx.thread();
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
-    let deadline = deadline_after(ctx.env(), millis);
+    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
     let object = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,

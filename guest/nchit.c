@@ -31,6 +31,9 @@ static HWND under;
 static HANDLE idle;
 /* top の手続きが WM_NCHITTEST に返す当たり。 */
 static DWORD hit = HTCLIENT;
+/* 真の間だけ、手続きが受け取ったメッセージを書く (ウィンドウを出す・壊すときの活性化の移り方は、別のスレッドの
+ * ウィンドウとの間の、このゲストで見ないことなので書かない)。 */
+static int logging;
 
 static void put_handle(const char *name, DWORD value) {
     put(name);
@@ -126,7 +129,7 @@ static DWORD WINAPI under_thread(LPVOID parameter) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (environmental(msg) || top == NULL) {
+    if (environmental(msg) || !logging) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     message("proc", hwnd, msg, wparam, lparam);
@@ -154,7 +157,8 @@ static void pump(const char *phase) {
     put(phase);
     put("\r\n");
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        if (!environmental(msg.message)) {
+        /* 他のウィンドウ (環境のもの) と、スレッドへのメッセージは書かない。 */
+        if (logging && msg.hwnd == top && !environmental(msg.message)) {
             put("get");
             put_handle(" hwnd", (DWORD)msg.hwnd);
             put_value(" msg", msg.message);
@@ -194,9 +198,16 @@ static void scenario(const char *name, DWORD value, DWORD step) {
     line("move", (DWORD)SetCursorPos(150 + (int)step, 160));
     pump("after.move");
     mouse(&inputs[0], MOUSEEVENTF_LEFTDOWN, 0);
+    line("send.down", SendInput(1, inputs, sizeof(INPUT)));
+    pump("after.down");
+    /* 捨てた押しでも同期のキーの状態が変わるか。 */
+    line("down.lbutton", (DWORD)(GetKeyState(0x01) < 0));
+    mouse(&inputs[0], MOUSEEVENTF_LEFTUP, 0);
+    line("send.up", SendInput(1, inputs, sizeof(INPUT)));
+    pump("after.up");
+    line("up.lbutton", (DWORD)(GetKeyState(0x01) < 0));
+    mouse(&inputs[0], MOUSEEVENTF_LEFTDOWN, 0);
     mouse(&inputs[1], MOUSEEVENTF_LEFTUP, 0);
-    line("send.click", SendInput(2, inputs, sizeof(INPUT)));
-    pump("after.click");
     line("send.again", SendInput(2, inputs, sizeof(INPUT)));
     pump("after.again");
     mouse(&inputs[0], MOUSEEVENTF_WHEEL, 120);
@@ -211,7 +222,9 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     idle = CreateEventA(NULL, TRUE, FALSE, NULL);
     put("nchit: start\r\n");
+    /* Shift の切り替えの状態を変えないように二度 (後のゲスト keyboard が切り替えの状態を読む)。 */
     line("last_input", take_last_input());
+    line("last_input.again", take_last_input());
 
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
@@ -232,6 +245,7 @@ void entry(void) {
     pump("after.foreground");
     line("cursor.set", (DWORD)SetCursorPos(150, 160));
     pump("after.cursor");
+    logging = 1;
 
     scenario("caption", HTCAPTION, 1);
     scenario("border", HTBORDER, 2);
@@ -240,10 +254,11 @@ void entry(void) {
     scenario("client", HTCLIENT, 5);
     scenario("transparent", HTTRANSPARENT, 6);
 
+    logging = 0;
     line("cursor.get", (DWORD)GetCursorPos(&cursor));
     line("cursor.x", (DWORD)cursor.x);
     line("cursor.y", (DWORD)cursor.y);
-    DestroyWindow(top);
+    /* top はプロセスの終わりで壊れる (活性のまま他のスレッドのウィンドウがあるときの破棄はこのゲストで見ない)。 */
     SetEvent(under_stop);
     WaitForSingleObject(thread, INFINITE);
     line("under.hits", (DWORD)under_hits);

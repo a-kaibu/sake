@@ -11,9 +11,13 @@
 //! 頼んだ大きさで決まり、容量が変わらない伸長でも `[前の大きさ, 新しい大きさ)` を 0 にする。
 //!
 //! `HeapCreate` のヒープは、64 KiB の境の区画の先頭をハンドルにし (guest/heapcreate.golden の create.low)、
-//! 先頭のページはヒープの見出しとしてブロックに使わない。最大の大きさが 0 なら伸びるヒープで、足りなければ
-//! プロセスのヒープと同じく領域を足す。最大の大きさを決めたヒープは初めの大きさと最大の大きい方の区画だけを
-//! 使い、足りない確保は NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。`HeapDestroy` は全ての領域を返す。
+//! 先頭のページはヒープの見出しとしてブロックに使わない。区画は予約し、確定するのは初めの大きさ (ページに
+//! 切り上げ、少なくとも 1 ページ) だけ。区画の長さは、伸びるヒープ (最大の大きさが 0) なら初めの大きさを
+//! 64 KiB に切り上げて 64 KiB 足した長さ、伸びないヒープなら最大の大きさ (と初めの大きさの大きい方)。空いた
+//! 範囲が足りなければ、確定した範囲の後ろに「容量 + 8 バイト」をページに切り上げた分を確定して足す
+//! (Windows 実機の区画の確定と予約の長さ: guest/heapcommit.golden)。予約の残りでも足りなければ、伸びるヒープは
+//! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
+//! `HeapDestroy` は全ての領域を返す。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -50,6 +54,10 @@ const ALIGN: u32 = 8;
 const CHUNK: u32 = 1024 * 1024;
 /// HeapCreate のヒープの見出し (区画の先頭のページ、ブロックに使わない)。
 const HEADER: u32 = PAGE;
+/// 伸びるヒープの初めの区画で、初めの大きさ (64 KiB に切り上げ) の後ろに予約する長さ。
+const GROWABLE_RESERVE: u32 = 0x1_0000;
+/// 伸びるヒープの初めの区画の確保の粒度。
+const GRANULE: u32 = 0x1_0000;
 
 /// ゲストが頼んだブロックの大きさ (バイト)。`HeapSize` が返し、HEAP_ZERO_MEMORY の伸長が 0 にする範囲を決める。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -97,6 +105,15 @@ struct Heap {
     used: BTreeMap<u32, Block>,
 }
 
+/// `HeapCreate` で作ったヒープの初めの区画の、確定した範囲の終わりと予約の終わり。
+#[derive(Debug, Clone, Copy)]
+struct Reserved {
+    /// 確定した範囲の終わり (ページの境)。
+    committed: u32,
+    /// 区画の終わり。
+    end: u32,
+}
+
 /// `HeapCreate` で作ったヒープの一つ。
 #[derive(Debug)]
 struct Made {
@@ -106,6 +123,8 @@ struct Made {
     regions: Vec<u32>,
     /// 伸びるか (最大の大きさが 0)。
     growable: bool,
+    /// 初めの区画の確定と予約。
+    reserved: Reserved,
 }
 
 /// プロセスのヒープと、`HeapCreate` で作ったヒープ (ハンドル、初めの区画の先頭からヒープへ)。
@@ -257,6 +276,11 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
     if let Some(start) = heap.take(block) {
         return Ok(Some(start));
     }
+    if let Which::Made(handle) = which
+        && let Some(start) = commit_more(ctx, handle, block)?
+    {
+        return Ok(Some(start));
+    }
     if !growable {
         return Ok(None);
     }
@@ -270,6 +294,32 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
     heap.release(base.get(), chunk);
     Ok(heap.take(block))
+}
+
+/// 作ったヒープ `handle` の初めの区画で、確定した範囲の後ろに「容量 + 8 バイト」をページに切り上げた分を確定して
+/// 空いた範囲に足し、ブロック `block` を取る。予約の残りが足りないか、確定できなければ `None`。
+///
+/// # 契約
+/// - 拒む: 作ったヒープの無いハンドルなら `End`。予約の残りが足りないか、資源が足りなければ `None` (ヒープは前のまま)
+/// - 後: 確定した範囲を伸ばし、その分を空いた範囲に足して、ブロックの先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確定する途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Block) -> Result<Option<u32>, End>)]
+fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Result<Option<u32>, End> {
+    let reserved = ctx.dll().heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?.reserved;
+    let Some(len) = block.capacity.get().checked_add(ALIGN).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
+    if reserved.end.saturating_sub(reserved.committed) < len {
+        return Ok(None);
+    }
+    if needs::commit_reserved(ctx, reserved.committed, len)?.is_err() {
+        return Ok(None);
+    }
+    let made = ctx.dll_mut().heaps.made.get_mut(&handle).ok_or(crate::win::state("作ったヒープでない"))?;
+    made.reserved.committed = reserved.committed.saturating_add(len);
+    made.heap.release(reserved.committed, len);
+    Ok(made.heap.take(block))
 }
 
 /// ゲストのメモリの範囲を 0 にする。
@@ -543,7 +593,7 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
 
 /// # 契約
 /// - 拒む: HEAP_NO_SERIALIZE 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
-/// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
+/// - 後: 64 KiB の境の区画を予約して初めの大きさ (ページに切り上げ、少なくとも 1 ページ) を確定し、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさを 64 KiB に切り上げて 64 KiB 足した区画の伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows) @test(sake::guests heapcommit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定する途中で止まる
 ///
@@ -555,15 +605,23 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u3
         return Err(unsupported(API, Kernel32Case::OtherHeapOption));
     }
     let growable = maximum == 0;
-    let want = if growable { initial.max(CHUNK) } else { initial.max(maximum) };
-    let len = align_up(want, PAGE).ok_or(unsupported(API, Kernel32Case::SizeOver32Bits))?;
-    if len <= HEADER {
+    let over = || unsupported(API, Kernel32Case::SizeOver32Bits);
+    let commit = align_up(initial, PAGE).ok_or_else(over)?.max(HEADER);
+    let len = if growable {
+        align_up(initial, GRANULE).and_then(|granules| granules.checked_add(GROWABLE_RESERVE)).ok_or_else(over)?
+    } else {
+        align_up(initial.max(maximum), PAGE).ok_or_else(over)?
+    };
+    if !growable && len <= HEADER {
         return Err(unsupported(API, Kernel32Case::FixedHeapUnderOnePage));
     }
-    let base = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
+    let base = needs::reserve_committing(ctx, len, commit, crate::win::kernel32::vm::Origin::CreatedHeap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
     let mut heap = Heap::default();
-    heap.release(base.get().saturating_add(HEADER), len.saturating_sub(HEADER));
-    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
+    if commit > HEADER {
+        heap.release(base.get().saturating_add(HEADER), commit.saturating_sub(HEADER));
+    }
+    let reserved = Reserved { committed: base.get().saturating_add(commit), end: base.get().saturating_add(len) };
+    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, reserved });
     Ok(Reply::Return(base.get()))
 }
 
