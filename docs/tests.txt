@@ -1080,6 +1080,9 @@ sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
 sake::insertmenu inserting_into_the_menu_bar_itself_stops
+sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim
+sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
+sake::ledger ledger::placing_zeroes_only_what_a_backing_touched_before
 sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations
 sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::mbcs mbcs::the_default_code_page_is_japanese
@@ -1087,8 +1090,6 @@ sake::mcistring mcistring::device_type_names_are_unsupported
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
-sake::memory memory::an_unplaced_backing_waits_for_its_reclaim
-sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::exhaustive_message_ranges

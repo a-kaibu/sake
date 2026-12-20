@@ -850,8 +850,8 @@ functions = [
 replaces = "backing-reclaims"
 keeps = "kome の実体の回収の知らせの腕はどれも reclaimed を呼んで内容の台帳に照らし、置けなかった実体の回収を不整合にせず、Backings::insert は内容を置く前に台帳の項目を作る。台帳から外すのを reclaimed の中だけで行うことは構造の規則 backing-removes が確かめる"
 tests = [
-    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim",
-    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region",
+    "sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim",
+    "sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region",
     "sake::memory memory::backings_count_what_they_hold",
     "sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues",
     "sake::vmfail vmfail::a_refused_allocation_reaches_the_guest",

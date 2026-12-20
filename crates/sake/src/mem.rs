@@ -20,6 +20,7 @@ use crate::copies::Copies;
 use crate::guest::{Va, len64};
 
 mod fetch;
+mod untouched;
 mod table;
 mod through;
 use through::wanted;
@@ -55,6 +56,8 @@ pub struct Backings {
     fetched: Option<fetch::Fetched>,
     /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
     fetch_walks: u64,
+    /// 領域の中の、どの実体も置いたことの無い後ろの部分 (置くときに 0 で埋め直さない)。
+    untouched: untouched::Untouched,
 }
 
 use sake_guestmem::{PAGE_BITS, Page};
@@ -107,7 +110,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default() })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -119,7 +122,7 @@ impl Backings {
     /// # 契約
     /// - 拒む: 台帳にある実体なら `OutOfHostMemory` (何も変えない)。置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` (台帳の項目は置けなかったものとして残る) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、台帳で置いてあるものにし、合計と最大を数える @test(backings_count_what_they_hold)
-    /// - 変える: region, self.layout, self.ledger, self.peak, self.total
+    /// - 変える: region, self.layout, self.ledger, self.peak, self.total, self.untouched
     /// - 失敗: 変えうる region, self.ledger — 台帳には置けなかった項目が残り、回収を待つ。置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 順序: 台帳の項目を作ってから置き、置けたら切り替える (置けなかった後始末は確保しない) @test(an_unplaced_backing_waits_for_its_reclaim)
     ///
@@ -144,15 +147,15 @@ impl Backings {
     /// `backing` の `len` バイトの位置を決め、領域を伸ばして 0 で埋める。置けたかを返す。
     ///
     /// # 契約
-    /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 変える: region, self.layout
+    /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真 (0 で埋め直すのは前に実体を置いたことのある部分だけ)。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim) @test(placing_zeroes_only_what_a_backing_touched_before)
+    /// - 変える: region, self.layout, self.untouched
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64) -> bool)]
     fn place<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, len: u64) -> bool {
         let Ok(at) = self.layout.place(backing, len) else { return false };
         let at = at.get();
-        // 前に置いてあった実体の内容が残っているので消す。
+        // 前に置いてあった実体の内容が残っているので消す (誰も置いたことの無い後ろは伸ばしたときの 0 のまま)。
         // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
         // trait object のメソッドを閉包の中で呼ぶ (`.map(|end| region.reserve(end))`) と Flux が止まるので、先に取り出す。
         let Some(end) = at.checked_add(len) else {
@@ -160,7 +163,10 @@ impl Backings {
             return false;
         };
         let placed = match region.reserve(end) {
-            Ok(()) => region.zero(at, len),
+            Ok(()) => match self.untouched.claim(at, end) {
+                Some((touched, touched_len)) => region.zero(touched, touched_len),
+                None => true,
+            },
             Err(RegionFull) => false,
         };
         if !placed {
