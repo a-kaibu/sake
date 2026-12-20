@@ -1455,6 +1455,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "calera"
+about = "暦の情報の列挙 (EnumCalendarInfoA) がプロセスで初めて元号を読む問い合わせで最後のエラーを 0 にするかのゲスト (`guest/calera.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "floatlib"
 about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
 golden = true

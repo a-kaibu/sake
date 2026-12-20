@@ -575,6 +575,8 @@ sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
 sake::guests calendar::the_default_host_matches_windows
+sake::guests calera::any_working_host_matches_windows
+sake::guests calera::the_default_host_matches_windows
 sake::guests calinfo::any_working_host_matches_windows
 sake::guests calinfo::the_default_host_matches_windows
 sake::guests capture::any_working_host_matches_windows
