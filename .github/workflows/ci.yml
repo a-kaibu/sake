@@ -122,43 +122,15 @@ jobs:
           TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
         run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
-  mutants_plan:
-    # 差分の行の変異の数から mutants diff の shard の数を決める (scripts/ci/mutants.py plan)。差分の変異が無ければ
-    # mutants diff は動かず、多すぎれば (一つの shard の時間に収まらない) ここで落として PR を分けさせる。
-    name: mutants plan
+  mutants:
+    # PR ごとの最小の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 差分の行の変異が
+    # 30 件以下なら一つのジョブで全て当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった
+    # 変異を拒む (scripts/ci/mutants.py pr)。超える分と main に入った全ての差分は夜間 (nightly.yml) が当てる。
+    # 全体の変異は週次 (weekly.yml) が回す。
+    name: mutants
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    outputs:
-      count: ${{ steps.plan.outputs.count }}
-      shards: ${{ steps.plan.outputs.shards }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-mutants
-          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
-      - run: scripts/ci/cargo-mutants.sh
-      - id: plan
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 -B scripts/ci/mutants.py plan "$BASE" >> "$GITHUB_OUTPUT"
-
-  mutants_diff:
-    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
-    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。shard の数は mutants plan が変異の数から決める。
-    name: mutants diff ${{ matrix.shard }}/${{ needs.mutants_plan.outputs.count }}
-    needs: mutants_plan
-    if: github.event_name == 'pull_request' && github.event.action != 'closed' && needs.mutants_plan.outputs.count != '0'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.mutants_plan.outputs.shards) }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -179,11 +151,10 @@ jobs:
           command -v z3 || sudo apt-get install -y --no-install-recommends z3
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
-      - name: 差分の変異
+      - name: 差分の変異 (30 件まで)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          COUNT: ${{ needs.mutants_plan.outputs.count }}
-        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
+        run: python3 scripts/ci/mutants.py pr "$BASE"
 
   kikizake:
     if: github.event.action != 'closed'
