@@ -1,16 +1,20 @@
 //! `sake bench` のコマンド。sake-cli の `sake` が `bench` の後の引数を [`main`] へ渡す。
 //!
 //! ```text
-//! sake bench [--update] [--table <表のディレクトリ>] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
+//! sake bench [--table <表のディレクトリ> [--update | --allow-increase] [--summary <Markdown の出力>]] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
 //! sake bench --run-one <シナリオ>
 //! ```
 //!
-//! - 既定: 全てのシナリオの数を測り、表 (既定 docs/perf-counts/ のシナリオごとのファイル) と照らす。違えば理由を書いて 1 で終わる。
-//! - `--update`: 測った数で表を書き直す (`--only` なら、そのシナリオのファイルだけが変わる)。
+//! - 既定: 全てのシナリオの数を測り、性能契約を確かめる。表はリポジトリに置かない (sake_bench::table)。
+//! - `--table <dir>`: 測った数を、変更前を測った表 (シナリオごとのファイル) と照らす。増えた数があれば理由を書いて
+//!   1 で終わり、減った数などは報告する (`--allow-increase` なら増えた数も報告だけ)。`--summary` なら、報告を
+//!   Markdown でそのファイルへ足す (CI の要約)。
+//! - `--update`: 測った数で表 `<dir>` を書き直す (`--only` なら、そのシナリオのファイルだけが変わる)。CI が変更前の
+//!   作業木で使う。
 //! - ホストの CPU の命令の数は、自分を `valgrind --tool=cachegrind` の下で `--run-one` で動かして数える。
 //!   `--no-instructions` なら数えない (表の命令の数の行とは照らさない)。
 //! - 命令の列 (sake_bench::codegen) の生成した命令の数も同じ表の `codegen.<名前>` の行と照らし、生成物の一覧を
-//!   docs/codegen/<名前>.txt と照らす (`--update` なら書き直す)。`--only codegen.<名前>` で一つだけ。
+//!   `<dir>/codegen/<名前>.txt` と比べて違いを報告する (`--update` なら書き直す)。`--only codegen.<名前>` で一つだけ。
 //! - 測った数で性能契約 (sake_bench::contracts) を確かめる。破れた契約は一行の JSON の診断を標準出力へ書き、
 //!   1 で終わる (`--update` でも表を書き直さない)。`--contracts` なら、守った契約も含めた全ての診断をそのファイルへ書く。
 
@@ -22,14 +26,12 @@ use crate::contracts::evaluate;
 use crate::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
 use std::collections::BTreeSet;
 
-use crate::table::{EXTENSION, INSTRUCTIONS, Table, compare, read, write};
+use crate::table::{Comparison, EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
 use sake_harness::Scratch;
 /// 自分を Cachegrind の下で動かすときの、`sake` のこのコマンドの名前。
 pub const COMMAND: &str = "bench";
-/// 既定の表のディレクトリ。
-const TABLE: &str = "docs/perf-counts";
-/// 生成物の一覧のディレクトリ。
-const LISTINGS: &str = "docs/codegen";
+/// 表のディレクトリの中の、生成物の一覧のディレクトリ。
+const LISTINGS: &str = "codegen";
 /// 落ちたとき・引数の誤りの終了コード。
 const FAILED: u8 = 1;
 const USAGE: u8 = 2;
@@ -38,7 +40,9 @@ const USAGE: u8 = 2;
 #[derive(Debug, Default)]
 struct Args {
     update: bool,
+    allow_increase: bool,
     table: Option<PathBuf>,
+    summary: Option<PathBuf>,
     only: Option<String>,
     instructions: bool,
     run_one: Option<String>,
@@ -46,7 +50,7 @@ struct Args {
 }
 
 /// # 契約
-/// - 拒む: 知らない選択肢、値の無い選択肢なら、その理由
+/// - 拒む: 知らない選択肢、値の無い選択肢、表の無い --update・--allow-increase・--summary、--update と --allow-increase の両方なら、その理由
 /// - 後: 読んだ引数 (命令の数は既定で数える)
 fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     let mut parsed = Args { instructions: true, ..Args::default() };
@@ -55,6 +59,8 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
         let mut value = |name: &str| args.next().ok_or(format!("{name} の値がありません"));
         match arg.as_str() {
             "--update" => parsed.update = true,
+            "--allow-increase" => parsed.allow_increase = true,
+            "--summary" => parsed.summary = Some(PathBuf::from(value("--summary")?)),
             "--no-instructions" => parsed.instructions = false,
             "--table" => parsed.table = Some(PathBuf::from(value("--table")?)),
             "--only" => parsed.only = Some(value("--only")?),
@@ -62,6 +68,12 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
             "--contracts" => parsed.contracts = Some(PathBuf::from(value("--contracts")?)),
             other => return Err(format!("知らない引数: {other}")),
         }
+    }
+    if parsed.table.is_none() && (parsed.update || parsed.allow_increase || parsed.summary.is_some()) {
+        return Err("--update・--allow-increase・--summary は --table <表のディレクトリ> と使う".to_owned());
+    }
+    if parsed.update && parsed.allow_increase {
+        return Err("--update と --allow-increase は一緒に使えない".to_owned());
     }
     Ok(parsed)
 }
@@ -135,43 +147,82 @@ fn execute(args: &Args) -> Result<u8, String> {
         return Ok(FAILED);
     }
     eprintln!("sake bench: {} の性能契約を守った", verdicts.len());
-    let path = args.table.clone().unwrap_or_else(|| PathBuf::from(TABLE));
-    let mut recorded = read_dir(&path)?;
-    if !args.instructions {
-        recorded.retain(|(_, name), _| name != INSTRUCTIONS);
-    }
+    let Some(path) = &args.table else {
+        println!("sake bench: {} のシナリオと {} の命令の列を測った (照らす表は --table)", scenarios.len(), fixtures.len());
+        return Ok(0);
+    };
+    let listings_dir = path.join(LISTINGS);
     if args.update {
-        let mut updated = read_dir(&path)?;
+        let mut updated = read_dir(path)?;
         let remeasured = |scenario: &str| scenarios.iter().any(|wanted| wanted.name == scenario) || fixtures.iter().any(|fixture| codegen::scenario(*fixture) == scenario);
         updated.retain(|(scenario, name), _| !remeasured(scenario) || (!args.instructions && name == INSTRUCTIONS));
         updated.extend(measured);
-        write_dir(&path, &updated)?;
-        std::fs::create_dir_all(LISTINGS).map_err(|error| format!("{LISTINGS}: {error}"))?;
+        write_dir(path, &updated)?;
+        std::fs::create_dir_all(&listings_dir).map_err(|error| format!("{}: {error}", listings_dir.display()))?;
         for (fixture, text) in &listings {
-            let file = Path::new(LISTINGS).join(format!("{}.txt", fixture.name));
+            let file = listings_dir.join(format!("{}.txt", fixture.name));
             std::fs::write(&file, text).map_err(|error| format!("{}: {error}", file.display()))?;
         }
         eprintln!("sake bench: {} を書き直した", path.display());
         return Ok(0);
     }
-    let mut failures = compare(&recorded, &measured, args.only.as_deref());
+    let mut before = read_dir(path)?;
+    if !args.instructions {
+        before.retain(|(_, name), _| name != INSTRUCTIONS);
+    }
+    let increase = if args.allow_increase { Increase::Allowed } else { Increase::Refused };
+    let mut comparison = compare(&before, &measured, args.only.as_deref(), increase);
     for (fixture, text) in &listings {
-        let file = Path::new(LISTINGS).join(format!("{}.txt", fixture.name));
-        let old = std::fs::read_to_string(&file).unwrap_or_default();
-        if let Some(difference) = codegen::first_difference(&old, text) {
-            failures.push(format!("{} の生成物が記録と違う ({difference})。sake bench --update で書き直し、git diff {} で前後を読む", codegen::scenario(*fixture), file.display()));
+        let file = listings_dir.join(format!("{}.txt", fixture.name));
+        match std::fs::read_to_string(&file) {
+            Ok(old) => {
+                if let Some(difference) = codegen::first_difference(&old, text) {
+                    comparison.notes.push(format!("{} の生成物が変更前と違う ({difference})", codegen::scenario(*fixture)));
+                }
+            }
+            Err(_) => comparison.notes.push(format!("{} の生成物は変更前に無い", codegen::scenario(*fixture))),
         }
     }
-    if failures.is_empty() {
-        println!("sake bench: {} のシナリオと {} の命令の列の数が記録と合う", scenarios.len(), fixtures.len());
+    for note in &comparison.notes {
+        eprintln!("sake bench: {note}");
+    }
+    if let Some(out) = &args.summary {
+        append_summary(out, &comparison)?;
+    }
+    if comparison.failures.is_empty() {
+        println!("sake bench: {} のシナリオと {} の命令の列で、変更前より増えた数は無い (報告 {} 件)", scenarios.len(), fixtures.len(), comparison.notes.len());
         Ok(0)
     } else {
-        eprintln!("sake bench: 性能の数のゲートに落ちた:");
-        for failure in &failures {
+        eprintln!("sake bench: 性能の数のゲートに落ちた (変更前より増えた。認めるなら PR にラベル perf-increase):");
+        for failure in &comparison.failures {
             eprintln!("  {failure}");
         }
         Ok(FAILED)
     }
+}
+
+/// 照らし合わせの結果 `comparison` を Markdown でファイル `out` の末尾へ足す (CI の要約)。
+///
+/// # 契約
+/// - 拒む: 開けない・書けないファイルは、その理由
+/// - 後: 落ちる理由と報告を箇条書きにした節を足したファイル
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば節は書きかけ
+fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
+    use std::io::Write as _;
+    let mut text = String::from("### 性能の数 (変更前との差)\n\n");
+    if comparison.failures.is_empty() && comparison.notes.is_empty() {
+        text.push_str("変わった数は無い。\n");
+    }
+    for failure in &comparison.failures {
+        text.push_str(&format!("- ❌ {failure}\n"));
+    }
+    for note in &comparison.notes {
+        text.push_str(&format!("- {note}\n"));
+    }
+    text.push('\n');
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(out).map_err(|error| format!("{}: {error}", out.display()))?;
+    file.write_all(text.as_bytes()).map_err(|error| format!("{}: {error}", out.display()))
 }
 
 /// シナリオ `name` を Cachegrind の下で動かした、ホストの CPU の命令の数。
@@ -263,15 +314,6 @@ fn write_dir(dir: &Path, table: &Table) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// 記録した数 (リポジトリの docs/perf-counts/)。試験が性能契約を記録に当てるのに使う。
-///
-/// # 契約
-/// - 後: リポジトリの表の全て。読めなければ panic @test(the_recorded_counts_keep_every_contract)
-#[cfg(test)]
-pub(crate) fn recorded() -> Table {
-    read_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(TABLE)).unwrap_or_else(|error| panic!("{error}"))
 }
 
 #[cfg(test)]

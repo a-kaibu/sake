@@ -30,7 +30,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-census` | 生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う | `sake-ssa`、`sake-wasm`、`wasmparser` |
 | `sake-meter` | プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える | (なし) |
 | `sake-prof` | プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ | `sake`、`sake-host-native`、`sake-jit`、`sake-meter`、`sake-wasm`、`sake-wasmi`、`sha2` |
-| `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts/ と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
+| `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
 | `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-meter`、`sake-ssa`、`wasm-encoder` |
 | `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `sake-cpu`、`sake-guestmem`、`sake-wasm`、`wasmi` |
 | `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-jit`、`sake-meter`、`sake-wasm` |

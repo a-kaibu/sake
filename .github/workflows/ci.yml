@@ -202,6 +202,11 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # 数のゲートが PR のラベル perf-increase を読む (scripts/ci/bench.sh)。
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -224,6 +229,9 @@ jobs:
             sudo apt-get install -y --no-install-recommends valgrind
           fi
       - name: bench
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: scripts/ci/bench.sh
 
   trials:
