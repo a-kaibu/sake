@@ -47,3 +47,12 @@ user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラ�
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
+kernelbase_last_error	4	kernelbase.c の SetLastError・GetLastError (CBMC)。任意の 32 ビットのエラーコードと TEB の他の欄。TEB は 4 KiB の配列で置き、fs の読み書き (インラインアセンブリ) を除く
+kernelbase_thread_ids	4	kernelbase.c の GetCurrentThreadId・GetCurrentProcessId (CBMC)。任意の 32 ビットの ID と最後のエラー。fs の読み書きを除く
+kernelbase_tls_get_value	4	kernelbase.c の TlsGetValue (CBMC)。任意の 32 ビットの番号、任意の値、追加の欄の有無、任意の最後のエラー。fs の読み書きを除く
+kernelbase_tls_set_value	4	kernelbase.c の TlsSetValue (CBMC)。任意の 32 ビットの番号と値、追加の欄の有無、TlsExpand の任意の答え。TlsExpand の中身 (Rust 側の tls_expansion_cells) と fs の読み書きを除く
+kernelbase_critsec_enter	4	kernelbase.c の EnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION (待つ数 2^20 未満) と任意の呼ぶスレッド。他のスレッドが持つときは一度待ち、その間に持ち主が抜けて起こす。並行に動く他のスレッドの割り込みと fs の読み書きを除く
+kernelbase_critsec_try_enter	4	kernelbase.c の TryEnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド。並行に動く他のスレッドと fs の読み書きを除く
+kernelbase_critsec_leave	4	kernelbase.c の LeaveCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド (持っていないスレッドを含む)。並行に動く他のスレッドと fs の読み書きを除く
+tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
+section_wait_and_wake	1	SectionWait・SectionWake の数と結果 (sync.rs の waiters・woken が使う handed)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果。kome の合図の操作と待つスレッドの登録を除く

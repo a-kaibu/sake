@@ -33,6 +33,15 @@ typedef struct {
     DWORD spin_count;
 } CRITICAL_SECTION;
 
+/*
+ * 証明 (guest/crt/proofs/kernelbase.c、CBMC) はこのファイルを SAKE_PROOF を定義して取り込み、互換層の口と
+ * スレッド環境 (teb・set_teb) を自分で置く。どの関数の本体も、ビルドする DLL と同じ文のまま確かめる。
+ */
+#ifdef SAKE_PROOF
+#undef IMPORT
+#define IMPORT
+#endif
+
 /* 互換層の口 (guest/sake.def)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
@@ -65,6 +74,12 @@ IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 /* 一度でもスレッドが待ったセクションの LockSemaphore。 */
 #define CONTENDED 0xFFFFFFFFu
 
+#ifdef SAKE_PROOF
+static DWORD teb(DWORD offset);
+static void set_teb(DWORD offset, DWORD value);
+/* 証明では、二つの比べを一つの分岐にする印 (コンパイラへの指示で、値を変えない) を置かない。 */
+#define ONE_BRANCH(value) ((void)(value))
+#else
 /* スレッド環境の `offset` の 4 バイト。 */
 static DWORD teb(DWORD offset) {
     DWORD value;
@@ -76,6 +91,10 @@ static DWORD teb(DWORD offset) {
 static void set_teb(DWORD offset, DWORD value) {
     __asm__ volatile("movl %1, %%fs:(%0)" : : "r"(offset), "r"(value) : "memory");
 }
+
+/* 値 `value` をコンパイラから隠し、それを使う比べを一つの分岐のまま残させる (値は変えない)。 */
+#define ONE_BRANCH(value) __asm__("" : "+r"(value))
+#endif
 
 /* LockCount が `expected` なら `desired` にする (LOCK CMPXCHG)。変えたか。 */
 static BOOL swap_lock(CRITICAL_SECTION *section, LONG expected, LONG desired) {
@@ -181,7 +200,7 @@ LONG WINAPI LeaveCriticalSection(CRITICAL_SECTION *section) {
     DWORD me = teb(TEB_THREAD_ID);
     DWORD other = (section->owning_thread ^ me) | (section->recursion_count ^ 1u);
     /* 二つの比べを一つの分岐にしておく (コンパイラが分岐二つに分けない)。 */
-    __asm__("" : "+r"(other));
+    ONE_BRANCH(other);
     if (__builtin_expect(other != 0, 0)) {
         leave_slowly(section, me);
         return STATUS_SUCCESS;

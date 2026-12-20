@@ -287,3 +287,48 @@ domain = "i386 の b/t/w/c の個別プロセスを、参照実行器・両方�
 apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
 clauses = []
 kani = "ole_release_count"
+
+[[check]]
+apis = ["kernelbase!GetLastError", "kernelbase!SetLastError"]
+clauses = []
+kani = "kernelbase_last_error"
+
+[[check]]
+apis = ["kernelbase!GetCurrentThreadId", "kernelbase!GetCurrentProcessId"]
+clauses = []
+kani = "kernelbase_thread_ids"
+
+[[check]]
+apis = ["kernelbase!TlsGetValue"]
+clauses = []
+kani = "kernelbase_tls_get_value"
+
+[[check]]
+apis = ["kernelbase!TlsSetValue"]
+clauses = []
+kani = "kernelbase_tls_set_value"
+
+[[check]]
+apis = ["kernelbase!EnterCriticalSection"]
+clauses = []
+kani = "kernelbase_critsec_enter"
+
+[[check]]
+apis = ["kernelbase!TryEnterCriticalSection"]
+clauses = []
+kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!LeaveCriticalSection"]
+clauses = []
+kani = "kernelbase_critsec_leave"
+
+[[check]]
+apis = ["sake!TlsExpand"]
+clauses = []
+kani = "tls_expansion_cells"
+
+[[check]]
+apis = ["sake!SectionWait", "sake!SectionWake"]
+clauses = []
+kani = "section_wait_and_wake"

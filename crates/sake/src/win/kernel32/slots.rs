@@ -152,7 +152,7 @@ fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value): (u32, u32)) -> Result<Reply, End> {
-    if !(DIRECT..ALL).contains(&index) {
+    if !matches!(cell(Va::new(0), index), Some(Cell::Expansion(_))) {
         return Err(state("TlsExpand の番号は追加の欄の範囲"));
     }
     match needs::write_slot(ctx, ctx.thread(), index, value)? {
@@ -160,3 +160,6 @@ pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value)
         Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

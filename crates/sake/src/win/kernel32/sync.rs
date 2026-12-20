@@ -177,16 +177,25 @@ pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,
     Ok(Reply::Return(0))
 }
 
+/// 起こす合図を待った結果が、合図で解けたか (期限の無い一つの合図の待機は、合図でしか解けない)。
+///
+/// # 契約
+/// - 後: 合図 (Signaled) なら真、他は偽
+#[flux_rs::sig(fn(WaitOutcome) -> bool)]
+const fn handed(outcome: WaitOutcome) -> bool {
+    match outcome {
+        WaitOutcome::Signaled { .. } => true,
+        WaitOutcome::AllSignaled | WaitOutcome::TimedOut | WaitOutcome::Interrupted => false,
+    }
+}
+
 /// 待っていたスレッドが起こされた。ゲストへ戻り、ゲストが待つ数から抜けて入り直す。
 ///
 /// # 契約
 /// - 拒む: 合図以外で解けたら `End`
 /// - 後: 0 を返す答え
 pub(in crate::win) const fn woken(outcome: WaitOutcome) -> Result<Reply, End> {
-    match outcome {
-        WaitOutcome::Signaled { .. } => Ok(Reply::Return(0)),
-        WaitOutcome::AllSignaled | WaitOutcome::TimedOut | WaitOutcome::Interrupted => Err(state("期限の無い一つの合図の待機が合図以外で解けた")),
-    }
+    if handed(outcome) { Ok(Reply::Return(0)) } else { Err(state("期限の無い一つの合図の待機が合図以外で解けた")) }
 }
 
 /// 待ったまま終わったスレッドを覚える。Windows と同じくゲストの LockCount の待つスレッドの数は減らさない
@@ -203,3 +212,6 @@ pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), En
     }
     Ok(())
 }
+
+#[cfg(kani)]
+mod proofs;
