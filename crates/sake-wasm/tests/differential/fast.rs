@@ -175,6 +175,10 @@ impl Backing for FastRam {
         self.ram.generation(page)
     }
 
+    fn mapping(&self, page: sake_guestmem::Page) -> sake_guestmem::backing::MapId {
+        self.ram.mapping(page)
+    }
+
     fn space(&self) -> Space {
         self.ram.space()
     }

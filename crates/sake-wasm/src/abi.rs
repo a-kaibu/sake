@@ -24,7 +24,7 @@ use sake_cpu::inst::{MulDiv, Trap};
 use sake_cpu::Width;
 
 use sake_guestmem::backing::Backing;
-use sake_guestmem::backing::Generation;
+use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
 use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
@@ -289,6 +289,14 @@ impl Watch {
     /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
     pub fn pages(&self) -> impl Iterator<Item = Page> {
         core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
+    }
+
+    /// 占める頁と、翻訳したときのその頁の対応と保護 ([`Generation::map`])。
+    ///
+    /// # 契約
+    /// - 後: 占める頁 (一つ目、あれば二つ目) と、翻訳したときのその頁の対応と保護 @test(a_remapped_linked_block_between_runs_runs_the_new_code)
+    pub fn mappings(&self) -> impl Iterator<Item = (Page, MapId)> {
+        core::iter::once(self.first).chain(self.second).map(|(page, generation)| (page, generation.map))
     }
 
     /// どれかの頁の世代が変わったか。

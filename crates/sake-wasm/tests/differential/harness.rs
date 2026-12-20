@@ -64,6 +64,10 @@ impl Backing for Ram {
         Generation { map: sake_guestmem::backing::MapId::Space(0), contents: self.mem.generation(page.number()) }
     }
 
+    fn mapping(&self, _: sake_guestmem::Page) -> sake_guestmem::backing::MapId {
+        sake_guestmem::backing::MapId::Space(0)
+    }
+
     fn space(&self) -> Space {
         Space(self.space, 0)
     }

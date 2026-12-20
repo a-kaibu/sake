@@ -70,6 +70,10 @@ use sake_guestmem::backing::Stamp;
             Generation::default()
         }
 
+        fn mapping(&self, _: sake_guestmem::Page) -> sake_guestmem::backing::MapId {
+            sake_guestmem::backing::MapId::default()
+        }
+
         fn space(&self) -> Space {
             Space(0, 0)
         }

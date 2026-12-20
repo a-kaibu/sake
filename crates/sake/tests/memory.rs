@@ -148,15 +148,21 @@ mod memory {
             let model = |seen: &[Option<(BackingId, u64, usize)>], writes: &std::collections::BTreeMap<(BackingId, u64), u32>, index: usize| {
                 seen[index].map(|(backing, at, prot)| (backing, at, prot, writes.get(&(backing, at)).copied().unwrap_or(0)))
             };
-            let generations = |layout: &mut Layout| -> (Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>) {
+            // 頁の対応と保護 (mapping) は、いつも頁の世代の map と同じ (統括は内容を数えずに対応だけを確かめる)。
+            let generations = |layout: &mut Layout| -> Result<(Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>), TestCaseError> {
                 let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
-                (memory.stamp(), SEEN.iter().map(|page| memory.generation(sake_guestmem::Page::numbered(*page).unwrap())).collect())
+                let pages: Vec<sake_guestmem::Page> = SEEN.iter().map(|page| sake_guestmem::Page::numbered(*page).unwrap()).collect();
+                let generations: Vec<sake_guestmem::backing::Generation> = pages.iter().map(|page| memory.generation(*page)).collect();
+                let mappings: Vec<sake_guestmem::backing::MapId> = pages.iter().map(|page| memory.mapping(*page)).collect();
+                let maps: Vec<sake_guestmem::backing::MapId> = generations.iter().map(|generation| generation.map).collect();
+                prop_assert_eq!(mappings, maps, "頁の対応と保護が頁の世代の map と違う");
+                Ok((memory.stamp(), generations))
             };
             // 印が前のどれかと同じなら、全ての頁の世代もその時と同じ (統括は印が同じ間は世代を数え直さない)。
             let mut stamps: Vec<(sake_guestmem::backing::Stamp, Vec<sake_guestmem::backing::Generation>)> = Vec::new();
             for op in ops {
                 let before: Vec<_> = (0..5).map(|index| model(&seen, &writes, index)).collect();
-                let (stamp, old) = generations(&mut layout);
+                let (stamp, old) = generations(&mut layout)?;
                 let stamp = stamp.ok_or_else(|| TestCaseError::fail("kome が知っているプロセスのメモリに印が無い"))?;
                 if let Some((_, earlier)) = stamps.iter().find(|(seen, _)| *seen == stamp) {
                     prop_assert_eq!(earlier, &old, "印が同じなのに頁の世代が違う");
@@ -194,7 +200,7 @@ mod memory {
                         }
                     }
                 }
-                let (_, new) = generations(&mut layout);
+                let (_, new) = generations(&mut layout)?;
                 for index in 0..5 {
                     let now = model(&seen, &writes, index);
                     if now != before[index] {

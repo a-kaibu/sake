@@ -749,6 +749,9 @@ impl Bus for Memory<'_> {
     }
 }
 
+/// kome がこのプロセスを知らないときの頁の対応と保護 (どの世代とも違う値。次のアクセスが障害として止まる)。
+const UNKNOWN_MAP: MapId = MapId::Space(u64::MAX);
+
 impl sake_guestmem::backing::Backing for Memory<'_> {
     /// 対応と保護は、頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、
     /// でなければ kome のアドレス空間の世代。内容の世代はその頁に見えている実体の頁の書き込みの数の和
@@ -758,10 +761,12 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// # 契約
     /// - 後: 対応と保護の世代 (頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代) と、頁に見えている実体の頁の書き込みの数の和。kome がこのプロセスを知らなければ、どの世代とも違う値 @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     fn generation(&self, page: Page) -> Generation {
+        let unknown = Generation { map: UNKNOWN_MAP, contents: u64::MAX };
+        let map = self.mapping(page);
+        if map == UNKNOWN_MAP {
+            return unknown;
+        }
         let page = page.number();
-        let unknown = Generation { map: MapId::Space(u64::MAX), contents: u64::MAX };
-        let Ok(space) = self.kernel.map_generation(self.process) else { return unknown };
-        let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));
         let mut contents = 0u64;
         let walked = self.pieces(page, |backing, offset, len| {
             contents = contents.saturating_add(self.backings.written(backing, offset, len));
@@ -770,6 +775,16 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
             return unknown;
         }
         Generation { map, contents }
+    }
+
+    /// 頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、でなければ kome の
+    /// アドレス空間の世代。kome がこのプロセスを知らないなら、どの世代とも違う値。
+    ///
+    /// # 契約
+    /// - 後: 頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代。kome がこのプロセスを知らなければ、どの世代とも違う値 (`generation` の `map` と同じ) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    fn mapping(&self, page: Page) -> MapId {
+        let Ok(space) = self.kernel.map_generation(self.process) else { return UNKNOWN_MAP };
+        self.page_mapping(page.number()).unwrap_or(MapId::Space(space.get()))
     }
 
     /// 印は、kome の実行インスタンスとこのプロセスのアドレス空間の世代 (頁の対応と保護を決める) と、書き込みの

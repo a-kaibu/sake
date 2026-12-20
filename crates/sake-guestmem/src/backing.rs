@@ -23,7 +23,7 @@ pub struct Generation {
 /// 他の頁の対応の変更 (ヒープの確保・ファイルの対応づけ) では変わらない。アドレス空間の世代
 /// ([`MapId::Space`]) で表すと、どこかの対応が変わるたびに全てのブロックを訳し直す
 /// (docs/measurements.md「頁ごとの対応の識別」)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MapId {
     /// 頁の全体が、実体 `backing` の `offset` バイト目から見え、権限が `prot` (読み・書き・実行の
     /// ビット)。
@@ -69,6 +69,14 @@ pub trait Backing: Bus {
     /// - 後: 頁 `page` の世代。その頁に見えている実体の頁の内容か、頁の対応・保護が変わるたびに違う値になる @test(a_host_write_between_runs_retranslates_the_block)
     #[flux_rs::sig(fn(&Self, page: Page) -> Generation)]
     fn generation(&self, page: Page) -> Generation;
+    /// 頁 `page` の対応と保護 ([`Backing::generation`] の `map` と同じ値)。内容の世代を数えないので、頁の
+    /// 世代より安い。統括は、見張りの世代 ([`Backing::watch_epoch`]) が同じ (見張った頁の内容が変わっていない)
+    /// ときに、つないだブロックの頁が同じ実体の同じ所に見えているかだけをこれで確かめる。
+    ///
+    /// # 契約
+    /// - 後: 頁 `page` の世代の `map` と同じ値 (頁の対応か保護が変わるたびに違う値になる) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ) @test(a_remapped_linked_block_between_runs_runs_the_new_code)
+    #[flux_rs::sig(fn(&Self, page: Page) -> MapId)]
+    fn mapping(&self, page: Page) -> MapId;
     /// このメモリの識別。
     ///
     /// # 契約

@@ -92,6 +92,10 @@ impl Backing for Watched {
         Generation { map: MapId::Space(0), contents: writes }
     }
 
+    fn mapping(&self, _: Page) -> MapId {
+        MapId::Space(0)
+    }
+
     fn space(&self) -> Space {
         Space(0, 0)
     }

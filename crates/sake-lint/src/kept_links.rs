@@ -17,7 +17,7 @@ const RESUME: [&str; 3] = ["        if !self.chain.resume(bus, gate) {", "      
 /// 終わりの封じ。
 const SEAL: [&str; 2] = ["        self.chain.seal(bus, gate);", "        Ok(ran)"];
 /// `Chain::resume` が比べるもの。
-const COMPARED: [&str; 3] = ["(now.space, now.gate, now.epoch) != (sealed.space, sealed.gate, sealed.epoch)", "now.map == sealed.map", "!running.watch.changed(bus)"];
+const COMPARED: [&str; 3] = ["(now.space, now.gate, now.epoch) != (sealed.space, sealed.gate, sealed.epoch)", "now.map == sealed.map", "bus.mapping(*page) == *map"];
 
 /// 行の並び `wanted` が `lines` の中に続けて現れる最初の位置。
 fn find_run(lines: &[&str], wanted: &[&str]) -> Option<usize> {
@@ -71,7 +71,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(DISPATCH, |text| text.replacen(SEAL[0], "", 1)),
         // 見張りの世代を比べない。
         |repo| repo.edit(CHAIN, |text| text.replacen(COMPARED[0], "(now.space, now.gate) != (sealed.space, sealed.gate)", 1)),
-        // 対応が変わってもつないだブロックの頁を数え直さない。
+        // 対応が変わってもつないだブロックの頁の対応を確かめない。
         |repo| repo.edit(CHAIN, |text| text.replacen(COMPARED[2], "true", 1)),
     ],
 };

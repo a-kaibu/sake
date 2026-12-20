@@ -212,10 +212,13 @@ impl Bus for Remap {
 
 impl Backing for Remap {
     fn generation(&self, page: Page) -> Generation {
-        let inner = self.ram.generation(page);
+        Generation { map: self.mapping(page), contents: self.ram.generation(page).contents }
+    }
+
+    fn mapping(&self, page: Page) -> MapId {
         match self.moved.iter().find(|(known, _)| *known == page.number()) {
-            Some((_, when)) => Generation { map: MapId::Page { backing: *when, offset: 0, prot: 7 }, contents: inner.contents },
-            None => inner,
+            Some((_, when)) => MapId::Page { backing: *when, offset: 0, prot: 7 },
+            None => self.ram.mapping(page),
         }
     }
 
