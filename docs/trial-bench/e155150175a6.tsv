@@ -49,7 +49,7 @@ stat.fallback.cold	16912
 stat.fallback.inside	0
 stat.fallback.short	36
 stat.fallback.unplaced	0
-stat.jit.calls	154716
+stat.jit.calls	154809
 stat.jit.compiled	63939997
 stat.jit.deduped	38
 stat.jit.flushes	0
