@@ -100,7 +100,7 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: 
     if count < text.len() && text.iter().any(|&byte| byte >= 0x80) {
         return Err(unsupported("DefWindowProcA", User32Case::TruncateDoubleByteTitle));
     }
-    let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
+    let mut copied = text.get(..count).map_or_default(<[u8]>::to_vec);
     copied.push(0);
     if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &copied).or_raise(at)? {
         return Ok(reply);

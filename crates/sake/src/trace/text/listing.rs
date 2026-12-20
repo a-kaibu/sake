@@ -1,6 +1,5 @@
 //! 記録のテキストの `list` の行 (ディレクトリの中を並べたやり取り)。
 
-use core::fmt::Write as _;
 
 use super::{Event, ReplayError, Words, error, hex};
 use crate::host::{Listed, ListedKind, StorageError};
@@ -20,7 +19,7 @@ pub(super) fn line(path: &str, result: &Result<Vec<Listed>, StorageError>) -> St
         text.push_str(&hex(entry.name.as_bytes()));
         match entry.kind {
             ListedKind::File { len } => {
-                let _ = write!(text, " file {len}");
+                text.push_str(&format!(" file {len}"));
             }
             ListedKind::Directory => text.push_str(" dir"),
         }

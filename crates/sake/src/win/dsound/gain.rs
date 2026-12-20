@@ -8,14 +8,14 @@ const STEP: i64 = 2_145_012_689;
 /// # 契約
 /// - 前: 0 ≦ value, gain ≦ ONE
 /// - 後: value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる
-fn multiply(value: i64, gain: i64) -> i64 {
+const fn multiply(value: i64, gain: i64) -> i64 {
     value.saturating_mul(gain).saturating_add(ONE / 2) >> 31
 }
 
 /// # 契約
 /// - 前: db は 0 以下、単位は百分の一 dB
 /// - 後: 振幅比 10^(db/2000) の Q31 近似。-10000 以下は無音 @test(attenuation_matches_decibels)
-fn gain(db: i32) -> i64 {
+const fn gain(db: i32) -> i64 {
     if db <= -10_000 {
         return 0;
     }

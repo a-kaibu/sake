@@ -86,7 +86,7 @@ impl Va {
     /// - 拒む: `len` が 0 (か範囲が終わりを越える) なら `None`
     /// - 後: ここから `len` バイトの範囲 @test(ranges_start_at_the_address)
     #[must_use]
-    pub fn range(self, len: u64) -> Option<GuestRange> {
+    pub const fn range(self, len: u64) -> Option<GuestRange> {
         GuestRange::new(self.kome(), len)
     }
 }
@@ -135,10 +135,14 @@ pub fn len32(len: usize) -> Option<u32> {
     u32::try_from(len).ok()
 }
 
-/// 32 ビットの長さをホストの `usize` にする。
+/// ホストの `usize` は 32 ビット以上 (wasm32 と 64 ビットのホスト)。[`host_len`] は値を変えない。
+const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビットより狭い (ゲストの長さと番地が収まらない)");
+
+/// 32 ビットの長さ・添字をホストの `usize` にする。ホストの `usize` は 32 ビット以上なので値は変わらない
+/// (上のコンパイル時の確かめ)。`usize::try_from(..).unwrap_or(0)` のように失敗の値を選ばずに、これを使う。
 ///
 /// # 契約
-/// - 後: ホストの `usize` の長さ (収まらなければ usize::MAX) @test(lengths_convert_without_loss)
+/// - 後: 同じ値のホストの `usize` @test(lengths_convert_without_loss)
 #[must_use]
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)

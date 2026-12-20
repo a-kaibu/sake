@@ -126,7 +126,7 @@ enum Rm {
 impl Rm {
     /// # 契約
     /// - 後: レジスタの番号なら幅 `width` のレジスタのオペランド、メモリならそのメモリ
-    fn place(self, width: Width) -> Place {
+    const fn place(self, width: Width) -> Place {
         match self {
             Rm::Reg(bits) => Place::Reg(RegRef::from_bits(width, bits)),
             Rm::Mem(mem) => Place::Mem(mem),
@@ -138,7 +138,7 @@ impl Rm {
     /// # 契約
     /// - 拒む: レジスタの形なら `Invalid` (メモリだけを許す命令)
     /// - 後: メモリのオペランド
-    fn memory(self) -> Result<MemRef, DecodeError> {
+    const fn memory(self) -> Result<MemRef, DecodeError> {
         match self {
             Rm::Reg(_) => Err(DecodeError::Invalid),
             Rm::Mem(mem) => Ok(mem),

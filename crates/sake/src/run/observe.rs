@@ -48,7 +48,7 @@ pub(super) struct Captured {
 ///
 /// # 契約
 /// - 後: 入力の種類 (ボタンとキーと文字は押したか離したか) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-fn input_kind(event: &InputEvent) -> InputKind {
+const fn input_kind(event: &InputEvent) -> InputKind {
     match event {
         InputEvent::Move { .. } => InputKind::Move,
         InputEvent::Button { down: true, .. } => InputKind::ButtonDown,

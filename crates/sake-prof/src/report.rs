@@ -3,7 +3,6 @@
 //! 枠の名前ごとに、自分だけの値 (その枠が一番内側だった行の和) と、含む値 (その枠を連なりに含む
 //! 行の和。一つの行で同じ名前が何度現れても一度だけ数える) を出す。
 
-use core::fmt::Write as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use sake_meter::profile::{Profile, Row};
@@ -158,10 +157,10 @@ pub fn notes(profile: &Profile) -> String {
     let whole = total(profile, Weight::Time);
     let overhead = meta.clock_reads.saturating_mul(meta.read_cost_ns);
     let sampling = meta.sampling.map_or_else(|| "取らない".to_owned(), |every| format!("{every} 命令ごと"));
-    let _ = writeln!(text, "全体 {}、ゲストの命令 {}、標本 {sampling}", Weight::Time.show(whole), total(profile, Weight::Steps));
-    let _ = writeln!(text, "時計を読んだ回数 {} (一回 {} ns の見積もりで計 {}、全体の {})", meta.clock_reads, meta.read_cost_ns, Weight::Time.show(overhead), percent(overhead, whole));
+    text.push_str(&format!("全体 {}、ゲストの命令 {}、標本 {sampling}\n", Weight::Time.show(whole), total(profile, Weight::Steps)));
+    text.push_str(&format!("時計を読んだ回数 {} (一回 {} ns の見積もりで計 {}、全体の {})\n", meta.clock_reads, meta.read_cost_ns, Weight::Time.show(overhead), percent(overhead, whole)));
     if meta.unbalanced > 0 {
-        let _ = writeln!(text, "警告: 閉じ忘れた枠が {} 個ある (計測点の誤り。時間の割り振りが崩れている)", meta.unbalanced);
+        text.push_str(&format!("警告: 閉じ忘れた枠が {} 個ある (計測点の誤り。時間の割り振りが崩れている)\n", meta.unbalanced));
     }
     text
 }
@@ -175,10 +174,10 @@ pub fn notes(profile: &Profile) -> String {
 pub fn top(profile: &Profile, weight: Weight, kind: Option<&str>, limit: usize) -> String {
     let whole = total(profile, weight);
     let mut text = notes(profile);
-    let _ = writeln!(text, "{:>14} {:>6} {:>14} {:>6}  枠", format!("自分 ({})", weight.name()), "%", "含む", "%");
+    text.push_str(&format!("{:>14} {:>6} {:>14} {:>6}  枠\n", format!("自分 ({})", weight.name()), "%", "含む", "%"));
     let rows = flat(profile, weight).into_iter().filter(|row| kind.is_none_or(|kind| row.name.starts_with(&format!("[{kind}]"))));
     for row in rows.take(limit) {
-        let _ = writeln!(text, "{:>14} {:>6} {:>14} {:>6}  {}", weight.show(row.own), percent(row.own, whole), weight.show(row.cum), percent(row.cum, whole), row.name);
+        text.push_str(&format!("{:>14} {:>6} {:>14} {:>6}  {}\n", weight.show(row.own), percent(row.own, whole), weight.show(row.cum), percent(row.cum, whole), row.name));
     }
     text
 }
@@ -196,7 +195,7 @@ pub fn folded(profile: &Profile, weight: Weight) -> String {
             continue;
         }
         let stack = if row.stack.is_empty() { OUTSIDE.to_owned() } else { row.stack.join(";") };
-        let _ = writeln!(text, "{stack} {value}");
+        text.push_str(&format!("{stack} {value}\n"));
     }
     text
 }
@@ -221,10 +220,10 @@ pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> Stri
     rows.sort_by(|a, b| b.0.unsigned_abs().cmp(&a.0.unsigned_abs()).then_with(|| a.4.cmp(b.4)));
     let (old_total, new_total) = (total(base, weight), total(new, weight));
     let mut text = String::new();
-    let _ = writeln!(text, "全体 ({}): 旧 {} → 新 {} ({})", weight.name(), weight.show(old_total), weight.show(new_total), signed(weight, i128::from(new_total).saturating_sub(i128::from(old_total))));
-    let _ = writeln!(text, "{:>14} {:>14} {:>14} {:>14}  枠", "自分の違い", "含むの違い", "旧の自分", "新の自分");
+    text.push_str(&format!("全体 ({}): 旧 {} → 新 {} ({})\n", weight.name(), weight.show(old_total), weight.show(new_total), signed(weight, i128::from(new_total).saturating_sub(i128::from(old_total)))));
+    text.push_str(&format!("{:>14} {:>14} {:>14} {:>14}  枠\n", "自分の違い", "含むの違い", "旧の自分", "新の自分"));
     for (own, cum, old, now, name) in rows.into_iter().take(limit) {
-        let _ = writeln!(text, "{:>14} {:>14} {:>14} {:>14}  {name}", signed(weight, own), signed(weight, cum), weight.show(old), weight.show(now));
+        text.push_str(&format!("{:>14} {:>14} {:>14} {:>14}  {name}\n", signed(weight, own), signed(weight, cum), weight.show(old), weight.show(now)));
     }
     text
 }

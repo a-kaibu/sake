@@ -28,7 +28,7 @@ impl Mode {
     /// - 後: 1 は And、2 は Or、3 は Xor、4 は Diff、5 は Copy
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(crate) fn of(mode: u32) -> Option<Mode> {
+    pub(crate) const fn of(mode: u32) -> Option<Self> {
         match mode {
             1 => Some(Mode::And),
             2 => Some(Mode::Or),

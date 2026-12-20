@@ -111,7 +111,8 @@ pub(crate) fn stale_test(repo: &mut Repo) {
 
 /// 理由の欄を消す。
 pub(crate) fn missing_why(repo: &mut Repo) {
-    repo.edit(SSA_OPS, |text| text.lines().filter(|line| !line.starts_with(&["wh", "y = "].concat())).map(|line| format!("{line}\n")).collect());
+    repo.edit(SSA_OPS, |text| text.lines().filter(|line| !line.starts_with(&["wh", "y = "].concat())).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 同じ種類を二度並べ、無い段を書く。

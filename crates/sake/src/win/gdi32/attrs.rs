@@ -75,7 +75,7 @@ enum Point {
 /// - 後: 属性の中の `which` の欄
 /// - 変える: attributes
 /// - 失敗: 何も変えない
-fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
+const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
         Value::Background => &mut attributes.background,
         Value::Mode => &mut attributes.mode,
@@ -91,7 +91,7 @@ fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 /// - 後: 属性の中の `which` の欄
 /// - 変える: attributes
 /// - 失敗: 何も変えない
-fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
+const fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
     match which {
         Point::BrushOrigin => &mut attributes.brush_origin,
         Point::Position => &mut attributes.position,
@@ -143,7 +143,7 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
 
 /// # 契約
 /// - 後: 属性の `which` の値 (読むだけ)
-fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
+const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
         Value::Background => &attributes.background,
         Value::Mode => &attributes.mode,
@@ -302,7 +302,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
 
 /// # 契約
 /// - 後: POINT の 8 バイト
-fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
+const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
     let [x0, x1, x2, x3] = x.to_le_bytes();
     let [y0, y1, y2, y3] = y.to_le_bytes();
     [x0, x1, x2, x3, y0, y1, y2, y3]

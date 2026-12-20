@@ -101,7 +101,7 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PtVisible";
     if dc == 0 {
-        return Ok(Reply::Return(0xffffffff));
+        return Ok(Reply::Return(0xffff_ffff));
     }
     let current = dc_ref_of(ctx.dll(), API, dc)?;
     let bounds = surface_bounds(ctx, API, current)?;
@@ -124,15 +124,12 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     let at = ctx.at();
     const API: &str = "RectVisible";
     if dc == 0 {
-        return Ok(Reply::Return(0xffffffff));
+        return Ok(Reply::Return(0xffff_ffff));
     }
     if rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let [left, top, right, bottom] = match crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? {
-        Ok(words) => words,
-        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
-    };
+    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
     let current = dc_ref_of(ctx.dll(), API, dc)?;
     let bounds = surface_bounds(ctx, API, current)?;
     let region = clipped(current, bounds);
@@ -286,7 +283,7 @@ pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, regio
 /// - 拒む: なし
 /// - 後: 待つものが無いので TRUE
 /// - 変える: なし
-pub(in crate::win::gdi32) fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
+pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
     // 描画は関数の中で DIB のメモリへ書き終えているので、待つものは無い。
     Ok(Reply::Return(TRUE))
 }

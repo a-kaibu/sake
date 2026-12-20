@@ -80,7 +80,7 @@ mod compat {
     }
 
     fn sha_of(bytes: &[u8]) -> String {
-        Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+        Sha256::digest(bytes).iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text })
     }
 
     fn audio_profile() -> String {

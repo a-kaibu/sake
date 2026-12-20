@@ -404,15 +404,12 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
         put(ctx, API, result, 0)?;
         return Ok(Reply::Return(INVALID_HANDLE));
     };
-    match walk(&ctx.dll().registry, API, from, &name)? {
-        Some(id) => {
-            hand_out(ctx, API, id, result)?;
-            Ok(Reply::Return(SUCCESS))
-        }
-        None => {
-            put(ctx, API, result, 0)?;
-            Ok(Reply::Return(FILE_NOT_FOUND))
-        }
+    if let Some(id) = walk(&ctx.dll().registry, API, from, &name)? {
+        hand_out(ctx, API, id, result)?;
+        Ok(Reply::Return(SUCCESS))
+    } else {
+        put(ctx, API, result, 0)?;
+        Ok(Reply::Return(FILE_NOT_FOUND))
     }
 }
 

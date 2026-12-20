@@ -107,7 +107,7 @@ impl Layout for u32 {
     fn read_with(fill: impl FnOnce(&mut [u8]) -> Result<(), GuestError>) -> Result<u32, GuestError> {
         let mut bytes = [0u8; 4];
         fill(&mut bytes)?;
-        Ok(u32::from_le_bytes(bytes))
+        Ok(Self::from_le_bytes(bytes))
     }
 }
 

@@ -322,7 +322,7 @@ pub(super) fn fixed_edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i1
 /// - 前: `x` は装置の画素の列。`pattern` はブラシの転送先の画素の値
 /// - 拒む: なし
 /// - 後: DC の ROP2 で混ぜた値
-pub(super) fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
+pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
     let mode = target.dc.attributes.rop2;
     if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
         return if x & 1 == 0 { !pattern } else { !0 };
@@ -356,7 +356,7 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
                 xs.push((ceil_div(num, den.saturating_mul(16)), if y1 > y0 { 1 } else { -1 }));
             }
         }
-        xs.sort();
+        xs.sort_unstable();
         let mut spans: Vec<(i64, i64)> = Vec::new();
         {
             let spans_ref = &mut spans;

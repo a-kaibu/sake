@@ -189,7 +189,7 @@ impl Device {
     /// # 契約
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
-    pub fn new(pcm: Pcm) -> Device {
+    pub const fn new(pcm: Pcm) -> Self {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
 
@@ -319,7 +319,7 @@ impl Device {
     /// # 契約
     /// - 後: 一時停止なら、書いた量が残っていれば `now` から鳴り始め、残っていなければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
     /// - 変える: self.clock
-    pub fn restart(&mut self, now: Instant) {
+    pub const fn restart(&mut self, now: Instant) {
         if let Clock::Paused { at } = self.clock {
             self.clock = if self.written > at { Clock::Playing { anchor: now, base: at } } else { Clock::Starved { at } };
         }

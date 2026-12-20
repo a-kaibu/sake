@@ -56,7 +56,7 @@ enum Cell {
 /// # 契約
 /// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
 /// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
-fn cell(teb: Va, index: u32) -> Option<Cell> {
+const fn cell(teb: Va, index: u32) -> Option<Cell> {
     if index < DIRECT {
         Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
     } else if index < ALL {

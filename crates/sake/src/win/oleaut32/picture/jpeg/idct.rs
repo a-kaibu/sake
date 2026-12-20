@@ -52,7 +52,7 @@ fn range_limit(x: i32) -> u8 {
 ///
 /// # 契約
 /// - 後: [tmp10, tmp11, tmp12, tmp13] と [tmp3, tmp2, tmp1, tmp0] (jidctint.c と同じ式、32 ビットで巡る) @test(sake::guests olepicture::the_default_host_matches_windows)
-fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
+const fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
     let [i0, i1, i2, i3, i4, i5, i6, i7] = input;
     let z1 = i2.wrapping_add(i6).wrapping_mul(FIX_0_541196100);
     let tmp2 = z1.wrapping_add(i6.wrapping_mul(FIX_1_847759065.wrapping_neg()));
@@ -87,7 +87,7 @@ fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
 ///
 /// # 契約
 /// - 後: 出力の位置 k の値 (k < 4 は even[k] + odd[k]、k >= 4 は even[7-k] - odd[7-k]) @test(sake::guests olepicture::the_default_host_matches_windows)
-fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
+const fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
     let ([e0, e1, e2, e3], [d0, d1, d2, d3]) = butterfly(input);
     [
         e0.wrapping_add(d0),

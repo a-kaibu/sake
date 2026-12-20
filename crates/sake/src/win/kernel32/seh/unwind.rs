@@ -100,7 +100,7 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
 /// - 後: 巻き戻しを求める (行き先・記録・戻す値) @test(sake::guests seh::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
+const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Seh(Request::Unwind { target, record, value }))
 }
 
@@ -202,12 +202,12 @@ impl Windows {
                 return self.raise_nested(env, thread, at, &block, &record, STATUS_BAD_STACK);
             };
             block.current = reg;
-            if handler == self.bottom_gate() {
+            if handler == Self::bottom_gate() {
                 // 底のハンドラ (__except の関数) は巻き戻しに探し続けると答える。
                 reg = self.unlink(env, thread, reg, limits)?;
                 continue;
             }
-            let Some(nested) = self.nested_of(handler) else {
+            let Some(nested) = Self::nested_of(handler) else {
                 self.save_block(env, at, &block, record.flags)?;
                 return self.call_handler(env, thread, at, block, handler, Nested::Unwind);
             };
@@ -227,7 +227,7 @@ impl Windows {
     /// - 後: 連なりの先頭が `done` の次の登録 (読めなければ連なりの終わり) で、それを返す
     /// - 変える: env
     /// - 失敗: 変えうる env — 書いた後で止まる
-    fn unlink(&mut self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
+    fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
         let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
         self.set_exception_list(env, thread, next)?;
         Ok(next)
