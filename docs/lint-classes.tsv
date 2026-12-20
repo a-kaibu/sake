@@ -76,7 +76,6 @@ oracle-tests	意味
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める
-pins-frozen	方針	Pin を増やさない (2026-12-17 のレビュー)
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
@@ -107,7 +106,6 @@ unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い
 unsafe-outside-workspace	意味	
 user-default	意味	
 user-queue-writes	番人	列への書き込みは msg::queue。規則はその外で書くことと黙って捨てることを止める
-v8-first-call	意味	
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 weekly-checks	方針	週次の検査

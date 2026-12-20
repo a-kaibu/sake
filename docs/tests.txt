@@ -218,6 +218,7 @@ sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::node_names_are_matched_with_unicode_case_folding
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
+sake-node::node node::the_ab_child_refuses_to_measure_with_background_threads
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
 sake-node::node node::the_compute_scenario_on_node_matches_windows
@@ -305,6 +306,9 @@ sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
 sake-wasm::caller the_caller_answers_missing_for_an_empty_or_outside_slot
 sake-wasm::caller the_caller_copies_the_state_around_the_block_it_calls
+sake-wasm::caller the_first_call_answers_missing_for_an_empty_or_outside_slot
+sake-wasm::caller the_first_call_answers_zero_when_the_block_runs_instructions
+sake-wasm::caller the_first_call_runs_the_block_with_only_the_trap_flag
 sake-wasm::compiler compact_exits_are_enabled_by_default_and_change_only_the_emission
 sake-wasm::compiler only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard
 sake-wasm::compiler the_compiler_reports_why_it_has_no_block
