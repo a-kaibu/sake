@@ -1935,6 +1935,6 @@ codepage = 1252
 
 [[guest]]
 name = "richctl"
-about = "コモンコントロール版 6 の manifest つきで comctl32 を import したプロセスが riched32.dll を読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richctl.c`、資源は `guest/richctl.rc`)。"
+about = "体験版 206195984562 と同じ DLL を import したプロセスが riched32.dll を読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richctl.c`)。"
 golden = false
 codepage = 1252

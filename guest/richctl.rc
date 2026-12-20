@@ -1,5 +1,0 @@
-/* 体験版 206195984562 と同じ、コモンコントロール版 6 を求める manifest (CREATEPROCESS_MANIFEST_RESOURCE_ID、RT_MANIFEST)。 */
-1 24
-BEGIN
-    "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?> <assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0""> <assemblyIdentity version=""1.0.0.0"" processorArchitecture=""X86"" name=""Roshal.WinRAR.WinRAR"" type=""win32"" /> <description>WinRAR archiver.</description> <dependency> <dependentAssembly> <assemblyIdentity type=""win32"" name=""Microsoft.Windows.Common-Controls"" version=""6.0.0.0"" processorArchitecture=""X86"" publicKeyToken=""6595b64144ccf1df"" language=""*"" /> </dependentAssembly> </dependency> </assembly>"
-END
