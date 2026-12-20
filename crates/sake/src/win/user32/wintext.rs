@@ -28,7 +28,7 @@ pub(super) const WM_GETTEXT: u32 = 0x000D;
 pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
+/// - 拒む: 0 でない大きさで NULL の入れ物なら `Unsupported`
 /// - 後: 大きさが 0 でなければ先に入れ物の先頭を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
@@ -47,9 +47,8 @@ fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u3
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextA", User32Case::OtherThreadsWindow));
-    }
+    // 実機 (membad プローブの xthread.gettext): 別のスレッドの窓の題名も読める。
+    let _ = window.thread;
     // 大きさ 0 は送らずに 0 (guest/wintext.golden の own.zero)。
     if size == 0 {
         return Ok(Reply::Return(0));
@@ -58,19 +57,17 @@ fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u3
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
+/// - 拒む: なし (実機は別のスレッドの窓の題名の長さも読める — membad プローブの xthread.textlen)
 /// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextLengthA", User32Case::OtherThreadsWindow));
-    }
+    // 実機 (membad プローブの xthread.textlen): 別のスレッドの窓の題名の長さも読める。
+    let _ = window.thread;
     send(ctx, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
 }
 

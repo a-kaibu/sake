@@ -110,7 +110,9 @@ fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
 fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
         (Mapping::Lower, _) => return lower_byte(pages, byte),
-        (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return japanese_unit(byte).and_then(japanese_byte),
+        // 実機: 日本語の設定では OEM も ANSI も 932 で同じなので、写しは全部のバイトで恒等
+        // (oemchar 実測 — 0x00 から 0xff まで全部そのまま。二バイトの文字の先頭のバイトもそのまま)。
+        (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return Some(byte),
         (Mapping::ToChar, CodePage::Western) => &OEM_TO_CHAR,
         (Mapping::ToOem, CodePage::Western) => &CHAR_TO_OEM,
     };

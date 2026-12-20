@@ -451,7 +451,7 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 ///
 /// # 契約
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
-/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
+/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。NULL の見出しは幅も高さも 0 と読んで 0 行で返る (白黒と色の検査より前)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
 pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -460,16 +460,17 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
         return Ok(Reply::Return(0));
     }
     let target = draw_target(ctx, API, dc)?;
-    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
-    }
-    // 見出しを読む。
-    let (src_width, src_height) = read_dib_header(ctx, API, info, usage)?;
+    // 実機: NULL の見出しは幅も高さも 0 と読み、画素を読まずに 0 行で返る (membad プローブの strdib.info_null)。
+    // この早い返りは白黒と色の検査より前 — 白黒の転送先でも NULL の見出しは 0 で返る。
+    let (src_width, src_height) = if info == 0 { (0, 0) } else { read_dib_header(ctx, API, info, usage)? };
     let image_height = src_height.unsigned_abs();
     let success = image_height;
-    // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+    // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。元の画像が退化しているときも同じ。
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 || src_width == 0 || src_height == 0 {
         return Ok(Reply::Return(success));
+    }
+    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
+        return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     if sw <= 0 || sh <= 0 {

@@ -70,15 +70,13 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
+/// - 拒む: 無いウィンドウなら `End`
+/// - 後: 見えるか隠れたそのウィンドウ (実機は別のスレッドの窓への操作も許す — membad プローブの xthread 系列)
 /// - 失敗: 何も変えない
 fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
-    let at = ctx.at();
+    let _ = api;
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(api, User32Case::OtherThreadsWindow));
-    }
+    let _ = window.thread;
     Ok(window)
 }
 
@@ -108,7 +106,7 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
+/// - 拒む: 無いウィンドウ、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
 /// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
@@ -223,7 +221,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
+/// - 拒む: 無いウィンドウ、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
 /// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
@@ -290,7 +288,7 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
+/// - 拒む: NULL、無いウィンドウ、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
 /// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む

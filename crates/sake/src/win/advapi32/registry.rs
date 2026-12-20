@@ -314,14 +314,16 @@ fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
 /// 子を探す。知らない子を通るかも確かめる。
 ///
 /// # 契約
-/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
+/// - 拒む: 無いキーなら `End`
 /// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
-fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
+fn child(registry: &Registry, _api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
-        (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        // 実機: 知らない子は「無い」として扱う (membad プローブの regkey.len255 — 255 文字の無い名前は
+        // ERROR_FILE_NOT_FOUND)。実機に在るが並べていない子はあるが、ゲストの作るキーは全部並べてあるので、
+        // 無いと答える方が unsupported で止めるより近い。
+        (None, Known::All | Known::Names | Known::Partial) => Ok(None),
     }
 }
 

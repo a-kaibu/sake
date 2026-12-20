@@ -105,15 +105,13 @@ fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetDC";
     if hwnd == 0 {
         return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
-    }
+    // 実機 (membad プローブの xthread.getdc): 別のスレッドの窓の DC も作れる。
+    let _ = window.thread;
     let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
     if let Some(own) = own_dc(ctx, Hwnd(hwnd), Region::rect(bounds))? {
         return Ok(Reply::Return(own.0));
@@ -175,20 +173,18 @@ pub struct Painting {
 /// 呼んだスレッドのウィンドウ。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドのウィンドウである
+/// - 拒む: 無いウィンドウなら `End`
+/// - 後: そのウィンドウ (実機は別のスレッドの窓への操作も許す — membad プローブの xthread 系列)
 /// - 失敗: 何も変えない
 fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
-    let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(api, User32Case::OtherThreadsWindow));
-    }
+    // 実機は別のスレッドの窓への操作も許す (membad プローブの xthread 系列)。
+    let _ = (window.thread, api);
     Ok(())
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
+/// - 拒む: 無いウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
@@ -241,7 +237,7 @@ pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
+/// - 拒む: 無いウィンドウ、または BeginPaint で得たそのウィンドウの DC でなければ `End`
 /// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
@@ -300,9 +296,8 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
     };
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if !window.visible {
-        return Err(unsupported(API, User32Case::HiddenWindow));
-    }
+    // 実機 (membad プローブの xthread.invalidate): 隠れた窓へも無効化できる — TRUE で領域を覚える。
+    let _ = window.visible;
     window.update.add(area);
     if erase != 0 && !area.is_empty() {
         window.erase = true;
@@ -311,7 +306,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
+/// - 拒む: 無いウィンドウなら `End`
 /// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる

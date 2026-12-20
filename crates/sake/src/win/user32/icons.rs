@@ -147,7 +147,7 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// LoadIconA・LoadCursorA。
 ///
 /// # 契約
-/// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
+/// - 拒む: 測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -160,9 +160,34 @@ fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Resu
             (true, Kind::Icon) => super::rescursor::load_icon(ctx, module, name),
         };
     }
-    if name > u32::from(u16::MAX) {
-        return Err(unsupported(kind.api(), User32Case::NameNotNumber));
-    }
+    let name = if name > u32::from(u16::MAX) {
+        // 実機: 文字列の名前は # の後が十進の数ならその番号のカーソル/アイコンを読む
+        // (membad プローブの cursor.hash_arrow — "#32512" は矢印の共有のハンドル)。
+        // 他の文字列は graceful に ERROR_RESOURCE_NAME_NOT_FOUND で 0 (cursor.hash_bad/hash_empty)。
+        let text = match super::api::name(ctx, kind.api(), name)? {
+            Ok(Ok(text)) => text,
+            Ok(Err(id)) => return Ok(Reply::Return(u32::from(id))),
+            Err(reply) => return Ok(reply),
+        };
+        let Some(digits) = text.strip_prefix(b"#") else {
+            return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        };
+        let mut value: u32 = 0;
+        let mut numeric = !digits.is_empty();
+        for &digit in digits {
+            if !digit.is_ascii_digit() {
+                numeric = false;
+                break;
+            }
+            value = value.saturating_mul(10).saturating_add(u32::from(digit.wrapping_sub(b'0')));
+        }
+        if !numeric {
+            return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        }
+        value
+    } else {
+        name
+    };
     let table: &[(u32, Loaded)] = match kind {
         Kind::Icon => &LOADED_ICONS,
         Kind::Cursor => &LOADED_CURSORS,

@@ -101,7 +101,6 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "SendMessageA";
     if hwnd == HWND_BROADCAST {
         return Err(unsupported(API, User32Case::Broadcast));
@@ -110,26 +109,24 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::SendToOtherThreadWindow));
-    }
+    // 実機 (membad プローブの xthread.sendlen): 別のスレッドの窓へも送れる。本当は持ち主の
+    // スレッドへ回して待つが、手続きを直接呼んでも値は同じ (スレッドの内因性は測っていない)。
+    let _ = window.thread;
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `End`
+/// - 拒む: なし (実機は別のスレッドの窓の題名も替えられる — membad プローブの xthread.settext)
 /// - 後: WM_SETTEXT (0、文字列) を送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("SetWindowTextA", User32Case::OtherThreadsWindow));
-    }
+    // 実機 (membad プローブの xthread.settext): 別のスレッドの窓の題名も替えられる。
+    let _ = window.thread;
     send(ctx, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
 }
 
@@ -268,7 +265,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、ウィンドウのタイマの番号 0、またはタイマを覚えられなければ `End`
+/// - 拒む: ウィンドウのタイマの番号 0、またはタイマを覚えられなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -280,9 +277,8 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
-        if window.thread != at.thread {
-            return Err(unsupported(API, User32Case::OtherThreadWindowTimer));
-        }
+        // 実機 (membad プローブの xthread.timer): 別のスレッドの窓にもタイマを置ける。
+        let _ = window.thread;
         if id == 0 {
             return Err(unsupported(API, User32Case::WindowTimerZero));
         }

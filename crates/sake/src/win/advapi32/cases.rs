@@ -19,7 +19,6 @@ cases! {
         ReservedClassOrTimeOut = "reserved・クラス・時刻の受け取り先",
         SecurityAttributes = "セキュリティ属性",
         SizelessOut = "大きさの無い受け取り先",
-        UnmeasuredWindowsSubkey = "Windows の持つキーの、中身を測っていない子",
         UnreadableArgs = "読めない引数",
         UnreadableName = "読めない名前",
         UnwritableReceiver = "書けない受け取り先",

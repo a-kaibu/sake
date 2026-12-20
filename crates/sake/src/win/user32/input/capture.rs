@@ -50,14 +50,14 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
 }
 
 /// # 契約
-/// - 拒む: 無いか別のスレッドのウィンドウ、NULL、kome の失敗なら `End`
+/// - 拒む: 無いか NULL のウィンドウ、kome の失敗なら `End`
 /// - 後: マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if ctx.dll().window(hwnd).is_none_or(|window| window.thread != at.thread) {
-        return Err(unsupported("SetCapture", User32Case::MissingOrForeignOrNullWindow));
+    // 実機 (membad プローブの xthread.capture): 別のスレッドの窓にも捕まえられる (返りは前の窓)。
+    if ctx.dll().window(hwnd).is_none() {
+        return Err(unsupported("SetCapture", User32Case::MissingOrNullWindow));
     }
     let previous = ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0);
     change(ctx, Some(Hwnd(hwnd)), previous)
