@@ -67,6 +67,9 @@ static const char *const procs[] = {
 
 static const char *const modules[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll"};
 
+/* 起動したときと終わりに読み込んでいるかを見るモジュール。 */
+static const char *const residents[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll", "kernel.appcore.dll", "combase.dll", "gdi32.dll", "msvcrt.dll"};
+
 static unsigned short wide[128];
 
 static void widen(const char *text) {
@@ -96,6 +99,27 @@ static void put_file(HANDLE module) {
     path[length < sizeof path ? length : sizeof path - 1] = 0;
     put(" file=");
     put(&path[start]);
+}
+
+/* 読み込んでいるモジュールと、その GetModuleFileNameA のパスをそのまま書く。 */
+static void resident(const char *tag) {
+    DWORD i, length;
+    char path[260];
+    for (i = 0; i < sizeof residents / sizeof residents[0]; i++) {
+        HANDLE module = GetModuleHandleA(residents[i]);
+        put(tag);
+        put(" ");
+        put(residents[i]);
+        if (module == NULL) {
+            put(" absent\r\n");
+            continue;
+        }
+        length = GetModuleFileNameA(module, path, sizeof path);
+        path[length < sizeof path ? length : sizeof path - 1] = 0;
+        put(" path=");
+        put(path);
+        put("\r\n");
+    }
 }
 
 static void load(const char *name, DWORD flags) {
@@ -143,10 +167,12 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("loadexw: start\r\n");
+    resident("start");
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         load(names[i], SEARCH_SYSTEM32);
         load(names[i], 0);
     }
+    resident("end");
     put("loadexw: end\r\n");
     ExitProcess(42);
 }
