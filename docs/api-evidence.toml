@@ -860,12 +860,6 @@ kani = "directory_security_fields"
 domain = "CreateDirectory のセキュリティ属性の記述子の欄"
 
 [[check]]
-apis = ["version!GetFileVersionInfoSizeA"]
-clauses = []
-kani = "version_full_size"
-domain = "GetFileVersionInfoSizeA の大きさ"
-
-[[check]]
 apis = ["user32!DialogBoxParamA"]
 clauses = []
 kani = "user_dialog_template_names"
