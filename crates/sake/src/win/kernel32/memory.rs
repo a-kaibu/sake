@@ -10,6 +10,7 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
@@ -65,14 +66,17 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 
 /// # 契約
 /// - 拒む: 権限を変える途中やメモリの操作の失敗なら `End`
-/// - 後: 権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
+/// - 後: 前の権限の受け取り先に書けなければ何も変えずに NOACCESS で FALSE (guest/vprotimg.golden の bad.null_old)。そうでなければ権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
-fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
+/// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
+fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
     let at = ctx.at();
+    if abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()?.is_err() {
+        return ctx.fail(WinError::NOACCESS, FALSE);
+    }
     match needs::virtual_protect(ctx, addr, size, protect)? {
         Ok(before) => {
-            match abi::write_bytes(ctx.process(), ctx.env(), Va::new(old), &before.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(ctx.process(), ctx.env(), old, &before.to_le_bytes()).or_raise(at)? {
                 Ok(()) => Ok(Reply::Return(TRUE)),
                 Err(reply) => Ok(reply),
             }
@@ -80,7 +84,7 @@ fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): 
         Err(error) => {
             // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
             let reported: u32 = match error { WinError::INVALID_ADDRESS => 1, _ => 0 };
-            match abi::write_bytes(ctx.process(), ctx.env(), Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(ctx.process(), ctx.env(), old, &reported.to_le_bytes()).or_raise(at)? {
                 Ok(()) => ctx.fail(error, FALSE),
                 Err(reply) => Ok(reply),
             }

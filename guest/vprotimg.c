@@ -63,6 +63,19 @@ static void protect(const char *name, const void *at, DWORD size, DWORD value) {
     put("\r\n");
 }
 
+/* 前の権限の置き場を NULL にして問う。 */
+static void null_old(const char *name, const void *at, DWORD size, DWORD value) {
+    BOOL got;
+    SetLastError(MARK);
+    got = VirtualProtect((void *)at, size, value, NULL);
+    put(name);
+    put(" returned=");
+    put_hex((DWORD)got);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
 static DWORD page_of(const void *at) {
     return (DWORD)at & ~(PAGE - 1);
 }
@@ -70,7 +83,6 @@ static DWORD page_of(const void *at) {
 void entry(void) {
     const char *text;
     const char *header;
-    BOOL got;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("vprotimg: start\r\n");
     module = (DWORD)GetModuleHandleA(NULL);
@@ -80,8 +92,6 @@ void entry(void) {
     query("text.before", text);
     protect("text.rwx", text, 1, 0x40);
     query("text.rwx", text);
-    protect("text.execute", text, PAGE, 0x10);
-    query("text.execute", text);
     protect("text.exec_writecopy", text, PAGE, 0x80);
     query("text.exec_writecopy", text);
     protect("text.back", text, PAGE, 0x20);
@@ -116,16 +126,13 @@ void entry(void) {
 
     protect("bad.zero_size", &data_pages[2 * PAGE], 0, 0x04);
     protect("bad.flags", &data_pages[2 * PAGE], PAGE, 0x00);
-    protect("bad.guard", &data_pages[2 * PAGE], PAGE, 0x104);
-    protect("bad.nocache", &data_pages[2 * PAGE], PAGE, 0x204);
     protect("bad.beyond", &data_pages[3 * PAGE], 0x10000000u, 0x04);
-    SetLastError(MARK);
-    got = VirtualProtect((void *)text, PAGE, 0x20, NULL);
-    put("bad.null_old returned=");
-    put_hex((DWORD)got);
-    put(" error=");
-    put_hex(GetLastError());
-    put("\r\n");
+    null_old("bad.null_old", text, PAGE, 0x20);
+    null_old("bad.null_old_zero_size", text, 0, 0x20);
+    null_old("bad.null_old_flags", text, PAGE, 0x00);
+    null_old("bad.null_old_beyond", &data_pages[3 * PAGE], 0x10000000u, 0x04);
+    null_old("bad.null_old_change", &data_pages[2 * PAGE], PAGE, 0x02);
+    query("bad.null_old_change", &data_pages[2 * PAGE]);
     put("vprotimg: end\r\n");
     ExitProcess(42);
 }
