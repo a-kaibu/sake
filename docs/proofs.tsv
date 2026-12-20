@@ -84,7 +84,8 @@ kernelbase_critsec_try_enter	4	kernelbase.c の TryEnterCriticalSection (CBMC)�
 kernelbase_peek_message	8	kernelbase.c の PeekMessageA (CBMC)。任意の hwnd・番号の範囲・旗・印・最後のエラー・MSG と PeekMessageHost の任意の答え。互換層の PeekMessageHost の中身 (Rust 側、ゲスト peekquiet と user_message_filter) と fs の読み書きを除く
 kernelbase_critsec_leave	4	kernelbase.c の LeaveCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド (持っていないスレッドを含む)。並行に動く他のスレッドと fs の読み書きを除く
 tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
-section_wait_and_wake	1	SectionWait・SectionWake の数と結果 (sync.rs の waiters・woken が使う handed)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果。kome の合図の操作と待つスレッドの登録を除く
+section_init_and_delete	1	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
+section_wait_and_wake	1	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 message_request_rules	1	全ての u32 の旗
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ

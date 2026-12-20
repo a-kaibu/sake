@@ -3,7 +3,9 @@
 //! - PR の run は、新しい push と閉じた (マージした) PR が実行中のものを取り消す: `pull_request` は `closed` も受け、
 //!   concurrency は PR のときだけ cancel-in-progress。closed の run は全てのジョブを動かさない (取り消すためだけの run)。
 //!   PR の concurrency の組は PR の番号で分ける。マージで閉じた PR の run の `github.ref` は合流先の main になるので、
-//!   ref の組だと main の push の run を取り消す (2026-12-20、main の run が全て取り消されていた)。
+//!   ref の組だと main の push の run を取り消す (2026-12-20、main の run が全て取り消されていた)。push の組はコミット
+//!   ごとに分ける: concurrency は組ごとに待ちを一つしか持たず、ref の組だと待っている古いコミットの run を新しい push が
+//!   取り消し、そのコミットを確かめないまま次へ進む。
 //! - 取り消された run でジョブを始めない: ジョブの条件に `always()` を書かない (`!cancelled()` を使う)。
 //! - PR ごとの変異試験は一つのジョブ (差分の変異 30 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
 //!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
@@ -29,8 +31,10 @@ const OPEN: &str = "github.event.action != 'closed'";
 const TYPES: &str = "    types: [opened, synchronize, reopened, closed]\n";
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
-/// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。
-const GROUP: &str = "  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}\n";
+/// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。push の run は
+/// コミットごとの組 (concurrency は組ごとに待ちを一つしか持たず、ref の組だと待っている古いコミットの run を新しい
+/// push が取り消す)。
+const GROUP: &str = "  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}@{1}', github.ref, github.sha) }}\n";
 /// 夜間の差分の変異の shard を変異の数から決める。
 const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n";
 /// Windows のジョブが D: に移す環境変数 (GITHUB_ENV に書く行)。
@@ -72,7 +76,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         report.add(CI, 1, "PR の concurrency が実行中の run を取り消さない (古い push の run が枠を塞ぐ)");
     }
     if !ci.contains(GROUP) {
-        report.add(CI, 1, "concurrency の組が PR の番号で分かれていない (マージで閉じた PR の run が main の push の run を取り消す)");
+        report.add(CI, 1, "concurrency の組が PR の番号とコミットで分かれていない (マージで閉じた PR の run や新しい push が main の push の run を取り消す)");
     }
     let found = jobs(&ci);
     if found.is_empty() {
@@ -128,6 +132,11 @@ fn ref_group(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(GROUP, "  group: ${{ github.workflow }}-${{ github.ref }}\n"));
 }
 
+/// 自己試験: push の組を ref だけにする (待っている main の古いコミットの run が取り消される)。
+fn main_shared(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("format('{0}@{1}', github.ref, github.sha)", "github.ref"));
+}
+
 /// 自己試験: 一つのジョブの条件から closed を除く条件を外す。
 fn open_job(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), "", 1));
@@ -169,5 +178,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置く",
     check: ci_queue,
-    breaks: &[no_closed, no_cancel, ref_group, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
+    breaks: &[no_closed, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
 };

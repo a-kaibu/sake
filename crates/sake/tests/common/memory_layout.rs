@@ -1,11 +1,11 @@
 //! メモリの性質試験 (tests/memory.rs) の配置: 32 ビットのプロセス一つに、二つの実体を別名つきで対応させる。
 
-use kome::{AddrWidth, BackingId, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, ProcessId, Prot};
+use super::memory_kernel::{PAGE, kernel};
+use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, Kernel, MapSource, ProcessId, Prot};
 use sake::mem::{Backings, Memory};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::Region;
 
-pub const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
 
 /// ゲストの頁 (アドレスを 12 ビットずらした番号) と、そこに見える (実体、実体の中の頁)。
 /// 0x10・0x11 は実体 b の頁 0・1、0x20 は b の頁 1 の別名、0x30 は別の実体 c の頁 0。
@@ -18,12 +18,6 @@ pub struct Layout {
 }
 
 /// 既定の上限の kome と、32 ビットのプロセス一つ。
-pub fn kernel() -> (Kernel, ProcessId) {
-    let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
-    let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
-    (kernel, process)
-}
-
 pub fn layout(mut region: Box<dyn Region>) -> Layout {
     let (mut kernel, process) = kernel();
     let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();

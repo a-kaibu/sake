@@ -227,7 +227,7 @@ impl Pending<'_> {
                 break;
             }
             let node = self.block.nodes.get(at).copied().unwrap_or(Node::Const(0));
-            writeln!(out, "(define-fun {p}{at} () (_ BitVec 32) {})", expr(p, node, |k| alloc::format!("{p}l{k}")))?;
+            writeln!(out, "(define-fun {p}{at} () (_ BitVec 32) {})", expr(p, node, |k| alloc::format!("{p}l{}", k.0)))?;
             *cursor = cursor.saturating_add(1);
         }
         Ok(())
@@ -281,7 +281,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
             // 広い読み出しはメモリを変えず、値は欄の読み出しが読む。例外と x87 の待つ確かめはメモリも XMM も変えない。
             Effect::LoadWide { .. } | Effect::Trap { .. } | Effect::X87Wait => (m, x, mx),
             Effect::LoadLane { of, lane } => {
-                let Some(Effect::LoadWide { addr, span: _ }) = block.effects.get(usize::try_from(of).map_err(|_| Shape::Malformed)?).copied() else { return Err(Shape::Malformed) };
+                let Some(Effect::LoadWide { addr, span: _ }) = block.effects.get(of.index()).copied() else { return Err(Shape::Malformed) };
                 let at = alloc::format!("(bvadd {} #x{:08x})", v(addr), u32::from(lane).saturating_mul(4));
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&m, &at, Width::W32)).map_err(fmt)?;
                 (m, x, mx)

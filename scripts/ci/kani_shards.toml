@@ -102,6 +102,7 @@ proofs = [
     "sake:lstrcat_backward_writes",
     "sake:printf_fill_and_refusal",
     "sake:tls_expansion_cells",
+    "sake:section_init_and_delete",
     "sake:section_wait_and_wake",
     "guest-crt:kernelbase_last_error",
     "guest-crt:kernelbase_thread_ids",

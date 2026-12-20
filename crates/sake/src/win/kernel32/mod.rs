@@ -76,6 +76,8 @@ pub struct Kernel32 {
     pub(in crate::win) finds: find::Finds,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     pub(in crate::win) sections: BTreeMap<u32, sync::Section>,
+    /// 待たせたセクションの記録の置き場の使い方。
+    pub(in crate::win) section_records: sync::Records,
     /// イベントと mutex の名前空間とハンドルの数。
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
@@ -123,6 +125,7 @@ impl Kernel32 {
             error_mode: 0,
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
+            section_records: sync::Records::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             table_modules: dynamic::resident_modules(),

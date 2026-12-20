@@ -7,20 +7,25 @@
 //! 頁の対応・保護の変更では変わらない。無作為な対応・保護・書き込みの列を模型と比べる。
 
 #[cfg(test)]
+#[path = "common/memory_kernel.rs"]
+mod memory_kernel;
+
+#[cfg(test)]
 #[path = "common/memory_layout.rs"]
 mod memory_layout;
 
 #[cfg(test)]
 mod memory {
-    use super::memory_layout::{Layout, PAGE, kernel, layout, protect_all};
+    use super::memory_kernel::{PAGE, kernel};
+    use super::memory_layout::{Layout, layout, protect_all};
     use std::collections::BTreeSet;
 
     use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, MapSource, Prot};
     use proptest::prelude::*;
     use sake::guest::Va;
-    use sake::mem::{Backings, Memory, OutOfHostMemory, Reclaimed, UnknownBacking};
+    use sake::mem::{Backings, Memory, Reclaimed, UnknownBacking};
     use sake_guestmem::backing::Backing;
-    use sake_guestmem::region::{Region, RegionFull, RegionSource, VecRegion};
+    use sake_guestmem::region::{Region, RegionSource, VecRegion};
 
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
     fn write() -> impl Strategy<Value = (usize, u32, usize)> {
@@ -204,6 +209,7 @@ mod memory {
         ReadWord(usize, u32),
         Text(usize, u32, usize),
         Probe(usize, u32, usize, usize),
+        Fetch(usize, u32, usize),
     }
 
     fn access() -> impl Strategy<Value = Access> {
@@ -215,11 +221,33 @@ mod memory {
             1 => (at.clone(), any::<u32>()).prop_map(|((page, offset), value)| Access::WriteWord(page, offset, value)),
             1 => at.clone().prop_map(|(page, offset)| Access::ReadWord(page, offset)),
             2 => (at.clone(), 0usize..12).prop_map(|((page, offset), limit)| Access::Text(page, offset, limit)),
-            1 => (at, 0usize..10, 0usize..3).prop_map(|((page, offset), len, kind)| Access::Probe(page, offset, len, kind)),
+            1 => (at.clone(), 0usize..10, 0usize..3).prop_map(|((page, offset), len, kind)| Access::Probe(page, offset, len, kind)),
+            3 => (at, 1usize..16).prop_map(|((page, offset), len)| Access::Fetch(page, offset, len)),
         ]
     }
 
     /// 模型: ゲストの頁ごとの (実体、実体の中の頁、権限の選び方) と、実体ごとの内容。
+    /// 命令の取り出しは覚えた頁から読んでも、対応・保護・内容の変化の後で基準の経路と同じ。
+    fn check_fetch(layout: &mut Layout, bytes: &Bytes, at: u64, len: usize) -> Result<(), TestCaseError> {
+        let mut out = vec![0xEEu8; len];
+        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+        let fetched = sake_cpu::exec::Bus::fetch(&mut memory, u32::try_from(at).unwrap(), &mut out);
+        let allowed = bytes.reaches(at, len, |prot| prot >= 2);
+        prop_assert_eq!(fetched.is_ok(), allowed);
+        prop_assert!(memory.broken().is_none());
+        let expected: Vec<u8> = if allowed { (0..len).map(|step| bytes.byte(at.wrapping_add(u64::try_from(step).unwrap()))).collect() } else { vec![0xEE; len] };
+        prop_assert_eq!(&out, &expected, "取り出せなければ書かない");
+        if allowed {
+            prop_assert_eq!(memory.fetch_page(), Some(at >> 12), "取り出した頁を覚える");
+            let walks = memory.fetch_walks();
+            let mut again = vec![0xEEu8; len];
+            let refetched = sake_cpu::exec::Bus::fetch(&mut memory, u32::try_from(at).unwrap(), &mut again);
+            prop_assert_eq!((refetched.is_ok(), &again), (true, &out), "覚えた頁から読んでも同じ");
+            prop_assert_eq!(memory.fetch_walks() == walks, at.wrapping_add(u64::try_from(len).unwrap()).wrapping_sub(1) >> 12 == at >> 12, "一つの頁に収まる取り出しだけが、覚えた頁から読む");
+        }
+        Ok(())
+    }
+
     struct Bytes {
         seen: Vec<Option<(BackingId, u64, usize)>>,
         contents: std::collections::BTreeMap<BackingId, Vec<u8>>,
@@ -253,8 +281,12 @@ mod memory {
         fn accesses_are_whole_or_change_nothing(accesses in prop::collection::vec(access(), 1..40)) {
             let mut layout = layout(Box::new(VecRegion::default()));
             let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
+            // 初めは読み書き実行のどれもできる頁にする (命令の取り出しが覚えた頁を使い、その後の対応・保護の変化を通る)。
+            for page in &SEEN[..4] {
+                layout.backings.protect(&mut layout.kernel, layout.process, one_page(*page), PROTS[3]).unwrap();
+            }
             let mut bytes = Bytes {
-                seen: vec![Some((b, 0, 1)), Some((b, 1, 1)), Some((b, 1, 1)), Some((c, 0, 1)), None],
+                seen: vec![Some((b, 0, 3)), Some((b, 1, 3)), Some((b, 1, 3)), Some((c, 0, 3)), None],
                 contents: [(b, vec![0; 2 * 0x1000]), (c, vec![0; 0x1000])].into_iter().collect(),
             };
             for access in accesses {
@@ -354,6 +386,7 @@ mod memory {
                         let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         prop_assert_eq!(memory.probe(Va::new(u32::try_from(at).unwrap()), len, wanted).is_ok(), bytes.reaches(at, len, allowed));
                     }
+                    Access::Fetch(page, offset, len) => check_fetch(&mut layout, &bytes, addr(page, offset), len)?,
                 }
             }
             layout.backings.exited(layout.process);
@@ -415,134 +448,6 @@ mod memory {
             // 同じ表のまま、番地を渡さずに作り直したアクセスは速い経路を開かない。
             let plain = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             prop_assert!(plain.fast().is_none());
-        }
-    }
-
-    /// 先頭から `cap` バイトまでしか伸ばせない領域 (ホストのメモリが足りなくなった実行器の模型)。
-    #[derive(Default)]
-    struct Capped {
-        inner: VecRegion,
-        cap: u64,
-    }
-
-    impl Region for Capped {
-        fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
-            if len > self.cap {
-                return Err(RegionFull);
-            }
-            self.inner.reserve(len)
-        }
-        fn read(&self, at: u64, out: &mut [u8]) -> bool {
-            self.inner.read(at, out)
-        }
-        fn write(&mut self, at: u64, data: &[u8]) -> bool {
-            self.inner.write(at, data)
-        }
-        fn zero(&mut self, at: u64, len: u64) -> bool {
-            self.inner.zero(at, len)
-        }
-    }
-
-    /// 内容の台帳の模型での一つの実体の状態。
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    enum Model {
-        Placed(u64),
-        Unplaced,
-    }
-
-    /// 断片化 (置き場所の合計は足りるが続いた場所が無い) と、領域を伸ばせないことの両方で、置けなかった
-    /// 実体は台帳に「置けなかった」で残り、kome の回収で一度だけ消える。二度目の回収と知らない実体の回収は
-    /// 検出し、何も変えない。
-    #[test]
-    fn an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region() {
-        let (mut kernel, process) = kernel();
-        // 断片化: 4 頁の置き場所に 1 頁ずつ 4 つ置き、二つ目と四つ目を回収すると 2 頁空くが続いていない。
-        let mut backings = Backings::new(&mut kernel, 4 * PAGE).unwrap();
-        let mut region = VecRegion::default();
-        let ones: Vec<BackingId> = (0..4).map(|_| kernel.create_backing(process, PAGE).unwrap()).collect();
-        for backing in &ones {
-            assert_eq!(backings.insert(&mut region, *backing, PAGE), Ok(()));
-        }
-        assert_eq!(backings.remove(ones[1]), Ok(Reclaimed::Freed));
-        assert_eq!(backings.remove(ones[3]), Ok(Reclaimed::Freed));
-        let two = kernel.create_backing(process, 2 * PAGE).unwrap();
-        assert_eq!(backings.insert(&mut region, two, 2 * PAGE), Err(OutOfHostMemory));
-        assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes()), (2, 1, 2 * PAGE));
-        assert_eq!(backings.insert(&mut region, two, PAGE), Err(OutOfHostMemory), "回収を待つ実体には置かない");
-        assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes()), (2, 1, 2 * PAGE));
-        // 一頁なら空いた所に置ける (断片化した置き場所は使える)。
-        let one = kernel.create_backing(process, PAGE).unwrap();
-        assert_eq!(backings.insert(&mut region, one, PAGE), Ok(()));
-        assert_eq!(backings.remove(two), Ok(Reclaimed::Unplaced));
-        assert_eq!(backings.remove(two), Err(UnknownBacking), "二度目の回収");
-        let never = kernel.create_backing(process, PAGE).unwrap();
-        assert_eq!(backings.remove(never), Err(UnknownBacking), "置こうとしたことの無い実体");
-        assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes()), (3, 0, 3 * PAGE));
-        for backing in [ones[0], ones[2], one] {
-            assert_eq!(backings.remove(backing), Ok(Reclaimed::Freed));
-        }
-        assert!(backings.is_empty());
-
-        // 領域を伸ばせない: 置き場所はあるが、領域は 2 頁までしか伸びない。
-        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
-        let mut region = Capped { cap: 2 * PAGE, ..Capped::default() };
-        let first = kernel.create_backing(process, 2 * PAGE).unwrap();
-        let refused = kernel.create_backing(process, PAGE).unwrap();
-        assert_eq!(backings.insert(&mut region, first, 2 * PAGE), Ok(()));
-        assert_eq!(backings.insert(&mut region, refused, PAGE), Err(OutOfHostMemory));
-        assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes(), backings.is_empty()), (1, 1, 2 * PAGE, false));
-        assert_eq!(backings.remove(first), Ok(Reclaimed::Freed));
-        assert!(!backings.is_empty(), "置けなかった実体の回収を待っている");
-        assert_eq!(backings.remove(refused), Ok(Reclaimed::Unplaced));
-        assert!(backings.is_empty());
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
-
-        /// 無作為な置く・回収の列を、台帳の模型 (置いた・置けなかった・無い) と比べる。置き場所は小さく、
-        /// 領域も途中までしか伸びないので、断片化と領域の不足の両方で置けないことが起こる。
-        #[test]
-        fn an_unplaced_backing_waits_for_its_reclaim(
-            ops in prop::collection::vec((any::<bool>(), 1u64..4, 0usize..8), 1..40),
-            cap in 2u64..8,
-        ) {
-            let (mut kernel, process) = kernel();
-            let mut backings = Backings::new(&mut kernel, 6 * PAGE).unwrap();
-            let mut region = Capped { cap: cap.wrapping_mul(PAGE), ..Capped::default() };
-            let mut model: Vec<(BackingId, Model)> = Vec::new();
-            let mut gone: Vec<BackingId> = Vec::new();
-            for (insert, pages, at) in ops {
-                if insert {
-                    let backing = kernel.create_backing(process, pages.wrapping_mul(PAGE)).unwrap();
-                    let placed = backings.insert(&mut region, backing, pages.wrapping_mul(PAGE));
-                    model.push((backing, if placed.is_ok() { Model::Placed(pages.wrapping_mul(PAGE)) } else { Model::Unplaced }));
-                    // 台帳にある実体は、どちらの状態でも二度は置かない (何も変えない)。
-                    let before = (backings.len(), backings.unplaced(), backings.total_bytes());
-                    prop_assert_eq!(backings.insert(&mut region, backing, PAGE), Err(OutOfHostMemory));
-                    prop_assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes()), before);
-                } else if at < model.len() {
-                    let (backing, state) = model.remove(at);
-                    let want = match state {
-                        Model::Placed(_) => Reclaimed::Freed,
-                        Model::Unplaced => Reclaimed::Unplaced,
-                    };
-                    prop_assert_eq!(backings.remove(backing), Ok(want));
-                    gone.push(backing);
-                } else if let Some(backing) = at.checked_rem(gone.len()).and_then(|at| gone.get(at)) {
-                    let before = (backings.len(), backings.unplaced(), backings.total_bytes());
-                    prop_assert_eq!(backings.remove(*backing), Err(UnknownBacking));
-                    prop_assert_eq!((backings.len(), backings.unplaced(), backings.total_bytes()), before);
-                }
-                let placed: Vec<u64> = model.iter().filter_map(|(_, state)| match state {
-                    Model::Placed(len) => Some(*len),
-                    Model::Unplaced => None,
-                }).collect();
-                prop_assert_eq!(backings.len(), placed.len());
-                prop_assert_eq!(backings.total_bytes(), placed.iter().sum::<u64>());
-                prop_assert_eq!(backings.unplaced(), model.len().saturating_sub(placed.len()));
-                prop_assert_eq!(backings.is_empty(), model.is_empty());
-            }
         }
     }
 }

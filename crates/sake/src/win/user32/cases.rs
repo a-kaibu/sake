@@ -81,7 +81,7 @@ cases! {
         GrayItemInPopup = "灰色のポップアップの中の項目",
         GrayTopItem = "灰色の最上段の項目",
         HiddenWindow = "隠れたウィンドウ",
-        HitOutsideClient = "クライアントの外の当たり (WM_NCHITTEST が HTCLIENT 以外)",
+        HitTransparent = "下のウィンドウへ通す当たり (WM_NCHITTEST が HTTRANSPARENT)",
         IconHandlesExhausted = "尽きたアイコンのハンドル",
         IdOver16Bits = "16 ビットを超える ID",
         ImeInput = "IME の入力",

@@ -350,6 +350,8 @@ pub struct Core {
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
     pub(in crate::win) modules: Vec<modules::Module>,
+    /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
+    pub(in crate::win) periods: winmm::timer::Periods,
 }
 
 /// # 契約
@@ -460,6 +462,7 @@ impl Windows {
                 tls: None,
                 libraries,
                 modules: Vec::new(),
+                periods: winmm::timer::Periods::default(),
             },
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),

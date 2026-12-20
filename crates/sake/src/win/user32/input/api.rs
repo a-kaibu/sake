@@ -204,7 +204,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     }
     let client = window.client;
     let (width, height) = client.size();
-    let time = crate::win::user32::millis(ctx.now());
+    let time = crate::win::user32::TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, core, env) = ctx.parts();
     post(user, core.process, env, at.thread, Message { hwnd: handle.0, message: crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;

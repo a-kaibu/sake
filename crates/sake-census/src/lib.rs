@@ -562,7 +562,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::Store { width, addr, value } => format!("effect {k}: store {width:?} [v{}] = v{}\n", addr.0, value.0),
             Effect::Trap { when, trap } => format!("effect {k}: trap {trap:?} if v{}\n", when.0),
             Effect::LoadWide { addr, span } => format!("effect {k}: load {} bytes [v{}]\n", span.bytes(), addr.0),
-            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {of}\n"),
+            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {}\n", of.0),
             Effect::StoreWide { addr, chunk } => {
                 let lanes: Vec<String> = chunk.lanes().iter().map(|lane| format!("v{}", lane.0)).collect();
                 format!("effect {k}: store {} bytes [v{}] = {}\n", chunk.span().bytes(), addr.0, lanes.join(" "))
@@ -600,7 +600,7 @@ fn node_text(node: Node) -> String {
             Input::FsBase => "in fs".to_owned(),
             Input::GsBase => "in gs".to_owned(),
         },
-        Node::Load(effect) => format!("load#{effect}"),
+        Node::Load(effect) => format!("load#{}", effect.0),
         Node::Bin(op, a, b) => format!("{op:?} v{} v{}", a.0, b.0),
         Node::Un(op, a) => format!("{op:?} v{}", a.0),
         Node::Select(c, a, b) => format!("select v{} ? v{} : v{}", c.0, a.0, b.0),

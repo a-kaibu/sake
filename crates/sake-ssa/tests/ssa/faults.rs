@@ -4,7 +4,7 @@
 
 use sake_cpu::exec::BlockLimit;
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, Value};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::equivalence;
@@ -38,8 +38,8 @@ fn swapped(block: &Block) -> Block {
     let mut changed = block.clone();
     changed.effects.swap(0, 1);
     for node in &mut changed.nodes {
-        if let Node::Load(k @ 0..=1) = *node {
-            *node = Node::Load(k ^ 1);
+        if let Node::Load(EffectId(k @ 0..=1)) = *node {
+            *node = Node::Load(EffectId(k ^ 1));
         }
     }
     changed
