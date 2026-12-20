@@ -12,8 +12,9 @@
 pub mod scratch;
 pub use scratch::Scratch;
 mod x87;
-pub use x87::{x87_entry, x87_program};
+pub use x87::{mmx_program, x87_entry, x87_program};
 
+use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Cpu, Flags, Reg};
 
@@ -84,17 +85,11 @@ impl Rng {
         match self.below(5) {
             0 => self.word(),
             // プログラムの命令の辺り (書き換えが実行中のブロックやこれから走る命令に当たるように)。
-            4 if code => CODE.wrapping_add(low(self.below(0x180))),
-            1 => low(self.below(32)),
-            _ => DATA.wrapping_add(low(self.below(u64::from(END.wrapping_sub(DATA))))),
+            4 if code => CODE.wrapping_add(low32(self.below(0x180))),
+            1 => low32(self.below(32)),
+            _ => DATA.wrapping_add(low32(self.below(u64::from(END.wrapping_sub(DATA))))),
         }
     }
-}
-
-/// `value` の下位 32 ビット。
-const fn low(value: u64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
 }
 
 /// 別名の頁: `page` の頁 (の始まりのアドレス) は `of` の頁と同じ実体を見せる。

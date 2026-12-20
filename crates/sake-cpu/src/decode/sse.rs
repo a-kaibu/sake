@@ -1,7 +1,8 @@
 //! 0x0F で始まる SSE・SSE2 の命令 (XMM の形)。
 //!
 //! 命令は番号と、欠かせない接頭辞 (F2・F3 のうち最後のもの、無ければ 0x66、それも無ければ無し) で決まる。
-//! MMX のレジスタの形 (接頭辞の無い 0x60 から 0x7F、0xD0 から 0xFF など) と SSE3 以降の命令は扱わない。
+//! MMX のレジスタを読み書きする形 (接頭辞の無い 0x60 から 0x7F、0xD0 から 0xFE など) は [`super::mmx`] が解読する。
+//! SSE3 以降の命令は扱わない。
 
 use crate::ieee::Size;
 use crate::inst::sse::{Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Shift, Shuffle, Sse, Way, Xmm};
@@ -12,7 +13,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 /// 欠かせない接頭辞。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mandatory {
+pub(super) enum Mandatory {
     /// 無し。
     None,
     /// 0x66。
@@ -52,7 +53,7 @@ impl Mandatory {
 impl Rm {
     /// # 契約
     /// - 後: レジスタなら XMM の番号、メモリならそのメモリ
-    const fn xmm(self) -> Xmm {
+    pub(super) const fn xmm(self) -> Xmm {
         match self {
             Rm::Reg(reg) => Xmm::Reg(reg),
             Rm::Mem(mem) => Xmm::Mem(mem),
@@ -62,7 +63,7 @@ impl Rm {
     /// # 契約
     /// - 拒む: レジスタの形なら `Invalid` (#UD)
     /// - 後: メモリ
-    const fn mem(self) -> Result<MemRef, DecodeError> {
+    pub(super) const fn mem(self) -> Result<MemRef, DecodeError> {
         match self {
             Rm::Mem(mem) => Ok(mem),
             Rm::Reg(_) => Err(DecodeError::Invalid),
@@ -72,7 +73,7 @@ impl Rm {
     /// # 契約
     /// - 拒む: メモリの形なら `Invalid` (#UD)
     /// - 後: レジスタの番号
-    const fn reg(self) -> Result<RegBits, DecodeError> {
+    pub(super) const fn reg(self) -> Result<RegBits, DecodeError> {
         match self {
             Rm::Reg(reg) => Ok(reg),
             Rm::Mem(_) => Err(DecodeError::Invalid),
@@ -84,8 +85,8 @@ impl Rm {
 ///
 /// # 契約
 /// - 前: `cur` は接頭辞と 0x0F と番号 `opcode` を読み終えた位置 @caller
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形 (MMX・SSE3 以降・接頭辞の合わない形) は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
-/// - 後: SSE・SSE2 の命令なら `Some`、他の 2 バイトの命令の番号なら `None` (何も読まない) @test(sse_instructions_match_the_cpu) @test(any_bytes_agree_with_iced)
+/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形 (SSE3 以降・接頭辞の合わない形) は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`、MMX の番号の空きは `Invalid`
+/// - 後: SSE・SSE2 の命令なら `Op::Sse`、MM レジスタを読み書きする命令なら `Op::Mmx` の `Some`、他の 2 バイトの命令の番号なら `None` (何も読まない) @test(sse_instructions_match_the_cpu) @test(any_bytes_agree_with_iced)
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
@@ -94,6 +95,9 @@ impl Rm {
 pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Option<Op>, DecodeError> {
     let prefix = Mandatory::of(prefixes);
     let integer = prefix == Mandatory::Op;
+    if let Some(mmx) = super::mmx::mmx(cur, prefixes, prefix, opcode)? {
+        return Ok(Some(Op::Mmx(mmx)));
+    }
     let op = match opcode {
         0x10 | 0x11 | 0x28 | 0x29 | 0x2A | 0x2B | 0x2C | 0x2D | 0x2E | 0x2F | 0x12..=0x17 | 0x50..=0x5F | 0xC2 | 0xC6 => float_op(cur, prefixes, prefix, opcode)?,
         0x18 => {
@@ -215,6 +219,94 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
     })
 }
 
+/// 欄ごとの演算の命令の番号の意味 (0x66 の XMM の形と、接頭辞の無い MMX の形で同じ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lanewise {
+    /// 欄ごとの整数の演算。
+    Int(Int, Lane),
+    /// 並べ替え・混ぜ・詰め。
+    Mix(Mix),
+    /// ビットの演算。
+    Bits(Bits),
+    /// レジスタかメモリの量でのシフト。
+    Shift(Shift, Lane),
+}
+
+impl Lanewise {
+    /// 0x0F の後の番号 `opcode` が欄ごとの演算の命令なら、その意味 (PUNPCKLQDQ・PUNPCKHQDQ の 0x6C・0x6D も含む。
+    /// MMX の形に無いことは使い手が調べる)。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 番号は全てのバイトを受け付け (欄ごとの演算でなければ `None`)、戻り値は命令の意味
+    #[flux_rs::spec(fn(u8) -> Option<Lanewise>)]
+    pub(super) const fn of(opcode: u8) -> Option<Lanewise> {
+        use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
+        Some(match opcode {
+            0x60 => M(Mix::UnpackLow(Lane::B)),
+            0x61 => M(Mix::UnpackLow(Lane::W)),
+            0x62 => M(Mix::UnpackLow(Lane::D)),
+            0x63 => M(Mix::PackSigned(Lane::W)),
+            0x64 => I(Int::Greater, Lane::B),
+            0x65 => I(Int::Greater, Lane::W),
+            0x66 => I(Int::Greater, Lane::D),
+            0x67 => M(Mix::PackUnsigned),
+            0x68 => M(Mix::UnpackHigh(Lane::B)),
+            0x69 => M(Mix::UnpackHigh(Lane::W)),
+            0x6A => M(Mix::UnpackHigh(Lane::D)),
+            0x6B => M(Mix::PackSigned(Lane::D)),
+            0x6C => M(Mix::UnpackLow(Lane::Q)),
+            0x6D => M(Mix::UnpackHigh(Lane::Q)),
+            0x74 => I(Int::Equal, Lane::B),
+            0x75 => I(Int::Equal, Lane::W),
+            0x76 => I(Int::Equal, Lane::D),
+            0xD1 => S(Shift::Right, Lane::W),
+            0xD2 => S(Shift::Right, Lane::D),
+            0xD3 => S(Shift::Right, Lane::Q),
+            0xD4 => I(Int::Add, Lane::Q),
+            0xD5 => I(Int::MulLow, Lane::W),
+            0xD8 => I(Int::SubUnsigned, Lane::B),
+            0xD9 => I(Int::SubUnsigned, Lane::W),
+            0xDA => I(Int::MinUnsigned, Lane::B),
+            0xDB => B(Bits::And),
+            0xDC => I(Int::AddUnsigned, Lane::B),
+            0xDD => I(Int::AddUnsigned, Lane::W),
+            0xDE => I(Int::MaxUnsigned, Lane::B),
+            0xDF => B(Bits::AndNot),
+            0xE0 => I(Int::Average, Lane::B),
+            0xE1 => S(Shift::Arithmetic, Lane::W),
+            0xE2 => S(Shift::Arithmetic, Lane::D),
+            0xE3 => I(Int::Average, Lane::W),
+            0xE4 => I(Int::MulHighUnsigned, Lane::W),
+            0xE5 => I(Int::MulHigh, Lane::W),
+            0xE8 => I(Int::SubSigned, Lane::B),
+            0xE9 => I(Int::SubSigned, Lane::W),
+            0xEA => I(Int::MinSigned, Lane::W),
+            0xEB => B(Bits::Or),
+            0xEC => I(Int::AddSigned, Lane::B),
+            0xED => I(Int::AddSigned, Lane::W),
+            0xEE => I(Int::MaxSigned, Lane::W),
+            0xEF => B(Bits::Xor),
+            0xF1 => S(Shift::Left, Lane::W),
+            0xF2 => S(Shift::Left, Lane::D),
+            0xF3 => S(Shift::Left, Lane::Q),
+            0xF4 => M(Mix::MulWide),
+            0xF5 => M(Mix::MulAdd),
+            0xF6 => M(Mix::SumAbsDiff),
+            0xF8 => I(Int::Sub, Lane::B),
+            0xF9 => I(Int::Sub, Lane::W),
+            0xFA => I(Int::Sub, Lane::D),
+            0xFB => I(Int::Sub, Lane::Q),
+            0xFC => I(Int::Add, Lane::B),
+            0xFD => I(Int::Add, Lane::W),
+            0xFE => I(Int::Add, Lane::D),
+            _ => return None,
+        })
+    }
+}
+
 /// 整数の SSE2 の命令 (0x66 の形と、F3・F2 の MOVDQU・MOVQ・PSHUFHW・PSHUFLW・CVTDQ2PD・CVTPD2DQ)。
 ///
 /// # 契約
@@ -228,24 +320,17 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
 fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes)?;
     let src = rm.xmm();
-    let int = |op: Int, lane: Lane| Sse::Int { op, lane, dst: reg, src };
-    let mix = |op: Mix| Sse::Mix { op, dst: reg, src };
-    let shift = |op: Shift, lane: Lane| Sse::Shift { op, lane, dst: reg, count: Count::Xmm(src) };
+    if prefix == Mandatory::Op
+        && let Some(kind) = Lanewise::of(opcode)
+    {
+        return Ok(match kind {
+            Lanewise::Int(op, lane) => Sse::Int { op, lane, dst: reg, src },
+            Lanewise::Mix(op) => Sse::Mix { op, dst: reg, src },
+            Lanewise::Bits(op) => Sse::Bits { op, dst: reg, src },
+            Lanewise::Shift(op, lane) => Sse::Shift { op, lane, dst: reg, count: Count::Xmm(src) },
+        });
+    }
     Ok(match (prefix, opcode) {
-        (Mandatory::Op, 0x60) => mix(Mix::UnpackLow(Lane::B)),
-        (Mandatory::Op, 0x61) => mix(Mix::UnpackLow(Lane::W)),
-        (Mandatory::Op, 0x62) => mix(Mix::UnpackLow(Lane::D)),
-        (Mandatory::Op, 0x63) => mix(Mix::PackSigned(Lane::W)),
-        (Mandatory::Op, 0x64) => int(Int::Greater, Lane::B),
-        (Mandatory::Op, 0x65) => int(Int::Greater, Lane::W),
-        (Mandatory::Op, 0x66) => int(Int::Greater, Lane::D),
-        (Mandatory::Op, 0x67) => mix(Mix::PackUnsigned),
-        (Mandatory::Op, 0x68) => mix(Mix::UnpackHigh(Lane::B)),
-        (Mandatory::Op, 0x69) => mix(Mix::UnpackHigh(Lane::W)),
-        (Mandatory::Op, 0x6A) => mix(Mix::UnpackHigh(Lane::D)),
-        (Mandatory::Op, 0x6B) => mix(Mix::PackSigned(Lane::D)),
-        (Mandatory::Op, 0x6C) => mix(Mix::UnpackLow(Lane::Q)),
-        (Mandatory::Op, 0x6D) => mix(Mix::UnpackHigh(Lane::Q)),
         (Mandatory::Op, 0x6E) => Sse::MoveToXmm { xmm: reg, src: rm.place(Width::W32) },
         (Mandatory::Op, 0x6F) => Sse::Move { aligned: true, way: Way::Load, xmm: reg, other: src },
         (Mandatory::Rep, 0x6F) => Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: src },
@@ -274,66 +359,23 @@ fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opco
             };
             Sse::Shift { op, lane, dst: target, count: Count::Imm(count) }
         }
-        (Mandatory::Op, 0x74) => int(Int::Equal, Lane::B),
-        (Mandatory::Op, 0x75) => int(Int::Equal, Lane::W),
-        (Mandatory::Op, 0x76) => int(Int::Equal, Lane::D),
         (Mandatory::Op, 0x7E) => Sse::MoveFromXmm { dst: rm.place(Width::W32), xmm: reg },
         (Mandatory::Rep, 0x7E) => Sse::MoveQuad { way: Way::Load, xmm: reg, other: src },
         (Mandatory::Op, 0x7F) => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: src },
         (Mandatory::Rep, 0x7F) => Sse::Move { aligned: false, way: Way::Store, xmm: reg, other: src },
         (Mandatory::Op, 0xC4) => Sse::InsertWord { dst: reg, src: rm.place(Width::W16), index: cur.u8()? },
         (Mandatory::Op, 0xC5) => Sse::ExtractWord { dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()?, index: cur.u8()? },
-        (Mandatory::Op, 0xD1) => shift(Shift::Right, Lane::W),
-        (Mandatory::Op, 0xD2) => shift(Shift::Right, Lane::D),
-        (Mandatory::Op, 0xD3) => shift(Shift::Right, Lane::Q),
-        (Mandatory::Op, 0xD4) => int(Int::Add, Lane::Q),
-        (Mandatory::Op, 0xD5) => int(Int::MulLow, Lane::W),
         (Mandatory::Op, 0xD6) => Sse::MoveQuad { way: Way::Store, xmm: reg, other: src },
         (Mandatory::Op, 0xD7) => Sse::MoveMask { lane: Lane::B, dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()? },
-        (Mandatory::Op, 0xD8) => int(Int::SubUnsigned, Lane::B),
-        (Mandatory::Op, 0xD9) => int(Int::SubUnsigned, Lane::W),
-        (Mandatory::Op, 0xDA) => int(Int::MinUnsigned, Lane::B),
-        (Mandatory::Op, 0xDB) => Sse::Bits { op: Bits::And, dst: reg, src },
-        (Mandatory::Op, 0xDC) => int(Int::AddUnsigned, Lane::B),
-        (Mandatory::Op, 0xDD) => int(Int::AddUnsigned, Lane::W),
-        (Mandatory::Op, 0xDE) => int(Int::MaxUnsigned, Lane::B),
-        (Mandatory::Op, 0xDF) => Sse::Bits { op: Bits::AndNot, dst: reg, src },
-        (Mandatory::Op, 0xE0) => int(Int::Average, Lane::B),
-        (Mandatory::Op, 0xE1) => shift(Shift::Arithmetic, Lane::W),
-        (Mandatory::Op, 0xE2) => shift(Shift::Arithmetic, Lane::D),
-        (Mandatory::Op, 0xE3) => int(Int::Average, Lane::W),
-        (Mandatory::Op, 0xE4) => int(Int::MulHighUnsigned, Lane::W),
-        (Mandatory::Op, 0xE5) => int(Int::MulHigh, Lane::W),
         (Mandatory::Op, 0xE6) => Sse::Convert { kind: Convert::DoublesToInts(true), dst: reg, src },
         (Mandatory::Rep, 0xE6) => Sse::Convert { kind: Convert::IntsToDoubles, dst: reg, src },
         (Mandatory::Repne, 0xE6) => Sse::Convert { kind: Convert::DoublesToInts(false), dst: reg, src },
         (Mandatory::Op, 0xE7) => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
-        (Mandatory::Op, 0xE8) => int(Int::SubSigned, Lane::B),
-        (Mandatory::Op, 0xE9) => int(Int::SubSigned, Lane::W),
-        (Mandatory::Op, 0xEA) => int(Int::MinSigned, Lane::W),
-        (Mandatory::Op, 0xEB) => Sse::Bits { op: Bits::Or, dst: reg, src },
-        (Mandatory::Op, 0xEC) => int(Int::AddSigned, Lane::B),
-        (Mandatory::Op, 0xED) => int(Int::AddSigned, Lane::W),
-        (Mandatory::Op, 0xEE) => int(Int::MaxSigned, Lane::W),
-        (Mandatory::Op, 0xEF) => Sse::Bits { op: Bits::Xor, dst: reg, src },
-        (Mandatory::Op, 0xF1) => shift(Shift::Left, Lane::W),
-        (Mandatory::Op, 0xF2) => shift(Shift::Left, Lane::D),
-        (Mandatory::Op, 0xF3) => shift(Shift::Left, Lane::Q),
-        (Mandatory::Op, 0xF4) => mix(Mix::MulWide),
-        (Mandatory::Op, 0xF5) => mix(Mix::MulAdd),
-        (Mandatory::Op, 0xF6) => mix(Mix::SumAbsDiff),
         (Mandatory::Op, 0xF7) => {
             let mask = rm.reg()?;
             let at = MemRef { seg: prefixes.seg, base: Some(Reg::Edi), index: None, disp: 0, addr: prefixes.addr };
             Sse::MaskedStore { src: reg, mask, at }
         }
-        (Mandatory::Op, 0xF8) => int(Int::Sub, Lane::B),
-        (Mandatory::Op, 0xF9) => int(Int::Sub, Lane::W),
-        (Mandatory::Op, 0xFA) => int(Int::Sub, Lane::D),
-        (Mandatory::Op, 0xFB) => int(Int::Sub, Lane::Q),
-        (Mandatory::Op, 0xFC) => int(Int::Add, Lane::B),
-        (Mandatory::Op, 0xFD) => int(Int::Add, Lane::W),
-        (Mandatory::Op, 0xFE) => int(Int::Add, Lane::D),
         _ => return Err(DecodeError::Unsupported),
     })
 }

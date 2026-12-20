@@ -198,6 +198,11 @@ pub(super) fn x87_case(seed: u64, count: usize) -> Case {
     looping_case(seed, count, sake_harness::x87_program, sake_harness::x87_entry)
 }
 
+/// 種 `seed` の、x87 と MMX の命令を混ぜた列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_program`]・[`sake_harness::x87_entry`])。
+pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
+    looping_case(seed, count, sake_harness::mmx_program, sake_harness::x87_entry)
+}
+
 /// 種 `seed` で `program` の `count` 個の命令の列に先頭へ戻る分岐を足し、`entry` の入口の状態にした場合。
 fn looping_case(seed: u64, count: usize, program: fn(&mut Rng, usize) -> Vec<u8>, entry: fn(&mut Rng, &mut sake_harness::Ram, &[u8]) -> sake_cpu::Cpu) -> Case {
     let mut rng = Rng::new(seed);

@@ -432,6 +432,75 @@ impl Fpu {
     }
 }
 
+/// MMX の状態に移った x87 の状態 (TOP が 0 で、全てのレジスタが空きでない)。作れるのは [`Fpu::enter_mmx`] だけで、
+/// MM レジスタを書くのはこれを通す (移らずに MM レジスタを書くことは書けない)。
+pub struct MmxState<'a> {
+    /// 移った x87 の状態。
+    fpu: &'a mut Fpu,
+}
+
+impl MmxState<'_> {
+    /// MM`i` を `value` にする: 物理的なレジスタ R`i` の仮数を `value`、符号と指数 (ビット 64 から 79) を全て 1 にする。
+    ///
+    /// # 契約
+    /// - 後: R(`i` の下位 3 ビット) が仮数 `value`・符号と指数が 0xFFFF @test(mmx_registers_overlap_the_x87_registers)
+    /// - 変える: self.fpu
+    ///
+    /// 篩型で絞らない: MM レジスタの値は生のビットの並びで、番号は下位 3 ビットだけを使うので全ての値を受け付ける
+    #[flux_rs::spec(fn(&mut Self, RegBits, u64))]
+    pub fn set(&mut self, i: RegBits, value: u64) {
+        if let Some(slot) = self.fpu.regs.get_mut(usize::from(i % 8)) {
+            *slot = F80 { significand: value, sign_exponent: u16::MAX };
+        }
+    }
+}
+
+impl Fpu {
+    /// MM`i` (物理的なレジスタ R`i` の仮数。空きでも、前に置いた値)。
+    ///
+    /// # 契約
+    /// - 後: R(`i` の下位 3 ビット) の仮数 @test(mmx_registers_overlap_the_x87_registers)
+    ///
+    /// 篩型で絞らない: MM レジスタの値は生のビットの並びで、番号は下位 3 ビットだけを使うので全ての値を受け付ける
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, RegBits) -> u64)]
+    pub fn mm(&self, i: RegBits) -> u64 {
+        self.regs.get(usize::from(i % 8)).map_or(0, |reg| reg.significand)
+    }
+
+    /// x87 から MMX の状態へ移る (EMMS の他の MMX の命令の完了): TOP を 0、全てのレジスタを空きでなくする。
+    /// 状態語の他のビット・制御語・FIP・FOP・FDP は変えない (Intel SDM 9.5.1 表 9-2)。
+    ///
+    /// # 契約
+    /// - 後: TOP が 0 で全てのレジスタが空きでない。MM レジスタを書ける印を返す @test(mmx_registers_overlap_the_x87_registers) @test(mmx_instructions_enter_the_mmx_state)
+    /// - 変える: self
+    pub const fn enter_mmx(&mut self) -> MmxState<'_> {
+        self.top = 0;
+        self.empty = 0;
+        MmxState { fpu: self }
+    }
+
+    /// TOP を 0 にする (空きの印・他は変えない)。MMX の命令がメモリへ書けなかったとき、Intel の実機は TOP だけを 0 にする。
+    ///
+    /// # 契約
+    /// - 後: TOP が 0 @test(mmx_store_faults_keep_the_measured_transition)
+    /// - 変える: self.top
+    pub(crate) const fn clear_top(&mut self) {
+        self.top = 0;
+    }
+
+    /// EMMS: TOP を 0、全てのレジスタを空きにする (中身・状態語の他のビット・制御語・FIP・FOP・FDP は変えない。
+    /// Intel SDM 9.5.1 表 9-2)。
+    ///
+    /// # 契約
+    /// - 後: TOP が 0 で全てのレジスタが空き @test(mmx_registers_overlap_the_x87_registers)
+    /// - 変える: self.top, self.empty
+    pub const fn leave_mmx(&mut self) {
+        self.top = 0;
+        self.empty = 0xFF;
+    }
+}
+
 impl Default for Fpu {
     fn default() -> Fpu {
         Fpu::INIT

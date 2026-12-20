@@ -641,6 +641,7 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
+            | Op::Mmx(_)
             | Op::Cpuid
             | Op::Call { .. }
             | Op::Jmp { .. }
