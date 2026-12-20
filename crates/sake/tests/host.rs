@@ -1,5 +1,5 @@
 //! ホストとの境界の値 (`host`) の性質: 記憶域の失敗の番号は往復し、境界が出していない番号は
-//! 戻らない。道筋の畳みは ASCII の大文字と小文字だけを除き、冪等である。転送の続きは
+//! 戻らない。道筋の畳みは Windows 実機の大文字の表で写し、冪等である。転送の続きは
 //! 運んだバイト数を足し合わせた位置から始まる。実行の識別は 1 から順に、二度と同じ値を返さない。
 
 #[cfg(test)]
@@ -8,7 +8,7 @@ mod host {
 
     use kome::{HostError, InstanceId};
     use proptest::prelude::*;
-    use sake::host::{FileToken, HostPath, Payload, Runs, StorageError, Transfer};
+    use sake::host::{fold_unit, FileToken, HostPath, Payload, Runs, StorageError, Transfer};
 
     #[test]
     fn storage_errors_round_trip_their_codes() {
@@ -16,6 +16,46 @@ mod host {
         assert_eq!(codes.len(), StorageError::ALL.len(), "番号は失敗ごとに違う");
         for error in StorageError::ALL {
             assert_eq!(StorageError::from_code(error.code()), Some(error));
+        }
+    }
+
+    /// Windows 実機の LCMAP_UPPERCASE の表 (guest/casemap.golden の upper.AAAA=BBBB。載らない単位は変わらない)。
+    fn measured_upper() -> Vec<u16> {
+        let mut table: Vec<u16> = (0..=u16::MAX).collect();
+        for line in include_str!("../../../guest/casemap.golden").lines() {
+            let Some((from, to)) = line.strip_prefix("upper.").and_then(|rest| rest.split_once('=')) else { continue };
+            let (Ok(from), Ok(to)) = (u16::from_str_radix(from, 16), u16::from_str_radix(to, 16)) else { panic!("読めない行: {line}") };
+            if let Some(slot) = table.get_mut(usize::from(from)) {
+                *slot = to;
+            }
+        }
+        table
+    }
+
+    /// NTFS の名前の照合は全ての UTF-16 単位を測った大文字の表で写す (Unicode の畳み方ではない。
+    /// guest/namecase.golden が Windows 実機での名前の同一視を確かめる)。写しは冪等。
+    #[test]
+    fn folding_follows_the_measured_upper_table() {
+        let upper = measured_upper();
+        for (unit, want) in (0..=u16::MAX).zip(upper.iter().copied()) {
+            assert_eq!(fold_unit(unit), want, "{unit:04X}");
+            assert_eq!(fold_unit(want), want, "{unit:04X} の写しは冪等");
+        }
+        assert_ne!(fold_unit(0x212A), fold_unit(u16::from(b'k')), "Kelvin 記号は k と別の名前");
+        assert_ne!(fold_unit(0x00DF), fold_unit(0x1E9E), "ß と ẞ は別の名前");
+    }
+
+    /// 表はサロゲートの単位を写さず、他の単位をサロゲートへ写さない (`fold_char` が補助面の文字をそのまま返し、
+    /// 基本面の文字を一文字に写すことの前提)。
+    #[test]
+    fn the_upper_table_keeps_surrogates_apart() {
+        for unit in 0..=u16::MAX {
+            let surrogate = (0xD800..=0xDFFF).contains(&unit);
+            let folded = fold_unit(unit);
+            assert_eq!(surrogate, (0xD800..=0xDFFF).contains(&folded), "{unit:04X} -> {folded:04X}");
+            if surrogate {
+                assert_eq!(folded, unit);
+            }
         }
     }
 

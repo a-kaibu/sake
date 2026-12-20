@@ -36,6 +36,9 @@ fn storage_codes(text: &str) -> Vec<(String, u64)> {
     codes
 }
 
+/// JavaScript の大文字・小文字の表を使う関数 (Windows 実機の表と違う)。
+const JS_CASE_TABLES: [&str; 5] = ["toLowerCase", "toUpperCase", "toLocaleLowerCase", "toLocaleUpperCase", "localeCompare"];
+
 /// `text` の中の `prefix` に続く数。
 fn number_after(text: &str, prefix: &str) -> Option<u64> {
     let rest = text.lines().find_map(|line| line.trim_start().strip_prefix(prefix))?;
@@ -141,6 +144,18 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
         if !given {
             report.add(ADAPTER_RS, 1, format!("受け口の import {name} を与えるものが無い ({SAKE_MJS} か {EXPORTS_RS})"));
         }
+    }
+    // JavaScript の大文字・小文字の表は Windows 実機の表と違う (Kelvin 記号と k など。guest/namecase.golden)。
+    // 名前の照合は sake_node.wasm の sake_fold_unit (Rust の fold_name と同じ測った表) で行い、JavaScript の表は使わない。
+    for (at, line) in script.lines().enumerate() {
+        for word in JS_CASE_TABLES {
+            if line.contains(word) {
+                report.add(SAKE_MJS, at.saturating_add(1), format!("`{word}` は Windows と違う大文字・小文字の表。名前は sake_fold_unit で畳む"));
+            }
+        }
+    }
+    if !script.contains("exports.sake_fold_unit") || !exports.contains("pub extern \"C\" fn sake_fold_unit(") {
+        report.add(SAKE_MJS, 1, format!("名前の照合が {EXPORTS_RS} の sake_fold_unit (測った大文字の表) を使っていない"));
     }
     // JavaScript の記憶域の失敗の番号は、Rust の StorageError::code と同じ (違えば失敗を取り違える)。
     let codes = storage_codes(repo.text(HOST_RS));
@@ -304,6 +319,16 @@ pub(crate) fn unpassed_exports(repo: &mut Repo) {
 /// 自己試験: JavaScript が無い関数を呼ぶ。
 pub(crate) fn missing_export(repo: &mut Repo) {
     repo.edit(EXPORTS_RS, |text| text.replace("pub extern \"C\" fn sake_jit_scratch(", "pub extern \"C\" fn sake_scratch("));
+}
+
+/// 自己試験: JavaScript のホストが名前を JavaScript の小文字の表で畳む。
+pub(crate) fn js_case_table(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("String.fromCharCode(foldUnit(name.charCodeAt(at)))", "name.charAt(at).toLowerCase()"));
+}
+
+/// 自己試験: JavaScript のホストが測った大文字の表を使わない。
+pub(crate) fn js_fold_unused(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("instance.exports.sake_fold_unit", "instance.exports.sake_fold"));
 }
 
 /// 自己試験: JavaScript の記憶域の失敗の番号が Rust と食い違う。

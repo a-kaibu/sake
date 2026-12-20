@@ -113,6 +113,18 @@ pub(in crate::win) fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
 }
 
+/// 単位 `unit` の大文字 (LCMAP_UPPERCASE。ファイルの名前の照合も同じ表: NTFS は名前の単位をこの写しで
+/// 大文字にして比べる。guest/namecase.golden)。
+///
+/// 篩型で絞らない: 単位も写しも 16 ビットの全ての値をとる
+///
+/// # 契約
+/// - 後: 実機で測った LCMAP_UPPERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests namecase::the_default_host_matches_windows)
+#[flux_rs::sig(fn(u16) -> u16)]
+pub(crate) fn upper(unit: u16) -> u16 {
+    map(Case::Upper, unit)
+}
+
 /// 入力の長さの引数。0 は呼ぶ側で誤りにしてある。
 ///
 /// # 契約

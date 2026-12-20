@@ -264,14 +264,16 @@ functions = [
 
 [[guard]]
 replaces = "japanese-names"
-keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
+keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を Windows 実機の大文字の表 (LCMAP_UPPERCASE と同じ。Unicode の畳み方ではない) で ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
 tests = [
-    "sake-node::node node::node_names_are_matched_with_unicode_case_folding",
-    "sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding",
+    "sake-node::node node::node_names_are_matched_with_the_measured_upper_table",
+    "sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table",
     "sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused",
     "sake::sjispath sjispath::measured_cases_fold_together",
     "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
     "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
+    "sake::guests namecase::the_default_host_matches_windows",
+    "sake::host host::folding_follows_the_measured_upper_table",
 ]
 functions = [
     "crates/sake/src/host/mod.rs fold_name",
