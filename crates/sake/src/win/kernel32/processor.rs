@@ -65,6 +65,8 @@ const RULES: [Rule; 64] = {
     rules[13] = Rule::Bit(Register::BasicEcx, 0);
     rules[14] = Rule::Bit(Register::BasicEcx, 13);
     rules[17] = Rule::Xsave;
+    // 21 (VIRT_FIRMWARE_ENABLED): 番号 1 の ECX 5 (VMX)。CI の実行機の 0 の機種と 1 の機種で揃う (guest/cpufeature.golden)。
+    rules[21] = Rule::Bit(Register::BasicEcx, 5);
     rules[22] = Rule::Bit(Register::StructuredEbx, 0);
     rules[23] = Rule::Fixed(true);
     rules[28] = Rule::Bit(Register::BasicEcx, 30);

@@ -758,6 +758,8 @@ sake::guests fonts::any_working_host_matches_windows
 sake::guests fonts::the_default_host_matches_windows
 sake::guests fontselect::any_working_host_matches_windows
 sake::guests fontselect::the_default_host_matches_windows
+sake::guests formatlang::any_working_host_matches_windows
+sake::guests formatlang::the_default_host_matches_windows
 sake::guests formatmsg::any_working_host_matches_windows
 sake::guests formatmsg::the_default_host_matches_windows
 sake::guests frame::any_working_host_matches_windows

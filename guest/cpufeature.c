@@ -12,6 +12,8 @@
  * - 40 AVX2 (番号 7 の EBX 5 と AVX)・41 AVX512F (EBX 16 と OSXSAVE と XCR0 の 0xE6)・42 ERMS (EBX 9)・
  *   33 RDPID (番号 7 の ECX 22)・22 RDWRFSGSBASE (番号 7 の EBX 0)・60 BMI2 (番号 7 の EBX 8)。番号 7 は最大の番号が
  *   7 以上のときだけ読む
+ * - 21 VIRT_FIRMWARE_ENABLED (番号 1 の ECX 5、VMX)。CI の Windows の実行機は機種で 0 と 1 に分かれ、どちらも
+ *   この CPUID のビットと揃うかを確かめる
  * 11 (DAZ) は CPU が DAZ を持っても (FXSAVE の MXCSR_MASK のビット 6) 実機は 0 を返したので、値そのものを書く。
  * 32 ビットのプロセスでは 15 (64 ビットの CMPXCHG128) は 0 とみなす。
  */
@@ -69,6 +71,7 @@ static void derive(void) {
     derived[14] = bit(one[2], 13);
     derived[15] = 0;
     derived[17] = bit(one[2], 26) && osxsave;
+    derived[21] = bit(one[2], 5);
     derived[22] = bit(seven[1], 0);
     derived[28] = bit(one[2], 30);
     derived[32] = bit(ext1[3], 27);

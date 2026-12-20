@@ -1522,6 +1522,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "formatlang"
+about = "言語の資源が無い言語を FormatMessageA・FormatMessageW に渡したときの最後のエラーが版で決まるか呼んだ順で決まるかのゲスト (`guest/formatlang.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "formatmsg"
 about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
 golden = true
