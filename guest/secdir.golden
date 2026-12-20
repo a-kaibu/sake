@@ -1,1 +1,16 @@
 secdir: start
+len4 ok error=0x00001234
+len4.again fail error=0x000000b7
+len4.rm ok error=0x00001234
+len0 ok error=0x00001234
+len0.rm ok error=0x00001234
+len12 ok error=0x00001234
+len12.rm ok error=0x00001234
+len12.inherit ok error=0x00001234
+len12.inherit.rm ok error=0x00001234
+len100 ok error=0x00001234
+len100.rm ok error=0x00001234
+drive fail error=0x000000b7
+root fail error=0x000000b7
+missing_parent fail error=0x00000003
+secdir: exit
