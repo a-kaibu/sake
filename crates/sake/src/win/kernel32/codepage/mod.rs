@@ -571,6 +571,21 @@ pub(crate) fn western_unit(byte: u8) -> u16 {
     u16::from(byte)
 }
 
+/// 既定の ANSI コードページ `code_page` のバイトの列を UTF-16 にする ([`ansi`] の逆)。
+///
+/// # 契約
+/// - 拒む: 932 で変換できない列があれば `None`
+/// - 後: 932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ単位、1252 は表の文字 @test(sake::guests process::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
+pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
+    match code_page {
+        CodePage::Western => Some(bytes.iter().map(|byte| western_unit(*byte)).collect()),
+        CodePage::Japanese => cp932::decode(bytes, Invalid::Fail).ok(),
+    }
+}
+
 /// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約

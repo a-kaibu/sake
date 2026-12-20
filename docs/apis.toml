@@ -145,6 +145,13 @@ verified = ["sortkey.golden: char.0x00000001, char.0x00000002, char.0x00000003, 
 
 [[api]]
 module = "kernel32"
+name = "LCMapStringEx"
+contract = "NULL (利用者の既定) と測った地域の名前 (en-US・ja-JP・!x-sys-default-locale・空・xx-ZZ、ASCII の大文字と小文字を区別しない) は LCMapStringW の 0x411 と同じ写しと誤り (全ての単位で同じ)。予約は見ない。大きさの欄が 0 の版の情報は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、並べ方のハンドル 1 は 0 と ERROR_INVALID_PARAMETER。"
+unsupported = ["Kernel32Case::UnmeasuredLocaleName", "Kernel32Case::UnmeasuredVersionInfo", "Kernel32Case::UnmeasuredSortHandle", "Kernel32Case::NonAsciiName", "Kernel32Case::NameOver260Chars", "Kernel32Case::UnmeasuredFlag", "Kernel32Case::UnmeasuredLocale", "Kernel32Case::UnmeasuredErrorPair", "Kernel32Case::NullBufferAnySize", "Kernel32Case::InputLengthBelowMinus2", "Kernel32Case::UnreadableWritableMemory", "Kernel32Case::SequenceOver4GiB", "Kernel32Case::PartlyOverlappingBuffers"]
+verified = ["lcmapex.golden: ex.en-US.lower, ex.ja-JP.upper, ex.system.lower, ex.invariant.lower, ex.EN-us.lower, ex.null.upper, call.size, call.size_minus1, call.minus1, call.minus1.dest, call.short, call.short.dest, call.zero_len, call.null_text, call.null_dest, call.flags0, call.bad_name, call.bad_name_size, call.version, call.version.dest, call.reserved, call.reserved.dest, call.sort, call.sort.dest"]
+
+[[api]]
+module = "kernel32"
 name = "LoadLibraryExW"
 contract = "Windows で測った名前 (api-ms-win-*・ext-ms-win-* と kernel32・kernelbase・user32・advapi32) は測った行き先の DLL (kernel32・kernelbase・kernel.appcore・combase・user32・advapi32) を読み込んだ数を増やしてハンドルを返し、最後のエラーを測ったとおりにする (winrt は ERROR_FILE_NOT_FOUND、user32 の LOAD_LIBRARY_SEARCH_SYSTEM32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない)。読み込んだゲストの DLL と実行ファイルはその基底、無い名前は NULL と ERROR_MOD_NOT_FOUND。"
 unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured"]
@@ -1553,6 +1560,13 @@ name = "GetModuleFileNameA"
 contract = "NULL と実行ファイルの基底は C:\\<名前> (既定の ANSI コードページのバイト)、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
 unsupported = ["Kernel32Case::ImportedTablePathUnmeasured"]
 verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error", "exename.golden: module"]
+
+[[api]]
+module = "kernel32"
+name = "GetModuleFileNameW"
+contract = "GetModuleFileNameA と同じパスを UTF-16 の単位で書く (実行ファイルは置いた名前、他は ANSI のパスを既定の ANSI コードページから変換したもの)。数も単位で数え、切り詰め・最後のエラー・知らない基底は A 版と同じ。"
+unsupported = ["Kernel32Case::ImportedTablePathUnmeasured"]
+verified = ["process.golden: modulew.length_matches_a, modulew.units_match_a, modulew.error, modulew.fit.length, modulew.fit.terminated, modulew.fit.error, modulew.short.returns_size, modulew.short.terminated, modulew.short.after, modulew.short.error, modulew.one.returns, modulew.one.first, modulew.one.second, modulew.one.error, modulew.zero.returns, modulew.zero.first, modulew.zero.error, modulew.unknown.returns, modulew.unknown.error"]
 
 [[api]]
 module = "kernel32"
@@ -3843,6 +3857,13 @@ name = "InitializeCriticalSection"
 contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。値を返さない。構造へ書けなければアクセス違反。"
 unsupported = ["Kernel32Case::ReinitializeCriticalSection"]
 verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count"]
+
+[[api]]
+module = "kernel32"
+name = "InitializeSListHead"
+contract = "頭の 8 バイトを 0 にする (前後は変えない)。8 の倍数でない番地も同じ。最後のエラーは変えない。書けなければアクセス違反の例外。"
+unsupported = []
+verified = ["sysmisc.golden: slist.aligned, slist.off4"]
 
 [[api]]
 module = "user32"

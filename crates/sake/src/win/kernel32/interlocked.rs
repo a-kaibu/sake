@@ -1,8 +1,9 @@
-//! kernel32 の InterlockedIncrement・InterlockedDecrement・InterlockedExchange。
+//! kernel32 の InterlockedIncrement・InterlockedDecrement・InterlockedExchange・InitializeSListHead。
 //!
 //! sake は関数の呼び出しの間に他のスレッドを進めないので、読んで書く一続きはそのまま不可分になる。
 //! Windows 実機 (guest/krkrboot.golden) で測った規則: 増減は新しい値を、交換は前の値を返し、32 ビットで回る。
 //! 4 の倍数でない番地も同じ。最後のエラーは変えない。
+//! InitializeSListHead は頭の 8 バイトを 0 にする (guest/sysmisc.golden の slist.*)。
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -13,7 +14,8 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 不可分の操作の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(Kernel32, "InitializeSListHead", initialize_slist_head),
     api!(Kernel32, "InterlockedIncrement", interlocked_increment),
     api!(Kernel32, "InterlockedDecrement", interlocked_decrement),
     api!(Kernel32, "InterlockedExchange", interlocked_exchange),
@@ -89,3 +91,40 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
     exchange(ctx, target, move |_| value, Answer::Old)
 }
+
+/// SLIST_HEADER の大きさ (x86 は次の項目の 4 バイトと深さの 2 バイトと数の 2 バイト)。
+const SLIST_HEADER: usize = 8;
+
+/// 空のリストの頭 (次の項目 NULL、深さ 0、数 0)。
+///
+/// # 契約
+/// - 後: 次の項目・深さ・数が全て 0 の 8 バイト (guest/sysmisc.golden の slist.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(slist_empty_header)
+#[flux_rs::sig(fn() -> [u8; 8])]
+const fn empty_slist_header() -> [u8; SLIST_HEADER] {
+    let next = 0u32.to_le_bytes();
+    let [depth_low, depth_high] = 0u16.to_le_bytes();
+    let [count_low, count_high] = 0u16.to_le_bytes();
+    let [n0, n1, n2, n3] = next;
+    [n0, n1, n2, n3, depth_low, depth_high, count_low, count_high]
+}
+
+/// `InitializeSListHead(頭)`: 空の一方向の不可分のリストにする。
+///
+/// # 契約
+/// - 拒む: 書けなければアクセス違反の返事
+/// - 後: 頭の 8 バイトを 0 にする (前後は変えない)。8 の倍数でない番地も同じ。最後のエラーは変えない (guest/sysmisc.golden の slist.aligned・slist.off4) @test(sake::guests sysmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn initialize_slist_head(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(head), &empty_slist_header()).or_raise(at)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(0))
+}
+
+#[cfg(kani)]
+mod proofs;

@@ -26,4 +26,6 @@ disable.exe returned=0x00000001 error=0x000004d2
 disable.kernel32 returned=0x00000001 error=0x000004d2
 disable.null returned=0x00000000 error=0x0000007e
 disable.bogus returned=0x00000000 error=0x0000007e
+slist.aligned before=0xabababab head=0x00000000 0x00000000 after=0xabababab error=0x00001234
+slist.off4 before=0xabababab head=0x00000000 0x00000000 after=0xabababab error=0x00001234
 sysmisc: end

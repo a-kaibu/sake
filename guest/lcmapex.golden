@@ -1,1 +1,32 @@
 lcmapex: start
+ex.en-US.lower=0x00000000
+ex.en-US.upper=0x00000000
+ex.ja-JP.lower=0x00000000
+ex.ja-JP.upper=0x00000000
+ex.system.lower=0x00000000
+ex.system.upper=0x00000000
+ex.invariant.lower=0x00000000
+ex.invariant.upper=0x00000000
+ex.EN-us.lower=0x00000000
+ex.EN-us.upper=0x00000000
+ex.null.lower=0x00000000
+ex.null.upper=0x00000000
+call.size=0x00000002 error=0x000004d2
+call.size_minus1=0x00000003 error=0x000004d2
+call.minus1=0x00000003 error=0x000004d2
+call.minus1.dest=0x00000041 0x00000042 0x00000000 0x0000eeee
+call.short=0x00000000 error=0x0000007a
+call.short.dest=0x0000eeee 0x0000eeee
+call.zero_len=0x00000000 error=0x00000057
+call.null_text=0x00000000 error=0x00000057
+call.null_dest=0x00000000 error=0x00000057
+call.flags0=0x00000000 error=0x000003ec
+call.bad_name=0x00000002 error=0x000004d2
+call.bad_name_size=0x00000002 error=0x000004d2
+call.version=0x00000000 error=0x0000007a
+call.version.dest=0x0000eeee 0x0000eeee
+call.reserved=0x00000002 error=0x000004d2
+call.reserved.dest=0x00000041 0x00000042
+call.sort=0x00000000 error=0x00000057
+call.sort.dest=0x0000eeee 0x0000eeee
+lcmapex: exit

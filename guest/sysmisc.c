@@ -1,12 +1,13 @@
 /*
  * 起動で呼ばれる小さな kernel32 の関数の縦断シナリオ (GetSystemInfo・HeapSetInformation・
- * DisableThreadLibraryCalls)。
+ * DisableThreadLibraryCalls・InitializeSListHead)。
  *
  * - GetSystemInfo: 全ての欄。CPU に依る欄は CPUID と、プロセッサーの数とマスクは GetProcessAffinityMask の
  *   システムのマスクと比べた結果を書く。
  * - HeapSetInformation: プロセスのヒープと NULL に、種類 0 (互換の情報: 0・1・2・3)・1 (壊れたら終える)・
  *   3 (資源の最適化)・他の種類と、長さ・NULL の組み合わせ。
  * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
+ * - InitializeSListHead: 8 バイトに揃った頭と 4 バイトずれた頭 (前後のバイトと最後のエラー)。
  */
 #include "out.h"
 
@@ -31,6 +32,7 @@ IMPORT HANDLE WINAPI GetProcessHeap(void);
 IMPORT BOOL WINAPI HeapSetInformation(HANDLE heap, DWORD kind, void *info, DWORD length);
 IMPORT BOOL WINAPI DisableThreadLibraryCalls(HANDLE module);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+IMPORT void WINAPI InitializeSListHead(void *head);
 
 #define MARK 1234u
 
@@ -71,11 +73,12 @@ static void system_info(void) {
     family = (regs[0] >> 8) & 0xFu;
     model = (regs[0] >> 4) & 0xFu;
     stepping = regs[0] & 0xFu;
-    if (family == 0xFu) {
-        family += (regs[0] >> 20) & 0xFFu;
-    }
+    /* 拡張のモデルは元の系列 (拡張の系列を足す前) が 6 か 15 のときに足す (AMD の系列 0x19 は元の系列 15)。 */
     if (family == 6u || family == 0xFu) {
         model |= ((regs[0] >> 16) & 0xFu) << 4;
+    }
+    if (family == 0xFu) {
+        family += (regs[0] >> 20) & 0xFFu;
     }
     line("info.level_is_family", info.level == family);
     line("info.revision_is_model_stepping", info.revision == ((model << 8) | stepping));
@@ -133,6 +136,40 @@ static void disable(const char *name, HANDLE module) {
     put("\r\n");
 }
 
+/* InitializeSListHead: 8 バイトに揃った所と 4 バイトずれた所の頭を、前後 4 バイトと共に 0xAB で埋めてから書く。 */
+static void slist(void) {
+    static unsigned char area[32];
+    DWORD offsets[2];
+    DWORD k;
+    unsigned char *base = area;
+    while (((DWORD)base & 7u) != 0) {
+        base++;
+    }
+    offsets[0] = 8;
+    offsets[1] = 12;
+    for (k = 0; k < 2; k++) {
+        DWORD i;
+        DWORD *words = (DWORD *)(base + offsets[k] - 4);
+        for (i = 0; i < 16; i++) {
+            base[offsets[k] - 4 + i] = 0xABu;
+        }
+        SetLastError(0x1234u);
+        InitializeSListHead(base + offsets[k]);
+        put(k == 0 ? "slist.aligned" : "slist.off4");
+        put(" before=");
+        put_hex(words[0]);
+        put(" head=");
+        put_hex(words[1]);
+        put(" ");
+        put_hex(words[2]);
+        put(" after=");
+        put_hex(words[3]);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmisc: start\r\n");
@@ -142,6 +179,7 @@ void entry(void) {
     disable("disable.kernel32", GetModuleHandleA("kernel32.dll"));
     disable("disable.null", NULL);
     disable("disable.bogus", (HANDLE)0x12340000u);
+    slist();
     put("sysmisc: end\r\n");
     ExitProcess(42);
 }

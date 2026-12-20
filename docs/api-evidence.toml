@@ -659,3 +659,21 @@ apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", 
 clauses = []
 kani = "menu_item_state_bits"
 domain = "GetMenuState・CheckMenuItem・EnableMenuItem の項目の状態"
+
+[[check]]
+apis = ["kernel32!LCMapStringEx"]
+clauses = []
+kani = "lcmapex_measured_names"
+domain = "kernel32 の地域の名前で問う写し"
+
+[[check]]
+apis = ["kernel32!InitializeSListHead"]
+clauses = []
+kani = "slist_empty_header"
+domain = "InitializeSListHead が書く空の頭。書き込みは guest/sysmisc.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetModuleFileNameW"]
+clauses = []
+kani = "module_path_written"
+domain = "GetModuleFileNameW が書く UTF-16 のパスのバイト。パスの中身は guest/process.c の縦断試験"

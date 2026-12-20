@@ -14,7 +14,7 @@ use crate::win::cases::Kernel32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::kernel32::codepage::ansi;
+use crate::win::kernel32::codepage::{ansi, wide};
 use crate::win::error::WinError;
 use crate::win::{Env, PAGE, Reply, Windows, state};
 use crate::end::End;
@@ -27,10 +27,11 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
     api!(Kernel32, "GetCommandLineW", get_command_line_w),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
+    api!(Kernel32, "GetModuleFileNameW", get_module_file_name_w),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
@@ -155,43 +156,102 @@ fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
     Ok(Reply::Return(ctx.dll().process_text.command_line_wide))
 }
 
-/// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
-/// 書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。
+/// モジュールのパスの文字の幅。
+#[derive(Clone, Copy, Debug)]
+enum Width {
+    /// ANSI のバイト (GetModuleFileNameA)。
+    Ansi,
+    /// UTF-16 の単位 (GetModuleFileNameW)。
+    Wide,
+}
+
+/// GetModuleFileNameA・W の共通の手順。Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを
+/// 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。W 版は同じ数を
+/// 単位で数え、パスを ANSI コードページから UTF-16 にしたもの (実行ファイルは置いた名前そのもの)。
 ///
 /// # 契約
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
-/// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
+/// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外 @test(sake::guests process::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Width, u32, u32, u32) -> Result<Reply, End>)]
+fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Width, module: u32, buffer: u32, size: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
+    let table = needs::table_path(ctx, module);
+    let text = match (path_source(image.is_some(), table), image, table) {
+        (PathSource::Image, Some(path), _) => path,
+        (PathSource::Table, _, TablePath::Known(path)) => path.as_bytes().to_vec(),
+        (PathSource::Unmeasured, _, _) => return Err(unsupported(api, Kernel32Case::ImportedTablePathUnmeasured)),
+        (PathSource::Missing | PathSource::Image | PathSource::Table, _, _) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
+    };
+    let mut units: Vec<u16> = match width {
+        Width::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
+        Width::Wide if module == 0 || module == ctx.core().image_base => ctx.dll().process_text.exe_path.encode_utf16().collect(),
+        Width::Wide => wide(&text, ctx.core().code_page).ok_or(state("ANSI のパスを UTF-16 にできない"))?,
+    };
+    let length = u32::try_from(units.len()).map_err(|_| state("パスの長さ"))?;
+    let fits = length < size;
+    let keep = usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?;
+    let bytes = written_path(&mut units, width, fits, keep);
+    if size != 0
+        && let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_raise(at)?
+    {
+        return Ok(reply);
+    }
+    if fits {
+        // 成功は最後のエラーを 0 にする (guest/process.golden の module.error・modulew.error)。
+        ctx.set_last_error(WinError::SUCCESS)?;
+        return Ok(Reply::Return(length));
+    }
+    ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
+}
+
+/// バッファへ書くパスのバイト: 収まらなければ `keep` 文字に切り詰め、終わりの 0 を足して、ANSI は一文字 1 バイト、
+/// UTF-16 は 2 バイト (小さい方から) にする。
+///
+/// # 契約
+/// - 後: 収まれば全ての文字と 0、収まらなければ先頭の `keep` 文字と 0 を、文字の幅のバイトで並べたもの @test(sake::guests process::the_default_host_matches_windows) @kani(module_path_written)
+/// - 変える: units
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: パスはどの長さでも (切り詰めて並べるだけ)
+#[flux_rs::sig(fn(&mut Vec<u16>, Width, bool, usize) -> Vec<u8>)]
+fn written_path(units: &mut Vec<u16>, width: Width, fits: bool, keep: usize) -> Vec<u8> {
+    if !fits {
+        units.truncate(keep);
+    }
+    units.push(0);
+    match width {
+        Width::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
+        Width::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
+    }
+}
+
+/// # 契約
+/// - 拒む: パスやバッファの大きさを表せなければ `End`
+/// - 後: [`module_file_name`] の ANSI のバイト @test(sake::guests process::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
-    let table = needs::table_path(ctx, module);
-    let mut text = match (path_source(image.is_some(), table), image, table) {
-        (PathSource::Image, Some(path), _) => path,
-        (PathSource::Table, _, TablePath::Known(path)) => path.as_bytes().to_vec(),
-        (PathSource::Unmeasured, _, _) => return Err(unsupported("GetModuleFileNameA", Kernel32Case::ImportedTablePathUnmeasured)),
-        (PathSource::Missing | PathSource::Image | PathSource::Table, _, _) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
-    };
-    let length = u32::try_from(text.len()).map_err(|_| state("パスの長さ"))?;
-    let fits = length < size;
-    if !fits {
-        text.truncate(usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?);
-    }
-    if size != 0
-        && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), &text).or_raise(at)?
-    {
-        return Ok(reply);
-    }
-    if fits {
-        // 成功は最後のエラーを 0 にする (guest/process.golden の module.error)。
-        ctx.set_last_error(WinError::SUCCESS)?;
-        return Ok(Reply::Return(length));
-    }
-    ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
+    module_file_name(ctx, "GetModuleFileNameA", Width::Ansi, module, buffer, size)
+}
+
+/// # 契約
+/// - 拒む: パスやバッファの大きさを表せなければ `End`
+/// - 後: [`module_file_name`] の UTF-16 の単位 @test(sake::guests process::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    module_file_name(ctx, "GetModuleFileNameW", Width::Wide, module, buffer, size)
 }
 
 /// UTF-16 の列を終わりの 0 と共にバイトの列の後ろへ足し、足した位置を返す。

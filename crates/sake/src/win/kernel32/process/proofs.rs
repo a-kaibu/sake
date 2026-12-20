@@ -1,7 +1,7 @@
-//! GetStartupInfoA・GetStartupInfoW の構造体の形 (`startup_record`) と、W 版の名前を足す `append_wide` の性質。
+//! GetStartupInfoA・GetStartupInfoW の構造体の形 (`startup_record`) と、W 版の名前を足す `append_wide`、GetModuleFileNameA・W が書くパスのバイト (`written_path`) の性質。
 //! ゲストのメモリへの書き込みと Windows 実機との照合は guest/modules.c の縦断試験。
 
-use super::{STARTF_USESTDHANDLES, STARTUP_INFO_LEN, append_wide, startup_record};
+use super::{STARTF_USESTDHANDLES, STARTUP_INFO_LEN, Width, append_wide, startup_record, written_path};
 
 fn word(bytes: &[u8; 68], index: usize) -> u32 {
     let at = index * 4;
@@ -50,4 +50,27 @@ fn wide_append_layout() {
     assert_eq!(text[kept + unit * 2], units[unit].to_le_bytes()[0]);
     assert_eq!(text[kept + unit * 2 + 1], units[unit].to_le_bytes()[1]);
     assert_eq!(&text[kept + count * 2..], &[0, 0]);
+}
+
+/// GetModuleFileNameA・W が書くバイト: 切り詰めと終わりの 0 と文字の幅。
+#[kani::proof]
+#[kani::unwind(5)]
+fn module_path_written() {
+    let path: [u16; 3] = kani::any();
+    let keep: usize = kani::any();
+    kani::assume(keep <= 3);
+    let fits: bool = kani::any();
+    let kept = if fits { 3 } else { keep };
+    let mut units = path.to_vec();
+    let ansi = written_path(&mut units, Width::Ansi, fits, keep);
+    assert_eq!(ansi.len(), kept + 1);
+    assert_eq!(ansi.last(), Some(&0));
+    let mut units = path.to_vec();
+    let wide = written_path(&mut units, Width::Wide, fits, keep);
+    assert_eq!(wide.len(), (kept + 1) * 2);
+    assert_eq!(wide.get(kept * 2..), Some(&[0u8, 0][..]));
+    if kept > 0 {
+        assert_eq!(wide.first().copied(), Some(path[0].to_le_bytes()[0]));
+        assert_eq!(ansi.first().copied(), Some(path[0].to_le_bytes()[0]));
+    }
 }

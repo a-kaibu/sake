@@ -51,6 +51,7 @@ GetModuleHandleA@4
 GetCommandLineA@0
 GetCommandLineW@0
 GetModuleFileNameA@12
+GetModuleFileNameW@12
 GetEnvironmentVariableA@12
 SetEnvironmentVariableA@8
 GetTempPathA@8
@@ -69,6 +70,7 @@ TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
 InitializeCriticalSection@4
+InitializeSListHead@4
 DeleteCriticalSection@4
 EnterCriticalSection@4
 TryEnterCriticalSection@4

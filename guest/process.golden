@@ -25,6 +25,44 @@ zero.first=0x00000023
 zero.error=0x0000007a
 unknown.returns=0x00000000
 unknown.error=0x0000007e
+modulew: exe
+modulew.length_matches_a=0x00000001
+modulew.units_match_a=0x00000001
+modulew.error=0x00000000
+modulew.fit.length=0x00000001
+modulew.fit.terminated=0x00000001
+modulew.fit.error=0x00000000
+modulew.short.returns_size=0x00000001
+modulew.short.terminated=0x00000001
+modulew.short.after=0x00002323
+modulew.short.error=0x0000007a
+modulew.one.returns=0x00000001
+modulew.one.first=0x00000000
+modulew.one.second=0x00002323
+modulew.one.error=0x0000007a
+modulew.zero.returns=0x00000000
+modulew.zero.first=0x00002323
+modulew.zero.error=0x0000007a
+modulew: kernel32
+modulew.length_matches_a=0x00000001
+modulew.units_match_a=0x00000001
+modulew.error=0x00000000
+modulew.fit.length=0x00000001
+modulew.fit.terminated=0x00000001
+modulew.fit.error=0x00000000
+modulew.short.returns_size=0x00000001
+modulew.short.terminated=0x00000001
+modulew.short.after=0x00002323
+modulew.short.error=0x0000007a
+modulew.one.returns=0x00000001
+modulew.one.first=0x00000000
+modulew.one.second=0x00002323
+modulew.one.error=0x0000007a
+modulew.zero.returns=0x00000000
+modulew.zero.first=0x00002323
+modulew.zero.error=0x0000007a
+modulew.unknown.returns=0x00000000
+modulew.unknown.error=0x0000007e
 handles.0=0x00000000 error=0x00001234
 handles.1=0x00000001 error=0x00001234
 handles.20=0x00000014 error=0x00001234

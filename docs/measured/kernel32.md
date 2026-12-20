@@ -76,3 +76,21 @@
 - GetLocaleInfoA の英語の名前の A 版はその地域の ANSI コードページのバイトで、既定の ANSI コードページによらない
   (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
   コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
+
+## LCMapStringEx (guest/lcmapex.golden)
+
+- en-US・ja-JP・!x-sys-default-locale・空 (不変)・EN-us・NULL の LCMAP_LOWERCASE・LCMAP_UPPERCASE は、全ての単位
+  (0000..FFFF) で LCMapStringW(0x411) と同じ写し。知らない形の名前 xx-ZZ も誤りにならず同じ答え。
+- 誤りは LCMapStringW と同じ (足りない入れ物は書かずに 0 と ERROR_INSUFFICIENT_BUFFER、長さ 0・NULL の列・NULL の入れ物は
+  ERROR_INVALID_PARAMETER、旗 0 は ERROR_INVALID_FLAGS)。成功は最後のエラーを変えない。
+- 予約の引数は見ない。大きさの欄が 0 の版の情報 (NLSVERSIONINFO) は書かずに 0 と ERROR_INSUFFICIENT_BUFFER。
+  並べ方のハンドル 1 は 0 と ERROR_INVALID_PARAMETER。
+- Visual C++ 2015 以後の C 実行時ライブラリは起動で GetUserDefaultLocaleName の名前 (日本語版は ja-JP) と 256 単位で問う。
+
+## GetModuleFileNameW と InitializeSListHead (guest/process.golden・sysmisc.golden)
+
+- GetModuleFileNameW は A 版と同じ長さ・同じ文字 (ASCII のパス) を単位で書き、切り詰め (size - 1 単位と 0、size と
+  ERROR_INSUFFICIENT_BUFFER)・成功で最後のエラー 0・知らない基底の ERROR_MOD_NOT_FOUND も A 版と同じ。
+- InitializeSListHead は頭の 8 バイトだけを 0 にする。8 の倍数でない番地も同じ。最後のエラーは変えない。
+- GetSystemInfo の wProcessorRevision: 拡張のモデルは元の系列 (拡張の系列を足す前) が 6 か 15 のときに足す
+  (AMD の CPUID 0x00A10F11 は系列 0x19、リビジョン 0x1101)。
