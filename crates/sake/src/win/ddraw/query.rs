@@ -6,14 +6,13 @@
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_word, surface, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, hand_out, new_object, read_word, surface, write_out};
 use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
-use kome::Resource;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Reply, Windows};
@@ -539,10 +538,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     let mut cloned = surface(ctx.dll(), API, surf)?.clone();
     cloned.owns_backing = false;
     let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
-    let children = device(ctx.dll(), API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    device_mut(ctx.dll_mut(), API, this)?.children = children;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
+    hand_out(ctx, API, this, addr, out)
 }
 
 /// # 契約

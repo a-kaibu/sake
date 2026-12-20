@@ -268,14 +268,39 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// 作った DirectDraw の子の数を一つ増やす。
 ///
 /// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`。子の数があふれれば `Limit(Objects)`
-/// - 後: DirectDraw 本体の子の数を一つ増やした
+/// - 拒む: DirectDraw 本体でなければ `End`。子の数か参照があふれれば `Limit(Objects)`
+/// - 後: DirectDraw 本体の参照と子の数を一つずつ増やした
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn adopt(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(), End> {
-    let device = device_mut(ctx.dll_mut(), api, this)?;
-    device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    // 実機: 子 (面・色表・クリッパ・装置・頂点バッファ) は本体の参照を一つ持つ —
+    // 作ると本体の参照の数が増える (comref2 プローブ: CreateSurface で 2 から 3)。
+    let (children, refs) = {
+        let device = device(ctx.dll(), api, this)?;
+        let children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        let refs = ctx.dll().objects.get(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        (children, refs)
+    };
+    // 上で確かめたので失敗しない書き込み
+    if let Some(object) = ctx.dll_mut().objects.get_mut(&this) {
+        object.refs = refs;
+        if let Kind::Device(device) = &mut object.kind {
+            device.children = children;
+        }
+    }
     Ok(())
+}
+
+/// # 契約
+/// - 拒む: DirectDraw 本体でないか書けない出力先なら `End`
+/// - 後: 子に数えて番地を書いて DD_OK
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数えた後で書けずに止まる
+/// - 順序: 数えてから番地を書く
+pub(super) fn hand_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, addr: u32, out: u32) -> Result<Reply, End> {
+    adopt(ctx, api, this)?;
+    write_out(ctx, api, out, &addr.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// 方法の名前 (扱わない使い方の報告に使う)。
@@ -332,6 +357,20 @@ fn add_ref_name(ddraw: &Ddraw, this: u32) -> &'static str {
 const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
 const ANY_RELEASE: &str = "IDirectDraw7::Release";
 
+/// 参照を一つ増やしてオブジェクトの番地を書き、DD_OK を返す。
+///
+/// # 契約
+/// - 拒む: オブジェクトでないか書けない出力先なら `End`
+/// - 後: 参照を増やして番地を書いて DD_OK
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+/// - 順序: 参照を増やしてから書く
+pub(super) fn retained_answer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, addr: u32) -> Result<Reply, End> {
+    retain(ctx, api, addr)?;
+    write_out(ctx, api, out, &addr.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
 /// 参照を一つ増やす。増やした後の数を返す。
 ///
 /// # 契約
@@ -340,6 +379,12 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+    // 実機: IDirect3D7 のインターフェイスは本体と参照の数を分けない — AddRef/Release は本体の数を動かし、
+    // 返り値も連続する (comref3 プローブ: d3d の addref で本体の数が 2 から 3 に動いた)。
+    let this = match ctx.dll().objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::D3d7 { device }) => *device,
+        _ => this,
+    };
     let refs = retained(ctx.dll(), api, this)?;
     set_refs(ctx.dll_mut(), this, refs);
     Ok(refs)
@@ -388,19 +433,15 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 ///
 /// # 契約
 /// - 拒む: オブジェクトが無いか参照が 0 なら `End` (内部の不変条件の違反)。子か古いインターフェイスが残る DirectDraw 本体、Lock したままの面を壊すなら `End`
-/// - 後: 参照が残れば数を減らして返す。0 になれば、オブジェクトを外し、古いインターフェイスなら本体の印を外し、面なら付けた色表とクリッパの参照を減らして主面の印を外すか画素のメモリを解放し、面・色表・クリッパなら本体の子の数を減らして、COM の区画を解放し 0 を返す
+/// - 後: IDirect3D7 のインターフェイスなら本体の参照に転送する。参照が残れば数を減らして返す。0 になれば、オブジェクトを外し、本体なら IDirect3D7 のインターフェイスを外して区画を解放し、古いインターフェイスなら本体の印を外し、面なら付けた色表とクリッパの参照を減らして主面の印を外すか画素のメモリを解放し、子なら本体の子の数を減らして本体の参照を減らし (尽きれば本体も壊す)、COM の区画を解放し 0 を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で、付けたものの解放やメモリの解放が止まる
-/// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数を減らし、最後に区画を解放する
+/// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数と本体の参照を減らし、最後に区画を解放する
 pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, End> {
-    // 実機: 本体の参照が尽きる時、本体の持つ IDirect3D7 の参照を先に手放す (d3dver.golden の dd7-rel=0)。
-    // 手放すと子の数も減るので、あとの検査はその結果で進む。
-    if let Some(object) = ctx.dll().objects.get(&this)
-        && object.refs == 1
-        && let Kind::Device(device) = &object.kind
-        && let Some(d3d) = device.d3d
-    {
-        drop_ref(ctx, d3d)?;
+    // 実機: IDirect3D7 は本体と同じ参照の器 — 参照の操作は本体に転送する (comref3 プローブ)。
+    if let Some(Kind::D3d7 { device }) = ctx.dll().objects.get(&this).map(|object| &object.kind) {
+        let device = *device;
+        return drop_ref(ctx, device);
     }
     let object = ctx.dll_mut().objects.get_mut(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
@@ -423,9 +464,18 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
     }
     let removed = ctx.dll_mut().objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
+        Kind::Device(device) => {
+            // 本体と参照の器を分かつ IDirect3D7 のインターフェイスは本体と共に壊れる — 参照の数が
+            // 尽きた時点で利用者の参照は残っていない (数を分けるので)。drop_ref を通すと本体への
+            // 転送で循環するので、外して区画を解放するだけにする。
+            if let Some(d3d) = device.d3d {
+                ctx.dll_mut().objects.remove(&d3d);
+                ctx.free_com_object(d3d)?;
+            }
+        }
         Kind::Legacy { device } => device_mut(ctx.dll_mut(), api, device)?.legacy = None,
         // 版のある古いインターフェイスは本体と結ばない — 戻す場所が無い。
-        Kind::Device(_) | Kind::LegacyVersioned { .. } => {}
+        Kind::LegacyVersioned { .. } => {}
         Kind::Surface(surface) => {
             for attached in [surface.palette, surface.clipper].into_iter().flatten() {
                 drop_ref(ctx, attached)?;
@@ -449,7 +499,6 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
         Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _, rects: _ }) => orphan(ctx, api, device)?,
         Kind::D3d7 { device } => {
             device_mut(ctx.dll_mut(), api, device)?.d3d = None;
-            orphan(ctx, api, device)?;
         }
         Kind::Device7(device7) => {
             // 実機: 装置を解放しても IDirect3D7 の参照は減らない (d3d7dev.golden — 装置を全部解放した後でも
@@ -474,13 +523,16 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 /// 作った DirectDraw の子の数を一つ減らす。
 ///
 /// # 契約
-/// - 拒む: DirectDraw 本体でないか、子の数が 0 なら `End` (内部の不変条件の違反)
-/// - 後: DirectDraw 本体の子の数を一つ減らした
+/// - 拒む: DirectDraw 本体でないか、子の数が 0 なら `End` (内部の不変条件の違反)。本体の参照を返す時は `drop_ref` に従う
+/// - 後: DirectDraw 本体の子の数を一つ減らし、参照を一つ返した (尽きれば本体も壊す)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — `drop_ref` に従う
 fn orphan(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(), End> {
-    let device = device_mut(ctx.dll_mut(), api, this)?;
-    device.children = device.children.checked_sub(1).ok_or(state("DirectDraw の子の数"))?;
+    let children = device(ctx.dll(), api, this)?.children.checked_sub(1).ok_or(state("DirectDraw の子の数"))?;
+    device_mut(ctx.dll_mut(), api, this)?.children = children;
+    // 実機: 子の持っていた本体の参照を返す — 最後の子の破棄で本体の参照が尽きれば本体も壊れる
+    // (comref4 プローブ: 面の参照が 0 になった時、本体の数が 2 から 1 に戻った)。
+    drop_ref(ctx, this)?;
     Ok(())
 }
 
@@ -518,12 +570,20 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
     // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
     if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
         let wanted = read_in(ctx, API, iid, 16)?;
-        if wanted != IID_IDIRECT3D7 {
-            return Err(unsupported(API, DdrawCase::D3d7OtherInterface));
+        if wanted == IID_IDIRECT3D7 {
+            return retained_answer(ctx, API, out, this);
         }
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
-        return Ok(Reply::Return(DD_OK));
+        // 実機: IDirect3D7 に IID_IDirectDraw7 を問い合わせると本体を返す (comref5 プローブの
+        // d3d-qi-dd7 — hr=0 で本体と同じポインタ)。版の違う IID は E_NOINTERFACE (d3d-qi-dd4)。
+        if wanted == IID_IDIRECTDRAW7 {
+            let Some(Kind::D3d7 { device }) = ctx.dll().objects.get(&this).map(|object| &object.kind) else {
+                return Err(unsupported(API, DdrawCase::NotDirectDrawObject));
+            };
+            let device = *device;
+            return retained_answer(ctx, API, out, device);
+        }
+        // 実機: 版の違う IID や未知の IID は E_NOINTERFACE (comref5 プローブの d3d-qi-dd4)。
+        return Ok(Reply::Return(E_NOINTERFACE_DD));
     }
     // 実機: 装置に IID_IDirect3DDevice7 を問い合わせると同じオブジェクトを返し、
     // 未知の IID は E_NOINTERFACE (d3d7misc.golden の qidev・qiunk)
@@ -533,9 +593,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
         if wanted != IID_IDIRECT3DDEVICE7 {
             return Ok(Reply::Return(E_NOINTERFACE));
         }
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
-        return Ok(Reply::Return(DD_OK));
+        return retained_answer(ctx, API, out, this);
     }
     // 実機: 頂点バッファに IID_IDirect3DVertexBuffer7 を問い合わせると同じオブジェクトを返し、
     // 装置や未知の IID は E_NOINTERFACE (d3d7load.golden の vbqi-self/dev/bogus)
@@ -545,15 +603,12 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
         if wanted != IID_IDIRECT3DVERTEXBUFFER7 {
             return Ok(Reply::Return(E_NOINTERFACE));
         }
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
-        return Ok(Reply::Return(DD_OK));
+        return retained_answer(ctx, API, out, this);
     }
     let legacy = device(ctx.dll(), API, this)?.legacy;
     let wanted = read_in(ctx, API, iid, 16)?;
     let addr = if wanted == IID_IDIRECTDRAW7 {
-        retain(ctx, API, this)?;
-        this
+        return retained_answer(ctx, API, out, this);
     } else if wanted == IID_IDIRECTDRAW {
         if legacy.is_some() {
             return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
@@ -566,12 +621,10 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
             return Err(unsupported(API, DdrawCase::D3d7QueriedTwice));
         }
         let addr = new_object(ctx, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
-        // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
-        // 本体が壊れる時に手放す (d3dver.golden の d3d7-rel=1)。
-        retain(ctx, API, addr)?;
-        let device = device_mut(ctx.dll_mut(), API, this)?;
-        device.d3d = Some(addr);
-        device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        // 実機: IDirect3D7 は本体と参照の数を分かつ — 問い合わせは本体の数を一つ増やす
+        // (comref2 プローブ: QI の後で本体の数が 1 から 2)。
+        retain(ctx, API, this)?;
+        device_mut(ctx.dll_mut(), API, this)?.d3d = Some(addr);
         addr
     } else if wanted == IID_IDIRECTDRAW4 {
         // 実機: v7 の本体に v4 を問い合わせると通る (ddver.golden の dd7-qi-dd4)。
@@ -650,9 +703,7 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
         return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
     }
     let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None, rects: None }))?;
-    adopt(ctx, API, this)?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
+    hand_out(ctx, API, this, addr, out)
 }
 
 /// # 契約
@@ -698,9 +749,7 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
     // 実機 (ddpal.golden): GetCaps は INITIALIZE と ALPHA を落とす。作るときに落としておく。
     let caps = flags & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
     let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { device: this, caps, entries }))?;
-    adopt(ctx, API, this)?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
+    hand_out(ctx, API, this, addr, out)
 }
 
 /// CreateSurface の DDSURFACEDESC2 が求める面。

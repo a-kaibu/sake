@@ -1926,10 +1926,9 @@ verified = ["d3d7enum.golden: enum-all, enum-stop2, enum-stop1, seen"]
 [[api]]
 module = "ddraw"
 name = "IDirect3D7::QueryInterface"
-contract = "IID_IDirect3D7 なら参照の数を増やして自らを書いて DD_OK。"
+contract = "IID_IDirect3D7 なら参照の数を増やして自らを書いて DD_OK。IID_IDirectDraw7 なら参照の数を増やして本体を書いて DD_OK。それ以外の IID は E_NOINTERFACE。参照の数は本体と分かつ (comref プローブ)。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::D3d7OtherInterface",
 ]
 verified = ["d3d7dev.golden: d7-qi-self, d7-qi-same, d7-qi-release"]
 

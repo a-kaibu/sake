@@ -18,7 +18,6 @@ cases! {
         ClipperWithoutWindowToPrimary = "ウィンドウを決めていないクリッパの主面への転送",
         ColorKeyHighByte = "上の 8 ビットが 0 でない画素の色のキーでの転送",
         ColorKeyUnusedBits = "色に使わないビットのある色のキー",
-        D3d7OtherInterface = "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる",
         D3d7QueriedTwice = "IDirect3D7 を二度目に問い合わせる",
         Dc16BitSurface = "16 ビットの面の DC",
         DcPaletteless8Bit = "色表を付けていない 8 ビットの面の DC",

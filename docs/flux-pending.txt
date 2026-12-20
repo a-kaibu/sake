@@ -590,6 +590,7 @@ crates/sake/src/win/ddraw/api.rs	device_mut
 crates/sake/src/win/ddraw/api.rs	direct_draw_create_ex
 crates/sake/src/win/ddraw/api.rs	drop_ref
 crates/sake/src/win/ddraw/api.rs	guid
+crates/sake/src/win/ddraw/api.rs	hand_out
 crates/sake/src/win/ddraw/api.rs	kind
 crates/sake/src/win/ddraw/api.rs	kind_mut
 crates/sake/src/win/ddraw/api.rs	new_object
@@ -603,6 +604,7 @@ crates/sake/src/win/ddraw/api.rs	read_word
 crates/sake/src/win/ddraw/api.rs	release
 crates/sake/src/win/ddraw/api.rs	restore_all_surfaces
 crates/sake/src/win/ddraw/api.rs	retain
+crates/sake/src/win/ddraw/api.rs	retained_answer
 crates/sake/src/win/ddraw/api.rs	set_cooperative_level
 crates/sake/src/win/ddraw/api.rs	surface
 crates/sake/src/win/ddraw/api.rs	surface_mut
@@ -2383,6 +2385,7 @@ crates/sake/src/win/user32/defproc.rs	point
 crates/sake/src/win/user32/defproc.rs	set_title
 crates/sake/src/win/user32/display.rs	enum_display_settings_a
 crates/sake/src/win/user32/display.rs	mode
+crates/sake/src/win/user32/drawtext.rs	draw_text_a
 crates/sake/src/win/user32/enumerate.rs	enum_windows
 crates/sake/src/win/user32/enumerate.rs	get_window_thread_process_id
 crates/sake/src/win/user32/enumerate.rs	returned
