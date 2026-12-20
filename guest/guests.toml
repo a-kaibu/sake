@@ -320,6 +320,11 @@ about = "待ちの期限が時計の割り込みの格子で解けることと S
 golden = true
 
 [[guest]]
+name = "nchit"
+about = "ウィンドウの手続きが WM_NCHITTEST に HTCLIENT 以外を返したときのマウスの入力のゲスト (`guest/nchit.c`)。"
+golden = true
+
+[[guest]]
 name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true

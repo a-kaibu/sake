@@ -1,0 +1,217 @@
+nchit: start
+class=0x00000001
+class.under=0x00000001
+windows=0x00000001
+proc hwnd=top msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+proc hwnd=top msg=0x00000046 wparam=0x00000000
+proc hwnd=top msg=0x00000046 wparam=0x00000000
+proc hwnd=top msg=0x0000001c wparam=0x00000001
+proc hwnd=top msg=0x00000086 wparam=0x00000001 lparam=0
+proc hwnd=top msg=0x00000006 wparam=0x00000001 lparam=0
+proc hwnd=top msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+proc hwnd=top msg=0x00000282 wparam=0x00000002 lparam=0x00000000
+proc hwnd=top msg=0x00000007 wparam=0x00000000 lparam=0
+proc hwnd=top msg=0x00000085 wparam=0x00000001 lparam=0x00000000
+proc hwnd=top msg=0x00000014 wparam=0x01000008 lparam=0x00000000
+proc hwnd=top msg=0x00000047 wparam=0x00000000
+after.show.top
+get hwnd=top msg=0x0000000f wparam=0x00000000 lparam=0x00000000 pt=0x00000200,0x00000180
+proc hwnd=top msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+foreground=0x00000001
+after.foreground
+cursor.set=0x00000001
+after.cursor
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000096,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02000001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000200 wparam=0x00000000 lparam=0x00000032,0x0000003c pt=0x00000096,0x000000a0
+proc hwnd=top msg=0x00000200 wparam=0x00000000 at=0x00000032,0x0000003c
+caption
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02000002
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a0 wparam=0x00000002 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x000000a0 wparam=0x00000002 at=0x00000097,0x000000a0
+send.click=0x00000002
+after.click
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010002
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a1 wparam=0x00000002 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x000000a1 wparam=0x00000002 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020002
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000002 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000002 at=0x00000097,0x000000a0
+send.again=0x00000002
+after.again
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010002
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a3 wparam=0x00000002 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x000000a3 wparam=0x00000002 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020002
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000002 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000002 at=0x00000097,0x000000a0
+send.wheel=0x00000001
+after.wheel
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000097,0x000000a0
+get hwnd=top msg=0x0000020a wparam=0x00780000 lparam=0x00000097,0x000000a0 pt=0x00000097,0x000000a0
+proc hwnd=top msg=0x0000020a wparam=0x00780000 at=0x00000097,0x000000a0
+border
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02000012
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a0 wparam=0x00000012 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x000000a0 wparam=0x00000012 at=0x00000098,0x000000a0
+send.click=0x00000002
+after.click
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010012
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a1 wparam=0x00000012 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x000000a1 wparam=0x00000012 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020012
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000012 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000012 at=0x00000098,0x000000a0
+send.again=0x00000002
+after.again
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010012
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a3 wparam=0x00000012 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x000000a3 wparam=0x00000012 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020012
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000012 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000012 at=0x00000098,0x000000a0
+send.wheel=0x00000001
+after.wheel
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000098,0x000000a0
+get hwnd=top msg=0x0000020a wparam=0x00780000 lparam=0x00000098,0x000000a0 pt=0x00000098,0x000000a0
+proc hwnd=top msg=0x0000020a wparam=0x00780000 at=0x00000098,0x000000a0
+nowhere
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02000000
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a0 wparam=0x00000000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x000000a0 wparam=0x00000000 at=0x00000099,0x000000a0
+send.click=0x00000002
+after.click
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010000
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a1 wparam=0x00000000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x000000a1 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020000
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000000 at=0x00000099,0x000000a0
+send.again=0x00000002
+after.again
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010000
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a3 wparam=0x00000000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x000000a3 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020000
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0x00000000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0x00000000 at=0x00000099,0x000000a0
+send.wheel=0x00000001
+after.wheel
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x00000099,0x000000a0
+get hwnd=top msg=0x0000020a wparam=0x00780000 lparam=0x00000099,0x000000a0 pt=0x00000099,0x000000a0
+proc hwnd=top msg=0x0000020a wparam=0x00780000 at=0x00000099,0x000000a0
+error
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x0200fffe
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a0 wparam=0xfffffffe lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x000000a0 wparam=0xfffffffe at=0x0000009a,0x000000a0
+send.click=0x00000002
+after.click
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x0201fffe
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a1 wparam=0xfffffffe lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x000000a1 wparam=0xfffffffe at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x0202fffe
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0xfffffffe lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0xfffffffe at=0x0000009a,0x000000a0
+send.again=0x00000002
+after.again
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x0201fffe
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a3 wparam=0xfffffffe lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x000000a3 wparam=0xfffffffe at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x0202fffe
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x000000a2 wparam=0xfffffffe lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x000000a2 wparam=0xfffffffe at=0x0000009a,0x000000a0
+send.wheel=0x00000001
+after.wheel
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009a,0x000000a0
+get hwnd=top msg=0x0000020a wparam=0x00780000 lparam=0x0000009a,0x000000a0 pt=0x0000009a,0x000000a0
+proc hwnd=top msg=0x0000020a wparam=0x00780000 at=0x0000009a,0x000000a0
+client
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02000001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000200 wparam=0x00000000 lparam=0x00000037,0x0000003c pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000200 wparam=0x00000000 at=0x00000037,0x0000003c
+send.click=0x00000002
+after.click
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000201 wparam=0x00000001 lparam=0x00000037,0x0000003c pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000201 wparam=0x00000001 at=0x00000037,0x0000003c
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000202 wparam=0x00000000 lparam=0x00000037,0x0000003c pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000202 wparam=0x00000000 at=0x00000037,0x0000003c
+send.again=0x00000002
+after.again
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02010001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000201 wparam=0x00000001 lparam=0x00000037,0x0000003c pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000201 wparam=0x00000001 at=0x00000037,0x0000003c
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000020 wparam=top lparam=0x02020001
+proc.result hwnd=top msg=0x00000020 value=0x00000000
+get hwnd=top msg=0x00000202 wparam=0x00000000 lparam=0x00000037,0x0000003c pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x00000202 wparam=0x00000000 at=0x00000037,0x0000003c
+send.wheel=0x00000001
+after.wheel
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009b,0x000000a0
+get hwnd=top msg=0x0000020a wparam=0x00780000 lparam=0x0000009b,0x000000a0 pt=0x0000009b,0x000000a0
+proc hwnd=top msg=0x0000020a wparam=0x00780000 at=0x0000009b,0x000000a0
+transparent
+move=0x00000001
+after.move
+proc hwnd=top msg=0x00000084 wparam=0x00000000 at=0x0000009c,0x000000a0

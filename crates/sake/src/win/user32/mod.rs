@@ -28,6 +28,7 @@ pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(crate) mod accel;
+pub(crate) mod hit;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
