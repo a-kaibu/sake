@@ -18,7 +18,7 @@ use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Named, read_name};
+use crate::win::kernel32::folders::{Chars, Named, read_name};
 use crate::win::ctx::Ctx;
 use crate::win::version::Version;
 use crate::win::{Reply};
@@ -28,8 +28,9 @@ use crate::host::{Create, HostPath, OpenHow, StorageError};
 use crate::pe::Key;
 
 /// ファイルの版の情報の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
+    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
     api!(Version, "VerQueryValueA", ver_query_value_a),
 ];
@@ -53,7 +54,7 @@ enum Target {
     Raise(Reply),
 }
 
-/// 名前 `name` のファイルの版の情報の資源。
+/// 名前 `name` (`chars` の文字) のファイルの版の情報の資源。
 ///
 /// # 契約
 /// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
@@ -62,9 +63,9 @@ enum Target {
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32) -> Result<Target, End>)]
-fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Target, End> {
-    let path = match super::needs::read_path(ctx, api, name)? {
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32, Chars) -> Result<Target, End>)]
+fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: Chars) -> Result<Target, End> {
+    let path = match super::needs::read_path(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(_) => return Err(unsupported(api, VersionCase::InvalidName)),
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
@@ -117,23 +118,24 @@ const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
 }
 
+/// GetFileVersionInfoSizeA・W (`chars` の名前) の答え。
+///
 /// # 契約
 /// - 拒む: `target` の拒むファイル、NULL でない書けないハンドルの出力は `Unsupported`
-/// - 後: ハンドルの出力が NULL でなければ 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 後: ハンドルの出力が NULL でなければ 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND (A 版と W 版で同じ答え) @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetFileVersionInfoSizeA";
-    let found = target(ctx, API, name)?;
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, Chars, u32, u32) -> Result<Reply, End>)]
+fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, name: u32, handle: u32) -> Result<Reply, End> {
+    let found = target(ctx, api, name, chars)?;
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    // NULL のハンドルの出力は書かずに同じ答え (guest/krkrpaths.golden の null_handle.*)。
+    // NULL のハンドルの出力は書かずに同じ答え (guest/krkrpaths.golden の null_handle.*、guest/verw.golden の own_null)。
     if handle != 0 && abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnwritableHandleOut));
+        return Err(unsupported(api, VersionCase::UnwritableHandleOut));
     }
     match found {
         Target::Own(bytes) => {
@@ -146,6 +148,30 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 }
 
 /// # 契約
+/// - 拒む: [`version_size`] の拒むもの
+/// - 後: [`version_size`] の ANSI の名前の答え @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`version_size`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
+fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name, handle)
+}
+
+/// # 契約
+/// - 拒む: [`version_size`] の拒むもの
+/// - 後: [`version_size`] の UTF-16 の名前の答え @test(sake::guests verw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`version_size`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
+fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name, handle)
+}
+
+/// # 契約
 /// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
 /// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -155,7 +181,7 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 #[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoA";
-    let mut bytes = match target(ctx, API, name)? {
+    let mut bytes = match target(ctx, API, name, Chars::Ansi)? {
         Target::Own(bytes) => bytes,
         Target::Fail(_) => return Err(unsupported(API, VersionCase::MissingFile)),
         Target::Raise(reply) => return Ok(reply),

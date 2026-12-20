@@ -806,7 +806,7 @@ kani = "ole32_malloc_gate"
 domain = "IMalloc の関数が受ける番地と CoGetMalloc の文脈"
 
 [[check]]
-apis = ["version!GetFileVersionInfoSizeA"]
+apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW"]
 clauses = []
 kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
@@ -852,6 +852,18 @@ domain = "種類 0x0000-0x0080 と 0x1000-0x1020 × 英語・日本語の地域�
 apis = ["msvcrt!_setmbcp"]
 clauses = []
 kani = "crt_setmbcp_unsupported_matches_the_pair"
+
+[[check]]
+apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW"]
+clauses = []
+kani = "directory_security_fields"
+domain = "CreateDirectory のセキュリティ属性の記述子の欄"
+
+[[check]]
+apis = ["version!GetFileVersionInfoSizeA"]
+clauses = []
+kani = "version_full_size"
+domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
 apis = ["user32!DialogBoxParamA"]

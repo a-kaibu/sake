@@ -1082,6 +1082,8 @@ sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
+sake::guests secdir::any_working_host_matches_windows
+sake::guests secdir::the_default_host_matches_windows
 sake::guests seek::any_working_host_matches_windows
 sake::guests seek::the_default_host_matches_windows
 sake::guests seh::any_working_host_matches_windows
