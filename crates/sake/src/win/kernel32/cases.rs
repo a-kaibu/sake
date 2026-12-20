@@ -240,7 +240,7 @@ cases! {
         UnmeasuredLocaleValidity = "IsValidLocale で測っていない地域か旗",
         UnmeasuredOpenName = "OpenSemaphoreA で測っていない名前 (NULL・空・イベントか mutex の名前)",
         UnmeasuredRights = "測っていない権利",
-        UnmeasuredSortBytes = "0x00 か ASCII でないバイトの並べ方 (Windows で重みを測っていない)",
+        UnmeasuredSortBytes = "0x00・測っていない 2 バイトの文字・0x80 以上の 1 バイトの文字の並べ方 (Windows で重みを測っていない)",
         UnmeasuredSortHandle = "1 でない LCMapStringEx の並べ方のハンドル",
         UnmeasuredTempDirectoryName = "GetTempFileNameA の、名前の誤りのあるディレクトリか名前 (Windows で測っていない)",
         UnmeasuredVersionInfo = "大きさの欄が 0 でない LCMapStringEx の版の情報",

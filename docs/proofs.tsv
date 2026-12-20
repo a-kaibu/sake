@@ -53,6 +53,7 @@ ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減�
 comctl_init_decision	1	InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
 sort_key_shape_and_case	12	sort_key の長さ 1 の全バイトと IGNORECASE の有無。測った ASCII の重みの形 (主・大小・特殊の欄と終端) を確かめる。測っていないバイトは None。
 sort_order_follows_primary_weights	12	測った ASCII 2 文字の全組の sort_key をバイトで比べた順が主の重みの順に従う。
+kana_extra_shape	10	sortkey::kana_extra: 二つまでの任意のかな (主の重み・濁点・大きさ・種類)。FF の数と欄の形、終わりの既定の値を除くこと
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。

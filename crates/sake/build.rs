@@ -12,7 +12,8 @@
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports.golden から作る (build/exports.rs)。
-//! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作る (build/sortkey.rs)。
+//! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
+//! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
@@ -64,6 +65,15 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
+/// 並べ方の重みの表を guest/sortkey.golden (ASCII) と guest/sortkeyja.ja-golden (日本語の 2 バイトの文字) から書き、二つの golden のパスを返す。
+fn sortkey_tables(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
+    let ascii = guest.join("sortkey.golden");
+    emit(out, &ascii, "sortkey_table.rs", sortkey::generate)?;
+    let japanese = guest.join("sortkeyja.ja-golden");
+    emit(out, &japanese, "sortkey_japanese_table.rs", sortkey::japanese)?;
+    Ok((ascii, japanese))
+}
+
 /// SystemParametersInfoA の表を guest/spi.golden と、最初の呼び出しの golden ([`spi::FIRST_ACTIONS`]) から `OUT_DIR/spi_table.rs` に書く。
 fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn Error>> {
     let mut first_goldens = Vec::new();
@@ -112,8 +122,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
     let exports_golden = guest.join("exports.golden");
     emit(&out, &exports_golden, "exports_table.rs", exports::generate)?;
-    let sortkey_golden = guest.join("sortkey.golden");
-    emit(&out, &sortkey_golden, "sortkey_table.rs", sortkey::generate)?;
+    let (sortkey_golden, sortkey_japanese) = sortkey_tables(&guest, &out)?;
     let oemchar = guest.join("oemchar.golden");
     emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
@@ -134,7 +143,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), sortkey_japanese.clone(), menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
@@ -182,6 +191,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", oemchar.display());
     println!("cargo:rerun-if-changed={}", exports_golden.display());
     println!("cargo:rerun-if-changed={}", sortkey_golden.display());
+    println!("cargo:rerun-if-changed={}", sortkey_japanese.display());
     println!("cargo:rerun-if-changed={}", menu_golden.display());
     println!("cargo:rerun-if-changed={}", menu_rc.display());
     println!("cargo:rerun-if-changed={}", localesex.display());

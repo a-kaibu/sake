@@ -388,6 +388,12 @@ kani = "sort_order_follows_primary_weights"
 domain = "2 文字の測った ASCII の全組でキーの順が主の重みの順に従う。他の長さ・文字コードは guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpiA"]
+clauses = []
+kani = "kana_extra_shape"
+domain = "日本語の地域のかなの余りの重み kana_extra の二つまでの任意のかな。文字ごとの重みの値は guest/sortkeyja.c の縦断試験 (808 の日本語版 Windows)。"
+
+[[check]]
 apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetTempPathA"]
 clauses = []
 kani = "directory_name_answer"

@@ -136,6 +136,7 @@ proofs = [
     "sake:comctl_init_decision",
     "sake:sort_key_shape_and_case",
     "sake:sort_order_follows_primary_weights",
+    "sake:kana_extra_shape",
     "sake:directory_name_answer",
     "sake:drive_root_forms",
     "sake:pointer_encoding_round_trip",

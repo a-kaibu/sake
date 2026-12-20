@@ -1,7 +1,7 @@
 //! 並べ方のキー (`sort_key`・`compare_keys`) の、全ての一文字・二文字の列と両方の地域についての性質。重みの値と Windows 実機との照合は
 //! guest/sortkey.c と guest/trialmisc.c の縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
 
-use super::{Weight, compare_keys, sort_key, weight};
+use super::{EXTRA_END, EXTRA_MARK, HIRAGANA, Kana, KanaSize, NORMAL_KANA, Script, Voicing, Weight, compare_keys, kana_extra, sort_key, weight};
 use crate::run::CodePage;
 
 fn any_code_page() -> CodePage {
@@ -46,5 +46,42 @@ fn sort_order_follows_primary_weights() {
     match (weight(byte, code_page), weight(byte | 0x20, code_page)) {
         (Weight::Upper(upper), Weight::Primary(lower)) => assert_eq!(upper, lower),
         _ => panic!("大文字の重みの形が違う"),
+    }
+}
+
+fn any_kana() -> Kana {
+    Kana {
+        primary: kani::any(),
+        voicing: if kani::any() { Voicing::Voiced } else { Voicing::Plain },
+        size: if kani::any() { KanaSize::Small } else { KanaSize::Normal },
+        script: if kani::any() { Script::Katakana } else { Script::Hiragana },
+    }
+}
+
+/// かなの余りの重みは、かなが無ければ空、あれば区切りの FF がちょうど三つで「大きさ (終わりは C6 でない)、FF、02、種類
+/// (終わりは E4 でない)、FF、FF」。普通の大きさのひらがなだけなら FF 02 FF FF (guest/sortkeyja.ja-golden のし・た)。
+#[kani::proof]
+#[kani::unwind(10)]
+fn kana_extra_shape() {
+    let kanas = [any_kana(), any_kana()];
+    let count: usize = kani::any();
+    kani::assume(count <= kanas.len());
+    let Some(kanas) = kanas.get(..count) else { return };
+    let extra = kana_extra(kanas);
+    if kanas.is_empty() {
+        assert!(extra.is_empty());
+        return;
+    }
+    assert_eq!(extra.iter().filter(|&&byte| byte == EXTRA_END).count(), 3);
+    assert!(extra.ends_with(&[EXTRA_END, EXTRA_END]));
+    let Some(first_end) = extra.iter().position(|&byte| byte == EXTRA_END) else { panic!("FF が無い") };
+    assert!(first_end <= kanas.len());
+    assert!(first_end == 0 || extra.get(first_end - 1) != Some(&NORMAL_KANA));
+    assert_eq!(extra.get(first_end + 1), Some(&EXTRA_MARK));
+    let scripts_end = extra.len() - 2;
+    assert!(scripts_end - (first_end + 2) <= kanas.len());
+    assert!(scripts_end == first_end + 2 || extra.get(scripts_end - 1) != Some(&HIRAGANA));
+    if kanas.iter().all(|kana| kana.size == KanaSize::Normal && kana.script == Script::Hiragana) {
+        assert_eq!(extra, [EXTRA_END, EXTRA_MARK, EXTRA_END, EXTRA_END]);
     }
 }
