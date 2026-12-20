@@ -258,6 +258,8 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
+    /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
+    MenuRect(super::menu::rect::Relaying),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
@@ -595,7 +597,7 @@ fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 ///
 /// # 契約
 /// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
+/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる) の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの途中で止まる
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
@@ -605,5 +607,6 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Destroy { hwnd, done } => super::api::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
+        Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }

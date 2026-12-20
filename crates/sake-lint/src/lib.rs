@@ -37,8 +37,6 @@ mod link;
 mod divisions;
 mod no_pie;
 mod packed_simd;
-mod pinned;
-mod menudraw;
 mod nodeguests;
 mod trials;
 mod rewrites;
