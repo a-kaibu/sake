@@ -15,7 +15,9 @@ permissions:
 concurrency:
   # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。PR は新しい push と閉じた (マージした) PR が実行中の
   # run を取り消す (古いコミットの結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめる。
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # PR の組は ref でなく番号で分ける: マージで閉じた PR の run の github.ref は合流先 (refs/heads/main) になり、
+  # ref の組だと main の push の run を取り消していた。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
