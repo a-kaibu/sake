@@ -606,6 +606,8 @@ sake::guests createfont::any_working_host_matches_windows
 sake::guests createfont::the_default_host_matches_windows
 sake::guests critsec::any_working_host_matches_windows
 sake::guests critsec::the_default_host_matches_windows
+sake::guests critsecex::any_working_host_matches_windows
+sake::guests critsecex::the_default_host_matches_windows
 sake::guests crt::any_working_host_matches_windows
 sake::guests crt::the_default_host_matches_windows
 sake::guests crtstart::any_working_host_matches_windows

@@ -156,6 +156,7 @@ FreeResource@4
 GetStartupInfoW@4
 IsProcessorFeaturePresent@4
 InitializeCriticalSectionAndSpinCount@8
+InitializeCriticalSectionEx@12
 GetSystemDefaultLCID@0
 EnumCalendarInfoA@16
 LoadLibraryExW@12
