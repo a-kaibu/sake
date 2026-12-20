@@ -152,12 +152,11 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
 fn written_arity(written: &str) -> Option<usize> {
     let (_, after) = written.split_once("fn")?;
     let mut depth = 0usize;
-    let mut chars = after.chars().peekable();
     let mut started = false;
     let mut count = 0usize;
     let mut filled = false;
     let mut previous = ' ';
-    while let Some(c) = chars.next() {
+    for c in after.chars() {
         let arrow = c == '>' && previous == '-';
         previous = c;
         match c {

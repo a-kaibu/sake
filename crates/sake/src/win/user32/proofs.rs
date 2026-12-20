@@ -202,3 +202,15 @@ fn user_japanese_byte_maps() {
 fn user_load_string_japanese_bytes() {
     crate::win::kernel32::codepage::japanese_ansi_holds(kani::any());
 }
+
+/// CharLowerW・CharUpperW の一つの単位の写し (`Letter::apply`) は LCMAP_LOWERCASE・LCMAP_UPPERCASE の写しで、ASCII の
+/// 単位は ASCII の小文字・大文字になる。任意の ASCII の単位。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_letter_units() {
+    let byte: u8 = kani::any();
+    kani::assume(byte.is_ascii());
+    let unit = u16::from(byte);
+    assert_eq!(super::bytemap::Letter::Upper.apply(unit), u16::from(byte.to_ascii_uppercase()));
+    assert_eq!(super::bytemap::Letter::Lower.apply(unit), u16::from(byte.to_ascii_lowercase()));
+}

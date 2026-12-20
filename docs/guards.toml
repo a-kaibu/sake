@@ -1010,7 +1010,7 @@ tests = [
     "sake::guests charlower::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/bytemap.rs lower_byte",
+    "crates/sake/src/win/user32/bytemap.rs letter_byte",
 ]
 
 [[guard]]
