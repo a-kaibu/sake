@@ -27,8 +27,64 @@ impl Value {
     #[must_use]
     #[flux_rs::spec(fn(Value) -> usize)]
     pub fn index(self) -> usize {
-        usize::try_from(self.0).unwrap_or(usize::MAX)
+        position(self.0)
     }
+
+    /// 値の表の位置 `at` の値の番号。32 ビットに収まらなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 位置 `at` の値の番号 (`index` で `at` に戻る) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(usize) -> Option<Value>)]
+    pub fn at(at: usize) -> Option<Value> {
+        u32::try_from(at).ok().map(Value)
+    }
+}
+
+/// 作用の番号 (ブロックの作用の列の位置)。値の番号 [`Value`] とも定数とも混ざらない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EffectId(pub u32);
+
+impl EffectId {
+    /// 作用の列の位置。
+    ///
+    /// # 契約
+    /// - 後: 作用の列の位置 (番号をそのまま。収まらなければ usize::MAX で、どの列の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの列の中にあることは列ごとの関係で、一つの番号の篩型には書けない
+    #[must_use]
+    #[flux_rs::spec(fn(EffectId) -> usize)]
+    pub fn index(self) -> usize {
+        position(self.0)
+    }
+
+    /// 作用の列の位置 `at` の番号。32 ビットに収まらなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 位置 `at` の作用の番号 (`index` で `at` に戻る) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(usize) -> Option<EffectId>)]
+    pub fn at(at: usize) -> Option<EffectId> {
+        u32::try_from(at).ok().map(EffectId)
+    }
+}
+
+/// 32 ビットの番号の、表の位置。sake の動く機械 (32・64 ビット) では必ず収まる。収まらない機械では usize::MAX
+/// になり、どの表の外にもなる (表を引く `get` が `None` を返す)。番号から位置への変換はここだけ。
+///
+/// # 契約
+/// - 後: 番号 `number` の位置 (収まらなければ usize::MAX) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+///
+/// 篩型で絞らない: 番号は任意の 32 ビット
+#[flux_rs::spec(fn(u32) -> usize)]
+pub(crate) fn position(number: u32) -> usize {
+    usize::try_from(number).unwrap_or(usize::MAX)
 }
 
 /// ブロックの入口の状態。
@@ -208,7 +264,7 @@ pub enum Node {
     /// ブロックの入口の状態。
     Input(Input),
     /// 作用 (番号) が読んだ値。
-    Load(u32),
+    Load(EffectId),
     /// 二項演算。
     Bin(Bin, Value, Value),
     /// 単項演算。
@@ -257,7 +313,7 @@ pub enum Effect {
     /// 値は `Node::Load(作用の番号)`。
     LoadLane {
         /// 広い読み出しの作用の番号。
-        of: u32,
+        of: EffectId,
         /// 欄 (0 から、大きさの欄の数の手前まで)。
         lane: u8,
     },
@@ -535,13 +591,13 @@ impl Block {
             let time = match *node {
                 Node::Const(_) | Node::Input(_) => 0,
                 Node::Load(effect) => {
-                    let k = usize::try_from(effect).ok()?;
+                    let k = effect.index();
                     let once = loaded.get_mut(k)?;
                     if *once || !self.effects.get(k).is_some_and(|effect| effect.yields()) {
                         return None;
                     }
                     *once = true;
-                    effect.checked_add(1)?
+                    effect.0.checked_add(1)?
                 }
                 Node::Bin(_, a, b) => before(a)?.max(before(b)?),
                 Node::Un(_, a) => before(a)?,
@@ -605,15 +661,13 @@ impl Block {
     #[flux_rs::spec(fn(&Block, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
-        let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {
-            let k = u32::try_from(k).unwrap_or(u32::MAX);
-            effect.operands().all(|value| time(value).is_some_and(|t| t <= k))
-        });
+        // 番号が 32 ビットに収まらない作用は、値からも欄の読み出しからも指せないので約束を守らない。
+        let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| EffectId::at(k).is_some_and(|k| effect.operands().all(|value| time(value).is_some_and(|t| t <= k.0))));
         // 欄の読み出しは、すぐ前の広い読み出し (間には欄の読み出しだけ) の欄の数の中を読む。
-        let mut wide: Option<(u32, Span)> = None;
+        let mut wide: Option<(EffectId, Span)> = None;
         for (k, effect) in self.effects.iter().enumerate() {
             match *effect {
-                Effect::LoadWide { addr: _, span } => wide = u32::try_from(k).ok().map(|k| (k, span)),
+                Effect::LoadWide { addr: _, span } => wide = EffectId::at(k).map(|k| (k, span)),
                 Effect::LoadLane { of, lane } => {
                     if !wide.is_some_and(|(at, span)| at == of && lane < span.lanes()) {
                         return false;

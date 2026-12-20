@@ -9,7 +9,7 @@ frame_gap.p95	0
 frames	0
 growth.backings	3
 growth.compiled	0
-growth.guest_bytes	2101248
+growth.guest_bytes	1056768
 growth.handles	0
 growth.interpreted	340
 growth.invalidated	0
@@ -30,7 +30,7 @@ missing.called	1
 missing.count	62
 peak.backings	9
 peak.compiled	0
-peak.guest_bytes	4718592
+peak.guest_bytes	3674112
 peak.handles	3
 peak.interpreted	340
 peak.invalidated	0
@@ -58,6 +58,6 @@ stat.jit.invalidated	0
 stat.jit.optimized	0
 stat.jit.optimized_steps	0
 stat.jit.translated	0
-stat.run.peak_guest_bytes	4718592
+stat.run.peak_guest_bytes	3674112
 stat.run.steps	340
 steps.total	340

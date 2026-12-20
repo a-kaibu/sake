@@ -28,6 +28,7 @@ pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(crate) mod accel;
+pub(crate) mod hit;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
@@ -71,17 +72,50 @@ const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hwnd(pub u32);
 
-/// 時刻をミリ秒 (32 ビットで回る) にする。MSG の time と TIMERPROC の引数。
+/// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
 ///
-/// # 契約
-/// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Instant) -> u32)]
-pub const fn millis(now: Instant) -> u32 {
-    let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
+/// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
+/// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TickCount(u32);
+
+impl TickCount {
+    /// 時刻 `now` の GetTickCount の値。
+    ///
+    /// # 契約
+    /// - 後: 時刻 `now` の GetTickCount の値 (32 ビットで回る) @test(sake::guests msgtime::the_default_host_matches_windows) @test(tick_counts_never_run_ahead_and_step_with_the_clock)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Instant) -> TickCount)]
+    pub const fn at(now: Instant) -> TickCount {
+        let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
+        TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
+    }
+
+    /// ゲストが渡した MSG の time の語 (DispatchMessage などに渡された構造の値)。
+    ///
+    /// # 契約
+    /// - 後: 語 `word` をそのまま持つ時刻 @test(messages_round_trip_their_bytes)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストが書く)
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> TickCount)]
+    pub const fn from_guest(word: u32) -> TickCount {
+        TickCount(word)
+    }
+
+    /// ミリ秒の語。
+    ///
+    /// # 契約
+    /// - 後: 持つミリ秒の語 @test(messages_round_trip_their_bytes)
+    ///
+    /// 篩型で絞らない: 語はどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(TickCount) -> u32)]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
 }
 
 
@@ -99,8 +133,8 @@ pub struct Message {
     pub wparam: u32,
     /// 引数。
     pub lparam: u32,
-    /// 投函した時刻 (ミリ秒)。
-    pub time: u32,
+    /// 投函した時刻 (GetTickCount の値)。
+    pub time: TickCount,
     /// 投函したときのカーソルの位置 (画面の座標)。
     pub pt: Point,
 }
@@ -119,7 +153,7 @@ impl Message {
     #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
         let mut out = [0u8; Message::LEN];
-        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time, self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
+        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
         for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             slot.copy_from_slice(&value.to_le_bytes());
         }
@@ -140,7 +174,7 @@ impl Message {
             *word = u32::from_le_bytes(*chunk);
         }
         let [hwnd, message, wparam, lparam, time, x, y] = words;
-        Message { hwnd, message, wparam, lparam, time, pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
+        Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
     }
 }
 
@@ -603,7 +637,7 @@ impl User {
         if remove {
             queue.quit = None;
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
     }
 
     /// `thread` の期限を過ぎた `filter` に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
@@ -628,7 +662,7 @@ impl User {
             }
         }
         let due = self.timers.get_mut(first?.1)?;
-        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
+        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt };
         if remove {
             due.restart(now);
         }

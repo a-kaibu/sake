@@ -148,6 +148,54 @@ pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin
     win.allocate(env, len, origin)
 }
 
+/// [`crate::win::Windows::system_block`]: システムの範囲に `len` バイトの読み書きできる領域を取る。
+///
+/// # 契約
+/// - 前: `len` はページの倍数 @caller
+/// - 拒む: kome の失敗なら `End`。場所が無ければ `Ok(Err(資源))`
+/// - 後: システムの範囲の最も低い空きに置いた領域の先頭 @test(sake::guests csreinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保の途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<Result<Va, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.system_block(env, len)
+}
+
+/// [`crate::win::Windows::reserve_committing`]: `len` バイトを予約し、先頭の `commit` バイトを確定する。
+///
+/// # 契約
+/// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
+/// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))`
+/// - 後: 予約して先頭を確定した確保の先頭 @test(sake::guests heapcommit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 予約した後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn reserve_committing(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.reserve_committing(env, len, commit, origin)
+}
+
+/// [`crate::win::Windows::commit_reserved`]: 予約した中の `[first, first + len)` を確定する。
+///
+/// # 契約
+/// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
+/// - 拒む: kome の失敗なら `End`。資源が足りなければ `Ok(Err(資源))`
+/// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確定したページを戻す途中で止まる
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<(), Resource>, End>)]
+pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.commit_reserved(env, first, len)
+}
+
 /// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
 ///
 /// # 契約

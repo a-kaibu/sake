@@ -18,7 +18,7 @@ use kome::{ProcessId, ThreadId};
 
 use keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
-use super::{Hwnd, Message, Point, millis};
+use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
@@ -113,8 +113,8 @@ pub struct Click {
     pub button: Button,
     /// ウィンドウ。
     pub hwnd: Hwnd,
-    /// 時刻 (ミリ秒)。
-    pub time: u32,
+    /// 時刻 (GetTickCount の値)。
+    pub time: TickCount,
     /// 位置 (画面の座標)。
     pub pt: Point,
 }
@@ -309,7 +309,7 @@ pub fn point_lparam(pt: Point) -> u32 {
 fn queue_input(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
     let pt = user.desktop.cursor;
-    let time = millis(env.kernel.now());
+    let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
     super::msg::ensure_queue(user, process, env, thread)?;

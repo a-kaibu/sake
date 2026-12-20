@@ -334,6 +334,11 @@ clauses = []
 kani = "tls_expansion_cells"
 
 [[check]]
+apis = ["kernel32!InitializeCriticalSection", "kernel32!DeleteCriticalSection"]
+clauses = []
+kani = "section_init_and_delete"
+
+[[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
 clauses = []
 kani = "section_wait_and_wake"

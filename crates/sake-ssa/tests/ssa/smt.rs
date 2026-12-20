@@ -3,7 +3,7 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, State, Step, Stop, Un, Value, Wide};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
@@ -300,7 +300,7 @@ fn wrong_memory_transformations_are_found(seeds: core::ops::Range<u64>) {
             dropped.effects.remove(at);
             let at = u32::try_from(at).unwrap();
             for node in &mut dropped.nodes {
-                if let Node::Load(k) = node && *k > at {
+                if let Node::Load(EffectId(k)) = node && *k > at {
                     *k = k.wrapping_sub(1);
                 }
             }

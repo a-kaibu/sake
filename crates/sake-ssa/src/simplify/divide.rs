@@ -123,7 +123,7 @@ impl Table {
     /// # 契約
     /// - 拒む: 除数が定数でないか、0 か、符号つきで -1 か、被除数が 32 ビットに収まる形 ([`Table::narrow`]) でなければ `None`
     /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値: 商は 2 の冪ならシフト、他は掛ける数との上位の積とシフト、余りは `lo - 商 × 除数`、溢れの判定は 0 @test(constant_divisions_become_multiplications)
-    /// - 変える: self.nodes, self.seen
+    /// - 変える: self.full, self.nodes, self.seen
     pub(super) fn divide_by_constant(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Option<Value> {
         let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
         let d = self.constant(divisor)?;
@@ -151,7 +151,7 @@ impl Table {
     /// - 前: `d` は 0 でない @caller
     /// - 拒む: 掛ける数が作れなければ `None` ([`unsigned_magic`] は 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` と同じ値: 2 の冪なら右シフト、他は掛ける数との上位の積とシフト @test(constant_divisions_become_multiplications)
-    /// - 変える: self.nodes, self.seen
+    /// - 変える: self.full, self.nodes, self.seen
     ///
     /// 篩型で絞らない: 除数が 0 でない約束は呼ぶ側の文書 (0 なら割り算の節が残るだけで誤りではない)
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Option<Value>)]
@@ -180,7 +180,7 @@ impl Table {
     /// - 前: `d` は 0 でも -1 でもない @caller
     /// - 拒む: 掛ける数が作れなければ `None` ([`signed_magic`] は絶対値が 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` (0 の方向へ丸める) と同じ値: 絶対値が 2 の冪なら負の数を偏らせてから算術シフトし、他は掛ける数との符号つきの上位の積・補正・算術シフト・負なら 1 を足す。除数が負で絶対値が 2 の冪なら符号を反す @test(constant_divisions_become_multiplications)
-    /// - 変える: self.nodes, self.seen
+    /// - 変える: self.full, self.nodes, self.seen
     ///
     /// 篩型で絞らない: 除数が 0 でも -1 でもない約束は呼ぶ側の文書 (0 や -1 なら割り算の節が残るだけで誤りではない)
     #[flux_rs::spec(fn(&mut Self, Value, i32) -> Option<Value>)]

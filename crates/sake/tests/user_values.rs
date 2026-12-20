@@ -1,5 +1,5 @@
 //! USER の値 (`win::user32`) の性質: MSG と RECT のバイトの形は往復し、幅と高さは負にならない。
-//! 時刻のミリ秒は 32 ビットで回る。アトムは 0xC000 から、ウィンドウのハンドルは 0x0001_0002 から
+//! MSG の時刻は GetTickCount の時計の格子で進む。アトムは 0xC000 から、ウィンドウのハンドルは 0x0001_0002 から
 //! 2 ずつ、尽きるまで二度と同じ値を返さない。クラスの名前は ASCII の大文字で比べる。
 
 #[cfg(test)]
@@ -8,13 +8,13 @@ mod user_values {
 
     use kome::Instant;
     use proptest::prelude::*;
-    use sake::win::user32::{Message, Point, Rect, User, class_key, millis};
+    use sake::win::user32::{Message, Point, Rect, TickCount, User, class_key};
 
     proptest! {
         #[test]
         fn messages_round_trip_their_bytes(words in any::<[u32; 5]>(), x in any::<i32>(), y in any::<i32>()) {
             let [hwnd, message, wparam, lparam, time] = words;
-            let value = Message { hwnd, message, wparam, lparam, time, pt: Point { x, y } };
+            let value = Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x, y } };
             let bytes = value.to_bytes();
             prop_assert_eq!(Message::from_bytes(&bytes), value);
             prop_assert_eq!(bytes.get(0..4).map(<[u8]>::to_vec), Some(hwnd.to_le_bytes().to_vec()), "先頭は hwnd");
@@ -30,10 +30,17 @@ mod user_values {
             prop_assert_eq!(i64::from(height), i64::from(bottom).wrapping_sub(i64::from(top)).max(0).min(i64::from(u32::MAX)));
         }
 
+        /// MSG の時刻は GetTickCount の時計: 1 ミリ秒の時計より先へ 1 ミリ秒を超えて進まず、16 ミリ秒を超えて遅れない。
+        /// 進むときは 15 か 16 ずつ (時計の割り込みの格子)。
         #[test]
-        fn milliseconds_wrap_at_32_bits(nanos in any::<u64>()) {
-            let expected = (nanos / 1_000_000) % (1u64 << 32);
-            prop_assert_eq!(u64::from(millis(Instant::from_nanos(nanos))), expected);
+        fn tick_counts_never_run_ahead_and_step_with_the_clock(nanos in 0u64..(1 << 62), step in 1u64..40_000_000) {
+            let tick = TickCount::at(Instant::from_nanos(nanos)).get();
+            let millis = u32::try_from((nanos / 1_000_000) % (1 << 32)).unwrap();
+            let ahead = tick.wrapping_sub(millis).cast_signed();
+            prop_assert!((-16..=1).contains(&ahead), "1 ミリ秒の時計との差 {}", ahead);
+            let later = TickCount::at(Instant::from_nanos(nanos.wrapping_add(step))).get();
+            let moved = later.wrapping_sub(tick);
+            prop_assert!(moved == 0 || (15..=16).contains(&moved) || step > 15_625_000, "進んだ量 {}", moved);
         }
 
         #[test]

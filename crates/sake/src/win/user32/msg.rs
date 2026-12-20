@@ -9,7 +9,7 @@ use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
 use super::input::{WM_KEYDOWN, WM_KEYUP};
 use super::retrieve::{How, Retrieve, retrieve_with};
-use super::{Filter, Hwnd, Message, Queue, Target, WM_QUIT, WM_TIMER, millis};
+use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_QUIT, WM_TIMER};
 use crate::end::{End, or_limit};
 
 use crate::guest::Va;
@@ -169,7 +169,7 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
             Err(reply) => return Ok(reply),
         }
     };
-    let time = millis(ctx.now());
+    let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, core, env) = ctx.parts();
     post(user, core.process, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
@@ -276,7 +276,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
         if !registered {
             return Err(unsupported(API, User32Case::TimerWithoutProc));
         }
-        let now = millis(ctx.now());
+        let now = TickCount::at(ctx.now()).get();
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
         return Ok(Reply::Call(Callback { target: lparam, args, then: Then::Result }));

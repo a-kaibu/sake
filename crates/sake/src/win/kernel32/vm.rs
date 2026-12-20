@@ -236,8 +236,10 @@ pub enum Origin {
     Image,
     /// スレッドのスタック。
     Stack,
-    /// ヒープの区画。
+    /// プロセスのヒープと、伸びるヒープが後から足した区画 (Windows と形が違う)。
     Heap,
+    /// `HeapCreate` のヒープの初めの区画 (予約して、確定は初めの大きさから使う分だけ伸ばす。Windows と同じ形)。
+    CreatedHeap,
     /// `GetEnvironmentStringsA` の写し。
     Environment,
     /// スレッドの TLS の区画。
@@ -261,7 +263,7 @@ impl Origin {
     /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::guests vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
-            Origin::Virtual | Origin::SoundBuffer | Origin::Stack => Shape::Same(MEM_PRIVATE),
+            Origin::Virtual | Origin::SoundBuffer | Origin::Stack | Origin::CreatedHeap => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
             Origin::Heap => Shape::Unsupported(Kernel32Case::AddressInHeap),
             Origin::Environment => Shape::Unsupported(Kernel32Case::AddressInEnvironmentCopy),
@@ -445,7 +447,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -486,6 +488,52 @@ impl Windows {
         }
         self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
         Ok(Ok(base))
+    }
+
+    /// 利用者の範囲に `len` バイト (ページの倍数) を予約し、先頭の `commit` バイト (ページの倍数、`len` 以下) を
+    /// 読み書きできるように確定して、`origin` として記録する。
+    ///
+    /// # 契約
+    /// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きを予約し、先頭の `commit` バイトを確定し、記録してその先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
+        if let Err(resource) = env.reserve(&RECORDING, self.core.process, base, u64::from(len))? {
+            return Ok(Err(resource));
+        }
+        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        if commit == 0 {
+            return Ok(Ok(base));
+        }
+        match self.commit_pages(env, Pages { first: base.get(), end: base.get().wrapping_add(commit) }, Prot::READ_WRITE)? {
+            Ok(()) => Ok(Ok(base)),
+            Err(resource) => {
+                self.release(env, base)?;
+                Ok(Err(resource))
+            }
+        }
+    }
+
+    /// [`Windows::reserve_committing`] で予約した中の `[first, first + len)` (ページの倍数) を読み書きできるように確定する。
+    ///
+    /// # 契約
+    /// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
+    /// - 拒む: 並びを読めない、または戻せなければ `End`。資源が足りなければ `Ok(Err(資源))` (確定しない)
+    /// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
+    pub(in crate::win) fn commit_reserved(&self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
+        let end = first.checked_add(len).ok_or(state("確定の範囲の終わり"))?;
+        self.commit_pages(env, Pages { first, end }, Prot::READ_WRITE)
     }
 
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
@@ -952,7 +1000,7 @@ impl Windows {
                         self.release(env, Va::new(addr))?;
                         Ok(Ok(()))
                     }
-                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }

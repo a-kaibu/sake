@@ -598,6 +598,8 @@ sake::guests crt::any_working_host_matches_windows
 sake::guests crt::the_default_host_matches_windows
 sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
+sake::guests csreinit::any_working_host_matches_windows
+sake::guests csreinit::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
 sake::guests ctype::the_default_host_matches_windows
 sake::guests curdir::any_working_host_matches_windows
@@ -811,6 +813,8 @@ sake::guests handlereuse::any_working_host_matches_windows
 sake::guests handlereuse::the_default_host_matches_windows
 sake::guests heap::any_working_host_matches_windows
 sake::guests heap::the_default_host_matches_windows
+sake::guests heapcommit::any_working_host_matches_windows
+sake::guests heapcommit::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
 sake::guests iconadjust::any_working_host_matches_windows
@@ -895,6 +899,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests msgtime::any_working_host_matches_windows
+sake::guests msgtime::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
@@ -903,6 +909,8 @@ sake::guests namecase::any_working_host_matches_windows
 sake::guests namecase::the_default_host_matches_windows
 sake::guests namedmutex::any_working_host_matches_windows
 sake::guests namedmutex::the_default_host_matches_windows
+sake::guests nchit::any_working_host_matches_windows
+sake::guests nchit::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
 sake::guests nls::the_default_host_matches_windows
 sake::guests oemchar::any_working_host_matches_windows
@@ -987,6 +995,8 @@ sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
+sake::guests sleepgrid::any_working_host_matches_windows
+sake::guests sleepgrid::the_default_host_matches_windows
 sake::guests slots::any_working_host_matches_windows
 sake::guests slots::the_default_host_matches_windows
 sake::guests spi::any_working_host_matches_windows
@@ -1080,6 +1090,9 @@ sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
 sake::insertmenu inserting_into_the_menu_bar_itself_stops
+sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim
+sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
+sake::ledger ledger::placing_zeroes_only_what_a_backing_touched_before
 sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations
 sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::mbcs mbcs::the_default_code_page_is_japanese
@@ -1087,8 +1100,6 @@ sake::mcistring mcistring::device_type_names_are_unsupported
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
-sake::memory memory::an_unplaced_backing_waits_for_its_reclaim
-sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::exhaustive_message_ranges
@@ -1326,8 +1337,8 @@ sake::translated_api translated_api::the_wndthread_scenario_translated_matches_w
 sake::user_values user_values::atoms_and_handles_are_fresh_until_they_run_out
 sake::user_values user_values::class_names_compare_in_ascii_upper_case
 sake::user_values user_values::messages_round_trip_their_bytes
-sake::user_values user_values::milliseconds_wrap_at_32_bits
 sake::user_values user_values::rectangles_round_trip_and_never_have_a_negative_size
+sake::user_values user_values::tick_counts_never_run_ahead_and_step_with_the_clock
 sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
 sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows

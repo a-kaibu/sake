@@ -18,7 +18,7 @@ mod messages {
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
     use sake::win::winmm::timer::interrupt_at_or_after;
-    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -117,7 +117,7 @@ mod messages {
             for op in ops {
                 match op {
                     Op::Post { hwnd, message } => {
-                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: 0, pt: Point::default() });
+                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: TickCount::from_guest(0), pt: Point::default() });
                         posted.push_back((hwnd, message));
                     }
                     Op::Quit(code) => {

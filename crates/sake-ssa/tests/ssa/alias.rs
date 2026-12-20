@@ -7,7 +7,7 @@ use sake_cpu::{Cpu, Reg};
 use sake_harness::Alias;
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::eval;
-use sake_ssa::ir::{Bin, Block, Effect, Node, Value};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::outcome;
@@ -41,12 +41,12 @@ fn loads(block: &Block) -> usize {
 /// 作用 `later` の読み出しを、作用 `earlier` の読み出しの値で置き換えたブロック (store を越えた削減)。
 fn forwarded(block: &Block, earlier: u32, later: u32) -> Block {
     let mut out = block.clone();
-    let value = |k: u32| Value(u32::try_from(block.nodes.iter().position(|node| *node == Node::Load(k)).unwrap()).unwrap());
+    let value = |k: u32| Value(u32::try_from(block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))).unwrap()).unwrap());
     let first = value(earlier);
     for node in &mut out.nodes {
         match *node {
-            Node::Load(k) if k == later => *node = Node::Bin(Bin::Or, first, first),
-            Node::Load(k) if k > later => *node = Node::Load(k.wrapping_sub(1)),
+            Node::Load(EffectId(k)) if k == later => *node = Node::Bin(Bin::Or, first, first),
+            Node::Load(EffectId(k)) if k > later => *node = Node::Load(EffectId(k.wrapping_sub(1))),
             Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => {}
         }
     }

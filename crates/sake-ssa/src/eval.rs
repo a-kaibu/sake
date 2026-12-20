@@ -109,8 +109,7 @@ impl Machine<'_> {
                     Input::GsBase => self.entry.gs_base,
                 },
                 Node::Load(effect) => {
-                    let k = usize::try_from(effect).map_err(|_| BROKEN)?;
-                    self.loaded.get(k).copied().ok_or(BROKEN)?
+                    self.loaded.get(effect.index()).copied().ok_or(BROKEN)?
                 }
                 Node::Bin(op, a, b) => op.apply(self.value(a)?, self.value(b)?),
                 Node::Un(op, a) => op.apply(self.value(a)?),
@@ -166,8 +165,9 @@ const fn bytes(width: Width) -> usize {
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
-    let last = first.saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
-    first < end && start < last
+    // 64 ビットに収まらない長さは、番地の空間の終わりまで届く。
+    let Ok(len) = u64::try_from(len) else { return first < end };
+    first < end && start < first.saturating_add(len)
 }
 
 /// 二つの 32 ビットの値を下位・上位とした 64 ビット。
