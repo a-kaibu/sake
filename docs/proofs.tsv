@@ -130,6 +130,14 @@ temp_name_shape	8	u16 の全ての番号と区切りの有無
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
+gdi_font_file_flags	1	u32 の全ての旗と予約
+user_popup_frame	1	u32 の全ての様式
+ws2_startup_versions	1	u16 の全ての版
+shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
+user_japanese_byte_maps	1	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA の一つの文字の小文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
+user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
+kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
+crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
@@ -141,9 +149,6 @@ user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続き�
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
-gdi_font_file_flags	1	u32 の全ての旗と予約
-user_popup_frame	1	u32 の全ての様式
-ws2_startup_versions	1	u16 の全ての版
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、親の無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
@@ -153,10 +158,3 @@ user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い�
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウと任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
-shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
-section_init_and_delete	1	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の initial_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
-section_wait_and_wake	1	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
-user_japanese_byte_maps	1	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA の一つの文字の小文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
-user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
-kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
-crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く

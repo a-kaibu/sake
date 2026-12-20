@@ -646,6 +646,8 @@ apis = ["kernel32!EnumSystemLocalesA"]
 clauses = []
 kani = "locale_listing_flags"
 domain = "EnumSystemLocalesA の旗の扱い"
+
+[[check]]
 apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharNextA"]
 clauses = []
 kani = "user_japanese_byte_maps"
@@ -834,6 +836,24 @@ kani = "ws2_startup_versions"
 domain = "WSAStartup の版の決め方"
 
 [[check]]
+apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
+clauses = []
+kani = "shell_item_kinds"
+domain = "SHGetPathFromIDListA の項目の読み方"
+
+[[check]]
+apis = ["kernel32!GetLocaleInfoA"]
+clauses = []
+kani = "kernel32_japanese_screen_names"
+test = "sake win::kernel32::nls::tests::japanese_screen_names_come_first"
+domain = "種類 0x0000-0x0080 と 0x1000-0x1020 × 英語・日本語の地域。日本語の設定の値の引き方と 0 の終わり。ゲストへの書き込みと長さの扱いを除く"
+
+[[check]]
+apis = ["msvcrt!_setmbcp"]
+clauses = []
+kani = "crt_setmbcp_unsupported_matches_the_pair"
+
+[[check]]
 apis = ["user32!DialogBoxParamA"]
 clauses = []
 kani = "user_dialog_template_names"
@@ -932,15 +952,3 @@ kani = "user_family_shown_step"
 apis = ["user32!GetWindowLongA", "user32!SetWindowLongA"]
 clauses = []
 kani = "user_control_extra_bytes"
-apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
-clauses = []
-kani = "shell_item_kinds"
-domain = "SHGetPathFromIDListA の項目の読み方"
-kani = "kernel32_japanese_screen_names"
-test = "sake win::kernel32::nls::tests::japanese_screen_names_come_first"
-domain = "種類 0x0000-0x0080 と 0x1000-0x1020 × 英語・日本語の地域。日本語の設定の値の引き方と 0 の終わり。ゲストへの書き込みと長さの扱いを除く"
-
-[[check]]
-apis = ["msvcrt!_setmbcp"]
-clauses = []
-kani = "crt_setmbcp_unsupported_matches_the_pair"

@@ -187,18 +187,6 @@ fn user_popup_frame() {
     }
 }
 
-/// GetWindowLongA・SetWindowLongA: 名前のある番号は決して追加のバイトとして断らず、コントロールの他の番号だけを断る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_control_extra_bytes() {
-    let index: u32 = kani::any();
-    let control: bool = kani::any();
-    let named = [-4i32, -6, -8, -12, -16, -20, -21];
-    let is_named = index == named[0].cast_unsigned() || index == named[1].cast_unsigned() || index == named[2].cast_unsigned()
-        || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
-    assert_eq!(super::api::control_extra_bytes(index, control), control && !is_named);
-}
-
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
 /// 規則と同じ。任意の先頭と次のバイト。
 #[kani::proof]
@@ -213,4 +201,16 @@ fn user_japanese_byte_maps() {
 #[kani::unwind(16)]
 fn user_load_string_japanese_bytes() {
     crate::win::kernel32::codepage::japanese_ansi_holds(kani::any());
+}
+
+/// GetWindowLongA・SetWindowLongA: 名前のある番号は決して追加のバイトとして断らず、コントロールの他の番号だけを断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_extra_bytes() {
+    let index: u32 = kani::any();
+    let control: bool = kani::any();
+    let named = [-4i32, -6, -8, -12, -16, -20, -21];
+    let is_named = index == named[0].cast_unsigned() || index == named[1].cast_unsigned() || index == named[2].cast_unsigned()
+        || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
+    assert_eq!(super::api::control_extra_bytes(index, control), control && !is_named);
 }
