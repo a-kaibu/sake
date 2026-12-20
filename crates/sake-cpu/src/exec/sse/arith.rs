@@ -16,9 +16,22 @@ use crate::exec::{Bus, Ctx, Done, Exit};
 /// - 前: `count` は 4 以下 @flux
 /// - 後: `results` の先頭の `count` 個 @flux
 #[flux_rs::spec(fn(&[Ieee; 4], count: u32{count <= 4}) -> &[Ieee][count])]
-fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
+pub(super) fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
     // `split_at` の篩型は前半の長さを繋ぐ (`get` の篩型は切れ端の長さを繋がない)。
     results.split_at(crate::u32_to_usize(count)).0
+}
+
+/// 変換 `kind` がメモリから読むバイト数 (16 なら 16 に揃った番地を求める)。
+///
+/// # 契約
+/// - 後: CVTSS2SD は 4、CVTSD2SS・CVTPS2PD・CVTDQ2PD は 8、他は 16 @test(sse_instructions_match_the_cpu)
+#[flux_rs::spec(fn(Convert) -> u8{v: v <= 16})]
+const fn convert_bytes(kind: Convert) -> u8 {
+    match kind {
+        Convert::Scalar(Size::Single) => 4,
+        Convert::Scalar(Size::Double) | Convert::Packed(Size::Single) | Convert::IntsToDoubles => 8,
+        Convert::Packed(Size::Double) | Convert::DoublesToInts(_) | Convert::IntsToSingles | Convert::SinglesToInts(_) => 16,
+    }
 }
 
 impl<B: Bus> Ctx<'_, B> {
@@ -117,23 +130,34 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self.sse, self.bus
     /// - 失敗: 変えうる self.sse, self.bus — #XM でも MXCSR のフラグは立つ。Bus の実装は失敗の理由を控えてよい
     pub(super) fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) -> Result<Done, Exit> {
+        let b = self.xmm(src, convert_bytes(kind), convert_bytes(kind) == 16)?;
+        let (value, results, count) = self.converted(kind, self.old.sse.reg(dst), b);
+        self.settle_into(dst, value, first(&results, count))
+    }
+
+    /// 変換 `kind` を、一つ目のオペランド `old` と読んだ値 `b` に当てる (MMX の変換の命令も使う)。
+    ///
+    /// # 契約
+    /// - 後: (書く値、欄ごとの結果、結果の欄の数)。CVTSS2SD・CVTSD2SS は上の欄を `old` のまま、他は書かない欄を 0 @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 欄の値は生のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&Self, Convert, u128, u128) -> (u128, [Ieee; 4], u32{v: v <= 4}))]
+    pub(super) fn converted(&self, kind: Convert, old: u128, b: u128) -> (u128, [Ieee; 4], u32) {
         let mode = self.old.sse.mode();
-        let old = self.old.sse.reg(dst);
         let to_int = |size: Size, bits: u64, truncate: bool| {
             let (value, raised) = ieee::to_int(size, bits, mode, truncate);
             Ieee::exact(u64::from(value), raised)
         };
         let from_int = |size: Size, bits: u64| ieee::from_int(size, i64::from(i32::from_ne_bytes(u32::try_from(bits & 0xFFFF_FFFF).unwrap_or(0).to_ne_bytes())), mode);
         let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
-        // (読むバイト数、結果の欄の数、読む欄の幅、書く欄の幅、上の欄を残すか)
-        let (bytes, count, from_bits, to_bits, keep) = match kind {
-            Convert::Scalar(Size::Single) => (4, 1, Lane::D, Lane::Q, true),
-            Convert::Scalar(Size::Double) => (8, 1, Lane::Q, Lane::D, true),
-            Convert::Packed(Size::Single) | Convert::IntsToDoubles => (8, 2, Lane::D, Lane::Q, false),
-            Convert::Packed(Size::Double) | Convert::DoublesToInts(_) => (16, 2, Lane::Q, Lane::D, false),
-            Convert::IntsToSingles | Convert::SinglesToInts(_) => (16, 4, Lane::D, Lane::D, false),
+        // (結果の欄の数、読む欄の幅、書く欄の幅、上の欄を残すか)
+        let (count, from_bits, to_bits, keep): (u32, Lane, Lane, bool) = match kind {
+            Convert::Scalar(Size::Single) => (1, Lane::D, Lane::Q, true),
+            Convert::Scalar(Size::Double) => (1, Lane::Q, Lane::D, true),
+            Convert::Packed(Size::Single) | Convert::IntsToDoubles => (2, Lane::D, Lane::Q, false),
+            Convert::Packed(Size::Double) | Convert::DoublesToInts(_) => (2, Lane::Q, Lane::D, false),
+            Convert::IntsToSingles | Convert::SinglesToInts(_) => (4, Lane::D, Lane::D, false),
         };
-        let b = self.xmm(src, bytes, bytes == 16)?;
         let mut value = if keep { old } else { 0 };
         for (index, result) in (0..count).zip(results.iter_mut()) {
             let x = lane(b, from_bits, index);
@@ -152,7 +176,7 @@ impl<B: Bus> Ctx<'_, B> {
             };
             value = with_lane(value, to_bits, index, result.bits);
         }
-        self.settle_into(dst, value, first(&results, count))
+        (value, results, count)
     }
 
     /// CVTSI2SS・CVTSI2SD: 32 ビットの符号付き整数を下の欄へ変換する。

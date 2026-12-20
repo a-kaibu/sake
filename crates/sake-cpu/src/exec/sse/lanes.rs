@@ -32,18 +32,38 @@ pub(super) const fn count(width: Lane) -> u32 {
     }
 }
 
-/// 128 ビットの半分の中の幅 `width` の欄の数 ([`count`] の半分)。
+/// 計算するレジスタの幅 (MMX の 64 ビットか XMM の 128 ビット)。値は 128 ビットで持ち、MM の値は上の 64 ビットを 0 にする。
+#[flux_rs::reflect]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Span {
+    /// MM レジスタ (64 ビット)。
+    Mm,
+    /// XMM レジスタ (128 ビット)。
+    Xmm,
+}
+
+/// 幅 `span` のレジスタの中の幅 `width` の欄の数。
 ///
 /// # 契約
-/// - 後: 8・4・2・1 @test(unpacks_interleave_the_low_or_high_halves)
-#[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 8 } else if w == Lane::W { 4 } else if w == Lane::D { 2 } else { 1 }])]
-const fn half_count(width: Lane) -> u32 {
-    match width {
-        Lane::B => 8,
-        Lane::W => 4,
-        Lane::D => 2,
-        Lane::Q => 1,
+/// - 後: XMM なら [`count`]、MM ならその半分 (64 ビットの欄は 1) @test(unpacks_interleave_the_low_or_high_halves)
+#[flux_rs::spec(fn(Lane[@w], Span) -> u32{v: v <= 16})]
+const fn lanes_in(width: Lane, span: Span) -> u32 {
+    match (span, width) {
+        (Span::Xmm, _) => count(width),
+        (Span::Mm, Lane::B) => 8,
+        (Span::Mm, Lane::W) => 4,
+        (Span::Mm, Lane::D) => 2,
+        (Span::Mm, Lane::Q) => 1,
     }
+}
+
+/// 幅 `span` のレジスタの半分の中の幅 `width` の欄の数 ([`lanes_in`] の半分)。
+///
+/// # 契約
+/// - 後: [`lanes_in`] の半分 (切り捨て) @test(unpacks_interleave_the_low_or_high_halves)
+#[flux_rs::spec(fn(Lane, Span) -> u32{v: v <= 8})]
+const fn half_count(width: Lane, span: Span) -> u32 {
+    lanes_in(width, span) / 2
 }
 
 /// 幅 `width` の符号付きの値の範囲。
@@ -309,13 +329,13 @@ fn word_product(a: u128, b: u128, at: u32) -> i64 {
 /// 二つの値の下半分か上半分の欄を交互に並べる (PUNPCKL*/PUNPCKH*)。
 ///
 /// # 契約
-/// - 後: 欄幅 `width` で、`a` と `b` の `base` からの半分を交互に並べた値
+/// - 後: 欄幅 `width` で、幅 `span` のレジスタの `a` と `b` の `base` からの半分を交互に並べた値
 ///
 /// 篩型で絞らない: 欄の並べ替えはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Lane, u32, u128, u128) -> u128)]
-fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
+#[flux_rs::spec(fn(Lane, Span, u32, u128, u128) -> u128)]
+fn unpack(width: Lane, span: Span, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
-    for index in 0..half_count(width) {
+    for index in 0..half_count(width, span) {
         value = with_lane(value, width, index.wrapping_mul(2), lane(a, width, base.wrapping_add(index)));
         value = with_lane(value, width, index.wrapping_mul(2).wrapping_add(1), lane(b, width, base.wrapping_add(index)));
     }
@@ -325,13 +345,13 @@ fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
 /// 一つの値の欄を符号付きで飽和させ、狭い欄の `offset` から詰める。
 ///
 /// # 契約
-/// - 後: `value` の欄 `offset..` を `source` の欄を `min..=max` に飽和させた値で置き換えた値
+/// - 後: `value` の欄 `offset..` を、幅 `span` のレジスタの `source` の欄を `min..=max` に飽和させた値で置き換えた値
 ///
 /// 篩型で絞らない: 欄の詰め込みはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(u128, Lane, Lane, u32, u128, i64, i64) -> u128)]
-fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
+#[flux_rs::spec(fn(u128, Lane, Span, Lane, u32, u128, i64, i64) -> u128)]
+fn pack_half(value: u128, width: Lane, span: Span, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
     let mut packed = value;
-    for index in 0..count(width) {
+    for index in 0..lanes_in(width, span) {
         let x = signed(width, lane(source, width, index)).clamp(min, max);
         packed = with_lane(packed, narrow, offset.wrapping_add(index), unsigned(narrow, x));
     }
@@ -356,40 +376,61 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 /// 欄を並べ替える・混ぜる・詰める演算。
 ///
 /// # 契約
-/// - 後: 演算 `op` の、一つ目 `a` と二つ目 `b` からの 128 ビットの結果
+/// - 後: 演算 `op` の、幅 `span` のレジスタの一つ目 `a` と二つ目 `b` からの結果 (MM なら上の 64 ビットは 0) @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 欄の並べ替え・詰め込みはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Mix, u128, u128) -> u128)]
-pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
-    match op {
-        Mix::UnpackLow(width) => unpack(width, 0, a, b),
-        Mix::UnpackHigh(width) => unpack(width, half_count(width), a, b),
+#[flux_rs::spec(fn(Mix, Span, u128, u128) -> u128)]
+pub(super) fn mix(op: Mix, span: Span, a: u128, b: u128) -> u128 {
+    let value = match op {
+        Mix::UnpackLow(width) => unpack(width, span, 0, a, b),
+        Mix::UnpackHigh(width) => unpack(width, span, half_count(width, span), a, b),
         Mix::PackSigned(width) => {
             let narrow = narrower(width);
             let (min, max) = range(narrow);
-            let low = pack_half(0, width, narrow, 0, a, min, max);
-            pack_half(low, width, narrow, count(width), b, min, max)
+            let low = pack_half(0, width, span, narrow, 0, a, min, max);
+            pack_half(low, width, span, narrow, lanes_in(width, span), b, min, max)
         }
         Mix::PackUnsigned => {
-            let low = pack_half(0, Lane::W, Lane::B, 0, a, 0, 0xFF);
-            pack_half(low, Lane::W, Lane::B, 8, b, 0, 0xFF)
+            let low = pack_half(0, Lane::W, span, Lane::B, 0, a, 0, 0xFF);
+            pack_half(low, Lane::W, span, Lane::B, lanes_in(Lane::W, span), b, 0, 0xFF)
         }
         Mix::MulWide => {
             let mut value = 0u128;
-            for index in 0..2 {
+            for index in 0..lanes_in(Lane::Q, span) {
                 value = with_lane(value, Lane::Q, index, lane(a, Lane::D, index.wrapping_mul(2)).wrapping_mul(lane(b, Lane::D, index.wrapping_mul(2))));
             }
             value
         }
         Mix::MulAdd => {
             let mut value = 0u128;
-            for index in 0u32..4 {
+            for index in 0..lanes_in(Lane::D, span) {
                 let sum = word_product(a, b, index.wrapping_mul(2)).wrapping_add(word_product(a, b, index.wrapping_mul(2).wrapping_add(1)));
                 value = with_lane(value, Lane::D, index, unsigned(Lane::D, sum));
             }
             value
         }
-        Mix::SumAbsDiff => with_lane(u128::from(byte_distance(a, b, 0)), Lane::Q, 1, byte_distance(a, b, 8)),
+        Mix::SumAbsDiff => {
+            let mut value = 0u128;
+            for index in 0..lanes_in(Lane::Q, span) {
+                value = with_lane(value, Lane::Q, index, byte_distance(a, b, index.wrapping_mul(8)));
+            }
+            value
+        }
+    };
+    narrow_to(span, value)
+}
+
+/// 幅 `span` のレジスタに収まる部分 (MM なら下の 64 ビット)。
+///
+/// # 契約
+/// - 後: XMM なら `value`、MM なら上の 64 ビットを 0 にした値 @test(mmx_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: 値は生のビットの並び
+#[flux_rs::spec(fn(Span, u128) -> u128)]
+pub(super) const fn narrow_to(span: Span, value: u128) -> u128 {
+    match span {
+        Span::Xmm => value,
+        Span::Mm => value & (u64::MAX as u128),
     }
 }
 

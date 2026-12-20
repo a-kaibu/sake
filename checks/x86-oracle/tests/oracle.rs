@@ -14,6 +14,8 @@ use x86_oracle::{Native, PAGE, State};
 mod x87;
 #[path = "oracle/sse.rs"]
 mod sse;
+#[path = "oracle/mmx.rs"]
+mod mmx;
 #[path = "oracle/ieee.rs"]
 mod ieee;
 

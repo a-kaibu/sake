@@ -7,6 +7,7 @@
 
 mod arith;
 mod lanes;
+mod mmx;
 mod moves;
 
 use crate::ieee::Ieee;
@@ -16,7 +17,7 @@ use crate::sse::Sse;
 use crate::state::{RegBits, Width};
 
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
-use lanes::{bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
+use lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
@@ -193,7 +194,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Mix { op, dst, src } => {
                 let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, mix(op, a, b)))
+                Ok(self.write_xmm(dst, mix(op, Span::Xmm, a, b)))
             }
             Op::Shift { op, lane: width, dst, count } => self.shift_lanes(op, width, dst, count),
             Op::ShiftBytes { left, dst, count } => {
