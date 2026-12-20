@@ -168,3 +168,21 @@ fn user_popup_default_placement() {
         None => assert!(defaults != 0 && defaults != 4),
     }
 }
+
+/// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
+/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_popup_frame() {
+    let style: u32 = kani::any();
+    let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
+    match crate::win::user32::frame::popup_frame(style) {
+        Some((0, false)) => assert_eq!(body, 0),
+        Some((0x100, thick)) => {
+            assert_eq!(body & !(0x0001_0000 | 0x0004_0000), 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
+            assert_eq!(thick, body & 0x0004_0000 != 0);
+        }
+        Some(_) => panic!("測っていない拡張の様式"),
+        None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
+    }
+}

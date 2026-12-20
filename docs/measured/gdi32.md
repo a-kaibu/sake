@@ -112,3 +112,8 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
   エラーは変えない。
 - ReleaseDC の前の DeleteDC は TRUE。消した後も GetObjectType は 3 を返し、ReleaseDC(NULL, ..) は 0 と
   ERROR_DC_NOT_FOUND (1425)。
+
+## ファイルのフォント AddFontResourceExA・RemoveFontResourceExA (fontfile.golden、英語版 Windows、2026-12-20)
+
+- 無いファイルの名前 ("Inconsolata_gt.ttf"、Liar-soft のゲームが起動で呼ぶ) は、旗 FR_PRIVATE (0x10) でも 0 でも登録が 0 で最後のエラーは ERROR_FILE_NOT_FOUND (2)。外すのも 0 と 2。sake は実装済み (gdi32/text/fontfile.rs)。
+- あるファイル (guest/gdifont.c の小さい TrueType をファイルに書いたもの、cp932 のカバレッジあり) を FR_PRIVATE で登録すると 2 を返し、最後のエラーは SetLastError(1234) の後でも 2 になる。二度目も 2。外すと 1・1 (登録の数だけ)、三度目は 0。最後のエラーは外す各呼び出しの前に設定しなかったので、外すときに変えるかは分からない。sake はファイルの中身を関数の中で読めないので、あるファイルは `FileFontRegistration` で止める (この測定は golden から外した)。

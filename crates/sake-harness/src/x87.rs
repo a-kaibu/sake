@@ -138,6 +138,45 @@ pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     bytes
 }
 
+/// x87 と MMX の命令を混ぜた列 (MM レジスタが x87 のレジスタに重なることと、TOP・空きの印の移りを、最適化の段の x87 の
+/// 値の持ち方と行き来させる)。半分は [`x87_program`] の命令一つ、残りは接頭辞の無い MMX の番号と CVTPI2PS・CVTPS2PI の命令
+/// (EMMS を多めに、メモリの相手は `[EBX + disp8]`)。
+pub fn mmx_program(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    while bytes.len() < count.saturating_mul(4) && count > 0 {
+        if rng.chance() {
+            bytes.extend(x87_program(rng, 1));
+            continue;
+        }
+        if rng.below(6) == 0 {
+            bytes.extend([0x0F, 0x77]);
+            continue;
+        }
+        let opcode = match rng.below(4) {
+            0 => rng.pick(&[0x2Au8, 0x2C, 0x2D, 0x6E, 0x6F, 0x7E, 0x7F, 0x70, 0x71, 0x72, 0x73, 0xC4, 0xC5, 0xD7, 0xE7]).unwrap_or(0x6F),
+            1 => 0x60 | (rng.byte() & 0x0F),
+            2 => 0xD0 | (rng.byte() & 0x0F),
+            _ => 0xE0 | (rng.byte() & 0x1F),
+        };
+        let reg = rng.byte() & 7;
+        let mut one = vec![0x0F, opcode];
+        if rng.chance() {
+            let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xF8 };
+            one.extend([0x43 | (reg << 3), disp]);
+        } else {
+            one.push(0xC0 | (reg << 3) | (rng.byte() & 7));
+        }
+        one.push(rng.byte());
+        if let Ok(inst) = sake_cpu::decode::decode(&one, 0)
+            && matches!(inst.op, sake_cpu::inst::Op::Mmx(_))
+        {
+            one.truncate(usize::from(inst.len));
+            bytes.extend(one);
+        }
+    }
+    bytes
+}
+
 /// x87 のレジスタに置く値: 多くは 64 ビットの浮動小数点数で正確に表せる値 ([`float_bits`] の 0・無限大・NaN・非正規化数を
 /// 含む)、ときどき 80 ビットだけの値 (64 ビットに収まらない仮数・指数、非正規化数、受け付けない形)。
 fn register_value(rng: &mut Rng, exact: bool) -> F80 {

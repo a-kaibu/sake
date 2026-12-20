@@ -3,6 +3,7 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case, Gdi32 {
+        FileFontRegistration = "あるファイルのフォントの登録と外すこと (ファイルの中身を関数の中で読めない)",
         BitmapBrushToMono = "白黒のビットマップへのビットマップのブラシ",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
@@ -169,6 +170,8 @@ cases! {
         UnreadableItem = "読めない項目",
         UnreadableLogFont = "読めない LOGFONTA",
         UnreadableLogPalette = "読めない LOGPALETTE",
+        UnmeasuredFontFileFlags = "0 と FR_PRIVATE 以外のファイルのフォントの旗か NULL でない予約",
+        UnmeasuredFontFileName = "ゲストへ誤りを返すファイルのフォントの名前",
         UnreadableName = "読めない名前",
         UnreadablePixelMemory = "読めない画素のメモリ",
         UnreadablePixels = "読めない画素",

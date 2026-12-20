@@ -105,3 +105,49 @@ pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_,
     window.drawn = true;
     true
 }
+
+/// ファイルのフォントの名前の指す先 ([`font_file`] の答え)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FontFile {
+    /// 名前の先にファイルもディレクトリも無い (道筋の途中が無いときも)。
+    Missing,
+    /// 名前の先にファイルかディレクトリがある。
+    Present,
+}
+
+/// ANSI のファイルの名前 `name` の先があるか (kernel32 の今のディレクトリから解き、開いてすぐ閉じる)。
+///
+/// # 契約
+/// - 拒む: `read_name` の拒む名前、[`resolve`](crate::win::kernel32::path::resolve) の拒む名前とゲストへ誤りを返す名前 (Windows で測っていない)、無い・ある以外の記憶域の失敗なら `End`
+/// - 後: 名前の先が無ければ `Missing`、ファイルかディレクトリなら `Present` (開いたファイルは閉じる)。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<Result<FontFile, crate::win::Reply>, End>)]
+pub(super) fn font_file(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32) -> Result<Result<FontFile, crate::win::Reply>, End> {
+    use crate::host::{Create, OpenHow, StorageError};
+    use crate::win::kernel32::path::{PathError, resolve};
+    let at = ctx.at();
+    let process = ctx.core().process;
+    let code_page = ctx.core().code_page;
+    let bytes = match crate::win::kernel32::folders::read_name(process, ctx.env(), at, api, name)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let (win, env) = ctx.whole();
+    let path = match resolve(&bytes, code_page, &win.kernel32.current_dir) {
+        Ok(path) => path,
+        Err(PathError::Guest(_)) => return Err(crate::win::api::unsupported(api, crate::win::cases::Gdi32Case::UnmeasuredFontFileName)),
+        Err(PathError::Unsupported(case)) => return Err(crate::win::api::unsupported(api, case)),
+    };
+    match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+        Ok(opened) => {
+            env.host.close(opened.file);
+            Ok(Ok(FontFile::Present))
+        }
+        Err(StorageError::IsDirectory) => Ok(Ok(FontFile::Present)),
+        Err(StorageError::NotFound | StorageError::PathNotFound) => Ok(Ok(FontFile::Missing)),
+        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
+}

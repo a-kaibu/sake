@@ -342,7 +342,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     if let Some(error) = entry_error {
         ctx.set_last_error(error)?;
     }
-    if placement.overlapped {
+    if placement.min_max {
         let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });

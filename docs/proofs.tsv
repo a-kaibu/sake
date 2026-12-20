@@ -142,3 +142,6 @@ user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続き�
 user_dialog_template_never_panics	18	任意の 16 バイトのテンプレート。解釈が止まらずに答えるか拒むこと。より長いテンプレートと資源の探索を除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
+gdi_font_file_flags	1	u32 の全ての旗と予約
+user_popup_frame	1	u32 の全ての様式
+ws2_startup_versions	1	u16 の全ての版

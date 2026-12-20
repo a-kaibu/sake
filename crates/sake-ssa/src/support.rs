@@ -43,6 +43,9 @@ pub enum Unlifted {
     /// 持ち上げない SSE・SSE2 の命令 (パックの浮動小数点の演算・比較・変換、整数の欄の演算、並べ替え、MXCSR の
     /// 読み書き、FXSAVE・FXRSTOR など。持ち上げる形は `lift::sse_lifted`)。
     Sse,
+    /// MMX の命令 (MM レジスタは x87 の物理的なレジスタの仮数に重なり、命令は TOP と空きの印を変える。参照実行器の
+    /// sake_cpu::exec::sse::mmx が計算する)。
+    Mmx,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
 }
@@ -104,6 +107,7 @@ pub const fn support(op: Op) -> Support {
                 Support::Stops(Unlifted::Sse)
             }
         }
+        Op::Mmx(_) => Support::Stops(Unlifted::Mmx),
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
     }
 }

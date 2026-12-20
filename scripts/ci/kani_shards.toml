@@ -75,6 +75,7 @@ proofs = [
     "sake:user_dialog_template_never_panics",
     "sake:user_family_sibling_step",
     "sake:user_family_points_moved",
+    "sake:user_popup_frame",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -147,5 +148,7 @@ proofs = [
     "sake:valid_locale_table",
     "sake:temp_name_shape",
     "sake:version_full_size",
+    "sake:gdi_font_file_flags",
+    "sake:ws2_startup_versions",
   ],
 ]

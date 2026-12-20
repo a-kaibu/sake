@@ -554,7 +554,7 @@ const fn high(value: u128) -> u64 {
 ///
 /// 篩型で絞らない: 下位の取り出しはバイト列の再構成で、値は篩型に載らない
 #[flux_rs::spec(fn(u128) -> u64)]
-const fn low(value: u128) -> u64 {
+pub(crate) const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }

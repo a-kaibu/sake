@@ -96,13 +96,10 @@ const ABSENT_DEVICES: [&[u8]; 5] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b
 #[flux_rs::sig(fn(&[u8]) -> bool)]
 #[must_use]
 pub fn absent_device(name: &[u8]) -> bool {
+    // 残りの切れ端の型紙 (`[first, second, b'.', third, rest @ ..]`) は Flux が扱えないので、位置で読む。
     let separator = |byte: u8| byte == b'\\' || byte == b'/';
-    match name {
-        [first, second, b'.', third, rest @ ..] if separator(*first) && separator(*second) && separator(*third) => {
-            ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
-        }
-        _ => false,
-    }
+    let (Some(&first), Some(&second), Some(&dot), Some(&third), Some(rest)) = (name.first(), name.get(1), name.get(2), name.get(3), name.get(4..)) else { return false };
+    separator(first) && separator(second) && dot == b'.' && separator(third) && ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
 }
 
 /// Win32 のファイル名を解釈する。
