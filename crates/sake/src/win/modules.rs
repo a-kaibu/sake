@@ -401,7 +401,7 @@ mod tests {
         let names: Vec<&str> = SYSTEM_DLLS.lines().collect();
         assert_eq!(names.len(), 2364);
         assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
-        assert!(names.iter().all(|name| name.ends_with(".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
+        assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
         for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
             assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
         }
