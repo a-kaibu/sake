@@ -207,12 +207,11 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
+/// ブラシの模様: 一色か、白黒のビットマップへの輝度の 8x8 ディザ (device::mono_brush) か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone)]
 enum Pattern {
     Solid(u32),
-    Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
@@ -225,7 +224,6 @@ impl Pattern {
     fn at(&self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Solid(value) => *value,
-            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -264,8 +262,11 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
     match brush {
         Brush::Solid(color) => {
             if mono {
-                let [even, odd] = device::mono_brush(api, color)?;
-                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+                // 実機: 単色のブラシは輝度の 8x8 ディザ (device::mono_brush — smg 掃引で較正)。
+                // 装置の座標に据えつけで、ブラシの原点は効かない (塊のブラシに原点は無い)。
+                let cells: Result<Vec<u32>, End> = device::mono_brush(color).iter().map(|cell| raw(*cell)).collect();
+                let cells: Box<[u32; 64]> = cells?.into_boxed_slice().try_into().map_err(|_| state("8x8 の網かけ"))?;
+                Ok(Pattern::Dib { cells, origin: [0, 0] })
             } else {
                 Ok(Pattern::Solid(color_of(color)?))
             }

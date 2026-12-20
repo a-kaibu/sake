@@ -83,8 +83,6 @@ unsupported = [
     "Gdi32Case::HatchBrushToMono",
     "Gdi32Case::BitmapBrushToMono",
     "Gdi32Case::PaletteBackgroundColor",
-    "Gdi32Case::NonGrayBrushToMono",
-    "Gdi32Case::UnmeasuredGrayBrushToMono",
     "Gdi32Case::MonoColorBlt",
 ]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
@@ -197,9 +195,10 @@ verified = ["gdirect.golden: copyrect"]
 [[api]]
 module = "gdi32"
 name = "CreateBitmap"
-contract = "白黒 (planes 1・ビット数 1) の装置のビットマップを作る。ビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。data が 0 なら全部黒。大きさが正でない、画素が多すぎる、白黒でないなら unsupported。"
+contract = "planes 1 の 1・4・8・16・24・32 ビットの装置のビットマップを作る (membad プローブの cbmpfmt)。1 ビットは白黒でビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。32 ビットは画面と同じ形式で、4-24 ビットは画面互換の DC に選べない不透明の形式。data が 0 なら全部黒。大きさが正でない、画素が多すぎるなら unsupported。"
 unsupported = [
     "Gdi32Case::NotMonochromeBitmap",
+    "Gdi32Case::ColorBitmapInitialBits",
     "Gdi32Case::NonPositiveSize",
     "Gdi32Case::TooManyPixels",
     "Gdi32Case::UnreadablePixelsOf",
@@ -4172,8 +4171,6 @@ unsupported = [
     "Gdi32Case::HatchBrushToMono",
     "Gdi32Case::BitmapBrushToMono",
     "Gdi32Case::PaletteBackgroundColor",
-    "Gdi32Case::NonGrayBrushToMono",
-    "Gdi32Case::UnmeasuredGrayBrushToMono",
 ]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 

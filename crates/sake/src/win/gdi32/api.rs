@@ -293,6 +293,11 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
     }
     let field: fn(&mut DcState) -> &mut Hgdi = match ctx.dll().get(object) {
         Some(Object::Bitmap(bitmap, owner)) => {
+            // 実機 (membad プローブの cbmpfmt.b4-b24): CreateBitmap の 4-24 ビットの色の形式は
+            // 画面互換のメモリ DC に選べない — NULL を返す (1 ビットと 32 ビットは選べる)。
+            if matches!(bitmap, crate::win::gdi32::Bitmap::Device(device) if matches!(device.format, crate::win::gdi32::Format::Device { .. })) {
+                return Ok(Reply::Return(0));
+            }
             if owner.is_some_and(|owner| owner != dc) {
                 if matches!(bitmap, Bitmap::Dib(_)) {
                     return Err(unsupported(API, Gdi32Case::BitmapSelectedInOtherDc));
