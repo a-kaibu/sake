@@ -1,27 +1,27 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	2511910
+alloc_bytes	2566066
 alloc_bytes [参照実行] 冷たい入口	256
 alloc_bytes [段] Effectの処理	544
 alloc_bytes [段] つなぎ	16
 alloc_bytes [段] サービス	544
 alloc_bytes [段] 初回呼び出し	26124
-alloc_bytes [段] 実行	20141
+alloc_bytes [段] 実行	53037
 alloc_bytes [段] 持ち上げ(SSA)	7056
 alloc_bytes [段] 生成(最適化の段)	8677
 alloc_bytes [段] 簡約	5971
-alloc_bytes [段] 読み込み(instantiate)	10951
+alloc_bytes [段] 読み込み(instantiate)	11143
 alloc_bytes [段] 起動	1431431
-allocs	880
+allocs	911
 allocs [参照実行] 冷たい入口	1
 allocs [段] Effectの処理	1
 allocs [段] つなぎ	1
 allocs [段] サービス	1
 allocs [段] 初回呼び出し	43
-allocs [段] 実行	102
+allocs [段] 実行	104
 allocs [段] 持ち上げ(SSA)	20
 allocs [段] 生成(最適化の段)	55
 allocs [段] 簡約	27
-allocs [段] 読み込み(instantiate)	152
+allocs [段] 読み込み(instantiate)	153
 allocs [段] 起動	236
 calls [API]	129
 calls [kome] advance	1
@@ -31,7 +31,7 @@ calls [kome] relinquish	129
 calls [参照実行] 冷たい入口	26
 calls [段] Effectの処理	130
 calls [段] I/Oの終端	129
-calls [段] つなぎ	167
+calls [段] つなぎ	3
 calls [段] サービス	129
 calls [段] 入力	129
 calls [段] 出力	259
@@ -80,8 +80,8 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	5432684
-jit.calls	167
+instructions	5320481
+jit.calls	113
 jit.compiled	335
 jit.deduped	0
 jit.flushes	0
