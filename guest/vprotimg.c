@@ -1,6 +1,6 @@
 /*
  * 実行ファイルのイメージのページへの VirtualProtect を問うゲスト。コードの節・見出しのページ・書き込める
- * データの節 (書くまで PAGE_WRITECOPY) の権限を変え、返る前の権限と、後の VirtualQuery の見え方を書く。
+ * データの節 (書くまで PAGE_WRITECOPY) の権限を変え (動いているコードのページは実行できる権限の間だけで変える)、返る前の権限と、後の VirtualQuery の見え方を書く。
  * 節をまたぐ範囲、イメージの終わりを越える範囲、前の権限の置き場が NULL のときも問う。アドレスは
  * イメージの基底との差で書き、各行の前に最後のエラーを 1234 にする。
  */
@@ -80,10 +80,8 @@ void entry(void) {
     query("text.before", text);
     protect("text.rwx", text, 1, 0x40);
     query("text.rwx", text);
-    protect("text.rw", text, PAGE, 0x04);
-    query("text.rw", text);
-    protect("text.writecopy", text, PAGE, 0x08);
-    query("text.writecopy", text);
+    protect("text.execute", text, PAGE, 0x10);
+    query("text.execute", text);
     protect("text.exec_writecopy", text, PAGE, 0x80);
     query("text.exec_writecopy", text);
     protect("text.back", text, PAGE, 0x20);
@@ -110,16 +108,16 @@ void entry(void) {
     query("data.two_pages", &data_pages[PAGE]);
     query("data.two_pages_next", &data_pages[3 * PAGE]);
 
-    protect("span.text_to_header", header, (DWORD)(text - header) + PAGE, 0x04);
+    protect("span.text_to_header", header, (DWORD)(text - header) + PAGE, 0x40);
     query("span.header", header);
     query("span.text", text);
     protect("span.restore_header", header, PAGE, 0x02);
     protect("span.restore_text", text, PAGE, 0x20);
 
-    protect("bad.zero_size", text, 0, 0x04);
-    protect("bad.flags", text, PAGE, 0x00);
-    protect("bad.guard", text, PAGE, 0x104);
-    protect("bad.nocache", text, PAGE, 0x204);
+    protect("bad.zero_size", &data_pages[2 * PAGE], 0, 0x04);
+    protect("bad.flags", &data_pages[2 * PAGE], PAGE, 0x00);
+    protect("bad.guard", &data_pages[2 * PAGE], PAGE, 0x104);
+    protect("bad.nocache", &data_pages[2 * PAGE], PAGE, 0x204);
     protect("bad.beyond", &data_pages[3 * PAGE], 0x10000000u, 0x04);
     SetLastError(MARK);
     got = VirtualProtect((void *)text, PAGE, 0x20, NULL);

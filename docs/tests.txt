@@ -658,6 +658,8 @@ sake::guests floatlib::any_working_host_matches_windows
 sake::guests floatlib::the_default_host_matches_windows
 sake::guests fls::any_working_host_matches_windows
 sake::guests fls::the_default_host_matches_windows
+sake::guests flsexit::any_working_host_matches_windows
+sake::guests flsexit::the_default_host_matches_windows
 sake::guests flsorder::any_working_host_matches_windows
 sake::guests flsorder::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows

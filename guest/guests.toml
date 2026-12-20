@@ -1475,3 +1475,16 @@ name = "commctl"
 about = "comctl32 の初期化 (InitCommonControls・InitCommonControlsEx) を問うゲスト (`guest/commctl.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "exports"
+about = "Windows の DLL が export する名前を全て書くゲスト (`guest/exports.c`)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+codepage = 1252
+
+[[guest]]
+name = "flsexit"
+about = "スレッドとプロセスの終わりの FLS の後始末と TLS の関数の順を問うゲスト (`guest/flsexit.c`)。"
+golden = true
+codepage = 1252
