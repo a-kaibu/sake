@@ -1,18 +1,17 @@
 //! PeekMessageA の「列が空」の印。
 //!
 //! sake の kernelbase.dll の PeekMessageA (guest/crt/kernelbase.c) は、スレッド環境の [`TEB_PEEK_EMPTY`] の語が 0 で
-//! なければ、境界を出ずに 0 を返す。互換層は、取り出せるメッセージが一つも無いと確かめた PeekMessageA の終わりに
-//! だけ印を立て ([`arm`])、互換層へ入る全ての口 ([`crate::win::Windows::quiet_ended`]) と、そのスレッドのタイマーの
+//! なければ、呼び出しの hwnd が [`TEB_PEEK_WINDOW`] の語と同じとき境界を出ずに 0 を返す。互換層は、番号の範囲の
+//! 無い PeekMessageA が空だったときに、その hwnd と共に印を立て ([`arm`])、互換層へ入る全ての口 ([`crate::win::Windows::quiet_ended`]) と、そのスレッドのタイマーの
 //! 最も早い期限が来たとき ([`crate::win::Windows::clock_reached`]) に消す。取り出せるメッセージ (送られた段・投函・
-//! 入力・描き直し・タイマー) は、互換層へ入る口を通るか、タイマーの期限が来るまで増えないので、印のある間の
-//! 答え 0 は互換層の答えと同じ。
+//! 入力・描き直し・タイマー) は、互換層へ入る口を通るか、タイマーの期限が来るまで増えず、ウィンドウも互換層へ
+//! 入らずには壊れないので、印のある間の同じ hwnd (どの番号の範囲でも) の答え 0 は互換層の答えと同じ。
 
 use std::collections::BTreeMap;
 
 use kome::{Instant, ThreadId};
 
-use super::User;
-use super::{Filter, Target};
+use super::{Filter, Hwnd, Target, User};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -22,31 +21,50 @@ use crate::win::{Env, Windows, state};
 /// 確かめた後で、まだ互換層へ入っていない (guest/crt/kernelbase.c の TEB_PEEK_EMPTY と同じ位置、lint teb-offsets)。
 pub(crate) const TEB_PEEK_EMPTY: u32 = 0xAC;
 
+/// スレッド環境の User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (guest/crt/kernelbase.c の
+/// TEB_PEEK_WINDOW と同じ位置、lint teb-offsets)。
+pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
+
 /// 印を立てたスレッドと、そのときのスレッドのタイマーの最も早い期限 (無ければ `None`)。
 #[derive(Debug, Default)]
 pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
 
-/// `filter` がどのメッセージも選ぶ (hwnd が NULL で番号の範囲が無い) か。
+/// `filter` の空が、同じ hwnd のどの番号の範囲の空も示す (番号の範囲が無い) なら、その hwnd の値。
 ///
 /// # 契約
-/// - 後: 宛先が全てで番号の範囲が無ければ真 @test(only_an_unfiltered_peek_arms)
-#[flux_rs::sig(fn(Filter) -> bool)]
-pub(super) const fn everything(filter: Filter) -> bool {
-    matches!(filter.target, Target::Any) && filter.range.is_none()
+/// - 拒む: 番号の範囲があれば `None`
+/// - 後: 全ては 0、スレッドへのものだけは 0xFFFFFFFF、ウィンドウはそのハンドル @test(only_a_peek_without_a_range_arms)
+///
+/// 篩型で絞らない: hwnd はウィンドウのハンドルのどの値でも (ゲストが渡した値をそのまま比べる)
+#[flux_rs::sig(fn(Filter) -> Option<u32>)]
+pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
+    if filter.range.is_some() {
+        return None;
+    }
+    Some(match filter.target {
+        Target::Any => 0,
+        Target::Thread => super::msg::THREAD_ONLY,
+        Target::Window(Hwnd(hwnd)) => hwnd,
+    })
 }
 
-/// 取り出せるメッセージが一つも無いと確かめた PeekMessageA の終わりに、スレッド `thread` の印を立てる。
+/// 選び方 `filter` (番号の範囲なし、宛先の hwnd は `window`) の PeekMessageA が空だった終わりに、スレッド `thread`
+/// の印を立てる。
 ///
 /// # 契約
-/// - 前: 送られた段・投函・入力・描き直し・期限の来たタイマーのどれも、どの選び方でも取り出せない @caller
+/// - 前: 送られた段・投函・入力・描き直し・期限の来たタイマーのどれも、`filter` で取り出せない @caller
 /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
-/// - 後: スレッド環境の印を 1 にし、スレッドのタイマーの最も早い期限と共に覚える @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+/// - 後: スレッド環境に hwnd と印 1 を書き、`filter` に合うスレッドのタイマーの最も早い期限と共に覚える @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-pub(super) fn arm(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
-    let due = ctx.dll().next_due(thread, Filter { target: Target::Any, range: None });
+///
+/// 篩型で絞らない: hwnd はゲストの API の引数のどの値でも (そのまま書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Filter, u32) -> Result<(), End>)]
+pub(super) fn arm(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, window: u32) -> Result<(), End> {
+    let due = ctx.dll().next_due(thread, filter);
     let teb = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
     let process = ctx.core().process;
+    abi::write_u32(process, ctx.env(), teb.wrapping_add(TEB_PEEK_WINDOW), window).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
     abi::write_u32(process, ctx.env(), teb.wrapping_add(TEB_PEEK_EMPTY), 1).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
     ctx.dll_mut().quiet.0.insert(thread, due);
     Ok(())
@@ -108,15 +126,17 @@ impl Windows {
 
 #[cfg(test)]
 mod tests {
-    use super::{Filter, Target, everything};
+    use super::{Filter, Target, armed_window};
     use crate::win::user32::Hwnd;
 
-    /// 宛先が全てで番号の範囲が無い選び方だけが印を立てる (他の選び方の空は、他のメッセージが無いことを示さない)。
+    /// 番号の範囲の無い選び方だけが、ゲストの PeekMessageA の比べる hwnd の値と共に印を立てる (範囲のある空は、
+    /// 同じ hwnd の他の番号のメッセージが無いことを示さない)。
     #[test]
-    fn only_an_unfiltered_peek_arms() {
-        assert!(everything(Filter { target: Target::Any, range: None }));
-        assert!(!everything(Filter { target: Target::Any, range: Some((1, 2)) }));
-        assert!(!everything(Filter { target: Target::Thread, range: None }));
-        assert!(!everything(Filter { target: Target::Window(Hwnd(0x1_0010)), range: None }));
+    fn only_a_peek_without_a_range_arms() {
+        assert_eq!(armed_window(Filter { target: Target::Any, range: None }), Some(0));
+        assert_eq!(armed_window(Filter { target: Target::Thread, range: None }), Some(0xFFFF_FFFF));
+        assert_eq!(armed_window(Filter { target: Target::Window(Hwnd(0x1_0010)), range: None }), Some(0x1_0010));
+        assert_eq!(armed_window(Filter { target: Target::Any, range: Some((1, 2)) }), None);
+        assert_eq!(armed_window(Filter { target: Target::Window(Hwnd(0x1_0010)), range: Some((0x200, 0x20F)) }), None);
     }
 }

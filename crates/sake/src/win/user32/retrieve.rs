@@ -147,7 +147,7 @@ fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: 
 ///
 /// # 契約
 /// - 拒む: キューを作れない、資源が足りない、待ちが何も無いのに解け続ける、または続きを扱えなければ `End`
-/// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0 (選び方が全てなら「列が空」の印を立てる)、GetMessage は待つ @test(the_input_scenario_matches_windows)
+/// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0 (番号の範囲が無ければ hwnd と共に「列が空」の印を立てる)、GetMessage は待つ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後や待ちを始めた後で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 送られた段、投函、入力、WM_PAINT、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
@@ -174,9 +174,9 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             return deliver(ctx, thread, fresh, message);
         }
         if let How::Peek { .. } = retrieve.how {
-            // どの選び方でも取り出せるものが無いと分かったときだけ、ゲストの PeekMessageA が境界を出ずに答える印を立てる。
-            if super::peek::everything(fresh.filter) {
-                super::peek::arm(ctx, thread)?;
+            // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
+            if let Some(window) = super::peek::armed_window(fresh.filter) {
+                super::peek::arm(ctx, thread, fresh.filter, window)?;
             }
             return Ok(Reply::Return(0));
         }

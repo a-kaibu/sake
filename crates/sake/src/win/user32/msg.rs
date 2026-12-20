@@ -21,7 +21,7 @@ use crate::win::{Env, Reply, access_violation, state};
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
 /// GetMessageA・PeekMessageA の hwnd の -1 (スレッドへのメッセージだけ)。
-const THREAD_ONLY: u32 = 0xFFFF_FFFF;
+pub(super) const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 /// PM_REMOVE・PM_NOYIELD。
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;

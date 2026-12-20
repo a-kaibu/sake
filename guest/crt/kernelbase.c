@@ -58,11 +58,13 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #define TEB_TLS_SLOTS 0xE10u
 #define TEB_TLS_EXPANSION 0xF94u
 /*
- * user32 の予約の欄 (User32Reserved) の最初の語: 0 でなければ、互換層がこのスレッドの取り出せるメッセージが
- * 一つも無いと確かめた後で、まだ互換層へ入っていない (互換層へ入る口とタイマーの期限が 0 に戻す。
- * crates/sake/src/win/user32/peek.rs)。
+ * user32 の予約の欄 (User32Reserved) の最初の語: 0 でなければ、互換層がこのスレッドで TEB_PEEK_WINDOW の
+ * ウィンドウの選び方 (番号の範囲なし) の PeekMessageA が空だと確かめた後で、まだ互換層へ入っていない
+ * (互換層へ入る口とタイマーの期限が 0 に戻す。crates/sake/src/win/user32/peek.rs)。
  */
 #define TEB_PEEK_EMPTY 0xACu
+/* User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (0 は全て、0xFFFFFFFF はスレッドへのものだけ)。 */
+#define TEB_PEEK_WINDOW 0xB0u
 
 /* TLS の番号: スレッド環境に直接置く 64 個と、追加の欄の 1024 個。 */
 #define TLS_DIRECT 64u
@@ -278,14 +280,15 @@ BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
 }
 
 /*
- * 互換層が列を空と確かめた後で互換層へ入っていなければ、どのウィンドウとメッセージの範囲でも取り出せるものは
- * 無い (送られたメッセージ・投函・入力・描き直し・タイマーのどれも、互換層へ入る口を通るかタイマーの期限が
- * 来るまで増えない)。そのときだけ境界を出ずに 0 を返す (互換層の空の答えと同じく、MSG にも最後のエラーにも
- * 触れない)。ウィンドウを指す呼び出しは、ハンドルが正しいかを互換層が確かめる。
+ * 互換層が同じ hwnd の選び方 (番号の範囲なし) を空と確かめた後で互換層へ入っていなければ、その hwnd とどの
+ * 番号の範囲でも取り出せるものは無い (送られたメッセージ・投函・入力・描き直し・タイマーのどれも、互換層へ
+ * 入る口を通るかタイマーの期限が来るまで増えず、ウィンドウも互換層へ入らずには壊れない)。そのときだけ境界を
+ * 出ずに 0 を返す (互換層の空の答えと同じく、MSG にも最後のエラーにも触れない)。他の hwnd は、ハンドルが
+ * 正しいかを互換層が確かめる。
  */
 BOOL WINAPI PeekMessageA(void *msg, HWND hwnd, UINT first, UINT last, UINT flags) {
-    /* 三つの条件 (ウィンドウを選ばない、扱う旗だけ、印がある) を一つの分岐にする (翻訳したコードではブロックの数が出入りの数になる)。 */
-    DWORD slow = (DWORD)hwnd | (flags & ~(PM_REMOVE | PM_NOYIELD)) | (DWORD)(teb(TEB_PEEK_EMPTY) == 0);
+    /* 三つの条件 (空と確かめた hwnd、扱う旗だけ、印がある) を一つの分岐にする (翻訳したコードではブロックの数が出入りの数になる)。 */
+    DWORD slow = ((DWORD)hwnd ^ teb(TEB_PEEK_WINDOW)) | (flags & ~(PM_REMOVE | PM_NOYIELD)) | (DWORD)(teb(TEB_PEEK_EMPTY) == 0);
     ONE_BRANCH(slow);
     if (__builtin_expect(slow == 0, 1)) {
         return FALSE;

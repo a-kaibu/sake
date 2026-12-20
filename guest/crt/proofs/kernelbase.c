@@ -271,6 +271,7 @@ void kernelbase_peek_message(void) {
     UINT last = nondet_dword();
     UINT flags = nondet_dword();
     DWORD quiet = nondet_dword();
+    DWORD window = nondet_dword();
     DWORD last_error = nondet_dword();
     BOOL result;
     for (i = 0; i < 7u; i++) {
@@ -282,10 +283,11 @@ void kernelbase_peek_message(void) {
     }
     peek_result = nondet_int();
     thread_env[TEB_PEEK_EMPTY / 4u] = quiet;
+    thread_env[TEB_PEEK_WINDOW / 4u] = window;
     thread_env[TEB_LAST_ERROR / 4u] = last_error;
     result = PeekMessageA(message, (HWND)hwnd, first, last, flags);
-    if (hwnd == 0 && (flags & ~(PM_REMOVE | PM_NOYIELD)) == 0 && quiet != 0) {
-        __CPROVER_assert(result == FALSE && peek_calls == 0, "印があり、選び方の無い扱う旗の呼び出しは互換層へ入らずに FALSE");
+    if (hwnd == window && (flags & ~(PM_REMOVE | PM_NOYIELD)) == 0 && quiet != 0) {
+        __CPROVER_assert(result == FALSE && peek_calls == 0, "印があり、空と確かめた hwnd で扱う旗だけの呼び出しは互換層へ入らずに FALSE");
         for (i = 0; i < 7u; i++) {
             __CPROVER_assert(message[i] == before[i], "MSG に触れない");
         }
@@ -293,5 +295,5 @@ void kernelbase_peek_message(void) {
         __CPROVER_assert(peek_calls == 1 && result == peek_result, "他は互換層を一度呼んでその値を返す");
         __CPROVER_assert(peek_msg == message && peek_hwnd == (HWND)hwnd && peek_first == first && peek_last == last && peek_flags == flags, "同じ引数で呼ぶ");
     }
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet, "最後のエラーと印は変えない");
+    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet && thread_env[TEB_PEEK_WINDOW / 4u] == window, "最後のエラーと印は変えない");
 }

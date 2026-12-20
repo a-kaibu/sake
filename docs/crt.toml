@@ -731,5 +731,5 @@ verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_
 [[function]]
 module = "kernelbase"
 name = "PeekMessageA"
-contract = "user32 の PeekMessageA。hwnd が NULL で旗が PM_REMOVE・PM_NOYIELD だけで、スレッド環境の「列が空」の印 (TEB+0xAC、互換層が列を空と確かめた後で互換層へ入る口もタイマーの期限も通っていない) が立っていれば、MSG にも最後のエラーにも触れずに FALSE。他は互換層の sake!PeekMessageHost を同じ引数で呼び、その値を返す。"
-verified = ["peekquiet.golden: self.empty, self.got, filter.empty, filter.range.got, filter.window.got, thread.empty, thread.got, timer.empty, timer.got", "window.golden: peek.empty, timer.none"]
+contract = "user32 の PeekMessageA。hwnd がスレッド環境に覚えた hwnd (TEB+0xB0) と同じで旗が PM_REMOVE・PM_NOYIELD だけで、スレッド環境の「列が空」の印 (TEB+0xAC、互換層がその hwnd の番号の範囲の無い選び方を空と確かめた後で互換層へ入る口もタイマーの期限も通っていない) が立っていれば (番号の範囲に関わらず)、MSG にも最後のエラーにも触れずに FALSE。他は互換層の sake!PeekMessageHost を同じ引数で呼び、その値を返す。"
+verified = ["peekquiet.golden: self.empty, self.got, filter.empty, filter.range.got, filter.window.got, thread.empty, thread.got, timer.empty, timer.got, window.empty, window.other.empty, window.other.got, window.other.again.got, window.thread.empty, window.thread.got, window.timer.empty, window.timer.got", "window.golden: peek.empty, timer.none"]
