@@ -650,6 +650,20 @@ pub fn decode_at<B: Bus>(bus: &mut B, eip: u32) -> Decoded {
 pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
     let inst = if decoded.eip == eip { decoded.inst? } else { fetch_decode(bus, eip)? };
+    step_inst(cpu, bus, inst)
+}
+
+/// 解読した命令 `inst` を今の EIP の命令として一つ実行する ([`step`] と同じ意味。命令のバイトは読まない)。Guest SSA の
+/// ブロックの実行 (sake-ssa の eval) が、x87 の命令を参照実行器そのもので行うのに使う。
+///
+/// # 契約
+/// - 拒む: [`step`] と同じ (読めない・解読できない命令を除く)
+/// - 後: [`step`] と同じ。命令は `inst` (次の EIP は今の EIP に `inst.len` を足した値) @test(a_decoded_step_matches_the_plain_step)
+/// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — [`step`] と同じ @test(a_decoded_step_matches_the_plain_step)
+#[inline]
+pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) -> Result<Stepped, Exit> {
+    let eip = cpu.eip;
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));

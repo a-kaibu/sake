@@ -184,3 +184,61 @@ proptest! {
         matches(&code, b, start([a, b, 0], MXCSRS[mxcsr]), 16);
     }
 }
+
+/// `code` (と ret) を持ち上げて簡約したブロック。
+fn lifted(code: &[u8]) -> sake_ssa::ir::Block {
+    use sake_cpu::exec::Bus;
+    let mut ram = sake_harness::Ram::new(true);
+    ram.store(CODE, &[code, &[0xC3]].concat()).unwrap();
+    sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, sake_cpu::exec::BlockLimit::MAX))
+}
+
+/// ブロック `block` を最適化の段で訳した module の命令の名前ごとの数。
+fn operators(block: &sake_ssa::ir::Block) -> std::collections::BTreeMap<String, u32> {
+    let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
+    let wasm = sake_wasm::tier::module(&head, block).unwrap();
+    let mut counts = std::collections::BTreeMap::new();
+    for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+        let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+        for op in entry.get_operators_reader().unwrap() {
+            let name = format!("{:?}", op.unwrap());
+            let name = name.split([' ', '{', '(']).next().unwrap().to_owned();
+            let count = counts.entry(name).or_insert(0u32);
+            *count = count.checked_add(1).unwrap();
+        }
+    }
+    counts
+}
+
+/// XMM と受け渡しの領域を丸ごと読み書きする形は、欄に分けずに v128・i64 で読み書きする: ADDPS の二つ目が XMM なら
+/// その XMM の v128、メモリなら受け渡しの領域の v128 (欄を組み立てない)、MOVSD xmm, m64 は受け渡しの領域の 8 バイト、
+/// MOVAPS xmm, xmm は半分の i64 を写す (32 ビットの欄から組み立てない)。
+#[test]
+fn whole_xmm_moves_are_not_split_into_lanes() {
+    let lanes = ["I32x4ReplaceLane", "I32x4Splat", "I64ExtendI32U", "I64Shl", "I64Or"];
+    // addps xmm0, xmm1; addps xmm0, [ebx]; movsd xmm0, [ebx]; movaps xmm0, xmm1
+    for code in [&[0x0F, 0x58, 0xC1][..], &[0x0F, 0x58, 0x03], &[0xF2, 0x0F, 0x10, 0x03], &[0x0F, 0x28, 0xC1]] {
+        let counts = operators(&lifted(code));
+        for name in lanes {
+            assert!(!counts.contains_key(name), "{code:02X?}: {name} {counts:?}");
+        }
+    }
+    // 二つ目の値の欄の読み出しが欄 0・1 を入れ替えて読む (XMM1 の欄・受け渡しの領域の欄の順でない) パックの計算は、
+    // v128 を直に読まずに欄から組み立てる。
+    let swapped = |lane: &mut u8| {
+        if *lane < 2 {
+            *lane ^= 1;
+        }
+    };
+    for code in [&[0x0F, 0x58, 0xC1][..], &[0x0F, 0x58, 0x03]] {
+        let mut block = lifted(code);
+        let packed = block.effects.iter().position(|effect| matches!(effect, sake_ssa::ir::Effect::Float(sake_ssa::ir::Float::Packed { .. }))).unwrap();
+        for effect in &mut block.effects[packed.checked_sub(4).unwrap()..packed] {
+            let (sake_ssa::ir::Effect::LoadLane { lane, .. } | sake_ssa::ir::Effect::XmmLoad { lane, .. }) = effect else { panic!("{code:02X?}: 欄の読み出しでない {effect:?}") };
+            swapped(lane);
+        }
+        assert!(block.well_formed());
+        let counts = operators(&block);
+        assert!(counts.contains_key("I32x4ReplaceLane"), "{code:02X?}: {counts:?}");
+    }
+}

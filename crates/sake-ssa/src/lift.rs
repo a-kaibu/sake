@@ -18,8 +18,10 @@ use crate::support::{Support, support};
 
 mod control;
 mod sse;
+mod x87;
 
 pub use sse::lifted as sse_lifted;
+pub use x87::lifted as x87_lifted;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 ///
@@ -94,7 +96,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
         }
         let Some(inst) = fetch(eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
-        if !lifter.instruction(inst.op, inst.atomicity, next) {
+        if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
             break Stop::Unlifted;
         }
         eip = next;
@@ -150,15 +152,16 @@ impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
     ///
     /// # 契約
-    /// - 後: 命令 `op` を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
+    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
     /// - 変える: self.b, self.now, self.steps, self.lazy
     ///
-    /// 篩型で絞らない: 次の番地はどの値でも (32 ビットで巡回する)
-    #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u32) -> bool)]
-    fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
+    /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
+    #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
+    fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None };
+        let at = next.wrapping_sub(u32::from(len));
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None, at, len };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
@@ -197,6 +200,10 @@ struct Exec<'a> {
     prior_lazy: Option<Lazy>,
     /// 最後に遅延した形で入れた EFLAGS と、その値。
     lazy: Option<(Lazy, Value)>,
+    /// 命令の番地。
+    at: u32,
+    /// 命令のバイト数。
+    len: u8,
 }
 
 
@@ -534,6 +541,7 @@ impl Exec<'_> {
             }
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
+            Op::X87(op) => return self.x87(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -592,7 +600,6 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::X87(_)
             | Op::Cpuid
             | Op::Call { .. }
             | Op::Jmp { .. }

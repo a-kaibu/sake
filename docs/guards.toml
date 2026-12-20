@@ -745,7 +745,7 @@ tests = [
 ]
 functions = [
     "crates/sake-wasm/src/tier.rs Tier::exit",
-    "crates/sake-wasm/src/tier.rs Tier::store_slot",
+    "crates/sake-wasm/src/tier/store.rs Tier::store_slot",
     "crates/sake-wasm/src/tier/entry.rs Tier::entry_reads",
     "crates/sake-wasm/src/tier/round.rs Tier::again",
 ]

@@ -78,7 +78,7 @@ fn a_batch_runs_each_block_like_its_own_module() {
             let (mut expected, mut memory) = (cpu, ram.clone());
             let reference = run(&mut expected, &mut memory, None, budget);
             let (mut got, mut actual) = (cpu, ram.clone());
-            let called = engine.call(module, &mut got, &mut actual, Run { budget, sync: Sync::Integer }, code, &Chain::default()).unwrap();
+            let called = engine.call(module, &mut got, &mut actual, Run { budget, sync: Sync::INTEGER }, code, &Chain::default()).unwrap();
             assert_eq!(called.steps, reference.steps, "{bytes:02x?}");
             assert_eq!(got, expected, "{bytes:02x?}");
             assert_eq!(actual, memory, "{bytes:02x?}");

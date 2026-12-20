@@ -412,6 +412,32 @@ impl Wasmi {
         abi::decode_simd(&simd, cpu).ok_or(Failure::State)
     }
 
+    /// `cpu` の x87 の状態を状態の記憶の x87 の部分へ書く (x87 を使わない呼び出しの経路を小さく保つため、別の関数にする)。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の記憶が借りられなければ Failure::State
+    /// - 後: abi::encode_x87 の内容を状態の記憶の abi::X87 から書く @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: self.shared
+    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (state_write と同じ)
+    #[inline(never)]
+    fn write_x87(&self, cpu: &Cpu) -> Result<(), Failure> {
+        self.state_write(abi::X87, &abi::encode_x87(cpu))
+    }
+
+    /// 状態の記憶の x87 の部分から `cpu` の x87 の状態を戻す (遅延した C1 は作る)。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の記憶が借りられないか、遅延した C1 の番号を知らなければ Failure::State (`cpu` は変えない)
+    /// - 後: abi::decode_x87 で状態の記憶の x87 の状態を `cpu` へ戻す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: cpu
+    /// - 失敗: 変えうる cpu — decode_x87 は書く前に全てを確かめる
+    #[inline(never)]
+    fn read_x87(&self, cpu: &mut Cpu) -> Result<(), Failure> {
+        let mut x87 = [0; abi::X87_LEN];
+        self.state_read(abi::X87, &mut x87)?;
+        abi::decode_x87(&x87, cpu).ok_or(Failure::State)
+    }
+
     /// 状態の記憶の `at` から `data` を書く。
     ///
     /// # 契約
@@ -651,8 +677,11 @@ impl Engine for Wasmi {
         }
         let bases = abi::Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
         self.state_write(0, &abi::encode(cpu, bases))?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             self.write_simd(cpu)?;
+        }
+        if run.sync.x87 {
+            self.write_x87(cpu)?;
         }
         self.copy_table(bus)?;
         let mut out = Out::default();
@@ -676,8 +705,11 @@ impl Engine for Wasmi {
         let mut state = [0; abi::INTEGER_LEN];
         self.state_read(0, &mut state)?;
         let returned = abi::decode(&state, cpu).ok_or(Failure::State)?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             self.read_simd(cpu)?;
+        }
+        if run.sync.x87 {
+            self.read_x87(cpu)?;
         }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }

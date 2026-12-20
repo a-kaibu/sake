@@ -56,3 +56,17 @@ fn an_instruction_is_at_most_28_bytes() {
     assert_eq!(sake_cpu::inst::OP_BYTES, 28);
     assert!(core::mem::size_of::<sake_cpu::inst::Op>() <= 28, "{}", core::mem::size_of::<sake_cpu::inst::Op>());
 }
+
+#[test]
+fn an_instruction_is_built_only_with_a_decodable_length() {
+    use sake_cpu::decode::{MAX_LEN, decode};
+    use sake_cpu::inst::{Atomicity, Inst};
+    let decoded = decode(&[0x90], 0).ok().map(|inst| inst.op);
+    let Some(op) = decoded else { panic!("NOP を解読できない") };
+    assert_eq!(Inst::new(0, op, Atomicity::Plain), None);
+    assert_eq!(Inst::new(MAX_LEN + 1, op, Atomicity::Plain), None);
+    for len in 1..=MAX_LEN {
+        let inst = Inst::new(len, op, Atomicity::Locked);
+        assert_eq!(inst.map(|inst| (inst.len, inst.op, inst.atomicity)), Some((len, op, Atomicity::Locked)));
+    }
+}

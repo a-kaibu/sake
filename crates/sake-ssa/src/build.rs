@@ -215,9 +215,22 @@ impl Builder {
     /// - 後: 作用 `effect` を末尾に足し、その値 (`Node::Load(作用の番号)`) を返す
     /// - 変える: self.effects, self.nodes
     pub(crate) fn yielding(&mut self, effect: Effect) -> Value {
+        let at = self.effect(effect);
+        self.push(Node::Load(at))
+    }
+
+    /// 作用 `effect` を末尾に足し、その番号を返す (広い読み出しの欄の読み出しが番号で指す)。
+    ///
+    /// # 契約
+    /// - 後: 作用 `effect` を末尾に足し、その番号を返す (作用の数は命令の数の上限で u32 に収まる)
+    /// - 変える: self.effects
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (作用の列の長さを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Effect) -> u32)]
+    pub(crate) fn effect(&mut self, effect: Effect) -> u32 {
         let at = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
         self.effects.push(effect);
-        self.push(Node::Load(at))
+        at
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。
