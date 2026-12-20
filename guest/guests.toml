@@ -1818,6 +1818,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "exbits"
+about = "枠の大きさを変えない拡張の様式 (AdjustWindowRectEx・CreateWindowExA)を確かめるゲスト (`guest/exbits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

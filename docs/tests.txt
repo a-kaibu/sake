@@ -789,6 +789,8 @@ sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
 sake::guests every_japanese_golden_has_a_test
+sake::guests exbits::any_working_host_matches_windows
+sake::guests exbits::the_default_host_matches_windows
 sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
