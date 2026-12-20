@@ -258,11 +258,11 @@ fn unsupported_and_undefined_instructions_are_different() {
     let mut ram = Ram::new(&[0x0F, 0x0B]);
     let mut cpu = fresh();
     assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // RDTSC は、この実行器の対応範囲に無い (CPUID も TSC を名乗らない)。
-    let mut ram = Ram::new(&[0x0F, 0x31]);
+    // CMPXCHG8B は、この実行器の対応範囲に無い (CPUID も CX8 を名乗らない)。
+    let mut ram = Ram::new(&[0x0F, 0xC7, 0x0E]);
     let mut cpu = fresh();
     let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..2]), (BASE, &[0x0F, 0x31][..]));
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0x0E][..]));
     // hlt は利用者のコードには許されない。
     let mut ram = Ram::new(&[0xF4]);
     let mut cpu = fresh();
@@ -287,8 +287,8 @@ fn fetching_past_the_end_of_memory_faults_as_execute() {
     assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
 }
 
-/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・CMOV (CMOVE)・MMX (EMMS)・SSE (MOVAPS) は解読でき、
-/// 名乗らない TSC (RDTSC)・CX8 (CMPXCHG8B) は扱わない命令になる。番号 0 は最大の番号 1 と
+/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CMOV (CMOVE)・MMX (EMMS)・SSE (MOVAPS) は
+/// 解読でき、名乗らない CX8 (CMPXCHG8B) は扱わない命令になる。番号 0 は最大の番号 1 と
 /// 製造者の名前、範囲の外の番号は番号 1 と同じ表。
 #[test]
 fn cpuid_reports_only_the_implemented_features() {

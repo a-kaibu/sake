@@ -7,6 +7,7 @@ cases! {
         DeletedKeyHandle = "消したキーのハンドル",
         EmptyName = "空の名前",
         KeyNameEmptySegment = "空の区切りのあるキーの名前",
+        KeyNameLeadingBackslash = "RegOpenKeyExA の他の関数の、先頭が \\ のキーの名前",
         NameOver255Bytes = "255 バイトを超える名前",
         NonAsciiName = "ASCII でない名前",
         NonAsciiString = "ASCII でない文字列",
