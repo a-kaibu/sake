@@ -75,7 +75,7 @@ fn observe_allowed(repo: &mut Repo) {
 
 /// 自己試験: Windows と違う Unicode の大文字・小文字の表の禁止が消える。
 fn unicode_case_allowed(repo: &mut Repo) {
-    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"char::to_uppercase\"")).map(|line| format!("{line}\n")).collect());
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"char::to_uppercase\"")).flat_map(|line| [line, "\n"]).collect());
 }
 
 /// 自己試験: fuzz に clippy を走らせない。

@@ -178,8 +178,9 @@ impl HostPath {
     }
 }
 
-/// 名前の大文字と小文字の違いを除いた形。Windows (NTFS) は名前の UTF-16 の単位を一つずつ大文字の表で写して
-/// 照合する。表は LCMAP_UPPERCASE と同じ (guest/casemap.golden から作った写し)。Unicode の大文字・小文字の
+/// 名前の大文字と小文字の違いを除いた形。
+///
+/// Windows (NTFS) は名前の UTF-16 の単位を一つずつ大文字の表で写して照合する。表は LCMAP_UPPERCASE と同じ (guest/casemap.golden から作った写し)。Unicode の大文字・小文字の
 /// 決まりとは違う: ケルビン記号と k、Ω 記号と ω、ẞ と ß、ǅ と Ǆ、補助面の文字は Windows では別の名前
 /// (guest/namecase.golden)。全角の英字・ギリシャ文字・キリル文字・ローマ数字は同じ名前 (guest/sjispath.ja-golden)。
 ///

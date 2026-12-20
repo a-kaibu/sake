@@ -113,8 +113,9 @@ pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
 /// - 拒む: なし
 /// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
 /// - 変える: なし
+#[must_use]
 #[flux_rs::sig(fn(Instant) -> u64)]
-pub fn interrupt_at_or_after(at: Instant) -> u64 {
+pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
 }
 

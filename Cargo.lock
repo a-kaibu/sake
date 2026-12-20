@@ -567,6 +567,7 @@ dependencies = [
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
  "sake-cpu",
