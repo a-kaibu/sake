@@ -991,6 +991,8 @@ sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
+sake::guests sleepgrid::any_working_host_matches_windows
+sake::guests sleepgrid::the_default_host_matches_windows
 sake::guests slots::any_working_host_matches_windows
 sake::guests slots::the_default_host_matches_windows
 sake::guests spi::any_working_host_matches_windows

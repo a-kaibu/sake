@@ -315,6 +315,11 @@ about = "クリティカルセクションの初期化し直しと、他のス�
 golden = true
 
 [[guest]]
+name = "sleepgrid"
+about = "待ちの期限が時計の割り込みの格子で解けることと Sleep(0) が譲ることのゲスト (`guest/sleepgrid.c`)。"
+golden = true
+
+[[guest]]
 name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true
