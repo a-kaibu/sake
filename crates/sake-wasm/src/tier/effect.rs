@@ -8,6 +8,8 @@ mod packed;
 use sake_ssa::ir::{Effect, Node, Step, Value};
 use wasm_encoder::Instruction;
 
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
+
 use super::{FIRST_VALUE, Tier, local};
 use crate::abi::{self, Code, Import, Stored};
 use crate::emit::at;
@@ -51,7 +53,7 @@ impl Tier<'_> {
             }
             // 受け渡しの領域から (組で直に読む XMM の書き込みだけが使うなら何も作らない)。
             Effect::LoadLane { of: _, lane } => {
-                if self.xmm.silent.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().unwrap_or(false) {
+                if self.xmm.silent.get(usize_from_u32(k)).copied().unwrap_or(false) {
                     return;
                 }
                 self.konst(0);
@@ -61,7 +63,7 @@ impl Tier<'_> {
             Effect::StoreWide { addr, chunk } => {
                 let span = chunk.span();
                 // 値が XMM の半分の欄の組なら、半分の局所変数から 8 バイトずつ書く ([`super::xmm::Plan::store_halves`])。
-                let halves = self.xmm.store_halves.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().flatten();
+                let halves = self.xmm.store_halves.get(usize_from_u32(k)).copied().flatten();
                 let wide = match halves {
                     Some([low, high]) => crate::fast::Wide::Halves([self.half_local(low), self.half_local(high)]),
                     None => {
@@ -127,7 +129,7 @@ impl Tier<'_> {
     /// - 変える: self
     pub(in crate::tier) fn yielded(&mut self, k: u32) {
         if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
-            self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
+            self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(saturating_u32_from_usize(at_node))));
             if let Some(slot) = self.done.get_mut(at_node) {
                 *slot = true;
             }

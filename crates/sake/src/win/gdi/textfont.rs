@@ -15,6 +15,8 @@
 //! - 太字の合成は各画素に左の隣の値を足す (mono なら 1 まで)。
 
 use super::font::Font;
+use sake_cpu::integer::{low_u8, low_u32, saturating_usize_from_i128};
+
 use super::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
@@ -444,7 +446,6 @@ pub fn clip_rows(z: &Sized) -> (i64, i64) {
     (z.px(z.descent).wrapping_neg(), z.px(z.ascent))
 }
 
-
 /// 1 文字のグリフが灯す画素 (升目の座標。ベースラインから上向きの y): 大きさの計算を使い回す版。
 ///
 /// # 契約
@@ -485,7 +486,6 @@ pub fn bitmap_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<V
     Some(out)
 }
 
-
 /// GetGlyphOutlineA (GGO_BITMAP) の答え。
 pub struct Outline {
     /// ビットマップのバイト数 (必要な大きさ)。
@@ -512,10 +512,10 @@ pub struct Outline {
 /// - 後: 範囲に収まればビットを立てる
 /// - 変える: bytes
 fn set_packed_bit(bytes: &mut [u8], stride: i64, row: i64, bit: i64) {
-    let at = usize::try_from(row.wrapping_mul(stride)).unwrap_or(0);
-    let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
+    let at = saturating_usize_from_i128(i128::from(row.wrapping_mul(stride)));
+    let slot = at.wrapping_add(saturating_usize_from_i128(i128::from(bit.wrapping_div(8))));
     if let Some(b) = bytes.get_mut(slot) {
-        *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
+        *b |= 0x80u8.wrapping_shr(low_u32(bit.wrapping_rem(8).cast_unsigned()));
     }
 }
 
@@ -544,11 +544,11 @@ fn glyph_outline_strike(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Optio
         if x < 0 || y < 0 || x >= i64::from(glyph.width) || y >= i64::from(glyph.height) {
             return false;
         }
-        let here = glyph.bit(u8::try_from(x).unwrap_or(0), u8::try_from(y).unwrap_or(0));
+        let here = glyph.bit(low_u8(low_u32(x.cast_unsigned())), low_u8(low_u32(y.cast_unsigned())));
         if here {
             return true;
         }
-        z.bold && x >= 1 && glyph.bit(u8::try_from(x - 1).unwrap_or(0), u8::try_from(y).unwrap_or(0))
+        z.bold && x >= 1 && glyph.bit(low_u8(low_u32(x.wrapping_sub(1).cast_unsigned())), low_u8(low_u32(y.cast_unsigned())))
     };
     let mut c0 = i64::MAX;
     let mut c1 = i64::MIN;
@@ -573,7 +573,7 @@ fn glyph_outline_strike(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Optio
     let w = c1.wrapping_sub(c0).wrapping_add(1);
     let rows = r1.wrapping_sub(r0).wrapping_add(1);
     let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
-    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    let mut bytes = vec![0u8; saturating_usize_from_i128(i128::from(stride.wrapping_mul(rows)))];
     for y in r0..=r1 {
         for x in c0..=c1 {
             if lit(x, y) {
@@ -625,7 +625,7 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let w = x1.wrapping_sub(x0).wrapping_add(1);
     let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
     let rows = y1.wrapping_sub(y0).wrapping_add(1);
-    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    let mut bytes = vec![0u8; saturating_usize_from_i128(i128::from(stride.wrapping_mul(rows)))];
     for &(i, j) in v.keys() {
         set_packed_bit(&mut bytes, stride, y1.wrapping_sub(j), i.wrapping_sub(x0));
     }

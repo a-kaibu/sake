@@ -104,7 +104,7 @@ fn log2_plus_one(x: F80) -> Wide {
         return ln_of_ratio(u, sum.add(Wide::ONE)).mul(LOG2E);
     }
     // |x| ≥ 1/4 なら x + 1 は 128 ビットの仮数に厳密に収まる。
-    let significand = u64::try_from(sum.mantissa >> 64).unwrap_or(0);
+    let significand = crate::integer::low_u64(sum.mantissa >> 64);
     let m = Wide { exponent: 0, ..sum };
     let (m, e) = if significand > SQRT2_SIGNIFICAND { (Wide { exponent: -1, ..m }, sum.exponent + 1) } else { (m, sum.exponent) };
     Wide::from_fixed(i128::from(e), 0).add(ln_near_one(m).mul(LOG2E))
@@ -293,9 +293,6 @@ mod tests {
     use super::*;
     use super::super::testing::{apart, f64_of, of};
     use proptest::prelude::*;
-
-
-
 
     #[test]
     fn constants_are_the_rounded_values() {

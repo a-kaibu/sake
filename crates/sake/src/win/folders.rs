@@ -131,7 +131,7 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
     }
     let mut units = Vec::new();
     loop {
-        let offset = u32::try_from(units.len().saturating_mul(2)).unwrap_or(u32::MAX);
+        let offset = crate::guest::len32_saturating(units.len().saturating_mul(2));
         let mut pair = [0u8; 2];
         if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut pair))? {
             return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault))));

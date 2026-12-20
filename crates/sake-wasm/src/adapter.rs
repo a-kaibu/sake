@@ -33,6 +33,8 @@ use wasm_encoder::{
     MemArg, Module, TypeSection, ValType,
 };
 
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
+
 use crate::abi::{Import, RUNNING, SCRATCH};
 use crate::helpers;
 
@@ -196,7 +198,7 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     }
     let mut out = [0i32; helpers::MAX_RESULTS];
     let Some(out) = out.get_mut(..usize::from(results)) else { return failed };
-    let count = usize::try_from(words(import)).unwrap_or(usize::MAX);
+    let count = usize_from_u32(words(import));
     if count > MAX_WORDS || helpers::call(import, args, out).is_err() {
         return failed;
     }
@@ -418,7 +420,7 @@ pub fn module() -> Vec<u8> {
     let mut functions = FunctionSection::new();
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
-    let imported = u32::try_from(HOST_IMPORTS.len().saturating_add(ARITH.len())).unwrap_or(0);
+    let imported = saturating_u32_from_usize(HOST_IMPORTS.len().saturating_add(ARITH.len()));
     for (index, import) in (0u32..).zip(Import::ALL) {
         crate::emit::import_type(&mut types, import);
         functions.function(ty.saturating_add(index));

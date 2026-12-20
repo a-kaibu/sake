@@ -91,7 +91,7 @@ pub trait RegionSource {
 /// - 前: なし
 /// - 後: `len` を u64 で (収まらなければ u64::MAX)
 fn len64(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
+    sake_cpu::integer::u64_from_usize(len)
 }
 
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
@@ -177,6 +177,6 @@ impl BlockRegion for LinearRegion {
     /// 番地そのもの)。ほかの機械では番地が 32 ビットに収まらないことがあり、ブロックはこの領域を
     /// 読まない。
     fn base(&self) -> u32 {
-        u32::try_from(self.0.bytes.as_ptr().addr()).unwrap_or(0)
+        sake_cpu::integer::saturating_u32_from_usize(self.0.bytes.as_ptr().addr())
     }
 }

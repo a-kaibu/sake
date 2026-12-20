@@ -56,7 +56,7 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn dread(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, len: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(len)];
     let _ = api;
     match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
         Ok(()) => Ok(Ok(bytes)),
@@ -608,7 +608,6 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, at: At, 
     }
     Ok(Reply::Return(DS_OK))
 }
-
 
 /// Compact — 実機は何もせず DS_OK (dsound.golden の compact)。
 ///

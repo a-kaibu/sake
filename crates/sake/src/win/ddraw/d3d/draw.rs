@@ -60,9 +60,7 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, at: At,
     let depth_raw = if zf >= 1.0 {
         0xffff
     } else if zf > 0.0 {
-        let scaled = (zf * 65536.0).to_bits();
-        let fixed = raster::fixed(scaled).unwrap_or(0).checked_shr(32).unwrap_or(0);
-        u32::try_from(fixed).unwrap_or(0xffff).min(0xffff)
+        raster::trunc_u32(zf * 65536.0).min(0xffff)
     } else {
         0
     };
@@ -75,7 +73,7 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, at: At,
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-        for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+        for index in 0..crate::guest::host_len(count) {
             let at = index.checked_mul(16).ok_or(crate::win::state("矩形の番号"))?;
             let mut sixteen = [0u8; 16];
             sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(crate::win::state("矩形の大きさ"))?).ok_or(crate::win::state("矩形の読み"))?);
@@ -105,9 +103,6 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, at: At,
     }
     Ok(Reply::Return(DD_OK))
 }
-
-
-
 
 /// TLVERTEX の描画の引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
 struct TlDrawArgs {

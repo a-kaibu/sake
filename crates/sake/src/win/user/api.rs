@@ -13,6 +13,7 @@ use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation, state};
 use kome::ThreadId;
+use sake_cpu::integer::low_u16;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
@@ -137,7 +138,7 @@ pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32)
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
-        return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
+        return Ok(Ok(Err(low_u16(addr))));
     }
     // 実機は長い名前の読み取り自体は止めない — 長さの失敗は呼び出し側の決めること (membad プローブの regclass/regmsg)。
     match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
@@ -354,7 +355,7 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         client: rect,
         text: Vec::new(),
         user_data: 0,
-        extra: vec![0; usize::try_from(extra).unwrap_or(0)],
+        extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
         visible: false,
         update: crate::win::gdi::surface::Region::default(),

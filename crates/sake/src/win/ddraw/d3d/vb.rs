@@ -239,10 +239,10 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'st
     }
     let (src_diffuse, src_specular, src_uv) = vertex_slots(src_fvf);
     let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let src_stride_words = usize::try_from(src_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
-    let dst_stride_words = usize::try_from(dst_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
+    let src_stride_words = crate::guest::host_len(src_stride.checked_div(4).unwrap_or(1));
+    let dst_stride_words = crate::guest::host_len(dst_stride.checked_div(4).unwrap_or(1));
     let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
-    let tex_pairs = usize::try_from(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f).unwrap_or(0);
+    let tex_pairs = crate::guest::host_len(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f);
     for (index, vertex) in processed.iter().enumerate() {
         let vtx = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
         if vtx >= dst_numverts {
@@ -292,7 +292,7 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'st
                 }
             }
         }
-        let mut bytes = Vec::with_capacity(usize::try_from(dst_stride).unwrap_or(0));
+        let mut bytes = Vec::with_capacity(crate::guest::host_len(dst_stride));
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
         }

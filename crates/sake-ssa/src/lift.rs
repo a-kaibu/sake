@@ -12,6 +12,8 @@ use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, MemRef, Op, Place, Seg, Un
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
+use sake_cpu::integer::saturating_u32_from_usize;
+
 use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, Step, Stop, Value};
 use crate::support::{Support, support};
 
@@ -134,7 +136,7 @@ impl Lifter {
     /// - 変える: self.b, self.now, self.steps, self.lazy
     fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
-        let first = u32::try_from(effects).unwrap_or(u32::MAX);
+        let first = saturating_u32_from_usize(effects);
         let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, lazy: None };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
@@ -151,7 +153,7 @@ impl Lifter {
         if let Some(store) = exec.store {
             self.b.effects.push(store);
         }
-        let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
+        let end = saturating_u32_from_usize(self.b.effects.len());
         // EFLAGS を変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が遅延した形のときだけ
         // その形を持つ (他の式で入れ直したら持たない)。
         self.lazy = if after.flags == self.now.flags { self.lazy } else { written.filter(|(_, flags)| *flags == after.flags).map(|(lazy, _)| lazy) };
@@ -173,8 +175,6 @@ struct Exec<'a> {
     /// 最後に遅延した形で入れた EFLAGS と、その値。
     lazy: Option<(Lazy, Value)>,
 }
-
-
 
 impl Exec<'_> {
     /// # 契約

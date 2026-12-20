@@ -211,7 +211,7 @@ fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
         _ => return Err(unsupported(API, "パレットでない GDI のオブジェクト")),
     };
     for (word, index) in bytes.iter().zip(0u32..) {
-        let slot = usize::try_from(start.wrapping_add(index)).unwrap_or(usize::MAX);
+        let slot = crate::guest::host_len(start.wrapping_add(index));
         if let Some(cell) = target.get_mut(slot) {
             *cell = *word;
         }

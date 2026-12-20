@@ -1,6 +1,7 @@
 //! ゲストから見た値の型。ホストのポインタや実体の中の位置と混ぜない。
 
 use kome::{GuestAddr, GuestRange};
+use sake_cpu::integer::{saturating_u32_from_usize, u64_from_usize, usize_from_u32};
 
 /// ページの大きさ (マッピングの粒度)。
 pub const PAGE: u32 = 0x1000;
@@ -127,10 +128,10 @@ pub const fn align_down(value: u32, align: u32) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 64 ビットの長さ (収まらなければ u64::MAX) @test(lengths_convert_without_loss)
+/// - 後: 同じ数値の 64 ビットの長さ (sake の動くホストでは `usize` は 64 ビット以下) @test(lengths_convert_without_loss)
 #[must_use]
 pub fn len64(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
+    u64_from_usize(len)
 }
 
 /// `usize` の長さを 32 ビットにする。収まらなければ `None`。
@@ -144,12 +145,22 @@ pub fn len32(len: usize) -> Option<u32> {
     u32::try_from(len).ok()
 }
 
+/// `usize` の長さを 32 ビットにする。収まらなければ `u32::MAX` に飽和させる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 32 ビットに収まれば同じ数値、収まらなければ `u32::MAX` @test(lengths_convert_without_loss)
+#[must_use]
+pub fn len32_saturating(len: usize) -> u32 {
+    saturating_u32_from_usize(len)
+}
+
 /// 32 ビットの長さをホストの `usize` にする。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: ホストの `usize` の長さ (収まらなければ usize::MAX) @test(lengths_convert_without_loss)
+/// - 後: 同じ数値のホストの `usize` の長さ (sake の動くホストでは `usize` は 32 ビット以上) @test(lengths_convert_without_loss)
 #[must_use]
 pub fn host_len(len: u32) -> usize {
-    usize::try_from(len).unwrap_or(usize::MAX)
+    usize_from_u32(len)
 }

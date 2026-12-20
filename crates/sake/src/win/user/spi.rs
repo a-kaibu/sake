@@ -114,7 +114,7 @@ fn read_size(win: &Windows, env: &mut Env<'_>, at: At, out: u32) -> Result<u32, 
 /// - 変える: env
 /// - 失敗: 変えうる env — cbSize を読む途中で止まる
 fn fixed(win: &Windows, env: &mut Env<'_>, at: At, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
-    let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
+    let size = crate::guest::len32_saturating(words.len().saturating_mul(4));
     if param != size || read_size(win, env, at, out)? != size {
         return Err(unsupported("SystemParametersInfoA", "測っていない構造の uiParam か cbSize"));
     }

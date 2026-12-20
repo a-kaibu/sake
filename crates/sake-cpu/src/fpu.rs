@@ -24,7 +24,7 @@ impl FloatPending {
     /// - 後: 例外のビットと、SF ならビット 6 @test(x87_waits_raise_the_pending_float_error)
     #[must_use]
     pub fn bits(self) -> u8 {
-        u8::try_from(self.unmasked.bits()).unwrap_or(0) | if self.stack_fault { 0x40 } else { 0 }
+        self.unmasked.bits().to_le_bytes()[0] | if self.stack_fault { 0x40 } else { 0 }
     }
 
     /// [`FloatPending::bits`] の逆。
@@ -189,7 +189,7 @@ impl Fpu {
     /// - 変える: self.status, self.top
     pub fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
-        self.top = u8::try_from((status >> TOP_SHIFT) & 7).unwrap_or(0);
+        self.top = ((status >> TOP_SHIFT) & 7).to_le_bytes()[0];
     }
 
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。

@@ -1609,6 +1609,8 @@ static ELLIPTIC_MEASURED: [&[(u8, u8, u8)]; 1600] = [
     &[(0, 18, 21), (1, 13, 26), (2, 11, 28), (3, 9, 30), (4, 8, 31), (5, 6, 33), (6, 5, 34), (7, 5, 34), (8, 4, 35), (9, 3, 36), (10, 3, 36), (11, 2, 37), (12, 2, 37), (13, 1, 38), (14, 1, 38), (15, 1, 38), (16, 1, 38), (17, 1, 38), (18, 0, 39), (19, 0, 39), (20, 0, 39), (21, 1, 38), (22, 1, 38), (23, 1, 38), (24, 1, 38), (25, 1, 38), (26, 2, 37), (27, 2, 37), (28, 3, 36), (29, 3, 36), (30, 4, 35), (31, 5, 34), (32, 5, 34), (33, 6, 33), (34, 8, 31), (35, 9, 30), (36, 11, 28), (37, 13, 26), (38, 18, 21)],
 ];
 
+use sake_cpu::integer::{saturating_i64_from_i128, saturating_usize_from_i128};
+
 /// 測った区間の列を返す。幅か高さが 40 より大きいか 1 より小さいときは空。
 ///
 /// # 契約
@@ -1621,7 +1623,7 @@ pub(crate) fn measured_rows(width: i64, height: i64) -> Vec<(i64, i64, i64)> {
     if !(1..=40).contains(&width) || !(1..=40).contains(&height) {
         return Vec::new();
     }
-    let index = usize::try_from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))).unwrap_or(0);
+    let index = saturating_usize_from_i128(i128::from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))));
     let rows = ELLIPTIC_MEASURED.get(index).copied().unwrap_or(&[]);
     rows.iter().map(|(y, l, r)| (i64::from(*y), i64::from(*l), i64::from(*r))).collect()
 }
@@ -1689,7 +1691,7 @@ fn approximate_row(width: i64, height: i64, row: i64) -> Option<Row> {
     if right <= left {
         return None;
     }
-    Some((i64::try_from(left).unwrap_or(0), i64::try_from(right).unwrap_or(0)))
+    Some((saturating_i64_from_i128(left), saturating_i64_from_i128(right)))
 }
 /// 幅と高さの楕円の行ごとの区間。40 までは実機で測った表、それより大きいときは近似。
 /// 最後の行 (高さ−1) は実機では塗らない。

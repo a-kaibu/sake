@@ -28,6 +28,19 @@ pub use jit::{BlockExit, BlockRun, Fallback, Tier};
 
 use core::num::NonZeroU64;
 
+/// `usize` は u64 に収まる (sake の動くホストは 32 ビットか 64 ビット)。
+const _: () = assert!(usize::BITS <= u64::BITS);
+
+/// ホストの `usize` の長さや個数を記録の `u64` の欄へ 0 拡張する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` と同じ数値の `u64` (この crate の動くホストでは `usize` は 64 ビット以下) @test(u64_from_usize_preserves_values)
+#[must_use]
+pub fn u64_from_usize(len: usize) -> u64 {
+    len.to_le_bytes().into_iter().enumerate().fold(0u64, |bits, (at, byte)| bits | (u64::from(byte) << at.wrapping_mul(8)))
+}
+
 /// 枠: 時間を数える単位。入れ子にして木にする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Frame {

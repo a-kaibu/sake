@@ -3,6 +3,8 @@
 //! 指し先を渡す関数は、渡した範囲だけを JavaScript が読み書きする約束である。包みは範囲を
 //! Rust の slice から作るので、範囲の外を指すことは無い。
 
+use sake_cpu::integer::{saturating_i32_from_u64, saturating_u32_from_usize};
+
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
@@ -56,6 +58,15 @@ pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
     if status == 0 { Ok(()) } else { Err(status) }
 }
 
+/// 負の失敗の番号の大きさを i32 へ入れる (大きすぎる番号は `i32::MAX` に飽和させる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `status` の絶対値が `i32::MAX` を越えれば `i32::MAX`、そうでなければその絶対値
+fn error32(status: i64) -> i32 {
+    saturating_i32_from_u64(status.unsigned_abs())
+}
+
 /// ディレクトリの中を並べた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8、長さ u64)。`path` は名前を 0 で区切った道筋
 /// (根は空)。
 ///
@@ -70,7 +81,7 @@ pub fn list(path: &[u8]) -> Result<Vec<u8>, i32> {
         // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の高々 `out.len()` バイトを書くだけである。
         let status = unsafe { host_list(path.as_ptr(), path.len(), out.as_mut_ptr(), out.len()) };
         let Ok(len) = usize::try_from(status) else {
-            return Err(i32::try_from(status.unsigned_abs()).unwrap_or(i32::MAX));
+            return Err(error32(status));
         };
         if len <= out.len() {
             out.truncate(len);
@@ -97,7 +108,7 @@ pub fn close(token: u64) {
 /// - 後: `offset` から `out` へ読んだバイト数 (`out.len()` 以下)、または負の失敗の番号 @test(exiting_during_a_read_on_node_gives_the_same_run)
 /// - 変える: out
 pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
-    let len = u32::try_from(out.len()).unwrap_or(u32::MAX);
+    let len = saturating_u32_from_usize(out.len());
     // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
     unsafe { host_read(token, offset, len, out.as_mut_ptr()) }
 }
@@ -108,7 +119,7 @@ pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
 /// - 前: なし
 /// - 後: `offset` へ `data` を書いたバイト数、または負の失敗の番号 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
-    let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
+    let len = saturating_u32_from_usize(data.len());
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
     unsafe { host_write(token, offset, data.as_ptr(), len) }
 }

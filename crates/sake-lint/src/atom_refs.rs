@@ -15,7 +15,7 @@ const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 
 /// "#0" を誤りにする行。
-const ZERO_FAILS: &str = "Named::Null => Ok(Named::Fail(WinError::INVALID_PARAMETER)),";
+const ZERO_FAILS: &str = "Named::Null => Named::Fail(WinError::INVALID_PARAMETER),";
 /// 後に消した番号から使い直す行。
 const LIFO: &str = "self.free.last()";
 /// 壊したウィンドウのプロパティを戻す行。
@@ -46,7 +46,7 @@ pub fn atom_refs(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: "#0" を MAKEINTATOM(0) と同じにする。
 fn zero_is_null(repo: &mut Repo) {
-    repo.edit(ATOMS_RS, |text| text.replace(ZERO_FAILS, "Named::Null => Ok(Named::Null),"));
+    repo.edit(ATOMS_RS, |text| text.replace(ZERO_FAILS, "Named::Null => Named::Null,"));
 }
 
 /// 自己試験: 先に消した番号から使い直す。

@@ -83,7 +83,7 @@ fn cancelling_anywhere_returns_every_host_file() {
         };
         let ended = match session.advance(Slice { steps, wait }) {
             Advanced::Paused(session, _) => {
-                let requests = u64::try_from(session.status().requests).unwrap_or(u64::MAX);
+                let requests = sake::guest::len64(session.status().requests);
                 let cancels = session.host().cancels();
                 let ended = session.cancel();
                 prop_assert_eq!(&ended.outcome.end, &End::Cancelled);

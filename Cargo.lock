@@ -448,6 +448,7 @@ dependencies = [
 name = "sake-census"
 version = "0.1.0"
 dependencies = [
+ "sake-cpu",
  "sake-ssa",
  "sake-wasm",
  "wasmparser 0.263.0",
@@ -540,6 +541,7 @@ dependencies = [
 name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
+ "sake-cpu",
  "sake-guestbuild",
 ]
 

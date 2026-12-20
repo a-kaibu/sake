@@ -6,6 +6,7 @@ use core::alloc::{GlobalAlloc, Layout};
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::alloc::System;
 
+use sake_meter::u64_from_usize;
 use sake_meter::recorder::{Allocated, Allocs};
 
 /// 確保の回数。
@@ -23,7 +24,7 @@ pub struct Counting;
 /// - 変える: COUNT, BYTES
 fn count(bytes: usize) {
     COUNT.fetch_add(1, Ordering::Relaxed);
-    BYTES.fetch_add(u64::try_from(bytes).unwrap_or(u64::MAX), Ordering::Relaxed);
+    BYTES.fetch_add(u64_from_usize(bytes), Ordering::Relaxed);
 }
 
 // SAFETY: 全ての操作をそのままシステムのアロケータへ渡し、数を足すだけ。数を足すことは確保した

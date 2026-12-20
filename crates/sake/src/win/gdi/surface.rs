@@ -254,7 +254,7 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     match depth {
         // 白黒だけの色表では、GDI は近い色へ寄せない。ちょうどある色だけをその番号にし、
         // 外れは 0 へ落とす (kikizake lines の random-105 と mono probe で実測)。
-        Depth::Indexed1 => Some(u32::try_from(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0)).unwrap_or(0)),
+        Depth::Indexed1 => Some(crate::guest::len32_saturating(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0))),
         Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
         Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),

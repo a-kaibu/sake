@@ -64,7 +64,7 @@ fn key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -
         }
         return Ok(Key::Atom(atom));
     }
-    match read_atom_name(win, env, at, api, addr)? {
+    match read_atom_name(win, env, at, addr)? {
         Named::Text(text) => Ok(Key::Text(text)),
         Named::Raise(reply) => Ok(Key::Raise(reply)),
         Named::Null | Named::Integer(_) | Named::Fail(_) => Err(unsupported(api, "整数のアトムの形か誤りのあるプロパティの名前")),

@@ -17,6 +17,14 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
+    if let [_, command] = args.as_slice()
+        && command == "silent-fallbacks"
+    {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
+        print!("{}", sake_lint::listing(&repo));
+        return ExitCode::SUCCESS;
+    }
     if std::env::args().any(|arg| arg == "--list") {
         for rule in sake_lint::RULES {
             println!("{:<22} {}", rule.id, rule.about);

@@ -5,6 +5,8 @@
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
+use sake_cpu::integer::saturating_u16_from_u64;
+
 use super::api::{Api, At, FALSE, TRUE, api, read_bytes, write_guest};
 use super::error::WinError;
 use super::{Env, Reply, Windows};
@@ -196,7 +198,7 @@ pub(super) fn month_length(year: u64, month: u64) -> u64 {
 /// - 前: なし
 /// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::clock clock::the_default_host_matches_windows)
 fn field(value: u64) -> [u8; 2] {
-    u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
+    saturating_u16_from_u64(value).to_le_bytes()
 }
 
 /// FILETIME を暦の時刻 (SYSTEMTIME) にする。

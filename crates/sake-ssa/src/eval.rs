@@ -16,6 +16,8 @@ use sake_cpu::inst::Trap;
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
+use sake_cpu::integer::u64_from_usize;
+
 use crate::ir::{Block, Effect, Float, Input, Node, State, Value};
 
 /// 命令が完了しなかった理由。
@@ -157,7 +159,7 @@ fn bytes(width: Width) -> usize {
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
-    let last = first.saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+    let last = first.saturating_add(u64_from_usize(len));
     first < end && start < last
 }
 

@@ -74,7 +74,7 @@ fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [erro
         Some(message) => (message, MMSYSERR_NOERROR),
         None => ("", MMSYSERR_BADERRNUM),
     };
-    let keep = usize::try_from(size.saturating_sub(1)).unwrap_or(usize::MAX).min(message.len());
+    let keep = crate::guest::host_len(size.saturating_sub(1)).min(message.len());
     let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
     bytes.push(0);
     if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(text), &bytes))? {

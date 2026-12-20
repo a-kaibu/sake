@@ -17,6 +17,14 @@ use sake_meter::profile::Profile;
 use crate::report::{Weight, flat, total};
 use crate::summary::modules;
 
+/// 128 ビットの大きさを `u64` の範囲へ飽和させる。
+fn saturating_u64_from_u128(value: u128) -> u64 {
+    match u64::try_from(value) {
+        Ok(value) => value,
+        Err(_) => u64::MAX,
+    }
+}
+
 /// JSON の値。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Json {
@@ -182,7 +190,7 @@ fn missing(profile: &Profile) -> Json {
         by_module.entry(item.module.clone()).or_default().push(Json::Text(item.symbol.clone()));
     }
     let modules = Json::Object(by_module.into_iter().map(|(module, names)| (module, Json::List(names))).collect());
-    dense(vec![("count", Json::Number(u64::try_from(profile.missing.len()).unwrap_or(u64::MAX))), ("called", Json::List(called)), ("by_module", modules)])
+    dense(vec![("count", Json::Number(sake::guest::len64(profile.missing.len()))), ("called", Json::List(called)), ("by_module", modules)])
 }
 
 /// 枠の名前の頭 `prefix` の枠を、含む時間の多い順に `rows` 個 (名前・含む時間・自分の時間・千分率・回数)。
@@ -202,7 +210,7 @@ fn frames(profile: &Profile, prefix: &str, rows: usize) -> Json {
     picked.sort_by(|a, b| b.cum.cmp(&a.cum).then_with(|| a.name.cmp(&b.name)));
     let mut out = Vec::new();
     for row in picked.into_iter().take(rows) {
-        let permille = u64::try_from(u128::from(row.cum).saturating_mul(1000).checked_div(u128::from(whole)).unwrap_or(0)).unwrap_or(u64::MAX);
+        let permille = saturating_u64_from_u128(u128::from(row.cum).saturating_mul(1000).checked_div(u128::from(whole)).unwrap_or(0));
         let name = row.name.get(prefix.len()..).unwrap_or(&row.name).to_owned();
         out.push(dense(vec![("name", Json::Text(name)), ("us", micros(row.cum)), ("self_us", micros(row.own)), ("permille", Json::Number(permille)), ("calls", Json::Number(calls.get(&row.name).copied().unwrap_or(0)))]));
     }

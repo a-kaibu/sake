@@ -1,5 +1,7 @@
 //! gdi32 のアルファとキーの転送 (GdiAlphaBlend・GdiTransparentBlt)。画素を直接読み書きする。
 
+use sake_cpu::integer::low_u8;
+
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Hgdi, Surface};
@@ -178,7 +180,7 @@ fn read_color(win: &Windows, env: &mut Env<'_>, dib: &Dib, col: i64, row: i64) -
     let x = u32::try_from(col).map_err(|_| state("画素の列"))?;
     let raw = super::dibcopy::row_pixel(&row_bytes, x, depth).ok_or(state("画素の値"))?;
     let color = super::surface::from_raw(raw, depth, &dib.palette);
-    let alpha = if depth == super::surface::Depth::Rgb32 { u8::try_from(raw >> 24).unwrap_or(0) } else { 255 };
+    let alpha = if depth == super::surface::Depth::Rgb32 { low_u8(raw >> 24) } else { 255 };
     Ok(Some((color, alpha)))
 }
 

@@ -98,7 +98,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     if let Err(reply) = write_guest(win, env, at, buffer, &copied)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))
+    Ok(Reply::Return(crate::guest::len32_saturating(count)))
 }
 
 /// DefWindowProcA の WM_GETTEXTLENGTH: 題名のバイトの数。
@@ -107,5 +107,5 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
 /// - 前: なし
 /// - 後: 題名のバイトの数 (無いウィンドウは 0) @test(sake::wintext wintext::the_default_host_matches_windows)
 pub(super) fn default_text_length(win: &Windows, handle: Hwnd) -> u32 {
-    win.user.window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
+    win.user.window(handle.0).map_or(0, |window| crate::guest::len32_saturating(window.text.len()))
 }

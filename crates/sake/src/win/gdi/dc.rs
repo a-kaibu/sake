@@ -46,8 +46,9 @@ impl Gdi {
     /// - 変える: self.objects
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
+        let depth = crate::guest::len32(dc.saved.len().checked_add(1)?)?;
         dc.saved.push(dc.state.clone());
-        Some(u32::try_from(dc.saved.len()).unwrap_or(u32::MAX))
+        Some(depth)
     }
 
     /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。

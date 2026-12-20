@@ -4,6 +4,8 @@
 //! 重なりも接しも無いように併合し、同じ区間の並びが続く帯は縦に繋げる。矩形は上から下へ、同じ上なら
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
+use sake_cpu::integer::{saturating_i32_from_i64, saturating_usize_from_i128};
+
 use crate::end::End;
 use crate::win::api::{Api, At, api, read_bytes, read_rect_16, unsupported, write_guest};
 use crate::win::gdi::surface::{Area, Region};
@@ -71,7 +73,7 @@ pub(crate) fn complexity(region: &Region) -> u32 {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn clamp32(v: i64) -> i32 {
-    i32::try_from(v.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
+    saturating_i32_from_i64(v)
 }
 
 /// 領域のオブジェクトを登録する。
@@ -213,7 +215,7 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     let corner_w = cw.min(width);
     let corner_h = ch.min(height);
     let rows = (height - 1).max(0);
-    let mut insets: Vec<i64> = Vec::with_capacity(usize::try_from(rows).unwrap_or(0));
+    let mut insets: Vec<i64> = Vec::with_capacity(saturating_usize_from_i128(i128::from(rows)));
     let ell_rows: Vec<(i64, i64, i64)> = if roundinsets::corner_insets(corner_w, corner_h).is_none() {
         elliptic::rows(corner_w.saturating_add(2), corner_h.saturating_add(2))
     } else {
@@ -221,7 +223,7 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     };
     for row in 0..rows {
         let top_inset = roundinsets::corner_insets(corner_w, corner_h)
-            .and_then(|seq| seq.get(usize::try_from(row).unwrap_or(0)).copied())
+            .and_then(|seq| seq.get(saturating_usize_from_i128(i128::from(row))).copied())
             .map(i64::from)
             .or_else(|| {
                 ell_rows.iter().find(|(r, _, _)| *r == row).map(|(_, x0, _)| *x0)
@@ -231,8 +233,8 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     }
     // 上の角は行そのまま、下の角は行を逆に読む。重なるときは大きい方。
     let scans = (0..rows).map(|row| {
-        let top = insets[usize::try_from(row).unwrap_or(0)];
-        let bottom = insets[usize::try_from(rows - 1 - row).unwrap_or(0)];
+        let top = insets.get(saturating_usize_from_i128(i128::from(row))).copied().unwrap_or(0);
+        let bottom = insets.get(saturating_usize_from_i128(i128::from(rows.saturating_sub(1).saturating_sub(row)))).copied().unwrap_or(0);
         let inset = top.max(bottom).max(0);
         Area {
             left: area.left.saturating_add(inset),
@@ -453,7 +455,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
         return Ok(Reply::Return(0));
     };
     let region = region.clone();
-    let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
+    let rects = crate::guest::len32_saturating(region.areas().len());
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     // 実機は NULL の入れ物なら大きさだけを返し、他で大きさが足りなければエラーを変えずに 0 とする (membad プローブの grd.* と guest/gdirgn.golden の data.rect)。
     if data == 0 {
@@ -462,7 +464,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
     if count < size {
         return Ok(Reply::Return(0));
     }
-    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
+    let mut bytes = Vec::with_capacity(crate::guest::host_len(size));
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
     for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {

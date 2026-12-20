@@ -11,8 +11,11 @@
 use super::super::api::{DD_OK, write_out};
 use super::super::tables::STATE_DEFAULTS;
 use super::{E_INVALIDARG, device7, device7_mut};
+use sake_cpu::integer::low_u32;
+
 use crate::end::End;
 use crate::win::api::{At, unsupported};
+use crate::guest::len64;
 use crate::win::{Env, Reply, Windows};
 
 /// begin を重ねたときのエラー (実機: d3d7sb.golden の sb-double)。
@@ -49,7 +52,7 @@ fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
         if valid.is_none() {
             continue;
         }
-        let st = u32::try_from(index).unwrap_or(0);
+        let st = low_u32(len64(index));
         let vertex = is_vertex_state(st);
         let wanted = match kind {
             1 => true,
@@ -75,7 +78,7 @@ fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
     if token == 0 {
         return Err(unsupported(api, "トークン 0 の状態ブロック"));
     }
-    Ok(usize::try_from(token.saturating_sub(1)).unwrap_or(usize::MAX))
+    Ok(crate::guest::host_len(token.saturating_sub(1)))
 }
 
 /// IDirect3DDevice7::BeginStateBlock。レンダーステートの録画を始める。
@@ -112,7 +115,7 @@ pub(in crate::win::ddraw) fn end_state_block(win: &mut Windows, env: &mut Env<'_
         return Ok(Reply::Return(D3DERR_NOTINBEGINSTATEBLOCK));
     };
     dev.state_blocks.push(Some(super::super::StateBlock(0, recorded)));
-    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
+    let token = crate::guest::len32(dev.state_blocks.len()).ok_or(crate::win::state("状態ブロックの数"))?;
     if !write_out(win, env, API, out, &token.to_le_bytes())? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -136,7 +139,7 @@ pub(in crate::win::ddraw) fn create_state_block(win: &mut Windows, env: &mut Env
     }
     let captured = capture_states(&dev.states, kind);
     dev.state_blocks.push(Some(super::super::StateBlock(kind, captured)));
-    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
+    let token = crate::guest::len32(dev.state_blocks.len()).ok_or(crate::win::state("状態ブロックの数"))?;
     if !write_out(win, env, API, out, &token.to_le_bytes())? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -164,7 +167,7 @@ pub(in crate::win::ddraw) fn apply_state_block(win: &mut Windows, _: &mut Env<'_
     };
     let dev = device7_mut(win, API, this)?;
     for (st, value) in pairs.iter().copied() {
-        let at = usize::try_from(st).unwrap_or(usize::MAX);
+        let at = crate::guest::host_len(st);
         if let Some(slot) = dev.states.get_mut(at) {
             *slot = value;
         }
@@ -195,7 +198,7 @@ pub(in crate::win::ddraw) fn capture_state_block(win: &mut Windows, _: &mut Env<
     if block.0 == 0 {
         // begin/end のブロック — ステートの集合を保って今の値に
         for (st, value) in &mut block.1 {
-            let at = usize::try_from(*st).unwrap_or(usize::MAX);
+            let at = crate::guest::host_len(*st);
             *value = dev.states.get(at).copied().unwrap_or(0);
         }
     } else {

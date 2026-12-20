@@ -2,6 +2,7 @@
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
 use super::{Buffer, Kind, api, gain};
+use sake_cpu::integer::saturating_usize_from_u64;
 use crate::end::End;
 use crate::host::{Output, Sound, SoundFormat, SoundStream};
 use crate::win::{Env, Windows, state};
@@ -69,7 +70,7 @@ pub(super) fn advance(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Resu
         let count = until.saturating_sub(sent).min(size.saturating_sub(offset));
         let addr = base.checked_add(u32::try_from(offset).map_err(|_| state("音の位置"))?).ok_or(state("音の番地"))?;
         // 再生はゲストの実行の外で進む — 読めないバッファは無音として扱う (例外を返す場所が無い)。
-        let mut bytes = vec![0u8; usize::try_from(count).unwrap_or(0)];
+        let mut bytes = vec![0u8; saturating_usize_from_u64(count)];
         let _ = env.mem(win.process, |mem| mem.read(crate::guest::Va::new(addr), &mut bytes))?;
         gain::apply(&mut bytes, buffer.bits, buffer.channels, buffer.volume, buffer.pan);
         env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));

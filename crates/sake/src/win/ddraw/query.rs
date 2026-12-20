@@ -92,7 +92,7 @@ const CAPS_HEL: &[(usize, u32)] = &[
 /// - 変える: out
 /// - 失敗: 何も変えない
 fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
-    let size = usize::try_from(size).unwrap_or(0);
+    let size = crate::guest::host_len(size);
     for &(index, value) in table {
         let at = index.wrapping_mul(4);
         if at.wrapping_add(4) <= size && let Some(slot) = out.get_mut(at..at.wrapping_add(4)) {
@@ -127,7 +127,7 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [this, driv
         }
     }
     for (target, table, size) in sides {
-        let mut out = vec![0u8; usize::try_from(size).unwrap_or(0)];
+        let mut out = vec![0u8; crate::guest::host_len(size)];
         fill_caps(&mut out, size, table);
         if !write_out(win, env, API_CAPS, target, &out)? {
             return Ok(Reply::Return(E_INVALIDARG));
@@ -542,7 +542,7 @@ pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, at: At
         Ok(size) => size,
         Err(reply) => return Ok(reply),
     };
-    let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(size)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
     if !write_out(win, env, API, out, &bytes)? {
         return Ok(Reply::Return(E_INVALIDARG));

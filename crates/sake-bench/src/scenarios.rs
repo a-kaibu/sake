@@ -9,6 +9,7 @@ use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake_meter::event::Gauge;
+use sake_meter::u64_from_usize;
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;
 use sake_meter::recorder::{Allocs, Clock, Recorder};
@@ -223,7 +224,7 @@ pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
         Some(profile) => {
             let mut jit: Jit = Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT);
             let (outcome, crossings) = execute(scenario, &mut jit);
-            (outcome, Some(jit.stats()), u64::try_from(jit.bytes()).unwrap_or(u64::MAX), crossings)
+            (outcome, Some(jit.stats()), u64_from_usize(jit.bytes()), crossings)
         }
     };
     let used = Counting.totals().since(before);

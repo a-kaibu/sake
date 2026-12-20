@@ -4,6 +4,8 @@
 //! (guest/gdiellsweep.c — kikizake lines-32 の 1..13 とも一致する)。
 //! それより大きい幅と高さは caller 側で近似に倒す。
 
+use sake_cpu::integer::saturating_usize_from_i128;
+
 /// 測った枠。(幅, 高さ) の組ごとに (行, ビットマスク) を並べる。ビットはボックスの
 /// 左端からの x で、立ったビットの画素が枠。索引は (幅−1)×40+(高さ−1)。
 static FRAME_MEASURED: [&[(u8, u64)]; 1600] = [
@@ -2026,7 +2028,7 @@ pub(crate) fn measured_frame_rows(width: i64, height: i64) -> Vec<(i64, u64)> {
     if !(1..=40).contains(&width) || !(1..=40).contains(&height) {
         return Vec::new();
     }
-    let index = usize::try_from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))).unwrap_or(0);
+    let index = saturating_usize_from_i128(i128::from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))));
     let rows = FRAME_MEASURED.get(index).copied().unwrap_or(&[]);
     rows.iter().map(|(y, mask)| (i64::from(*y), *mask)).collect()
 }
@@ -2043,7 +2045,7 @@ pub(crate) fn measured_pen_fill_rows(width: i64, height: i64) -> Vec<(i64, i64, 
     if !(1..=40).contains(&width) || !(1..=40).contains(&height) {
         return Vec::new();
     }
-    let index = usize::try_from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))).unwrap_or(0);
+    let index = saturating_usize_from_i128(i128::from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))));
     let rows = PEN_FILL_MEASURED.get(index).copied().unwrap_or(&[]);
     rows.iter().map(|(y, l, r)| (i64::from(*y), i64::from(*l), i64::from(*r))).collect()
 }
@@ -3667,7 +3669,7 @@ pub(crate) fn measured_frame_twice_rows(width: i64, height: i64) -> Vec<(i64, u6
     if !(1..=40).contains(&width) || !(1..=40).contains(&height) {
         return Vec::new();
     }
-    let index = usize::try_from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))).unwrap_or(0);
+    let index = saturating_usize_from_i128(i128::from(width.saturating_sub(1).saturating_mul(40).saturating_add(height.saturating_sub(1))));
     let rows = FRAME_TWICE_MEASURED.get(index).copied().unwrap_or(&[]);
     rows.iter().map(|(y, mask)| (i64::from(*y), *mask)).collect()
 }

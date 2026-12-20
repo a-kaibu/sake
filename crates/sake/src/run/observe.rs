@@ -12,7 +12,7 @@ use sake_meter::{Event, Gauge, Gauges, InputKind, Returned};
 
 use super::{Executor, Runtime, sample};
 use crate::end::{End, Unsupported};
-use crate::guest::Va;
+use crate::guest::{Va, len32_saturating, len64};
 use crate::host::{Host, InputEvent, Output, Sound};
 use crate::mem::Memory;
 use crate::win::Windows;
@@ -75,7 +75,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
             let bytes_per_second = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.bits / 8));
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
-        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX) })),
+        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: len32_saturating(bytes.len()) })),
         Output::Sound(Sound::Close { .. }) => None,
     }
 }
@@ -152,7 +152,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         self.observed.next_gauge_ns = now_ns.saturating_add(GAUGE_EVERY_NS);
         let census = self.kernel.census();
         let counts = self.executor.counts().unwrap_or_default();
-        let wide = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+        let wide = |count: usize| len64(count);
         let gauges = Gauges::default()
             .with(Gauge::Handles, wide(win.open_handles()))
             .with(Gauge::Threads, u64::from(census.threads()))

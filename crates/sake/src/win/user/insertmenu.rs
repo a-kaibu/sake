@@ -140,7 +140,7 @@ fn insert_menu_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [menu, item, fla
     let (owner, index) = if flags & MF_BYPOSITION == MF_BYCOMMAND {
         win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))
     } else {
-        (menu, usize::try_from(item).unwrap_or(usize::MAX))
+        (menu, crate::guest::host_len(item))
     };
     if is_bar(win, owner) {
         return Err(unsupported(API, "メニューの行そのものへ差し込む"));
@@ -189,7 +189,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     let (owner, index) = if by_position == FALSE {
         win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))
     } else {
-        (menu, usize::try_from(item).unwrap_or(usize::MAX))
+        (menu, crate::guest::host_len(item))
     };
     if is_bar(win, owner) {
         return Err(unsupported(API, "メニューの行そのものへ差し込む"));

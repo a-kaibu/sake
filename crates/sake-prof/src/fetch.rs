@@ -12,6 +12,7 @@
 //! 目録とファイルは curl で取る (プロキシと証明書は curl の設定のまま)。ZIP は unzip (名前は CP932)、
 //! 他の書庫は 7z (7zz・7za) で展開する。
 
+use sake_meter::u64_from_usize;
 use std::fs::File;
 use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};
@@ -97,7 +98,7 @@ fn digest(path: &Path) -> Result<(String, u64), String> {
         let read = file.read(&mut buffer).map_err(|error| format!("{}: {error}", path.display()))?;
         let Some(chunk) = buffer.get(..read).filter(|chunk| !chunk.is_empty()) else { break };
         hasher.update(chunk);
-        size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
+        size = size.saturating_add(u64_from_usize(read));
     }
     let hex: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
     Ok((hex, size))

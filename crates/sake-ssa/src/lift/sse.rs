@@ -11,6 +11,8 @@ use sake_cpu::inst::{MemRef, Place, Trap};
 use sake_cpu::Width;
 
 use super::Exec;
+use sake_cpu::integer::saturating_u32_from_usize;
+
 use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value};
 
 /// 欄の大きさ `size` の 32 ビットの欄の数。
@@ -253,7 +255,7 @@ impl Exec<'_> {
     fn mem_lanes(&mut self, mem: MemRef, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
         let addr = self.address(self.old, mem);
         self.misaligned(addr, aligned);
-        let at = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
+        let at = saturating_u32_from_usize(self.b.effects.len());
         self.b.effects.push(Effect::LoadWide { addr, span });
         (0..span.lanes()).map(|lane| self.b.yielding(Effect::LoadLane { of: at, lane })).collect()
     }

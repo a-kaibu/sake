@@ -1,6 +1,7 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
 use super::super::api::{DD_OK, E_INVALIDARG, read_in, write_out};
+use sake_cpu::integer::low_u32;
 use super::super::Device7 as Device7State;
 use super::super::raster;
 use super::clip::{ClipVertex, clip_project};
@@ -67,7 +68,7 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
         };
         let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
         let mut verts = Vec::new();
-        for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+        for chunk in bytes.as_chunks::<4>().0.chunks(crate::guest::host_len(stride) / 4) {
             let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
             let diffuse_at = 4usize;
             let specular_at = diffuse_at.saturating_add(usize::from(fvf & 0x40 != 0));
@@ -182,7 +183,6 @@ fn combined_transform(dev: &Device7State) -> [u32; 16] {
     mat_mul(&mat_mul(&world, &view), &proj)
 }
 
-
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
 ///
@@ -197,7 +197,7 @@ pub(super) fn xyz_transform(win: &Windows, api: &'static str, this: u32, bytes: 
     let mut raw_verts = Vec::new();
     let has_diffuse = fvf & 0x40 != 0;
     let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
-    for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+    for chunk in bytes.as_chunks::<4>().0.chunks(crate::guest::host_len(stride) / 4) {
         let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
         let diffuse_at = 3usize.saturating_add(normal_skip);
@@ -312,8 +312,7 @@ fn channel_u8(value: f32) -> u32 {
         return 255;
     }
     // fixed は値 × 2^32 の切り捨て — さらに 32 落とすと整数部だけ残る
-    let fixed = raster::fixed(scaled.to_bits()).unwrap_or(0);
-    u32::try_from(fixed.checked_shr(32).unwrap_or(0)).unwrap_or(255)
+    raster::trunc_u32(scaled)
 }
 
 /// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
@@ -649,7 +648,7 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &
         combine(2, 1.0, 0.0),  // 前: z >= 0
         combine(2, -1.0, 1.0), // 奥: w - z >= 0
     ];
-    let n = usize::try_from(count).unwrap_or(0);
+    let n = crate::guest::host_len(count);
     let cbytes = match read_in(win, env, at, API, centers, count.checked_mul(12).unwrap_or(0))? {
         Ok(cbytes) => cbytes,
         Err(reply) => return Ok(reply),
@@ -675,7 +674,7 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &
             let norm = (plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]).sqrt();
             let distance = (plane[0] * cx + plane[1] * cy + plane[2] * cz + plane[3]) / norm;
             // 交わりは二乗の比較 — 負の半径でも実機の並びを再現する (d3d7csv.golden の negr)
-            let shift = u32::try_from(idx).unwrap_or(0);
+            let shift = low_u32(crate::guest::len64(idx));
             let bit = 1u32.checked_shl(shift).unwrap_or(0);
             if distance * distance < radius * radius {
                 dword |= bit;
@@ -686,7 +685,9 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &
         results.push(dword);
     }
     for (at, dword) in results.iter().enumerate() {
-        if !write_out(win, env, API, out.checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())? {
+        let offset = crate::guest::len32(at).ok_or(crate::win::state("球の番号"))?.checked_mul(4).ok_or(crate::win::state("球の出力の位置"))?;
+        let address = out.checked_add(offset).ok_or(crate::win::state("球の出力の位置"))?;
+        if !write_out(win, env, API, address, &dword.to_le_bytes())? {
             return Ok(Reply::Return(E_INVALIDARG));
         }
     }

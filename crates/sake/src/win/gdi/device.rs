@@ -7,6 +7,7 @@
 mod dibits;
 
 use kome::Resource;
+use sake_cpu::integer::low_u16;
 
 use super::api::{BI_BITFIELDS, BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_guest};
 use super::palette::DEFAULT_ENTRIES;
@@ -112,7 +113,7 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
     if count > MAX_PIXELS {
         return Err(unsupported(API, "画素が多すぎる大きさ"));
     }
-    let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    let pixels = vec![BLACK; crate::guest::host_len(count)];
     let mut device = Device { width, height, format, pixels };
     if data != 0 {
         if format != Format::Mono {
@@ -152,7 +153,7 @@ fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, 
     if count > MAX_PIXELS {
         return Err(unsupported(API, "画素が多すぎる大きさ"));
     }
-    let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    let pixels = vec![BLACK; crate::guest::host_len(count)];
     insert_device(win, Device { width: cx, height: cy, format, pixels })
 }
 
@@ -328,7 +329,7 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
     if ramp == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();
+    let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| low_u16((step % 256).saturating_mul(257)).to_le_bytes()).collect();
     if let Err(reply) = crate::win::api::write_guest(win, env, at, ramp, &bytes)? {
         return Ok(reply);
     }
@@ -368,13 +369,13 @@ fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u
 /// - 後: ビット列 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 fn mono_bits(device: &Device) -> Vec<u8> {
     let row_bytes = mono_stride(device.width);
-    let mut bytes = vec![0u8; usize::try_from(row_bytes.saturating_mul(device.height)).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(row_bytes.saturating_mul(device.height))];
     for y in 0..device.height {
         for x in 0..device.width {
-            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            let index = crate::guest::host_len(y.saturating_mul(device.width).saturating_add(x));
             let white = device.pixels.get(index).is_some_and(|p| *p == WHITE);
             if white {
-                let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+                let at = crate::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
                 let bit = 7u32.saturating_sub(x % 8);
                 if let Some(byte) = bytes.get_mut(at) {
                     *byte |= 1u8.checked_shl(bit).unwrap_or(0);
@@ -404,12 +405,12 @@ fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
     let bytes = mono_bits(device);
     let total = bytes.len();
     // 実機は NULL の出力先にビットマップの総バイト数を返す (membad プローブの bmpbits.out_null)。
-    let want = if bits == 0 || count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
+    let want = if bits == 0 || count.cast_signed() < 0 { total } else { crate::guest::host_len(count).min(total) };
     // 実機は書けない出力先をエラーを変えずに 0 で返す (membad プローブの bmpbits.out_ro)。
     if bits != 0 && want > 0 && !write_guest(win, env, bits, bytes.get(..want).unwrap_or(&[]))? {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
+    Ok(Reply::Return(crate::guest::len32_saturating(want)))
 }
 
 /// SetBitmapBits: ビットマップのビット列を書く。
@@ -428,18 +429,18 @@ fn set_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
     if device.format != Format::Mono {
         return Err(unsupported(API, "白黒でないビットマップ"));
     }
-    let total = usize::try_from(mono_stride(device.width).saturating_mul(device.height)).unwrap_or(0);
-    let want = usize::try_from(count).unwrap_or(usize::MAX).min(total);
+    let total = crate::guest::host_len(mono_stride(device.width).saturating_mul(device.height));
+    let want = crate::guest::host_len(count).min(total);
     let mut bytes = Vec::new();
     for i in 0..want {
-        let Some(byte) = read_guest(win, env, bits.checked_add(u32::try_from(i).unwrap_or(0)).ok_or(state("ビット列のメモリ"))?, 1)? else { return Err(unsupported(API, "読めないビット列")) };
+        let Some(byte) = read_guest(win, env, bits.checked_add(crate::guest::len32_saturating(i)).ok_or(state("ビット列のメモリ"))?, 1)? else { return Err(unsupported(API, "読めないビット列")) };
         bytes.push(byte.first().copied().unwrap_or(0));
     }
     let Some(device) = win.gdi.device_mut(Hgdi(bitmap)) else {
         return Err(state("ビットマップの参照"));
     };
     apply_mono_bits(device, &bytes);
-    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
+    Ok(Reply::Return(crate::guest::len32_saturating(want)))
 }
 
 /// # 契約
@@ -450,12 +451,12 @@ fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
     let row_bytes = mono_stride(device.width);
     for y in 0..device.height {
         for x in 0..device.width {
-            let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+            let at = crate::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
             // 書かれなかったバイトの画素はそのまま。
             let Some(byte) = bytes.get(at) else { continue };
             let bit = 7u32.saturating_sub(x % 8);
             let white = byte.checked_shr(bit).unwrap_or(0) & 1 == 1;
-            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            let index = crate::guest::host_len(y.saturating_mul(device.width).saturating_add(x));
             if let Some(pixel) = device.pixels.get_mut(index) {
                 *pixel = if white { WHITE } else { BLACK };
             }

@@ -2,6 +2,8 @@
 //! 実機で測った規則 (kikizake path の order 家族): 記録の途中では GetPath は -1、描画系は失敗する。
 //! AbortPath はいつでも TRUE で記録も閉じたパスも捨てる。
 
+use sake_cpu::integer::{saturating_i32_from_i64, saturating_i32_from_usize};
+
 use super::api::write_guest;
 use super::pathflat::hfd32_flatten;
 use super::DcState;
@@ -193,9 +195,9 @@ pub(super) fn get_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, points,
     };
     let have = path.points.len();
     if count.cast_signed() == 0 {
-        return Ok(Reply::Return(i32::try_from(have).unwrap_or(i32::MAX).cast_unsigned()));
+        return Ok(Reply::Return(saturating_i32_from_usize(have).cast_unsigned()));
     }
-    let want = usize::try_from(count.cast_signed().max(0)).unwrap_or(0);
+    let want = crate::guest::host_len(count.cast_signed().max(0).cast_unsigned());
     if want < have {
         return Ok(Reply::Return(fail));
     }
@@ -203,7 +205,7 @@ pub(super) fn get_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, points,
     let mut tys = Vec::with_capacity(have);
     // 連続の装置の座標を逆変換して論理に戻し、半は上で一度だけ丸める
     // (kikizake path ellipsebig: 16 対 1 の写像で記録した点は 16 倍のスケールで出る)
-    let round = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
+    let round = |v: f64| -> i32 { saturating_i32_from_i64(super::xform::round_half_up(v)) };
     let mut out_pts: Vec<(i32, i32, u8)> = Vec::with_capacity(have);
     for &(x, y, kind) in &path.points {
         let (lx, ly) = super::pathrec::untransform(win, dc, x, y);
@@ -220,7 +222,7 @@ pub(super) fn get_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, points,
     if types != 0 && !write_guest(win, env, types, &tys)? {
         return Ok(Reply::Return(fail));
     }
-    Ok(Reply::Return(i32::try_from(have).unwrap_or(i32::MAX).cast_unsigned()))
+    Ok(Reply::Return(saturating_i32_from_usize(have).cast_unsigned()))
 }
 
 /// # 契約
@@ -821,5 +823,4 @@ pub(super) fn get_miter_limit(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, 
     }
     Ok(Reply::Return(TRUE))
 }
-
 

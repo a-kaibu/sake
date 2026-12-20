@@ -11,6 +11,8 @@ use core::fmt::Write;
 
 use sake_cpu::{Reg, Width};
 
+use sake_cpu::integer::usize_from_u32;
+
 use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value, Wide};
 
 mod integer;
@@ -159,7 +161,7 @@ fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 /// - 前: なし
 /// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
 fn load_name(block: &Block, k: u32) -> String {
-    let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
+    let width = block.effects.get(usize_from_u32(k)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
     match width {
         Width::W32 => alloc::format!("l{k}"),
         Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),

@@ -15,6 +15,8 @@
 //!   名前。CP932 の名前のバイトもそのまま覚える (1252 の画面で測った。932 の画面では CP932 として正しい名前だけを扱う)。
 //!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
+use sake_cpu::integer::low_u8;
+
 use super::api::{read_guest, write_guest};
 use super::{Life, Object};
 use crate::end::End;
@@ -160,7 +162,6 @@ impl Font {
     }
 }
 
-
 /// 登録したメモリのフォントの添字 + 1: 名前 (ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
 ///
 /// # 契約
@@ -173,7 +174,7 @@ fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
     }
     for (index, (_, ttf)) in win.gdi.memfonts.iter().enumerate() {
         if ttf.families.iter().any(|name| fold_units(name) == want) {
-            return u32::try_from(index).unwrap_or(0).saturating_add(1);
+            return crate::guest::len32_saturating(index).saturating_add(1);
         }
     }
     0
@@ -188,7 +189,7 @@ fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn fold_units(units: &[u16]) -> Vec<u16> {
-    let folded: Vec<u16> = units.iter().map(|&u| if u < 0x80 { u16::from(u8::try_from(u).unwrap_or(0).to_ascii_lowercase()) } else { u }).collect();
+    let folded: Vec<u16> = units.iter().map(|&u| if u < 0x80 { u16::from(low_u8(u32::from(u)).to_ascii_lowercase()) } else { u }).collect();
     let end = folded.iter().position(|&u| u == 0).unwrap_or(folded.len());
     folded[..end].to_vec()
 }
@@ -236,7 +237,7 @@ fn load_system_font(win: &mut Windows, env: &mut Env<'_>, face: &[u8]) -> u32 {
             if names.iter().any(|units| fold_units(units) == want) {
                 let Some(ttf) = super::ttf::parse_face(bytes, index) else { break };
                 win.gdi.memfonts.push((0, ttf));
-                return u32::try_from(win.gdi.memfonts.len()).unwrap_or(0);
+                return crate::guest::len32_saturating(win.gdi.memfonts.len());
             }
         }
     }
@@ -363,7 +364,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [font,
     if font == 0 {
         return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
     }
-    let len = usize::try_from(size).unwrap_or(0);
+    let len = crate::guest::host_len(size);
     let Some(bytes) = read_guest(win, env, font, len)? else {
         return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
     };

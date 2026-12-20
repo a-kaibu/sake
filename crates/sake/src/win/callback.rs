@@ -11,7 +11,7 @@ use super::*;
 use crate::win::user::Hwnd;
 
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
-pub const CALLBACK_RETURN: usize = 1;
+pub const CALLBACK_RETURN: u32 = 1;
 
 /// 手続きの引数。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -281,7 +281,7 @@ impl Windows {
             }
             placed.push((at, bytes));
         }
-        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
+        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(CALLBACK_RETURN));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
         let written = env.mem(self.process, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;

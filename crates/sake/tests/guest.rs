@@ -6,7 +6,7 @@
 mod guest {
     use kome::GuestAddr;
     use proptest::prelude::*;
-    use sake::guest::{Va, align_down, align_up, host_len, len32, len64};
+    use sake::guest::{Va, align_down, align_up, host_len, len32, len32_saturating, len64};
 
     proptest! {
         #[test]
@@ -43,10 +43,11 @@ mod guest {
 
         #[test]
         fn lengths_convert_without_loss(len in any::<u32>(), big in any::<usize>()) {
-            prop_assert_eq!(host_len(len), usize::try_from(len).unwrap_or(usize::MAX));
+            prop_assert_eq!(Some(host_len(len)), usize::try_from(len).ok());
             prop_assert_eq!(len32(host_len(len)), Some(len));
-            prop_assert_eq!(len64(big), u64::try_from(big).unwrap_or(u64::MAX));
+            prop_assert_eq!(Some(len64(big)), u64::try_from(big).ok());
             prop_assert_eq!(len32(big), u32::try_from(big).ok());
+            prop_assert_eq!(len32_saturating(big), match u32::try_from(big) { Ok(value) => value, Err(_) => u32::MAX });
         }
     }
 }

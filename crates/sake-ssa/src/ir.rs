@@ -6,6 +6,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::inst::{Atomicity, Trap};
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
 use sake_cpu::{Reg, Width};
 
 mod sse;
@@ -23,7 +24,7 @@ impl Value {
     /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub fn index(self) -> usize {
-        usize::try_from(self.0).unwrap_or(usize::MAX)
+        usize_from_u32(self.0)
     }
 }
 
@@ -566,7 +567,7 @@ impl Block {
         let Some(times) = self.times() else { return false };
         let time = |value: Value| times.get(value.index()).copied();
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {
-            let k = u32::try_from(k).unwrap_or(u32::MAX);
+            let k = saturating_u32_from_usize(k);
             effect.operands().all(|value| time(value).is_some_and(|t| t <= k))
         });
         // 欄の読み出しは、すぐ前の広い読み出し (間には欄の読み出しだけ) の欄の数の中を読む。

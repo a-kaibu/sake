@@ -16,6 +16,7 @@ wasm-encoder.workspace = true
 
 # build.rs は遅延したフラグの関数の本体を、製品と同じ src/flags.rs で作る。
 [build-dependencies]
+sake-cpu.workspace = true
 sake-ssa.workspace = true
 wasm-encoder.workspace = true
 

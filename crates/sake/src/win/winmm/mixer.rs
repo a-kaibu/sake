@@ -363,7 +363,7 @@ fn mixer_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, _: At, [id, caps, 
         return Err(unsupported(API, "測っていない大きさの MIXERCAPSA"));
     }
     let mut data = caps_bytes();
-    data.truncate(usize::try_from(size).unwrap_or(0));
+    data.truncate(crate::guest::host_len(size));
     if !write_parts(win, env, caps, &[(0, data)])? {
         return Err(unsupported(API, "書けない MIXERCAPSA"));
     }

@@ -100,7 +100,7 @@ impl Ring {
             }
         }
         self.len = self.len.saturating_add(taken);
-        self.dropped = self.dropped.saturating_add(u64::try_from(data.len().saturating_sub(taken)).unwrap_or(u64::MAX));
+        self.dropped = self.dropped.saturating_add(crate::guest::len64(data.len().saturating_sub(taken)));
         taken
     }
 
@@ -123,6 +123,6 @@ impl Ring {
             self.read = self.read.wrapping_add(1).checked_rem(capacity).unwrap_or(0);
             self.len = self.len.saturating_sub(1);
         }
-        self.underrun = self.underrun.saturating_add(u64::try_from(missing).unwrap_or(u64::MAX));
+        self.underrun = self.underrun.saturating_add(crate::guest::len64(missing));
     }
 }

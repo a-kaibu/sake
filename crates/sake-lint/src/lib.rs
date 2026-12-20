@@ -102,6 +102,7 @@ mod replay;
 mod rules;
 mod scope;
 mod session;
+mod silent_fallbacks;
 mod size;
 mod ssa;
 mod ssa_ops;
@@ -118,6 +119,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub use rules::RULES;
+pub use silent_fallbacks::listing;
 
 /// リポジトリの中の、文字として読めるファイル。パスは `/` 区切りの相対パス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

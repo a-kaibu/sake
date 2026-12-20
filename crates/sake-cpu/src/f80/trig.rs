@@ -38,12 +38,12 @@ fn reduce(x: F80) -> (u8, Wide) {
         return (0, Wide::from_f80(x.abs()));
     }
     // |x| × 2^64 = significand × 2^(unbiased + 1) は 2^127 より小さい整数。
-    let scaled = u128::from(significand) << u32::try_from(unbiased + 1).unwrap_or(0);
+    let scaled = u128::from(significand) << (unbiased + 1).cast_unsigned();
     let k = scaled / PI_66;
     let r = scaled % PI_66;
     // r ÷ 2^64 は [0, π)。2r ÷ 2^65 で π/2 を PI_66 ÷ 2^65 として比べる。
-    let mut t = i128::try_from(r << 1).unwrap_or(0);
-    let half = i128::try_from(PI_66).unwrap_or(0);
+    let mut t = (r << 1).cast_signed();
+    let half = PI_66.cast_signed();
     let mut q = k.wrapping_mul(2);
     if t >= half {
         t -= half;
@@ -53,7 +53,7 @@ fn reduce(x: F80) -> (u8, Wide) {
         t -= half;
         q = q.wrapping_add(1);
     }
-    let quadrant = u8::try_from(q & 3).unwrap_or(0);
+    let quadrant = (q & 3).to_le_bytes()[0];
     (quadrant, Wide::from_fixed(t, 65))
 }
 
@@ -172,8 +172,6 @@ mod tests {
     use super::*;
     use super::super::testing::{apart, of};
     use proptest::prelude::*;
-
-
 
     fn values(x: f64) -> (Rounded, Rounded) {
         match of(x).trig(Function::SinCos, Rounding::Nearest) {

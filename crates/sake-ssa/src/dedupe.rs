@@ -14,6 +14,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::inst::Atomicity;
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
 
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 
@@ -40,7 +41,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         return None;
     }
     // 読み出しの作用 k の値の位置。
-    let load_node = |k: usize| block.nodes.iter().position(|node| *node == Node::Load(u32::try_from(k).unwrap_or(u32::MAX)));
+    let load_node = |k: usize| block.nodes.iter().position(|node| *node == Node::Load(saturating_u32_from_usize(k)));
     // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
     let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
     let mut known: Vec<(usize, Value, u32)> = Vec::new();
@@ -92,7 +93,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
             renumber.push(u32::try_from(effects.len()).ok());
             // 欄の読み出しは、番号を付け直した広い読み出しを指す。
             effects.push(match *effect {
-                Effect::LoadLane { of, lane } => Effect::LoadLane { of: renumber.get(usize::try_from(of).unwrap_or(usize::MAX)).copied().flatten().unwrap_or(u32::MAX), lane },
+                Effect::LoadLane { of, lane } => Effect::LoadLane { of: renumber.get(usize_from_u32(of)).copied().flatten().unwrap_or(u32::MAX), lane },
                 other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_)) => other,
             });
         }
@@ -102,9 +103,9 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         .iter()
         .map(|step| {
             let kept = |end: u32| -> u32 {
-                let end = usize::try_from(end).unwrap_or(usize::MAX);
+                let end = usize_from_u32(end);
                 let count = renumber.iter().take(end).filter(|slot| slot.is_some()).count();
-                u32::try_from(count).unwrap_or(u32::MAX)
+                saturating_u32_from_usize(count)
             };
             Step { first: kept(step.first), end: kept(step.end), ..*step }
         })
@@ -114,11 +115,11 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         .iter()
         .map(|node| match *node {
             Node::Load(k) => {
-                let at = usize::try_from(k).unwrap_or(usize::MAX);
+                let at = usize_from_u32(k);
                 match same.get(at).copied().flatten() {
                     // 前の読み出しの値と同じ: 0 を足した値にする (値の番号を変えずに置き換える)。
                     Some(j) => match load_node(j) {
-                        Some(earlier) => Node::Bin(Bin::Or, Value(u32::try_from(earlier).unwrap_or(u32::MAX)), Value(u32::try_from(earlier).unwrap_or(u32::MAX))),
+                        Some(earlier) => Node::Bin(Bin::Or, Value(saturating_u32_from_usize(earlier)), Value(saturating_u32_from_usize(earlier))),
                         None => *node,
                     },
                     None => Node::Load(renumber.get(at).copied().flatten().unwrap_or(u32::MAX)),

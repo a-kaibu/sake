@@ -7,6 +7,7 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use sake_cpu::integer::saturating_u32_from_u64;
 use super::{Kind, Play, playback};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -146,7 +147,7 @@ pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
     let now = env.kernel.now();
     let buffer = buffer(win, API, this)?;
     let pos = buffer.position(now);
-    let spare = u32::try_from(buffer.bytes_per_second() / 100).unwrap_or(u32::MAX);
+    let spare = saturating_u32_from_u64(buffer.bytes_per_second() / 100);
     let write_pos = if buffer.is_playing(now) {
         pos.saturating_add(spare).checked_rem(buffer.bytes.max(1)).unwrap_or(0)
     } else {
@@ -183,7 +184,7 @@ pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     format.extend_from_slice(&buffer.align.to_le_bytes());
     format.extend_from_slice(&buffer.bits.to_le_bytes());
     format.extend_from_slice(&0u16.to_le_bytes());
-    format.truncate(usize::try_from(size.min(18)).unwrap_or(0));
+    format.truncate(crate::guest::host_len(size.min(18)));
     if !dwrite(win, env, API, wfx, &format)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -518,7 +519,6 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
     super::notify::poke_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
 }
-
 
 /// Initialize — 実機: 引数が揃っていれば作成済みなので DSERR_ALREADYINITIALIZED。
 /// 装置か記述が NULL なら E_INVALIDARG (dsound.golden の buf-init-*)。

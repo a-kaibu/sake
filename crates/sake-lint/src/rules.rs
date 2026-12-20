@@ -241,7 +241,7 @@ pub const RULES: &[Rule] = &[
         check: jit::translated_sees_all,
         breaks: &[
             jit::compared_little,
-            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _ }"].concat(), "..}")),
+            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _, fonts: _ }"].concat(), "..}")),
         ],
     },
     Rule {
@@ -249,6 +249,12 @@ pub const RULES: &[Rule] = &[
         about: "任意の呼び出しの列は前の呼び出しの結果 (ハンドル) と名前のファイル名を渡せ、作る・使う・閉じるの列を試す",
         check: evidence::synth_chains,
         breaks: &evidence::SYNTH_BREAKS,
+    },
+    Rule {
+        id: "silent-fallbacks",
+        about: "黙った代用 (X::try_from(v).unwrap_or(..)) を増やさない。ファイルごとの数は docs/silent-fallbacks.tsv とぴったり同じ",
+        check: crate::silent_fallbacks::silent_fallbacks,
+        breaks: &[crate::silent_fallbacks::added_fallback, crate::silent_fallbacks::wrong_count, crate::silent_fallbacks::extra_row],
     },
     Rule {
         id: "dup",

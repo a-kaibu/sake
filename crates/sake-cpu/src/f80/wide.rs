@@ -34,7 +34,7 @@ impl Wide {
             return Wide::ZERO;
         }
         let zeros = mantissa.leading_zeros();
-        Wide { negative, exponent: exponent - i32::try_from(zeros).unwrap_or(0), mantissa: mantissa << zeros }
+        Wide { negative, exponent: exponent - zeros.cast_signed(), mantissa: mantissa << zeros }
     }
 
     /// 0 でない有限の 80 ビットの値から (誤差なし)。
@@ -119,7 +119,7 @@ impl Wide {
             return self;
         }
         let (big, small) = if (self.exponent, self.mantissa) >= (other.exponent, other.mantissa) { (self, other) } else { (other, self) };
-        let shift = u32::try_from(big.exponent - small.exponent).unwrap_or(u32::MAX);
+        let shift = (big.exponent - small.exponent).cast_unsigned();
         if big.negative == small.negative {
             // 一つ右へずらした仮数で足し、桁上がりの場所を空ける。
             let s = small.mantissa.checked_shr(shift.saturating_add(1)).unwrap_or(0);
@@ -180,7 +180,7 @@ impl Wide {
             0 => high,
             _ => (high << zeros) | more.checked_shr(64u32.saturating_sub(zeros)).unwrap_or(0),
         };
-        Wide { negative: self.negative, exponent: self.exponent - i32::try_from(zeros).unwrap_or(0), mantissa }
+        Wide { negative: self.negative, exponent: self.exponent - zeros.cast_signed(), mantissa }
     }
 
     /// 80 ビットの値へ、精度と方向で丸める。`inexact` なら、下のビットが全て 0 でも不正確にする。

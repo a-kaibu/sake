@@ -248,7 +248,10 @@ pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> Stri
 /// - 後: 正なら `+`、負なら `-` を付けた、絶対値の読める形 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn signed(weight: Weight, value: i128) -> String {
-    let magnitude = u64::try_from(value.unsigned_abs()).unwrap_or(u64::MAX);
+    let magnitude = match u64::try_from(value.unsigned_abs()) {
+        Ok(magnitude) => magnitude,
+        Err(_) => u64::MAX,
+    };
     let sign = if value < 0 { "-" } else { "+" };
     format!("{sign}{}", weight.show(magnitude))
 }

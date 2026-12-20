@@ -13,6 +13,8 @@
 //! | 0x2000 + コードの大きさ | import の表 (読み書き) |
 //! | その後 | データ (DATA_MAX バイト)、結果の表 (呼び出しごとに 4 バイト)、名前の表 (読み書き) |
 
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
+
 /// 置く位置 (再配置の情報を持たないので、この位置に置かれる)。
 pub const BASE: u32 = 0x0040_0000;
 /// データ領域の大きさの上限。
@@ -82,7 +84,7 @@ fn align(value: u32, to: u32) -> u32 {
 }
 
 fn put(out: &mut Vec<u8>, at: u32, bytes: &[u8]) {
-    let at = usize::try_from(at).unwrap_or(usize::MAX);
+    let at = usize_from_u32(at);
     let end = at.saturating_add(bytes.len());
     if out.len() < end {
         out.resize(end, 0);
@@ -90,10 +92,6 @@ fn put(out: &mut Vec<u8>, at: u32, bytes: &[u8]) {
     if let Some(target) = out.get_mut(at..end) {
         target.copy_from_slice(bytes);
     }
-}
-
-fn len32(len: usize) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX)
 }
 
 /// `C:\written.txt` を作り、確保した `size` バイトを一度の WriteFile で書いて閉じる実行ファイル (大きな
@@ -144,14 +142,14 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
             names.push(name);
         }
     }
-    let slots = len32(names.len()).saturating_add(1).saturating_mul(4);
+    let slots = saturating_u32_from_usize(names.len()).saturating_add(1).saturating_mul(4);
 
     // コードの大きさ: 引数ごとに push imm32 (5) か push [imm32] (6)、呼び出しごとに
     // call [imm32] (6) と mov [imm32], eax (5)、終わりの push eax (1) と call [imm32] (6)。
     let arg_len = |arg: &Arg| if matches!(arg, Arg::Result(_)) { 6u32 } else { 5 };
     // 繰り返すなら mov edi, imm32 (5)、dec edi (1)、jnz rel32 (6)。
     let looping = if times.is_some() { 12u32 } else { 0 };
-    let code_len = calls.iter().fold(len32(prologue.len()).saturating_add(7).saturating_add(looping), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
+    let code_len = calls.iter().fold(saturating_u32_from_usize(prologue.len()).saturating_add(7).saturating_add(looping), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
     let idata_rva = align(CODE_RVA.saturating_add(code_len), ALIGN);
     // import の表: 記述子 2 つ (終わりの 0 を含む)、名前の表、アドレスの表、名前。
     let lookup = idata_rva.saturating_add(40);
@@ -163,7 +161,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
         thunks.push(hints);
         let entry = hints.saturating_sub(idata_rva);
         put(&mut idata, entry.saturating_add(2), name.as_bytes());
-        hints = align(hints.saturating_add(3).saturating_add(len32(name.len())), 2);
+        hints = align(hints.saturating_add(3).saturating_add(saturating_u32_from_usize(name.len())), 2);
     }
     let module = hints;
     put(&mut idata, module.saturating_sub(idata_rva), b"kernel32.dll\0");
@@ -171,31 +169,31 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     let descriptor = [lookup, 0, 0, module, iat].map(u32::to_le_bytes).concat();
     put(&mut idata, 0, &descriptor);
     for (index, thunk) in thunks.iter().enumerate() {
-        let offset = len32(index).saturating_mul(4);
+        let offset = saturating_u32_from_usize(index).saturating_mul(4);
         put(&mut idata, lookup.saturating_sub(idata_rva).saturating_add(offset), &thunk.to_le_bytes());
         put(&mut idata, iat.saturating_sub(idata_rva).saturating_add(offset), &thunk.to_le_bytes());
     }
     let data_rva = align(idata_rva.saturating_add(idata_len), ALIGN);
-    let results_rva = data_rva.saturating_add(len32(DATA_MAX));
-    let names_rva = results_rva.saturating_add(len32(calls.len()).saturating_mul(4));
+    let results_rva = data_rva.saturating_add(saturating_u32_from_usize(DATA_MAX));
+    let names_rva = results_rva.saturating_add(saturating_u32_from_usize(calls.len()).saturating_mul(4));
     let mut names_area = Vec::new();
     let mut name_at = Vec::new();
     for name in Name::ALL {
-        name_at.push((name, names_rva.saturating_add(len32(names_area.len()))));
+        name_at.push((name, names_rva.saturating_add(saturating_u32_from_usize(names_area.len()))));
         names_area.extend_from_slice(name.path());
     }
-    let data_span = names_rva.saturating_add(len32(names_area.len())).saturating_sub(data_rva);
+    let data_span = names_rva.saturating_add(saturating_u32_from_usize(names_area.len())).saturating_sub(data_rva);
     let size = align(data_rva.saturating_add(data_span), ALIGN);
     let mut data_section = data.to_vec();
     data_section.resize(DATA_MAX, 0);
-    data_section.resize(usize::try_from(names_rva.saturating_sub(data_rva)).unwrap_or(usize::MAX), 0);
+    data_section.resize(usize_from_u32(names_rva.saturating_sub(data_rva)), 0);
     data_section.extend_from_slice(&names_area);
 
     let slot = |name: &str| {
         let index = names.iter().position(|known| *known == name).unwrap_or(0);
-        BASE.saturating_add(iat).saturating_add(len32(index).saturating_mul(4))
+        BASE.saturating_add(iat).saturating_add(saturating_u32_from_usize(index).saturating_mul(4))
     };
-    let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
+    let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(saturating_u32_from_usize(index).saturating_mul(4));
     let mut code = prologue.to_vec();
     if let Some(times) = times {
         code.push(0xBF);
@@ -225,7 +223,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     }
     if times.is_some() {
         code.extend_from_slice(&[0x4F, 0x0F, 0x85]);
-        let back = len32(code.len()).saturating_add(4).saturating_sub(len32(start));
+        let back = saturating_u32_from_usize(code.len()).saturating_add(4).saturating_sub(saturating_u32_from_usize(start));
         code.extend_from_slice(&0u32.wrapping_sub(back).to_le_bytes());
     }
     code.extend_from_slice(&[0x50, 0xFF, 0x15]);
@@ -233,7 +231,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
 
     // データ領域は内容の長さによらず DATA_MAX バイトで、結果の表と名前の表が続く。
     let sections: [Section<'_>; 3] = [
-        (b".text\0\0\0", CODE_RVA, &code, len32(code.len()), 0x6000_0020),
+        (b".text\0\0\0", CODE_RVA, &code, saturating_u32_from_usize(code.len()), 0x6000_0020),
         (b".idata\0\0", idata_rva, &idata, idata_len, 0xC000_0040),
         (b".data\0\0\0", data_rva, &data_section, data_span, 0xC000_0040),
     ];
@@ -272,15 +270,15 @@ fn assemble(sections: &[Section<'_>; 3], idata_rva: u32, idata_len: u32, size: u
     field(&mut file, 96 + 12, idata_len);
     let mut raw = FILE_ALIGN;
     for (index, (name, rva, contents, span, characteristics)) in sections.iter().enumerate() {
-        let at = optional.saturating_add(224).saturating_add(len32(index).saturating_mul(40));
-        let raw_size = align(len32(contents.len()), FILE_ALIGN);
+        let at = optional.saturating_add(224).saturating_add(saturating_u32_from_usize(index).saturating_mul(40));
+        let raw_size = align(saturating_u32_from_usize(contents.len()), FILE_ALIGN);
         put(&mut file, at, *name);
         put(&mut file, at.saturating_add(8), &[*span, *rva, raw_size, if raw_size == 0 { 0 } else { raw }].map(u32::to_le_bytes).concat());
         put(&mut file, at.saturating_add(36), &characteristics.to_le_bytes());
         put(&mut file, raw, contents);
         raw = raw.saturating_add(raw_size);
     }
-    file.resize(usize::try_from(raw).unwrap_or(usize::MAX), 0);
+    file.resize(usize_from_u32(raw), 0);
     file
 }
 
@@ -309,11 +307,11 @@ pub fn from_bytes(bytes: &[u8], functions: &[Signature]) -> (Vec<Call>, Vec<u8>)
         for _ in 0..count {
             let kind = byte().unwrap_or(0);
             let value = u32::from_le_bytes([byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0)]);
-            let pick = |len: usize| usize::try_from(value).unwrap_or(0).checked_rem(len).unwrap_or(0);
+            let pick = |len: usize| usize_from_u32(value).checked_rem(len).unwrap_or(0);
             let earlier = calls.len();
             args.push(match kind & 7 {
                 0 => Arg::Value(value),
-                1 => Arg::Data(value.checked_rem(len32(DATA_MAX)).unwrap_or(0)),
+                1 => Arg::Data(value.checked_rem(saturating_u32_from_usize(DATA_MAX)).unwrap_or(0)),
                 2 => Arg::Value(value % 16),
                 3 => Arg::Value(SPECIAL.get(pick(SPECIAL.len())).copied().unwrap_or(0)),
                 4 if earlier > 0 => Arg::Result(pick(earlier)),

@@ -24,12 +24,13 @@ use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
 use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
 use wasm_encoder::Instruction;
 
+use sake_cpu::integer::saturating_u32_from_usize;
+
 use crate::abi::{self, Code};
 use crate::body::Body;
-use crate::head::Head;
 use crate::emit::at;
-
-pub(crate) use crate::ops::{bin, operands, widen};
+use crate::head::Head;
+use crate::ops::{bin, operands, widen};
 
 mod effect;
 mod entry;
@@ -295,7 +296,7 @@ impl Tier<'_> {
                     self.op(Instruction::I32Load(at_state(input_offset(input))));
                 }
             },
-            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX)))),
+            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(saturating_u32_from_usize(at)))),
             Node::Bin(op, a, b) => {
                 for value in [a, b] {
                     self.value(value);
@@ -337,7 +338,7 @@ impl Tier<'_> {
             return;
         }
         self.expression(at);
-        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX))));
+        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(saturating_u32_from_usize(at))));
     }
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。

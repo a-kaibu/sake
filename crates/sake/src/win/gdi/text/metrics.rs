@@ -4,6 +4,8 @@
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
 
+use sake_cpu::integer::{low_u8, saturating_usize_from_i128};
+
 use super::encoding::{self, Unit};
 
 /// 空でない文字列の高さ。
@@ -111,7 +113,7 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// - 失敗: 何も変えない
 pub(super) fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
-        return byte_width(u8::try_from(code).unwrap_or_default());
+        return byte_width(low_u8(code));
     }
     if code > 0xffff {
         return None;
@@ -122,7 +124,6 @@ pub(super) fn charcode_width(code: u32) -> Option<u32> {
     }
     None
 }
-
 
 /// メモリフォントの計測を止めた理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,7 +174,7 @@ fn memfont_sjis_code_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win
         return Err(MemfontError::NonAscii);
     }
     if code < 0x100 {
-        let byte = u8::try_from(code).unwrap_or_default();
+        let byte = low_u8(code);
         if byte < 0x20 || byte == 0x7f {
             return Err(MemfontError::NonAscii);
         }
@@ -273,7 +274,6 @@ fn memfont_unit_code(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi:
     Ok(Some(cp))
 }
 
-
 /// 不正な cp932 の単位が置き換え文字 (U+30FB) になったときの、font linking 側の幅。
 /// 論理フォントの高さ 1 から 256 までを実機で測った太さ 400 の幅 (正の高さ)。
 /// 太さ 700 以上では 1 を足す。実測は target/memfont-link-sweep-256.txt。
@@ -331,7 +331,7 @@ fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
     let magnitude = i64::from(height).abs();
     let table = if negative { &LINKED_INVALID_NEGATIVE } else { &LINKED_INVALID_POSITIVE };
     let base = if magnitude <= 256 {
-        i64::from(table.get(usize::try_from(magnitude.saturating_sub(1)).unwrap_or(0)).copied().unwrap_or(0))
+        i64::from(table.get(saturating_usize_from_i128(i128::from(magnitude.saturating_sub(1)))).copied().unwrap_or(0))
     } else {
         // 測った範囲の外: 256 の幅の比で伸ばす。半分は上に丸める。
         let end = i64::from(*table.last().unwrap_or(&0));

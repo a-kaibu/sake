@@ -129,7 +129,7 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     }
     let units = text.as_deref().unwrap_or_default();
     let bytes = ansi(units, win.code_page).ok_or(unsupported(API, "ANSI にできない文字"))?;
-    let keep = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX).min(bytes.len());
+    let keep = crate::guest::host_len(room.saturating_sub(1)).min(bytes.len());
     if keep < bytes.len() && win.code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
         return Err(unsupported(API, "932 で ASCII でない文字列の切り詰め"));
     }
@@ -159,7 +159,7 @@ fn block_string(win: &Windows, env: &mut Env<'_>, module: u32, data: crate::pe::
     if data.size > BLOCK_LIMIT {
         return Err(unsupported(API, "大きすぎる文字列の表の塊"));
     }
-    let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     let at = Va::new(module.wrapping_add(data.rva));
     if env.mem(win.process, |mem| mem.read(at, &mut bytes))?.is_err() {
         return Err(unsupported(API, "読めない文字列の表の塊"));

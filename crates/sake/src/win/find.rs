@@ -18,6 +18,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use sake_cpu::integer::low_u32;
+
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::{INVALID_HANDLE_VALUE, WinError};
 use super::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
@@ -91,7 +93,7 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, at: At, out:
     if found.name.len() >= NAME_LEN {
         return Err(unsupported(api, "長すぎる名前"));
     }
-    let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(|half| u32::try_from(half).unwrap_or(u32::MAX));
+    let [low, high] = [found.len, found.len >> 32].map(low_u32);
     let mut bytes = Vec::with_capacity(4 + 24 + 16 + NAME_LEN + ALTERNATE_LEN);
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
     for _ in 0..3 {

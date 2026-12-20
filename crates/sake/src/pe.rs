@@ -6,7 +6,7 @@
 
 use kome::{Access, Prot};
 
-use crate::guest::{GRANULE, PAGE, align_up, host_len};
+use crate::guest::{GRANULE, PAGE, align_up, host_len, len32_saturating};
 
 mod exports;
 mod resources;
@@ -187,7 +187,7 @@ impl Image {
     /// - 後: イメージの大きさ (内容のバイト数) @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
     pub fn size(&self) -> u32 {
-        u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
+        len32_saturating(self.contents.len())
     }
 }
 

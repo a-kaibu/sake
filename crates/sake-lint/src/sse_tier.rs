@@ -92,8 +92,8 @@ fn looked_up(repo: &mut Repo) {
                 "        let typed = module.0.get_typed_func::<i64, i32>(&shared.store, \"run\")?;\n        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(*typed.func()))).map_err(|error| Failure::Wasmi(Error::from(error)))?;",
             )
             .replace(
-                "            module.0.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?",
-                "            module.0.get_typed_func::<i64, i32>(&shared.store, \"run\")?.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?",
+                "            module.0.call_resumable(&mut shared.store, saturating_i64_from_u64(run.budget))?",
+                "            module.0.get_typed_func::<i64, i32>(&shared.store, \"run\")?.call_resumable(&mut shared.store, saturating_i64_from_u64(run.budget))?",
             )
     });
 }

@@ -10,6 +10,7 @@
 
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
+use crate::integer::saturating_u32_from_usize;
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
 use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
@@ -198,7 +199,7 @@ impl Store {
             while at < data.len() && selected(at) {
                 at += 1;
             }
-            let addr = self.addr.wrapping_add(u32::try_from(start).unwrap_or(0));
+            let addr = self.addr.wrapping_add(saturating_u32_from_usize(start));
             bus.store(addr, data.get(start..at).unwrap_or(&[])).map_err(Exit::Fault)?;
         }
         Ok(())
@@ -233,7 +234,7 @@ impl Store {
         if let (Some(to), Some(from)) = (bytes.get_mut(..len), data.get(..len)) {
             to.copy_from_slice(from);
         }
-        Store { addr, bytes, len: u8::try_from(len).unwrap_or(0), mask: u32::MAX }
+        Store { addr, bytes, len: len.to_le_bytes()[0], mask: u32::MAX }
     }
 }
 
@@ -463,7 +464,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 }
 
-
 /// EIP の命令を、読める範囲で読む。読めた数と、途中で失敗したならその失敗を返す。
 ///
 /// # 契約
@@ -536,7 +536,7 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
         // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
-                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());
+                cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }

@@ -14,6 +14,8 @@
 //! - 見つからない名前の GlobalFindAtomA は ERROR_FILE_NOT_FOUND で 0。
 
 use super::api::{Api, At, api, unsupported, write_guest};
+use sake_cpu::integer::low_u16;
+
 use super::error::WinError;
 use super::{Env, Reply, Windows, access_violation};
 use crate::end::End;
@@ -187,7 +189,7 @@ fn index_of(atom: u16) -> Option<usize> {
 /// - 後: 測った規則の読み方 (モジュールの説明)。読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Named, End> {
+pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Named, End> {
     if let Ok(value) = u16::try_from(addr) {
         return Ok(integer(u32::from(value)));
     }
@@ -197,7 +199,7 @@ pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'st
         Ok(None) => return Ok(Named::Fail(WinError::INVALID_PARAMETER)),
         Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
     };
-    classify(api, text)
+    Ok(classify(text))
 }
 
 /// ATOM (WORD) の引数の下の 16 ビット。
@@ -206,7 +208,7 @@ pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'st
 /// - 前: なし
 /// - 後: `value` の下の 16 ビット
 fn low_word(value: u32) -> u16 {
-    u16::try_from(value & 0xFFFF).unwrap_or(0)
+    low_u16(value)
 }
 
 /// # 契約
@@ -227,21 +229,21 @@ fn integer(value: u32) -> Named {
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 空は ERROR_INVALID_NAME、255 バイトより長ければ ERROR_INVALID_PARAMETER の `Fail`。"#" と数字だけは [`integer`] (ただし "#0" は ERROR_INVALID_PARAMETER の `Fail`)、他は `Text` @test(the_atoms_scenario_translated_matches_windows)
-fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
+fn classify(text: Vec<u8>) -> Named {
     if text.is_empty() {
-        return Ok(Named::Fail(WinError::INVALID_NAME));
+        return Named::Fail(WinError::INVALID_NAME);
     }
     if text.len() > NAME_MAX {
-        return Ok(Named::Fail(WinError::INVALID_PARAMETER));
+        return Named::Fail(WinError::INVALID_PARAMETER);
     }
-    let Some((b'#', digits)) = text.split_first() else { return Ok(Named::Text(text)) };
+    let Some((b'#', digits)) = text.split_first() else { return Named::Text(text) };
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
-        return Ok(Named::Text(text));
+        return Named::Text(text);
     }
     let value = digits.iter().fold(0u32, |value, digit| value.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0'))));
     match integer(value) {
-        Named::Null => Ok(Named::Fail(WinError::INVALID_PARAMETER)),
-        named @ (Named::Integer(_) | Named::Text(_) | Named::Fail(_) | Named::Raise(_)) => Ok(named),
+        Named::Null => Named::Fail(WinError::INVALID_PARAMETER),
+        named @ (Named::Integer(_) | Named::Text(_) | Named::Fail(_) | Named::Raise(_)) => named,
     }
 }
 
@@ -255,7 +257,7 @@ fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 fn global_add_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GlobalAddAtomA";
-    match read_atom_name(win, env, at, API, name)? {
+    match read_atom_name(win, env, at, name)? {
         Named::Null => Ok(Reply::Return(0)),
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
         Named::Text(text) => match win.atoms.add(&text) {
@@ -280,7 +282,7 @@ fn global_find_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
     if name >> 16 == 0 {
         return Err(unsupported(API, "MAKEINTATOM の名前"));
     }
-    match read_atom_name(win, env, at, API, name)? {
+    match read_atom_name(win, env, at, name)? {
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
         Named::Text(text) => match win.atoms.find(&text) {
             Some(atom) => Ok(Reply::Return(u32::from(atom))),
@@ -327,7 +329,7 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
         return Ok(reply);
     }
     if fits {
-        return Ok(Reply::Return(u32::try_from(name.len()).unwrap_or(u32::MAX)));
+        return Ok(Reply::Return(crate::guest::len32_saturating(name.len())));
     }
     win.fail(env, at.thread, WinError::MORE_DATA, 0)
 }

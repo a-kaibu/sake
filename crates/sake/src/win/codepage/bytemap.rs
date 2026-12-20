@@ -126,7 +126,7 @@ fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 /// - 前: なし
 /// - 後: `from` < `to` < `from` + `len` なら真
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
-    let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+    let end = u64::from(from).saturating_add(crate::guest::len64(len));
     from < to && u64::from(to) < end
 }
 

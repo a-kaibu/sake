@@ -499,7 +499,6 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     Ok(Reply::Return(TRUE))
 }
 
-
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
 ///
 /// # 契約
@@ -544,7 +543,7 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
     }
-    Ok(Reply::Return(u32::try_from(clamped).unwrap_or(0)))
+    Ok(Reply::Return(crate::guest::len32_saturating(clamped)))
 }
 
 /// # 契約
@@ -586,5 +585,5 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
     if !write_guest(win, env, colors, &bytes)? {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(u32::try_from(written).unwrap_or(0)))
+    Ok(Reply::Return(crate::guest::len32_saturating(written)))
 }

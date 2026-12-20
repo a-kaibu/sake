@@ -486,7 +486,7 @@ fn get_menu_item_count(win: &mut Windows, env: &mut Env<'_>, at: At, [menu]: [u3
     let Some(found) = win.user.menus.get(menu) else {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX);
     };
-    Ok(Reply::Return(u32::try_from(found.items.len()).unwrap_or(u32::MAX)))
+    Ok(Reply::Return(crate::guest::len32_saturating(found.items.len())))
 }
 
 /// # 契約

@@ -12,6 +12,7 @@
 //! 同じ記録の再生で同じ値になる (性能のゲートに載せられる)。実時間の指標は走らせた機械で変わる。
 
 use crate::event::{Gauge, Gauges, Mark, Timed};
+use crate::u64_from_usize;
 use crate::profile::Profile;
 
 /// 分布の要約 (ナノ秒)。
@@ -42,7 +43,7 @@ impl Spread {
             let at = n.saturating_mul(numerator).div_ceil(denominator).max(1).saturating_sub(1);
             sorted.get(at).copied().unwrap_or(0)
         };
-        Spread { count: u64::try_from(sorted.len()).unwrap_or(u64::MAX), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().unwrap_or(0) }
+        Spread { count: u64_from_usize(sorted.len()), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().unwrap_or(0) }
     }
 }
 
@@ -92,7 +93,7 @@ impl Experience {
         let frames: Vec<&Timed> = timeline.iter().filter(|timed| matches!(timed.mark, Mark::Frame { .. })).collect();
         let gaps = |clock: fn(&Timed) -> u64| -> Vec<u64> { frames.windows(2).filter_map(|pair| Some(clock(pair.get(1)?).saturating_sub(clock(pair.first()?)))).collect() };
         let mut experience = Experience {
-            frames: u64::try_from(frames.len()).unwrap_or(u64::MAX),
+            frames: u64_from_usize(frames.len()),
             frame_gap: Spread::of(&gaps(|timed| timed.at_ns)),
             frame_gap_wall: Spread::of(&gaps(|timed| timed.wall_ns)),
             ..Experience::default()
@@ -136,7 +137,7 @@ impl Experience {
                 Mark::Input(_) | Mark::SoundOpen { .. } | Mark::Call { .. } | Mark::Stop { .. } => {}
             }
         }
-        experience.unanswered = u64::try_from(waiting.len()).unwrap_or(u64::MAX);
+        experience.unanswered = u64_from_usize(waiting.len());
         experience.input_to_frame = Spread::of(&latency);
         experience.input_to_frame_wall = Spread::of(&latency_wall);
         experience.sound_gap = Spread::of(&sound_gaps);

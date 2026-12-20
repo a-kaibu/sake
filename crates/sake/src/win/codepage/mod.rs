@@ -388,7 +388,7 @@ fn wide_char_to_multi_byte(
 /// - 拒む: 二つの範囲が重なれば `Unsupported`
 /// - 後: 重ならない @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
-    let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::try_from(len).unwrap_or(u64::MAX)));
+    let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(crate::guest::len64(len)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
     if a < d && c < b {
         return Err(unsupported(api, "入力と出力の入れ物が重なる"));

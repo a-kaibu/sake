@@ -134,7 +134,7 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
 /// - 後: 共に 0 でない長さで、重なる所があれば真
 fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
-    let (a_end, b_end) = (a.saturating_add(u64::try_from(a_len).unwrap_or(u64::MAX)), b.saturating_add(u64::try_from(b_len).unwrap_or(u64::MAX)));
+    let (a_end, b_end) = (a.saturating_add(crate::guest::len64(a_len)), b.saturating_add(crate::guest::len64(b_len)));
     a_len != 0 && b_len != 0 && a < b_end && b < a_end
 }
 

@@ -7,6 +7,8 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
+use sake_cpu::integer::{i64_from_isize, low_u32, saturating_u32_from_usize, u64_from_usize, usize_from_u32};
+
 use crate::ir::{Bin, Block, Effect, Float, Node, Step, Un, Value, Wide};
 
 mod divide;
@@ -75,11 +77,11 @@ impl Hasher for Mix {
     }
 
     fn write_usize(&mut self, value: usize) {
-        self.write_u64(u64::try_from(value).unwrap_or(u64::MAX));
+        self.write_u64(u64_from_usize(value));
     }
 
     fn write_isize(&mut self, value: isize) {
-        self.write_u64(u64::from_ne_bytes(i64::try_from(value).unwrap_or(i64::MAX).to_ne_bytes()));
+        self.write_u64(u64::from_ne_bytes(i64_from_isize(value).to_ne_bytes()));
     }
 
     fn finish(&self) -> u64 {
@@ -107,7 +109,7 @@ impl Seen {
         let mut mix = Mix::default();
         node.hash(&mut mix);
         // 上のビットほどよく混ざる。
-        usize::try_from(mix.finish() >> 32).unwrap_or(0) & mask
+        usize_from_u32(low_u32(mix.finish() >> 32)) & mask
     }
 
     /// `nodes` の中で `node` と同じ値か、新しい値を置く空き欄。
@@ -214,7 +216,7 @@ impl Table {
     /// - 後: `node` の値の番号。読み出しでない同じ値が既にあればそれを使い、無ければ末尾に足して覚える
     /// - 変える: self.nodes, self.seen
     fn add(&mut self, node: Node) -> Value {
-        let value = Value(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
+        let value = Value(saturating_u32_from_usize(self.nodes.len()));
         if matches!(node, Node::Load(_)) {
             self.nodes.push(node);
             return value;

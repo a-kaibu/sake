@@ -42,7 +42,7 @@ pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, at: At
     let has_normal = build_fvf & 0x10 != 0;
     let mut bytes = Vec::new();
     for index in 0..count {
-        let mut words = vec![0u32; usize::try_from(stride.checked_div(4).unwrap_or(1)).unwrap_or(1)];
+        let mut words = vec![0u32; crate::guest::host_len(stride.checked_div(4).unwrap_or(1))];
         let read_element = |win: &mut Windows, env: &mut Env<'_>, array: usize, length: u32| -> Result<Result<Vec<u8>, Reply>, End> {
             let (ptr, elem_stride) = pair(array);
             let addr = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
@@ -87,11 +87,11 @@ pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, at: At
             }
         }
         for tex in 0..tex_pairs {
-            let uv = match read_element(win, env, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)? {
+            let uv = match read_element(win, env, crate::guest::host_len(tex.saturating_add(4)), 8)? {
                 Ok(uv) => uv,
                 Err(reply) => return Ok(Err(reply)),
             };
-            let base = uv_slot.saturating_add(usize::try_from(tex).unwrap_or(0).saturating_mul(2));
+            let base = uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2));
             for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
                 if let Some(word) = words.get_mut(base.saturating_add(at)) {
                     *word = u32::from_le_bytes(*chunk);

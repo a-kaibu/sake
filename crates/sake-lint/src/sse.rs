@@ -37,7 +37,7 @@ const INST: &str = "crates/sake-cpu/src/inst.rs";
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 16] = [
     (SSE, "pub const MXCSR_INIT: u32 = 0x1F80;", "スレッドの初めの MXCSR が Windows と違う"),
-    (STEP, "                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());\n            }\n            return Err(Exit::Trap(Trap::SimdError(unmasked)));", "#XM で命令の結果まで書くか、MXCSR の例外のフラグを立てない"),
+    (STEP, "                cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());\n            }\n            return Err(Exit::Trap(Trap::SimdError(unmasked)));", "#XM で命令の結果まで書くか、MXCSR の例外のフラグを立てない"),
     (CONTEXT, "pub const FX_WRITTEN: usize = FX_XMM + 8 * FX_REG;", "32 ビットの FXSAVE が XMM7 より後ろのバイトまで書く"),
     (RUN, "        Trap::SimdError(unmasked) => Ok(Exception { code: simd_status(unmasked), eip, detail: Detail::Simd { mxcsr } }),", "#XM の例外の番号か記録の MXCSR が Windows と違う"),
     (RUN, "        Trap::Protection => Ok(Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr: u32::MAX, access: Touch::Read }) }),", "#GP を Windows と違う例外にする"),
@@ -103,7 +103,7 @@ fn masked_start(repo: &mut Repo) {
 
 /// 自己試験: #XM で MXCSR を書き戻さない。
 fn committed(repo: &mut Repo) {
-    repo.edit(STEP, |text| text.replace(&["cpu.sse.set_mxcsr(", "sse.mxcsr()).unwrap_or(());"].concat(), "let _ = sse;"));
+    repo.edit(STEP, |text| text.replace("cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());", "let _ = sse;"));
 }
 
 /// 自己試験: FXSAVE が 512 バイトを書く。

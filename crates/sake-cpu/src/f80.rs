@@ -407,7 +407,7 @@ impl F80 {
     fn unpack(self) -> (i32, u64) {
         if self.exponent() == 0 {
             let zeros = self.significand.leading_zeros();
-            (1 - i32::try_from(zeros).unwrap_or(64), self.significand.checked_shl(zeros).unwrap_or(0))
+            (1 - zeros.cast_signed(), self.significand.checked_shl(zeros).unwrap_or(0))
         } else {
             (i32::from(self.exponent()), self.significand)
         }
@@ -669,7 +669,7 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
     let (eb, mb) = b.unpack();
     // x は絶対値の大きい方。
     let ((sx, ex, mx), (sy, ey, my)) = if (ea, ma) >= (eb, mb) { ((a.negative(), ea, ma), (b.negative(), eb, mb)) } else { ((b.negative(), eb, mb), (a.negative(), ea, ma)) };
-    let distance = u32::try_from(ex - ey).unwrap_or(u32::MAX);
+    let distance = (ex - ey).cast_unsigned();
     let x = u128::from(mx) << 63;
     let y_full = u128::from(my) << 63;
     let y = if distance >= 127 {
@@ -685,7 +685,7 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
     }
     let zeros = sum.leading_zeros();
     let sum = sum << zeros;
-    round_pack(sx, ex + 1 - i32::try_from(zeros).unwrap_or(0), high(sum), low(sum), precision, rounding).also(denormal)
+    round_pack(sx, ex + 1 - zeros.cast_signed(), high(sum), low(sum), precision, rounding).also(denormal)
 }
 
 #[cfg(test)]

@@ -81,7 +81,7 @@ process_globals = []
 
 [component.sake-testkit]
 about = "ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具)"
-dependencies = ["sake-guestbuild"]
+dependencies = ["sake-cpu", "sake-guestbuild"]
 unsafe = false
 host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs"]
 io_paths = []
@@ -101,7 +101,7 @@ process_globals = []
 
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
-dependencies = ["sake-ssa", "sake-wasm", "wasmparser"]
+dependencies = ["sake-cpu", "sake-ssa", "sake-wasm", "wasmparser"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -5,6 +5,7 @@
 use core::fmt::Write as _;
 use std::collections::BTreeMap;
 
+use sake_meter::u64_from_usize;
 use sake_meter::event::{Gauge, Mark};
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;
@@ -71,7 +72,7 @@ pub fn measures(profile: &Profile) -> Vec<(String, u64)> {
         out.push((format!("peak.{}", gauge.name()), experience.peak.get(gauge)));
         out.push((format!("growth.{}", gauge.name()), experience.growth.get(gauge)));
     }
-    let count = |items: usize| u64::try_from(items).unwrap_or(u64::MAX);
+    let count = |items: usize| u64_from_usize(items);
     out.push(("missing.count".to_owned(), count(profile.missing.len())));
     out.push(("missing.called".to_owned(), count(profile.missing.iter().filter(|missing| missing.called).count())));
     out.push(("calls.captured".to_owned(), count(profile.timeline.iter().filter(|timed| matches!(timed.mark, Mark::Call { .. })).count())));

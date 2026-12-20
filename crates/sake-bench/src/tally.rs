@@ -3,6 +3,7 @@
 //! [`Tally`] は中のホストへそのまま渡し、数を足すだけなので、実行の結果を変えない
 //! (`a_tallied_host_runs_the_same_as_the_bare_host` が確かめる)。
 
+use sake_meter::u64_from_usize;
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
 use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Storage, StorageError, Stream, SystemFonts, Ticket, Transfer, WallClock};
@@ -121,7 +122,7 @@ fn bump(count: &mut u64) {
 /// - 後: `count` を `bytes` だけ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
 fn add(count: &mut u64, bytes: usize) {
-    *count = count.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+    *count = count.saturating_add(u64_from_usize(bytes));
 }
 
 /// 境界を数えるホスト。
@@ -168,7 +169,7 @@ impl<H: Storage> Storage for Tally<H> {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         bump(&mut self.crossings.submit);
         match &transfer {
-            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::try_from(*len).unwrap_or(usize::MAX)),
+            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, sake::guest::host_len(*len)),
             Transfer::Write { data, .. } => add(&mut self.crossings.write_bytes, data.bytes().len()),
         }
         self.inner.submit(ticket, transfer, now);

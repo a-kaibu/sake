@@ -7,6 +7,8 @@
 use kome::{SignalMode, SignalOp, SignalSpec};
 
 use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use sake_cpu::integer::saturating_u32_from_u64;
+
 use super::error::WinError;
 use super::handles::{Handle, Object};
 use super::{Env, Reply, Windows, access_violation};
@@ -61,7 +63,7 @@ fn release_semaphore(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, coun
         Err(error) => return Err(End::from(error)),
     };
     if previous != 0 {
-        let before = u32::try_from(before).unwrap_or(u32::MAX);
+        let before = saturating_u32_from_u64(before);
         if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(previous), before))? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }

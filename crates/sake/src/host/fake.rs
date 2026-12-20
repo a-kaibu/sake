@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
+use sake_cpu::integer::saturating_usize_from_u64;
 
 use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Storage, SystemFonts, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
@@ -344,7 +345,7 @@ impl FakeHost {
             Transfer::Read { file, offset, len } => {
                 let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path)) else { return failed };
                 let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
-                let start = usize::try_from(*offset).unwrap_or(usize::MAX).min(contents.len());
+                let start = saturating_usize_from_u64(*offset).min(contents.len());
                 let end = start.saturating_add(host_len(len)).min(contents.len());
                 let data = contents.get(start..end).map(<[u8]>::to_vec).unwrap_or_default();
                 (IoOutcome::Done { transferred: len64(data.len()) }, data)
@@ -359,7 +360,7 @@ impl FakeHost {
                     Some(chunk) => data.get(..host_len(chunk).min(data.len())).unwrap_or(data),
                     None => data,
                 };
-                let start = usize::try_from(*offset).unwrap_or(usize::MAX);
+                let start = saturating_usize_from_u64(*offset);
                 let end = start.saturating_add(data.len());
                 if contents.len() < end {
                     contents.resize(end, 0);
@@ -408,7 +409,7 @@ impl Storage for FakeHost {
         {
             contents.clear();
         }
-        let len = self.files.get(&path).map_or(0, |contents| u64::try_from(contents.len()).unwrap_or(u64::MAX));
+        let len = self.files.get(&path).map_or(0, |contents| len64(contents.len()));
         let file = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(file, path);

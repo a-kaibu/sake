@@ -9,7 +9,7 @@ use proptest::prelude::*;
 
 use crate::profile::{Names, Profile, Row};
 use crate::recorder::{Allocated, Allocs, Clock, NoAllocs, Recorder};
-use crate::{BlockExit, Fallback, Frame, Gate, Gauge, Guest, InputKind, KomeOp, Meter, Phase};
+use crate::{BlockExit, Fallback, Frame, Gate, Gauge, Guest, InputKind, KomeOp, Meter, Phase, u64_from_usize};
 
 /// 読むたびに 10 ns 進む時計。
 struct Ticks(u64);
@@ -267,4 +267,11 @@ proptest! {
         prop_assert_eq!(crate::profile::clean("a;b\tc"), "a_b_c");
         prop_assert_eq!(crate::profile::clean(""), "_");
     }
+}
+
+#[test]
+fn u64_from_usize_preserves_values() {
+    assert_eq!(u64_from_usize(0x89AB_CDEF), 0x89AB_CDEF);
+    let expected = if usize::BITS == u64::BITS { u64::MAX } else { u64::from(u32::MAX) };
+    assert_eq!(u64_from_usize(usize::MAX), expected);
 }

@@ -69,7 +69,7 @@ impl F80 {
         }
         let (exponent, significand) = self.unpack();
         let amount = by.truncated().clamp(-SCALE_LIMIT, SCALE_LIMIT);
-        let exponent = exponent.saturating_add(i32::try_from(amount).unwrap_or(0));
+        let exponent = exponent.saturating_add(crate::integer::low_i32(amount));
         let rounded = round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal);
         // ±0 でずらすときは、非正規化数でも下位桁あふれにしない (隠していなくても値はそのまま。実機で確かめた)。
         if by.class() == Class::Zero { Rounded { wrapped: None, ..rounded } } else { rounded }
@@ -88,7 +88,7 @@ impl F80 {
         let unbiased = exponent - BIAS;
         let magnitude = match unbiased {
             ..0 => 0,
-            0..=16 => i64::try_from(significand >> (63 - unbiased)).unwrap_or(SCALE_LIMIT),
+            0..=16 => (significand >> (63 - unbiased)).cast_signed(),
             _ => SCALE_LIMIT,
         };
         if self.negative() { -magnitude } else { magnitude }
@@ -147,14 +147,14 @@ impl F80 {
                 return Rounded::exact(F80::zero(self.negative()));
             }
             let zeros = rest.leading_zeros();
-            let shift = i32::try_from(zeros).unwrap_or(0);
+            let shift = zeros.cast_signed();
             round_pack(negative, exponent - shift, rest << zeros, 0, Precision::Extended, Rounding::Nearest)
         };
         if difference >= 64 {
             let n = 32 + (difference & 31);
             let dividend = u128::from(ma) << n;
             let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
-            let value = pack(negative, ea - n, u64::try_from(rest).unwrap_or(0)).also(denormal);
+            let value = pack(negative, ea - n, crate::integer::low_u64(rest)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
         if difference < 0 {
@@ -169,10 +169,10 @@ impl F80 {
             }
             // |by| - |self| は by の指数で表せる。
             let rest = (u128::from(mb) << 1).saturating_sub(u128::from(ma));
-            let value = pack(!negative, eb - 1, u64::try_from(rest).unwrap_or(0)).also(denormal);
+            let value = pack(!negative, eb - 1, crate::integer::low_u64(rest)).also(denormal);
             return Remainder { value, quotient: Some(1), partial: false };
         }
-        let shift = u32::try_from(difference).unwrap_or(0);
+        let shift = difference.cast_unsigned();
         let dividend = u128::from(ma) << shift;
         let divisor = u128::from(mb);
         let (mut quotient, mut rest) = (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0));
@@ -183,7 +183,7 @@ impl F80 {
             rest = divisor.saturating_sub(rest);
             sign = !sign;
         }
-        let value = pack(sign, eb, u64::try_from(rest).unwrap_or(0)).also(denormal);
-        Remainder { value, quotient: Some(u8::try_from(quotient & 7).unwrap_or(0)), partial: false }
+        let value = pack(sign, eb, crate::integer::low_u64(rest)).also(denormal);
+        Remainder { value, quotient: Some((quotient & 7).to_le_bytes()[0]), partial: false }
     }
 }

@@ -1,6 +1,8 @@
 //! 座標の対応付け: マッピングモードとウィンドウ/ビューポートの伸幅と原点、世界の変換、LPtoDP/DPtoLP。
 //! kikizake xform スイートの実機オラクルが規則の権威。
 
+use sake_cpu::integer::{low_u32, saturating_i32_from_i64, saturating_i64_from_i128};
+
 use super::api::{read_guest, write_guest};
 use crate::win::api::write_guest as write_guest_raising;
 use super::{DcState, Hgdi, Xform};
@@ -41,8 +43,8 @@ fn round_div(num: i64, den: i64) -> Option<i64> {
     let mag = num.unsigned_abs();
     let denmag = den.unsigned_abs();
     let q = mag.saturating_add(denmag / 2) / denmag;
-    let max = u64::try_from(i64::MAX).unwrap_or(0);
-    let q = i64::try_from(q.min(max)).unwrap_or(i64::MAX);
+    let max = i64::MAX.cast_unsigned();
+    let q = q.min(max).cast_signed();
     Some(if negative { -q } else { q })
 }
 
@@ -71,7 +73,7 @@ pub(super) fn set_map_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, mo
             slot.mapping.viewport_ext = (1, 1);
         }
         _ => {
-            let (wx, wy, vx, vy) = FIXED_EXTENTS[usize::try_from(mode - 2).unwrap_or(0)];
+            let Some((wx, wy, vx, vy)) = FIXED_EXTENTS.get(crate::guest::host_len(mode.saturating_sub(2).cast_unsigned())).copied() else { return Ok(Reply::Return(0)) };
             slot.mapping.window_ext = (wx, wy);
             slot.mapping.viewport_ext = (vx, vy);
         }
@@ -191,7 +193,7 @@ fn set_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x, 
                 let fit = |target_win: i32, other_ext: i32, other_win: i32| -> i32 {
                     let num = i64::from(target_win).saturating_abs().saturating_mul(i64::from(other_ext).saturating_abs());
                     let den = i64::from(other_win).saturating_abs().max(1);
-                    i32::try_from(round_div(num, den).unwrap_or(0).min(i64::from(i32::MAX))).unwrap_or(i32::MAX)
+                    saturating_i32_from_i64(round_div(num, den).unwrap_or(0))
                 };
                 if cross_x > cross_y {
                     let mag = fit(wx, vy, wy);
@@ -601,7 +603,7 @@ fn convert_points(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static s
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
     let state_copy = current.clone();
-    let count = usize::try_from(count).unwrap_or(0);
+    let count = crate::guest::host_len(count);
     if count == 0 {
         return Ok(Reply::Return(TRUE));
     }
@@ -620,8 +622,8 @@ fn convert_points(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static s
         } else {
             dp_to_logical(&state_copy, x, y)
         };
-        let rx = i32::try_from(rx).unwrap_or(if rx < 0 { i32::MIN } else { i32::MAX });
-        let ry = i32::try_from(ry).unwrap_or(if ry < 0 { i32::MIN } else { i32::MAX });
+        let rx = saturating_i32_from_i64(rx);
+        let ry = saturating_i32_from_i64(ry);
         out.extend_from_slice(&rx.to_le_bytes());
         out.extend_from_slice(&ry.to_le_bytes());
     }
@@ -700,7 +702,7 @@ pub fn round_half_up(v: f64) -> i64 {
     }
     let bits = shifted.to_bits();
     let sign = bits >> 63;
-    let exp = i64::try_from((bits >> 52) & 0x7ff).unwrap_or(0);
+    let exp = ((bits >> 52) & 0x7ff).cast_signed();
     let frac = bits & 0x000f_ffff_ffff_ffff;
     if exp == 0 {
         // 非正規か 0 — 絶対値は 1 より小さい。床は 0 か -1。
@@ -714,11 +716,11 @@ pub fn round_half_up(v: f64) -> i64 {
         return if sign == 0 { i64::MAX } else { i64::MIN };
     }
     let magnitude = if power >= 0 {
-        mantissa << u32::try_from(power).unwrap_or(0)
+        mantissa << power.cast_unsigned()
     } else {
         // 右へ落とす — 二の補数の負への床は、毛髪の絶対値を落としてから負にすると天井になる。
         // 床が要るので、負なら落ちる分があれば 1 多く引く。
-        let drop = u32::try_from(power.checked_neg().unwrap_or(0)).unwrap_or(0);
+        let drop = low_u32(power.unsigned_abs());
         if drop >= 64 {
             return if sign == 0 { 0 } else { -1 };
         }
@@ -730,7 +732,7 @@ pub fn round_half_up(v: f64) -> i64 {
         mag
     };
     let signed = if sign == 0 { magnitude } else { -magnitude };
-    i64::try_from(signed).unwrap_or(if sign == 0 { i64::MAX } else { i64::MIN })
+    saturating_i64_from_i128(signed)
 }
 
 /// i32 を最も近い f32 に丸める (最近接・同距離なら偶数 — ハードウェアの整数→浮動小数点の

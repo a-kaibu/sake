@@ -28,7 +28,7 @@ pub struct Body {
 pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
     let mut rest = value;
     loop {
-        let low = u8::try_from(rest & 0x7F).unwrap_or(0);
+        let low = (rest & 0x7F).to_le_bytes()[0];
         rest = rest.wrapping_shr(7);
         if rest == 0 {
             out.push(low);
@@ -47,7 +47,7 @@ pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
 fn signed(out: &mut Vec<u8>, value: i64) {
     let mut rest = value;
     loop {
-        let low = u8::try_from(rest & 0x7F).unwrap_or(0);
+        let low = (rest & 0x7F).to_le_bytes()[0];
         rest = rest.wrapping_shr(7);
         let sign = low & 0x40 != 0;
         if (rest == 0 && !sign) || (rest == -1 && sign) {

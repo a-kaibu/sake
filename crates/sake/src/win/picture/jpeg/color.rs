@@ -1,5 +1,7 @@
 //! 色差の滑らかな拡大 (jdsample.c の fancy) と YCbCr から B G R (jdcolor.c)。
 
+use sake_cpu::integer::low_u8;
+
 use super::Refusal::{self, Invariant};
 use super::up;
 
@@ -91,7 +93,7 @@ const ONE_HALF: i32 = 32768;
 /// - 前: なし
 /// - 後: 0 未満は 0、255 を超えれば 255、他はそのまま @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn clamp(value: i32) -> u8 {
-    u8::try_from(value.clamp(0, 255)).unwrap_or(u8::MAX)
+    low_u8(value.clamp(0, 255).cast_unsigned())
 }
 
 /// 平面を B G R の画素にする。

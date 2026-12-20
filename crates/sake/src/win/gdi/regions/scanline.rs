@@ -3,6 +3,8 @@
 //! `regions.rs` の API の本体から分け、矩形の帯と多角形の active edge の計算量を
 //! ここで閉じる。
 
+use sake_cpu::integer::saturating_i64_from_i128;
+
 use crate::win::gdi::surface::{Area, Region};
 
 /// CombineRgn のモード。
@@ -380,7 +382,7 @@ fn floor_div128(a: i128, b: i128) -> i128 {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn clamp64(v: i128) -> i64 {
-    i64::try_from(v.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0)
+    saturating_i64_from_i128(v)
 }
 
 /// 多角形の領域の走査線の矩形。整数の x で両端を含まない (guest/gdirgn2.golden。
@@ -528,8 +530,6 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
 fn ceil_div_scaled(v: i128, scale: i128) -> i128 {
     floor_div128(v.saturating_add(scale).saturating_sub(1), scale)
 }
-
-
 
 /// 整数の頂点の走査の辺 — X11 式の整数 Bresenham で行ごとの x を進める
 /// (kikizake rgn.rs のモデルの移植 — GDI.RGN.POLYSCAN で実機測定済み)。

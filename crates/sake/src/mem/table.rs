@@ -82,9 +82,9 @@ impl SpaceObserver for Table {
 impl sake_wasm::dispatch::FastTable for Table {
     /// # 契約
     /// - 前: なし
-    /// - 後: 表の項目の数 (32 ビットに収まらなければ 0)
+    /// - 後: 表の項目の数 (32 ビットに収まらなければ `u32::MAX` に飽和させる)
     fn slots(&self) -> u32 {
-        u32::try_from(self.tlb.entries().len()).unwrap_or(0)
+        crate::guest::len32_saturating(self.tlb.entries().len())
     }
 
     /// # 契約

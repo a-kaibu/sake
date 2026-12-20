@@ -106,7 +106,7 @@ fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
             Layout::Bits16 => bytes.get(at * 2..at * 2 + 2).and_then(|b| b.try_into().ok()).map_or(0, |b| u32::from(u16::from_le_bytes(b))),
         }
     };
-    let low = |value: u32| u16::try_from(value & 0xFFFF).unwrap_or(0);
+    let low = crate::integer::low_u16;
     fpu.set_control(low(word(0)));
     fpu.set_status(low(word(1)));
     fpu.set_tags(low(word(2)));

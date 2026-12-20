@@ -12,6 +12,7 @@
 use core::cmp::Ordering;
 
 use crate::f80::{Exceptions, Rounding, jam, shift_round};
+use crate::integer::{low_u32, low_u64, low_i32, saturating_u32_from_i64};
 
 mod approx;
 
@@ -197,7 +198,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
     let mut raised = Exceptions::NONE;
     if field <= 0 {
         let tiny = field < 0 || sig.checked_add(increment).is_none_or(|sum| sum < (1u64 << 63));
-        sig = jam(sig, u32::try_from(1i64 - i64::from(field)).unwrap_or(u32::MAX));
+        sig = jam(sig, saturating_u32_from_i64(1i64 - i64::from(field)));
         let (rounded, inexact, up) = shift_round(sig, format.round, rounding, negative);
         if inexact {
             raised = raised.with(Exceptions::PRECISION);
@@ -208,7 +209,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
         // 繰り上がって最小の正規化数になれば、指数の欄が 1 になる (足すだけで表せる)。
         return Packed { bits: sign | rounded, raised, up, tiny };
     }
-    let last = i32::try_from(format.top).unwrap_or(0) - 1;
+    let last = low_u32(format.top).cast_signed() - 1;
     if field >= last && (field > last || sig.checked_add(increment).is_none_or(|sum| sum >= (1u64 << 63))) {
         raised = raised.with(Exceptions::OVERFLOW).with(Exceptions::PRECISION);
         return if nearest || rounding.away(negative) {
@@ -223,7 +224,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
     }
     // rounded は整数ビットを含む (繰り上がれば次の指数): 指数の欄へ (field - 1) を足すと整数ビットが
     // 欄の 1 を足す。
-    let packed = (u64::try_from(field - 1).unwrap_or(0) << format.fraction).wrapping_add(rounded);
+    let packed = (u64::from((field - 1).cast_unsigned()) << format.fraction).wrapping_add(rounded);
     Packed { bits: sign | packed, raised, up, tiny: false }
 }
 
@@ -269,10 +270,10 @@ fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
             return plain(Operand::Zero);
         }
         let shift = mantissa.leading_zeros();
-        let exponent = 63 - i32::try_from(shift).unwrap_or(0) + 1 - format.bias - i32::try_from(format.fraction).unwrap_or(0);
+        let exponent = 63 - shift.cast_signed() + 1 - format.bias - format.fraction.cast_signed();
         return Unpacked { negative, operand: Operand::Finite(exponent, mantissa << (shift & 63)), denormal: true };
     }
-    let exponent = i32::try_from(field).unwrap_or(0) - format.bias;
+    let exponent = low_u32(field).cast_signed() - format.bias;
     plain(Operand::Finite(exponent, (1u64 << 63) | (mantissa << format.widen)))
 }
 
@@ -303,10 +304,10 @@ const fn infinity(format: &Format, negative: bool) -> u64 {
 fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significand: u128) -> Ieee {
     let shift = significand.leading_zeros();
     let normal = significand << (shift & 127);
-    let high = u64::try_from(normal >> 64).unwrap_or(u64::MAX);
-    let low = u64::try_from(normal & u128::from(u64::MAX)).unwrap_or(0);
+    let high = low_u64(normal >> 64);
+    let low = low_u64(normal);
     let sig = high | u64::from(low != 0);
-    let field = exponent.saturating_sub(i32::try_from(shift).unwrap_or(0)).saturating_add(format.bias);
+    let field = exponent.saturating_sub(shift.cast_signed()).saturating_add(format.bias);
     let packed = round_to(format, negative, field, sig, mode.rounding);
     // 精度の下のビット (整数ビットの下の format.fraction ビットより下)。
     let rounded = sig & format.beyond != 0;
@@ -397,7 +398,7 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
             let ((ea, sa, na), (eb, sb, nb)) = if (ea, sa) >= (eb, sb) { ((ea, sa, x.negative), (eb, sb, y.negative)) } else { ((eb, sb, y.negative), (ea, sa, x.negative)) };
             // 整数ビットを 125 番目に置き (繰り上がりの 2 ビットを空ける)、小さい方を揃えて外へ出たビットを寄せる。
             let big = u128::from(sa) << 62;
-            let gap = u32::try_from(ea.saturating_sub(eb)).unwrap_or(u32::MAX);
+            let gap = ea.saturating_sub(eb).cast_unsigned();
             let small = jam128(u128::from(sb) << 62, gap);
             let sum = if na == nb { big.saturating_add(small) } else { big.saturating_sub(small) };
             if sum == 0 {
@@ -471,7 +472,7 @@ pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
                 // 商を左へ寄せてから、余りがあれば最下位を立てる (寄せた商の下のビットは 0)。
                 let shift = quotient.leading_zeros().saturating_sub(1);
                 let sig = (quotient << (shift & 127)) | u128::from(rest != 0);
-                let exponent = ea.saturating_sub(eb).saturating_add(63).saturating_sub(i32::try_from(shift).unwrap_or(0));
+                let exponent = ea.saturating_sub(eb).saturating_add(63).saturating_sub(shift.cast_signed());
                 finish(format, mode, negative, exponent, sig)
             }
             (Operand::Nan(_), _) | (_, Operand::Nan(_)) => Ieee::exact(indefinite(format), Exceptions::INVALID),
@@ -505,7 +506,7 @@ pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
             // 値の平方根 = root × 2^((exponent - 63 - k) / 2) = (root / 2^127) × 2^((exponent - 63 - k) / 2 + 127)
             let half = (i64::from(exponent) - 63 - i64::from(k)) / 2 + 127;
             let sig = (root << 64) | u128::from(inexact);
-            finish(format, mode, false, i32::try_from(half - 64).unwrap_or(0), sig)
+            finish(format, mode, false, low_i32(half - 64), sig)
         }
     };
     with_denormals(result, raised)
@@ -639,13 +640,13 @@ pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool) -> (u32, Except
                 return INDEFINITE;
             }
             // 値 = sig × 2^(exponent - 63): 整数の部分は sig >> (63 - exponent)。
-            let shift = u32::try_from(63i64 - i64::from(exponent)).unwrap_or(u32::MAX);
+            let shift = low_u32((63i64 - i64::from(exponent)).cast_unsigned());
             let (magnitude, inexact, _) = shift_round(sig, shift, rounding, x.negative);
             let limit: u64 = if x.negative { 0x8000_0000 } else { 0x7FFF_FFFF };
             if magnitude > limit {
                 return INDEFINITE;
             }
-            let value = if x.negative { 0u32.wrapping_sub(u32::try_from(magnitude).unwrap_or(0)) } else { u32::try_from(magnitude).unwrap_or(0) };
+            let value = if x.negative { 0u32.wrapping_sub(low_u32(magnitude)) } else { low_u32(magnitude) };
             (value, if inexact { Exceptions::PRECISION } else { Exceptions::NONE })
         }
     }

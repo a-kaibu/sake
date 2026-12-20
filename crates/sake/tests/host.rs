@@ -34,7 +34,7 @@ mod host {
     fn length(transfer: &Transfer) -> u64 {
         match transfer {
             Transfer::Read { len, .. } => u64::from(*len),
-            Transfer::Write { data, .. } => u64::try_from(data.bytes().len()).unwrap_or(u64::MAX),
+            Transfer::Write { data, .. } => sake::guest::len64(data.bytes().len()),
         }
     }
 
@@ -75,7 +75,7 @@ mod host {
                     prop_assert_eq!(rest.after(second), first.checked_add(second).and_then(|both| transfer.after(both)));
                     // 続きの内容は、元の内容の運んだ後の部分。
                     if let (Transfer::Write { data: whole, .. }, Transfer::Write { data: tail, .. }) = (&transfer, &rest) {
-                        prop_assert_eq!(Some(tail.bytes()), whole.bytes().get(usize::try_from(first).unwrap_or(usize::MAX)..));
+                        prop_assert_eq!(Some(tail.bytes()), whole.bytes().get(sake_cpu::integer::saturating_usize_from_u64(first)..));
                     }
                 }
                 None => prop_assert!(first > length(&transfer) || offset(&transfer).checked_add(first).is_none()),
@@ -86,7 +86,7 @@ mod host {
         fn runs_never_repeat(count in 1usize..200) {
             let mut runs = Runs::default();
             let got: Vec<InstanceId> = (0..count).map(|_| runs.next()).collect();
-            let expected: Vec<InstanceId> = (1..=u64::try_from(count).unwrap_or(u64::MAX)).map(InstanceId::new).collect();
+            let expected: Vec<InstanceId> = (1..=sake::guest::len64(count)).map(InstanceId::new).collect();
             prop_assert_eq!(got, expected);
         }
     }

@@ -5,6 +5,8 @@
 //! 一律 16、0x80-0xFF の単バイト (半角カナなど) も 1 バイトずつ測った表。高さは空でなければ
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
+use sake_cpu::integer::{low_i32, low_u8, low_u32};
+
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::Hgdi;
 
@@ -102,7 +104,7 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
     }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
-        let italic = u8::try_from(m[8]).unwrap_or(0);
+        let italic = low_u8(low_u32(m[8].cast_unsigned()));
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
         let bytes = abi::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
         // 実機は NULL の出力先は 0 を返し、書けない出力先は違反を起こす (membad プローブの tm.out_ro)。
@@ -155,7 +157,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         }
     }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
-        let len = usize::try_from(len).unwrap_or_default();
+        let len = crate::guest::host_len(len);
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let width = if len > 0 {
             let bytes = match read_vec(win, env, at, text, len)? {
@@ -168,7 +170,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         };
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
-        let size = abi::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
+        let size = abi::size_bytes(low_i32(width), low_i32(height));
         // 実機は出力先が書けなくても (NULL・読み取り専用のどちらでも) 違反を起こさず 0 を返す (membad プローブの tep.out_null/out_ro)。
         if !write_guest(win, env, out, &size)? {
             return Ok(Reply::Return(0));
@@ -176,7 +178,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
-    let len = usize::try_from(len).unwrap_or_default();
+    let len = crate::guest::host_len(len);
     let (mut width, chars) = if len > 0 {
         let bytes = match read_vec(win, env, at, text, len)? {
             Ok(bytes) => bytes,
@@ -221,7 +223,6 @@ fn width_range(win: &Windows, api: &'static str, dc: u32, first: u32, last: u32)
     }
     Ok(count)
 }
-
 
 /// 幅の列を出力先に書く。実機は NULL の出力先は ERROR_INVALID_PARAMETER で FALSE、
 /// 他の書けない出力先は違反を起こす (membad プローブの gcw.out_null/out_ro)。
@@ -268,7 +269,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         let widths = metrics::memfont_width_range(ttf, logical, first, last).map_err(|error| memfont_error(API, error))?;
         let mut bytes = Vec::new();
         for w in widths {
-            bytes.extend_from_slice(&i32::try_from(w).unwrap_or(0).to_le_bytes());
+            bytes.extend_from_slice(&low_i32(w).to_le_bytes());
         }
         return write_widths(win, env, at, out, &bytes);
     }
@@ -302,9 +303,9 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
         let widths = metrics::memfont_abc_range(ttf, logical, first, last).map_err(|error| memfont_error(API, error))?;
         let mut bytes = Vec::new();
         for (a, b, c) in widths {
-            bytes.extend_from_slice(&i32::try_from(a).unwrap_or(0).to_le_bytes());
-            bytes.extend_from_slice(&i32::try_from(b).unwrap_or(0).to_le_bytes());
-            bytes.extend_from_slice(&i32::try_from(c).unwrap_or(0).to_le_bytes());
+            bytes.extend_from_slice(&low_i32(a).to_le_bytes());
+            bytes.extend_from_slice(&low_i32(b).to_le_bytes());
+            bytes.extend_from_slice(&low_i32(c).to_le_bytes());
         }
         return write_widths(win, env, at, out, &bytes);
     }
@@ -345,7 +346,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     if len & 0x8000_0000 != 0 {
         return Ok(Reply::Return(0));
     }
-    let len = usize::try_from(len).unwrap_or_default();
+    let len = crate::guest::host_len(len);
     // 実機は NULL の文字列をエラーで返す (membad プローブの tepex.in_null)。
     if len != 0 && text == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
@@ -364,11 +365,11 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         (i64::from(measured.width.cast_signed()), i64::from(metrics::HEIGHT), measured.cumulative_by_byte)
     };
     let fitted = if fit == 0 {
-        u32::try_from(len).unwrap_or(u32::MAX)
+        crate::guest::len32_saturating(len)
     } else if maxwidth.cast_signed() < 0 {
         0
     } else {
-        u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
+        crate::guest::len32_saturating(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count())
     };
     // 実機は fit と size の書けない出力先を 0 で返し、partial の書けない出力先は access violation (membad プローブの tepex.fit_ro/size_ro/partial_ro)。エラーは書き込みの前に消える。
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
@@ -376,17 +377,17 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Ok(Reply::Return(0));
     }
     if partial != 0 {
-        let count = usize::try_from(fitted).unwrap_or_default();
+        let count = crate::guest::host_len(fitted);
         let mut bytes = Vec::new();
         for value in widths.iter().take(count) {
-            bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
+            bytes.extend_from_slice(&low_i32(*value).to_le_bytes());
         }
         if let Err(reply) = write_guest_raising(win, env, at, partial, &bytes)? {
             return Ok(reply);
         }
     }
-    let height = if len == 0 { 0 } else { i32::try_from(height).unwrap_or(0) };
-    let size_bytes = abi::size_bytes(i32::try_from(total).unwrap_or(0), height);
+    let height = if len == 0 { 0 } else { low_i32(height) };
+    let size_bytes = abi::size_bytes(low_i32(total), height);
     if !write_guest(win, env, size, &size_bytes)? {
         return Ok(Reply::Return(0));
     }
@@ -417,9 +418,9 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     // 実機は NULL の出力を大きさの問い合わせとして要る長さ (終わりの 0 を含む) を返し、
     // 書けない野性は検証せず access violation (membad プローブの textface.*)。
     if out == 0 {
-        return Ok(Reply::Return(u32::try_from(FACE.len()).unwrap_or_default() + 1));
+        return Ok(Reply::Return(crate::guest::len32_saturating(FACE.len()).saturating_add(1)));
     }
-    let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
+    let room = crate::guest::host_len(size).saturating_sub(1);
     let shown = room.min(FACE.len());
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
     bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
@@ -427,7 +428,7 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     if let Err(reply) = write_guest_raising(win, env, at, out, &bytes)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
+    Ok(Reply::Return(crate::guest::len32_saturating(shown)))
 }
 
 /// GetGlyphOutlineA: グリフのアウトライン (GGO_BITMAP ではビットマップ)。
@@ -455,7 +456,7 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
         }
         // 単バイト (半角カナの 0xa1-0xdf を含む) も cp932 として Unicode に直す。
         let bytes = if ch < 0x100 {
-            vec![u8::try_from(ch).unwrap_or(0)]
+            vec![low_u8(ch)]
         } else {
             let [lo, hi, ..] = ch.to_le_bytes();
             if encoding::is_lead(hi) && encoding::is_trail(lo) {
@@ -483,8 +484,8 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
     if gm != 0 && !write_guest(win, env, gm, &gmb)? {
         return Err(unsupported(API, "書けない GLYPHMETRICS"));
     }
-    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && !write_guest(win, env, buf, &bits)? {
+    if buf != 0 && u64::from(size) >= crate::guest::len64(need) && !bits.is_empty() && !write_guest(win, env, buf, &bits)? {
         return Err(unsupported(API, "書けないビットマップ"));
     }
-    win.fail(env, at.thread, WinError::SUCCESS, u32::try_from(need).unwrap_or(0))
+    win.fail(env, at.thread, WinError::SUCCESS, crate::guest::len32_saturating(need))
 }

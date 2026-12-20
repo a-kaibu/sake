@@ -6,6 +6,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
+use sake_cpu::integer::saturating_u64_from_u128;
 
 use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, SystemFonts, Ticket, Transfer};
 use crate::guest::{host_len, len64};
@@ -72,7 +73,7 @@ impl NativeHost {
     /// - 前: なし
     /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)
     fn elapsed(&self) -> Instant {
-        Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+        Instant::from_nanos(saturating_u64_from_u128(self.start.elapsed().as_nanos()))
     }
 
     /// `root` を記憶域の根にするホスト。
@@ -307,7 +308,7 @@ impl Clock for NativeHost {
     fn wall(&mut self) -> WallClock {
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
-        let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
+        let utc = saturating_u64_from_u128(since).saturating_add(WallClock::EPOCH_1970);
         // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
         let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
         WallClock { utc, bias: offset.saturating_neg() / 60 }
@@ -384,7 +385,7 @@ impl Console for NativeHost {
     /// - 変える: self.bench
     /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
-        let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        let now = Instant::from_nanos(saturating_u64_from_u128(self.start.elapsed().as_nanos()));
         if matches!(stream, Stream::Out)
             && let Some(bench) = self.bench.as_mut()
         {
@@ -456,7 +457,7 @@ impl Default for MeterClock {
 
 impl sake_meter::recorder::Clock for MeterClock {
     fn now_ns(&mut self) -> u64 {
-        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
+        saturating_u64_from_u128(self.0.elapsed().as_nanos())
     }
 }
 

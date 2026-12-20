@@ -1608,7 +1608,7 @@ pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, at: At, [th
     if !write_out(win, env, API, out, &bytes)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if !write_out(win, env, API, size, &u32::try_from(bytes.len()).unwrap_or(0).to_le_bytes())? {
+    if !write_out(win, env, API, size, &crate::guest::len32_saturating(bytes.len()).to_le_bytes())? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     Ok(Reply::Return(DD_OK))

@@ -7,6 +7,7 @@
 use std::collections::VecDeque;
 
 use kome::Instant;
+use sake_cpu::integer::{saturating_u32_from_u64, saturating_u64_from_u128};
 
 /// 一秒のナノ秒。
 const NANOS: u128 = 1_000_000_000;
@@ -100,7 +101,7 @@ impl Pcm {
     /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
     fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
-        u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
+        saturating_u64_from_u128(frames.saturating_mul(u128::from(self.block)))
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
@@ -111,7 +112,7 @@ impl Pcm {
     fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
-        u64::try_from(nanos).unwrap_or(u64::MAX)
+        saturating_u64_from_u128(nanos)
     }
 }
 
@@ -271,8 +272,8 @@ impl Device {
             let from = entry.start.max(self.reported);
             let to = entry.end.min(position);
             if from < to {
-                let offset = u32::try_from(from.saturating_sub(entry.start)).unwrap_or(u32::MAX);
-                let len = u32::try_from(to.saturating_sub(from)).unwrap_or(u32::MAX);
+                let offset = saturating_u32_from_u64(from.saturating_sub(entry.start));
+                let len = saturating_u32_from_u64(to.saturating_sub(from));
                 progress.played.push((entry.data.wrapping_add(offset), len));
             }
         }

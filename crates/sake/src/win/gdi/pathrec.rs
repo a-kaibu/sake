@@ -2,6 +2,8 @@
 //! 楕円と円弧はベジェに展開する (kikizake path: 制御点は k = 4/3·tan(π/8) の四分円モデルで実機と一致)。
 //! 座標は論理の小数のまま世界変換と写像を掛け、半は上で一度だけ丸める (xform と同じ規則)。
 
+use sake_cpu::integer::saturating_i32_from_i64;
+
 use super::path::{PT_BEZIERTO, PT_CLOSEFIGURE, PT_LINETO, PT_MOVETO};
 use super::Hgdi;
 use crate::end::End;
@@ -123,7 +125,7 @@ pub(super) fn transform_input(win: &Windows, dc: u32, x: i32, y: i32) -> (f64, f
 /// - 後: 半は上で丸めた整数の値の小数 (i32 に飽和)
 fn sat_i32(v: f64) -> f64 {
     let r = super::xform::round_half_up(v);
-    f64::from(i32::try_from(r).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }))
+    f64::from(saturating_i32_from_i64(r))
 }
 
 /// 入力の箱を装置の箱にする — 2 つの角を変換して整数に丸め、逆転は正規化する
@@ -280,7 +282,7 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     // 往復の回転。範囲外なら None で何も記録しない
     let ix = dcx as i32;
     let iy = dcy as i32;
-    let iradius = u32::try_from(dradius as i64).unwrap_or(u32::MAX);
+    let iradius = u32::try_from(dradius as i64).ok()?;
     let built = super::arc::anglearc_beziers(ix, iy, iradius, start_deg as f32, sweep_deg as f32);
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty {
@@ -457,7 +459,7 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
     let counterclockwise = ccw(win, dc);
     // 箱の入力の点は整数の装置に丸める — 角の構築は win32k の整数規則 (arc.rs) をそのまま使う
     let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
-    let as_i64 = |v: f64| i64::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i64::MIN } else { i64::MAX });
+    let as_i64 = |v: f64| super::xform::round_half_up(v - 0.5);
     let (il, it, ir, ib) = (as_i64(dl), as_i64(dt), as_i64(dr), as_i64(db));
     // 幅か高さがちょうど 0 の箱は何も記録しない (arcpath-85・curve-158 — ±1 や逆転は構築する)
     if ir - il == 0 || ib - it == 0 {
@@ -570,7 +572,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     }
     let (dsx, dsy) = transform_input(win, dc, sx, sy);
     let (dex, dey) = transform_input(win, dc, ex, ey);
-    let as_i64 = |v: f64| i64::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i64::MIN } else { i64::MAX });
+    let as_i64 = |v: f64| super::xform::round_half_up(v - 0.5);
     let counterclockwise = ccw(win, dc);
     // win32k は反時計回りにだけ構築する — 時計回りは径の点を入れ替えて構築し逆順にたどる
     // (upstream の描画が gdiarc.golden で三者一致した規則)
@@ -670,7 +672,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
 /// - 失敗: 変えうる env — 読む途中で止まる
 fn read_guest_points(win: &mut Windows, env: &mut Env<'_>, points: u32, count: u32) -> Result<Vec<(i32, i32)>, End> {
     use super::api::read_guest;
-    let n = usize::try_from(count).unwrap_or(0);
+    let n = crate::guest::host_len(count);
     if n == 0 || n > 1_000_000 {
         return Ok(Vec::new());
     }

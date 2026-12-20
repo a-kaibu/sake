@@ -135,12 +135,12 @@ impl Hfd {
 /// - 拒む: 失敗しない
 /// - 後: 展開した点の列 (始点を除く)。座標が HFD32 の境界を外れるときは None
 pub(crate) fn hfd32_flatten(p: [(f64, f64); 4]) -> Option<Vec<(f64, f64)>> {
-    let tofix = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v * 16.0)).unwrap_or(i32::MAX) };
+    let tofix = |v: f64| i32::try_from(super::xform::round_half_up(v * 16.0)).ok();
     let fx: [(i32, i32); 4] = [
-        (tofix(p[0].0), tofix(p[0].1)),
-        (tofix(p[1].0), tofix(p[1].1)),
-        (tofix(p[2].0), tofix(p[2].1)),
-        (tofix(p[3].0), tofix(p[3].1)),
+        (tofix(p[0].0)?, tofix(p[0].1)?),
+        (tofix(p[1].0)?, tofix(p[1].1)?),
+        (tofix(p[2].0)?, tofix(p[2].1)?),
+        (tofix(p[3].0)?, tofix(p[3].1)?),
     ];
     let left = fx.iter().map(|q| q.0).min().unwrap_or(0);
     let top = fx.iter().map(|q| q.1).min().unwrap_or(0);

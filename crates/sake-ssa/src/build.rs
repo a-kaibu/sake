@@ -9,6 +9,7 @@ use sake_cpu::alu::Cond;
 use sake_cpu::{Flags, Part, Width};
 
 use sake_cpu::inst::Trap;
+use sake_cpu::integer::saturating_u32_from_usize;
 
 use crate::ir::{Bin, Effect, Node, Un, Value, Wide};
 
@@ -47,7 +48,7 @@ impl Builder {
     /// - 後: `node` を末尾に足し、その値の番号を返す
     /// - 変える: self.nodes
     pub(crate) fn push(&mut self, node: Node) -> Value {
-        let value = Value(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
+        let value = Value(saturating_u32_from_usize(self.nodes.len()));
         self.nodes.push(node);
         value
     }
@@ -212,7 +213,7 @@ impl Builder {
     /// - 後: 作用 `effect` を末尾に足し、その値 (`Node::Load(作用の番号)`) を返す
     /// - 変える: self.effects, self.nodes
     pub(crate) fn yielding(&mut self, effect: Effect) -> Value {
-        let at = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
+        let at = saturating_u32_from_usize(self.effects.len());
         self.effects.push(effect);
         self.push(Node::Load(at))
     }

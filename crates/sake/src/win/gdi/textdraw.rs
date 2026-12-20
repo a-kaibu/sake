@@ -8,6 +8,8 @@
 //! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
 //!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
 
+use sake_cpu::integer::low_i32;
+
 use super::api::{dc_ref_of, read_guest};
 use super::draw::{fill, paint, target};
 use super::surface::{Area, Region, Rgb};
@@ -383,7 +385,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     if align & 1 != 0 {
         let nx = x.wrapping_add(width);
         if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(y).unwrap_or(0)];
+            state.attributes.position = [low_i32(nx), low_i32(y)];
         }
     }
     Ok(())
@@ -400,7 +402,7 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Ok(Err(win.fail(env, at.thread, WinError::INVALID_HANDLE, 0)?));
     }
-    let len = usize::try_from(len).unwrap_or_default();
+    let len = crate::guest::host_len(len);
     // 実機は NULL の文字列は ERROR_INVALID_PARAMETER で FALSE、他の読めない文字列は違反を起こす (membad プローブの textout.in_null/in_one)。
     if len > 0 && text == 0 {
         return Ok(Err(win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0)?));
@@ -490,7 +492,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let dxs = if dx == 0 {
         None
     } else {
-        let bytes = read_guest(win, env, dx, usize::try_from(len).unwrap_or_default().saturating_mul(4))?.ok_or(unsupported(API, "読めない dx の列"))?;
+        let bytes = read_guest(win, env, dx, crate::guest::host_len(len).saturating_mul(4))?.ok_or(unsupported(API, "読めない dx の列"))?;
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;
@@ -498,5 +500,4 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     win.set_last_error(env, at.thread, WinError(0))?;
     Ok(Reply::Return(1))
 }
-
 

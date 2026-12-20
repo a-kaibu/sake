@@ -147,7 +147,7 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         return Err(unsupported(api, "高さが 0 の形"));
     }
     let table = info.wrapping_add(header_len);
-    let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
+    let depth = match (compression, u16::try_from(format >> 16).map_err(|_| unsupported(api, "幅かビット数か圧縮が違う形"))?) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if dib.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })

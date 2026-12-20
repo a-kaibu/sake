@@ -89,7 +89,7 @@ fn delete_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, flags]
             if win.user.menus.get(menu).is_none() {
                 return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
             }
-            let index = usize::try_from(item).unwrap_or(usize::MAX);
+            let index = crate::guest::host_len(item);
             let deleted = win.user.menus.delete_position(menu, index).unwrap_or(false);
             if deleted {
                 forget_layout(win, menu);

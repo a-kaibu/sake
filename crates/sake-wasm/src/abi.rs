@@ -22,6 +22,7 @@
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::{MulDiv, Trap};
 use sake_cpu::Width;
+use sake_cpu::integer::{saturating_u32_from_usize, usize_from_u32};
 
 use crate::dispatch::{Backing, Generation};
 
@@ -488,7 +489,7 @@ impl Import {
     #[must_use]
     pub fn index(self) -> u32 {
         let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
-        u32::try_from(at).unwrap_or(0)
+        saturating_u32_from_usize(at)
     }
 }
 
@@ -713,7 +714,7 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
     let mut bytes = [0u8; INTEGER_LEN];
     let mut put = |offset: u32, value: u32| {
-        let start = usize::try_from(offset).unwrap_or(usize::MAX);
+        let start = usize_from_u32(offset);
         if let Some(target) = bytes.get_mut(start..start.saturating_add(4)) {
             target.copy_from_slice(&value.to_le_bytes());
         }

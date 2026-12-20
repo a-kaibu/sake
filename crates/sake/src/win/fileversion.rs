@@ -12,6 +12,8 @@
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
+use sake_cpu::integer::low_u16;
+
 use super::error::WinError;
 use super::folders::{Named, read_name, read_path};
 use super::{Env, Reply, Windows, access_violation};
@@ -86,7 +88,7 @@ fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, "大きすぎる版の情報"));
     }
-    let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     let from = Va::new(win.image_base.wrapping_add(data.rva));
     if env.mem(win.process, |mem| mem.read(from, &mut bytes))?.is_err() {
         return Err(unsupported(api, "読めない版の情報"));
@@ -125,7 +127,7 @@ fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [n
     match found {
         Target::Own(bytes) => {
             win.set_last_error(env, at.thread, WinError::SUCCESS)?;
-            Ok(Reply::Return(full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX))))
+            Ok(Reply::Return(full_size(crate::guest::len32_saturating(bytes.len()))))
         }
         Target::Fail(error) => win.fail(env, at.thread, error, 0),
         Target::Raise(reply) => Ok(reply),
@@ -145,7 +147,7 @@ fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, 
         Target::Fail(_) => return Err(unsupported(API, "無いファイル")),
         Target::Raise(reply) => return Ok(reply),
     };
-    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    let len = crate::guest::len32_saturating(bytes.len());
     // 実機 (membad プローブの fvsz 系列): 入れ物が小さくても切り詰めて写す。写る木の長さは
     // (size - 4) / 2 を 4 の倍数に切り下げたもので、根の wLength もその値に書き換わる
     // (96→44・128→60・200→96・316→156・400→196 が全てこの式)。92 未満は何も書かずに
@@ -156,8 +158,10 @@ fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, 
     }
     let shrunk = (size.saturating_sub(4) / 2) & !3;
     let shown = len.min(shrunk);
-    bytes.truncate(usize::try_from(shown).unwrap_or(0));
-    bytes[0..2].copy_from_slice(&u16::try_from(shown.min(u32::from(u16::MAX))).unwrap_or(0).to_le_bytes());
+    bytes.truncate(crate::guest::host_len(shown));
+    if let Some(head) = bytes.get_mut(..2) {
+        head.copy_from_slice(&low_u16(shown).to_le_bytes());
+    }
     let mut out = bytes.clone();
     out.extend_from_slice(&SIGNATURE);
     if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(data), &out))? {

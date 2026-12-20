@@ -18,6 +18,7 @@ pub mod vtables;
 use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
+use sake_cpu::integer::saturating_u64_from_u128;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -146,7 +147,7 @@ pub(crate) struct Buffer {
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
     let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
-    u32::try_from(position).unwrap_or(size)
+    sake_cpu::integer::low_u32(position)
 }
 
 impl Buffer {
@@ -187,7 +188,7 @@ impl Buffer {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
         let advanced = scaled.checked_div(1_000_000_000u128).unwrap_or(0);
-        u64::try_from(advanced).unwrap_or(u64::MAX)
+        saturating_u64_from_u128(advanced)
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。

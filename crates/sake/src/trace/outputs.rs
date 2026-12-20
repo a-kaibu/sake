@@ -87,9 +87,9 @@ impl SoundKey {
 
 /// # 契約
 /// - 前: なし
-/// - 後: バイト数 (u64 に収まらなければ u64::MAX)
+/// - 後: バイト数 (ホストの `usize` は u64 に収まる)
 fn len(bytes: &[u8]) -> u64 {
-    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+    crate::guest::len64(bytes.len())
 }
 
 /// # 契約

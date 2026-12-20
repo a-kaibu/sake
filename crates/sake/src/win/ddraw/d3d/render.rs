@@ -19,7 +19,7 @@ use crate::win::{Env, Reply, Windows, state};
 /// - 失敗: 何も変えない
 pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[T]) -> Result<Vec<T>, End> {
     let mut remapped = Vec::new();
-    for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
+    for at in 0..crate::guest::host_len(index_count) {
         let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
         let pair = idx_bytes.get(low..low.checked_add(2).ok_or(state("索引の大きさ"))?).ok_or(state("索引の読み"))?;
         let mut two = [0u8; 2];
@@ -30,7 +30,6 @@ pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], ind
     Ok(remapped)
 }
 
-
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 ///
 /// # 契約
@@ -40,7 +39,7 @@ pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], ind
 /// - 変える: なし
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
     let mut verts = Vec::new();
-    for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+    for index in 0..crate::guest::host_len(count) {
         let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
         let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
         verts.push(vertex(slice).ok_or(state("頂点の読み"))?);

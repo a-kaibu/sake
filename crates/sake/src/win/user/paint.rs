@@ -2,6 +2,7 @@
 //! ウィンドウの面をホストへ見せること。
 
 use super::api::window_or_fail;
+use sake_cpu::integer::saturating_i32_from_i64;
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
@@ -211,7 +212,7 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
     let rect = update.bounds().map_or(Rect::default(), |area| {
-        let side = |value: i64| i32::try_from(value).unwrap_or(0);
+        let side = |value: i64| saturating_i32_from_i64(value);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
     let dc = match own_dc(win, handle, update.clone())? {

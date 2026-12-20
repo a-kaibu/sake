@@ -6,6 +6,8 @@
 
 use core::cmp::Ordering;
 
+use sake_cpu::integer::{saturating_i32_from_i128, saturating_i64_from_i128, saturating_usize_from_i128};
+
 /// 28.4 固定小数点の点。
 type Pt = (i128, i128);
 
@@ -104,7 +106,7 @@ fn hobby_pen(width: i128) -> Option<&'static [(i32, i32)]> {
         return None;
     }
     let n = floor_div(add(width, 8), 16).clamp(1, 6);
-    let index = usize::try_from(n.saturating_sub(1)).unwrap_or(0);
+    let index = saturating_usize_from_i128(n.saturating_sub(1));
     HOBBY.get(index).copied()
 }
 
@@ -376,7 +378,7 @@ fn miter_point(sa: Pt, da: Pt, sb: Pt, db: Pt, width: i128, limit: i128) -> Opti
 /// - 前: `value` は Hobby pen のずれの範囲
 /// - 後: 同じ値の倍精度
 fn small_float(value: i128) -> f64 {
-    f64::from(i32::try_from(value).unwrap_or(0))
+    f64::from(saturating_i32_from_i128(value))
 }
 
 /// 開いた折れ線の輪郭を組み立てる器。
@@ -769,7 +771,7 @@ pub(crate) fn widen_open_fixed(points: &[(i64, i64)], width: i64, cap: Cap, join
     for figure in outliner.out {
         let mut converted = Vec::new();
         for (x, y) in figure {
-            converted.push((i64::try_from(x).unwrap_or(i64::MAX), i64::try_from(y).unwrap_or(i64::MAX)));
+            converted.push((saturating_i64_from_i128(x), saturating_i64_from_i128(y)));
         }
         figures.push(converted);
     }

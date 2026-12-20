@@ -5,6 +5,8 @@
 //! (guest/seek.golden)。
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported, write_guest};
+use sake_cpu::integer::low_u32;
+
 use super::error::WinError;
 use super::handles::{Handle, Object};
 use super::{Env, Reply, Windows, state};
@@ -73,8 +75,8 @@ fn join(low: u32, high: u32) -> u64 {
 /// - 前: なし
 /// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::seek seek::the_default_host_matches_windows)
 fn split(value: u64) -> (u32, u32) {
-    let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
-    let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
+    let low = low_u32(value);
+    let high = low_u32(value >> 32);
     (low, high)
 }
 

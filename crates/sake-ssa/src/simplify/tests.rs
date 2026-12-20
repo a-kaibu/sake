@@ -3,6 +3,7 @@
 use alloc::vec::Vec;
 
 use super::{Node, Seen, Table, Value};
+use sake_cpu::integer::saturating_u32_from_usize;
 
 /// 同じ欄から始まる値が表の末尾を跨いで衝突し、表が二度成長しても、既存の値を見失わない。
 #[test]
@@ -13,7 +14,7 @@ fn collisions_keep_their_values_when_the_table_grows() {
     // 一巡目に全て挿入し、二巡目は同じ値を引く。どちらも値の番号は初めの挿入順に一致する。
     for _ in 0..2 {
         for (at, node) in nodes.iter().copied().enumerate() {
-            assert_eq!(table.add(node), Value(u32::try_from(at).unwrap_or(u32::MAX)));
+            assert_eq!(table.add(node), Value(saturating_u32_from_usize(at)));
         }
         assert!(table.seen.slots.len() >= 256);
         assert_eq!(table.nodes.len(), nodes.len());
@@ -32,7 +33,7 @@ proptest::proptest! {
             match first.iter().find(|(seen, _)| *seen == value) {
                 Some((_, number)) => proptest::prop_assert_eq!(got, *number),
                 None => {
-                    proptest::prop_assert_eq!(got, Value(u32::try_from(first.len()).unwrap_or(u32::MAX)));
+                    proptest::prop_assert_eq!(got, Value(saturating_u32_from_usize(first.len())));
                     first.push((value, got));
                 }
             }

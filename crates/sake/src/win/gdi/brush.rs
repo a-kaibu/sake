@@ -41,12 +41,12 @@ pub(super) fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [sty
 /// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
 /// - 後: 見た目の行・列の画素の 4 バイト目。読めない位置なら 0
 fn pattern_alpha(bits: &[u8], layout: Layout, index: usize) -> u8 {
-    let width = usize::try_from(layout.width()).unwrap_or(1);
+    let width = crate::guest::host_len(layout.width());
     let row = index / width;
     let column = index % width;
-    let height = usize::try_from(layout.height()).unwrap_or(0);
+    let height = crate::guest::host_len(layout.height());
     let memory_row = if layout.top_down() { row } else { height.saturating_sub(1).saturating_sub(row) };
-    let stride = usize::try_from(layout.stride()).unwrap_or(0);
+    let stride = crate::guest::host_len(layout.stride());
     let at = memory_row.wrapping_mul(stride).wrapping_add(column.wrapping_mul(4)).wrapping_add(3);
     bits.get(at).copied().unwrap_or(0)
 }

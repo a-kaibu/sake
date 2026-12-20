@@ -18,6 +18,7 @@ use std::rc::Rc;
 
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
+use sake_cpu::integer::{low_u32, saturating_i64_from_u64};
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
@@ -203,7 +204,7 @@ impl Region for WasmiRegion {
 
 impl BlockRegion for WasmiRegion {
     fn base(&self) -> u32 {
-        u32::try_from(REGION_AT).unwrap_or(0)
+        low_u32(REGION_AT)
     }
 }
 
@@ -314,7 +315,6 @@ impl Wasmi {
         let Parts { engine, linker, memory, links, shared } = build(&[])?;
         Ok(Wasmi { engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0, copied: Copied::Nothing })
     }
-
 
     /// Store を作り直す (読み込んだ module を全て解放する)。ゲストのメモリの領域の内容は写して残し、
     /// 領域 ([`Engine::region`]) は新しい Store を見る。
@@ -610,7 +610,7 @@ impl Engine for Wasmi {
         let mut out = Out::default();
         let mut call = {
             let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-            module.0.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?
+            module.0.call_resumable(&mut shared.store, saturating_i64_from_u64(run.budget))?
         };
         let number = loop {
             match call {

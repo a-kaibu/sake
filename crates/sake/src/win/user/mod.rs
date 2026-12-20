@@ -52,6 +52,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
+use sake_cpu::integer::saturating_u32_from_i64;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -308,7 +309,7 @@ impl Rect {
     /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn size(self) -> (u32, u32) {
-        let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
+        let span = |from: i32, to: i32| saturating_u32_from_i64(i64::from(to).saturating_sub(i64::from(from)));
         (span(self.left, self.right), span(self.top, self.bottom))
     }
 }

@@ -3,6 +3,7 @@
 use crate::alu::Update;
 use crate::f80::Exceptions;
 use crate::ieee::{self, Ieee, Size};
+use crate::integer::{low_u32, usize_from_u32};
 use crate::inst::sse::{Convert, Count, Float, Lane, Lanes, Shift, Xmm};
 use crate::inst::Place;
 use crate::state::{Flags, RegRef, Width};
@@ -16,7 +17,7 @@ use crate::exec::{Bus, Ctx, Done, Exit};
 /// - 前: なし
 /// - 後: `results` の先頭の `count` 個
 fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
-    results.get(..usize::try_from(count).unwrap_or(0)).unwrap_or(&[])
+    results.get(..usize_from_u32(count)).unwrap_or(&[])
 }
 
 impl<B: Bus> Ctx<'_, B> {
@@ -119,7 +120,7 @@ impl<B: Bus> Ctx<'_, B> {
             let (value, raised) = ieee::to_int(size, bits, mode, truncate);
             Ieee::exact(u64::from(value), raised)
         };
-        let from_int = |size: Size, bits: u64| ieee::from_int(size, i64::from(i32::from_ne_bytes(u32::try_from(bits & 0xFFFF_FFFF).unwrap_or(0).to_ne_bytes())), mode);
+        let from_int = |size: Size, bits: u64| ieee::from_int(size, i64::from(low_u32(bits).cast_signed()), mode);
         let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
         // (読むバイト数、結果の欄の数、読む欄の幅、書く欄の幅、上の欄を残すか)
         let (bytes, count, from_bits, to_bits, keep) = match kind {

@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`inst`] | 命令の意味定義 (幅、レジスタ、フラグ、メモリ作用) |
+//! | [`integer`] | 整数の幅を変える、失敗の無い変換 |
 //! | [`alu`] | 演算の値とフラグ。純粋な関数 |
 //! | [`decode`] | バイト列から命令への解読 |
 //! | [`exec`] | 明示的なメモリアクセスを通る参照実行器 |
@@ -22,6 +23,7 @@ pub mod f80;
 pub mod fpu;
 pub mod ieee;
 pub mod inst;
+pub mod integer;
 #[cfg(kani)]
 mod proofs;
 pub mod sse;

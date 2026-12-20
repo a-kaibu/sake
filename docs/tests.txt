@@ -115,6 +115,7 @@ sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::ieee approximations_stay_within_the_documented_error
 sake-cpu::ieee ieee_arithmetic_matches_the_host_when_rounding_to_nearest
 sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
+sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory

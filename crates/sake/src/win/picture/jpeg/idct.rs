@@ -46,7 +46,7 @@ fn range_limit(x: i32) -> u8 {
     } else {
         x.wrapping_sub(896)
     };
-    u8::try_from(value).unwrap_or(u8::MAX)
+    sake_cpu::integer::low_u8(value.cast_unsigned())
 }
 
 /// 一次元の逆 DCT の偶数と奇数の部分 (jidctint.c の一段)。8 つの入力から、0 と 7、1 と 6、2 と 5、3 と 4 の

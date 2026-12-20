@@ -1,6 +1,7 @@
 //! 丸め: 仮数を目的の精度と方向で丸め、指数の範囲 (15 ビット) で桁あふれ・下位桁あふれを決める。
 
 use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, Wrapped, low};
+use crate::integer::{low_u16, saturating_u32_from_i64};
 
 /// `value >> shift` を `rounding` で丸める (符号 `negative` の値の絶対値)。(結果、不正確か、切り上げたか)。
 ///
@@ -107,7 +108,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
         let increment = if nearest { increment } else if rounding.away(negative) { mask } else { 0 };
         if exponent <= 0 {
             let tiny = exponent < 0 || significand.checked_add(increment).is_some();
-            significand = jam(significand, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+            significand = jam(significand, saturating_u32_from_i64(1i64 - i64::from(exponent)));
             let bits = significand & mask;
             if bits != 0 {
                 raised = raised.with(Exceptions::PRECISION);
@@ -144,12 +145,12 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
         }
         rounded &= !mask;
         let up = bits != 0 && (carried || rounded > truncated);
-        return Rounded { value: F80::pack(negative, u16::try_from(exponent).unwrap_or(0x7FFF), rounded), raised, up, wrapped: None };
+        return Rounded { value: F80::pack(negative, low_u16(exponent.cast_unsigned()), rounded), raised, up, wrapped: None };
     }
     let increments = |extra: u64| if nearest { extra >= INTEGER } else { rounding.away(negative) && extra != 0 };
     if exponent <= 0 {
         let tiny = exponent < 0 || !increments(extra) || significand < u64::MAX;
-        let (shifted, rest) = jam_extra(significand, extra, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+        let (shifted, rest) = jam_extra(significand, extra, saturating_u32_from_i64(1i64 - i64::from(exponent)));
         if rest != 0 {
             raised = raised.with(Exceptions::PRECISION);
             if tiny {
@@ -189,7 +190,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
             significand = sum;
         }
     }
-    Rounded { value: F80::pack(negative, u16::try_from(exponent).unwrap_or(0x7FFF), significand), raised, up, wrapped: None }
+    Rounded { value: F80::pack(negative, low_u16(exponent.cast_unsigned()), significand), raised, up, wrapped: None }
 }
 
 /// 上位桁あふれ: 最も近い値への丸めと、0 から遠ざかる方向の丸めでは無限大、それ以外は精度の
@@ -220,7 +221,7 @@ impl F80 {
             return None;
         }
         let zeros = self.significand.leading_zeros();
-        let exponent = u16::try_from(u32::try_from(WRAP).unwrap_or(0).saturating_add(1).saturating_sub(zeros)).unwrap_or(0);
+        let exponent = low_u16(WRAP.cast_unsigned().saturating_add(1).saturating_sub(zeros));
         Some(Wrapped { value: F80::pack(self.negative(), exponent, self.significand << (zeros & 63)), inexact: false, up: false })
     }
 }

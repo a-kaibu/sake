@@ -3,6 +3,7 @@
 //! 参照実行器はここを呼び、コンパイラは同じ定義から出発する。メモリ・レジスタ・fault は
 //! 扱わない。未定義のフラグは [`Update::undefined`] に載せ、実機との比較ではそこを除く。
 
+use crate::integer::low_u32;
 use crate::state::{Flags, Width};
 
 /// 演算によるフラグの変更。
@@ -102,16 +103,6 @@ const fn szp(width: Width, result: u32) -> u32 {
         | when((result & 0xFF).count_ones() & 1 == 0, Flags::PF)
 }
 
-/// 64 ビットの下位 32 ビット。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: `value` の下位 32 ビット
-const fn low32(value: u64) -> u32 {
-    let bytes = value.to_le_bytes();
-    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-}
-
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
 ///
 /// # 契約
@@ -152,7 +143,7 @@ const fn low32_signed(value: i64) -> u32 {
 pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let sum = wide(a).wrapping_add(wide(b)).wrapping_add(if carry { 1 } else { 0 });
-    let result = low32(sum) & width.mask();
+    let result = low_u32(sum) & width.mask();
     let value = szp(width, result)
         | when(sum >> width.bits() != 0, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
@@ -169,7 +160,7 @@ pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
 pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let taken = wide(b).wrapping_add(if borrow { 1 } else { 0 });
-    let result = low32(wide(a).wrapping_sub(taken)) & width.mask();
+    let result = low_u32(wide(a).wrapping_sub(taken)) & width.mask();
     let value = szp(width, result)
         | when(wide(a) < taken, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
@@ -294,14 +285,14 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
     match op {
         Shift::Shl => {
             let shifted = wide(a) << count;
-            let result = low32(shifted) & width.mask();
+            let result = low_u32(shifted) & width.mask();
             let carry = (shifted >> bits) & 1 != 0;
             let value = szp(width, result) | when(carry, Flags::CF) | when(msb(width, result) != carry, Flags::OF);
             (result, Update::new(Flags::STATUS, value, shift_undefined(count)))
         }
         Shift::Shr => {
             let carry = (wide(a) >> (count - 1)) & 1 != 0;
-            let result = low32(wide(a) >> count);
+            let result = low_u32(wide(a) >> count);
             let value = szp(width, result) | when(carry, Flags::CF) | when(msb(width, a), Flags::OF);
             (result, Update::new(Flags::STATUS, value, shift_undefined(count)))
         }
@@ -342,7 +333,7 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
                     ((joined >> by) | (joined << (ring - by))) & all
                 }
             };
-            let result = low32(rotated) & width.mask();
+            let result = low_u32(rotated) & width.mask();
             let carry = (rotated >> bits) & 1 != 0;
             let overflow = match op {
                 Shift::Rcl => msb(width, result) != carry,
@@ -380,11 +371,11 @@ pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) 
         let top = if bits == 32 { 64 } else { 48 };
         let carry = (joined >> (top - count)) & 1 != 0;
         let shifted = joined << count;
-        (low32(shifted >> (top - bits)) & width.mask(), carry)
+        (low_u32(shifted >> (top - bits)) & width.mask(), carry)
     } else {
         let joined = if bits == 32 { (wide(b) << 32) | wide(a) } else { (wide(a) << 32) | (wide(b) << 16) | wide(a) };
         let carry = (joined >> (count - 1)) & 1 != 0;
-        (low32(joined >> count) & width.mask(), carry)
+        (low_u32(joined >> count) & width.mask(), carry)
     };
     let overflow = (a ^ result) & width.sign() != 0;
     let value = szp(width, result) | when(carry, Flags::CF) | when(overflow, Flags::OF);
@@ -411,7 +402,7 @@ const MUL_UNDEFINED: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF;
 #[must_use]
 pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
     let product = wide(a & width.mask()).wrapping_mul(wide(b & width.mask()));
-    let pair = Pair { low: low32(product) & width.mask(), high: low32(product >> width.bits()) & width.mask() };
+    let pair = Pair { low: low_u32(product) & width.mask(), high: low_u32(product >> width.bits()) & width.mask() };
     let value = when(pair.high != 0, Flags::CF | Flags::OF);
     (pair, Update::new(Flags::STATUS, value, MUL_UNDEFINED))
 }
@@ -455,7 +446,7 @@ pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pai
     if quotient > wide(width.mask()) {
         return Err(DivideError::Overflow);
     }
-    let pair = Pair { low: low32(quotient), high: low32(dividend % divisor) };
+    let pair = Pair { low: low_u32(quotient), high: low_u32(dividend % divisor) };
     Ok((pair, Update::new(Flags::STATUS, 0, Flags::STATUS)))
 }
 
@@ -473,8 +464,8 @@ pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pa
     let joined = (wide(high & width.mask()) << width.bits()) | wide(low & width.mask());
     // 被除数は幅の 2 倍の符号つき整数。幅が 32 なら 64 ビットそのもの、それ以外は符号を広げる。
     let dividend = match width {
-        Width::W8 => signed(Width::W16, low32(joined)),
-        Width::W16 => signed(Width::W32, low32(joined)),
+        Width::W8 => signed(Width::W16, low_u32(joined)),
+        Width::W16 => signed(Width::W32, low_u32(joined)),
         Width::W32 => i64::from_le_bytes(joined.to_le_bytes()),
     };
     // i64::MIN / -1 だけは 64 ビットでも表せない。商が幅に収まらない場合の一つである。

@@ -289,7 +289,7 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
     hasher.update([0u8]);
-    hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+    hasher.update(crate::guest::len64(bytes.len()).to_le_bytes());
     hasher.update(bytes);
 }
 

@@ -4,6 +4,7 @@ use core::cmp::Ordering;
 
 use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, denormal_operands, shift_round};
 use crate::ieee::{DOUBLE, Format, SINGLE, round_to};
+use crate::integer::{low_u16, low_u32};
 
 impl F80 {
     /// 整数への丸め (FRNDINT)。結果は 80 ビットの値。
@@ -25,14 +26,14 @@ impl F80 {
         if unbiased >= 63 {
             return Rounded::exact(self).also(denormal);
         }
-        let shift = u32::try_from(63 - unbiased).unwrap_or(u32::MAX);
+        let shift = (63 - unbiased).cast_unsigned();
         let (integer, inexact, up) = shift_round(significand, shift, rounding, self.negative());
         let raised = if inexact { denormal.with(Exceptions::PRECISION) } else { denormal };
         if integer == 0 {
             return Rounded { value: F80::zero(self.negative()), raised, up, wrapped: None };
         }
         let zeros = integer.leading_zeros();
-        let exponent = u16::try_from(BIAS + 63 - i32::try_from(zeros).unwrap_or(0)).unwrap_or(0);
+        let exponent = low_u16((BIAS + 63 - zeros.cast_signed()).cast_unsigned());
         Rounded { value: F80::pack(self.negative(), exponent, integer << zeros), raised, up, wrapped: None }
     }
 
@@ -99,7 +100,7 @@ impl F80 {
     #[must_use]
     pub fn to_f32_bits(self, rounding: Rounding) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = to_ieee(self, &SINGLE, rounding);
-        (u32::try_from(bits).unwrap_or(0), raised, up)
+        (low_u32(bits), raised, up)
     }
 
     /// IEEE の倍精度へ丸める (FST m64)。
@@ -124,7 +125,7 @@ impl F80 {
         }
         let magnitude = value.unsigned_abs();
         let zeros = magnitude.leading_zeros();
-        let exponent = u16::try_from(BIAS + 63 - i32::try_from(zeros).unwrap_or(0)).unwrap_or(0);
+        let exponent = low_u16((BIAS + 63 - zeros.cast_signed()).cast_unsigned());
         F80::pack(value < 0, exponent, magnitude << zeros)
     }
 
@@ -148,20 +149,15 @@ impl F80 {
         if unbiased > 63 {
             return (indefinite, denormal.with(Exceptions::INVALID), false);
         }
-        let (magnitude, inexact, up) = if unbiased >= 0 {
-            shift_round(significand, u32::try_from(63 - unbiased).unwrap_or(0), rounding, self.negative())
-        } else {
-            shift_round(significand, u32::try_from(63 - unbiased).unwrap_or(u32::MAX), rounding, self.negative())
-        };
+        let (magnitude, inexact, up) = shift_round(significand, (63 - unbiased).cast_unsigned(), rounding, self.negative());
         let fits = if self.negative() { magnitude <= limit } else { magnitude < limit };
         if !fits {
             return (indefinite, denormal.with(Exceptions::INVALID), false);
         }
-        let value = if self.negative() { 0i64.wrapping_sub_unsigned(magnitude) } else { i64::try_from(magnitude).unwrap_or(0) };
+        let value = if self.negative() { 0i64.wrapping_sub_unsigned(magnitude) } else { magnitude.cast_signed() };
         (value, if inexact { denormal.with(Exceptions::PRECISION) } else { denormal }, up)
     }
 }
-
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
 ///
@@ -180,18 +176,18 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
         let nan = F80::pack(negative, 0x7FFF, significand);
         return if nan.class() == Class::Signaling { Rounded { value: nan.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None } } else { Rounded::exact(nan) };
     }
-    let widen = i32::try_from(format.widen).unwrap_or(0);
+    let widen = format.widen.cast_signed();
     if field == 0 {
         if mantissa == 0 {
             return Rounded::exact(F80::zero(negative));
         }
         let shift = mantissa.leading_zeros();
-        let exponent = BIAS - format.bias + 1 - i32::try_from(shift).unwrap_or(0) + widen;
-        let value = F80::pack(negative, u16::try_from(exponent).unwrap_or(0), mantissa << shift);
+        let exponent = BIAS - format.bias + 1 - shift.cast_signed() + widen;
+        let value = F80::pack(negative, low_u16(exponent.cast_unsigned()), mantissa << shift);
         return Rounded { value, raised: Exceptions::DENORMAL, up: false, wrapped: None };
     }
-    let exponent = i32::try_from(field).unwrap_or(0) - format.bias + BIAS;
-    Rounded::exact(F80::pack(negative, u16::try_from(exponent).unwrap_or(0), INTEGER | (mantissa << format.widen)))
+    let exponent = low_u32(field).cast_signed() - format.bias + BIAS;
+    Rounded::exact(F80::pack(negative, low_u16(exponent.cast_unsigned()), INTEGER | (mantissa << format.widen)))
 }
 
 /// 80 ビットの値を IEEE の形式 `format` へ丸める (SoftFloat の roundPackToF32・F64 と同じ規則、小ささは

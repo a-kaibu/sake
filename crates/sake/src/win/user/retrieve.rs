@@ -8,6 +8,7 @@
 //! 変える (Windows 実機: guest/input.golden)。
 
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
+use sake_cpu::integer::low_u8;
 
 use super::input::{Kind, Queued, point_lparam};
 use super::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
@@ -291,7 +292,7 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retr
     let message = double.unwrap_or(entry.message);
     match entry.kind {
         Kind::Key { side, down, packet } => {
-            queue.keys.press_sync(Vk(u8::try_from(entry.message.wparam).unwrap_or(0)), side, down);
+            queue.keys.press_sync(Vk(low_u8(entry.message.wparam)), side, down);
             if let Some(unit) = packet {
                 queue.packet = unit;
             }

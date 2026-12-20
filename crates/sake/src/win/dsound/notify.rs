@@ -1,6 +1,7 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
 use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dnew_object, dread, dretain, dwrite};
+use sake_cpu::integer::saturating_u64_from_u128;
 use super::{Kind, Notification};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -150,7 +151,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, a
     };
     let size = held_buffer(win, target)?.bytes;
     let mut found = Vec::new();
-    for index in 0..usize::try_from(count).unwrap_or(0) {
+    for index in 0..crate::guest::host_len(count) {
         let at = index.saturating_mul(8);
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));
@@ -348,7 +349,7 @@ pub(super) fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) ->
 /// - 後: `bytes` を `bytes_per_second` で鳴らすナノ秒
 fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
     let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
-    u64::try_from(nanos).unwrap_or(u64::MAX)
+    saturating_u64_from_u128(nanos)
 }
 
 /// 次に通知を確かめる期限。

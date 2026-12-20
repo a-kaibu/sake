@@ -25,7 +25,7 @@ impl F80 {
             // 「桁」は 15 まで、18 桁で 1.7 × 10^18 未満なので u64 に収まる。
             value = value.wrapping_mul(100).wrapping_add(u64::from(byte >> 4) * 10 + u64::from(byte & 15));
         }
-        let magnitude = F80::from_i64(i64::try_from(value).unwrap_or(i64::MAX));
+        let magnitude = F80::from_i64(value.cast_signed());
         if sign & 0x80 != 0 { magnitude.neg() } else { magnitude }
     }
 
@@ -46,7 +46,7 @@ impl F80 {
         for byte in out.iter_mut().take(9) {
             let pair = rest % 100;
             rest /= 100;
-            *byte = u8::try_from(((pair / 10) << 4) | (pair % 10)).unwrap_or(0);
+            *byte = (((pair / 10) << 4) | (pair % 10)).to_le_bytes()[0];
         }
         if let Some(sign) = out.last_mut() {
             *sign = if self.negative() { 0x80 } else { 0 };

@@ -10,6 +10,7 @@ mod lanes;
 mod moves;
 
 use crate::ieee::Ieee;
+use crate::integer::low_u32;
 use crate::inst::sse::{Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::sse::Sse;
@@ -156,7 +157,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_xmm(xmm, u128::from(value)))
             }
             Op::MoveFromXmm { dst, xmm } => {
-                let value = u32::try_from(lane(self.old.sse.reg(xmm), Lane::D, 0)).unwrap_or(0);
+                let value = low_u32(lane(self.old.sse.reg(xmm), Lane::D, 0));
                 Ok(Done::store(self.write(Width::W32, dst, value)))
             }
             Op::MoveQuad { way, xmm, other } => {
@@ -201,7 +202,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::ExtractWord { dst, src, index } => {
                 let value = lane(self.old.sse.reg(src), Lane::W, u32::from(index & 7));
-                self.next.set_part(dst, u32::try_from(value).unwrap_or(0));
+                self.next.set_part(dst, low_u32(value));
                 Ok(Done::NOTHING)
             }
             Op::InsertWord { dst, src, index } => {

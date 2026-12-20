@@ -2,6 +2,8 @@
 //!
 //! 規則は kikizake pixel-32 の実機との三者一致で確かめてある。
 
+use sake_cpu::integer::low_u32;
+
 /// 行のバイト列から画素 `x` の生の値を読む (行の中の位置だけ、向きは見ない)。
 ///
 /// # 契約
@@ -46,7 +48,7 @@ pub(super) fn row_pixel_put(row: &mut [u8], x: u32, depth: super::surface::Depth
         return;
     }
     let size = depth.bytes();
-    let Ok(at) = usize::try_from(x.wrapping_mul(u32::try_from(size).unwrap_or(0))) else { return };
+    let Ok(at) = usize::try_from(x.wrapping_mul(low_u32(crate::guest::len64(size)))) else { return };
     let word = (raw & depth.mask()).to_le_bytes();
     if let Some(part) = row.get_mut(at..at.wrapping_add(size)) {
         part.copy_from_slice(&word[..size]);

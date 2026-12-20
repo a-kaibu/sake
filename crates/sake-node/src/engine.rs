@@ -14,6 +14,7 @@
 use core::cell::{Cell, RefCell};
 
 use sake_cpu::Cpu;
+use sake_cpu::integer::saturating_u32_from_usize;
 use sake_cpu::exec::MemFault;
 use std::collections::BTreeMap;
 
@@ -83,7 +84,7 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
         if fills && done.is_ok() {
             bus.missed(addr, true);
         }
-        let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
+        let wide = saturating_u32_from_usize(data.len());
         let number = Stored::of(&done, addr, wide, code, bus).number();
         (done, number)
     }

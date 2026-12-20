@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
+use sake_cpu::integer::{saturating_u32_from_u64, saturating_usize_from_u64};
 
 use sake_wasm::dispatch::{Generation, MapId, Stamp};
 use sake_wasm::region::{Region, RegionFull};
@@ -387,7 +388,6 @@ impl Backings {
 /// 全てのプロセスの速い経路の表。対応の変更は、変わったプロセスの表だけが受け取る。
 struct Tlbs(BTreeMap<ProcessId, Table>);
 
-
 impl Tlbs {
     /// `process` の表を、無ければ作って足す。作れなければ (ホストのメモリが足りない) 偽で、そのプロセスの
     /// ブロックのアクセスは全て遅い経路を通り、翻訳したコードは置かない ([`Memory::protect_code`])。
@@ -621,7 +621,7 @@ impl<'a> Memory<'a> {
             let rest = len.saturating_sub(done);
             // 32 ビットを越えた先には何も無い。越えたアドレスは kome が「マッピングなし」と答える。
             let at = u64::from(addr).saturating_add(len64(done));
-            let fault_addr = u32::try_from(at).unwrap_or(u32::MAX);
+            let fault_addr = saturating_u32_from_u64(at);
             let Some(range) = kome::GuestRange::new(kome::GuestAddr::new(at), len64(rest)) else {
                 self.fault = Some(kome::MemFault::new(kome::GuestAddr::new(at), MemFaultKind::Unmapped));
                 return Err(MemFault { addr: fault_addr, access, cause: Cause::NotPresent });
@@ -638,7 +638,7 @@ impl<'a> Memory<'a> {
                 }
                 Err(error) => return Err(self.fail(MemoryBroken::Kernel(error), fault_addr, access)),
             };
-            let piece = usize::try_from(span.bytes()).unwrap_or(usize::MAX).min(rest);
+            let piece = saturating_usize_from_u64(span.bytes()).min(rest);
             let missing = MemoryBroken::MissingContents(span.backing());
             let (backing, offset) = (span.backing(), span.offset().get());
             let until = done.saturating_add(piece);

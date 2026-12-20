@@ -74,7 +74,7 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
 /// - 失敗: 何も変えない
 pub(in crate::win::ddraw) fn set_render_state(win: &mut Windows, _: &mut Env<'_>, _: At, [this, st, value]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetRenderState";
-    let index = usize::try_from(st).unwrap_or(usize::MAX);
+    let index = crate::guest::host_len(st);
     if index >= 256 {
         // 実機: 表より大きいステートへの書き込みは無視して DD_OK (d3d7dev.golden の set999)。
         device7(win, API, this)?;
@@ -108,7 +108,7 @@ pub(in crate::win::ddraw) fn set_render_state(win: &mut Windows, _: &mut Env<'_>
 /// - 失敗: 変えうる env — 出力先の検査で止まると値は残る
 pub(in crate::win::ddraw) fn get_render_state(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderState";
-    let index = usize::try_from(st).unwrap_or(usize::MAX);
+    let index = crate::guest::host_len(st);
     if index >= 256 || STATE_DEFAULTS.get(index).copied().flatten().is_none() {
         device7(win, API, this)?;
         return Ok(Reply::Return(E_INVALIDARG));
@@ -176,7 +176,6 @@ pub(in crate::win::ddraw) fn get_render_target(win: &mut Windows, env: &mut Env<
     Ok(Reply::Return(DD_OK))
 }
 
-
 /// # 契約
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
@@ -192,7 +191,6 @@ pub(in crate::win::ddraw) fn get_device_caps(win: &mut Windows, env: &mut Env<'_
     }
     Ok(Reply::Return(DD_OK))
 }
-
 
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
 ///
@@ -299,7 +297,7 @@ pub(in crate::win::ddraw) fn set_transform(win: &mut Windows, env: &mut Env<'_>,
         *slot = u32::from_le_bytes(*chunk);
     }
     if (1..=6).contains(&st)
-        && let Some(slot) = device7_mut(win, API, this)?.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX))
+        && let Some(slot) = device7_mut(win, API, this)?.transforms.get_mut(crate::guest::host_len(st))
     {
         *slot = values;
     }
@@ -319,7 +317,7 @@ pub(in crate::win::ddraw) fn get_transform(win: &mut Windows, env: &mut Env<'_>,
     if !(1..=6).contains(&st) {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
-    let values = *device7(win, API, this)?.transforms.get(usize::try_from(st).unwrap_or(usize::MAX)).ok_or(state("変換の種類の番号"))?;
+    let values = *device7(win, API, this)?.transforms.get(crate::guest::host_len(st)).ok_or(state("変換の種類の番号"))?;
     let mut bytes = Vec::with_capacity(64);
     for value in values {
         bytes.extend_from_slice(&value.to_le_bytes());
@@ -358,7 +356,7 @@ pub(in crate::win::ddraw) fn multiply_transform(win: &mut Windows, env: &mut Env
         *slot = u32::from_le_bytes(*chunk);
     }
     let dev = device7_mut(win, API, this)?;
-    let Some(cur) = dev.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX)) else {
+    let Some(cur) = dev.transforms.get_mut(crate::guest::host_len(st)) else {
         return Ok(Reply::Return(E_INVALIDARG));
     };
     // 積は 引数×現在 — 各演算を単精度で丸めながら左から順に足す (実機: d3d7xform.golden。
@@ -443,7 +441,6 @@ pub(in crate::win::ddraw) fn pre_load(win: &mut Windows, _: &mut Env<'_>, _: At,
     let _ = device7(win, API, this)?;
     Ok(Reply::Return(DD_OK))
 }
-
 
 /// # 契約
 /// - 前: なし
@@ -534,7 +531,6 @@ pub(in crate::win::ddraw) fn get_clip_status(win: &mut Windows, env: &mut Env<'_
     Ok(Reply::Return(DD_OK))
 }
 
-
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
@@ -551,7 +547,7 @@ pub(in crate::win::ddraw) fn get_info(win: &mut Windows, env: &mut Env<'_>, _: A
     if size == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS_82));
     }
-    let zeros = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    let zeros = vec![0u8; crate::guest::host_len(size)];
     if !write_out(win, env, API, out, &zeros)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }

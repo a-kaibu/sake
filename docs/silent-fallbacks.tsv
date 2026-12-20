@@ -1,0 +1,2 @@
+# 黙った代用 (`X::try_from(v).unwrap_or(..)`) の数。sake-lint の silent-fallbacks が照合する。
+# 合計	0
