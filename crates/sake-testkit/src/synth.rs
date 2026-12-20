@@ -183,13 +183,13 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
 /// 進むか、自分で戻らない (同じ番地に別の命令を置いた二つの実行ファイルを作るのに使う)。
 #[must_use]
 pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
-    build(code, calls, data, None, CodeSection::ReadExecute)
+    build(code, calls, data, None, 0, CodeSection::ReadExecute)
 }
 
 /// [`program_after`] と同じ実行ファイルで、コードの領域へも書ける (自分の命令を書き換える機械語を試す)。
 #[must_use]
 pub fn self_modifying(code: &[u8]) -> Vec<u8> {
-    build(code, &[], &[], None, CodeSection::Writable)
+    build(code, &[], &[], None, 0, CodeSection::Writable)
 }
 
 /// コードの領域の権限。
@@ -216,13 +216,23 @@ impl CodeSection {
 /// 二つの実行の差は、呼び出しの列一回ごとの費用 (翻訳し終えた後の定常の費用) になる。
 #[must_use]
 pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
-    build(&[], calls, data, Some(times), CodeSection::ReadExecute)
+    build(&[], calls, data, Some(times), 0, CodeSection::ReadExecute)
 }
 
-/// 機械語 `code` に続けて `calls` を (`times` があればその回数だけ繰り返して) 行う実行ファイル。
-fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>, section: CodeSection) -> Vec<u8> {
-    let prologue = code;
-    let data = data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]);
+/// [`program_repeated`] と同じく繰り返す実行ファイルで、`calls` の初めの `once` 個は繰り返しの前に一度だけ行う
+/// (繰り返す呼び出しが使うものを用意する。結果の表の番号は `calls` の並びのまま)。
+///
+/// # 契約
+/// - 後: 初めの `once` 個の呼び出しを一度行い、残りを `times` 回繰り返して、最後の EAX で ExitProcess を呼ぶ実行ファイル
+#[must_use]
+pub fn program_prepared(once: usize, calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
+    build(&[], calls, data, Some(times), once, CodeSection::ReadExecute)
+}
+
+/// 機械語 `code` に続けて `calls` を (`times` があればその回数だけ繰り返して) 行う実行ファイル。繰り返すなら、
+/// 初めの `once` 個の呼び出しは繰り返しの前に一度だけ行う。
+fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>, once: usize, section: CodeSection) -> Vec<u8> {
+    let (prologue, data) = (code, data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]));
     // import する関数 (DLL と名前)。同じ DLL の関数は一つの記述子に並べる。
     let mut imports: Vec<(Dll, &str)> = Vec::new();
     for import in calls.iter().map(|call| (call.dll, call.function)).chain([(Dll::Kernel32, "ExitProcess")]) {
@@ -297,12 +307,11 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     let slot = |dll: Dll, name: &str| BASE.saturating_add(slots.iter().find(|(import, _)| *import == (dll, name)).map_or(0, |(_, at)| *at));
     let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
     let mut code = prologue.to_vec();
-    if let Some(times) = times {
-        code.push(0xBF);
-        code.extend_from_slice(&times.get().to_le_bytes());
-    }
-    let start = code.len();
+    let mut start = code.len();
     for (index, call) in calls.iter().enumerate() {
+        if index == once.min(calls.len()) {
+            start = mark_loop(&mut code, times);
+        }
         for arg in call.args.iter().rev() {
             let value = match *arg {
                 Arg::Value(value) => value,
@@ -323,6 +332,9 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
         code.push(0xA3);
         code.extend_from_slice(&result(index).to_le_bytes());
     }
+    if once >= calls.len() {
+        start = mark_loop(&mut code, times);
+    }
     if times.is_some() {
         code.extend_from_slice(&[0x4F, 0x0F, 0x85]);
         let back = len32(code.len()).saturating_add(4).saturating_sub(len32(start));
@@ -338,6 +350,19 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
         (b".data\0\0\0", data_rva, &data_section, data_span, 0xC000_0040),
     ];
     assemble(&sections, idata_rva, idata_len, size)
+}
+
+/// 繰り返すなら回数を EDI に置く `mov edi, imm32` を足す。繰り返しの頭 (その後の位置) を返す。
+///
+/// # 契約
+/// - 後: 繰り返すなら `mov edi, times` を足し、足した後の長さ (繰り返しの頭) を返す
+/// - 変える: code
+fn mark_loop(code: &mut Vec<u8>, times: Option<core::num::NonZeroU32>) -> usize {
+    if let Some(times) = times {
+        code.push(0xBF);
+        code.extend_from_slice(&times.get().to_le_bytes());
+    }
+    code.len()
 }
 
 /// ヘッダとセクションを並べた実行ファイル。

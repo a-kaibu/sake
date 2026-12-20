@@ -482,8 +482,29 @@ verified = ["window.golden: (create: begin から create: end まで)", "frame.g
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
+unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
+
+[[api]]
+module = "sake"
+name = "SectionWait"
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。セクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクションは止める。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection"]
+verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total"]
+
+[[api]]
+module = "sake"
+name = "SectionWake"
+contract = "sake の kernelbase.dll の LeaveCriticalSection だけが、待つスレッドがあり起こしたスレッドが無いときに (LockCount の 1 ビット目を 0 にして) 呼ぶ。セクションの起こす合図を一つ送る。値を返さない。初期化していないセクションは止める。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection"]
+verified = ["critsec.golden: worker.entered, after.worker.lock_count, after.counters.lock_count, total"]
+
+[[api]]
+module = "sake"
+name = "TlsExpand"
+contract = "sake の kernelbase.dll の TlsSetValue だけが、まだ追加の欄の無いスレッドが番号 64 から 1087 へ初めて書くときに呼ぶ。1024 個の欄を取ってスレッド環境の TlsExpansionSlots から指し、値を書いて TRUE。取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = []
+verified = ["slots.golden: high.set, high.get, high.thread.own, high.thread.mine"]
 
 [[api]]
 module = "user32"
@@ -648,13 +669,6 @@ name = "EndPaint"
 contract = "BeginPaint の DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::GetDcDc", "User32Case::OtherWindowBeginPaintDc", "User32Case::DcNotFromBeginPaint"]
 verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end"]
-
-[[api]]
-module = "kernel32"
-name = "EnterCriticalSection"
-contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection"]
-verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, contended.lock_semaphore, after.counters.lock_semaphore, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
 
 [[api]]
 module = "user32"
@@ -1075,24 +1089,10 @@ verified = ["procid.golden: handle, handle.again"]
 
 [[api]]
 module = "kernel32"
-name = "GetCurrentProcessId"
-contract = "ゲストに見せるプロセス ID (0 でない 4 の倍数で、いつも同じ。スレッドの ID と違う。最後のエラーは変えない)。"
-unsupported = []
-verified = ["procid.golden: id.nonzero, id.align, id.again, id.thread"]
-
-[[api]]
-module = "kernel32"
 name = "GetCurrentThread"
 contract = "呼んだスレッドの疑似ハンドル 0xFFFFFFFE。"
 unsupported = []
 verified = ["semaphore.golden: thread.pseudo"]
-
-[[api]]
-module = "kernel32"
-name = "GetCurrentThreadId"
-contract = "呼んだスレッドの ID。"
-unsupported = []
-verified = ["audio.golden: (function.call の main で、通知の手続きのスレッドと比べる)"]
 
 [[api]]
 module = "user32"
@@ -1299,13 +1299,6 @@ name = "GetKeyboardType"
 contract = "種類 0 は 101・102 キーの機器の 4、種類 1 は副種類 0、種類 2 はファンクションキーの数 12、他の種類は 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["keyboard.golden: type.0, type.1, type.2, type.3, type.minus, type.big"]
-
-[[api]]
-module = "kernel32"
-name = "GetLastError"
-contract = "スレッド環境の最後のエラーコード (TEB+0x34) を返す。"
-unsupported = []
-verified = ["headless.golden: open.missing.error, close.again.error"]
 
 [[api]]
 module = "kernel32"
@@ -3776,13 +3769,6 @@ unsupported = ["Kernel32Case::UnmeasuredFlag", "Kernel32Case::UnmeasuredLocale",
 verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, lcm.minus1.dest, lcm.short, lcm.short.dest, lcm.short_minus1, lcm.zero, lcm.minus2, lcm.minus2.dest, lcm.null_text, lcm.null_dest, lcm.negative_dest, lcm.flags.00000000, lcm.flags.80000000, lcm.mixed.00000100, lcm.bad_locale, lcm.bad_locale_size, lcm.same, lcm.same.dest, lower.0041, upper.0061"]
 
 [[api]]
-module = "kernel32"
-name = "LeaveCriticalSection"
-contract = "RecursionCount を一つ減らし、0 になれば持ち主を外し (LockCount の持ち主のビットを戻す)、待つスレッドがあれば一つを起こす。値を返さない。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::LeaveByNonOwner"]
-verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, leave.all.owner_is_zero, after.worker.lock_count, after.counters.lock_count"]
-
-[[api]]
 module = "gdi32"
 name = "LineTo"
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
@@ -4762,13 +4748,6 @@ verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, hand
 
 [[api]]
 module = "kernel32"
-name = "SetLastError"
-contract = "スレッド環境の最後のエラーコードを書く。"
-unsupported = []
-verified = ["headless.golden: open.missing.error"]
-
-[[api]]
-module = "kernel32"
 name = "SetErrorMode"
 contract = "プロセスのエラーモードを mode にし、前の値を返す。最後のエラーは変えない。初めは 0。"
 unsupported = []
@@ -5037,20 +5016,6 @@ unsupported = []
 verified = ["slots.golden: free.ok, free.again, free.again.error, reuse.same, reuse.value, free.out_of_range, free.out_of_range.error, high.free, high.reuse.same, high.reuse.value"]
 
 [[api]]
-module = "kernel32"
-name = "TlsGetValue"
-contract = "呼んだスレッドの番号の値を返し、最後のエラーを 0 にする (番号 64 からの値は、そのスレッドがまだ書いていなければ 0)。1088 以上の番号は 0 と ERROR_INVALID_PARAMETER。"
-unsupported = []
-verified = ["slots.golden: get.fresh, get.fresh.error, get.set, get.set.error, thread.fresh, thread.error, thread.mine, get.out_of_range, get.out_of_range.error, high.fresh, high.fresh.error, high.thread.fresh, high.thread.error"]
-
-[[api]]
-module = "kernel32"
-name = "TlsSetValue"
-contract = "呼んだスレッドの番号の値を書き、TRUE を返す。番号 64 からは、そのスレッドで初めて書くときに 1024 個の欄を取り (取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY)、スレッド環境の TlsExpansionSlots から指す。1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
-unsupported = []
-verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_range, set.out_of_range.error, high.set, high.get, high.thread.own, high.thread.mine"]
-
-[[api]]
 module = "user32"
 name = "ToAsciiEx"
 contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。"
@@ -5084,13 +5049,6 @@ name = "TranslateMessage"
 contract = "WM_KEYDOWN と WM_KEYUP は TRUE、他は FALSE。WM_KEYDOWN は米国の配列 (kbdus) で仮想キーと同期のキーの状態 (Shift・Ctrl・Caps Lock) から文字を作り、文字になれば WM_CHAR (lParam は WM_KEYDOWN と同じ) を投函する。VK_PACKET は最後に取り出した文字。"
 unsupported = ["User32Case::SysKeyMessage", "User32Case::VirtualKeyAbove255", "User32Case::NonAsciiCodePageChar"]
 verified = ["input.golden: translate"]
-
-[[api]]
-module = "kernel32"
-name = "TryEnterCriticalSection"
-contract = "持ち主が無いか自分が持ち主なら、EnterCriticalSection と同じく入って TRUE。他のスレッドが持つなら待たずに FALSE。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection"]
-verified = ["critsec.golden: try.own, try.own.fields.recursion_count, worker.tried, try.free"]
 
 [[api]]
 module = "user32"

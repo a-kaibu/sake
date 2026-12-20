@@ -39,6 +39,8 @@ impl Advances<'_> {
         self.visit_signature(sig);
         if self.path == RUN_RS && name == "advance" {
             let body = block.to_token_stream().to_string();
+            // 時計を読む前に、読んだときの命令の数を覚えてよい (Runtime::advance_when_due が読む間隔を決める)。
+            let body = body.replacen("{ self . clock_steps = self . steps ; ", "{ ", 1);
             self.loops = body.starts_with("{ let now = self . host . now () ; loop {") && body.contains("if ! advanced ? . more () { return Ok (()) ; }");
         }
         self.visit_block(block);

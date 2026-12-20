@@ -326,6 +326,9 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     let Some(stem) = needs::table_named(ctx, handle).filter(|stem| ctx.dll().table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
         return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     };
+    if let Some(addr) = needs::guest_entry(ctx, &stem, &symbol)? {
+        return Ok(Reply::Return(addr));
+    }
     let target = match (crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &symbol)), symbol) {
         (Some(spec), _) => GateTarget::Api(spec),
         (None, Symbol::Name(text)) => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
