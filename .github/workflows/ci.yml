@@ -13,11 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。PR は新しい push と閉じた (マージした) PR が実行中の
-  # run を取り消す (古いコミットの結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめる。
+  # PR は PR ごとに一つだけ走らせ、新しい push と閉じた (マージした) PR が実行中の run を取り消す (古いコミットの
+  # 結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめるので、push の組は
+  # コミットごとに分ける (ref の組だと、待っている古い run を新しい push の run が取り消す。concurrency は組ごとに
+  # 待ちを一つしか持たない)。
   # PR の組は ref でなく番号で分ける: マージで閉じた PR の run の github.ref は合流先 (refs/heads/main) になり、
   # ref の組だと main の push の run を取り消していた。
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}@{1}', github.ref, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
