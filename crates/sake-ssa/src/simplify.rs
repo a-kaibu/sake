@@ -55,32 +55,53 @@ enum Entry {
 struct Mix(u64);
 
 impl Hasher for Mix {
+    ///
+    /// 篩型で絞らない: 混ぜるバイトはどの並びでも (混ざりは全ての値で定義できる)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
             self.write_u64(u64::from(*byte));
         }
     }
 
+    ///
+    /// 篩型で絞らない: 混ぜる値はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u8))]
     fn write_u8(&mut self, value: u8) {
         self.write_u64(u64::from(value));
     }
 
+    ///
+    /// 篩型で絞らない: 混ぜる値はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u32))]
     fn write_u32(&mut self, value: u32) {
         self.write_u64(u64::from(value));
     }
 
+    ///
+    /// 篩型で絞らない: 混ぜる値はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn write_u64(&mut self, value: u64) {
         self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517C_C1B7_2722_0A95);
     }
 
+    ///
+    /// 篩型で絞らない: 混ぜる値はどの値でも
+    #[flux_rs::spec(fn(&mut Self, usize))]
     fn write_usize(&mut self, value: usize) {
         self.write_u64(u64::try_from(value).unwrap_or(u64::MAX));
     }
 
+    ///
+    /// 篩型で絞らない: 混ぜる値はどの値でも
+    #[flux_rs::spec(fn(&mut Self, isize))]
     fn write_isize(&mut self, value: isize) {
         self.write_u64(u64::from_ne_bytes(i64::try_from(value).unwrap_or(i64::MAX).to_ne_bytes()));
     }
 
+    ///
+    /// 篩型で絞らない: 混ざった値はどの値でも (索引の位置にしか使わない)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     fn finish(&self) -> u64 {
         self.0
     }
@@ -91,6 +112,9 @@ impl Seen {
     ///
     /// # 契約
     /// - 後: `count` 個の値を欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍より多く、64 以上)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (saturating の算術で大きさを決める)
+    #[flux_rs::spec(fn(usize) -> Seen)]
     fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
         Seen { slots: alloc::vec![0; size], len: 0 }
@@ -99,7 +123,10 @@ impl Seen {
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
     ///
     /// # 契約
-    /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号
+    /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号 (`mask` 以下)
+    ///
+    /// 篩型で絞らない: `x & mask <= mask` はビットごとの演算の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Node, usize) -> usize)]
     fn start(node: Node, mask: usize) -> usize {
         let mut mix = Mix::default();
         node.hash(&mut mix);
@@ -113,6 +140,9 @@ impl Seen {
     /// - 前: 欄の数は 2 の冪で、空きの欄がある (insert が半分を越える前に増やす) @caller
     /// - 拒む: 未確保の表なら `None`
     /// - 後: `node` と同じ値があれば `Entry::Occupied` でその番号、無ければ `Entry::Vacant` で探索が止まった空き欄
+    ///
+    /// 篩型で絞らない: 欄の約束 (2 の冪・空きあり) は呼ぶ側の文書。値の番号は表の成長で変わる関係で、一つの値の篩型には書けない
+    #[flux_rs::spec(fn(&Self, &[Node], Node) -> Option<Entry>)]
     fn entry(&self, nodes: &[Node], node: Node) -> Option<Entry> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
@@ -134,6 +164,9 @@ impl Seen {
     /// - 前: `node` は entry で無いと分かった値で、`value` は `nodes` の中の `node` の番号、`vacant` はその entry が返した空き欄 @caller
     /// - 後: 値 `value` を覚える。欄が半分以上埋まっていたら先に倍にして探し直す
     /// - 変える: self.len, self.slots
+    ///
+    /// 篩型で絞らない: 空き欄の位置は entry が返したものという約束は呼ぶ側の文書
+    #[flux_rs::spec(fn(&mut Self, &[Node], Node, Value, Option<usize>))]
     fn insert(&mut self, nodes: &[Node], node: Node, value: Value, vacant: Option<usize>) {
         let vacant = if self.len.saturating_mul(2) >= self.slots.len() {
             self.grow(nodes);
@@ -170,6 +203,9 @@ impl Seen {
     /// # 契約
     /// - 後: 欄の数を倍 (64 以上) にし、覚えた値を全て入れ直す
     /// - 変える: self.slots
+    ///
+    /// 篩型で絞らない: 欄の並びはどの長さでも (値の番号の範囲は insert が確かめる)
+    #[flux_rs::spec(fn(&mut Self, &[Node]))]
     fn grow(&mut self, nodes: &[Node]) {
         let size = self.slots.len().saturating_mul(2).max(64);
         let old = core::mem::replace(&mut self.slots, alloc::vec![0; size]);
@@ -194,6 +230,9 @@ impl Table {
     /// # 契約
     /// - 拒む: 値が定数でないか表の外なら `None`
     /// - 後: 定数の値
+    ///
+    /// 篩型で絞らない: 定数はどの値でも
+    #[flux_rs::spec(fn(&Self, Value) -> Option<u32>)]
     fn constant(&self, value: Value) -> Option<u32> {
         match self.node(value)? {
             Node::Const(k) => Some(k),
@@ -262,6 +301,9 @@ impl Table {
     /// - 拒む: 恒等式の当てはまらない形なら `None`
     /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
+    ///
+    /// 篩型で絞らない: 定数はどの値でも (恒等式は値ごとに調べる)
+    #[flux_rs::spec(fn(&mut Self, Bin, Value, u32) -> Option<Value>)]
     fn identity(&mut self, op: Bin, a: Value, k: u32) -> Option<Value> {
         match (op, k) {
             (Bin::Add | Bin::Sub | Bin::Or | Bin::Xor, 0) | (Bin::And, u32::MAX) | (Bin::Mul, 1) => Some(a),
@@ -285,6 +327,9 @@ impl Table {
     /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でも、両方の `& k` が簡約できる `|` でもなければ `None`
     /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
+    ///
+    /// 篩型で絞らない: 覆うビットはどの並びでも
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Option<Value>)]
     fn mask(&mut self, a: Value, k: u32) -> Option<Value> {
         if let Some(reach) = self.reach(a) {
             if reach & !k == 0 {
@@ -333,6 +378,9 @@ impl Table {
     /// # 契約
     /// - 拒む: `a` が同じ量の左シフトでないか、`y` の立てうるビットが分からないか溢れるなら `None`
     /// - 後: `a >> c` と同じ値 `y` @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
+    ///
+    /// 篩型で絞らない: ずらす量はどの値でも (32 で割った余りと比べる)
+    #[flux_rs::spec(fn(&Self, Value, u32) -> Option<Value>)]
     fn unshift(&self, a: Value, c: u32) -> Option<Value> {
         let Some(Node::Bin(Bin::Shl, y, by)) = self.node(a) else { return None };
         if self.constant(by)? % 32 != c || self.reach(y)?.leading_zeros() < c {
@@ -344,10 +392,11 @@ impl Table {
     /// `a >> c`: 右へ落ちる下位 `c` ビットを `a` から取り除けるなら、取り除いた値の `>> c`。
     ///
     /// # 契約
-    /// - 前: `c < 32`
+    /// - 前: `c < 32` @flux
     /// - 拒む: `a & (!0 << c)` が `a` より簡単にならないなら `None`
     /// - 後: `a >> c` と同じ値 @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
+    #[flux_rs::spec(fn(&mut Self, Value, c: u32{c < 32}) -> Option<Value>)]
     fn drop_shifted_out(&mut self, a: Value, c: u32) -> Option<Value> {
         let narrowed = self.mask(a, u32::MAX.wrapping_shl(c))?;
         if narrowed == a {
@@ -376,6 +425,9 @@ impl Table {
     /// # 契約
     /// - 拒む: 分からなければ `None`
     /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット (シフトする値が分からなければ全てのビットをシフトしたもの))
+    ///
+    /// 篩型で絞らない: 立てうるビットは形ごとの見積もりで、どの並びもありうる
+    #[flux_rs::spec(fn(&Self, Value) -> Option<u32>)]
     fn reach(&self, a: Value) -> Option<u32> {
         match self.node(a)? {
             Node::Const(k) => Some(k),
@@ -435,6 +487,9 @@ impl Table {
 ///
 /// # 契約
 /// - 後: `map` にあれば `value` の新しい番号、無ければ `value` のまま
+///
+/// 篩型で絞らない: 写像はどの長さでも (届かなければ元の値のまま)
+#[flux_rs::spec(fn(&[Value], Value) -> Value)]
 fn mapped(map: &[Value], value: Value) -> Value {
     map.get(value.index()).copied().unwrap_or(value)
 }
@@ -490,6 +545,8 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
         Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
         Effect::Float(Float::Packed { op, size, dst, src }) => Effect::Float(Float::Packed { op, size, dst, src: src.map(map) }),
+        Effect::X87Wait => Effect::X87Wait,
+        Effect::X87(step) => Effect::X87(step.map(map)),
     }
 }
 

@@ -47,6 +47,9 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 ///
 /// # 契約
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
+///
+/// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
 const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     locale_of(ctx.core().code_page)
 }
@@ -71,6 +74,9 @@ const fn locale_of(code_page: CodePage) -> u32 {
 /// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx)))
 }
@@ -80,6 +86,9 @@ const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 /// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
 }
@@ -91,6 +100,9 @@ const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> 
 /// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::guests nls::the_default_host_matches_windows) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
     let japanese = match locale {

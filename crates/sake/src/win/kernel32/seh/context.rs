@@ -50,6 +50,9 @@ const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ec
 /// # 契約
 /// - 後: 範囲の中なら `at` からの 4 バイトが `value`
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲の外は書かない — パニックしない)
+#[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put(bytes: &mut [u8], at: usize, value: u32) {
     if let Some(slot) = bytes.get_mut(at..at.saturating_add(4)) {
         slot.copy_from_slice(&value.to_le_bytes());
@@ -60,6 +63,9 @@ fn put(bytes: &mut [u8], at: usize, value: u32) {
 ///
 /// # 契約
 /// - 後: `at` からの 4 バイトの値。範囲の外なら 0
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲の外は 0 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn word(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map_or(0, u32::from_le_bytes)
 }
@@ -68,7 +74,10 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 ///
 /// # 契約
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、x87 が FNSAVE (語の欄の上位 16 ビットは 0) と FXSAVE の形、セレクタが WOW64 の値、汎用レジスタと EFLAGS が `cpu`、EIP が `eip` の CONTEXT @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state)
-pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 0x2CC] {
+///
+/// 篩型で絞らない: 番地はどの値でも (状態を並べるだけ)
+#[flux_rs::spec(fn(&Cpu, u32) -> [u8; 716])]
+pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     let mut out = [0u8; 0x2CC];
     put(&mut out, 0, CONTEXT_FLAGS);
     if let Some(slot) = out.get_mut(FLOAT_SAVE..CR0_NPX) {
@@ -105,7 +114,10 @@ pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 0x2CC] {
 /// - 変える: cpu
 /// - 失敗: 変えうる cpu — 制御と整数の部分は読み戻したまま
 #[must_use]
-pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 0x2CC]) -> Option<()> {
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Cpu, &[u8; 716]) -> Option<()>)]
+pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 716]) -> Option<()> {
     let flags = word(bytes, 0);
     if flags & CONTEXT_CONTROL == CONTEXT_CONTROL {
         cpu.set_reg(Reg::Ebp, word(bytes, CONTROL));

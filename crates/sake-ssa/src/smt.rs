@@ -94,7 +94,8 @@ fn un_expr(op: Un, a: &str) -> String {
 }
 
 /// # 契約
-/// - 後: 幅 `width` のビット数
+/// - 後: 幅 `width` のビット数 @flux
+#[flux_rs::spec(fn(Width) -> u32{v: v == 8 || v == 16 || v == 32})]
 const fn bits(width: Width) -> u32 {
     width.bits()
 }
@@ -103,7 +104,10 @@ const fn bits(width: Width) -> u32 {
 ///
 /// # 契約
 /// - 後: 値 `node` の 32 ビットの式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は下位 5 ビット、比較は 0 か 1、上位の積は符号拡張した 64 ビットの積の上位) @test(smt_operations_mean_what_eval_computes)
-fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
+///
+/// 篩型で絞らない: 読み出しの番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn<L>(char, Node, L) -> String)]
+fn expr<L: Fn(u32) -> String>(prefix: char, node: Node, load: L) -> String {
     match node {
         Node::Const(k) => alloc::format!("#x{k:08x}"),
         Node::Input(input) => String::from(input_name(input)),
@@ -151,6 +155,9 @@ fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 ///
 /// # 契約
 /// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
+///
+/// 篩型で絞らない: 読み出しの番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn(&Block, u32) -> String)]
 fn load_name(block: &Block, k: u32) -> String {
     let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
     match width {
@@ -214,7 +221,9 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
         (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
         (Effect::XmmLoad { xmm: a, lane: i }, Effect::XmmLoad { xmm: b, lane: j }) | (Effect::XmmStore { xmm: a, lane: i, .. }, Effect::XmmStore { xmm: b, lane: j, .. }) => (a, i) == (b, j),
         (Effect::Float(a), Effect::Float(b)) => outcome::float_code(a) == outcome::float_code(b),
-        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_), _) => false,
+        (Effect::X87Wait, Effect::X87Wait) => true,
+        (Effect::X87(a), Effect::X87(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
+        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);

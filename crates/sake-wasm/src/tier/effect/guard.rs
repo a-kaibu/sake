@@ -53,6 +53,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_not_denormal(&mut self, shape: Shape, local: u32) {
         match shape {
             Shape::Scalar(size) => self.not_denormal(size, local),
@@ -65,6 +68,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_normal(&mut self, shape: Shape, local: u32) {
         match shape {
             Shape::Scalar(size) => self.normal(size, local),
@@ -77,6 +83,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_zero(&mut self, shape: Shape, local: u32) {
         match shape {
             Shape::Scalar(size) => self.zero(size, local),
@@ -107,6 +116,9 @@ impl Tier<'_> {
     /// - 前: 局所変数 `operands` の a・b・r は計算してある @caller
     /// - 後: 確かめる条件があれば、成り立たないときに `before` で Interpret で抜ける命令を足す。無ければ何も足さない @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, Arith, Operands, Option<Step>, u32) -> ())]
     pub(super) fn guard(&mut self, shape: Shape, op: Arith, operands: Operands, before: Option<Step>, step: u32) {
         let Operands { a, b, r, a_known, b_known, same } = operands;
         let checks: [(bool, u32); 2] = match op {

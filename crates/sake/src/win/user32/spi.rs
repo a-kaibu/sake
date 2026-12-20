@@ -91,6 +91,9 @@ const REFUSED: Answer = Answer { offset: 0, words: &[], ok: false, error: None }
 /// # 契約
 /// - 拒む: なし
 /// - 後: `words` の 2 語目からを 4 バイト目から書いて TRUE
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
     Answer { offset: 4, words: words.get(1..).unwrap_or(&[]), ok: true, error: None }
 }
@@ -100,6 +103,9 @@ fn sized(words: &'static [u32]) -> Answer {
 /// - 後: 出力先の最初の 4 バイト (cbSize)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<u32, End>)]
 fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
     let at = ctx.at();
     match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(out)).or_raise(at)? {
@@ -115,6 +121,9 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 /// - 後: [`sized`] の答え @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
     let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
     if param != size || read_size(ctx, out)? != size {
@@ -130,6 +139,9 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
 /// - 後: モジュールの説明の規則の答え @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32) -> Result<Answer, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Result<Answer, End> {
     const API: &str = "SystemParametersInfoA";
     match action {
@@ -170,6 +182,9 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";

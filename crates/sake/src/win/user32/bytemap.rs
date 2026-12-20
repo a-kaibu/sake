@@ -62,6 +62,9 @@ enum Mapping {
 /// # 契約
 /// - 拒む: 932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u8) -> Option<u16>)]
 fn japanese_unit(byte: u8) -> Option<u16> {
     if cp932::is_lead(byte) {
         return None;
@@ -75,6 +78,9 @@ fn japanese_unit(byte: u8) -> Option<u16> {
 /// # 契約
 /// - 拒む: 932 の一バイトで表せない文字なら `None`
 /// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u16) -> Option<u8>)]
 fn japanese_byte(unit: u16) -> Option<u8> {
     match cp932::encode(unit, false) {
         Encoded::One(byte) => Some(byte),
@@ -87,6 +93,9 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 /// # 契約
 /// - 拒む: 日本語の設定で、932 の一バイトの文字でないか、小文字が一バイトで表せなければ `None`
 /// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト) @test(the_charlower_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(CodePage, u8) -> Option<u8>)]
 fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
     let unit = match pages {
         CodePage::Western => western_unit(byte),
@@ -107,6 +116,9 @@ fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
 /// # 契約
 /// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM は 932 の表で読んで戻したバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(CodePage, Mapping, u8) -> Option<u8>)]
 fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
         (Mapping::Lower, _) => return lower_byte(pages, byte),
@@ -121,6 +133,9 @@ fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: `from` < `to` < `from` + `len` なら真
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, usize, u32) -> bool)]
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
     let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
     from < to && u64::from(to) < end
@@ -134,6 +149,9 @@ fn reads_back(from: u32, len: usize, to: u32) -> bool {
 /// - 後: 先へ写したバイト (終わりの 0 まで読むなら 0 も) @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&str, Mapping, Length, &mut Ctx<User>, [u32; 2]) -> Result<(), End>)]
 fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, '_, User>, [from, to]: [u32; 2]) -> Result<(), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), from, span)? else {
         return Err(unsupported(api, User32Case::UnreadableWritableMemory));
@@ -161,6 +179,9 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
 fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [from, to]: [u32; 2]) -> Result<Reply, End> {
     if from == 0 || to == 0 {
         return Ok(Reply::Return(FALSE));
@@ -176,6 +197,9 @@ fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [fr
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
     if from == 0 || to == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNullSourceOrDest));
@@ -189,6 +213,9 @@ fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>
 /// - 後: 実機の OemToCharA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
 fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
     convert("OemToCharA", Mapping::ToChar, ctx, args)
 }
@@ -198,6 +225,9 @@ fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 /// - 後: 実機の CharToOemA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
 fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
     convert("CharToOemA", Mapping::ToOem, ctx, args)
 }
@@ -207,6 +237,9 @@ fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 /// - 後: 実機の OemToCharBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     convert_buff("OemToCharBuffA", Mapping::ToChar, ctx, args)
 }
@@ -216,6 +249,9 @@ fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 /// - 後: 実機の CharToOemBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     convert_buff("CharToOemBuffA", Mapping::ToOem, ctx, args)
 }
@@ -225,6 +261,9 @@ fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 /// # 契約
 /// - 拒む: 上位の語が 0 でなければ `None`
 /// - 後: 下位の語
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<u16>)]
 fn single(arg: u32) -> Option<u16> {
     u16::try_from(arg).ok()
 }
@@ -234,6 +273,9 @@ fn single(arg: u32) -> Option<u16> {
 /// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CharLowerA";
     if let Some(unit) = single(text) {
@@ -254,6 +296,9 @@ fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CharLowerBuffA";
     if length == 0 {
@@ -271,6 +316,9 @@ fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) ->
 /// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CharLowerW";
     if let Some(unit) = single(text) {
@@ -291,6 +339,9 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 後: 実機の CharNextA と同じ答え @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CharNextA";
     if text == 0 {

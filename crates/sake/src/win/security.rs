@@ -16,6 +16,9 @@ use crate::win::Env;
 /// - 後: NULL の属性と同じに扱ってよい @test(sake::guests filesec::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32) -> Result<(), End>)]
 pub(crate) fn attributes(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<(), End> {
     let mut bytes = [0u8; 12];
     if abi::read_into(process, env, Va::new(security), &mut bytes).or_fault()?.is_err() {

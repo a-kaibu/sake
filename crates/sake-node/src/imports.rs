@@ -30,6 +30,9 @@ unsafe extern "C" {
 /// - 拒む: JavaScript が開けなければ `Err` (失敗の番号 StorageError::code)
 /// - 後: 名前を 0 で区切った道筋 `path` を開き方 `how` で開いた (番号、在ったか、開いた後の長さ) @test(exiting_during_a_read_on_node_gives_the_same_run)
 /// - 失敗: 何も変えない @test(exiting_during_a_read_on_node_gives_the_same_run)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<(u64, bool, u64), i32>)]
 pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
     let mut out = [0u8; 17];
     // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 17 バイトを書くだけである。
@@ -48,6 +51,9 @@ pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
 /// - 拒む: JavaScript が変えられなければ `Err` (失敗の番号 StorageError::code)
 /// - 後: 名前を 0 で区切った道筋 `path` を変更 `change` で変えた @test(the_folders_scenario_on_node_matches_windows)
 /// - 失敗: 何も変えない @test(the_folders_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<(), i32>)]
 pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
     // SAFETY: JavaScript は `path` の `path.len()` バイトを読むだけである。
     let status = unsafe { host_change(path.as_ptr(), path.len(), change) };
@@ -61,6 +67,9 @@ pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
 /// - 拒む: JavaScript が並べられなければ `Err` (失敗の番号 StorageError::code)
 /// - 後: JavaScript の書いた並びのバイト (入れ物が足りなければ大きくして並べ直す) @test(the_findfile_scenario_on_node_matches_windows)
 /// - 失敗: 何も変えない @test(the_findfile_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Result<Vec<u8>, i32>)]
 pub fn list(path: &[u8]) -> Result<Vec<u8>, i32> {
     let mut out = vec![0u8; 4096];
     loop {
@@ -81,6 +90,9 @@ pub fn list(path: &[u8]) -> Result<Vec<u8>, i32> {
 ///
 /// # 契約
 /// - 後: 番号 `token` のファイルを閉じる @test(exiting_during_a_read_on_node_gives_the_same_run)
+///
+/// 篩型で絞らない: 手はどの値でも (閉じるだけ)
+#[flux_rs::spec(fn(u64) -> ())]
 pub fn close(token: u64) {
     // SAFETY: 指し先を渡さない。
     unsafe { host_close(token) }
@@ -91,6 +103,9 @@ pub fn close(token: u64) {
 /// # 契約
 /// - 後: `offset` から `out` へ読んだバイト数 (`out.len()` 以下)、または負の失敗の番号 @test(exiting_during_a_read_on_node_gives_the_same_run)
 /// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読んで埋めるだけ)
+#[flux_rs::spec(fn(u64, u64, &mut [u8]) -> i64)]
 pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
     let len = u32::try_from(out.len()).unwrap_or(u32::MAX);
     // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
@@ -101,6 +116,9 @@ pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
 ///
 /// # 契約
 /// - 後: `offset` へ `data` を書いたバイト数、または負の失敗の番号 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(u64, u64, &[u8]) -> i64)]
 pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
     let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
@@ -111,6 +129,9 @@ pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
 ///
 /// # 契約
 /// - 後: 始まってからの実時間 (ナノ秒) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (時計を読むだけ)
+#[flux_rs::spec(fn() -> u64)]
 pub fn now() -> u64 {
     // SAFETY: 指し先を渡さない。
     unsafe { host_now() }
@@ -120,6 +141,9 @@ pub fn now() -> u64 {
 ///
 /// # 契約
 /// - 後: JavaScript の Date が読んだ壁時計と、地方時のずれ (getTimezoneOffset) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (時計を読むだけ)
+#[flux_rs::spec(fn() -> (u64, i32))]
 pub fn wall() -> (u64, i32) {
     // SAFETY: 指し先を渡さない。
     unsafe { (host_wall_utc(), host_wall_bias()) }
@@ -129,6 +153,9 @@ pub fn wall() -> (u64, i32) {
 ///
 /// # 契約
 /// - 後: 実時間で `nanos` まで待つ @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 時刻はどの値でも (眠るだけ)
+#[flux_rs::spec(fn(u64) -> ())]
 pub fn sleep_until(nanos: u64) {
     // SAFETY: 指し先を渡さない。
     unsafe { host_sleep_until(nanos) }
@@ -138,6 +165,9 @@ pub fn sleep_until(nanos: u64) {
 ///
 /// # 契約
 /// - 後: 標準出力 (0) か標準エラー出力 (1) へ `data` を書き、0 で成功 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(u32, &[u8]) -> i32)]
 pub fn console(stream: u32, data: &[u8]) -> i32 {
     // SAFETY: JavaScript は `data` の `data.len()` バイトを読むだけである。
     unsafe { host_console(stream, data.as_ptr(), data.len()) }
@@ -148,6 +178,9 @@ pub fn console(stream: u32, data: &[u8]) -> i32 {
 /// # 契約
 /// - 後: まとめた module `wasm` を一度だけ読み込み、その関数の順の番号 (0 以上) を `out` の全てに書いて 0、読み込めなければ負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 /// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡し、番号を受け取るだけ)
+#[flux_rs::spec(fn(&[u8], &mut [i32]) -> i32)]
 pub fn instantiate(wasm: &[u8], out: &mut [i32]) -> i32 {
     // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読み、`out` の `out.len()` 個の番号を書くだけである。
     unsafe { jit_instantiate(wasm.as_ptr(), wasm.len(), out.as_mut_ptr(), out.len()) }
@@ -158,6 +191,9 @@ pub fn instantiate(wasm: &[u8], out: &mut [i32]) -> i32 {
 ///
 /// # 契約
 /// - 後: 番号 `module` の module を JavaScript へ返す (番号は次の module に使い直される) @test(repeated_translated_runs_return_every_module_to_javascript)
+///
+/// 篩型で絞らない: 番号はどの値でも (解放するだけ)
+#[flux_rs::spec(fn(i32) -> ())]
 pub fn release(module: i32) {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_release(module) }
@@ -174,6 +210,9 @@ pub struct State(pub [u8; sake_wasm::abi::STATE_LEN]);
 /// - 前: `module` は instantiate が返して、まだ返していない番号 @caller
 /// - 後: ブロック `module` の run(`budget`) を呼んだ、返る理由の番号 (JavaScript の失敗なら負)。`state` は呼ぶ前に読まれ、返った後に書かれる @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 /// - 変える: state
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(i32, &mut State, u64) -> i32)]
 pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
     // SAFETY: JavaScript は `state` の STATE_LEN バイトを読み書きするだけである。呼び出しの間の
     // 呼び返しは `state` に触れない。
@@ -185,6 +224,9 @@ pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
 ///
 /// # 契約
 /// - 後: ブロック `module` の run をつなぎの表の欄 `slot` に置き、印を `start` にして 0。module が無いか欄が表の外なら負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(i32, u32, u32) -> i32)]
 pub fn link(module: i32, slot: u32, start: u32) -> i32 {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_link(module, slot, start) }

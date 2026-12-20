@@ -13,6 +13,9 @@ const API: &str = "IDirectSoundBuffer::Play";
 
 /// # 契約
 /// - 後: 指定位置を含むフレームの先頭
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u64, u16) -> u64)]
 fn aligned(position: u64, block: u16) -> u64 {
     position.saturating_sub(position.checked_rem(u64::from(block)).unwrap_or(0))
 }
@@ -23,6 +26,9 @@ fn aligned(position: u64, block: u16) -> u64 {
 /// - 後: 再生中の二次バッファの流れを一度だけ開き、再生の起点から出力を始める
 /// - 変える: buffer, env
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Buffer, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Result<(), End> {
     if buffer.primary || buffer.output.is_some() || !buffer.is_playing(env.kernel.now()) {
         return Ok(());
@@ -44,6 +50,9 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
 /// - 前: target はバッファの本体の番地
 /// - 後: 開いた出力だけを一度閉じる
 /// - 変える: buffer, env
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Buffer, &mut Env, u32))]
 pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
     if buffer.output.take().is_some() {
         env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(target) }));
@@ -56,6 +65,9 @@ pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
 /// - 後: 既に渡した区間を除き、折り返した回数も含めて順に出力する。自然終了なら流れを閉じる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 音の読み出しや出力の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     let now = ctx.now();
     let Kind::Buffer(buffer) = api::dobject(ctx, API, target)? else { return Err(state("音のバッファが無い")) };

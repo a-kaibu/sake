@@ -57,6 +57,9 @@ enum Target {
 /// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32) -> Result<Target, End>)]
 fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Target, End> {
     let path = match super::needs::read_path(ctx, api, name)? {
         Named::Path(path) => path,
@@ -77,7 +80,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
         return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
     };
     let mut found = Vec::new();
-    for (kind, _, data) in resources.all() {
+    for ((kind, _), data) in resources.all() {
         if *kind == Key::Id(RT_VERSION) {
             found.extend_from_slice(data);
         }
@@ -104,6 +107,9 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
 ///
 /// # 契約
 /// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
 }
@@ -113,6 +119,9 @@ const fn full_size(len: u32) -> u32 {
 /// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoSizeA";
     let found = target(ctx, API, name)?;
@@ -137,6 +146,9 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoA";
     let mut bytes = match target(ctx, API, name)? {
@@ -175,6 +187,9 @@ struct Value {
 /// # 契約
 /// - 拒む: 見出しが `tree` の外なら `None`
 /// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
 fn node_len(tree: &[u8]) -> Option<usize> {
     u16_at(tree, 0).map(usize::from)
 }
@@ -184,6 +199,9 @@ fn node_len(tree: &[u8]) -> Option<usize> {
 /// # 契約
 /// - 拒む: `tree` の外なら `None`
 /// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes([*tree.get(at)?, *tree.get(at.checked_add(1)?)?]))
 }
@@ -193,6 +211,9 @@ fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
 /// # 契約
 /// - 拒む: あふれれば `None`
 /// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize) -> Option<usize>)]
 fn align4(at: usize) -> Option<usize> {
     Some(at.checked_add(3)? & !3)
 }
@@ -210,6 +231,9 @@ struct Node {
 /// # 契約
 /// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
 /// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Option<Node>)]
 fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
     let len = usize::from(u16_at(tree, at)?);
     let value_len = u16_at(tree, at.checked_add(2)?)?;
@@ -243,6 +267,9 @@ fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
 /// # 契約
 /// - 拒む: 名前の無い道筋、壊れた木は `Err(())`
 /// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], &[u8]) -> Result<Option<Value>, ()>)]
 fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
     let mut current = node(tree, 0, tree.len()).ok_or(())?;
     for part in path.split(|byte| *byte == b'\\') {
@@ -277,6 +304,9 @@ const SUB_LIMIT: usize = 259;
 /// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "VerQueryValueA";
@@ -336,6 +366,9 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 /// - 前: `found` は `tree` の文字の値 @caller
 /// - 拒む: 空、ASCII でない文字、終わりの 0 で終わらない値は `None`
 /// - 後: 各々の文字の下位のバイト (終わりの 0 を含む) @test(the_measured_tree_answers_the_measured_queries)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], Value) -> Option<Vec<u8>>)]
 fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
     let units = usize::from(found.len);
     let bytes = tree.get(found.at..found.at.checked_add(units.checked_mul(2)?)?)?;

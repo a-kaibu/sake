@@ -155,6 +155,9 @@ impl HostPath {
     /// # 契約
     /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (部品を持つだけ)
+    #[flux_rs::spec(fn(Vec<String>) -> HostPath)]
     pub const fn new(parts: Vec<String>) -> HostPath {
         HostPath(parts)
     }
@@ -164,6 +167,9 @@ impl HostPath {
     /// # 契約
     /// - 後: 作ったときの名前の列 @test(folding_ignores_case_like_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[String])]
     pub fn parts(&self) -> &[String] {
         &self.0
     }
@@ -180,24 +186,42 @@ impl HostPath {
 
 /// 名前の大文字と小文字の違いを除いた形。
 ///
-/// Windows (NTFS) は名前を大文字の表で照合し、ASCII だけでなく
-/// 全角の英字・ギリシャ文字・キリル文字・ローマ数字も同じ名前と見なす (日本語版 Windows 実機、
-/// guest/sjispath.ja-golden)。照合の組が同じになればよいので、表示を ASCII の小文字に保つため小文字へ畳む。
-/// 一文字の小文字にならない文字 (İ など) はそのまま。
+/// Windows (NTFS) は名前の UTF-16 の単位を一つずつ大文字の表で写して照合する。表は LCMAP_UPPERCASE と同じ (guest/casemap.golden から作った写し)。Unicode の大文字・小文字の
+/// 決まりとは違う: ケルビン記号と k、Ω 記号と ω、ẞ と ß、ǅ と Ǆ、補助面の文字は Windows では別の名前
+/// (guest/namecase.golden)。全角の英字・ギリシャ文字・キリル文字・ローマ数字は同じ名前 (guest/sjispath.ja-golden)。
 ///
 /// # 契約
-/// - 後: 各々の文字を、小文字が一文字ならその小文字にした名前 (冪等)。ASCII の名前は ASCII の小文字の名前 @test(folding_ignores_case_like_windows)
+/// - 後: 各々の文字を `fold_char` で写した名前 (冪等) @test(folding_follows_the_measured_upper_table) @test(sake::guests namecase::the_default_host_matches_windows)
 #[must_use]
 pub fn fold_name(name: &str) -> String {
-    name.chars()
-        .map(|c| {
-            let mut lower = c.to_lowercase();
-            match (lower.next(), lower.next()) {
-                (Some(one), None) => one,
-                (Some(_), Some(_)) | (None, _) => c,
-            }
-        })
-        .collect()
+    name.chars().map(fold_char).collect()
+}
+
+/// 一文字を名前の照合の大文字の表で写す。基本多言語面の文字は一単位なので表で写し、補助面の文字 (サロゲートの対)
+/// はそのまま (表はサロゲートを写さず、サロゲートへも写さない: 試験 the_upper_table_keeps_surrogates_apart)。
+///
+/// # 契約
+/// - 後: 基本多言語面の文字は測った大文字の表で写した文字、補助面の文字はそのまま @test(folding_follows_the_measured_upper_table)
+#[must_use]
+pub fn fold_char(c: char) -> char {
+    let mut units = [0u16; 2];
+    match c.encode_utf16(&mut units) {
+        [unit] => char::from_u32(u32::from(fold_unit(*unit))).unwrap_or(c),
+        _ => c,
+    }
+}
+
+/// UTF-16 の単位一つを名前の照合の大文字の表で写す (`fold_name` の一単位。Node のホストが JavaScript の名前を
+/// 同じ表で畳むのに使う)。
+///
+/// 篩型で絞らない: 単位も写しも 16 ビットの全ての値をとる
+///
+/// # 契約
+/// - 後: 測った大文字の表で写した単位 @test(folding_follows_the_measured_upper_table)
+#[must_use]
+#[flux_rs::sig(fn(u16) -> u16)]
+pub fn fold_unit(unit: u16) -> u16 {
+    crate::win::kernel32::ctype::upper(unit)
 }
 
 /// 記憶域への非同期の要求。
@@ -242,6 +266,9 @@ impl Payload {
     /// # 契約
     /// - 後: `bytes` の全体を内容とする (写しは作らない) @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Vec<u8>) -> Payload)]
     pub fn new(bytes: Vec<u8>) -> Payload {
         Payload { whole: bytes.into(), start: 0 }
     }
@@ -251,6 +278,9 @@ impl Payload {
     /// # 契約
     /// - 後: 始まりから終わりまでの内容 @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         self.whole.get(self.start..).unwrap_or(&[])
     }
@@ -260,6 +290,9 @@ impl Payload {
     /// # 契約
     /// - 拒む: `done` が長さを超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
+    ///
+    /// 篩型で絞らない: 済んだ数はどの値でも (残りを返すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<Payload>)]
     fn skip(&self, done: usize) -> Option<Payload> {
         let start = self.start.checked_add(done).filter(|start| *start <= self.whole.len())?;
         Some(Payload { whole: std::rc::Rc::clone(&self.whole), start })
@@ -282,6 +315,9 @@ impl Transfer {
     /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 済んだ量はどの値でも (残りを返すだけ)
+    #[flux_rs::spec(fn(&Self, u64) -> Option<Transfer>)]
     pub fn after(&self, done: u64) -> Option<Transfer> {
         match self {
             Transfer::Read { file, offset, len } => Some(Transfer::Read {
@@ -474,6 +510,9 @@ pub trait Clock {
     /// # 契約
     /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64);
 }
 
@@ -495,6 +534,9 @@ pub trait Console {
     /// - 後: `bytes` を全て流れへ書いた
     /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで書いたか、記録係や台本が失敗の答えを記録し消費する
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
 }
 

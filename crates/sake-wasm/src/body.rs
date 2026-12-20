@@ -24,6 +24,9 @@ pub struct Body {
 /// # 契約
 /// - 後: `value` の符号なしの LEB128 を `out` の末尾へ足す (unsigned_len バイト) @test(the_body_encodes_like_wasm_encoder)
 /// - 変える: out
+///
+/// 篩型で絞らない: 整数はどの値でも (符号へ写すだけ)
+#[flux_rs::spec(fn(&mut Vec<u8>, u64) -> ())]
 pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
     let mut rest = value;
     loop {
@@ -42,6 +45,9 @@ pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
 /// # 契約
 /// - 後: `value` の符号つきの LEB128 (最も短い形) を `out` の末尾へ足す
 /// - 変える: out
+///
+/// 篩型で絞らない: 整数はどの値でも (符号へ写すだけ)
+#[flux_rs::spec(fn(&mut Vec<u8>, i64) -> ())]
 fn signed(out: &mut Vec<u8>, value: i64) {
     let mut rest = value;
     loop {
@@ -60,6 +66,9 @@ fn signed(out: &mut Vec<u8>, value: i64) {
 ///
 /// # 契約
 /// - 後: `value` の符号なしの LEB128 のバイト数 (1 から 10)
+///
+/// 篩型で絞らない: 1 から 10 の収まりは繰り返しの回数で決まり、Flux は繰り返しの中身を追えない
+#[flux_rs::spec(fn(u64) -> u64)]
 pub(crate) const fn unsigned_len(value: u64) -> u64 {
     let mut rest = value.wrapping_shr(7);
     let mut len = 1u64;
@@ -75,6 +84,9 @@ pub(crate) const fn unsigned_len(value: u64) -> u64 {
 /// # 契約
 /// - 拒む: 局所変数の命令でなければ `None`
 /// - 後: LocalGet・LocalSet・LocalTee の (命令の番号, 局所変数の番号)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (命令の番号と即値を読むだけ)
+#[flux_rs::spec(fn(&Instruction) -> Option<(u8, u32)>)]
 const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
     if let Instruction::LocalGet(index) = instruction {
         return Some((0x20, *index));
@@ -93,6 +105,9 @@ const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
 /// # 契約
 /// - 拒む: 直に符号にする i32 の読み書きの命令でなければ `None`
 /// - 後: (命令の番号, 即値)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (命令の番号と即値を読むだけ)
+#[flux_rs::spec(fn(&Instruction) -> Option<(u8, MemArg)>)]
 const fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
     if let Instruction::I32Load(memarg) = instruction {
         return Some((0x28, *memarg));
@@ -121,6 +136,9 @@ impl Body {
     /// # 契約
     /// - 後: 符号 `bytes` バイトの分を初めから取った空の本体 (開いている構造は 0) @test(the_body_encodes_like_wasm_encoder)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (確保の量だけ)
+    #[flux_rs::spec(fn(usize) -> Body)]
     pub fn with_capacity(bytes: usize) -> Body {
         Body { bytes: Vec::with_capacity(bytes), depth: 0 }
     }
@@ -178,6 +196,9 @@ impl Body {
     /// # 契約
     /// - 後: 順序の指定の無い記憶の読み書きなら命令 `opcode` と即値 `memarg` の符号を足して真、他は何も足さずに偽
     /// - 変える: self.bytes
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (合わなければ足さず偽)
+    #[flux_rs::spec(fn(&mut Self, u8, MemArg) -> bool)]
     fn memory(&mut self, opcode: u8, memarg: MemArg) -> bool {
         let MemArgTarget::Memory(index) = memarg.target else { return false };
         if memarg.ordering.is_some() {
@@ -198,6 +219,9 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 開いている構造の数 (関数の本体そのものは数えない)
+    ///
+    /// 篩型で絞らない: 構造の数はどの値でも (書いた命令で決まる)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn depth(&self) -> u32 {
         self.depth
     }
@@ -228,6 +252,9 @@ impl Body {
     /// # 契約
     /// - 後: 足した命令の符号 @test(the_body_encodes_like_wasm_encoder)
     #[must_use]
+    ///
+    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

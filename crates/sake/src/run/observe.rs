@@ -80,6 +80,9 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// # 契約
 /// - 拒む: 音の流れを閉じた出力なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+///
+/// 篩型で絞らない: 時刻はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&Output, u64) -> Option<(u64, Event)>)]
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),
@@ -98,6 +101,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 後: 計測する実行器なら計測器へ伝える。他は何もしない @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn note_at(&mut self, at_ns: u64, event: Event) {
         if !X::METERED {
             return;
@@ -184,6 +190,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 拒む: 計測しない、API の入口でない、計測器が求めない、スタックを読めなければ `None`
     /// - 後: API のモジュールと名前、戻り先、すぐ戻ったときの ESP、スタックの引数 @test(captured_calls_carry_arguments_and_results)
     /// - 変える: self.backings, self.executor, self.region
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &Windows, &Cpu, u32) -> Option<Captured>)]
     pub(super) fn call_begin(&mut self, win: &Windows, cpu: &Cpu, addr: u32) -> Option<Captured> {
         if !X::METERED {
             return None;

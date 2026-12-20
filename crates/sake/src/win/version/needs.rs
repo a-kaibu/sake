@@ -14,6 +14,9 @@ use super::Version;
 /// - 後: 道筋。誤りのある名前は `Fail`、読めなければ access violation の `Raise` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32) -> Result<Named, End>)]
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Named, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();

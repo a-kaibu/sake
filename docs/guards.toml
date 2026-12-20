@@ -264,14 +264,16 @@ functions = [
 
 [[guard]]
 replaces = "japanese-names"
-keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
+keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を Windows 実機の大文字の表 (LCMAP_UPPERCASE と同じ。Unicode の畳み方ではない) で ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
 tests = [
-    "sake-node::node node::node_names_are_matched_with_unicode_case_folding",
-    "sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding",
+    "sake-node::node node::node_names_are_matched_with_the_measured_upper_table",
+    "sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table",
     "sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused",
     "sake::sjispath sjispath::measured_cases_fold_together",
     "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
     "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
+    "sake::guests namecase::the_default_host_matches_windows",
+    "sake::host host::folding_follows_the_measured_upper_table",
 ]
 functions = [
     "crates/sake/src/host/mod.rs fold_name",
@@ -591,7 +593,7 @@ functions = [
 
 [[guard]]
 replaces = "write-copy"
-keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (docs/perf-counts/compute.*.tsv の命令数) が落とす"
+keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (compute.* の命令数) が落とす"
 tests = [
     "sake::guests imgwrite::any_working_host_matches_windows",
     "sake::guests imgwrite::the_default_host_matches_windows",
@@ -743,7 +745,7 @@ tests = [
 ]
 functions = [
     "crates/sake-wasm/src/tier.rs Tier::exit",
-    "crates/sake-wasm/src/tier.rs Tier::store_slot",
+    "crates/sake-wasm/src/tier/store.rs Tier::store_slot",
     "crates/sake-wasm/src/tier/entry.rs Tier::entry_reads",
     "crates/sake-wasm/src/tier/round.rs Tier::again",
 ]
@@ -1247,7 +1249,7 @@ functions = [
     "crates/sake-wasm/src/dispatch.rs Translator::cold",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
     "crates/sake-wasm/src/dispatch.rs Translator::place",
-    "crates/sake-wasm/src/dispatch.rs Translator::split_unlifted",
+    "crates/sake-wasm/src/dispatch/split.rs Translator::split_unlifted",
     "crates/sake-wasm/src/dispatch/stages.rs interpret_block",
 ]
 

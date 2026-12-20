@@ -35,7 +35,8 @@ pub(crate) struct Builder {
 /// フラグのビットの位置。
 ///
 /// # 契約
-/// - 後: フラグの一つのビット `flag` の位置 (最下位から数えた番号)
+/// - 後: フラグの一つのビット `flag` の位置 (最下位から数えた番号) @flux
+#[flux_rs::spec(fn(u32) -> u32{v: v <= 32})]
 const fn position(flag: u32) -> u32 {
     flag.trailing_zeros()
 }
@@ -53,6 +54,9 @@ impl Builder {
     /// # 契約
     /// - 後: 定数 `value` の値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 定数はどの値でもグラフに載る
+    #[flux_rs::spec(fn(&mut Self, u32) -> Value)]
     pub(crate) fn c(&mut self, value: u32) -> Value {
         self.push(Node::Const(value))
     }
@@ -69,6 +73,9 @@ impl Builder {
     /// # 契約
     /// - 後: `a op b` (b は定数) の値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 定数はどの値でもグラフに載る
+    #[flux_rs::spec(fn(&mut Self, Bin, Value, u32) -> Value)]
     pub(crate) fn bin_c(&mut self, op: Bin, a: Value, b: u32) -> Value {
         let b = self.c(b);
         self.bin(op, a, b)
@@ -95,6 +102,9 @@ impl Builder {
     /// # 契約
     /// - 後: `a` のビット `at` (0 か 1)
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回し、31 を越えると 0 か 1 の値は変わるが意味は保つ)
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     pub(crate) fn bit(&mut self, a: Value, at: u32) -> Value {
         let shifted = self.bin_c(Bin::Shr, a, at);
         self.bin_c(Bin::And, shifted, 1)
@@ -105,6 +115,9 @@ impl Builder {
     /// # 契約
     /// - 後: EFLAGS の値 `flags` のビット `flag` (0 か 1)
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     pub(crate) fn flag(&mut self, flags: Value, flag: u32) -> Value {
         self.bit(flags, position(flag))
     }
@@ -134,6 +147,9 @@ impl Builder {
     /// # 契約
     /// - 後: `(old & !mask) | (value & mask)` の値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 覆うビットはどの並びでも (立たないビットは元のまま)
+    #[flux_rs::spec(fn(&mut Self, Value, u32, Value) -> Value)]
     pub(crate) fn with(&mut self, old: Value, mask: u32, value: Value) -> Value {
         let kept = self.bin_c(Bin::And, old, !mask);
         let new = self.bin_c(Bin::And, value, mask);
@@ -157,6 +173,9 @@ impl Builder {
     /// # 契約
     /// - 後: `(a >> at) & mask` の値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 位置と覆うビットはどの値でも (シフトは巡回する)
+    #[flux_rs::spec(fn(&mut Self, Value, u32, u32) -> Value)]
     fn bit_field(&mut self, a: Value, at: u32, mask: u32) -> Value {
         let shifted = self.bin_c(Bin::Shr, a, at);
         self.bin_c(Bin::And, shifted, mask)
@@ -196,9 +215,22 @@ impl Builder {
     /// - 後: 作用 `effect` を末尾に足し、その値 (`Node::Load(作用の番号)`) を返す
     /// - 変える: self.effects, self.nodes
     pub(crate) fn yielding(&mut self, effect: Effect) -> Value {
+        let at = self.effect(effect);
+        self.push(Node::Load(at))
+    }
+
+    /// 作用 `effect` を末尾に足し、その番号を返す (広い読み出しの欄の読み出しが番号で指す)。
+    ///
+    /// # 契約
+    /// - 後: 作用 `effect` を末尾に足し、その番号を返す (作用の数は命令の数の上限で u32 に収まる)
+    /// - 変える: self.effects
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (作用の列の長さを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Effect) -> u32)]
+    pub(crate) fn effect(&mut self, effect: Effect) -> u32 {
         let at = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
         self.effects.push(effect);
-        self.push(Node::Load(at))
+        at
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。
@@ -206,6 +238,9 @@ impl Builder {
     /// # 契約
     /// - 後: 0 か 1 の値 `one` をビット `flag` へ置いた値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     fn place(&mut self, one: Value, flag: u32) -> Value {
         self.bin_c(Bin::Shl, one, position(flag))
     }
@@ -215,6 +250,9 @@ impl Builder {
     /// # 契約
     /// - 後: 0 か 1 の値とビットの組 `bits` を、それぞれのビットへ置いて合わせた値
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 組の並びはどの長さでも (順に置いて合わせる)
+    #[flux_rs::spec(fn(&mut Self, &[(Value, u32)]) -> Value)]
     fn compose(&mut self, bits: &[(Value, u32)]) -> Value {
         let mut out = self.c(0);
         for (one, flag) in bits {
@@ -229,6 +267,9 @@ impl Builder {
     /// # 契約
     /// - 後: 幅 `width` の結果 `result` の SF・ZF・PF (0 か 1 の値と、そのビット)
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: 値はグラフのノードの番号で、一つの値の篩型には書けない
+    #[flux_rs::spec(fn(&mut Self, Width, Value) -> [(Value, u32); 3])]
     fn szp(&mut self, width: Width, result: Value) -> [(Value, u32); 3] {
         let sf = self.msb(width, result);
         let zero = self.c(0);
@@ -578,6 +619,9 @@ impl Builder {
     /// # 契約
     /// - 後: EFLAGS の値 `flags` のビット `flag` が 0 か (0 か 1)
     /// - 変える: self.nodes
+    ///
+    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     fn flag_clear(&mut self, flags: Value, flag: u32) -> Value {
         let one = self.flag(flags, flag);
         self.not1(one)

@@ -36,6 +36,9 @@ fn storage_codes(text: &str) -> Vec<(String, u64)> {
     codes
 }
 
+/// JavaScript の大文字・小文字の表を使う関数 (Windows 実機の表と違う)。
+const JS_CASE_TABLES: [&str; 5] = ["toLowerCase", "toUpperCase", "toLocaleLowerCase", "toLocaleUpperCase", "localeCompare"];
+
 /// `text` の中の `prefix` に続く数。
 fn number_after(text: &str, prefix: &str) -> Option<u64> {
     let rest = text.lines().find_map(|line| line.trim_start().strip_prefix(prefix))?;
@@ -142,6 +145,18 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
             report.add(ADAPTER_RS, 1, format!("受け口の import {name} を与えるものが無い ({SAKE_MJS} か {EXPORTS_RS})"));
         }
     }
+    // JavaScript の大文字・小文字の表は Windows 実機の表と違う (Kelvin 記号と k など。guest/namecase.golden)。
+    // 名前の照合は sake_node.wasm の sake_fold_unit (Rust の fold_name と同じ測った表) で行い、JavaScript の表は使わない。
+    for (at, line) in script.lines().enumerate() {
+        for word in JS_CASE_TABLES {
+            if line.contains(word) {
+                report.add(SAKE_MJS, at.saturating_add(1), format!("`{word}` は Windows と違う大文字・小文字の表。名前は sake_fold_unit で畳む"));
+            }
+        }
+    }
+    if !script.contains("exports.sake_fold_unit") || !exports.contains("pub extern \"C\" fn sake_fold_unit(") {
+        report.add(SAKE_MJS, 1, format!("名前の照合が {EXPORTS_RS} の sake_fold_unit (測った大文字の表) を使っていない"));
+    }
     // JavaScript の記憶域の失敗の番号は、Rust の StorageError::code と同じ (違えば失敗を取り違える)。
     let codes = storage_codes(repo.text(HOST_RS));
     if codes.len() < 8 {
@@ -240,6 +255,31 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !repo.text(BENCH_SH).contains("target/release/sake bench") {
         report.add(BENCH_SH, 1, "CI の性能のゲートが数のゲートと性能契約 (sake-bench) を走らせていない");
     }
+    // 数の表はリポジトリに置かず、変更前の作業木で同じ機械が測った数と照らす (PR ごとに書き直す表が衝突の元だった)。
+    for (path, _) in repo.under(COUNTS_DIRS[0], "").chain(repo.under(COUNTS_DIRS[1], "")) {
+        report.add(path, 1, "数のゲートの表をリポジトリに置いている。表は CI が変更前の作業木で測る (scripts/ci/bench.sh)");
+    }
+    let sh = repo.text(BENCH_SH);
+    if !sh.contains(BEFORE_COUNTS) || !sh.contains(AGAINST_BEFORE) {
+        report.add(BENCH_SH, 1, "数のゲートが変更前の作業木で測った表と照らしていない (--update --table \"$before_counts\" と --table \"$before_counts\")");
+    }
+}
+
+/// リポジトリに置かない数の表 (以前の置き場所)。
+const COUNTS_DIRS: [&str; 2] = ["docs/perf-counts/", "docs/codegen/"];
+/// 変更前の作業木で数の表を作る行。
+const BEFORE_COUNTS: &str = "(cd \"$before\" && target/release/sake bench --update --table \"$before_counts\")";
+/// 変更後の数を変更前の表と照らす引数。
+const AGAINST_BEFORE: &str = "gate=(--table \"$before_counts\")";
+
+/// 自己試験: 数の表をリポジトリに置く。
+pub(crate) fn committed_counts(repo: &mut Repo) {
+    repo.edit("docs/perf-counts/headless.optimizing.tsv", |_| "allocs\t1\n".to_owned());
+}
+
+/// 自己試験: 数のゲートが変更前の表でなく、決まった表と照らす。
+pub(crate) fn counts_not_from_before(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replace(AGAINST_BEFORE, "gate=(--table docs/perf-counts)"));
 }
 
 /// CI の性能のゲートのスクリプト。
@@ -306,6 +346,16 @@ pub(crate) fn missing_export(repo: &mut Repo) {
     repo.edit(EXPORTS_RS, |text| text.replace("pub extern \"C\" fn sake_jit_scratch(", "pub extern \"C\" fn sake_scratch("));
 }
 
+/// 自己試験: JavaScript のホストが名前を JavaScript の小文字の表で畳む。
+pub(crate) fn js_case_table(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("String.fromCharCode(foldUnit(name.charCodeAt(at)))", "name.charAt(at).toLowerCase()"));
+}
+
+/// 自己試験: JavaScript のホストが測った大文字の表を使わない。
+pub(crate) fn js_fold_unused(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("instance.exports.sake_fold_unit", "instance.exports.sake_fold"));
+}
+
 /// 自己試験: JavaScript の記憶域の失敗の番号が Rust と食い違う。
 pub(crate) fn storage_code(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("const NOT_EMPTY = 7;", "const NOT_EMPTY = 9;"));
@@ -313,5 +363,5 @@ pub(crate) fn storage_code(repo: &mut Repo) {
 
 /// 自己試験: 状態の記憶の大きさが食い違う。
 pub(crate) fn state_size(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 272;", "const STATE_LEN = 108;"));
+    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 444;", "const STATE_LEN = 108;"));
 }

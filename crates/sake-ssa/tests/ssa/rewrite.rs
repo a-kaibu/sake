@@ -1,5 +1,5 @@
 //! 自分の命令を書き換えるブロック: 書き換えた命令の後で止まり、持ち上げ直して続けた結果が参照
-//! 実行器と一致する (直接の書き込みと、同じ内容を別のアドレスに見せた別名からの書き込み)。
+//! 実行器と一致する (直接の書き込みと x87 の命令の書き込みと、同じ内容を別のアドレスに見せた別名からの書き込み)。
 
 use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
@@ -47,19 +47,37 @@ fn a_block_that_rewrites_its_own_code_stops_after_the_write() {
     // 0x40 = INC EAX、0x48 = DEC EAX、0x41 = INC ECX、0x90 = NOP。
     for at in [0u32, 3, 7, 8, 20, 63, 70] {
         for value in [0x40u8, 0x48, 0x41, 0x90] {
-            let mut ram = program(at, value);
-            let mut cpu = Cpu::new(CODE);
-            let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
-            let first = eval(&block, &cpu, &mut ram.clone()).unwrap();
-            let inside = at < block.end.wrapping_sub(CODE);
-            assert_eq!((first.steps == 1, first.rewritten), (inside, inside), "{at} {value:#x}");
-            let steps = run_blocks(&mut cpu, &mut ram, |block, cpu, bus| eval(block, cpu, bus).unwrap());
-            let mut expected_ram = program(at, value);
-            let mut expected = Cpu::new(CODE);
-            reference(&mut expected, &mut expected_ram, steps);
-            assert_eq!((cpu, &ram), (expected, &expected_ram), "{at} {value:#x}");
+            stops_after_rewriting(program(at, value), at);
         }
     }
+}
+
+/// x87 の命令の書き込み (FNSTCW m16 は制御語 0x037F の 2 バイト 7F 03 = JG +3 を書く) でも、次の命令・先の命令・既に実行した
+/// 命令を書き換えれば、その命令の後で止まり、続けた結果が参照実行器と一致する。
+#[test]
+fn an_x87_store_that_rewrites_its_own_code_stops_after_the_write() {
+    for at in [0u32, 6, 7, 20, 70] {
+        let mut ram = program(at, 0x90);
+        let target = CODE.wrapping_add(at).to_le_bytes();
+        // fnstcw [CODE + at]; nop
+        ram.bytes[..7].copy_from_slice(&[0xD9, 0x3D, target[0], target[1], target[2], target[3], 0x90]);
+        stops_after_rewriting(ram, at);
+    }
+}
+
+/// 最初の命令が `CODE + at` を書き換える `ram` のブロックは、書き換えがブロックの中なら最初の命令の後で止まり、持ち上げ直して
+/// 続けた結果が参照実行器と一致する。
+fn stops_after_rewriting(start: Ram, at: u32) {
+    let mut ram = start.clone();
+    let mut cpu = Cpu::new(CODE);
+    let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
+    let first = eval(&block, &cpu, &mut ram.clone()).unwrap();
+    let inside = at < block.end.wrapping_sub(CODE);
+    assert_eq!((first.steps == 1, first.rewritten), (inside, inside), "{at}: {:02X?}", &start.bytes[..8]);
+    let steps = run_blocks(&mut cpu, &mut ram, |block, cpu, bus| eval(block, cpu, bus).unwrap());
+    let (mut expected_ram, mut expected) = (start, Cpu::new(CODE));
+    reference(&mut expected, &mut expected_ram, steps);
+    assert_eq!((cpu, &ram), (expected, &expected_ram), "{at}");
 }
 
 /// 命令の領域の別名の頁 (読み書きだけ)。

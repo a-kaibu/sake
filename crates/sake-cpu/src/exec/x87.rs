@@ -15,8 +15,8 @@ pub(super) use env::image;
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
 use crate::inst::MemRef;
-use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, X87};
-use crate::state::{Flags, Reg, RegRef, Width};
+use crate::inst::x87::{Arith, Constant, MoveIf, Operand, PopCount, Real, StatusTo, Unary, X87};
+use crate::state::{Flags, Reg, RegBits, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of};
 use crate::inst::Trap;
@@ -51,7 +51,7 @@ impl Raised {
     /// - 拒む: ST(`i`) が空きなら `None` (下位桁あふれ: 無効な演算と SF を足し、C1 = 0)
     /// - 後: ST(`i`) の値。空きでなければ何も足さない
     /// - 変える: self.c1, self.flags
-    fn st(&mut self, fpu: &Fpu, i: u8) -> Option<F80> {
+    fn st(&mut self, fpu: &Fpu, i: RegBits) -> Option<F80> {
         let value = fpu.st(i);
         if value.is_none() {
             self.flags |= STACK;
@@ -81,6 +81,9 @@ impl Raised {
 ///
 /// # 契約
 /// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[flux_rs::spec(fn(Option<Ordering>) -> u16)]
 const fn condition(order: Option<Ordering>) -> u16 {
     match order {
         Some(Ordering::Greater) => 0,
@@ -95,6 +98,9 @@ const fn condition(order: Option<Ordering>) -> u16 {
 ///
 /// # 契約
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(Constant) -> (u16, u64, bool))]
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
         Constant::One => (0x3FFF, 1 << 63, false),
@@ -124,6 +130,9 @@ const fn constant_value(which: Constant, rounding: Rounding) -> F80 {
 ///
 /// # 契約
 /// - 後: FXAM の C3・C2・C0 (空きは 101) @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[flux_rs::spec(fn(Option<Class>) -> u16)]
 const fn examine(class: Option<Class>) -> u16 {
     match class {
         Some(Class::Unsupported) => 0,
@@ -177,7 +186,8 @@ const fn without_denormal(exceptions: Exceptions) -> Exceptions {
 /// 整数の幅のバイト数。
 ///
 /// # 契約
-/// - 後: 整数の幅 `integer` のバイト数 (2・4・8)
+/// - 後: 整数の幅 `integer` のバイト数 (2・4・8) @flux
+#[flux_rs::spec(fn(Integer[@i]) -> usize[if i == Integer::I16 { 2 } else if i == Integer::I32 { 4 } else { 8 }])]
 const fn int_bytes(integer: Integer) -> usize {
     match integer {
         Integer::I16 => 2,
@@ -422,7 +432,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: FCMOVcc: 条件が成り立てば ST(0) を ST(`src`) にする。どちらかが空きなら ST(0) を不定値にする @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
-    fn move_if(&mut self, cond: MoveIf, src: u8, raised: &mut Raised) -> Done {
+    fn move_if(&mut self, cond: MoveIf, src: RegBits, raised: &mut Raised) -> Done {
         let fpu = &self.old.fpu;
         let (a, b) = (raised.st(fpu, 0), raised.st(fpu, src));
         match (a, b) {
@@ -459,7 +469,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: FCOM・FUCOM の形: ST(0) と `src` を比べた C3・C2・C0 を状態語へ入れ、C1 = 0、`pops` 回下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST の下位桁あふれと Bus の失敗の理由 (状態語を書く前に抜ける)
-    fn compare_st(&mut self, src: Operand, pops: u8, unordered: bool, raised: &mut Raised) -> Result<Done, Exit> {
+    fn compare_st(&mut self, src: Operand, pops: PopCount, unordered: bool, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
         let (b, exceptions) = self.load_operand(src, raised)?;
         if let (Some(a), Some(b)) = (a, b) {
@@ -477,7 +487,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: FCOMI・FUCOMI の形: ST(0) と ST(`src`) を比べた結果を ZF・PF・CF へ入れ (他の状態の旗は 0)、`pop` なら下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
     /// - 変える: raised.c1, raised.flags, self.fpu, self.next
-    fn compare_flags(&mut self, src: u8, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
+    fn compare_flags(&mut self, src: RegBits, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, src));
         let order = Self::compare(a, b, !unordered, raised);
         let bits = match order {

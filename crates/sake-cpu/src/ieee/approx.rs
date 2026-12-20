@@ -20,6 +20,9 @@ const QUIET: u32 = 0x0040_0000;
 /// # 契約
 /// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、±∞ は ±0、他は Intel の CPU の近似 (非正規化数になる結果は ±0、相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
+///
+/// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;
@@ -45,6 +48,9 @@ pub fn reciprocal(bits: u32) -> u32 {
 /// # 契約
 /// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、+∞ は +0、負の値は不定値、他は Intel の CPU の近似 (相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
+///
+/// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal_root(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;
@@ -56,9 +62,11 @@ pub fn reciprocal_root(bits: u32) -> u32 {
         0xFF => 0,
         _ => {
             // 入力 2^E × 1.m (E = field - 127) の平方根の逆数は 2^(-floor(E / 2)) × (表の値、指数 126)。表は E の偶奇で選ぶ。
-            let unbiased = i32::try_from(field).unwrap_or(0) - 127;
-            let (table, half) = if unbiased & 1 == 0 { (&ROOT_EVEN, unbiased / 2) } else { (&ROOT_ODD, (unbiased - 1) / 2) };
-            let result = u32::try_from(126 - half).unwrap_or(0);
+            let unbiased = i32::try_from(field).unwrap_or(0).wrapping_sub(127);
+            // floor(E / 2) は div_euclid (負の奇数も下へ丸める)。
+            let table = if unbiased & 1 == 0 { &ROOT_EVEN } else { &ROOT_ODD };
+            let half = unbiased.div_euclid(2);
+            let result = u32::try_from(126i32.wrapping_sub(half)).unwrap_or(0);
             let entry = table.get(usize::try_from(mantissa >> 13).unwrap_or(0)).copied().unwrap_or(0);
             (result << 23) | (u32::from(entry) << 11)
         }

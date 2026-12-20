@@ -44,10 +44,13 @@ mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
+
+use crate::win::winmm::timer::interrupt_at_or_after;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -73,6 +76,9 @@ pub struct Hwnd(pub u32);
 /// # 契約
 /// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Instant) -> u32)]
 pub const fn millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
@@ -108,6 +114,9 @@ impl Message {
     /// # 契約
     /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
         let mut out = [0u8; Message::LEN];
         let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time, self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
@@ -122,6 +131,9 @@ impl Message {
     /// # 契約
     /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&[u8; _]) -> Message)]
     pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
         let mut words = [0u32; 7];
         for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
@@ -158,6 +170,9 @@ impl Filter {
     /// # 契約
     /// - 後: `first` と `last` が両方 0 なら全ての番号、他は指定した両端の順を保つ @test(exhaustive_message_ranges)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Target, u32, u32) -> Filter)]
     pub const fn new(target: Target, first: u32, last: u32) -> Filter {
         Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
     }
@@ -167,6 +182,9 @@ impl Filter {
     /// # 契約
     /// - 後: 宛先と番号の範囲の両方に合うか。上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> bool)]
     pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
         let target = match self.target {
             Target::Any => true,
@@ -321,7 +339,8 @@ pub struct Timer {
     pub due: Instant,
     /// TIMERPROC (0 なら無し)。
     pub proc_addr: u32,
-    /// 作った順 (期限が同じなら先に作ったものから)。
+    /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
+    /// Windows 実機の guest/timerorder.golden)。
     pub order: u64,
 }
 
@@ -367,6 +386,9 @@ impl Queue {
     /// # 契約
     /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(ObjectId) -> Queue)]
     pub fn new(wake: ObjectId) -> Queue {
         Queue {
             posted: VecDeque::new(),
@@ -427,6 +449,9 @@ pub struct User {
 /// # 契約
 /// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
 #[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub fn class_key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
 }
@@ -438,6 +463,9 @@ impl User {
     /// - 拒む: その名前とモジュールのクラスが無ければ `None`
     /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
         self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
@@ -449,6 +477,9 @@ impl User {
     /// - 後: 0xC000 から順の、前に返していないアトム @test(atoms_and_handles_are_fresh_until_they_run_out)
     /// - 変える: self.next_atom
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Option<u16>)]
     pub fn take_atom(&mut self) -> Option<u16> {
         let atom = if self.next_atom == 0 { FIRST_ATOM } else { self.next_atom };
         self.next_atom = atom.checked_add(1)?;
@@ -474,6 +505,9 @@ impl User {
     /// - 拒む: 無いウィンドウなら `None`
     /// - 後: 生きている (作成と破棄の途中も含む) ウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&Window>)]
     pub fn window(&self, hwnd: u32) -> Option<&Window> {
         self.windows.get(&Hwnd(hwnd))
     }
@@ -483,20 +517,24 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
-    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは置き換え、他は新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
+    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
     /// - 変える: self.next_order, self.next_thread_timer, self.timers
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(taking_follows_the_windows_order)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32, u32, u32, Instant) -> Option<u32>)]
     pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
         let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
         let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
         let due = Instant::from_nanos(now.nanos().saturating_add(period.get()));
-        let order = self.next_order;
-        self.next_order = order.saturating_add(1);
         let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
         if let Some(timer) = existing {
-            *timer = Timer { thread, hwnd, id, period, due, proc_addr, order };
+            // 置き直したタイマは列の位置 (作った順) を保つ (Windows 実機の msgq2 の t3)。
+            *timer = Timer { period, due, proc_addr, ..*timer };
             return Some(id);
         }
+        let order = self.next_order;
+        self.next_order = order.saturating_add(1);
         let id = if hwnd == 0 {
             let fresh = if self.next_thread_timer == 0 { FIRST_THREAD_TIMER } else { self.next_thread_timer };
             self.next_thread_timer = fresh.checked_sub(1).filter(|next| *next > 0)?;
@@ -513,6 +551,9 @@ impl User {
     /// # 契約
     /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(taking_follows_the_windows_order)
     /// - 変える: self.timers
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32) -> bool)]
     pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
         let before = self.timers.len();
         self.timers.retain(|timer| !(timer.thread == thread && timer.hwnd == hwnd && timer.id == id));
@@ -539,8 +580,8 @@ impl User {
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
-    /// - 拒む: 列が無いか、合う投函も WM_QUIT も無ければ `None` で何も変えない
-    /// - 後: 選び方に合う最も古い投函、無ければ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order)
+    /// - 拒む: 列が無いか、合う投函が無く、投函が残るか WM_QUIT が無ければ `None` で何も変えない
+    /// - 後: 選び方に合う最も古い投函、無ければ列に投函が一つも無いときだけ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order) @test(sake::guests quitqueue::the_default_host_matches_windows)
     /// - 変える: self.queues
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
@@ -551,6 +592,11 @@ impl User {
             }
             return queue.posted.get(at).copied();
         }
+        // WM_QUIT は列に投函が一つも残っていないときだけ出る (選び方に合わない投函が残っても出ない。
+        // Windows 実機の guest/quitqueue.golden)。
+        if !queue.posted.is_empty() {
+            return None;
+        }
         let code = queue.quit?;
         if remove {
             queue.quit = None;
@@ -558,24 +604,28 @@ impl User {
         Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now), pt })
     }
 
-    /// `thread` の期限を過ぎたタイマのうち、最も早く (同じなら先に作った) `filter` に合うものの
-    /// WM_TIMER。`remove` なら次の期限へ進める。
+    /// `thread` の期限を過ぎた `filter` に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
+    /// 作ったものの WM_TIMER (Windows 実機の guest/timerorder.golden)。`remove` なら次の期限へ進める。
     ///
     /// # 契約
     /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
-    /// - 後: 期限を過ぎた合うタイマのうち最も早い (同じなら先に作った) ものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order)
+    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
     /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
-        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最も早いものの位置を探す。
-        let mut earliest: Option<(usize, (Instant, u64))> = None;
+        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最初のものの位置を探す。
+        // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
+        let mut first: Option<((u64, Reverse<u64>), usize)> = None;
         for (at, timer) in self.timers.iter().enumerate() {
-            let key = (timer.due, timer.order);
-            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) && earliest.is_none_or(|(_, best)| key < best) {
-                earliest = Some((at, key));
+            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) {
+                let candidate = ((interrupt_at_or_after(timer.due), Reverse(timer.order)), at);
+                first = Some(match first {
+                    Some(best) => best.min(candidate),
+                    None => candidate,
+                });
             }
         }
-        let due = self.timers.get_mut(earliest?.0)?;
+        let due = self.timers.get_mut(first?.1)?;
         let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
         if remove {
             due.restart(now);

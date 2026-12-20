@@ -59,6 +59,9 @@ enum Key {
 /// - 後: MAKEINTATOM はアトム、他は名前 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Key, End>)]
 fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key, End> {
     if let Ok(atom) = u16::try_from(addr) {
         if atom == 0 {
@@ -81,6 +84,9 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。名前ならグローバルのアトムを足し、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "SetPropA";
@@ -110,6 +116,9 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。他はそのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "GetPropA";
@@ -136,6 +145,9 @@ fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<R
 /// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外したならグローバルのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "RemovePropA";
@@ -166,6 +178,9 @@ fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Resul
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: atoms
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut crate::win::kernel32::atoms::Atoms, &[Prop]))]
 pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, props: &[Prop]) {
     for prop in props {
         if prop.named {
@@ -181,6 +196,9 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     register_name("RegisterWindowMessageA", ctx, at, text)
@@ -194,6 +212,9 @@ fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Re
 /// - 後: RegisterWindowMessageA と同じ番号 @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     register_name("RegisterClipboardFormatA", ctx, at, text)
@@ -206,6 +227,9 @@ fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> 
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, At, u32) -> Result<Reply, End>)]
 fn register_name(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
     let text = match name(ctx, api, text)? {
         Ok(Ok(text)) => text,

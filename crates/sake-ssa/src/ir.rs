@@ -6,10 +6,12 @@
 use alloc::vec::Vec;
 
 use sake_cpu::inst::{Atomicity, Trap};
-use sake_cpu::{Reg, Width};
+use sake_cpu::{Reg, RegBits, Width};
 
 mod sse;
+mod x87;
 pub use sse::{Arith, Chunk, Float, Span};
+pub use x87::{Lifted, Moves, X87Step};
 
 /// 値の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -20,7 +22,10 @@ impl Value {
     ///
     /// # 契約
     /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの表の中にあることは表ごとの関係で、一つの値の篩型には書けない
     #[must_use]
+    #[flux_rs::spec(fn(Value) -> usize)]
     pub fn index(self) -> usize {
         usize::try_from(self.0).unwrap_or(usize::MAX)
     }
@@ -79,7 +84,10 @@ impl Bin {
     ///
     /// # 契約
     /// - 後: 32 ビットの演算の値 (和・差・積は 2^32 を法とし、上位の積は符号つきの 64 ビットの積の上位 32 ビット、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
+    ///
+    /// 篩型で絞らない: 演算の値は引数に応じた任意の 32 ビット (比較だけ 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
     #[must_use]
+    #[flux_rs::spec(fn(Bin, u32, u32) -> u32)]
     pub const fn apply(self, a: u32, b: u32) -> u32 {
         match self {
             Bin::Add => a.wrapping_add(b),
@@ -129,6 +137,7 @@ impl Un {
     /// # 契約
     /// - 後: 下か上から続く 0 のビットの数 (0 なら 32、Wasm の i32.ctz・i32.clz と同じ) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
+    #[flux_rs::spec(fn(Un, u32) -> u32{v: v <= 32})]
     pub const fn apply(self, a: u32) -> u32 {
         match self {
             Un::Ctz => a.trailing_zeros(),
@@ -163,7 +172,10 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `hi:lo` を `divisor` で割った商・余り (#DE になる入力では 0)、または商が収まらないか (除数が 0 なら 0)。sake-cpu の alu::div・alu::idiv (32 ビット) と同じ @test(smt_operations_mean_what_eval_computes)
+    ///
+    /// 篩型で絞らない: 商と余りは引数に応じた任意の 32 ビット (溢れの判定は 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
     #[must_use]
+    #[flux_rs::spec(fn(Wide, u32, u32, u32) -> u32)]
     pub const fn apply(self, hi: u32, lo: u32, divisor: u32) -> u32 {
         let width = sake_cpu::Width::W32;
         let result = match self {
@@ -182,7 +194,8 @@ impl Wide {
 /// 真なら 1。
 ///
 /// # 契約
-/// - 後: `condition` が真なら 1、偽なら 0
+/// - 後: `condition` が真なら 1、偽なら 0 @flux
+#[flux_rs::spec(fn(bool) -> u32{v: v <= 1})]
 const fn bit(condition: bool) -> u32 {
     if condition { 1 } else { 0 }
 }
@@ -259,14 +272,14 @@ pub enum Effect {
     /// XMM `xmm` の 32 ビットの欄 `lane` (0 が最下位) を読む。値は `Node::Load(作用の番号)`。
     XmmLoad {
         /// XMM の番号 (0 から 7)。
-        xmm: u8,
+        xmm: RegBits,
         /// 欄 (0 から 3)。
         lane: u8,
     },
     /// XMM `xmm` の 32 ビットの欄 `lane` を `value` にする。
     XmmStore {
         /// XMM の番号 (0 から 7)。
-        xmm: u8,
+        xmm: RegBits,
         /// 欄 (0 から 3)。
         lane: u8,
         /// 書く値。
@@ -274,6 +287,12 @@ pub enum Effect {
     },
     /// SSE の浮動小数点の作用 (MXCSR を読み、例外のフラグを変えうるなら命令の前の状態で参照実行器へ抜ける)。
     Float(Float),
+    /// x87 の待つ命令がメモリの相手を読む前の確かめ: 隠していない例外が待っていれば、命令の前の状態で #MF
+    /// (参照実行器は読む前に確かめる)。
+    X87Wait,
+    /// x87 の命令の計算 ([`X87Step`])。x87 の状態の変更は命令の最後の作用の後で決まる。メモリへ書く命令は、この作用が
+    /// 書く (命令の最後の作用)。
+    X87(X87Step),
 }
 
 /// 遅延したフラグの演算の種類。
@@ -326,6 +345,7 @@ impl LazyOp {
     /// # 契約
     /// - 後: 1 から 18 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 18})]
     pub const fn code(self) -> u32 {
         let kind: u32 = match self.kind {
             LazyKind::Add => 1,
@@ -346,7 +366,10 @@ impl LazyOp {
     /// # 契約
     /// - 拒む: 1 から 18 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
+    ///
+    /// 篩型で絞らない: 番号は全ての値を受け付け、範囲の外は `None` で拒む (全関数)
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Option<LazyOp>)]
     pub fn from_code(code: u32) -> Option<LazyOp> {
         LazyOp::ALL.into_iter().find(|op| op.code() == code)
     }
@@ -355,7 +378,10 @@ impl LazyOp {
     ///
     /// # 契約
     /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
+    ///
+    /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp) -> u32)]
     pub const fn defines(self) -> u32 {
         if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
     }
@@ -364,7 +390,10 @@ impl LazyOp {
     ///
     /// # 契約
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
+    ///
+    /// 篩型で絞らない: フラグの値と引数は任意の 32 ビット (合わせはビット演算で、値は篩型に載らない)
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp, u32, u32, u32) -> u32)]
     pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
         let update = match self.kind {
             LazyKind::Add => sake_cpu::alu::add(self.width, a, b, false).1,
@@ -494,7 +523,10 @@ impl Block {
     /// # 契約
     /// - 拒む: 値が前の値でない値を使うか、読み出しの値の作用が読み出しでないか、同じ作用の値が二つあれば `None`
     /// - 後: 各値が決まる時 (0 は入口、k + 1 は作用 k の後) @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
         let mut loaded = alloc::vec![false; self.effects.len()];
@@ -526,7 +558,10 @@ impl Block {
     /// # 契約
     /// - 拒む: times と同じ
     /// - 後: 値の番号を決まる時の順 (同じ時なら番号の順) に並べたものと、その時 @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 並べた番号と時の表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<(Vec<usize>, Vec<u32>)>)]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
         let mut order: Vec<usize> = (0..self.nodes.len()).collect();
@@ -552,7 +587,10 @@ impl Block {
     /// # 契約
     /// - 拒む: well_formed でないブロックは None
     /// - 後: well_formed なブロックについてのみ times と同じ表を返す @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
     pub fn checked_times(&self) -> Option<Vec<u32>> {
         self.times().filter(|times| self.effects_and_states_ok(times))
     }
@@ -562,6 +600,9 @@ impl Block {
     /// # 契約
     /// - 前: times はこのブロックの times が返した表 @caller
     /// - 後: 作用と statepoint が well_formed の約束を守っていれば真
+    ///
+    /// 篩型で絞らない: 表はどの長さも受け付け、外へ出る読みは get が None で拒む (前の約束は呼ぶ側の文書)
+    #[flux_rs::spec(fn(&Block, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {
@@ -578,7 +619,7 @@ impl Block {
                         return false;
                     }
                 }
-                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => wide = None,
+                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => wide = None,
             }
         }
         let mut expected = 0u32;
@@ -613,7 +654,7 @@ impl Effect {
     pub fn operands(self) -> impl Iterator<Item = Value> {
         let used: [Option<Value>; 5] = match self {
             Self::Load { addr, width: _ } | Self::LoadWide { addr, span: _ } => [Some(addr), None, None, None, None],
-            Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } => [None, None, None, None, None],
+            Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } | Self::X87Wait => [None, None, None, None, None],
             Self::Store { addr, value, width: _ } => [Some(addr), Some(value), None, None, None],
             Self::StoreWide { addr, chunk: Chunk::Eight([a, b]) } => [Some(addr), Some(a), Some(b), None, None],
             Self::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) } => [Some(addr), Some(a), Some(b), Some(c), Some(d)],
@@ -621,32 +662,37 @@ impl Effect {
             Self::XmmStore { value, xmm: _, lane: _ } | Self::Float(Float::FromInt { value, size: _, dst: _ }) => [Some(value), None, None, None, None],
             Self::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ }) => [Some(low), Some(high), None, None, None],
             Self::Float(Float::Packed { src: [a, b, c, d], op: _, size: _, dst: _ }) => [Some(a), Some(b), Some(c), Some(d), None],
+            Self::X87(step) => step.values().map(Some),
         };
         used.into_iter().flatten()
     }
 
-    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換)。
+    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換、FCOMI の形と FNSTSW AX)。
     ///
     /// # 契約
-    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換なら真 @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn yields(self) -> bool {
         match self {
             Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => true,
-            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => false,
+            Effect::X87(step) => step.yields(),
+            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) | Effect::X87Wait => false,
         }
     }
 
     /// 命令の外から見える状態 (メモリか XMM) を書く作用か。書いた後の作用で命令が止まると書いた分が残るので、
     /// 命令の中でこれより後に置けるのは XMM の欄の書き込みだけ ([`Block::well_formed`])。
     ///
+    /// x87 の作用はメモリへ書くものだけ (x87 の状態の変更は命令の最後の作用の後で決まる)。
+    ///
     /// # 契約
-    /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用なら真 @test(malformed_blocks_are_refused)
+    /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用・メモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn commits(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => true,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => false,
+            Effect::X87(step) => step.writes(),
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) | Effect::X87Wait => false,
         }
     }
 
@@ -658,20 +704,33 @@ impl Effect {
     pub const fn touches_xmm(self) -> bool {
         match self {
             Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => true,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => false,
         }
     }
 
-    /// メモリへの書き込み (書き込みか広い書き込み) か。命令の最後の作用でなければならない ([`Block::well_formed`]):
-    /// 書き込みが実行中のブロックの命令を変えると、最適化の段はその場で命令の後の状態で抜ける。
+    /// x87 の状態を読み書きする作用か (それを含むブロックを走らせる呼び出しは、状態の記憶に x87 の状態を写す)。
     ///
     /// # 契約
-    /// - 後: 書き込みか広い書き込みなら真 @test(malformed_blocks_are_refused)
+    /// - 後: x87 の待つ確かめと x87 の命令の計算なら真 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    #[must_use]
+    pub const fn touches_x87(self) -> bool {
+        match self {
+            Effect::X87Wait | Effect::X87(_) => true,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => false,
+        }
+    }
+
+    /// メモリへの書き込み (書き込みか広い書き込みか、メモリへ書く x87 の作用) か。命令の最後の作用でなければならない
+    /// ([`Block::well_formed`]): 書き込みが実行中のブロックの命令を変えると、最適化の段はその場で命令の後の状態で抜ける。
+    ///
+    /// # 契約
+    /// - 後: 書き込みか広い書き込みかメモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn writes_memory(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } => true,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => false,
+            Effect::X87(step) => step.writes(),
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => false,
         }
     }
 
@@ -684,7 +743,7 @@ impl Effect {
     pub const fn access(self) -> Option<(Value, Width)> {
         match self {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
-            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
+            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
         }
     }
 }

@@ -92,6 +92,9 @@ pub fn read(line: &str) -> Option<Timed> {
 /// # 契約
 /// - 拒む: `0x` で始まらないか、u32 の十六進でなければ `None`
 /// - 後: 値
+///
+/// 篩型で絞らない: 読んだ値は文章に応じた任意の値
+#[flux_rs::spec(fn(&str) -> Option<u32>)]
 fn hex(text: &str) -> Option<u32> {
     u32::from_str_radix(text.strip_prefix("0x")?, 16).ok()
 }
@@ -101,6 +104,9 @@ fn hex(text: &str) -> Option<u32> {
 /// # 契約
 /// - 拒む: 欄の数か名前の順が [`Gauge::ALL`] と違う、値が読めなければ `None`
 /// - 後: 資源の量
+///
+/// 篩型で絞らない: 切れ端はどの長さも受け付け、欄の数が種類の数と違えば `None` で拒む (全関数)
+#[flux_rs::spec(fn(&[&str]) -> Option<Gauges>)]
 fn read_gauges(fields: &[&str]) -> Option<Gauges> {
     if fields.len() != Gauge::ALL.len() {
         return None;

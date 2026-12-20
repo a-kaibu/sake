@@ -15,7 +15,9 @@ permissions:
 concurrency:
   # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。PR は新しい push と閉じた (マージした) PR が実行中の
   # run を取り消す (古いコミットの結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめる。
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # PR の組は ref でなく番号で分ける: マージで閉じた PR の run の github.ref は合流先 (refs/heads/main) になり、
+  # ref の組だと main の push の run を取り消していた。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -202,6 +204,11 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # 数のゲートが PR のラベル perf-increase を読む (scripts/ci/bench.sh)。
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -224,6 +231,9 @@ jobs:
             sudo apt-get install -y --no-install-recommends valgrind
           fi
       - name: bench
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: scripts/ci/bench.sh
 
   trials:

@@ -75,6 +75,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: left・top・right・bottom を小さい端で並べた 16 バイト @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub fn bytes(self) -> [u8; 16] {
         let mut out = [0u8; 16];
         for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip([self.left, self.top, self.right, self.bottom]) {
@@ -88,6 +91,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: [`Rect::bytes`] の逆。4 バイトずつ小さい端から読んだ左・上・右・下 @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn([u8; 16]) -> Rect<i32>)]
     pub fn from_bytes(bytes: [u8; 16]) -> Rect<i32> {
         let word = |at: usize| -> i32 {
             let mut four = [0u8; 4];
@@ -104,6 +110,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     pub fn size(self) -> (u32, u32) {
         let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
         (span(self.left, self.right), span(self.top, self.bottom))
@@ -115,6 +124,9 @@ impl Rect<i32> {
     /// - 拒む: 右が左より大きくなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 右と左の差 @test(rectangles_follow_their_corners)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub fn width(self) -> Option<u32> {
         u32::try_from(i64::from(self.right).checked_sub(i64::from(self.left))?).ok().filter(|width| *width > 0)
     }
@@ -125,6 +137,9 @@ impl Rect<i32> {
     /// - 拒む: 下が上より大きくなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 下と上の差 @test(rectangles_follow_their_corners)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub fn height(self) -> Option<u32> {
         u32::try_from(i64::from(self.bottom).checked_sub(i64::from(self.top))?).ok().filter(|height| *height > 0)
     }
@@ -135,6 +150,9 @@ impl Rect<i32> {
     /// - 拒む: どれかが 32 ビットの符号つきに収まらなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 左上が (left, top)、右下が大きさだけ足した点の矩形 @test(rectangles_follow_their_corners)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<Rect<i32>>)]
     pub fn at(left: u32, top: u32, width: u32, height: u32) -> Option<Self> {
         let left = i32::try_from(left).ok()?;
         let top = i32::try_from(top).ok()?;
@@ -147,6 +165,9 @@ impl Rect<i32> {
     /// - 拒む: どれかの辺があふれれば `None` @test(rectangles_follow_their_corners)
     /// - 後: 四辺を (dx, dy) だけ動かした矩形 @test(rectangles_follow_their_corners)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self, i32, i32) -> Option<Rect<i32>>)]
     pub fn moved(self, dx: i32, dy: i32) -> Option<Self> {
         Some(Rect {
             left: self.left.checked_add(dx)?,
@@ -159,6 +180,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self, Point<i32>) -> Point<i32>)]
     pub const fn to_screen(self, pt: Point<i32>) -> Point<i32> {
         Point { x: pt.x.wrapping_add(self.left), y: pt.y.wrapping_add(self.top) }
     }
@@ -166,6 +190,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: クライアントの左上を引いてクライアントの座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self, Point<i32>) -> Point<i32>)]
     pub const fn to_client(self, pt: Point<i32>) -> Point<i32> {
         Point { x: pt.x.wrapping_sub(self.left), y: pt.y.wrapping_sub(self.top) }
     }
@@ -177,6 +204,9 @@ impl Rect<i64> {
     /// # 契約
     /// - 後: 左上が (x, y)、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (上限で止めて足すだけ)
+    #[flux_rs::spec(fn(i64, i64, i64, i64) -> Rect<i64>)]
     pub const fn at(x: i64, y: i64, width: i64, height: i64) -> Rect<i64> {
         Rect { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(height) }
     }
@@ -186,6 +216,9 @@ impl Rect<i64> {
     /// # 契約
     /// - 後: 各点を (dx, dy) だけ動かした矩形 (上限で止める) @test(regions_hold_exactly_their_points)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self, i64, i64) -> Rect<i64>)]
     pub const fn shift(self, dx: i64, dy: i64) -> Rect<i64> {
         Rect {
             left: self.left.saturating_add(dx),
@@ -200,6 +233,9 @@ impl Rect<i64> {
     /// # 契約
     /// - 後: `cut` に含まれない点をちょうど一度ずつ含む、空でない 4 つまでの矩形 @test(regions_hold_exactly_their_points)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
+    #[flux_rs::spec(fn(Self, Rect<i64>) -> Vec<Rect<i64>>)]
     pub fn subtract(self, cut: Rect<i64>) -> Vec<Rect<i64>> {
         let overlap = self.intersect(cut);
         if overlap.is_empty() {

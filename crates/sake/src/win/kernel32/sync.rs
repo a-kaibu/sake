@@ -97,6 +97,9 @@ impl Section {
     ///
     /// # 契約
     /// - 後: ゲストの LockCount の欄の値 (待つスレッドの数の補数を 2 ビット上げ、起こしていなければビット 1、持ち主が無ければビット 0)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn lock_count(&self) -> u32 {
         let unlocked = if self.owner.is_none() { UNLOCKED_BIT } else { 0 };
         let none_woken = if self.woken { 0 } else { NONE_WOKEN_BIT };
@@ -110,6 +113,9 @@ impl Section {
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: 呼んだスレッドの Windows のスレッド ID
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, ThreadId) -> Result<u32, End>)]
 pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
@@ -121,6 +127,9 @@ pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> R
 /// - 後: 状態 (LockCount、RecursionCount、OwningThread、LockSemaphore) をゲストの欄へ書き写す。書けなければ access violation の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<Option<Reply>, End>)]
 fn mirror(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, eip: u32) -> Result<Option<Reply>, End> {
     let section = ctx.dll().sections.get(&at.get()).ok_or(state("クリティカルセクションの状態が無い"))?;
     let fields = [
@@ -147,6 +156,9 @@ fn unknown(api: &'static str) -> End {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     Ok(initialize(ctx, "InitializeCriticalSection", Va::new(cs), Spin(DEFAULT_SPIN))?.unwrap_or(Reply::Return(0)))
 }
@@ -199,6 +211,9 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
 /// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
@@ -226,6 +241,9 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
 /// - 後: 持ち主が無いか自分なら入って (入った回数を足して) `true`、他のスレッドが持てば何もせず `false`
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
 fn acquire(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, me: u32) -> Result<bool, End> {
     let section = ctx.dll_mut().sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
@@ -252,6 +270,9 @@ fn acquire(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, me: u32) -> Result<bool, En
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待つスレッドに数えた後で止まる
 /// - 順序: 待つスレッドに数えて書き写してから待つ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, bool) -> Result<Reply, End>)]
 pub(in crate::win) fn enter(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, retry: bool) -> Result<Reply, End> {
     let at = ctx.at();
     let thread = ctx.thread();
@@ -291,6 +312,9 @@ pub(in crate::win) fn enter(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, retry: boo
 /// - 後: 起こされたスレッドが入り直す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入り直す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, WaitOutcome) -> Result<Reply, End>)]
 pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, outcome: WaitOutcome) -> Result<Reply, End> {
     match outcome {
         WaitOutcome::Signaled { .. } => enter(ctx, cs, true),
@@ -307,6 +331,9 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, outcome: W
 /// - 後: 待ったまま終わったスレッドを待つスレッドの数から除く (状態が無ければ何もしない)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Kernel32, u32) -> Result<(), End>)]
 pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), End> {
     if let Some(section) = kernel32.sections.get_mut(&cs) {
         section.waiters = section.waiters.checked_sub(1).ok_or(state("待つスレッドの数"))?;
@@ -319,6 +346,9 @@ pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), En
 /// - 後: EnterCriticalSection: 入るまで待つ
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待つスレッドに数えた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     enter(ctx, cs, false)
 }
@@ -328,6 +358,9 @@ fn enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Res
 /// - 後: 入れれば入って書き写し TRUE、入れなければ何もせず FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入った後で書き写せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn try_enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TryEnterCriticalSection";
@@ -347,6 +380,9 @@ fn try_enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) ->
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で止まる
 /// - 順序: 持ち主を外してから起こす
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn leave_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();

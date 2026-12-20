@@ -59,6 +59,9 @@ thread_local! {
 /// - 前: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しの間だけ使う @caller
 /// - 後: `load` なら `addr` から `data` へ読み、でなければ `data` を書く。速い経路で引く長さ (abi::fills) で答えられたら頁を速い経路の表に載せる。見張った頁を書いたらつなぎを全て外し、外したことを覚える。(結果, 読み出しなら失敗で 1・成功で 0、書き込みなら Stored の番号)
 /// - 変える: bus, data
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B>(*mut (), bool, u32, &mut [u8], Running) -> Accessed)]
 fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code: Running) -> Accessed {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
     // LENT から外す。呼び出しの間、`&mut B` そのものは使わない (ブロックを呼んでいるだけ)。
@@ -98,6 +101,9 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
 /// - 前: `lent.chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しの間だけ使う @caller
 /// - 拒む: `running` が入口のブロックの先頭でも、つないだブロックの先頭でもなければ `None`
 /// - 後: 先頭が `running` のブロックの命令 (入口のブロックか、つないだブロック)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(Lent, u32) -> Option<Running>)]
 fn running(lent: Lent, running: u32) -> Option<Running> {
     if running == lent.code.span.start {
         return Some(lent.code);
@@ -114,6 +120,9 @@ fn running(lent: Lent, running: u32) -> Option<Running> {
 ///
 /// # 契約
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(bool, u32, u32, u32) -> i32)]
 pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some(lent) = LENT.with(Cell::get) else { return -1 };
     let Some(code) = (if load { Some(lent.code) } else { running(lent, running_at) }) else { return -1 };
@@ -134,6 +143,9 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 ///
 /// # 契約
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32) -> i64)]
 pub fn load_word(addr: u32, len: u32) -> i64 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -156,6 +168,9 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 ///
 /// # 契約
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -229,6 +244,9 @@ impl Engine for JsEngine {
     type Module = i32;
     type Error = &'static str;
 
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<i32>, &str>)]
     fn instantiate(&mut self, batch: &Batch) -> Result<Vec<i32>, &'static str> {
         let mut modules = vec![-1; batch.count()];
         if imports::instantiate(batch.bytes(), &mut modules) < 0 || modules.iter().any(|module| *module < 0) {
@@ -245,6 +263,9 @@ impl Engine for JsEngine {
         Ok(modules)
     }
 
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (解放するだけ)
+    #[flux_rs::spec(fn(&mut Self, i32) -> ())]
     fn release(&mut self, module: i32) {
         // 返す module が表に残っていれば、表から届かなくしてから返す。
         if self.linked {
@@ -262,10 +283,16 @@ impl Engine for JsEngine {
         imports::release(module);
     }
 
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.held
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &i32) -> Result<(), &str>)]
     fn link(&mut self, start: u32, module: &i32) -> Result<(), &'static str> {
         if imports::link(*module, abi::link_slot(start), start) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
@@ -279,12 +306,19 @@ impl Engine for JsEngine {
         self.linked = false;
     }
 
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+    #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut Cpu, &mut B, abi::Run, Running, &Chain) -> Result<Called, &str>)]
     fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, &'static str> {
         let mut state = imports::State([0; abi::STATE_LEN]);
-        let (integer, simd) = state.0.split_at_mut(abi::INTEGER_LEN);
+        let (integer, rest) = state.0.split_at_mut(abi::INTEGER_LEN);
+        let (simd, x87) = rest.split_at_mut(abi::SIMD_LEN);
         integer.copy_from_slice(&abi::encode(cpu, bases(bus)?));
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             simd.copy_from_slice(&abi::encode_simd(cpu));
+        }
+        if run.sync.x87 {
+            x87.copy_from_slice(&abi::encode_x87(cpu));
         }
         FAULT.with(|cell| cell.set(None));
         UNLINKED.with(|cell| cell.set(false));
@@ -295,10 +329,14 @@ impl Engine for JsEngine {
         if number < 0 {
             return Err("V8 でブロックの実行が失敗した");
         }
-        let (integer, simd) = state.0.split_at(abi::INTEGER_LEN);
+        let (integer, rest) = state.0.split_at(abi::INTEGER_LEN);
+        let (simd, x87) = rest.split_at(abi::SIMD_LEN);
         let returned = abi::decode(integer, cpu).ok_or("ブロックの状態の記憶が読めない")?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             abi::decode_simd(simd, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        }
+        if run.sync.x87 {
+            abi::decode_x87(x87, cpu).ok_or("ブロックの状態の記憶が読めない")?;
         }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
     }

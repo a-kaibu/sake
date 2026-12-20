@@ -111,6 +111,9 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 先頭で止まれば Empty、持ち上げたが module を作れなければ Unemitted
     /// - 後: 最大 `limit` ([`Compiler::with_limit`]) 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも、バイト列はどの長さでも (短ければ読めずに拒む)
+    #[flux_rs::spec(fn(&Self, u32, &[u8], Option<Gate>) -> Result<Compiled, Error>)]
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
@@ -133,7 +136,6 @@ impl Compiler {
         let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits);
         meter.leave(open);
         let wasm = wasm.ok_or(Error::Unemitted)?;
-        let simd = ir.effects.iter().any(|effect| effect.touches_xmm());
-        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, simd })
+        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, sync: crate::abi::Sync::of(&ir.effects) })
     }
 }

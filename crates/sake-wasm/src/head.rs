@@ -37,6 +37,9 @@ impl Imports {
     /// # 契約
     /// - 後: import する関数 (関数の番号の順)。Memory は Import::ALL の先頭の読み書きの二つ @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
+    #[flux_rs::spec(fn(Self) -> &[Import])]
     pub const fn functions(self) -> &'static [Import] {
         match self {
             Imports::All => &Import::ALL,
@@ -93,6 +96,9 @@ impl Head {
     /// # 契約
     /// - 後: 頭のバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
+    ///
+    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -102,6 +108,9 @@ impl Head {
     /// # 契約
     /// - 後: `env.chain` の関数の番号 (import した演算とメモリの関数の後) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn chain(&self) -> u32 {
         self.chain
     }
@@ -111,6 +120,9 @@ impl Head {
     /// # 契約
     /// - 後: `env.flags` の関数の番号 (`env.chain` の後) @test(the_flags_function_matches_lazy_apply_for_every_op)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn flags(&self) -> u32 {
         self.flags
     }

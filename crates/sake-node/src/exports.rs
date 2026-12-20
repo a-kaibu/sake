@@ -23,6 +23,9 @@ use crate::host::{JsClock, JsHost};
 /// # 契約
 /// - 後: 数 `calls` を一つ増やす
 /// - 変える: calls
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (数えを足すだけ)
+#[flux_rs::spec(fn(&Cell<u64>) -> ())]
 fn count(calls: &Cell<u64>) {
     calls.set(calls.get().wrapping_add(1));
 }
@@ -48,6 +51,9 @@ thread_local! {
 /// # 契約
 /// - 後: 型の領域を 0 の `len` バイトにして回数を `limit` にし、その先頭を返す (次の sake_run_profiled が使って空にする) @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
+#[flux_rs::spec(fn(usize, u32) -> *mut u8)]
 pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
     CAPTURE.with(|capture| {
         let mut capture = capture.borrow_mut();
@@ -63,6 +69,9 @@ pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
 /// # 契約
 /// - 後: 入力の領域を 0 の `len` バイトにし、その先頭を返す (次に sake_input か sake_run を呼ぶまで JavaScript が書いてよい) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
+#[flux_rs::spec(fn(usize) -> *mut u8)]
 pub extern "C" fn sake_input(len: usize) -> *mut u8 {
     INPUT.with(|input| {
         let mut input = input.borrow_mut();
@@ -72,11 +81,28 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
     })
 }
 
+/// UTF-16 の単位一つを、名前の照合の大文字の表 (`sake::host::fold_unit`、Windows 実機の LCMAP_UPPERCASE と同じ表) で
+/// 写す。JavaScript のホストが node:fs の名前を Windows と同じく大文字と小文字の違いを除いて照合するのに使う
+/// (JavaScript の toLowerCase の表は Windows と違う)。16 ビットに収まらない値はそのまま返す。
+///
+/// 篩型で絞らない: JavaScript は 32 ビットの全ての値を渡しうる
+///
+/// # 契約
+/// - 後: 16 ビットに収まれば `fold_unit` の写し、他は `unit` そのまま @test(node_names_are_matched_with_the_measured_upper_table)
+#[unsafe(no_mangle)]
+#[flux_rs::sig(fn(u32) -> u32)]
+pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
+    u16::try_from(unit).map_or(unit, |unit| u32::from(sake::host::fold_unit(unit)))
+}
+
 /// 出力の領域の先頭。
 ///
 /// # 契約
 /// - 後: 出力の領域の先頭 (次に出力を書く関数を呼ぶまで読める) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
+#[flux_rs::spec(fn() -> *const u8)]
 pub extern "C" fn sake_output() -> *const u8 {
     OUTPUT.with(|output| output.borrow().as_ptr())
 }
@@ -86,6 +112,9 @@ pub extern "C" fn sake_output() -> *const u8 {
 /// # 契約
 /// - 後: 出力の領域のバイト数 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_output_len() -> usize {
     OUTPUT.with(|output| output.borrow().len())
 }
@@ -98,6 +127,9 @@ fn set_output(text: &str) {
 
 /// # 契約
 /// - 後: 出力の領域を `bytes` にする
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[u8]) -> ())]
 fn set_output_bytes(bytes: &[u8]) {
     OUTPUT.with(|output| {
         let mut output = output.borrow_mut();
@@ -111,6 +143,9 @@ fn set_output_bytes(bytes: &[u8]) {
 /// # 契約
 /// - 後: 受け口の module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
+#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_jit_adapter() -> usize {
     set_output_bytes(&adapter::module());
     sake_output_len()
@@ -121,6 +156,9 @@ pub extern "C" fn sake_jit_adapter() -> usize {
 /// # 契約
 /// - 後: つなぎの module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
+#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_jit_chain() -> usize {
     set_output_bytes(&sake_wasm::chain::module());
     sake_output_len()
@@ -130,6 +168,9 @@ pub extern "C" fn sake_jit_chain() -> usize {
 ///
 /// # 契約
 /// - 後: 演算 `import` の引数 `args` の答えの一語目。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (返り値を並べるだけ)
+#[flux_rs::spec(fn(Import, &[i32]) -> i64)]
 fn answer(import: Import, args: &[i32]) -> i64 {
     HELPER_CALLS.with(count);
     let [low, high] = adapter::answer(import, args);
@@ -173,6 +214,9 @@ arith! {
 /// # 契約
 /// - 後: 直前の演算の答えの二語目 (まだ無ければ -1) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
+#[flux_rs::spec(fn() -> i64)]
 pub extern "C" fn sake_jit_high() -> i64 {
     HIGH.with(Cell::get)
 }
@@ -182,6 +226,9 @@ pub extern "C" fn sake_jit_high() -> i64 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、load_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(u32, u32) -> i64)]
 pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
     MEMORY_CALLS.with(count);
     load_word(addr, len)
@@ -192,6 +239,9 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、store_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     store_word(addr, len, value, running)
@@ -202,6 +252,9 @@ pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) 
 /// # 契約
 /// - 後: メモリの import の受け渡しの領域の先頭 (SCRATCH_LEN バイト) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
+#[flux_rs::spec(fn() -> *mut u8)]
 pub extern "C" fn sake_jit_scratch() -> *mut u8 {
     SCRATCH.with(|scratch| scratch.as_ptr().cast::<u8>())
 }
@@ -212,6 +265,9 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、memory (`load` が 0 でなければ読む) の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     memory(load != 0, addr, len, running)
@@ -219,6 +275,9 @@ pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) 
 
 /// # 契約
 /// - 後: 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告
+///
+/// 篩型で絞らない: 個数はどの値でも (文に写すだけ)
+#[flux_rs::spec(fn(&Outcome, Option<(Stats, usize, usize)>) -> String)]
 fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
     let mut text = format!(
         "end {:?}\nsteps {}\ntime {}\npeak_guest_bytes {}\nmemory_calls {}\nhelper_calls {}\n",
@@ -247,6 +306,9 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 /// # 契約
 /// - 後: 入力の領域の実行ファイルを、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら baseline だけの V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`translate` が 0・1・2 でも `speakers` が 0・1 でもなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks) @test(baseline_v8_blocks_match_the_reference)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(u32, u64, u32, u32) -> u32)]
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
     execute(translate, step_limit, speakers, bench, Record::Off)
 }
@@ -259,6 +321,9 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 /// # 契約
 /// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠と、出来事・ブロック・数・実装していない import の記録 (直前の sake_capture の型の API は引数と戻り値も) を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(u32, u64, u32, u32, u64) -> u32)]
 pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64) -> u32 {
     execute(translate, step_limit, speakers, bench, Record::On(NonZeroU64::new(every)))
 }
@@ -268,6 +333,9 @@ pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u
 /// # 契約
 /// - 後: 直前の sake_run_profiled の記録 (無ければ空) を出力の領域へ書き、持っていた記録を空にして、そのバイト数を返す @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_profile() -> usize {
     let text = PROFILE.with(|profile| core::mem::take(&mut *profile.borrow_mut()));
     set_output(&text);
@@ -288,6 +356,9 @@ enum Record {
 /// # 契約
 /// - 後: `executor` で `exe` を `options` で実行した結果。`record` が取るなら、その枠の記録を PROFILE へ置く
 /// - 変える: host
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn<X>(&mut JsHost, X, &[u8], Options, Record) -> Outcome)]
 fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Options, record: Record) -> Outcome {
     match record {
         Record::Off => {
@@ -310,6 +381,9 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 ///
 /// # 契約
 /// - 後: sake_run と同じ実行・報告・終了コード。`record` が取るなら、記録を PROFILE へ置く
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(u32, u64, u32, u32, Record) -> u32)]
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: Record) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
     MEMORY_CALLS.with(|calls| calls.set(0));

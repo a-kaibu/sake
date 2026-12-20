@@ -83,6 +83,9 @@ pub struct Walk {
 /// - 後: `bytes` の後ろに `text` と、`room` バイトまでの 0 を足す (`text` が `room` 以上なら `room` バイトに切る。表は
 ///   ビルドで欄に収まると確かめてある) @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Vec<u8>, &[u8], usize))]
 fn push_name(bytes: &mut Vec<u8>, text: &[u8], room: usize) {
     let start = bytes.len();
     bytes.extend_from_slice(text);
@@ -94,6 +97,9 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests fontenum::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(188);
         for word in self.font {
@@ -109,6 +115,9 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、他は 0 @test(sake::guests fontenum::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn metrics(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(METRIC_LEN);
         for word in self.metric.into_iter().chain(self.truetype.into_iter().flatten()) {
@@ -126,6 +135,9 @@ impl Listed {
 /// - 後: 残りが在れば次の書体で呼び戻しを呼び (列挙を `thread` の列に戻す)、無ければ `last` @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: gdi
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, Walk, u32) -> Result<Reply, End>)]
 fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u32) -> Result<Reply, End> {
     let Some(index) = walk.rest.pop() else {
         return Ok(Reply::Return(last));
@@ -144,6 +156,9 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u
 /// - 後: 呼び戻しが 0 なら列挙を終えて 0、他は次の書体へ (最後なら呼び戻しの答え) @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: gdi
 /// - 失敗: 変えうる gdi — 列挙を外した後で止まる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, u32) -> Result<Reply, End>)]
 pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: u32) -> Result<Reply, End> {
     let walk = gdi.fonts_walking.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の書体の列挙が無い"))?;
     if result == 0 {
@@ -156,6 +171,9 @@ pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: 
 ///
 /// # 契約
 /// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(CodePage) -> &[Listed])]
 fn rows_of(page: CodePage) -> &'static [Listed] {
     match page {
         CodePage::Japanese => &FONT_ROWS_932,
@@ -168,6 +186,9 @@ fn rows_of(page: CodePage) -> &'static [Listed] {
 /// # 契約
 /// - 拒む: 測っていない文字集合と名前の組なら `None`
 /// - 後: そのコードページの表で、文字集合が同じで、名前が大文字と小文字 (ASCII) を除いて同じ列挙の番号の列 @test(sake::guests fontenum::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(CodePage, u8, &[u8]) -> Option<&[u16]>)]
 fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> {
     let lists = match page {
         CodePage::Japanese => &FONT_LISTS_932,
@@ -186,6 +207,9 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     dc_ref_of(ctx.dll(), API, dc)?;

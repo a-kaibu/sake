@@ -35,7 +35,10 @@ enum Answer {
 /// - 後: `target` へ `change(前の値)` を書き、`answer` が `New` なら書いた値、`Old` なら前の値を返す。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読んだ後で書けずに止まる
-fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: impl FnOnce(u32) -> u32, answer: Answer) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn<F>(&mut Ctx<Kernel32>, u32, F, Answer) -> Result<Reply, End>)]
+fn exchange<F: FnOnce(u32) -> u32>(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: F, answer: Answer) -> Result<Reply, End> {
     let at = ctx.at();
     let old = match abi::read_value::<[u8; 4]>(ctx.process(), ctx.env(), Va::new(target)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
@@ -56,6 +59,9 @@ fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: impl FnOnce(u3
 /// - 後: 1 を足して (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
     exchange(ctx, target, |value| value.wrapping_add(1), Answer::New)
 }
@@ -65,6 +71,9 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 /// - 後: 1 を引いて (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の decrement・decrement.wrap) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
     exchange(ctx, target, |value| value.wrapping_sub(1), Answer::New)
 }
@@ -74,6 +83,9 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 /// - 後: `value` を書いて前の値を返す (guest/krkrboot.golden の exchange・exchange.odd) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
     exchange(ctx, target, move |_| value, Answer::Old)
 }

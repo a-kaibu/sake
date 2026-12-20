@@ -29,6 +29,9 @@ impl Reader<'_> {
     /// - 後: 今の位置の小さい端の語を返し、位置を 4 進める
     /// - 変える: self.at
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u32, End>)]
     fn word(&mut self) -> Result<u32, End> {
         let end = self.at.checked_add(4).ok_or(state("記述の位置"))?;
         let mut four = [0u8; 4];
@@ -42,6 +45,9 @@ impl Reader<'_> {
     /// - 後: 今の位置から `N` 語を順に読み、位置を `4 * N` 進める
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた語の分だけ位置が進む
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読んで進めるだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<[u32; N], End>)]
     fn words<const N: usize>(&mut self) -> Result<[u32; N], End> {
         let mut out = [0u32; N];
         for word in &mut out {
@@ -61,6 +67,9 @@ impl Writer {
     /// # 契約
     /// - 後: 語を小さい端の 4 バイトで足す
     /// - 変える: self.bytes
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
     fn word(&mut self, value: u32) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
@@ -68,6 +77,9 @@ impl Writer {
     /// # 契約
     /// - 後: 語を順に小さい端の 4 バイトずつ足す
     /// - 変える: self.bytes
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u32]))]
     fn words(&mut self, values: &[u32]) {
         for value in values {
             self.word(*value);
@@ -100,6 +112,9 @@ pub(super) trait Layout: Sized {
     /// - 拒む: 長さが [`Layout::LEN`] でないか読み残しがあれば内部の不変条件の違反
     /// - 後: `bytes` を読んだ構造体
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u8]) -> Result<Self, End>)]
     fn read(bytes: &[u8]) -> Result<Self, End> {
         let mut from = Reader { bytes, at: 0 };
         let value = Self::take(&mut from)?;
@@ -113,6 +128,9 @@ pub(super) trait Layout: Sized {
     ///
     /// # 契約
     /// - 後: `put` が書く [`Layout::LEN`] バイト
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
         let mut to = Writer::default();
         self.put(&mut to);

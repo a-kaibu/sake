@@ -60,6 +60,9 @@ fn wrap(x: &str, range: Range) -> (String, Range) {
 /// - 前: `ranges` はブロックの `node` より前の値の範囲 @caller
 /// - 拒む: 線形でない値なら `None` (変数どうしの積・上位の積、ビットごとの演算、ずらす量が定数でないシフト、除数が定数でない割り算、読み出しの値)
 /// - 後: 値 `node` を `[0, 2^32)` の整数とした式 (Bin::apply・Wide::apply と同じ値) と、値の範囲 @test(constant_divisions_become_multiplications)
+///
+/// 篩型で絞らない: 範囲の並びはどの長さでも (届かない値は線形でないものとして拒む)
+#[flux_rs::spec(fn(char, &Block, &[Range], Node) -> Option<(String, Range)>)]
 fn expr(prefix: char, block: &Block, ranges: &[Range], node: Node) -> Option<(String, Range)> {
     let name = |value: Value| alloc::format!("{prefix}{}", value.0);
     let range = |value: Value| ranges.get(value.index()).copied().unwrap_or(WORD);
@@ -132,6 +135,9 @@ fn expr(prefix: char, block: &Block, ranges: &[Range], node: Node) -> Option<(St
 /// # 契約
 /// - 前: `n` は `op` の符号の 64 ビットの被除数の式 @caller
 /// - 後: `op` の `[0, 2^32)` の整数の式。符号つきは 0 の方向へ丸める商と、被除数と同じ符号の余り
+///
+/// 篩型で絞らない: 除数はどの値でも (0 なら Wide::apply と同じく商と余りは 0 の式)
+#[flux_rs::spec(fn(Wide, &str, u32) -> String)]
 fn wide(op: Wide, n: &str, d: u32) -> String {
     let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
     if d == 0 {
@@ -150,8 +156,8 @@ fn wide(op: Wide, n: &str, d: u32) -> String {
     let over = alloc::format!("(or (< {q} {low}) (>= {q} {high}))");
     match op {
         // 収まる商は [-2^31, 2^32) の中、余りの絶対値は除数より小さいので、どちらも一度だけ回り込む。
-        Wide::DivU | Wide::DivS => alloc::format!("(ite {over} 0 {})", wrap(&q, (-(1i128 << 31), (1i128 << 32).saturating_sub(1))).0),
-        Wide::RemU | Wide::RemS => alloc::format!("(ite {over} 0 {})", wrap(&alloc::format!("(- {n} (* {q} {divisor}))"), ((1i128 << 32).saturating_neg().saturating_add(1), (1i128 << 32).saturating_sub(1))).0),
+        Wide::DivU | Wide::DivS => alloc::format!("(ite {over} 0 {})", wrap(&q, (-0x8000_0000i128, 0xFFFF_FFFFi128)).0),
+        Wide::RemU | Wide::RemS => alloc::format!("(ite {over} 0 {})", wrap(&alloc::format!("(- {n} (* {q} {divisor}))"), (-0xFFFF_FFFFi128, 0xFFFF_FFFFi128)).0),
         Wide::OverU | Wide::OverS => alloc::format!("(ite {over} 1 0)"),
     }
 }

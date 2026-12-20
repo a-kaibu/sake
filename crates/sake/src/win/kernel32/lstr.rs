@@ -28,6 +28,9 @@ pub static APIS: [Api; 4] = [
 /// - 後: `at` のバイト
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 理由を覚える
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut abi::Batch, u32) -> Result<u8, MemFault>)]
 fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
     let mut byte = [0];
     mem.read(Va::new(at), &mut byte)?;
@@ -43,6 +46,9 @@ fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
 /// - 順序: 一バイト読んでは書く
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut abi::Batch, u32, u32) -> Result<(), MemFault>)]
 fn copy_all(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32) -> Result<(), MemFault> {
     let mut offset = 0u32;
     loop {
@@ -65,6 +71,9 @@ fn copy_all(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32) -> Result<(), MemF
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
 /// - 順序: 一バイト読んでから、0 か残りが 1 以下かを確かめ、そうでなければ書く
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut abi::Batch, u32, u32, u32) -> Result<(), MemFault>)]
 fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32, count: u32) -> Result<(), MemFault> {
     if count == 0 {
         return Ok(());
@@ -90,6 +99,9 @@ fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32, count: u32) ->
 /// - 後: 終わりの 0 を含めない長さ
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 理由を覚える
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut abi::Batch, u32) -> Result<u32, MemFault>)]
 fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
     let mut len = 0u32;
     while byte_at(mem, text.wrapping_add(len))? != 0 {
@@ -103,6 +115,9 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 /// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, to, from))? {
         Ok(()) => Ok(Reply::Return(to)),
@@ -115,6 +130,9 @@ fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<
 /// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_counted(mem, to, from, count))? {
         Ok(()) => Ok(Reply::Return(to)),
@@ -127,6 +145,9 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32
 /// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, text))? {
         Ok(len) => Ok(Reply::Return(len)),

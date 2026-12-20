@@ -34,6 +34,9 @@ pub trait Clock {
     /// # 契約
     /// - 後: 前に返した値より小さくない時刻 (ナノ秒) @test(nested_frames_add_up_to_their_parent)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻は時計に応じた任意の値。単調 (減らない) は呼び出しをまたぐ性質で篩型には書けない
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64;
 }
 
@@ -197,7 +200,10 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     ///
     /// # 契約
     /// - 後: 出来事を `max_events` 個まで覚え、超えた分は捨てて数える記録器 @test(every_event_is_kept_or_counted)
+    ///
+    /// 篩型で絞らない: 上限は任意の値 (0 なら全て捨てて数える)
     #[must_use]
+    #[flux_rs::spec(fn(Self, usize) -> Recorder<C, A>)]
     pub const fn with_max_events(mut self, max_events: usize) -> Self {
         self.max_events = max_events;
         self
@@ -226,6 +232,9 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// # 契約
     /// - 後: 時計の今の時刻。読んだ回数を一つ増やす
     /// - 変える: self.clock, self.reads
+    ///
+    /// 篩型で絞らない: 時計の読みは任意の値
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now(&mut self) -> u64 {
         self.reads = self.reads.saturating_add(1);
         self.clock.now_ns()
@@ -267,7 +276,10 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     ///
     /// # 契約
     /// - 後: 開いている枠の数 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
+    ///
+    /// 篩型で絞らない: 開いている枠の数は入れ子に応じた任意の値
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn depth(&self) -> usize {
         self.stack.len()
     }
@@ -366,6 +378,8 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
         self.close();
     }
 
+    /// 篩型で絞らない: 命令の数は任意の値 (飽和して足す)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn steps(&mut self, steps: u64) {
         let at = self.current();
         if let Some(node) = self.nodes.get_mut(at.0) {
@@ -377,14 +391,20 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
         self.sampling
     }
 
+    /// 篩型で絞らない: 基底と大きさは任意の値 (名前の表に覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32, u32))]
     fn module(&mut self, name: &str, base: u32, size: u32) {
         self.names.module(name, base, size);
     }
 
+    /// 篩型で絞らない: アドレスは任意の値 (名前の表に覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &str))]
     fn symbol(&mut self, addr: u32, name: &str) {
         self.names.symbol(addr, name);
     }
 
+    /// 篩型で絞らない: 時刻は任意の値 (上限までは順に覚え、超えた分は数える)
+    #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn event(&mut self, at_ns: u64, event: Event) {
         if self.events.len() >= self.max_events {
             self.dropped = self.dropped.saturating_add(1);
@@ -412,6 +432,8 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
         *seen = *seen || called;
     }
 
+    /// 篩型で絞らない: 数は任意の値 (名前の表に置くだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u64))]
     fn stat(&mut self, key: &'static str, value: u64) {
         self.stats.insert(key, value);
     }

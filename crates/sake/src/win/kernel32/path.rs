@@ -38,6 +38,9 @@ const fn forbidden(c: char) -> bool {
 /// # 契約
 /// - 拒む: 1252 で ASCII でないバイトは扱わない
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Result<String, PathError>)]
 fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
     match code_page {
         CodePage::Western if name.is_ascii() => Ok(name.iter().map(|byte| char::from(*byte)).collect()),
@@ -87,6 +90,9 @@ pub const MAX_PATH_CHARS: usize = 259;
 /// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
 /// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<HostPath, PathError>)]
 pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
@@ -174,6 +180,9 @@ pub struct FullName {
 /// # 契約
 /// - 拒む: そのコードページに無い文字は扱わない
 /// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&str, CodePage) -> Result<Vec<u8>, PathError>)]
 pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
@@ -197,6 +206,9 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
 /// # 契約
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
 /// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
 pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
     let path = resolve(name, code_page, current)?;
     let Some((last, parents)) = path.parts().split_last() else {
@@ -221,6 +233,9 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 /// # 契約
 /// - 拒む: `code_page` に無い文字は扱わない
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let text = format!("C:\\{}", current.parts().join("\\"));
     encode_text(&text, code_page)
@@ -241,6 +256,9 @@ pub struct Search {
 /// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<Search, PathError>)]
 pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Search, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
@@ -308,22 +326,21 @@ fn globs(pattern: &str) -> Vec<Glob> {
     out
 }
 
-/// 一文字を大文字にした形 (NTFS の大文字の表の照合)。
+/// 一文字を大文字にした形 (NTFS の大文字の表の照合。`crate::host::fold_name` と同じ表)。
 ///
 /// # 契約
-/// - 後: 大文字が一文字ならその大文字、他はそのまま @test(dos_wildcards_match_like_windows)
+/// - 後: 基本多言語面の文字は測った大文字の表で写した文字、補助面の文字はそのまま @test(dos_wildcards_match_like_windows) @test(sake::guests namecase::the_default_host_matches_windows)
 fn upper(c: char) -> char {
-    let mut upper = c.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(one), None) => one,
-        (Some(_), Some(_)) | (None, _) => c,
-    }
+    crate::host::fold_char(c)
 }
 
 /// NT の型紙 `globs` が名前 `name` に合うか。
 ///
 /// # 契約
 /// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 @test(dos_wildcards_match_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[Glob], &[char]) -> bool)]
 fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
     let Some((first, rest)) = globs.split_first() else { return name.is_empty() };
     match first {
@@ -361,9 +378,11 @@ pub fn matches(pattern: &str, name: &str) -> bool {
 /// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
 ///
 /// # 契約
-/// - 後: 各々の文字を大文字にした UTF-16 の単位の並び @test(dos_wildcards_match_like_windows)
+/// - 後: 各々の UTF-16 の単位を測った大文字の表で写した並び @test(dos_wildcards_match_like_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&str) -> Vec<u16>)]
 pub fn ntfs_order(name: &str) -> Vec<u16> {
-    let upper: String = name.chars().map(upper).collect();
-    upper.encode_utf16().collect()
+    name.encode_utf16().map(crate::host::fold_unit).collect()
 }

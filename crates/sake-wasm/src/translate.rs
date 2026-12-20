@@ -19,9 +19,9 @@ pub struct Block {
     pub bytes: u32,
     /// module。
     pub wasm: Vec<u8>,
-    /// XMM か MXCSR を読み書きする (最適化の段の SSE の作用がある)。baseline のブロックは SSE の命令を参照実行器に
-    /// 任せるので常に偽。
-    pub simd: bool,
+    /// 呼び出しの前後に写す状態の範囲 ([`crate::abi::Sync::of`]: 最適化の段の SSE・x87 の作用がある)。baseline のブロックは
+    /// SSE と x87 の命令を参照実行器に任せるので整数の部分だけ。
+    pub sync: crate::abi::Sync,
 }
 
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
@@ -74,6 +74,9 @@ pub(crate) const fn ends_block(op: Op) -> bool {
 /// - 後: `eip` からの、読めない命令・境界 `gate` (最初を除く) の前、ends_block の命令の後、または block_limit 個までのブロックと、その baseline の module @test(every_kind_of_instruction_runs_the_same_as_the_reference) @test(a_gate_stops_chained_blocks)
 /// - 変える: bus
 /// - 順序: 命令のバイトを `eip` から順に読む @test(every_run_matches_the_reference_from_cold_to_optimized)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, TargetProfile, &Head) -> Option<Block>)]
 pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head) -> Option<Block> {
     let mut insts: Vec<(u32, Inst)> = Vec::new();
     let mut at = eip;
@@ -93,5 +96,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), simd: false })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), sync: crate::abi::Sync::INTEGER })
 }

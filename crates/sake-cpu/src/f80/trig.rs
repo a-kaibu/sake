@@ -11,9 +11,9 @@ use super::wide::Wide;
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped};
 
 /// 実機の簡約に使う π × 2^64 の 66 ビットの近似。
-const PI_66: u128 = (0xC90F_DAA2_2168_C234u128 << 2) | 3;
-/// 級数を打ち切る項の大きさ (指数)。これより小さい項は 128 ビットの仮数の外。
-const NEGLIGIBLE: i32 = -140;
+const PI_66: u128 = 0x3_243F_6A88_85A3_08D3;
+// FLDPI の切り捨てた 64 ビットの仮数 C90FDAA22168C234 の下に、π の続きの 2 ビット (11) を足したもの。
+const _: () = assert!(PI_66 >> 2 == 0xC90F_DAA2_2168_C234 && PI_66 % 4 == 3);
 /// 実機がこの指数より小さい引数で級数を使わない境目 (checks/x86-oracle で測った)。
 const TINY: i32 = -68;
 
@@ -31,6 +31,9 @@ pub enum Trig {
 /// # 契約
 /// - 前: `x` は 0 でない有限の値で |x| < 2^63 @caller
 /// - 後: (q を 4 で割った余り、r)。r は厳密 (π の近似について) @test(reduced_arguments_drift_like_the_66_bit_pi)
+///
+/// 篩型で絞らない: 引数の還元はビットの並びの算術で、象限の番号は篩型に載らない
+#[flux_rs::spec(fn(F80) -> (u8, Wide))]
 fn reduce(x: F80) -> (u8, Wide) {
     let (exponent, significand) = x.unpack();
     let unbiased = exponent - BIAS;
@@ -41,19 +44,12 @@ fn reduce(x: F80) -> (u8, Wide) {
     let scaled = u128::from(significand) << u32::try_from(unbiased + 1).unwrap_or(0);
     let k = scaled / PI_66;
     let r = scaled % PI_66;
-    // r ÷ 2^64 は [0, π)。2r ÷ 2^65 で π/2 を PI_66 ÷ 2^65 として比べる。
-    let mut t = i128::try_from(r << 1).unwrap_or(0);
-    let half = i128::try_from(PI_66).unwrap_or(0);
-    let mut q = k.wrapping_mul(2);
-    if t >= half {
-        t -= half;
-        q = q.wrapping_add(1);
-    }
-    if t.saturating_mul(2) > half {
-        t -= half;
-        q = q.wrapping_add(1);
-    }
-    let quadrant = u8::try_from(q & 3).unwrap_or(0);
+    // r ÷ 2^64 は [0, π)。π/2 の倍数で最も近いもの (0・1・2 倍) は (4r + π) ÷ 2π を切り捨てた数で、
+    // π の近似 PI_66 は奇数なので丁度の半分は無い。残りを 2^65 倍の固定小数点の [-π/4, π/4] で持つ。
+    // 2r と最も近い倍数の積はどちらも 2^69 より小さいので、符号つきへの変換は値を変えず、引き算も回り込まない。
+    let nearest = (4 * r + PI_66) / (2 * PI_66);
+    let t = (2 * r).cast_signed().wrapping_sub((nearest * PI_66).cast_signed());
+    let [quadrant, ..] = (k.wrapping_mul(2).wrapping_add(nearest) % 4).to_le_bytes();
     (quadrant, Wide::from_fixed(t, 65))
 }
 
@@ -69,20 +65,18 @@ fn sin_cos(r: Wide) -> (Wide, Wide) {
     let square = r.mul(r);
     let (mut sin, mut cos) = (r, Wide::ONE);
     let (mut sin_term, mut cos_term) = (r, Wide::ONE);
-    let mut n: u64 = 1;
-    loop {
+    // 項は多くて 40 組 (n = 1, 3, …, 79)。
+    for n in (1u64..80).step_by(2) {
         // sin の項 r^(2k+1)/(2k+1)!、cos の項 r^(2k)/(2k)! を、符号を替えながら次へ進める。
-        cos_term = cos_term.mul(square).div_small(n * (n + 1)).neg();
-        sin_term = sin_term.mul(square).div_small((n + 1) * (n + 2)).neg();
+        cos_term = cos_term.mul(square).div_small(n.wrapping_mul(n.wrapping_add(1))).neg();
+        sin_term = sin_term.mul(square).div_small(n.wrapping_add(1).wrapping_mul(n.wrapping_add(2))).neg();
         cos = cos.add(cos_term);
         sin = sin.add(sin_term);
-        n += 2;
-        let sin_small = sin_term.is_zero() || sin_term.exponent < NEGLIGIBLE + r.exponent;
-        let cos_small = cos_term.is_zero() || cos_term.exponent < NEGLIGIBLE;
-        if (sin_small && cos_small) || n > 80 {
-            return (sin, cos);
+        if sin_term.negligible(r.exponent) && cos_term.negligible(0) {
+            break;
         }
     }
+    (sin, cos)
 }
 
 /// FSIN・FCOS・FSINCOS・FPTAN の命令。
@@ -121,11 +115,11 @@ impl F80 {
             }
             Class::Normal | Class::Denormal => {}
         }
-        if i32::from(self.exponent()) - BIAS >= 63 {
+        if crate::u16_to_i32(self.exponent()) - BIAS >= 63 {
             return Trig::OutOfRange;
         }
         let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
-        if i32::from(self.exponent()) - BIAS < TINY {
+        if crate::u16_to_i32(self.exponent()) - BIAS < TINY {
             // 実機は |x| < 2^-68 で級数を使わず、丸めの方向によらず sin x = tan x = x、cos x = 1 を返し、
             // 不正確だけを立てる (C1 = 0。非正規化数の x は DE と、結果が非正規化数なので UE も)。
             // 擬似非正規化数 (指数 0 で整数のビットが立つ) は、同じ値の正規化した形 (指数 1) にして UE は無し。
@@ -171,7 +165,10 @@ mod tests {
     use super::super::testing::{apart, of};
     use proptest::prelude::*;
 
-
+    /// 128 ビットの仮数の値を f64 へ (64 ビットの仮数へ丸めてから)。
+    fn wide_f64(w: Wide) -> f64 {
+        super::super::testing::f64_of(w.round(false, super::super::Precision::Extended, Rounding::Nearest))
+    }
 
     fn values(x: f64) -> (Rounded, Rounded) {
         match of(x).trig(Function::SinCos, Rounding::Nearest) {
@@ -196,7 +193,30 @@ mod tests {
         assert_eq!(nan, Rounded::exact(F80::INDEFINITE));
     }
 
+    /// ちょうど 2^-68 は級数で求める (小さい側の決まりは 2^-68 より小さい値だけ)。0 の方向へ丸めると、sin は x より
+    /// 小さく、cos は 1 より小さい。
+    #[test]
+    fn the_smallest_series_argument_is_two_to_the_minus_68() {
+        let x = of(f64::from_bits(0x3BB0_0000_0000_0000));
+        let Trig::Values(sin, cos) = x.trig(Function::SinCos, Rounding::Zero) else { panic!("範囲の外") };
+        assert_eq!(sin.value.exponent(), x.exponent() - 1);
+        assert_eq!(sin.value.significand, u64::MAX);
+        assert_eq!(cos.value.significand, u64::MAX);
+    }
+
     proptest! {
+        /// 簡約した引数は [-π/4, π/4] に収まり、象限と合わせて元の引数の sin・cos を与える (66 ビットの π の
+        /// ずれは 10^6 までなら 10^-13 より小さい)。
+        #[test]
+        fn reduced_arguments_stay_within_a_quarter_of_pi(x in 0.5f64..1.0e6) {
+            let (quadrant, r) = reduce(of(x));
+            let r = wide_f64(r);
+            prop_assert!(r.abs() <= core::f64::consts::FRAC_PI_4 * (1.0 + 1.0e-15), "{} {}", x, r);
+            let (s, c) = (r.sin(), r.cos());
+            let (sin, cos) = match quadrant { 0 => (s, c), 1 => (c, -s), 2 => (-s, -c), _ => (-c, s) };
+            prop_assert!((sin - x.sin()).abs() < 1.0e-9 && (cos - x.cos()).abs() < 1.0e-9, "{} {} {}", x, quadrant, r);
+        }
+
         /// |x| ≤ π/4 (簡約しない) では、64 ビットの仮数の結果を f64 へ丸めたものはホストの libm の sin・cos・tan と
         /// f64 の最後のビットの一つ分まで同じ。
         #[test]

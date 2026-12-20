@@ -71,6 +71,9 @@ impl Setting {
     /// # 契約
     /// - 後: 実行の設定のその欄を設定の値にする
     /// - 変える: options.speakers
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Self, &mut Options))]
     const fn apply(self, options: &mut Options) {
         match self {
             Setting::Speakers(speakers) => options.speakers = speakers,
@@ -174,6 +177,9 @@ fn quote(text: &str) -> String {
 /// # 契約
 /// - 拒む: 小文字の 16 進の 64 文字でなければ `None`
 /// - 後: 32 バイトの値
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&str) -> Option<[u8; 32]>)]
 fn hex(text: &str) -> Option<[u8; 32]> {
     let bytes = text.as_bytes();
     if bytes.len() != 64 || !bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)) {
@@ -312,6 +318,9 @@ impl Profile {
     /// - 拒む: `exe` の SHA-256 が対象と違えば `NotTarget`
     /// - 後: 回避策を順に当てた実行の設定 @test(an_applied_profile_runs_like_the_setting_itself)
     /// - 失敗: 何も変えない @test(other_executables_are_not_targets)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], Options) -> Result<Options, NotTarget>)]
     pub fn apply(&self, exe: &[u8], options: Options) -> Result<Options, NotTarget> {
         if Sha256::digest(exe).as_slice() != self.sha256 {
             return Err(NotTarget);

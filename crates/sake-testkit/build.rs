@@ -100,7 +100,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
     let mut out = String::from("// guest/guests.toml から sake-testkit の build.rs が作る。手で直さない。\n\n");
     let mut table = String::new();
     for entry in list {
-        let upper = entry.name.to_uppercase();
+        let upper = entry.name.to_ascii_uppercase();
         let name = &entry.name;
         let file = entry.file.clone().unwrap_or_else(|| format!("{name}.exe"));
         writeln!(out, "/// {}", entry.about)?;
