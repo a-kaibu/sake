@@ -1,7 +1,7 @@
 //! 規則の種類の約束: 実装の行を文字列で固定する規則 (`Kind::Pin`) を増やさず、誤りが戻らないことを試験で守る。
 //!
 //! - `pins-frozen`: `Kind::Pin` の規則は docs/lint-pins.txt に凍結したものだけ。行を文字列で切り出す道具
-//!   (`pinned::body`・`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
+//!   (`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
 //! - `guards-tested`: Pin を消した代わりに誤りを捕まえる試験を docs/guards.toml に挙げ、その試験が docs/tests.txt に
 //!   ある (docs/tests.txt の試験が実在し、CI で走ったことは test-budget と scripts/ci/test.sh が確かめる)。
 //!
@@ -20,7 +20,7 @@ pub(crate) const GUARDS: &str = "docs/guards.toml";
 /// 規則を書くディレクトリ。
 const LINT_SRC: &str = "crates/sake-lint/src/";
 /// 道具を定めるファイル (定める所は呼び出しに数えない)。
-const DEFINERS: [&str; 2] = ["crates/sake-lint/src/lib.rs", "crates/sake-lint/src/pinned.rs"];
+const DEFINERS: [&str; 1] = ["crates/sake-lint/src/lib.rs"];
 
 /// 規則の宣言から読んだ名前と種類。
 fn declared(repo: &Repo) -> Vec<(String, String, String)> {
@@ -59,12 +59,9 @@ fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
     rows
 }
 
-/// 行を文字列で切り出す道具を呼ぶか。
+/// 行を文字列で切り出す道具を呼ぶか (関数の本体を切り出す道具は消した: 呼べば型の誤りになる)。
 fn calls_pin_tools(text: &str) -> bool {
-    text.contains(".keeps(") || text.match_indices("body(").any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') && !text[..at].ends_with("fn ")
-    })
+    text.contains(".keeps(")
 }
 
 /// Pin の規則は凍結した一覧のものだけで、行を切り出す道具は一覧のファイルだけが呼ぶ。
@@ -91,7 +88,7 @@ pub fn pins_frozen(repo: &Repo, report: &mut Report) {
             continue;
         }
         if calls_pin_tools(text) && !rows.iter().any(|(_, file, _)| file == path) {
-            report.add(path, 1, "行を文字列で切り出す道具 (body・keeps) を、凍結した Pin のファイルの外で使った");
+            report.add(path, 1, "行を文字列で切り出す道具 (keeps) を、凍結した Pin のファイルの外で使った");
         }
     }
 }
@@ -167,12 +164,21 @@ fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
     }
     let last = name.rsplit("::").next().unwrap_or(name);
     let declared = repo.text(file).lines().any(|line| {
-        let code = line.trim_start();
-        ["fn ", "pub fn ", "pub(crate) fn ", "pub(super) fn ", "pub(in crate::win) fn ", "pub(in crate::win::gdi32) fn ", "const fn ", "pub const fn ", "pub(crate) const fn "]
-            .iter()
-            .any(|head| code.strip_prefix(head).is_some_and(|rest| rest.strip_prefix(last).is_some_and(|after| after.starts_with(['(', '<']))))
+        let code = without_visibility(line.trim_start());
+        let code = code.strip_prefix("const ").unwrap_or(code);
+        code.strip_prefix("fn ").and_then(|rest| rest.strip_prefix(last)).is_some_and(|after| after.starts_with(['(', '<']))
     });
     if declared { None } else { Some(format!("{file} に fn {last} が無い")) }
+}
+
+/// 行の初めの可視性 (`pub`・`pub(..)`) を除いた残り。
+fn without_visibility(code: &str) -> &str {
+    let Some(rest) = code.strip_prefix("pub") else { return code };
+    let rest = match rest.strip_prefix('(') {
+        Some(inside) => inside.split_once(')').map_or(rest, |(_, after)| after),
+        None => rest,
+    };
+    rest.strip_prefix(' ').unwrap_or(code)
 }
 
 /// 自己試験: 構造の規則を Pin にする。
@@ -188,9 +194,9 @@ fn unlisted_pin(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 構造の規則のファイルで行を切り出す。
-fn body_in_structure(repo: &mut Repo) {
-    repo.append("crates/sake-lint/src/size.rs", "fn pinned(text: &str) -> bool { crate::pinned::body(text, \"x\").is_empty() }");
+/// 自己試験: 構造の規則のファイルで行を固定する。
+fn keeps_in_structure(repo: &mut Repo) {
+    repo.append("crates/sake-lint/src/size.rs", "fn pinned(repo: &Repo, report: &mut Report) { report.keeps(repo, &[]); }");
 }
 
 /// 自己試験: 一覧に無い規則の名前を残す。
@@ -206,6 +212,11 @@ fn missing_test(repo: &mut Repo) {
 /// 自己試験: 守る関数の名前を変える (台帳を直さずに)。
 fn renamed_function(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/lstr.rs", |text| text.replacen("fn lstrcpy_a(", "fn lstrcpy_ansi(", 1).replace("lstrcpy_a)", "lstrcpy_ansi)"));
+}
+
+/// 自己試験: 可視性を絞った守る関数の名前を変える (台帳を直さずに)。
+fn renamed_scoped_function(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/menu/rect.rs", |text| text.replacen("pub(in crate::win::user32) fn relaid(", "pub(in crate::win::user32) fn relaid_again(", 1));
 }
 
 /// 自己試験: 守る関数を書かない約束を足す。
@@ -224,7 +235,7 @@ pub(crate) const FROZEN_RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "実装の行を文字列で固定する規則 (Kind::Pin) は docs/lint-pins.txt に凍結したものだけで増やさず、行を切り出す道具 (body・keeps) はそのファイルだけが使う",
     check: pins_frozen,
-    breaks: &[structure_to_pin, unlisted_pin, body_in_structure, stale_row],
+    breaks: &[structure_to_pin, unlisted_pin, keeps_in_structure, stale_row],
 };
 
 /// 規則: 試験で守る約束。
@@ -233,5 +244,5 @@ pub(crate) const GUARDS_RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "Pin の規則を消した代わりの約束 (docs/guards.toml) は、消した規則・守る振る舞い・docs/tests.txt にある試験と、製品のコードにある守る関数 (週次の変異試験が当てる) を持つ",
     check: guards_tested,
-    breaks: &[missing_test, live_rule, renamed_function, no_functions],
+    breaks: &[missing_test, live_rule, renamed_function, renamed_scoped_function, no_functions],
 };

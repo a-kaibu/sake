@@ -21,8 +21,8 @@ pub(super) const GATE: Gate = Gate { first: 0x2F00, last: 0x2FFF };
 const _: () = assert!(sake_harness::PAGE_BITS == PAGE_BITS);
 
 /// 差分試験のメモリ ([`sake_harness::Ram`]) に、メモリの識別 ([`Backing::space`]) を足したもの。
-/// 頁ごとの世代は、書き込みのたびに増える。見張った頁 ([`Backing::watch`]) は、別名の頁を含めて
-/// 世代が増えた書き込みを数える。比べるのは内容と識別だけ (見張りは翻訳の側の都合)。
+/// 頁ごとの世代は、書き込みのたびに増える。見張りの世代 ([`Backing::watch_epoch`]) は、見張った頁 ([`Backing::watch`]) の
+/// 世代が増えた書き込み (別名の頁から含む) と、見張りの集まりが変わるたびに進む。比べるのは内容と識別だけ (見張りは翻訳の側の都合)。
 #[derive(Clone, Debug)]
 pub(super) struct Ram {
     pub(super) mem: sake_harness::Ram,
@@ -31,7 +31,7 @@ pub(super) struct Ram {
     /// 真なら印を持たないメモリ ([`Backing::stamp`] が `None`。統括はいつも頁の世代を数え直す)。
     pub(super) stampless: bool,
     watched: std::collections::BTreeSet<u32>,
-    watched_writes: u64,
+    watch_epoch: u64,
 }
 
 impl PartialEq for Ram {
@@ -64,6 +64,10 @@ impl Backing for Ram {
         Generation { map: sake_guestmem::backing::MapId::Space(0), contents: self.mem.generation(page.number()) }
     }
 
+    fn mapping(&self, _: sake_guestmem::Page) -> sake_guestmem::backing::MapId {
+        sake_guestmem::backing::MapId::Space(0)
+    }
+
     fn space(&self) -> Space {
         Space(self.space, 0)
     }
@@ -74,15 +78,20 @@ impl Backing for Ram {
     }
 
     fn watch(&mut self, page: sake_guestmem::Page) {
-        self.watched.insert(page.number());
+        if self.watched.insert(page.number()) {
+            self.watch_epoch = self.watch_epoch.wrapping_add(1);
+        }
     }
 
     fn unwatch(&mut self) {
-        self.watched.clear();
+        if !self.watched.is_empty() {
+            self.watched.clear();
+            self.watch_epoch = self.watch_epoch.wrapping_add(1);
+        }
     }
 
-    fn watched_writes(&self) -> u64 {
-        self.watched_writes
+    fn watch_epoch(&self) -> u64 {
+        self.watch_epoch
     }
 
     /// 速い経路の表を持たない (全てのアクセスは遅い経路で答える)。
@@ -103,7 +112,7 @@ impl Backing for Ram {
 impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
-        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
+        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: std::collections::BTreeSet::new(), watch_epoch: 0 }
     }
 
     /// `addr` の頁の世代。
@@ -126,7 +135,7 @@ impl Bus for Ram {
         let stored = self.mem.store(addr, data);
         let hit = self.watched.iter().zip(before).any(|(page, generation)| self.mem.generation(*page) != generation);
         if hit {
-            self.watched_writes = self.watched_writes.wrapping_add(1);
+            self.watch_epoch = self.watch_epoch.wrapping_add(1);
         }
         stored
     }
@@ -268,4 +277,41 @@ pub(super) fn compare_case(seed: u64, case: Case, translator: &mut Jit) -> Resul
         return Err(format!("種 {seed} (最初の命令 {:?}): 参照 {expected:?} {cpu:?}、baseline {got:?} {cpu2:?}、メモリの一致 {}", case.first, ram == ram2));
     }
     Ok(())
+}
+
+/// 段 [`sake_meter::Phase::Link`] に入った回数を数える計測器。
+#[derive(Default)]
+pub(super) struct Links(pub(super) u64);
+
+impl sake_meter::Meter for Links {
+    fn enter(&mut self, frame: sake_meter::Frame) -> sake_meter::Open {
+        if frame == sake_meter::Frame::Phase(sake_meter::Phase::Link) {
+            self.0 = self.0.saturating_add(1);
+        }
+        sake_meter::Open::at(0)
+    }
+
+    fn leave(&mut self, _open: sake_meter::Open) {}
+
+    fn steps(&mut self, _steps: u64) {}
+
+    fn sampling(&self) -> Option<core::num::NonZeroU64> {
+        None
+    }
+
+    fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
+
+    fn symbol(&mut self, _addr: u32, _name: &str) {}
+
+    fn event(&mut self, _at_ns: u64, _event: sake_meter::Event) {}
+
+    fn block(&mut self, _run: sake_meter::BlockRun) {}
+
+    fn wants_args(&mut self, _module: &str, _name: &str) -> bool {
+        false
+    }
+
+    fn missing(&mut self, _module: &str, _symbol: &str, _called: bool) {}
+
+    fn stat(&mut self, _key: &'static str, _value: u64) {}
 }
