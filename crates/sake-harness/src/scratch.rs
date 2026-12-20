@@ -40,6 +40,11 @@ impl Scratch {
             match std::fs::create_dir(&dir) {
                 Ok(()) => return Ok(Scratch { dir }),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                // Windows では消し終わっていない (delete-pending) ディレクトリと同じ名前を作ると
+                // AlreadyExists でなく ACCESS_DENIED になる — 前の試験の消し残しが消え終わるまで
+                // 名前が取れないだけなので、埋まっている名前と同じく次の番号を試す。
+                // 親そのものが書けない環境では全ての番号が同じように失敗して、最後にエラーになる。
+                Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {}
                 Err(error) => return Err(error),
             }
         }
