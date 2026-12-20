@@ -56,7 +56,7 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    match one_language(API, resources.languages(&kind, &name))? {
+    match one_language(resources.languages(&kind, &name), ctx.core().code_page) {
         Some(data) => Ok(Reply::Return(module.wrapping_add(data.entry))),
         None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
     }

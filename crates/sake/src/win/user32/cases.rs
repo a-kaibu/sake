@@ -107,8 +107,6 @@ cases! {
         ModuleImageWithResources = "資源のディレクトリのあるモジュールの像",
         ModuleWithoutResources = "資源のディレクトリの無いモジュール",
         ModuleWithoutStringTable = "文字列の表の無いモジュール",
-        MultilingualResource = "複数の言語のある資源",
-        MultilingualStringTable = "複数の言語のある文字列の表",
         NameInvalidCp932In932 = "932 で CP932 として正しくない名前",
         NameNotAnsi = "ANSI にできない名前",
         NameNotInTable = "表に無い名前",

@@ -236,10 +236,9 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
         return Err(unsupported(name, User32Case::ModuleWithoutStringTable));
     }
     let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, User32Case::BlockNumber))?;
-    match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
-        [] => Ok(None),
-        [data] => block_string(api, ctx, module, *data, id % BLOCK).map(Some),
-        _ => Err(unsupported(name, User32Case::MultilingualStringTable)),
+    match super::rescursor::one_language(resources.languages(&Key::Id(RT_STRING), &Key::Id(block)), ctx.core().code_page) {
+        None => Ok(None),
+        Some(data) => block_string(api, ctx, module, data, id % BLOCK).map(Some),
     }
 }
 

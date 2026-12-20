@@ -129,28 +129,48 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
     Some(value)
 }
 
-/// モジュール `module` の資源の、言語が一つの在りか。
+/// モジュール `module` の資源の、選ばれた言語の在りか。
 ///
 /// # 契約
-/// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: 資源のディレクトリの無いモジュールなら `End`
+/// - 後: 選ばれた言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Ok(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, User32Case::ModuleWithoutResources));
     };
-    one_language(api, resources.languages(&Key::Id(kind), name))
+    Ok(one_language(resources.languages(&Key::Id(kind), name), core.code_page))
 }
 
-/// 言語ごとの在りかのうち、ただ一つのもの。
+/// 言語ごとの在りかのうち、実機の規則で選ばれる一つのもの。
 ///
 /// # 契約
-/// - 拒む: 複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
+/// - 拒む: なし
+/// - 後: 一つならそれ。複数なら中立・利用者の地域の第一言語・英語・最初の優先順。空なら `None` @test(the_rescursor_scenario_translated_matches_windows)
+pub(crate) fn one_language(languages: &[Data], code_page: crate::run::CodePage) -> Option<Data> {
+    // 利用者の地域は実行の設定の既定の ANSI コードページの地域 (実機測定 — スレッドの地域ではない:
+    // SetThreadLocale を 0x409 にしても日本語が選ばれた)。932 なら日本語 (0x0411)、他は英語 (0x0409)。
+    let locale = match code_page {
+        crate::run::CodePage::Japanese => 0x0411,
+        crate::run::CodePage::Western => 0x0409,
+    };
     match languages {
-        [] => Ok(None),
-        [data] => Ok(Some(*data)),
-        _ => Err(unsupported(api, User32Case::MultilingualResource)),
+        [] => None,
+        // 一つだけなら言語が合わなくてもそれを読む (loadstr.golden の german.only)。
+        [data] => Some(*data),
+        // 実機測定: 複数なら中立 (言語 0) が最優先 (loadstr.golden の both.which は中立)、
+        // 中立が無ければ利用者の地域の第一言語 (日本語のマシンでは jp+de の塊から日本語)、
+        // それも無ければ英語 (loadstr.golden の ls320.deen は en)。
+        // 資源の解決は塊の単位で、選んだ言語の塊に番号が無ければ見つからない (two.nonneutral)。
+        multiple => {
+            let primary = |langid: u32| langid & 0x3ff;
+            multiple
+                .iter()
+                .find(|data| data.language == 0)
+                .or_else(|| multiple.iter().find(|data| primary(u32::from(data.language)) == primary(locale) && primary(locale) != 0))
+                .or_else(|| multiple.iter().find(|data| primary(u32::from(data.language)) == primary(0x409)))
+                .or_else(|| multiple.first())
+                .copied()
+        }
     }
 }
 
