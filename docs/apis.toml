@@ -811,6 +811,13 @@ verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone"]
 
 [[api]]
 module = "user32"
+name = "FindWindowA"
+contract = "このプロセスの最上位のウィンドウのうち、クラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、空の文字列は空の題だけ、他は大文字と小文字を区別せずに全体が等しい) の当たる最も新しいもの (Z 順の上) を返す。無ければ 0 (登録していないクラスも)。最後のエラーは変えない。"
+unsupported = ["User32Case::NameOver256Bytes", "User32Case::FindTitleNonAsciiIn1252", "User32Case::FindWithDyingWindow", "User32Case::FindAmongVisible"]
+verified = ["findwin.golden: find.class_title, find.class_lower, find.title_lower, find.title_only, find.title_only_upper, find.class_only, find.class_atom, find.class_empty_title, find.missing_title, find.missing_title_only, find.unregistered_class, find.unregistered_class_title, find.title_prefix, find.after_destroy_empty, find.after_destroy_class_only, find.after_destroy_beta, find.after_destroy_class_only_again, find.after_destroy_all"]
+
+[[api]]
+module = "user32"
 name = "EqualRect"
 contract = "4 つの欄が全て同じなら TRUE。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]

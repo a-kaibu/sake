@@ -588,3 +588,9 @@ apis = ["gdi32!GetBitmapBits"]
 clauses = []
 kani = "gdi_screen_bits_spare"
 domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"
+
+[[check]]
+apis = ["user32!FindWindowA"]
+clauses = []
+kani = "findwin_title_fold"
+domain = "FindWindowA の題の比べ方 (大文字と小文字を区別しない、1252 の ASCII でない題を断る)"

@@ -45,6 +45,7 @@ proofs = [
     "sake:packed_header_rules",
     "sake:gdi_device_pixels_spare",
     "sake:gdi_screen_bits_spare",
+    "sake:findwin_title_fold",
   ],
   [
     "sake:user_metric_wide_history_scope",

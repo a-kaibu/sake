@@ -1,0 +1,20 @@
+findwin: start
+find.class_title found=alpha error=0x000004d2
+find.class_lower found=alpha error=0x000004d2
+find.title_lower found=alpha error=0x000004d2
+find.title_only found=beta error=0x000004d2
+find.title_only_upper found=beta error=0x000004d2
+find.class_only found=empty error=0x000004d2
+find.class_atom found=beta error=0x000004d2
+find.class_empty_title found=empty error=0x000004d2
+find.missing_title found=0 error=0x000004d2
+find.missing_title_only found=0 error=0x000004d2
+find.unregistered_class found=0 error=0x000004d2
+find.unregistered_class_title found=0 error=0x000004d2
+find.title_prefix found=0 error=0x000004d2
+find.after_destroy_empty found=0 error=0x000004d2
+find.after_destroy_class_only found=beta error=0x000004d2
+find.after_destroy_beta found=0 error=0x000004d2
+find.after_destroy_class_only_again found=alpha error=0x000004d2
+find.after_destroy_all found=0 error=0x000004d2
+findwin: end
