@@ -78,8 +78,6 @@ void entry(void) {
     ask("tmp");
     SetEnvironmentVariableA("TMP", "c:/SakeTmp/Inner");
     ask("tmp_forward");
-    SetEnvironmentVariableA("TMP", "");
-    ask("tmp_empty");
     SetEnvironmentVariableA("TMP", NULL);
     SetEnvironmentVariableA("TEMP", NULL);
     SetEnvironmentVariableA("USERPROFILE", NULL);

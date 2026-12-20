@@ -205,7 +205,7 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
 ///
 /// # 契約
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
-/// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
@@ -214,8 +214,10 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
     let Some((last, parents)) = path.parts().split_last() else {
         return Err(PathError::Unsupported(Kernel32Case::RootFullName));
     };
-    let trailing = decode(name, code_page)?.ends_with(['\\', '/']);
-    let mut text = String::from("C:\\");
+    let decoded = decode(name, code_page)?;
+    let trailing = decoded.ends_with(['\\', '/']);
+    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
+    let mut text = String::from(if decoded.starts_with("c:") { "c:\\" } else { "C:\\" });
     for parent in parents {
         text.push_str(parent);
         text.push('\\');

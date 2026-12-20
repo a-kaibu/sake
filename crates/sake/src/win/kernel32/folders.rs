@@ -20,7 +20,7 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 13] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -32,6 +32,7 @@ pub static APIS: [Api; 12] = [
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
+    api!(Kernel32, "GetTempPathA", get_temp_path_a),
     api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
 ];
 
@@ -472,6 +473,41 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
     write_system_name(ctx, "GetWindowsDirectoryA", &[WINDOWS], Out { buffer, size })
+}
+
+/// GetTempPathA が順に読む環境変数 (Windows 実機 guest/temppath.golden: TMP、無ければ TEMP、無ければ USERPROFILE)。
+const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
+
+/// 一時のディレクトリの名前。
+///
+/// # 契約
+/// - 拒む: 空の値、完全な名前にできない値 (根そのものを含む) なら `Unsupported`。`write_directory` の拒むもの
+/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ)、どれも無ければ Windows のディレクトリの名前に、区切りで終わらなければ `\\` を足して `write_directory` で書く。存在しないディレクトリでもそのまま。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetTempPathA";
+    let code_page = ctx.core().code_page;
+    let found = TEMP_VARIABLES.into_iter().find_map(|name| ctx.dll().environment.value(name)).map(<[u8]>::to_vec);
+    let mut name = match found {
+        Some(value) if value.is_empty() => return Err(unsupported(API, Kernel32Case::TempPathEmptyValue)),
+        Some(value) => match full_name(&value, code_page, &ctx.dll().current_dir) {
+            Ok(full) => full.bytes,
+            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+            Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::TempPathInvalidName)),
+        },
+        None => current_name(&HostPath::new(vec![WINDOWS.to_owned()]), code_page).map_err(|error| match error {
+            PathError::Unsupported(case) => unsupported(API, case),
+            PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
+        })?,
+    };
+    if name.last() != Some(&b'\\') {
+        name.push(b'\\');
+    }
+    write_directory(ctx, API, Out { buffer, size }, &name)
 }
 
 /// DRIVE_NO_ROOT_DIR (根でない、または無いドライブ)。

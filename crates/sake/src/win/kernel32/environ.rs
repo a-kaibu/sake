@@ -46,6 +46,20 @@ pub(in crate::win) struct Environment {
     wide_blocks: BTreeMap<u32, u32>,
 }
 
+impl Environment {
+    /// 名前 `name` (大文字と小文字を区別しない) の変数の値。
+    ///
+    /// # 契約
+    /// - 拒む: 無い変数は `None`
+    /// - 後: その変数の値のバイト (GetEnvironmentVariableA が書くもの) @test(sake::guests temppath::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&[u8]>)]
+    pub(in crate::win::kernel32) fn value(&self, name: &[u8]) -> Option<&[u8]> {
+        self.vars.get(&key(name)).map(|(_, value)| value.as_slice())
+    }
+}
+
 /// 写しの文字の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Width {

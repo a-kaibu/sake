@@ -1,4 +1,4 @@
-//! 仮想メモリ (kernel32 の VirtualAlloc・VirtualFree・VirtualQuery・VirtualProtect)。
+//! 仮想メモリ (kernel32 の VirtualAlloc・VirtualFree・VirtualQuery・VirtualProtect) と命令のキャッシュ (FlushInstructionCache)。
 
 
 use crate::win::error::WinError;
@@ -13,12 +13,39 @@ use crate::win::kernel32::needs;
 use sake_cpu::exec::Access;
 
 /// 関数の表。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "VirtualAlloc", virtual_alloc),
     api!(Kernel32, "VirtualFree", virtual_free),
     api!(Kernel32, "VirtualQuery", virtual_query),
     api!(Kernel32, "VirtualProtect", virtual_protect),
+    api!(Kernel32, "FlushInstructionCache", flush_instruction_cache),
 ];
+
+#[cfg(kani)]
+mod proofs;
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: どのプロセスのハンドル (NULL・でたらめな値・スレッドの擬似ハンドルも) と範囲 (割り当てていない番地・大きな長さも) でも TRUE。最後のエラーは変えない (Windows 実機 guest/flushic.golden)。翻訳した命令は書き込みの見張りが捨てるので、ここで捨てるものは無い @test(sake::guests flushic::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, size): (u32, u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(flush_answer(process, base, size)))
+}
+
+/// FlushInstructionCache の答え。
+///
+/// # 契約
+/// - 後: どの引数でも TRUE @test(sake::guests flushic::the_default_host_matches_windows) @kani(flush_instruction_cache_true)
+///
+/// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32, u32) -> u32)]
+const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
+    TRUE
+}
 
 /// # 契約
 /// - 拒む: 確保の途中の失敗

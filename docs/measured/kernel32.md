@@ -30,3 +30,25 @@
 - 呼び戻しが 0 を返すと残りの暦も止まり TRUE。呼び戻しの後に最後のエラーを書き換えない
 - 和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする (呼び戻しの前)
 
+
+## GetTempPathA (guest/temppath.golden)
+
+- 環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値を使い、どれも無ければ Windows のディレクトリ (C:\Windows)。
+- 値は完全な名前にし (`c:/SakeTmp/Inner` は `c:\SakeTmp\Inner\`、ドライブの文字の大文字と小文字は保つ)、区切りで終わらなければ `\` を足す。
+  存在しないディレクトリでもそのまま返す。
+- 入れ物が名前と終わりの 0 を収められなければ、何も書かずに終わりの 0 を含む長さを返す。収まれば名前の長さ。最後のエラーは変えない。
+- 空の値の TMP では長さ 1 を返した (中身は測っていない。sake は Unsupported)。
+
+## FlushInstructionCache (guest/flushic.golden)
+
+- プロセスのハンドル (今のプロセス、NULL、でたらめな値、スレッドの擬似ハンドル) と範囲 (NULL、自分の命令、割り当てていない番地、
+  0x80000000、長さ 0xFFFFFFFF) のどの組でも TRUE。最後のエラーは変えない。
+
+## InitializeCriticalSectionEx (guest/critsecex.golden、測った範囲)
+
+- 回る回数の上の 8 ビットのどれかが立てば FALSE と ERROR_INVALID_PARAMETER で、構造に何も書かない
+  (InitializeCriticalSectionAndSpinCount は上の 8 ビットを落とすだけ)。
+- 旗 0: InitializeCriticalSectionAndSpinCount と同じ欄 (DebugInfo -1、0 の回数は 0x020007D0)。
+- CRITICAL_SECTION_NO_DEBUG_INFO (0x01000000): SpinCount に 0x01000000 を足す (0 の回数は 0x030007D0)。
+- RTL_CRITICAL_SECTION_FLAG_DYNAMIC_SPIN (0x02000000): 渡した回数を使わず 0x020007D0。
+- RTL_CRITICAL_SECTION_FLAG_STATIC_INIT (0x04000000): 構造に何も書かずに TRUE。

@@ -1473,6 +1473,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bytealign"
+about = "クラスの様式 CS_BYTEALIGNWINDOW・CS_BYTEALIGNCLIENT のウィンドウの位置を確かめるゲスト (`guest/bytealign.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

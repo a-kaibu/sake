@@ -573,6 +573,8 @@ sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
+sake::guests bytealign::any_working_host_matches_windows
+sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
 sake::guests calendar::the_default_host_matches_windows
 sake::guests calera::any_working_host_matches_windows

@@ -103,6 +103,13 @@ verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sy
 
 [[api]]
 module = "kernel32"
+name = "GetTempPathA"
+contract = "環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値の完全な名前 (区切りを \\ にし、名前の書いたドライブの文字を保つ)、どれも無ければ C:\\Windows に、区切りで終わらなければ \\ を足した名前を書く。存在しないディレクトリでもそのまま。入れ物の決まりは GetWindowsDirectoryA と同じ (足りなければ終わりの 0 を含む長さを返して何も書かない)。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::RootFullName", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::Non1252AsciiChar", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
+verified = ["temppath.golden: path.none, path.userprofile, path.temp, path.temp_slash, path.tmp, path.tmp_forward, size.0x00000000, size.0x00000008, size.0x00000009, size.0x0000000a"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemInfo"
 contract = "x86 のシステムの情報 (頁 0x1000、範囲 0x10000 から 0x7FFEFFFF、確保の単位 0x10000、型 586、系列とリビジョンは CPUID から) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
@@ -5288,6 +5295,13 @@ name = "VirtualProtect"
 contract = "VirtualAlloc の領域の確定したページの権限を変え、受け取り先へ先頭のページの前の権限を書いて TRUE。アドレスと大きさはページの境へ広げる。無効な権限か大きさ 0 は ERROR_INVALID_PARAMETER で受け取り先は 0、予約だけのページを含む範囲は ERROR_INVALID_ADDRESS で受け取り先は PAGE_NOACCESS。成功でも失敗でも最後のエラーは変えるのは失敗のときだけ。"
 unsupported = ["Kernel32Case::AddressInForeignAllocation", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::PageGuardOrCache"]
 verified = ["vquery.golden: protect.readonly.ret, protect.exec.ret, protect.span.ret, protect.invalid.ret, protect.zero.ret, protect.reserved.ret, protect.unaligned.ret"]
+
+[[api]]
+module = "kernel32"
+name = "FlushInstructionCache"
+contract = "どのプロセスのハンドル (NULL・でたらめな値・スレッドの擬似ハンドルも) と範囲 (割り当てていない番地・大きな長さも) でも TRUE。最後のエラーは変えない。翻訳した命令は書き込みの見張りが捨てる。"
+unsupported = []
+verified = ["flushic.golden: flush.self_null, flush.self_null_size, flush.self_code, flush.self_unmapped, flush.self_kernel, flush.self_huge, flush.null_handle, flush.bogus_handle, flush.thread_pseudo"]
 
 [[api]]
 module = "mpr"
