@@ -2,7 +2,8 @@
  * comctl32 の初期化を問うゲスト (InitCommonControls・InitCommonControlsEx)。InitCommonControls が最後の
  * エラーを変えるか、InitCommonControlsEx の大きさと種類 (ICC_* の一ビットずつと組み合わせ) の答えと最後の
  * エラーを書く。Windows 実機では comctl32 を import した時点でコモンコントロールの窓のクラスが登録済みで、
- * InitCommonControls の前後で変わらない (クラスの ATOM の値は環境で変わるので出力しない)。
+ * InitCommonControls の前後で変わらない (クラスの ATOM の値は環境で変わるので出力しない)。序数 17 の export が
+ * InitCommonControls と同じ番地か (序数だけで import する体験版がある) も書く。
  */
 #include "out.h"
 
@@ -14,6 +15,7 @@ typedef struct {
 IMPORT void WINAPI InitCommonControls(void);
 IMPORT BOOL WINAPI InitCommonControlsEx(const InitEx *init);
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 #define MARK 1234u
 
@@ -36,6 +38,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("commctl: start\r\n");
     line("module", GetModuleHandleA("comctl32.dll") != NULL);
+    line("ordinal17_is_init_common_controls", GetProcAddress(GetModuleHandleA("comctl32.dll"), (LPCSTR)17) == GetProcAddress(GetModuleHandleA("comctl32.dll"), "InitCommonControls"));
     SetLastError(MARK);
     InitCommonControls();
     line("init.error", GetLastError());

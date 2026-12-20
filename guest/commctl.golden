@@ -1,5 +1,6 @@
 commctl: start
 module=0x00000001
+ordinal17_is_init_common_controls=0x00000001
 init.error=0x000004d2
 ex.ok returned=0x00000001 error=0x000004d2
 ex.all returned=0x00000000 error=0x000004d2
