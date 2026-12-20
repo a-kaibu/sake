@@ -296,7 +296,7 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 /// 実行ファイルの SHA-256。
 ///
 /// # 契約
-/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、既定でない名前と引数の SHA-256。DLL も名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
+/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない名前と引数の SHA-256。DLL もフォントも名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
@@ -308,6 +308,13 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
     libraries.sort();
     for (name, bytes) in libraries {
+        named_bytes(&mut hasher, &name, bytes);
+    }
+    // 機械のフォントを伴わない実行の値は、伴うものが無い値と同じ。フォントは名前の順に、印と名前と長さと中身を足す。
+    let mut fonts: Vec<_> = program.fonts.iter().map(|font| (font.name.to_ascii_lowercase(), font.bytes)).collect();
+    fonts.sort();
+    for (name, bytes) in fonts {
+        hasher.update(b"\0font\0");
         named_bytes(&mut hasher, &name, bytes);
     }
     // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。

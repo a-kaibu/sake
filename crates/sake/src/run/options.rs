@@ -119,6 +119,15 @@ pub struct Outcome {
     pub peak_guest_bytes: u64,
 }
 
+/// 機械のフォントのファイル一つ (Windows の C:\Windows\Fonts のファイル。gdi32 がシステムのフォントとして選ぶ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MachineFont<'a> {
+    /// ファイルの名前。
+    pub name: &'a str,
+    /// 中身 (TrueType か TrueType の集まり)。
+    pub bytes: &'a [u8],
+}
+
 /// 実行ファイルと同じ所にある DLL 一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Library<'a> {
@@ -200,6 +209,8 @@ pub struct Program<'a> {
     pub name: ExeName<'a>,
     /// コマンド行の引数 (GetCommandLineA は `"C:\<名前>"` の後に空白一つと引数を続ける)。
     pub arguments: Arguments<'a>,
+    /// 機械のフォントのファイル (無ければシステムのフォントを選ぶ関数は止まる)。
+    pub fonts: &'a [MachineFont<'a>],
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
@@ -230,7 +241,7 @@ impl<'a> Program<'a> {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
-        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE }
+        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[] }
     }
 
     /// 同じ所の DLL を伴う。
@@ -261,6 +272,18 @@ impl<'a> Program<'a> {
     #[must_use]
     pub const fn with_arguments(self, arguments: Arguments<'a>) -> Program<'a> {
         Program { arguments, ..self }
+    }
+
+    /// 機械のフォントのファイルを与える。
+    ///
+    /// # 契約
+    /// - 後: 機械のフォントを `fonts` にした実行するもの @test(the_pgothic_dialog_font_has_measured_base_units)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(Self, &[MachineFont]) -> Program)]
+    pub const fn with_fonts(self, fonts: &'a [MachineFont<'a>]) -> Program<'a> {
+        Program { fonts, ..self }
     }
 
     /// ゲストが見るコマンド行 (ANSI)。

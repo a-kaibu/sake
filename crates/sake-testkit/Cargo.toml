@@ -9,6 +9,9 @@ description = "sake の試験基盤: guest/ の C のゲストを clang と lld-
 publish = false
 build = "build.rs"
 
+[dependencies]
+sha2.workspace = true
+
 [build-dependencies]
 sake-guestbuild.workspace = true
 serde.workspace = true

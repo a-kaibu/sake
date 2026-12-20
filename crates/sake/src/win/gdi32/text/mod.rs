@@ -11,6 +11,8 @@ pub mod fontfile;
 pub(crate) mod draw;
 pub(crate) mod truetype;
 pub mod ttf;
+pub mod sysface;
+pub mod system;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;

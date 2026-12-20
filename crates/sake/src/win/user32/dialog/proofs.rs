@@ -1,6 +1,7 @@
 //! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
 use super::{centered, direct_result, mul_div, to_pixels};
+use crate::win::cases::User32Case;
 
 /// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
 #[kani::proof]
@@ -72,4 +73,31 @@ fn user_dialog_end_value() {
     assert_eq!(super::Modal { ended: None, ..got }, modal);
     assert_eq!(super::SYSTEM_BASE_UNITS & 0xFFFF, 8);
     assert_eq!(super::SYSTEM_BASE_UNITS >> 16, 16);
+}
+
+/// 任意の基準の単位を決められない理由 (機械のフォントの理由も全て) の扱わない使い方。結びつかなければ DialogFontUnbound、
+/// 機械のフォントの寸法なら DialogFontUnmeasuredSize、他は DialogFontUnsized であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_dialog_font_case() {
+    use crate::win::gdi32::text::font::BaseUnitsError;
+    use crate::win::gdi32::text::system::SystemError;
+    let system = match kani::any::<u8>() % 4 {
+        0 => SystemError::NoFace,
+        1 => SystemError::NoStrike,
+        2 => SystemError::Styled,
+        _ => SystemError::MissingGlyph,
+    };
+    let error = match kani::any::<u8>() % 4 {
+        0 => BaseUnitsError::NotFont,
+        1 => BaseUnitsError::Unbound,
+        2 => BaseUnitsError::System(system),
+        _ => BaseUnitsError::Unsized,
+    };
+    let case = super::font_case(error);
+    match error {
+        BaseUnitsError::Unbound => assert!(case == User32Case::DialogFontUnbound),
+        BaseUnitsError::System(_) => assert!(case == User32Case::DialogFontUnmeasuredSize),
+        BaseUnitsError::NotFont | BaseUnitsError::Unsized => assert!(case == User32Case::DialogFontUnsized),
+    }
 }

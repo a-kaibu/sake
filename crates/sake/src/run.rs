@@ -37,7 +37,7 @@ mod slice;
 
 pub use executor::{Executor, Metered, Reference};
 pub use slice::{Pause, Requests, Slice, Wait};
-pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
+pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
 
 /// 次の出来事を待った結果。

@@ -40,6 +40,7 @@ use super::seq::{Check, Done, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
 use crate::win::kernel32::muldiv::mul_div;
+use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
@@ -416,6 +417,19 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 
 /// テンプレート `template` のダイアログを隠したまま作り、WM_SETFONT を送る。
 ///
+/// テンプレートの書体の基準の単位を決められない理由の、扱わない使い方。
+///
+/// # 契約
+/// - 後: 名前で結びつくフォントが無ければ `DialogFontUnbound`、機械のフォントの寸法を引けなければ `DialogFontUnmeasuredSize`、他は `DialogFontUnsized` @kani(user_dialog_font_case)
+#[must_use]
+pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
+    match error {
+        BaseUnitsError::Unbound => User32Case::DialogFontUnbound,
+        BaseUnitsError::System(_) => User32Case::DialogFontUnmeasuredSize,
+        BaseUnitsError::NotFont | BaseUnitsError::Unsized => User32Case::DialogFontUnsized,
+    }
+}
+
 /// # 契約
 /// - 拒む: [`dialog_box_param_a`] のテンプレートの拒むもの
 /// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows)
@@ -440,7 +454,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), &face)?;
-    let (across, down) = super::needs::base_units(ctx, handle).map_err(|_| unsupported(API, User32Case::DialogFontNotMemoryFont))?;
+    let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);

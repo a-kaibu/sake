@@ -79,6 +79,8 @@ proofs = [
     "sake:user_family_points_moved",
     "sake:gdi_face_ascii",
     "sake:gdi_deleted_font_object",
+    "sake:gdi_system_ppem",
+    "sake:user_dialog_font_case",
     "sake:user_family_long_words",
     "sake:user_window_disabled_style",
     "sake:user_class_name_clipped",

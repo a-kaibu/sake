@@ -217,8 +217,9 @@ pub(super) fn comctl32_loaded(ctx: &mut Ctx<'_, '_, User>) -> bool {
 /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, i32, u32, &[u8]) -> Result<Hgdi, End>)]
 pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32, face: &[u8]) -> Result<Hgdi, End> {
+    let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
-    win.gdi32.dialog_font(height, weight, face).ok_or(End::Limit(kome::Resource::Objects))
+    win.gdi32.dialog_font(height, weight, face, code_page).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// フォント `font` のダイアログの基準の単位 ([`crate::win::gdi32::Gdi::base_units`])。

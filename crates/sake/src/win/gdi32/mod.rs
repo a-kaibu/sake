@@ -310,6 +310,8 @@ pub struct Gdi {
     pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
+    /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
+    pub(crate) system: Vec<text::sysface::FontFile>,
 }
 
 impl Default for Gdi {
@@ -319,7 +321,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, system: Vec::new() }
     }
 }
 

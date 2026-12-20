@@ -56,8 +56,19 @@ pub struct Font {
     header: [u32; 7],
     /// 名前の 31 バイト (後ろを NUL で埋める。LOGFONTA の名前の欄の最後の NUL は含まない)。
     face: [u8; FACE_LEN - 1],
-    /// 対応づいたメモリのフォント (Gdi の memfonts の添字 + 1。無ければ 0)。作るときに名前が一致した登録があれば決まる。
-    memfont: u32,
+    /// 対応づいたフォント。作るときに名前が一致したメモリのフォントか機械のフォントの面があれば決まる。
+    pub(in crate::win::gdi32) bound: Bound,
+}
+
+/// 論理フォントが名前で対応づいた実体。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bound {
+    /// 対応づくフォントが無い。
+    Nothing,
+    /// AddFontMemResourceEx で登録したメモリのフォント (Gdi の memfonts の添字)。
+    Memory(usize),
+    /// 機械のフォントの面 (Gdi の system の添字)。
+    System(super::system::SystemFace),
 }
 
 impl Font {
@@ -71,7 +82,7 @@ impl Font {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn([u32; 7], [u8; _]) -> Font)]
     pub(in crate::win::gdi32) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN - 1]) -> Font {
-        Font { header, face, memfont: 0 }
+        Font { header, face, bound: Bound::Nothing }
     }
 
     /// 対応づいたメモリのフォントの Gdi の memfonts の添字。対応づいていなければ `None`。
@@ -83,8 +94,11 @@ impl Font {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> Option<usize>)]
-    pub fn bound_memfont_slot(&self) -> Option<usize> {
-        usize::try_from(self.memfont.checked_sub(1)?).ok()
+    pub const fn bound_memfont_slot(&self) -> Option<usize> {
+        match self.bound {
+            Bound::Memory(slot) => Some(slot),
+            Bound::Nothing | Bound::System(_) => None,
+        }
     }
 
     /// メモリフォントの計測と描画に使う高さ。GetObjectA に返す元の値は変えない。
@@ -174,7 +188,7 @@ impl Font {
             }
             *slot = byte;
         }
-        Font { header, face: kept, memfont: 0 }
+        Font { header, face: kept, bound: Bound::Nothing }
     }
 
     /// 名前の NUL までのバイトの数 (NUL を含む)。
@@ -198,22 +212,23 @@ impl Font {
 }
 
 
-/// 登録したメモリのフォントの添字 + 1: 名前 (ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
+/// 名前 `face` (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
+/// 区別しない) の一致する登録したメモリのフォント、無ければ名前の一致する機械のフォントの面 ([`super::system::find`])。
 ///
 /// # 契約
-/// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
+/// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、どちらも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Gdi, &[u8]) -> u32)]
-fn match_memfont(gdi: &Gdi, face: &[u8]) -> u32 {
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&Gdi, &[u8], CodePage) -> Bound)]
+fn bind(gdi: &Gdi, face: &[u8], code_page: CodePage) -> Bound {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
     for (index, (_, ttf)) in gdi.memfonts.iter().enumerate() {
         let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
         if !have.is_empty() && have == want {
-            return u32::try_from(index).unwrap_or(0).saturating_add(1);
+            return Bound::Memory(index);
         }
     }
-    0
+    super::system::find(&gdi.system, face, code_page).map_or(Bound::Nothing, Bound::System)
 }
 
 /// # 契約
@@ -234,7 +249,7 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
         Err(reply) => return Ok(reply),
     };
     let mut font = Font::from_logfont(&bytes);
-    font.memfont = match_memfont(ctx.dll(), &font.face);
+    font.bound = bind(ctx.dll(), &font.face, ctx.core().code_page);
     let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -268,8 +283,8 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
             *slot = byte[0];
         }
     }
-    let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
-    font.memfont = match_memfont(ctx.dll(), &font.face);
+    let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, bound: Bound::Nothing };
+    font.bound = bind(ctx.dll(), &font.face, ctx.core().code_page);
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
@@ -372,8 +387,10 @@ const LETTERS: &[u8; 52] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
 pub enum BaseUnitsError {
     /// 生きたフォントのハンドルでない。
     NotFont,
-    /// メモリのフォント (AddFontMemResourceEx) に結びつかない書体 (系の書体はまだ読めない)。
-    NotMemoryFont,
+    /// メモリのフォント (AddFontMemResourceEx) にも機械のフォントの面にも名前で結びつかない書体。
+    Unbound,
+    /// 機械のフォントの面の寸法を引けない ([`super::system::SystemError`])。
+    System(super::system::SystemError),
     /// 大きさか幅が決まらない。
     Unsized,
 }
@@ -384,19 +401,19 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
-    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで) の新しいフォントのハンドル。同じ名前のメモリのフォントがあればそれに結ぶ @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで、既定の ANSI コードページ `code_page`) の新しいフォントのハンドル。同じ名前のメモリのフォントか機械のフォントの面があればそれに結ぶ @test(sake::guests dialog::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, &[u8]) -> Option<Hgdi>)]
-    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: u32, face: &[u8]) -> Option<Hgdi> {
+    #[flux_rs::spec(fn(&mut Self, i32, u32, &[u8], CodePage) -> Option<Hgdi>)]
+    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: u32, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
         let mut kept = [0u8; FACE_LEN - 1];
         for (slot, &byte) in kept.iter_mut().zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, 0, 0], face: kept, memfont: 0 };
-        font.memfont = match_memfont(self, &font.face);
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, 0, 0], face: kept, bound: Bound::Nothing };
+        font.bound = bind(self, &font.face, code_page);
         self.insert(Object::Font(font, Life::Live))
     }
 
@@ -404,18 +421,32 @@ impl Gdi {
     /// tmHeight (Windows 実機 guest/dialog.golden: 英字の幅 303・tmHeight 12 の書体で 6 と 12)。
     ///
     /// # 契約
-    /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントに結びつかなければ `NotMemoryFont`、大きさか幅が決まらないか 32 ビットに収まらなければ `Unsized`
-    /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントにも機械のフォントの面にも結びつかなければ `Unbound`、機械のフォントの寸法を引けなければ `System`、大きさか幅が決まらないか 32 ビットに収まらなければ `Unsized`
+    /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは埋め込みビットマップの送り幅の和と行の高さ) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
     pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
-        let index = logical.bound_memfont_slot().ok_or(BaseUnitsError::NotMemoryFont)?;
-        let (_, ttf) = self.memfonts.get(index).ok_or(BaseUnitsError::NotMemoryFont)?;
-        let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
-        let width = super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width;
+        let (width, height) = match logical.bound {
+            Bound::Nothing => return Err(BaseUnitsError::Unbound),
+            Bound::Memory(index) => {
+                let (_, ttf) = self.memfonts.get(index).ok_or(BaseUnitsError::Unbound)?;
+                let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
+                (super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width, height)
+            }
+            Bound::System(face) => {
+                let (height, _, _) = super::system::line(&self.system, face, logical).map_err(BaseUnitsError::System)?;
+                let mut width = 0i64;
+                for &letter in LETTERS {
+                    let metrics = super::system::glyph_metrics(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?;
+                    width = width.saturating_add(i64::from(metrics.advance));
+                }
+                (width, i64::from(height))
+            }
+        };
         let across = floor_div(floor_div(width, 26).saturating_add(1), 2);
         Ok((i32::try_from(across).map_err(|_| BaseUnitsError::Unsized)?, i32::try_from(height).map_err(|_| BaseUnitsError::Unsized)?))
     }
+
 }
