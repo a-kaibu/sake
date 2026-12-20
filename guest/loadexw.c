@@ -6,7 +6,8 @@
  *
  * 名前ごとに、旗 0x800 と旗 0 で読み、ハンドルの有無と最後のエラー、ハンドルがどのモジュールか
  * (kernel32・kernelbase・ntdll・user32・advapi32 の GetModuleHandleA と同じか)、そのハンドルから
- * FlsAlloc・InitializeCriticalSectionEx・LCMapStringEx・CompareStringEx が引けるかを書き、FreeLibrary する。
+ * そのファイルの名前、C の実行時が引く関数 (FlsAlloc・InitializeCriticalSectionEx・GetCurrentPackageId など) が
+ * 引けるか (引けなければ最後のエラー) を書き、FreeLibrary する。
  */
 #include "out.h"
 
@@ -16,6 +17,7 @@ IMPORT HANDLE WINAPI LoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 IMPORT BOOL WINAPI FreeLibrary(HANDLE module);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 
 #define MARK 1234u
 #define SEARCH_SYSTEM32 0x800u
@@ -50,7 +52,18 @@ static const char *const names[] = {
     "nosuch-sake-module",
 };
 
-static const char *const procs[] = {"FlsAlloc", "InitializeCriticalSectionEx", "LCMapStringEx", "CompareStringEx"};
+static const char *const procs[] = {
+    "FlsAlloc",
+    "InitializeCriticalSectionEx",
+    "LCMapStringEx",
+    "CompareStringEx",
+    "GetCurrentPackageId",
+    "AppPolicyGetProcessTerminationMethod",
+    "AppPolicyGetThreadInitializationType",
+    "RoInitialize",
+    "SystemFunction036",
+    "MessageBoxA",
+};
 
 static const char *const modules[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll"};
 
@@ -63,6 +76,26 @@ static void widen(const char *text) {
         i++;
     }
     wide[i] = 0;
+}
+
+/* モジュールのファイルの名前 (パスを除き、小文字にしたもの) を書く。 */
+static void put_file(HANDLE module) {
+    char path[260];
+    DWORD length, start = 0, i;
+    length = GetModuleFileNameA(module, path, sizeof path);
+    for (i = 0; i < length; i++) {
+        if (path[i] == '\\') {
+            start = i + 1;
+        }
+    }
+    for (i = start; i < length; i++) {
+        if (path[i] >= 'A' && path[i] <= 'Z') {
+            path[i] = (char)(path[i] - 'A' + 'a');
+        }
+    }
+    path[length < sizeof path ? length : sizeof path - 1] = 0;
+    put(" file=");
+    put(&path[start]);
 }
 
 static void load(const char *name, DWORD flags) {
@@ -88,10 +121,17 @@ static void load(const char *name, DWORD flags) {
         if (i == sizeof modules / sizeof modules[0]) {
             put("other");
         }
+        put_file(module);
         for (i = 0; i < sizeof procs / sizeof procs[0]; i++) {
             put(" ");
             put(procs[i]);
-            put(GetProcAddress(module, procs[i]) != NULL ? "=found" : "=missing");
+            SetLastError(MARK);
+            if (GetProcAddress(module, procs[i]) != NULL) {
+                put("=found");
+            } else {
+                put("=missing:");
+                put_hex(GetLastError());
+            }
         }
         put(" freed=");
         put_hex((DWORD)FreeLibrary(module));
