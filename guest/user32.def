@@ -130,3 +130,4 @@ DrawMenuBar@4
     EqualRect@8
 LoadBitmapA@8
 wsprintfA
+FindWindowA@8
