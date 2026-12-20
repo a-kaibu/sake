@@ -10,7 +10,7 @@
 #include "user.h"
 
 IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD ex_style);
-IMPORT LPSTR WINAPI CharUpperA(LPSTR text);
+IMPORT char *WINAPI CharUpperA(char *text);
 
 #define MARK 1234u
 
