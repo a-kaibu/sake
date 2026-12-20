@@ -638,6 +638,12 @@ about = "隠していない x87 の上位桁あふれ・下位桁あふれが行
 golden = true
 
 [[guest]]
+name = "mmx"
+about = "MMX の縦断シナリオのゲスト (`guest/mmx.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "seh"
 about = "構造化例外の配送の縦断シナリオのゲスト (`guest/seh.c`)。"
 golden = true

@@ -900,6 +900,8 @@ sake::guests mixer::any_working_host_matches_windows
 sake::guests mixer::the_default_host_matches_windows
 sake::guests mmtimer::any_working_host_matches_windows
 sake::guests mmtimer::the_default_host_matches_windows
+sake::guests mmx::any_working_host_matches_windows
+sake::guests mmx::the_default_host_matches_windows
 sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
