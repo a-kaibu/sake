@@ -127,7 +127,7 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &'static [u8])]
+    #[flux_rs::spec(fn(Self) -> &[u8])]
     pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Dialog => b"#32770",
