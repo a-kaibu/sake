@@ -160,6 +160,7 @@ CreateFileW@28
 FileTimeToDosDateTime@12
 DosDateTimeToFileTime@12
 FindResourceA@12
+FindResourceW@12
 LoadResource@8
 LockResource@4
 SizeofResource@8

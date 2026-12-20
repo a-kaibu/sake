@@ -1836,6 +1836,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "findresw"
+about = "実行ファイルの資源を UTF-16 の名前で引く (FindResourceW)を確かめるゲスト (`guest/findresw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
