@@ -23,6 +23,9 @@ struct Operand<'a, B> {
 }
 
 impl<B: Bus> Bus for Operand<'_, B> {
+    ///
+    /// 篩型で絞らない: 番地と切れ端はどの値でも (読み書きは拒むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn load(&mut self, _addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         for (slot, byte) in out.iter_mut().zip(self.read.iter().chain(core::iter::repeat(&0))) {
             *slot = *byte;
@@ -30,10 +33,16 @@ impl<B: Bus> Bus for Operand<'_, B> {
         Ok(())
     }
 
+    ///
+    /// 篩型で絞らない: 番地と切れ端はどの値でも (命令のバイト列を読むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.code.fetch(addr, out)
     }
 
+    ///
+    /// 篩型で絞らない: 番地と切れ端はどの値でも (読み書きは拒むだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
     fn store(&mut self, _addr: u32, data: &[u8]) -> Result<(), MemFault> {
         for (slot, byte) in self.written.iter_mut().zip(data) {
             *slot = *byte;
@@ -60,9 +69,12 @@ pub(super) struct Computed {
 /// 命令 `step` を行う。命令のバイトは `code` から読む。
 ///
 /// # 契約
-/// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF) を `Ok(Err(..))`。参照実行器が x87 の命令で起こさない止まり方 (メモリの失敗・境界・実行量・扱わない命令) なら `Err(())` (内部の不変条件の違反)
+/// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF) を `Ok(Err(..))`。参照実行器が x87 の命令で起こさない止まり方 (メモリの失敗・境界・実行量・扱わない命令) か、解読できない命令の長さなら `Err(())` (内部の不変条件の違反)
 /// - 後: 参照実行器が x87 の命令 `step.op` (メモリの相手は `src` の値) を行った後の x87 の状態、FCOMI の形なら後の EFLAGS の STATUS のビット・FNSTSW AX なら状態語、書いた値とバイト数 @test(x87_blocks_match_the_reference)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 状態の語と位置はどの値でも (参照の実行器が命令を実行するだけ)
+#[flux_rs::spec(fn<B>(&mut B, X87Step, &Cpu, Fpu, u32, [u32; 2], u32) -> Result<Result<Computed, Trap>, ()>)]
 pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, flags: u32, src: [u32; 2], offset: u32) -> Result<Result<Computed, Trap>, ()> {
     let mut read = [0u8; 8];
     for (chunk, lane) in read.as_chunks_mut::<4>().0.iter_mut().zip(src) {
@@ -74,7 +86,7 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
     // TF は見ない (ブロックは TF = 0 のときだけ実行する)。
     cpu.flags = Flags::from_bits(flags & !Flags::TF);
         // 実効アドレスを平らな番地として持つ相手にする (参照実行器の FDP は実効アドレス。読み書きは番地を見ないメモリが受ける)。
-    let inst = Inst { len: step.len, op: Op::X87(step.op.get().at_address(offset)), atomicity: Atomicity::Plain };
+    let inst = Inst::new(step.len, Op::X87(step.op.get().at_address(offset)), Atomicity::Plain).ok_or(())?;
     match step_inst(&mut cpu, &mut bus, inst) {
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),

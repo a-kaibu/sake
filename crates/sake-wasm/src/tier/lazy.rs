@@ -60,6 +60,9 @@ impl Tier<'_> {
     /// - 前: 入口の EFLAGS の局所変数は記憶の EFLAGS の欄の値 @caller
     /// - 後: `need` に状態フラグがあれば、遅延していて (要るのが CF だけなら CF を決める演算で) あれば env.flags で作った EFLAGS を入口の局所変数に置く命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn materialize_entry(&mut self, need: u32) {
         let status = need & sake_cpu::Flags::STATUS;
         if status == 0 {

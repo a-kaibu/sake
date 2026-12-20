@@ -20,6 +20,9 @@ use super::Ddraw;
 /// - 後: 確保した領域の先頭 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<Va, End>)]
 pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: u32) -> Result<Va, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, reserved, Origin::Surface)?.map_err(End::Limit)
@@ -56,7 +59,10 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
-pub(super) fn draw_on_window(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: impl FnOnce(&mut Vec<u8>) -> Result<(), End>) -> Result<(), End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
+pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
     let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
     draw(&mut window.surface)?;

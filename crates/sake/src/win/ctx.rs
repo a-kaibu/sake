@@ -188,6 +188,9 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 新しい区画の番地 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.win, self.env — 区画を作る途中で止まる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
+    #[flux_rs::spec(fn(&mut Self, &Interface) -> Result<u32, End>)]
     pub(crate) fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
         self.win.com_new(self.env, interface)?.map_err(End::Limit)
     }
@@ -200,6 +203,9 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 区画が空きに戻る @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.env — 空ける途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     pub(crate) fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
         self.win.com_free(self.env, addr)
     }
@@ -238,6 +244,9 @@ pub(crate) trait FromArg: Sized {
     /// - 後: `raw` のビットをそのまま持つ値
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self;
 }
 
@@ -266,6 +275,9 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
     /// - 後: 呼び出したスレッドの最後のエラーは `error` で、`value` を返す答え
     /// - 変える: self.env
     /// - 失敗: 変えうる self.env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, WinError, u32) -> Result<Reply, End>)]
     pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(error)?;
         Ok(Reply::Return(value))
@@ -273,30 +285,45 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
 }
 
 impl FromArg for u32 {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         raw
     }
 }
 
 impl FromArg for i32 {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         raw.cast_signed()
     }
 }
 
 impl FromArg for Va {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         Va::new(raw)
     }
 }
 
 impl FromArg for Hwnd {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         Hwnd(raw)
     }
 }
 
 impl FromArg for KernelHandle {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         KernelHandle(raw)
     }
@@ -314,12 +341,18 @@ pub(crate) trait Args: Sized {
     /// - 後: 語を順に [`FromArg`] で変えた組
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self>;
 }
 
 impl Args for () {
     const COUNT: usize = 0;
 
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         words.is_empty().then_some(())
     }
@@ -329,6 +362,9 @@ impl Args for () {
 impl<const N: usize> Args for [u32; N] {
     const COUNT: usize = N;
 
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         words.try_into().ok()
     }
@@ -340,6 +376,9 @@ macro_rules! tuple_args {
         impl<$($name: FromArg),+> Args for ($($name,)+) {
             const COUNT: usize = $count;
 
+            ///
+            /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+            #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
             fn from_words(words: &[u32]) -> Option<Self> {
                 let [$($word),+]: [u32; $count] = words.try_into().ok()?;
                 Some(($($name::from_arg($word),)+))
@@ -367,8 +406,10 @@ const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS �
 /// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
 ///
 /// # 契約
+/// - 前: `count` は [`MAX_ARGS`] (14) 以下 (呼ぶ側は型の組から数える) @flux
 /// - 拒む: `count` が [`MAX_ARGS`] より多い (定数の評価が止まり、コンパイルの誤りになる)
 /// - 後: `count` の下位のバイト
+#[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
 const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
     let [low, ..] = count.to_le_bytes();
@@ -413,6 +454,9 @@ where
 /// # 契約
 /// - 拒む: 引数が [`MAX_ARGS`] より多い処理の関数 (コンパイルの誤り)
 /// - 後: 処理の関数の引数の数
+///
+/// 篩型で絞らない: 個数は型で決まる定数 (H::ARGS を返すだけ)
+#[flux_rs::spec(fn<M, H>(&H) -> u8)]
 pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
     H::ARGS
 }

@@ -107,3 +107,4 @@ sake-testkit.workspace = true
 
 [package.metadata.flux]
 enabled = true
+check-overflow = "strict"

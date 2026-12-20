@@ -745,7 +745,7 @@ tests = [
 ]
 functions = [
     "crates/sake-wasm/src/tier.rs Tier::exit",
-    "crates/sake-wasm/src/tier.rs Tier::store_slot",
+    "crates/sake-wasm/src/tier/store.rs Tier::store_slot",
     "crates/sake-wasm/src/tier/entry.rs Tier::entry_reads",
     "crates/sake-wasm/src/tier/round.rs Tier::again",
 ]
@@ -1249,7 +1249,7 @@ functions = [
     "crates/sake-wasm/src/dispatch.rs Translator::cold",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
     "crates/sake-wasm/src/dispatch.rs Translator::place",
-    "crates/sake-wasm/src/dispatch.rs Translator::split_unlifted",
+    "crates/sake-wasm/src/dispatch/split.rs Translator::split_unlifted",
     "crates/sake-wasm/src/dispatch/stages.rs interpret_block",
 ]
 

@@ -22,6 +22,9 @@ pub static APIS: [Api; 1] = [
 /// - 後: 前に置いた関数 (初めは NULL) を返し、`filter` を覚える。最後のエラーは変えない @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (u32,)) -> Result<Reply, End> {
     let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter);
     Ok(Reply::Return(previous))

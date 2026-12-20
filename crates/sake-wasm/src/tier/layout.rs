@@ -30,6 +30,9 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: i32 の局所変数 (値・入口・速い MXCSR・x87 の i32) の後に、浮動小数点・XMM の半分と写し・x87 の i64・x87 の f64 の局所変数が重ならずに並ぶ @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
+    #[flux_rs::spec(fn(&Block, u32, &x87::Plan) -> Layout)]
     pub(super) fn new(block: &Block, values: u32, x87: &x87::Plan) -> Layout {
         let has_floats = block.effects.iter().any(|effect| matches!(effect, sake_ssa::ir::Effect::Float(_)));
         let base_i32 = values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY)).saturating_add(u32::from(has_floats));

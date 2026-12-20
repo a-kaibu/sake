@@ -71,6 +71,9 @@ const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
 /// # 契約
 /// - 拒む: sake の C のランタイムに無い名前なら `None`
 /// - 後: その名前の C のランタイムの DLL の中身
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&str) -> Option<&[u8]>)]
 pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
     sake_crt::RUNTIMES.iter().find(|(runtime, _)| *runtime == name).map(|(_, bytes)| *bytes)
 }
@@ -79,6 +82,9 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 ///
 /// # 契約
 /// - 後: 実行ファイルと同じ所の DLL (探す名前で) と、sake の C のランタイム (同じ名前なら C のランタイムが勝つ)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[crate::run::Library]) -> Libraries)]
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
@@ -104,7 +110,10 @@ pub(super) fn file_name(module: &str) -> String {
 /// # 契約
 /// - 拒む: どの範囲にも入らなければ None
 /// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
-fn containing_image<T>(at: u32, images: impl IntoIterator<Item = (u32, u32, T)>) -> Option<(u32, u32, T)> {
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn<T, I>(u32, I) -> Option<(u32, u32, T)>)]
+fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I) -> Option<(u32, u32, T)> {
     images.into_iter().find_map(|(base, size, record)| {
         let rva = at.checked_sub(base)?;
         (rva < size).then_some((base, rva, record))
@@ -187,6 +196,9 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn image_allows(&self, at: u32) -> bool {
         self.core.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
@@ -198,6 +210,9 @@ impl Windows {
     /// - 後: export のアドレス。転送なら転送先のアドレス
     /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, &Symbol) -> Result<u32, End>)]
     pub(super) fn export(&mut self, module: &str, symbol: &Symbol) -> Result<u32, End> {
         let name = file_name(module);
         let missing = || {
@@ -217,6 +232,9 @@ impl Windows {
     /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let name = file_name(module);
         let loaded = self.core.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
@@ -238,6 +256,9 @@ impl Windows {
     /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests dynamic::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
         let found = match symbol {
             Symbol::Name(text) => self.core.image_exports.by_name(text),
@@ -257,6 +278,9 @@ impl Windows {
     /// - 後: ゲストの DLL への転送ならその export のアドレス、そうでなければ互換層の関数の入口
     /// - 変える: self
     /// - 失敗: 変えうる self — 入口を作った後で止まりうる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (辿るだけ)
+    #[flux_rs::spec(fn(&mut Self, &str) -> Result<u32, End>)]
     fn forward(&mut self, target: &str) -> Result<u32, End> {
         let (module, rest) = target.rsplit_once('.').ok_or(state("転送の形"))?;
         let symbol = match rest.strip_prefix('#').map(str::parse::<u16>) {
@@ -285,6 +309,9 @@ impl Windows {
     /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, TlsReason) -> Result<Vec<(u32, u32, u32)>, End>)]
     pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
         // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
         let reserved = match reason {
@@ -308,6 +335,9 @@ impl Windows {
     /// # 契約
     /// - 拒む: どの DLL の初期化の関数でもなければ `None`
     /// - 後: 初期化の関数が `entry` の DLL の名前
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&str>)]
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.core.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
     }
@@ -319,6 +349,9 @@ impl crate::win::Core {
     /// # 契約
     /// - 拒む: 置いたゲスト PE の外なら None
     /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(sake::guests sehunhandled::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<(u32, u32, &crate::pe::Handlers)>)]
     pub(in crate::win) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
         let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));

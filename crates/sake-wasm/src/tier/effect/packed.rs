@@ -39,6 +39,9 @@ struct Lanes {
 ///
 /// # 契約
 /// - 後: 四つの 32 ビットの欄が全て `bits` の値
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32) -> i128)]
 const fn splat32(bits: u32) -> i128 {
     let [a, b, c, d] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, a, b, c, d, a, b, c, d, a, b, c, d])
@@ -48,6 +51,9 @@ const fn splat32(bits: u32) -> i128 {
 ///
 /// # 契約
 /// - 後: 二つの 64 ビットの欄が共に `bits` の値
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u64) -> i128)]
 const fn splat64(bits: u64) -> i128 {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, e, f, g, h, a, b, c, d, e, f, g, h])
@@ -118,6 +124,9 @@ impl Tier<'_> {
     /// - 前: XMM `xmm` はパックの計算が書くか直に読む (写しがある) @caller
     /// - 後: 写しが古ければ半分から組み立てて置く命令を足して新しいと記し、写しの局所変数の番号を返す (割り当てが無ければ u32::MAX: 検証が module を拒む)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
+    #[flux_rs::spec(fn(&mut Self, u8) -> u32)]
     fn vector_of(&mut self, xmm: u8) -> u32 {
         let local = self.xmm.vectors.get(usize::from(xmm & 7)).copied().flatten().unwrap_or(u32::MAX);
         let mark = 1u8 << (xmm & 7);
@@ -138,6 +147,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: |x| が最小の正規化数以上か x が 0 の欄が全て 1 の v128 を積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn lanes_not_denormal(&mut self, size: Size, local: u32) {
         let l = lanes(size);
         self.op(Instruction::LocalGet(local));
@@ -153,6 +165,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: |x| が最小の正規化数以上で無限大より小さい欄が全て 1 の v128 を積む命令を足す (NaN の欄は 0)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn lanes_normal(&mut self, size: Size, local: u32) {
         let l = lanes(size);
         self.op(Instruction::LocalGet(local));
@@ -171,6 +186,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: x == 0 の欄が全て 1 の v128 を積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn lanes_zero(&mut self, size: Size, local: u32) {
         let l = lanes(size);
         self.op(Instruction::LocalGet(local));
@@ -185,6 +203,9 @@ impl Tier<'_> {
     /// - 前: 二つ目のオペランドの値 `src` は計算してある (直に読むなら読み出しの作用は値を作らない) @caller
     /// - 後: 全ての欄でスカラーと同じ条件が成り立てば v128 で計算して XMM `dst` の二つの半分と写しを書き、正規化数か 0 と記す。成り立たなければ XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, (Arith, Size, u8, [Value; 4]), Option<Step>, u32) -> ())]
     pub(super) fn packed(&mut self, k: u32, (op, size, dst, src): (Arith, Size, u8, [Value; 4]), before: Option<Step>, step: u32) {
         self.require_fast_mxcsr(before, step);
         let work = self.xmm.work.unwrap_or(u32::MAX);

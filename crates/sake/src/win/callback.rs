@@ -189,6 +189,9 @@ pub(super) struct Saved {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: `len` を 4 の倍数へ切り上げた長さ
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn padded(len: usize) -> Option<u32> {
     u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
 }
@@ -201,6 +204,9 @@ fn padded(len: usize) -> Option<u32> {
 /// - 後: 引数の中身を置き、`entry` に戻り先 `return_gate`、その上の 4 バイトごとに `values` を順に書いた
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 前の部分を書いた後で止まる (呼ぶ側はアクセス違反を上げる)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut abi::Batch, &[(Va, Vec<u8>)], Va, u32, &[u32]) -> Result<(), MemFault>)]
 fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
     for (at, bytes) in placed {
         mem.write(*at, bytes)?;

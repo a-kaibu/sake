@@ -80,6 +80,9 @@ impl Keys {
     /// # 契約
     /// - 後: 仮想キーごとのバイトが `bytes` の状態 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
     }
@@ -89,12 +92,18 @@ impl Keys {
     /// # 契約
     /// - 後: 仮想キーごとのバイト @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(&Self) -> [u8; 256])]
     pub const fn bytes(&self) -> [u8; 256] {
         self.0
     }
 
     /// # 契約
     /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Vk) -> u8)]
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
@@ -103,6 +112,9 @@ impl Keys {
     /// - 拒む: 範囲の外の仮想キーなら `None`
     /// - 後: 書き換えられる仮想キーの状態のバイトを貸す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Vk) -> Option<&mut u8>)]
     fn slot(&mut self, vk: Vk) -> Option<&mut u8> {
         self.0.get_mut(usize::from(vk.0))
     }
@@ -170,6 +182,9 @@ impl Keys {
     /// # 契約
     /// - 後: GetKeyState の値 (押していれば 0xFFFFFF80 に切り替えを足す) @test(synchronous_key_state_follows_the_presses)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Vk) -> u32)]
     pub fn key_state(&self, vk: Vk) -> u32 {
         let state = self.get(vk);
         let high = if state & DOWN != 0 { 0xFFFF_FF80 } else { 0 };
@@ -182,6 +197,9 @@ impl Keys {
     /// # 契約
     /// - 後: GetAsyncKeyState の値 (押していれば 0xFFFF8000、前の問い合わせから押されたなら 1 を足す)。「押された」を消す @test(asynchronous_key_state_reports_presses_once)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Vk) -> u32)]
     pub fn async_state(&mut self, vk: Vk) -> u32 {
         let state = self.get(vk);
         if let Some(slot) = self.slot(vk) {
@@ -205,6 +223,9 @@ impl Keys {
 /// # 契約
 /// - 後: キーのメッセージの lParam (繰り返し 1、走査コード、拡張キー、Alt、前の状態、遷移) @test(key_lparam_has_the_windows_layout)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Scan, bool, bool, bool) -> u32)]
 pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
     let mut lparam = 1 | u32::from(scan.code) << 16;
     if scan.extended {
@@ -227,6 +248,9 @@ pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
 /// # 契約
 /// - 後: lParam の繰り返しの数に一つ足す (0xFFFF で止まり、他のビットは変えない) @test(key_lparam_has_the_windows_layout)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub fn repeat(lparam: u32) -> u32 {
     let count = (lparam & 0xFFFF).saturating_add(1).min(0xFFFF);
     (lparam & !0xFFFF) | count
@@ -259,6 +283,9 @@ const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'
 /// - 拒む: 文字にならない (Ctrl と Alt を同時に押す、文字の無いキーや組み合わせ) なら `None`
 /// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Vk, &Keys) -> Option<u8>)]
 pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
     let shift = keys.down(VK_SHIFT);
     let ctrl = keys.down(VK_CONTROL);

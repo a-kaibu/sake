@@ -7,7 +7,8 @@ use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
 /// 幅 `width` の欄の全てのビット。
 ///
 /// # 契約
-/// - 後: 8・16・32・64 ビットの全て 1
+/// - 後: 8・16・32・64 ビットの全て 1 @flux
+#[flux_rs::spec(fn(Lane[@w]) -> u64[if w == Lane::B { 255 } else if w == Lane::W { 65535 } else if w == Lane::D { 4294967295 } else { 18446744073709551615 }])]
 pub(super) const fn mask(width: Lane) -> u64 {
     match width {
         Lane::B => 0xFF,
@@ -20,7 +21,8 @@ pub(super) const fn mask(width: Lane) -> u64 {
 /// 128 ビットの中の幅 `width` の欄の数。
 ///
 /// # 契約
-/// - 後: 16・8・4・2
+/// - 後: 16・8・4・2 @flux
+#[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 16 } else if w == Lane::W { 8 } else if w == Lane::D { 4 } else { 2 }])]
 pub(super) const fn count(width: Lane) -> u32 {
     match width {
         Lane::B => 16,
@@ -30,10 +32,27 @@ pub(super) const fn count(width: Lane) -> u32 {
     }
 }
 
+/// 128 ビットの半分の中の幅 `width` の欄の数 ([`count`] の半分)。
+///
+/// # 契約
+/// - 後: 8・4・2・1 @test(unpacks_interleave_the_low_or_high_halves)
+#[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 8 } else if w == Lane::W { 4 } else if w == Lane::D { 2 } else { 1 }])]
+const fn half_count(width: Lane) -> u32 {
+    match width {
+        Lane::B => 8,
+        Lane::W => 4,
+        Lane::D => 2,
+        Lane::Q => 1,
+    }
+}
+
 /// 幅 `width` の符号付きの値の範囲。
 ///
 /// # 契約
 /// - 後: (最小、最大)
+///
+/// 篩型で絞らない: 両端は幅の冪 (2^(bits-1) など) で、冪は篩型の整数には書けない
+#[flux_rs::spec(fn(Lane) -> (i64, i64))]
 const fn range(width: Lane) -> (i64, i64) {
     match width {
         Lane::B => (-0x80, 0x7F),
@@ -59,6 +78,9 @@ const fn narrower(width: Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: `x` の下位 `width` ビットを 2 の補数として読んだ値
+///
+/// 篩型で絞らない: バイト列からの再構成はビット演算で、値の範囲は篩型に載らない
+#[flux_rs::spec(fn(Lane, u64) -> i64)]
 pub(super) fn signed(width: Lane, x: u64) -> i64 {
     let [b0, b1, b2, b3, ..] = x.to_le_bytes();
     match width {
@@ -73,6 +95,9 @@ pub(super) fn signed(width: Lane, x: u64) -> i64 {
 ///
 /// # 契約
 /// - 後: `x` の 2 の補数の下位 `width` ビット
+///
+/// 篩型で絞らない: ビットの切り詰めはビット演算で、値の範囲は篩型に載らない
+#[flux_rs::spec(fn(Lane, i64) -> u64)]
 const fn unsigned(width: Lane, x: i64) -> u64 {
     u64::from_le_bytes(x.to_le_bytes()) & mask(width)
 }
@@ -81,6 +106,9 @@ const fn unsigned(width: Lane, x: i64) -> u64 {
 ///
 /// # 契約
 /// - 後: 下位から `index` 番目の欄の値 (128 ビットの外なら 0) @test(sse_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: 欄の取り出しはずらしとビットの切り詰め (結果は欄の幅に収まるが、ビット演算の値は篩型に載らない)。`index` は外なら 0 と決めているので全ての値を受け付ける
+#[flux_rs::spec(fn(u128, Lane, u32) -> u64)]
 pub(super) fn lane(value: u128, width: Lane, index: u32) -> u64 {
     let shifted = value.checked_shr(width.bits().saturating_mul(index)).unwrap_or(0);
     u64::try_from(shifted & u128::from(mask(width))).unwrap_or(0)
@@ -90,6 +118,9 @@ pub(super) fn lane(value: u128, width: Lane, index: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 欄 `index` だけを `lane` (欄の幅に切り詰める) にした値 (128 ビットの外なら `value` のまま) @test(sse_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: 欄の書き換えはビット演算。`index` は外なら変えないと決めているので全ての値を受け付ける
+#[flux_rs::spec(fn(u128, Lane, u32, u64) -> u128)]
 pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
     let shift = width.bits().saturating_mul(index);
     let place = u128::from(mask(width)).checked_shl(shift).unwrap_or(0);
@@ -101,6 +132,7 @@ pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128
 ///
 /// # 契約
 /// - 後: (欄の数、欄の幅)
+#[flux_rs::spec(fn(Lanes[@l]) -> (u32[if l == Lanes::Ps { 4 } else if l == Lanes::Pd { 2 } else { 1 }], Lane))]
 pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
     (lanes.count(), width(lanes.size()).1)
 }
@@ -109,6 +141,7 @@ pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
 ///
 /// # 契約
 /// - 後: 単精度なら (4, 32 ビット)、倍精度なら (8, 64 ビット)
+#[flux_rs::spec(fn(Size[@s]) -> (u8[if s == Size::Single { 4 } else { 8 }], Lane))]
 pub(super) const fn width(size: Size) -> (u8, Lane) {
     match size {
         Size::Single => (4, Lane::D),
@@ -120,7 +153,10 @@ pub(super) const fn width(size: Size) -> (u8, Lane) {
 ///
 /// # 契約
 /// - 後: 欄 i が `each(a の欄 i, b の欄 i)` の値
-pub(super) fn lanewise(width: Lane, a: u128, b: u128, each: impl Fn(u64, u64) -> u64) -> u128 {
+///
+/// 篩型で絞らない: 欄ごとのビット演算の組み立てで、入出力のビットは篩型に載らない
+#[flux_rs::spec(fn(Lane, u128, u128, F) -> u128)]
+pub(super) fn lanewise<F: Fn(u64, u64) -> u64>(width: Lane, a: u128, b: u128, each: F) -> u128 {
     let mut value = 0u128;
     for index in 0..count(width) {
         value = with_lane(value, width, index, each(lane(a, width, index), lane(b, width, index)));
@@ -132,6 +168,9 @@ pub(super) fn lanewise(width: Lane, a: u128, b: u128, each: impl Fn(u64, u64) ->
 ///
 /// # 契約
 /// - 後: `a` と `b` の演算 `op` (AND・ANDN は `!a & b`・OR・XOR)
+///
+/// 篩型で絞らない: ビットごとの演算そのもので、値は篩型に載らない
+#[flux_rs::spec(fn(Bits, u128, u128) -> u128)]
 pub(super) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
     match op {
         Bits::And => a & b,
@@ -145,6 +184,9 @@ pub(super) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
 ///
 /// # 契約
 /// - 後: ビット i が欄 i の最上位のビットの値
+///
+/// 篩型で絞らない: ビットを集める演算で、値は篩型に載らない
+#[flux_rs::spec(fn(Lane, u128) -> u32)]
 pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
     let top = mask(width) ^ (mask(width) >> 1);
     let mut gathered = 0u32;
@@ -160,6 +202,9 @@ pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
 ///
 /// # 契約
 /// - 後: `left` なら上へ、でなければ下へ `count` バイトずらした値
+///
+/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(bool, u128, u8) -> u128)]
 pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     let by = u32::from(count).saturating_mul(8);
     if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
@@ -169,6 +214,9 @@ pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
 ///
 /// # 契約
 /// - 後: 述語 `predicate` (下位 3 ビット) が順序 `order` で成り立つか、静かな NaN でも無効な演算になる述語か (LT・LE・NLT・NLE)
+///
+/// 篩型で絞らない: 述語の即値は下位 3 ビットだけを見るので全ての値を受け付け、戻り値は真偽
+#[flux_rs::spec(fn(u8, Option<core::cmp::Ordering>) -> bool)]
 pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bool {
     use core::cmp::Ordering::{Equal, Greater, Less};
     match predicate & 7 {
@@ -187,6 +235,9 @@ pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bo
 ///
 /// # 契約
 /// - 後: 述語の下位 3 ビットが 1・2・5・6 なら `true`
+///
+/// 篩型で絞らない: 述語の即値は下位 3 ビットだけを見るので全ての値を受け付け、戻り値は真偽
+#[flux_rs::spec(fn(u8) -> bool)]
 pub(super) const fn signaling(predicate: u8) -> bool {
     matches!(predicate & 7, 1 | 2 | 5 | 6)
 }
@@ -195,6 +246,9 @@ pub(super) const fn signaling(predicate: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める)
+///
+/// 篩型で絞らない: 欄の値は生のビットの並びで、切り詰めはビット演算 (結果は欄の幅に収まるが値は篩型に載らない)
+#[flux_rs::spec(fn(Int, Lane, u64, u64) -> u64)]
 pub(super) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
     let m = mask(width);
     let (a, b) = (a & m, b & m);
@@ -226,6 +280,9 @@ pub(super) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `width` の欄 `a` を `count` だけずらした値 (欄の幅以上は、論理なら 0、算術なら符号で埋める)
+///
+/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(Shift, Lane, u64, u64) -> u64)]
 pub(super) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
     let m = mask(width);
     let within = u32::try_from(count).ok().filter(|by| *by < width.bits());
@@ -242,6 +299,9 @@ pub(super) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: `a` と `b` の欄 `at` を符号付きで掛けた値
+///
+/// 篩型で絞らない: 欄の取り出しと掛け算の値はビットの並びで、添字 `at` は外なら 0 の欄を読むので全ての値を受け付ける
+#[flux_rs::spec(fn(u128, u128, u32) -> i64)]
 fn word_product(a: u128, b: u128, at: u32) -> i64 {
     signed(Lane::W, lane(a, Lane::W, at)).wrapping_mul(signed(Lane::W, lane(b, Lane::W, at)))
 }
@@ -250,11 +310,14 @@ fn word_product(a: u128, b: u128, at: u32) -> i64 {
 ///
 /// # 契約
 /// - 後: 欄幅 `width` で、`a` と `b` の `base` からの半分を交互に並べた値
+///
+/// 篩型で絞らない: 欄の並べ替えはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(Lane, u32, u128, u128) -> u128)]
 fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
-    for index in 0..count(width) / 2 {
-        value = with_lane(value, width, index * 2, lane(a, width, base + index));
-        value = with_lane(value, width, index * 2 + 1, lane(b, width, base + index));
+    for index in 0..half_count(width) {
+        value = with_lane(value, width, index.wrapping_mul(2), lane(a, width, base.wrapping_add(index)));
+        value = with_lane(value, width, index.wrapping_mul(2).wrapping_add(1), lane(b, width, base.wrapping_add(index)));
     }
     value
 }
@@ -263,11 +326,14 @@ fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
 ///
 /// # 契約
 /// - 後: `value` の欄 `offset..` を `source` の欄を `min..=max` に飽和させた値で置き換えた値
+///
+/// 篩型で絞らない: 欄の詰め込みはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(u128, Lane, Lane, u32, u128, i64, i64) -> u128)]
 fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
     let mut packed = value;
     for index in 0..count(width) {
         let x = signed(width, lane(source, width, index)).clamp(min, max);
-        packed = with_lane(packed, narrow, offset + index, unsigned(narrow, x));
+        packed = with_lane(packed, narrow, offset.wrapping_add(index), unsigned(narrow, x));
     }
     packed
 }
@@ -276,9 +342,12 @@ fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, 
 ///
 /// # 契約
 /// - 後: `a` と `b` のバイト欄 `first..first+8` の差の絶対値の和
+///
+/// 篩型で絞らない: 欄の取り出しはビット演算で、和の値は篩型に載らない
+#[flux_rs::spec(fn(u128, u128, u32) -> u64)]
 fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
     let mut sum = 0u64;
-    for index in first..first + 8 {
+    for index in first..first.wrapping_add(8) {
         sum = sum.wrapping_add(lane(a, Lane::B, index).abs_diff(lane(b, Lane::B, index)));
     }
     sum
@@ -288,10 +357,13 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 演算 `op` の、一つ目 `a` と二つ目 `b` からの 128 ビットの結果
+///
+/// 篩型で絞らない: 欄の並べ替え・詰め込みはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(Mix, u128, u128) -> u128)]
 pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
     match op {
         Mix::UnpackLow(width) => unpack(width, 0, a, b),
-        Mix::UnpackHigh(width) => unpack(width, count(width) / 2, a, b),
+        Mix::UnpackHigh(width) => unpack(width, half_count(width), a, b),
         Mix::PackSigned(width) => {
             let narrow = narrower(width);
             let (min, max) = range(narrow);
@@ -305,14 +377,14 @@ pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
         Mix::MulWide => {
             let mut value = 0u128;
             for index in 0..2 {
-                value = with_lane(value, Lane::Q, index, lane(a, Lane::D, index * 2).wrapping_mul(lane(b, Lane::D, index * 2)));
+                value = with_lane(value, Lane::Q, index, lane(a, Lane::D, index.wrapping_mul(2)).wrapping_mul(lane(b, Lane::D, index.wrapping_mul(2))));
             }
             value
         }
         Mix::MulAdd => {
             let mut value = 0u128;
-            for index in 0..4 {
-                let sum = word_product(a, b, index * 2).wrapping_add(word_product(a, b, index * 2 + 1));
+            for index in 0u32..4 {
+                let sum = word_product(a, b, index.wrapping_mul(2)).wrapping_add(word_product(a, b, index.wrapping_mul(2).wrapping_add(1)));
                 value = with_lane(value, Lane::D, index, unsigned(Lane::D, sum));
             }
             value
@@ -325,6 +397,9 @@ pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
 ///
 /// # 契約
 /// - 後: 形 `kind` と即値 `order` で、一つ目 `a` と二つ目 `b` から選んだ 128 ビットの結果
+///
+/// 篩型で絞らない: 欄の選択は即値のビットを読むビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(Shuffle, u8, u128, u128) -> u128)]
 pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
     let pick = |at: u32| u32::from(order >> (at * 2) & 3);
     match kind {
@@ -349,12 +424,15 @@ pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
             value
         }
         Shuffle::LowWords | Shuffle::HighWords => {
-            let base = if kind == Shuffle::HighWords { 4 } else { 0 };
+            let base: u32 = if kind == Shuffle::HighWords { 4 } else { 0 };
             let mut value = b;
             for index in 0..4 {
-                value = with_lane(value, Lane::W, base + index, lane(b, Lane::W, base + pick(index)));
+                value = with_lane(value, Lane::W, base.wrapping_add(index), lane(b, Lane::W, base.wrapping_add(pick(index))));
             }
             value
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

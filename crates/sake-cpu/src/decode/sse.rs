@@ -6,7 +6,7 @@
 use crate::ieee::Size;
 use crate::inst::sse::{Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Shift, Shuffle, Sse, Way, Xmm};
 use crate::inst::{MemRef, Op, Rep};
-use crate::state::{Reg, RegRef, Width};
+use crate::state::{Reg, RegBits, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
@@ -72,7 +72,7 @@ impl Rm {
     /// # 契約
     /// - 拒む: メモリの形なら `Invalid` (#UD)
     /// - 後: レジスタの番号
-    const fn reg(self) -> Result<u8, DecodeError> {
+    const fn reg(self) -> Result<RegBits, DecodeError> {
         match self {
             Rm::Reg(reg) => Ok(reg),
             Rm::Mem(_) => Err(DecodeError::Invalid),
@@ -89,6 +89,8 @@ impl Rm {
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8) -> Result<Option<Op>, DecodeError>
+    ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Option<Op>, DecodeError> {
     let prefix = Mandatory::of(prefixes);
     let integer = prefix == Mandatory::Op;
@@ -130,6 +132,8 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 /// - 後: 番号と接頭辞の命令
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes)?;
     let lanes = prefix.lanes();
@@ -219,6 +223,8 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
 /// - 後: 番号と接頭辞の命令
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes)?;
     let src = rm.xmm();

@@ -531,9 +531,9 @@ const fn computed(node: Node) -> bool {
 pub fn ssa_census(block: &Block) -> SsaCensus {
     let last = block.steps.last();
     let effects = || block.effects.iter().flat_map(|effect| effect.operands());
-    let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value))));
+    let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value))));
     let others = reach(block, effects().chain(last.into_iter().flat_map(|step| step.after.regs.into_iter().chain([step.after.eip]))));
-    let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value)));
+    let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value)));
     let mut census = SsaCensus { effects: u64::try_from(block.effects.len()).unwrap_or(u64::MAX), ..SsaCensus::default() };
     for (at, node) in block.nodes.iter().enumerate() {
         let main = main.get(at).copied().unwrap_or(false);

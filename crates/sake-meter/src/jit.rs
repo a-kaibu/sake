@@ -76,8 +76,9 @@ impl BlockExit {
     /// [`BlockExit::ALL`] の中の位置。
     ///
     /// # 契約
-    /// - 後: ALL の中のこの理由の位置 @test(block_runs_are_summed_per_entry_and_tier)
+    /// - 後: ALL の中のこの理由の位置 @test(block_runs_are_summed_per_entry_and_tier) @flux
     #[must_use]
+    #[flux_rs::spec(fn(BlockExit) -> usize{v: v < 6})]
     pub const fn index(self) -> usize {
         match self {
             BlockExit::Budget => 0,
@@ -171,7 +172,10 @@ impl Stats {
     ///
     /// # 契約
     /// - 後: 全ての欄と落ちた理由ごとの回数を、`jit.` か `fallback.` で始まる重ならない名前とともに @test(sake-wasm::differential metered::stats_are_named_once_each)
+    ///
+    /// 篩型で絞らない: 名前に添える数は欄の値そのままで、どの値もありうる
     #[must_use]
+    #[flux_rs::spec(fn(&Stats) -> [(&str, u64); 13])]
     pub const fn named(&self) -> [(&'static str, u64); 13] {
         let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = *self;
         [

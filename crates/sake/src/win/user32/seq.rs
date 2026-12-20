@@ -61,6 +61,9 @@ impl WindowPos {
     /// # 契約
     /// - 後: WINDOWPOS の 28 バイトの形 (hwnd、後ろの窓、x、y、cx、cy、flags) @test(the_window_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn bytes(self) -> Vec<u8> {
         let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
         [self.hwnd.0, self.after, x, y, cx, cy, self.flags].iter().flat_map(|word| word.to_le_bytes()).collect()
@@ -180,6 +183,9 @@ impl Send {
     /// # 契約
     /// - 後: 値の引数で、結果を確かめない送る段 @test(the_window_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Send)]
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
@@ -306,6 +312,9 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 /// - 後: 送った DC を消し、結果を確かめて (消去の印を書き) 次の段を処理する @test(the_gui_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
@@ -535,6 +544,9 @@ const CALC_POS: usize = 48;
 /// # 契約
 /// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(super::Rect) -> [i32; 4])]
 pub const fn position(rect: super::Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }

@@ -4,8 +4,10 @@
 use kome::Access;
 use kome::ProcessId;
 
-use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Table, Transfer};
+use super::table::Table;
+use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Transfer};
 use crate::guest::len64;
+use sake_cpu::exec;
 
 /// 速い経路の表が一つのアクセスで引く頁の数の上限 (それより長い範囲は基準の経路でたどる)。
 const TABLE_PAGES: usize = 2;
@@ -20,7 +22,37 @@ fn table_for_access(backings: &Backings, process: ProcessId) -> Option<&Table> {
     backings.tlbs.0.get(&process)
 }
 
+/// CPU のアクセスの種類を kome のアクセスの種類にする。
+///
+/// # 契約
+/// - 後: 同じ種類の kome のアクセス
+#[flux_rs::sig(fn(exec::Access) -> Access)]
+pub(super) const fn wanted(access: exec::Access) -> Access {
+    match access {
+        exec::Access::Read => Access::Read,
+        exec::Access::Write => Access::Write,
+        exec::Access::Execute => Access::Execute,
+    }
+}
+
 impl Memory<'_> {
+    /// 表を (無ければ作って) 引き、アドレス `addr` の頁を `access` の側に載せられれば載せる。
+    ///
+    /// 篩型で絞らない: どのアドレスでも呼べる (載せられない頁は遅い経路のまま)。
+    ///
+    /// # 契約
+    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
+    /// - 変える: self.backings
+    #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access))]
+    pub(super) fn fill_table(&mut self, addr: u64, access: Access) {
+        let Backings { tlbs, layout, code, .. } = &mut *self.backings;
+        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
+            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
+            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(addr), access).ok();
+        }
+    }
+
+
     /// 速い経路の表 (翻訳したコードと同じ表) で、`addr` から `len` バイトの全ての頁が `access` で当たれば、
     /// 頁ごとに `transfer` を行って真。一つでも当たらなければ何もせずに偽 (呼ぶ側が基準の経路でたどる)。
     ///

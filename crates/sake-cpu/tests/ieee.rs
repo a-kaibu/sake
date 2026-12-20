@@ -44,6 +44,15 @@ proptest! {
         prop_assert!(same32(ieee::mul(Size::Single, c, d, N).bits, z * w));
         prop_assert!(same32(ieee::div(Size::Single, c, d, N).bits, z / w));
         prop_assert!(same32(ieee::sqrt(Size::Single, c, N).bits, z.sqrt()));
+        // 平方根の不正確 (PE) は、根の平方が元の値と違うとき (倍精度は融合積和の残り — 残りが下位桁あふれしない大きさに限る — 、単精度は倍精度の積が正確)。
+        if x.is_normal() && x > 1e-250 {
+            let root = x.sqrt();
+            prop_assert_eq!(ieee::sqrt(Size::Double, a, N).raised.contains(PE), root.mul_add(root, -x) != 0.0);
+        }
+        if z.is_normal() && z > 0.0 {
+            let root = f64::from(z.sqrt());
+            prop_assert_eq!(ieee::sqrt(Size::Single, c, N).raised.contains(PE), root * root != f64::from(z));
+        }
         prop_assert!(same64(ieee::convert(Size::Single, Size::Double, c, N).bits, f64::from(z)));
         prop_assert_eq!(ieee::compare(Size::Double, a, b, false, false).0, x.partial_cmp(&y));
     }
@@ -98,6 +107,48 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
 }
 
+/// 小ささ (下位桁あふれ) は丸めた後で判定する (SSE と同じ)。最小の正規化数 2^-1022 の近くの積で、偏った指数が
+/// 0 と -1 のとき、繰り上がって最小の正規化数になれば小さくなく (UE なし)、ならなければ小さい (不正確なら UE)。
+/// 平方数の平方根は厳密 (不正確を立てない)。平方数でなければ立てる。
+#[test]
+fn square_roots_of_squares_are_exact() {
+    for x in [1.0f64, 4.0, 9.0, 2.25, 0.25, 1024.0, 1.0e10, 9.536_743_164_062_5e-7] {
+        let double = ieee::sqrt(Size::Double, x.to_bits(), N);
+        assert_eq!((f64::from_bits(double.bits), double.raised), (x.sqrt(), NONE), "{x}");
+    }
+    for z in [1.0f32, 4.0, 9.0, 2.25, 0.25, 1024.0, 1.0e10] {
+        assert_eq!(ieee::sqrt(Size::Single, u64::from(z.to_bits()), N).raised, NONE, "{z}");
+    }
+    for x in [2.0f64, 3.0, 5.0] {
+        assert_eq!(ieee::sqrt(Size::Double, x.to_bits(), N).raised, PE, "{x}");
+    }
+    for z in [2.0f32, 3.0, 5.0] {
+        assert_eq!(ieee::sqrt(Size::Single, u64::from(z.to_bits()), N).raised, PE, "{z}");
+    }
+}
+
+#[test]
+fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
+    let pow = |e: i32| 2.0f64.powi(e);
+    // (1 - 2^-27) × 2^-1022 は非正規化数 (DE)。(1 + 2^-27) を掛けると 2^-1022 × (1 - 2^-54) (偏った指数 0)。
+    let below = (pow(-1022) - pow(-1049)).to_bits();
+    let above = (1.0 + pow(-27)).to_bits();
+    let r = ieee::mul(Size::Double, below, above, N);
+    assert_eq!((r.bits, r.raised, r.tiny), (pow(-1022).to_bits(), PE.with(Exceptions::DENORMAL), false), "繰り上がって最小の正規化数");
+    // 0 の方向では繰り上がらず、最大の非正規化数で小さい (UE)。
+    let r = ieee::mul(Size::Double, below, above, Mode { rounding: Rounding::Zero, ..N });
+    assert_eq!((r.bits, r.raised, r.tiny), (0x000F_FFFF_FFFF_FFFF, PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
+    // 半分にすると 2^-1023 × (1 - 2^-54) (偏った指数 -1): 2^-1023 に丸まっても小さい (UE)。
+    let half_above = (0.5 + pow(-28)).to_bits();
+    let r = ieee::mul(Size::Double, below, half_above, N);
+    assert_eq!((r.bits, r.raised, r.tiny), (pow(-1023).to_bits(), PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
+    // (1.5 + 2^-52) × 2^-1022 の半分は 0.75 × 2^-1022 と端数の半分 (偏った指数 0、繰り上がらない): 小さく不正確。
+    let normal = ((1.5 + pow(-52)) * pow(-1022)).to_bits();
+    let r = ieee::mul(Size::Double, normal, 0.5f64.to_bits(), N);
+    assert_eq!((r.raised, r.tiny), (PE.with(Exceptions::UNDERFLOW), true));
+    assert_eq!(r.bits, (0.75 * pow(-1022)).to_bits(), "端数の半分は偶数へ");
+}
+
 
 /// RCPSS・RSQRTSS の近似の表 (Intel の CPU の値) が、どの作り手の CPU にも共通の Intel の SDM の約束
 /// (相対誤差 1.5 × 2^-12 以下) を全ての仮数で満たす。近似の値は指数によらず仮数 (RSQRT は指数の偶奇も) だけで
@@ -112,6 +163,15 @@ fn approximations_stay_within_the_documented_error() {
             let x = f64::from(f32::from_bits(bits));
             let reciprocal = f64::from(f32::from_bits(ieee::reciprocal(bits)));
             assert!((reciprocal * x - 1.0).abs() <= bound, "RCP {bits:#x}: {reciprocal}");
+            let root = f64::from(f32::from_bits(ieee::reciprocal_root(bits)));
+            assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
+        }
+    }
+    // 指数は結果の指数だけを決める (偶数・奇数、正・負の指数の両方で同じ誤差の範囲)。
+    for field in [1u32, 2, 3, 100, 125, 126, 129, 130, 200, 253, 254] {
+        for mantissa in [0u32, 1, 0x40_0000, 0x7F_FFFF, 0x12_3456] {
+            let bits = field << 23 | mantissa;
+            let x = f64::from(f32::from_bits(bits));
             let root = f64::from(f32::from_bits(ieee::reciprocal_root(bits)));
             assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
         }

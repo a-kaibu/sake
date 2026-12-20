@@ -12,6 +12,9 @@ mod proofs;
 /// # 契約
 /// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
 /// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32, bool) -> Result<Option<&[u8]>, End>)]
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
     if failed {
         return Ok(None);
@@ -25,6 +28,9 @@ fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<
 /// - 拒む: なし
 /// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
 /// - 変える: なし
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
     (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
@@ -52,6 +58,9 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 関数の処理の途中で止まる。止めた実行は再開しない @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         let offset = addr.wrapping_sub(GATE_FIRST);
         let target = if offset.is_multiple_of(GATE_SLOT) {
@@ -132,6 +141,9 @@ impl Windows {
     /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Eax, value);
@@ -148,6 +160,9 @@ impl Windows {
     /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u64) -> Result<(), End>)]
     pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
         let (low, high) = return_words_64(value);
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -221,6 +236,9 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
     pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.core.process;

@@ -21,6 +21,9 @@ pub static APIS: [Api; 1] = [
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     pseudo("CloseHandle", handle)?;

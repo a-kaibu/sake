@@ -136,8 +136,9 @@ impl Gauge {
     /// [`Gauge::ALL`] の中の位置。
     ///
     /// # 契約
-    /// - 後: ALL の中のこの種類の位置 @test(any_profile_is_read_back_as_written)
+    /// - 後: ALL の中のこの種類の位置 @test(any_profile_is_read_back_as_written) @flux
     #[must_use]
+    #[flux_rs::spec(fn(Gauge) -> usize{v: v < 12})]
     pub const fn index(self) -> usize {
         match self {
             Gauge::Handles => 0,
@@ -165,7 +166,10 @@ impl Gauges {
     ///
     /// # 契約
     /// - 後: 種類 `gauge` の量 @test(any_profile_is_read_back_as_written)
+    ///
+    /// 篩型で絞らない: 資源の量はどの値もありうる (添字は整数ではなく種類 `Gauge` で渡す)
     #[must_use]
+    #[flux_rs::spec(fn(&Gauges, Gauge) -> u64)]
     pub fn get(&self, gauge: Gauge) -> u64 {
         self.0.get(gauge.index()).copied().unwrap_or(0)
     }
@@ -174,7 +178,10 @@ impl Gauges {
     ///
     /// # 契約
     /// - 後: 種類 `gauge` だけを `value` にした量 @test(any_profile_is_read_back_as_written)
+    ///
+    /// 篩型で絞らない: 量 `value` はどの値も受け付け、種類は整数ではなく `Gauge`
     #[must_use]
+    #[flux_rs::spec(fn(Gauges, Gauge, u64) -> Gauges)]
     pub fn with(mut self, gauge: Gauge, value: u64) -> Gauges {
         if let Some(slot) = self.0.get_mut(gauge.index()) {
             *slot = value;

@@ -79,6 +79,22 @@ fn fresh() -> Cpu {
     cpu
 }
 
+/// CL の回数は ECX の最下位のバイト (ずらしはその下位 5 ビット)。0x123 なら 0x23 で、3 だけずらす。
+#[test]
+fn shift_counts_in_cl_use_the_low_byte_of_ecx() {
+    // mov ecx, 0x123; mov eax, 1; shl eax, cl; mov edx, 0xE0000000; shld eax, edx, cl
+    let mut ram = Ram::new(&[0xB9, 0x23, 0x01, 0x00, 0x00, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xD3, 0xE0, 0xBA, 0x00, 0x00, 0x00, 0xE0, 0x0F, 0xA5, 0xD0]);
+    let mut cpu = fresh();
+    for _ in 0..3 {
+        step(&mut cpu, &mut ram).unwrap();
+    }
+    assert_eq!(cpu.reg(Reg::Eax), 8);
+    for _ in 0..2 {
+        step(&mut cpu, &mut ram).unwrap();
+    }
+    assert_eq!(cpu.reg(Reg::Eax), 0x47, "8 << 3 と 0xE0000000 の上位 3 ビット");
+}
+
 #[test]
 fn push_and_pop_move_the_stack_by_four() {
     // push 0x11223344; pop eax
@@ -291,6 +307,21 @@ fn cpuid_reports_only_the_implemented_features() {
     for (bit, bytes) in checks {
         assert_eq!(features >> bit & 1 == 1, decodes(bytes), "EDX のビット {bit}");
     }
+}
+
+/// 隠していない例外を起こした x87 の命令は、FOP に命令の 2 バイト目までの下位 11 ビット (最初の D8〜DF の
+/// 下位 3 ビットを上位に、ModRM を下位に) を残す。前置きのバイトは飛ばす。
+#[test]
+fn unmasked_exceptions_record_the_opcode_after_prefixes() {
+    // FLD1、FLDZ、CS: FDIVP ST(1), ST(0) (1 / 0 で ZE)。
+    let mut ram = Ram::new(&[0xD9, 0xE8, 0xD9, 0xEE, 0x2E, 0xDE, 0xF9]);
+    let mut cpu = fresh();
+    cpu.fpu.set_control(0x037B);
+    for _ in 0..3 {
+        step(&mut cpu, &mut ram).unwrap();
+    }
+    assert_eq!(cpu.fpu.last_opcode, 0x6F9);
+    assert_eq!(cpu.fpu.status() & 4, 4, "ZE が立つ");
 }
 
 /// 待つ x87 の命令は、隠していない例外が待っていれば始めずに #MF (待つ例外と SF を載せる) で止まり、状態を

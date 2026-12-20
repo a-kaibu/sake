@@ -6,6 +6,7 @@
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
 use crate::f80::{Class, Exceptions, F80};
+use crate::state::RegBits;
 
 mod lazy;
 pub use lazy::LazyC1;
@@ -24,7 +25,10 @@ impl FloatPending {
     ///
     /// # 契約
     /// - 後: 例外のビットと、SF ならビット 6 @test(x87_waits_raise_the_pending_float_error)
+    ///
+    /// 篩型で絞らない: 状態語へ入れるビット列で、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u8)]
     pub fn bits(self) -> u8 {
         u8::try_from(self.unmasked.bits()).unwrap_or(0) | if self.stack_fault { 0x40 } else { 0 }
     }
@@ -33,7 +37,10 @@ impl FloatPending {
     ///
     /// # 契約
     /// - 後: 下位 6 ビットの例外と、ビット 6 の SF (上のビットは捨てる) @test(x87_waits_raise_the_pending_float_error)
+    ///
+    /// 篩型で絞らない: 状態語の生のビット列なので、どのバイトも受け取る
     #[must_use]
+    #[flux_rs::spec(fn(u8) -> FloatPending)]
     pub fn from_bits(bits: u8) -> FloatPending {
         FloatPending { unmasked: Exceptions::from_bits(u16::from(bits)), stack_fault: bits & 0x40 != 0 }
     }
@@ -96,7 +103,7 @@ pub struct Fpu {
     /// 空きの印 (ビット i が R(i))。
     empty: u8,
     /// スタックの先頭の物理的な番号 (0 から 7)。
-    top: u8,
+    top: RegBits,
     /// 状態語のうち [`KEPT`] のビット。
     status: u16,
     /// 制御語。
@@ -115,14 +122,24 @@ pub struct Fpu {
 ///
 /// # 契約
 /// - 後: TOP が `top` のときの ST(`i`) の物理的な番号 (`top + i` の下位 3 ビット)
-const fn physical(top: u8, i: u8) -> u8 {
-    top.wrapping_add(i) & 7
+const fn physical(top: RegBits, i: RegBits) -> RegBits {
+    top.wrapping_add(i) % 8
 }
 
 /// # 契約
 /// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
-fn bit(physical: u8) -> u8 {
-    1u8.wrapping_shl(u32::from(physical & 7))
+#[flux_rs::spec(fn(u8) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16 || v == 32 || v == 64 || v == 128})]
+const fn bit(physical: u8) -> u8 {
+    match physical % 8 {
+        0 => 1,
+        1 => 2,
+        2 => 4,
+        3 => 8,
+        4 => 16,
+        5 => 32,
+        6 => 64,
+        _ => 128,
+    }
 }
 
 impl Fpu {
@@ -144,7 +161,7 @@ impl Fpu {
     pub const fn set_parts(&mut self, parts: Parts) {
         self.regs = parts.regs;
         self.empty = parts.empty;
-        self.top = parts.top & 7;
+        self.top = parts.top % 8;
         self.status = parts.status & KEPT;
         self.control = (parts.control | CONTROL_FIXED) & CONTROL_READ;
         self.last_ip = parts.last_ip;
@@ -157,7 +174,10 @@ impl Fpu {
     ///
     /// # 契約
     /// - 後: 全てのレジスタが空きで TOP が 0、制御語が `control` の書けるビットと常に 1 のビット 6 の状態 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
+    ///
+    /// 篩型で絞らない: 制御語の生のビット列なので、どの 16 ビットも受け取る
     #[must_use]
+    #[flux_rs::spec(fn(u16) -> Fpu)]
     pub const fn with_control(control: u16) -> Fpu {
         Fpu { control: (control & CONTROL) | CONTROL_FIXED, ..Fpu::INIT }
     }
@@ -175,7 +195,10 @@ impl Fpu {
     ///
     /// # 契約
     /// - 後: 制御語 @test(fpu_registers_follow_the_stack_top)
+    ///
+    /// 篩型で絞らない: 制御語はビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u16)]
     pub const fn control(&self) -> u16 {
         self.control
     }
@@ -185,6 +208,9 @@ impl Fpu {
     /// # 契約
     /// - 後: 制御語が `control` の書けるビットと常に 1 のビット 6 @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.control
+    ///
+    /// 篩型で絞らない: 制御語の生のビット列なので、どの 16 ビットも受け取る
+    #[flux_rs::spec(fn(&mut Self, u16))]
     pub const fn set_control(&mut self, control: u16) {
         self.control = (control & CONTROL) | CONTROL_FIXED;
     }
@@ -211,7 +237,10 @@ impl Fpu {
     ///
     /// # 契約
     /// - 後: 持つビット (例外、SF、条件の符号) と TOP、隠していない例外があれば ES と B を立てた状態語 @kani(fpu_words_round_trip)
+    ///
+    /// 篩型で絞らない: 状態語はビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u16)]
     pub fn status(&self) -> u16 {
         let summary = if self.pending() { SUMMARY | BUSY } else { 0 };
         self.status | summary | (u16::from(self.top & 7) << TOP_SHIFT)
@@ -222,9 +251,14 @@ impl Fpu {
     /// # 契約
     /// - 後: 持つビットと TOP が `status` のもの。ES と B は書いた値によらず、隠していない例外から決まる @kani(fpu_words_round_trip)
     /// - 変える: self.status, self.top
-    pub fn set_status(&mut self, status: u16) {
+    ///
+    /// 篩型で絞らない: 状態語の生のビット列なので、どの 16 ビットも受け取る
+    #[flux_rs::spec(fn(&mut Self, u16))]
+    pub const fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
-        self.top = u8::try_from((status >> TOP_SHIFT) & 7).unwrap_or(0);
+        // TOP はビット 11 から 13。2048 で割った下位のバイトの 8 の剰余 (剰余なら篩型の検査器が範囲を追える)。
+        let [field, _] = (status / 2048).to_le_bytes();
+        self.top = field % 8;
     }
 
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。
@@ -232,6 +266,9 @@ impl Fpu {
     /// # 契約
     /// - 後: 持つビットのうち `mask` のビットが `value` のもの、他は前のまま @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.status
+    ///
+    /// 篩型で絞らない: 状態語のビットの組合せと値は任意
+    #[flux_rs::spec(fn(&mut Self, u16, u16))]
     pub const fn set_status_bits(&mut self, mask: u16, value: u16) {
         let mask = mask & KEPT;
         self.status = (self.status & !mask) | (value & mask);
@@ -242,7 +279,7 @@ impl Fpu {
     /// # 契約
     /// - 後: スタックの先頭の物理的な番号 (0 から 7) @kani(fpu_words_round_trip)
     #[must_use]
-    pub const fn top(&self) -> u8 {
+    pub const fn top(&self) -> RegBits {
         self.top
     }
 
@@ -251,7 +288,7 @@ impl Fpu {
     /// # 契約
     /// - 後: TOP が `top + delta` の下位 3 ビット (7 で一つ下げる) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.top
-    pub const fn rotate(&mut self, delta: u8) {
+    pub const fn rotate(&mut self, delta: RegBits) {
         self.top = physical(self.top, delta);
     }
 
@@ -261,7 +298,7 @@ impl Fpu {
     /// - 拒む: ST(`i`) が空きなら `None`
     /// - 後: ST(`i`) の値 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
-    pub fn st(&self, i: u8) -> Option<F80> {
+    pub fn st(&self, i: RegBits) -> Option<F80> {
         let at = physical(self.top, i);
         if self.empty & bit(at) != 0 { None } else { self.regs.get(usize::from(at)).copied() }
     }
@@ -271,8 +308,32 @@ impl Fpu {
     /// # 契約
     /// - 後: ST(`i`) のレジスタの中身 (空きでも、前に置いた値) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
-    pub fn raw(&self, i: u8) -> F80 {
+    pub fn raw(&self, i: RegBits) -> F80 {
         self.regs.get(usize::from(physical(self.top, i))).copied().unwrap_or_default()
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に (空きでも、前に置いた値。FXSAVE・FSAVE の並び)。
+    ///
+    /// # 契約
+    /// - 後: 位置 `i` が ST(`i`) のレジスタの中身 @test(a_saved_context_restores_the_same_fpu)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> [F80; 8])]
+    pub fn stack(&self) -> [F80; 8] {
+        let mut values = self.regs;
+        values.rotate_left(usize::from(self.top));
+        values
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に書く (空きの印は変えない。FXRSTOR・FRSTOR は後でタグから決める)。
+    ///
+    /// # 契約
+    /// - 後: ST(`i`) のレジスタの中身が `values` の位置 `i` @test(a_saved_context_restores_the_same_fpu)
+    /// - 変える: self.regs
+    #[flux_rs::spec(fn(&mut Self, [F80; 8]))]
+    pub fn set_stack(&mut self, values: [F80; 8]) {
+        let mut regs = values;
+        regs.rotate_right(usize::from(self.top));
+        self.regs = regs;
     }
 
     /// ST(i) を書き、空きでなくする。
@@ -280,7 +341,7 @@ impl Fpu {
     /// # 契約
     /// - 後: ST(`i`) が `value` で空きでない @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.regs, self.empty
-    pub fn set_st(&mut self, i: u8, value: F80) {
+    pub fn set_st(&mut self, i: RegBits, value: F80) {
         let at = physical(self.top, i);
         if let Some(slot) = self.regs.get_mut(usize::from(at)) {
             *slot = value;
@@ -293,7 +354,7 @@ impl Fpu {
     /// # 契約
     /// - 後: ST(`i`) が空き (中身は残る) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.empty
-    pub fn free(&mut self, i: u8) {
+    pub const fn free(&mut self, i: RegBits) {
         self.empty |= bit(physical(self.top, i));
     }
 
@@ -302,7 +363,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 積む先 ST(7) が空きなら `true` @kani(fpu_words_round_trip)
     #[must_use]
-    pub fn room(&self) -> bool {
+    pub const fn room(&self) -> bool {
         self.empty & bit(physical(self.top, 7)) != 0
     }
 
@@ -322,7 +383,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 前の ST(0) が空きで、TOP を一つ上げた @kani(fpu_words_round_trip)
     /// - 変える: self.empty, self.top
-    pub fn pop(&mut self) {
+    pub const fn pop(&mut self) {
         self.free(0);
         self.rotate(1);
     }
@@ -331,7 +392,10 @@ impl Fpu {
     ///
     /// # 契約
     /// - 後: 物理的なレジスタごとの 2 ビット (空きは 3、空きでなければ 0 は 1、正規化数は 0、他は 2) @kani(fpu_words_round_trip)
+    ///
+    /// 篩型で絞らない: タグ語はレジスタごとの 2 ビットの並びで、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u16)]
     pub fn tags(&self) -> u16 {
         let mut word = 0u16;
         for (at, value) in (0u8..8).zip(self.regs) {
@@ -354,6 +418,9 @@ impl Fpu {
     /// # 契約
     /// - 後: タグが 3 の物理的なレジスタだけが空き @kani(fpu_words_round_trip)
     /// - 変える: self.empty
+    ///
+    /// 篩型で絞らない: タグ語の生のビット列なので、どの 16 ビットも受け取る
+    #[flux_rs::spec(fn(&mut Self, u16))]
     pub fn set_tags(&mut self, tags: u16) {
         let mut empty = 0u8;
         for at in 0u8..8 {
@@ -416,5 +483,22 @@ mod tests {
         fpu.set_st(1, F80::ONE);
         fpu.init();
         assert_eq!((fpu.top(), fpu.st(1), fpu.raw(1), fpu.control()), (0, None, F80::ONE, CONTROL_INIT));
+    }
+
+    /// 空きの印は物理的な番号ごとに別の一つのビットで、状態語を書けば TOP はビット 11 から 13 から読み、
+    /// 持つビットはそのまま残る。
+    #[test]
+    fn empty_bits_and_the_top_field_are_per_register() {
+        for physical in 0..8u8 {
+            assert_eq!(bit(physical), 1u8 << physical);
+        }
+        let mut fpu = Fpu::INIT;
+        for top in 0..8u16 {
+            for other in [0u16, KEPT, !(7 << 11)] {
+                fpu.set_status((top << 11) | other);
+                assert_eq!(u16::from(fpu.top()), top);
+                assert_eq!(fpu.status() & KEPT, other & KEPT);
+            }
+        }
     }
 }

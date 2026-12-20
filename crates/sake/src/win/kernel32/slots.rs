@@ -54,6 +54,9 @@ enum Cell {
 /// # 契約
 /// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
 /// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
+///
+/// 篩型で絞らない: 添字はどの値でも (届かなければ None)
+#[flux_rs::spec(fn(Va, u32) -> Option<Cell>)]
 const fn cell(teb: Va, index: u32) -> Option<Cell> {
     if index < DIRECT {
         Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
@@ -84,6 +87,9 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取ってスレッド環境へ書いた後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+    ///
+    /// 篩型で絞らない: 添字と語はどの値でも (書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, u32) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
@@ -111,6 +117,9 @@ impl Windows {
 /// - 後: 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let Some(index) = (0..ALL).find(|index| !ctx.dll().slots.used.contains(index)) else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
@@ -125,6 +134,9 @@ fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 /// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番号を放して一部のスレッドの値を 0 にした後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll_mut().slots.used.remove(&index) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);

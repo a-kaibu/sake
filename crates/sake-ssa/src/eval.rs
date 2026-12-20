@@ -77,6 +77,9 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
+    ///
+    /// 篩型で絞らない: 計算した値はどの値でも (ブロックの意味そのもの)
+    #[flux_rs::spec(fn(&Self, Value) -> Result<u32, Refused>)]
     fn value(&self, value: Value) -> Result<u32, Refused> {
         self.values.get(value.index()).copied().ok_or(BROKEN)
     }
@@ -88,6 +91,9 @@ impl Machine<'_> {
     /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
     /// - 変える: self.cursor, self.values
     /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。eval_watched は Broken を返すとき機械を捨てる
+    ///
+    /// 篩型で絞らない: 時はどの値でも (その時までに決まる値を計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Refused>)]
     fn compute(&mut self, time: u32) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {
             if self.times.get(at).is_none_or(|t| *t > time) {
@@ -140,7 +146,8 @@ impl Machine<'_> {
 }
 
 /// # 契約
-/// - 後: 幅 `width` のバイト数
+/// - 後: 幅 `width` のバイト数 @flux
+#[flux_rs::spec(fn(Width[@w]) -> usize[if w == Width::W8 { 1 } else if w == Width::W16 { 2 } else { 4 }])]
 const fn bytes(width: Width) -> usize {
     match width {
         Width::W8 => 1,
@@ -153,6 +160,9 @@ const fn bytes(width: Width) -> usize {
 ///
 /// # 契約
 /// - 後: `addr` から `len` バイトの書き込みがブロックの命令の範囲に重なるか
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (saturating の足し算で桁あふれを防いであり、全ての値で意味を持つ)
+#[flux_rs::spec(fn(&Block, u32, usize) -> bool)]
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
@@ -164,6 +174,9 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 ///
 /// # 契約
 /// - 後: (`high` << 32) | `low`
+///
+/// 篩型で絞らない: 値の並びはどの値でも (ビットの連結は全ての組で定義できる)
+#[flux_rs::spec(fn(u32, u32) -> u64)]
 fn quad(low: u32, high: u32) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
 }
@@ -185,6 +198,9 @@ struct X87State {
 /// - 後: 作用 `effect` を `bus` と SSE の状態 `sse`・x87 の状態 `x87` で行った結果 (読み出し・XMM の欄・整数への変換・値を返す x87 の命令なら値、他の成功は 0、Bus の失敗か起きた例外)
 /// - 変える: bus, sse, wide, x87.pending, x87.stored
 /// - 失敗: 変えうる sse, wide — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。他は何も変えない
+///
+/// 篩型で絞らない: 作用はどの値でも (約束を外で確かめた後で、読み書きは Bus が拒む)
+#[flux_rs::spec(fn<B>(&Machine, &mut B, &mut Sse, &mut X87State, &mut [u8; 16], Effect) -> Result<Result<u32, Fault>, Refused>)]
 fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut X87State, wide: &mut [u8; 16], effect: Effect) -> Result<Result<u32, Fault>, Refused> {
     let mut four = [0u8; 4];
     let simd = |raised| Fault::Trap(Trap::SimdError(raised));
@@ -224,9 +240,9 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
                 Err(Fault::Trap(trap))
             }
         }
-        Effect::XmmLoad { xmm, lane } => Ok(u32::try_from((sse.reg(xmm) >> (u32::from(lane & 3) * 32)) & 0xFFFF_FFFF).map_err(|_| BROKEN)?),
+        Effect::XmmLoad { xmm, lane } => Ok(u32::try_from((sse.reg(xmm) >> ((lane % 4) << 5)) & 0xFFFF_FFFF).map_err(|_| BROKEN)?),
         Effect::XmmStore { xmm, lane, value } => {
-            let shift = u32::from(lane & 3) * 32;
+            let shift = (lane % 4) << 5;
             let cleared = sse.reg(xmm) & !(u128::from(u32::MAX) << shift);
             sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
             Ok(0)

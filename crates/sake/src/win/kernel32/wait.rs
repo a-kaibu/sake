@@ -22,6 +22,9 @@ pub static APIS: [Api; 1] = [
 ///
 /// # 契約
 /// - 後: INFINITE か今の時刻に足せなければ `Deadline::Never`、他は今から `millis` ミリ秒後
+///
+/// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
+#[flux_rs::spec(fn(&Env, u32) -> Deadline)]
 pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
     if millis == INFINITE {
         return Deadline::Never;
@@ -35,6 +38,9 @@ pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
 /// - 後: イベントとスレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u32, u32)) -> Result<Reply, End> {
     let thread = ctx.thread();
     const API: &str = "WaitForSingleObject";

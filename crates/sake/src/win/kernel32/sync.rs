@@ -64,6 +64,9 @@ const fn waiters(lock_count: u32) -> u32 {
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: 呼んだスレッドの Windows のスレッド ID
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, kome::ThreadId) -> Result<u32, End>)]
 pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
@@ -82,6 +85,9 @@ fn unknown(api: &'static str) -> End {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
@@ -114,6 +120,9 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
@@ -206,6 +215,9 @@ pub(in crate::win) const fn woken(outcome: WaitOutcome) -> Result<Reply, End> {
 /// - 後: セクションの待ったまま終わったスレッドの数を一つ足す (状態が無ければ何もしない)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Kernel32, u32) -> Result<(), End>)]
 pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), End> {
     if let Some(section) = kernel32.sections.get_mut(&cs) {
         section.abandoned = section.abandoned.checked_add(1).ok_or(state("待ったまま終わったスレッドの数"))?;

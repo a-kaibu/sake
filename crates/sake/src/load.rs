@@ -24,6 +24,9 @@ const fn state(what: &'static str) -> End {
 /// - 拒む: 望む基底が使えず再配置もできなければ `Unsupported::FixedBase`、空きが無ければ `Limit(Mappings)`、kome の失敗はそのまま
 /// - 後: 望む基底が利用者の領域の粒度の境で空いていればそれ、そうでなければ利用者の領域で最も低い空き
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Env, ProcessId, &Image) -> Result<u32, End>)]
 fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, End> {
     let size = image.size();
     let preferred = image.preferred_base;
@@ -53,7 +56,10 @@ fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, 
 /// - 後: 内容の `at` の 32 ビット (リトルエンディアン) を `f` の値にする
 /// - 変える: contents
 /// - 失敗: 何も変えない
-fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(), End> {
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn<F>(&mut [u8], u32, F) -> Result<(), End>)]
+fn patch<F: FnOnce(u32) -> u32>(contents: &mut [u8], at: u32, f: F) -> Result<(), End> {
     let start = host_len(at);
     let word = contents.get_mut(start..start.saturating_add(4)).ok_or(state("イメージの外の場所"))?;
     let bytes: [u8; 4] = (&*word).try_into().map_err(|_| state("4 バイトでない場所"))?;
@@ -80,12 +86,15 @@ pub struct Placed {
 /// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-pub(crate) fn place(
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn<F>(&mut Env, &crate::win::kernel32::vm::Recording, ProcessId, Image, F) -> Result<Placed, End>)]
+pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     env: &mut Env<'_>,
     recording: &crate::win::kernel32::vm::Recording,
     process: ProcessId,
     image: Image,
-    mut bind: impl FnMut(&Import) -> Result<u32, End>,
+    mut bind: F,
 ) -> Result<Placed, End> {
     let base = choose_base(env, process, &image)?;
     let size = image.size();
@@ -148,6 +157,9 @@ pub(crate) fn place(
 /// # 契約
 /// - 後: `at` と `at + 3` のページは写しでなく、写しだったページは `patched` に一度だけある
 /// - 変える: copies, patched
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, u32, u32))]
 fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
     for byte in [at, at.saturating_add(3)] {
         let Ok(index) = usize::try_from(byte / PAGE) else { continue };
@@ -167,6 +179,9 @@ fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ内部の状態の誤り
 /// - 後: `base + index * PAGE`
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, usize) -> Result<u32, End>)]
 fn page_at(base: u32, index: usize) -> Result<u32, End> {
     u32::try_from(index).ok().and_then(|index| index.checked_mul(PAGE)).and_then(|offset| base.checked_add(offset)).ok_or(state("ページの位置"))
 }

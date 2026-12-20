@@ -65,6 +65,9 @@ pub static INTERFACES: [&Interface; 19] = [
 /// - 拒む: 表に無いインターフェイスなら `None`
 /// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Interface) -> Option<usize>)]
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
@@ -75,6 +78,9 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 /// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
 /// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize, usize) -> Option<&Api>)]
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),
@@ -96,6 +102,20 @@ pub struct Com {
     cursor: Option<(u32, u32)>,
 }
 
+/// 今の領域に `len` バイトが収まるなら、先頭・次の位置・終わり (Flux は枝の合流で篩型を組めないので、判定を一つの関数に閉じる)。
+///
+/// # 契約
+/// - 拒む: 収まらなければ (区画が無い・次の位置が表せない・終わりを超える) `None`
+/// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(Option<(u32, u32)>, u32) -> Option<(u32, u32, u32)>)]
+fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
+    let (next, end) = cursor?;
+    let after = next.checked_add(len)?;
+    if after <= end { Some((next, after, end)) } else { None }
+}
+
 impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
     ///
@@ -104,11 +124,12 @@ impl Windows {
     /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
     /// - 変える: env, self.ole32, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 新しい領域を確定した後で止まる (領域は使われずに残る)
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<u32, Resource>, End>)]
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
-        if let Some((next, end)) = self.ole32.com.cursor
-            && let Some(after) = next.checked_add(len).filter(|after| *after <= end)
-        {
+        if let Some((next, after, end)) = fits_in(self.ole32.com.cursor, len) {
             self.ole32.com.cursor = Some((after, end));
             return Ok(Ok(next));
         }
@@ -131,6 +152,9 @@ impl Windows {
     /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, usize) -> Result<Result<u32, Resource>, End>)]
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
         if let Some(addr) = self.ole32.com.vtables.get(&interface) {
             return Ok(Ok(*addr));
@@ -164,6 +188,9 @@ impl Windows {
     /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 区画を取り出した後で書けずに止まる
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &Interface) -> Result<Result<u32, Resource>, End>)]
     pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
         let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
         let vtable = match self.vtable(env, index)? {
@@ -193,6 +220,9 @@ impl Windows {
     /// - 後: 区画の 16 バイトを 0 にして空きに足す
     /// - 変える: env, self.ole32
     /// - 失敗: 変えうる env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<(), End>)]
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
@@ -225,6 +255,9 @@ impl<T: Copy> Counted<T> {
     /// - 後: 表にあればその値、無ければ None
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
@@ -237,6 +270,9 @@ impl<T: Copy> Counted<T> {
     /// - 後: `addr` の参照は 1 で値は `value`
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T))]
     pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
     }
@@ -248,6 +284,9 @@ impl<T: Copy> Counted<T> {
     /// - 後: 残りの数と、0 になったなら外した値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(u32, Option<T>), End>)]
     pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
@@ -280,6 +319,9 @@ pub(in crate::win) enum Released {
 /// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<Released>)]
 pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {
         None => None,
@@ -297,6 +339,9 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 /// - 後: `addr` へ `bytes` を書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
         return Err(crate::win::api::unsupported(api, Ole32Case::NullOrUnwritableOut));
@@ -304,3 +349,18 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::fits_in;
+
+    /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
+    #[test]
+    fn a_request_fits_only_up_to_the_end_of_the_area() {
+        assert_eq!(fits_in(None, 16), None);
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x100), Some((0x100, 0x200, 0x200)));
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
+        assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
+    }
+}

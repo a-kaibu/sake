@@ -30,6 +30,9 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 平面の中ならその標本、外なら 0 @test(sake::guests olepicture::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize, usize) -> i32)]
     pub(super) fn at(&self, x: usize, y: usize) -> i32 {
         if x >= self.width {
             return 0;
@@ -43,6 +46,9 @@ impl Plane {
 /// # 契約
 /// - 前: `cw` (縮めた幅) は 3 以上
 /// - 後: 4:4:4 はそのまま、4:2:2 は h2v1、4:2:0 は h2v2 の滑らかな拡大 (上下の端の外の行は端の行) の標本の行 @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Plane, Sampling, usize, usize, usize, usize) -> Vec<i32>)]
 fn chroma_row(plane: &Plane, shape: Sampling, y: usize, w: usize, cw: usize, ch: usize) -> Vec<i32> {
     match shape {
         Sampling::Gray | Sampling::Full => (0..w).map(|x| plane.at(x, y)).collect(),
@@ -88,6 +94,9 @@ const ONE_HALF: i32 = 32768;
 ///
 /// # 契約
 /// - 後: 0 未満は 0、255 を超えれば 255、他はそのまま @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32) -> u8)]
 fn clamp(value: i32) -> u8 {
     u8::try_from(value.clamp(0, 255)).unwrap_or(u8::MAX)
 }
@@ -98,6 +107,9 @@ fn clamp(value: i32) -> u8 {
 /// - 前: `planes` は形 `shape` の成分の平面
 /// - 拒む: 平面の数が形と合わなければ理由
 /// - 後: 上から下の `w` x `h` の B G R (灰色は三つとも Y、色は jdcolor.c の ycc_rgb_convert の表) @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[Plane], Sampling, usize, usize) -> Result<Vec<u8>, Refusal>)]
 pub(super) fn colors(planes: &[Plane], shape: Sampling, w: usize, h: usize) -> Result<Vec<u8>, Refusal> {
     let mut bgr = Vec::with_capacity(w.wrapping_mul(h).wrapping_mul(3));
     match (shape, planes) {

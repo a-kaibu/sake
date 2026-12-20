@@ -22,6 +22,9 @@ impl Huffman {
     /// # 契約
     /// - 拒む: 長さごとの数の和が値の数と違う、または符号が長さに収まらなければ理由
     /// - 後: 正準の Huffman の符号の表 @test(sake::guests olepicture::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u8; 16], Vec<u8>) -> Result<Huffman, Refusal>)]
     pub(super) fn new(counts: &[u8; 16], values: Vec<u8>) -> Result<Huffman, Refusal> {
         let mut table = Huffman { min: [0; 17], max: [-1; 17], first: [0; 17], values };
         let mut code: i32 = 0;
@@ -69,6 +72,9 @@ impl Bits<'_> {
     /// - 後: 次のビット @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読んだバイトの後で止まる
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u32, Refusal>)]
     fn bit(&mut self) -> Result<u32, Refusal> {
         if self.count == 0 {
             let byte = *self.data.get(self.at).ok_or(Unsupported(Oleaut32Case::TruncatedData))?;
@@ -95,6 +101,9 @@ impl Bits<'_> {
     /// - 後: 次の `n` ビットを上位から並べた数 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u8) -> Result<i32, Refusal>)]
     pub(super) fn number(&mut self, n: u8) -> Result<i32, Refusal> {
         let mut value: i32 = 0;
         for _ in 0..n {
@@ -110,6 +119,9 @@ impl Bits<'_> {
     /// - 後: 符号の値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Huffman) -> Result<u8, Refusal>)]
     pub(super) fn decode(&mut self, table: &Huffman) -> Result<u8, Refusal> {
         let mut code = i32::try_from(self.bit()?).map_err(|_| Invariant("ビット"))?;
         for length in 1..=16usize {
@@ -132,6 +144,9 @@ impl Bits<'_> {
     /// - 後: 印の後へ進み、ビットを空にする @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Refusal>)]
     pub(super) fn restart(&mut self, n: u32) -> Result<(), Refusal> {
         self.count = 0;
         let expected = 0xD0u8.wrapping_add(u8::try_from(n % 8).map_err(|_| Invariant("restart の番号"))?);
@@ -147,6 +162,9 @@ impl Bits<'_> {
 ///
 /// # 契約
 /// - 後: `size` ビットの値 `value` の上位のビットが 0 なら負の値 (value - 2^size + 1)、そうでなければ value @test(extend_matches_the_jpeg_rule)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32, u8) -> i32)]
 pub(super) fn extend(value: i32, size: u8) -> i32 {
     if size == 0 {
         return 0;

@@ -26,6 +26,9 @@ pub(super) enum Direction {
 
 /// # 契約
 /// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Direction, Layout, u32, u32, u32) -> (u32, u32))]
 fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
     let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
@@ -37,6 +40,9 @@ fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, 
 /// # 契約
 /// - 拒む: 行の範囲外か、位置が収まらなければ None
 /// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Layout, u32, u32) -> Option<u32>)]
 fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
     let reversed = rows.checked_sub(j.checked_add(1)?)?;
     let index = if layout.top_down() { reversed } else { j };
@@ -48,6 +54,9 @@ fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 色数 2・16・256 のときの既定の色表、その他は空
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(usize) -> Vec<Quad>)]
 fn default_table(count: usize) -> Vec<Quad> {
     let entry = |word: &u32| {
         let [red, green, blue, _] = word.to_le_bytes();
@@ -68,6 +77,9 @@ fn default_table(count: usize) -> Vec<Quad> {
 
 /// # 契約
 /// - 後: 色マスクを見出しに続く 3 DWORD にする
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Depth) -> Vec<u8>)]
 fn masks(depth: Depth) -> Vec<u8> {
     let masks = if depth == Depth::Rgb565 { Masks::RGB565 } else { Masks::RGB555 };
     masks.bitfields().to_vec()
@@ -80,6 +92,9 @@ fn masks(depth: Depth) -> Vec<u8> {
 /// - 後: 解像度の二欄は保ち、BI_BITFIELDS ならマスク、色表形式ならパレットも返す
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[u8], Layout, &[Quad]) -> Result<(), End>)]
 fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], layout: Layout, palette: &[Quad]) -> Result<(), End> {
     let fields = [layout.bytes(), header_word(header, 24), header_word(header, 28), 0, 0];
     let mut data: Vec<u8> = fields.into_iter().flat_map(u32::to_le_bytes).collect();
@@ -100,6 +115,9 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 /// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, &Dib, Direction, u32) -> Result<(Layout, Vec<Quad>), End>)]
 fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
     let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
@@ -185,6 +203,9 @@ impl Plane<'_> {
     /// # 契約
     /// - 拒む: 番地が収まらないときは End
     /// - 後: 転送中の j 行目の番地
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, End>)]
     fn address(&self, j: u32) -> Result<u32, End> {
         self.start.checked_add(j).and_then(|line| row_offset(self.layout, self.rows, line))
             .and_then(|offset| self.bits.checked_add(offset)).ok_or(state("画素の場所"))
@@ -197,6 +218,9 @@ impl Plane<'_> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &Dib, Direction, [u32; 5]) -> Result<Reply, End>)]
 pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
     if usage != DIB_RGB_COLORS {
