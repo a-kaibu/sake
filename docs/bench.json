@@ -33,10 +33,10 @@
         "helper_calls": 0,
         "block_calls": 179,
         "modules": 7,
-        "load_ms": 9.944087,
-        "run_ms": 16.407535,
-        "instantiate_ms": 1.530928,
-        "first_call_ms": 0.544667
+        "load_ms": 12.396008,
+        "run_ms": 16.89422,
+        "instantiate_ms": 1.430233,
+        "first_call_ms": 0.510976
       }
     },
     "headless_reference": {
@@ -54,8 +54,8 @@
         "helper_calls": 0,
         "block_calls": 0,
         "modules": 0,
-        "load_ms": 11.19531,
-        "run_ms": 154.159963,
+        "load_ms": 13.706148,
+        "run_ms": 154.143439,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -75,10 +75,10 @@
         "helper_calls": 0,
         "block_calls": 195,
         "modules": 21,
-        "load_ms": 8.721719,
-        "run_ms": 14.858942,
-        "instantiate_ms": 2.993927,
-        "first_call_ms": 1.093908
+        "load_ms": 11.988017,
+        "run_ms": 17.517519,
+        "instantiate_ms": 4.43316,
+        "first_call_ms": 1.350933
       }
     },
     "compute_reference": {
@@ -96,8 +96,8 @@
         "helper_calls": 0,
         "block_calls": 0,
         "modules": 0,
-        "load_ms": 10.406557,
-        "run_ms": 386.212392,
+        "load_ms": 12.440309,
+        "run_ms": 400.736915,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
