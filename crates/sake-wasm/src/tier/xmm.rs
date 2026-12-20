@@ -176,8 +176,8 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
             return None;
         }
         match block.effects.get(at).copied()? {
-            Effect::XmmLoad { xmm: reg, lane: read } if read == lane && xmm.is_none_or(|x| x == reg) => xmm = Some(reg),
-            Effect::LoadLane { of, lane: read } if read == lane && wide.is_none_or(|w| w == of) => wide = Some(of),
+            Effect::XmmLoad { xmm: reg, lane: read } if read == lane && (xmm.is_none() || xmm == Some(reg)) => xmm = Some(reg),
+            Effect::LoadLane { of, lane: read } if read == lane && (wide.is_none() || wide == Some(of)) => wide = Some(of),
             Effect::XmmLoad { .. } | Effect::LoadLane { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => return None,
         }
     }

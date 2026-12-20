@@ -75,7 +75,7 @@ const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
 /// # 契約
 /// - 後: 初期化した構造の 24 バイト (欄は小さい端から)
 #[flux_rs::sig(fn() -> [u8; 24])]
-const fn initial_image() -> [u8; SECTION_LEN] {
+const fn initial_image() -> [u8; 24] {
     const _: () = assert!(DEBUG_INFO == 0 && LOCK_COUNT == 4 && LOCK_SEMAPHORE == 16 && SPIN_COUNT == 20 && SECTION_LEN == 24);
     let [d0, d1, d2, d3] = NO_DEBUG_INFO.to_le_bytes();
     let [l0, l1, l2, l3] = u32::MAX.to_le_bytes();
