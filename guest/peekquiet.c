@@ -14,8 +14,11 @@ static HWND win;
 
 /* 他のスレッドから投函するメッセージ。 */
 #define WM_FROM_THREAD (WM_USER + 3u)
-/* 取り出せるまで回す PeekMessageA の数の上限 (Windows 実機では数ミリ秒で取り出せる)。 */
-#define SPIN_LIMIT 2000000u
+/* 取り出せるまで PeekMessageA を回す時間の上限 (ミリ秒)。回数で区切ると、列が空のときの PeekMessageA が
+ * 速い Windows 実機では 20 ミリ秒のタイマーの期限より先に回し終える (CI で 200 万回が期限前に終わった)。 */
+#define SPIN_MILLISECONDS 2000u
+
+IMPORT DWORD WINAPI GetTickCount(void);
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -51,8 +54,8 @@ static void show_got(const char *name, BOOL got, const MSG *m) {
 /* `message` を取り出せるまで、選び方の無い PeekMessageA を回す。 */
 static void spin(const char *name, UINT message) {
     MSG m;
-    DWORD i;
-    for (i = 0; i < SPIN_LIMIT; i++) {
+    DWORD start = GetTickCount();
+    while (GetTickCount() - start < SPIN_MILLISECONDS) {
         if (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE) && m.message == message) {
             show_got(name, TRUE, &m);
             return;
