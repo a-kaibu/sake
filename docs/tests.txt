@@ -28,6 +28,10 @@ sake win::gdi32::state_tests::exhaustive_dc_bitmap_lifetimes
 sake win::gdi32::state_tests::exhaustive_rop2_truth_table
 sake win::gdi32::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi32::state_tests::saved_states_restore_bitmap_owner
+sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
+sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
+sake win::gdi32::text::system::tests::faces_are_found_by_every_spelling_of_their_name
+sake win::gdi32::text::system::tests::the_pgothic_dialog_font_has_measured_base_units
 sake win::gdi32::wide::tests::whole_pixel_translations_preserve_wide_outlines
 sake win::gdi32::wide::tests::width5_square_miter_has_the_measured_outer_points
 sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
@@ -64,6 +68,11 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
+sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
+sake win::user32::dialog::tests::the_trial_startdlg_template_parses
+sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
+sake win::user32::family::tests::points_move_by_the_origin_difference
+sake win::user32::family::tests::sibling_steps_follow_the_child_order
 sake win::user32::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
 sake win::user32::geometry_tests::exhaustive_adjust_window_styles
 sake win::user32::geometry_tests::exhaustive_client_coordinates
@@ -761,6 +770,8 @@ sake::guests devopen::any_working_host_matches_windows
 sake::guests devopen::the_default_host_matches_windows
 sake::guests devshare::any_working_host_matches_windows
 sake::guests devshare::the_default_host_matches_windows
+sake::guests dialog::any_working_host_matches_windows
+sake::guests dialog::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -1026,6 +1037,8 @@ sake::guests onceclassex::any_working_host_matches_windows
 sake::guests onceclassex::the_default_host_matches_windows
 sake::guests oncedesk::any_working_host_matches_windows
 sake::guests oncedesk::the_default_host_matches_windows
+sake::guests oncedialog::any_working_host_matches_windows
+sake::guests oncedialog::the_default_host_matches_windows
 sake::guests oncedraw::any_working_host_matches_windows
 sake::guests oncedraw::the_default_host_matches_windows
 sake::guests onceinfo::any_working_host_matches_windows
@@ -1154,6 +1167,8 @@ sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
+sake::guests sysfont::any_working_host_matches_windows
+sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows
 sake::guests sysmisc::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows

@@ -14,7 +14,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::gdi32::{fill_rect, frame_rect, invert_rect};
-use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
+use crate::win::callback::{Arg, Callback, CreateStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
@@ -291,6 +291,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             }
             ctx.dll().find_class(&key, instance)
         }
+        Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -333,6 +334,9 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         big_icon: 0,
         system_menu: None,
         frame_changed: false,
+        family: super::Family::Top,
+        children: Vec::new(),
+        role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
@@ -451,121 +455,6 @@ fn created_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
     Reply::Return(hwnd.0)
 }
 
-/// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
-///
-/// # 契約
-/// - 拒む: 作成か破棄の途中のウィンドウなら `End`
-/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
-/// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "DestroyWindow";
-    let window = match window_or_fail(ctx, hwnd, FALSE)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    if window.thread != at.thread {
-        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
-    }
-    match window.life {
-        Life::Alive => {}
-        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
-    }
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
-        window.life = Life::Destroying;
-    }
-    // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
-    ctx.set_last_error(WinError::SUCCESS)?;
-    send(ctx, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
-}
-
-/// # 契約
-/// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
-/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
-fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
-    match step {
-        DestroyStep::UahDestroy => {
-            if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
-                let steps = hide_steps(ctx, hwnd)?;
-                return super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done });
-            }
-            destroy_hidden(ctx, hwnd, done)
-        }
-        DestroyStep::Destroy => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
-        DestroyStep::NcDestroy => {
-            let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
-            super::needs::release_props(ctx, &window.props);
-            Ok(Reply::Return(done))
-        }
-    }
-}
-
-/// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
-///
-/// # 契約
-/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。最後に並べ直しの段
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
-    use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
-    const API: &str = "DestroyWindow";
-    const SWP_HIDE: u32 = 0x0097;
-    const SWP_HIDDEN: u32 = 0x2000_1897;
-    let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
-    let rect = window.window;
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
-    let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
-    let mut steps = vec![
-        send(super::input::WM_WINDOWPOSCHANGING, pos([0; 4], SWP_HIDE)),
-        Step::Effect(Effect::Hide(hwnd)),
-        send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
-    ];
-    if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.visible);
-        if others {
-            return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
-        }
-        let behind = ctx.dll().desktop.behind;
-        ctx.dll_mut().desktop.active = None;
-        ctx.dll_mut().desktop.behind = false;
-        // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
-        if behind {
-            steps.push(Step::DropFocus);
-        } else {
-            steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
-        }
-    }
-    steps.push(Step::Effect(Effect::Arranged));
-    Ok(steps)
-}
-
-/// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
-    send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
-}
-
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
 ///
 /// # 契約
@@ -584,7 +473,9 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
-        Then::Destroy { hwnd, step, done } => destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
+        Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
         Then::DsoundEnum { target, context, next } => crate::win::dsound::api::enumerate_returned(target, context, next, result),
@@ -601,16 +492,16 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
 }
 
 /// # 契約
-/// - 拒む: `begin_destroy` の拒むもの
+/// - 拒む: [`super::destroy::begin_destroy`] の拒むもの
 /// - 後: 壊し始め、壊し終えたら TRUE を返す
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — `begin_destroy` の失敗
+/// - 失敗: 変えうる ctx — [`super::destroy::begin_destroy`] の失敗
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
-    begin_destroy(ctx, hwnd, TRUE)
+    super::destroy::begin_destroy(ctx, hwnd, TRUE)
 }
 
 /// # 契約
@@ -624,9 +515,23 @@ fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
     Ok(Reply::Return(u32::from(hwnd == desktop::DESKTOP || ctx.dll().window(hwnd).is_some())))
 }
 
+/// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
+/// Windows の内部の欄) を指すか。
+///
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、親と番号は 0、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
+///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> bool)]
+pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
+    control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
+}
+
+/// # 契約
+/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -644,10 +549,12 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
     let value = match index {
         GWL_WNDPROC => window.proc_addr,
         GWL_HINSTANCE => window.instance,
-        GWL_HWNDPARENT | GWL_ID => 0,
+        GWL_HWNDPARENT => super::family::parent_word(window.family),
+        GWL_ID => super::family::id_word(window.family),
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
         offset => match extra_word(&window.extra, offset) {
             Some(value) => value,
             None => return ctx.fail(WinError::INVALID_INDEX, 0),
@@ -669,7 +576,7 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号の書き換えなら `End`
+/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号・コントロールの追加のバイトの書き換えなら `End`
 /// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
@@ -690,6 +597,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

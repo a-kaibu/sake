@@ -21,7 +21,7 @@ pub const HELP: &str = "使い方:
   sake prof summary <記録>
   sake prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]
   sake prof fetch <探す語> [--list] [--refresh] [--cache <ディレクトリ>]
-計測の選択肢: [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--args <モジュール!名前,…>] [--args-limit <一つの API の回数>]";
+計測の選択肢: [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--args <モジュール!名前,…>] [--args-limit <一つの API の回数>] [--fonts <機械のフォントのディレクトリ>]";
 
 /// 標本の既定の間隔 (命令の数)。
 pub const DEFAULT_EVERY: u64 = 10_000;
@@ -69,6 +69,8 @@ pub struct Measure {
     pub args: Option<String>,
     /// 一つの API ごとに引数を記録する回数。
     pub args_limit: u32,
+    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf のディレクトリ (`--fonts`、無ければ添えない)。
+    pub fonts: Option<PathBuf>,
 }
 
 /// コマンド。
@@ -179,6 +181,7 @@ pub enum Command {
 /// 選択肢を読んだもの。
 #[derive(Debug, Default)]
 struct Flags {
+    fonts: Option<PathBuf>,
     out: Option<PathBuf>,
     engine: Option<Engine>,
     every: Option<u64>,
@@ -267,6 +270,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
                 let text = value("--codepage")?;
                 flags.code_page = Some(CodePage::from_name(&text).ok_or(format!("--codepage の値 {text}: 932 か 1252"))?);
             }
+            "--fonts" => flags.fonts = Some(PathBuf::from(value("--fonts")?)),
             "--bench" => flags.bench = true,
             "--record" => flags.record = Some(PathBuf::from(value("--record")?)),
             "--virtual-clock" => flags.virtual_clock = true,
@@ -294,6 +298,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
         every: if flags.no_guest { None } else { NonZeroU64::new(flags.every.unwrap_or(DEFAULT_EVERY)) },
         args: flags.args,
         args_limit: flags.args_limit.unwrap_or(DEFAULT_ARGS_LIMIT),
+        fonts: flags.fonts,
     };
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
@@ -331,8 +336,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
 /// - 後: そのコマンドで使える選択肢の一覧 @test(the_command_line_is_read_and_refused_with_reasons)
 fn allowed(command: &str) -> Result<&'static [&'static str], String> {
     Ok(match command {
-        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record", "--virtual-clock"],
-        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--cross"],
+        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record", "--virtual-clock", "--fonts"],
+        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--cross", "--fonts"],
         "top" => &["--by", "--kind", "-n"],
         "folded" => &["--by"],
         "flame" | "report" => &["-o", "--title"],

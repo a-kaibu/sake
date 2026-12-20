@@ -106,6 +106,8 @@ pub enum Unsupported {
     DllInit(String),
     /// まだ読み込んでいない、実行ファイルと同じ所の DLL への export の転送。値は転送先。
     Forward(String),
+    /// 読めない (目録・名前表・cmap・埋め込みビットマップの無い) 機械のフォントのファイル。値はファイルの名前。
+    MachineFont(String),
 }
 
 /// ランタイム内部の障害。ゲストの結果にしてはならない。

@@ -106,6 +106,17 @@ impl Windows {
         self.kernel32.table_modules.entry(stem).or_default().imported = true;
     }
 
+    /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。
+    ///
+    /// # 契約
+    /// - 後: import に書かれたか読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self, &str) -> bool)]
+    pub(in crate::win) fn table_loaded(&self, stem: &str) -> bool {
+        self.kernel32.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)
+    }
+
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
     ///
     /// # 契約

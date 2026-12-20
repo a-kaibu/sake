@@ -118,6 +118,8 @@ pub(crate) enum Signed {
     No,
     /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures`・篩型の別名が無く、文書に「篩型で絞らない: 理由」も無い)。
     Bare,
+    /// 注釈に寿命 (`'static` など) を書いた。Flux の注釈の文法は寿命を読めず、構文の誤りで crate 全体を確かめられなくなる。
+    Lifetime,
     /// 注釈がある。
     Yes,
     /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
@@ -126,6 +128,12 @@ pub(crate) enum Signed {
 
 /// 関数の注釈の状態を読む。
 fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<String>) -> Signed {
+    if let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) {
+        let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
+        if written.contains('\'') {
+            return Signed::Lifetime;
+        }
+    }
     let types = quote::ToTokens::to_token_stream(sig).to_string();
     let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
     if !integer && !types.contains('[') {
@@ -411,6 +419,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
                 continue;
             }
+            Signed::Lifetime => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈に寿命 ('static など) がある (Flux は読めず構文の誤りになる。`&[u8]` のように寿命を書かない)"));
+                continue;
+            }
             Signed::No => {}
         }
         if !unsigned.insert((path, name.as_str())) {
@@ -465,13 +477,18 @@ fn bare_signature(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n#[flux_rs::sig(fn(u32) -> u32)]\npub const fn added_with_bare_signature(a: u32) -> u32 {\n    a\n}\n");
 }
 
+/// 自己試験: 注釈に寿命を書く (crates/sake/src/win/user32/control/mod.rs の `SystemClass::name` で Flux の構文の誤りになった形)。
+fn lifetime_in_signature(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 定まった綴り\n#[flux_rs::spec(fn(u32) -> &'static [u8])]\npub const fn added_with_lifetime(_: u32) -> &'static [u8] {\n    b\"a\"\n}\n");
+}
+
 /// 自己試験: 組の引数を開いて書いた注釈 (fileversion.rs の query_value で Flux が E0999 で止まった形)。
 fn tuple_spread(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(u32, u32, u32) -> u32)]\npub const fn added_with_spread_pair(a: u32, (b, _c): (u32, u32)) -> u32 {\n    a ^ b\n}\n");
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 7] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, tuple_spread];
+pub(crate) const BREAKS: [fn(&mut Repo); 8] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

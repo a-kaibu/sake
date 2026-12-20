@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake_host_native::{MeterClock, NativeHost, read_program};
+use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake::trace::{self, ReplayError, Trace, text};
 use sake_meter::capture::Capture;
@@ -115,12 +115,15 @@ fn recorder(measure: &Measure) -> Recorder<MeterClock, Counting> {
 /// 計測して進め、記録を書いて表を出す。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
+/// - 拒む: 実行ファイルか `--fonts` の機械のフォントを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
 /// - 後: 実行の結果 (記録は `measure.out` に書いた)
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, Failure> {
-    let files = read_program(exe).map_err(Failure::Usage)?;
+    let mut files = read_program(exe).map_err(Failure::Usage)?;
+    if let Some(dir) = &measure.fonts {
+        files.fonts = read_fonts(dir).map_err(Failure::Usage)?;
+    }
     let (outcome, profile) = files
         .with(|program| {
             let recorder = recorder(measure);

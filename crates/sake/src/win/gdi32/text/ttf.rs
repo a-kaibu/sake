@@ -65,8 +65,9 @@ impl Clone for Ttf {
 }
 
 /// ビッグエンディアンの読み出し。
-struct Reader<'a> {
-    bytes: &'a [u8],
+pub(super) struct Reader<'a> {
+    /// 読むバイト列。
+    pub(super) bytes: &'a [u8],
 }
 
 impl Reader<'_> {
@@ -78,7 +79,7 @@ impl Reader<'_> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u16>)]
-    fn u16(&self, at: usize) -> Option<u16> {
+    pub(super) fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(u16::from_be_bytes(pair))
     }
@@ -91,7 +92,7 @@ impl Reader<'_> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<i16>)]
-    fn i16(&self, at: usize) -> Option<i16> {
+    pub(super) fn i16(&self, at: usize) -> Option<i16> {
         Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
     }
 
@@ -103,15 +104,15 @@ impl Reader<'_> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
-    fn u32(&self, at: usize) -> Option<u32> {
+    pub(super) fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(u32::from_be_bytes(quad))
     }
 }
 
 /// 表のバイト列はフォント本体から借りる。一覧の順序は重複したタグの選択に使う。
-struct Tables<'a> {
-    entries: Vec<([u8; 4], &'a [u8])>,
+pub(super) struct Tables<'a> {
+    entries: Vec<([u8; 4], usize, &'a [u8])>,
 }
 
 impl Tables<'_> {
@@ -121,8 +122,8 @@ impl Tables<'_> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
-    fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
-        for &(key, bytes) in &self.entries {
+    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
+        for &(key, _, bytes) in &self.entries {
             if key == tag {
                 return Some(Reader { bytes });
             }
@@ -140,18 +141,30 @@ impl Tables<'_> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Tables>)]
 fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
+    tables_at(bytes, 0)
+}
+
+/// `dir` の位置の表の目録 (TTC の面は目録をファイルの途中に持ち、表の位置はファイルの頭から数える) の表の一覧。
+///
+/// # 契約
+/// - 拒む: 版 0x00010000 の目録か一覧を読めなければ `None`
+/// - 後: 表のタグとバイト列 (ファイルの頭から数えた位置) の並び @test(the_collection_faces_are_named_in_every_language)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも、位置はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<Tables>)]
+pub(super) fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
     let r = Reader { bytes };
-    if r.u32(0)? != 0x0001_0000 {
+    if r.u32(dir)? != 0x0001_0000 {
         return None;
     }
-    let count = usize::from(r.u16(4)?);
+    let count = usize::from(r.u16(dir.checked_add(4)?)?);
     let mut out = Vec::new();
     for i in 0..count {
-        let at = 12usize.checked_add(i.checked_mul(16)?)?;
+        let at = dir.checked_add(12)?.checked_add(i.checked_mul(16)?)?;
         let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
-        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?));
+        out.push((tag, offset, bytes.get(offset..offset.checked_add(length)?)?));
     }
     Some(Tables { entries: out })
 }
@@ -415,7 +428,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
     let family = match list.get(*b"name") {
-        Some(name) => family_name(name)?,
+        Some(name) => super::sysface::family_names(name)?.1,
         None => Vec::new(),
     };
     let cmap = match list.get(*b"cmap") {
@@ -426,44 +439,13 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
 }
 
 /// # 契約
-/// - 前: name は名前表
-/// - 拒む: レコードまたは名前を読み取れなければ `None`
-/// - 後: (3, 1, 0x409, 1) に一致する最後のファミリ名。無ければ空
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Vec<u16>>)]
-fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
-    let mut family = Vec::new();
-    let count = usize::from(name.u16(2)?);
-    let storage = usize::from(name.u16(4)?);
-    for i in 0..count {
-        let at = 6usize.checked_add(i.checked_mul(12)?)?;
-        let platform = name.u16(at)?;
-        let encoding = name.u16(at.checked_add(2)?)?;
-        let language = name.u16(at.checked_add(4)?)?;
-        let id = name.u16(at.checked_add(6)?)?;
-        if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
-            let length = usize::from(name.u16(at.checked_add(8)?)?);
-            let offset = usize::from(name.u16(at.checked_add(10)?)?);
-            let base = storage.checked_add(offset)?;
-            let mut units = Vec::new();
-            for k in 0..length.checked_div(2)? {
-                units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
-            }
-            family = units;
-        }
-    }
-    Some(family)
-}
-
-/// # 契約
 /// - 前: cmap は文字対応表
 /// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
 /// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
-fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     let subs = usize::from(cmap.u16(2)?);
     let mut cands: Vec<(u16, usize)> = Vec::new();
     for i in 0..subs {

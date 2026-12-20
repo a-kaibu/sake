@@ -36,7 +36,7 @@ fn user_ansi_class_gate() {
 fn user_wide_class_descriptor_words() {
     let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
     let class = super::Class {
-        encoding: ClassEncoding::Wide, key: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
+        encoding: ClassEncoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
         icon, icon_small: 0, icon_replaced: false, background, cursor, windows: 0,
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);

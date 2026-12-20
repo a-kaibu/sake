@@ -136,9 +136,10 @@ process_globals = []
 
 [component.sake-testkit]
 about = "ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具)"
-dependencies = ["sake-guestbuild", "serde", "toml"]
+dependencies = ["sake-guestbuild", "serde", "sha2", "toml"]
 unsafe = false
-host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs"]
+# src/fonts.rs は機械のフォント (scripts/ci/fonts.sh が target/fonts に置く、リポジトリに入れないファイル) を読む。
+host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs", "src/fonts.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

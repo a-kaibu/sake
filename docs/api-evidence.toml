@@ -860,6 +860,121 @@ kani = "directory_security_fields"
 domain = "CreateDirectory のセキュリティ属性の記述子の欄"
 
 [[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_dialog_template_names"
+
+[[check]]
+apis = ["user32!DialogBoxParamA", "user32!MapDialogRect"]
+clauses = []
+kani = "user_dialog_units_to_pixels"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_dialog_centered"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_control_plan_keeps_the_child_bits"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_control_etched_size"
+
+[[check]]
+apis = ["user32!DefDlgProcA"]
+clauses = []
+kani = "user_dialog_direct_results"
+
+[[check]]
+apis = ["sake!ControlProc", "user32!SendDlgItemMessageA"]
+clauses = []
+kani = "user_progress_clamp_in_range"
+
+[[check]]
+apis = ["sake!ControlProc"]
+clauses = []
+kani = "user_control_dialog_codes"
+
+[[check]]
+apis = ["user32!GetClassNameA"]
+clauses = []
+kani = "user_system_class_atoms_differ"
+
+[[check]]
+apis = ["user32!GetClassNameA"]
+clauses = []
+kani = "user_class_name_clipped"
+
+[[check]]
+apis = ["user32!GetWindow"]
+clauses = []
+kani = "user_family_sibling_step"
+
+[[check]]
+apis = ["user32!MapWindowPoints"]
+clauses = []
+kani = "user_family_points_moved"
+
+[[check]]
+apis = ["user32!GetWindowLongA", "user32!GetParent", "user32!GetDlgCtrlID", "user32!EnumWindows"]
+clauses = []
+kani = "user_family_long_words"
+
+[[check]]
+apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
+clauses = []
+kani = "user_window_disabled_style"
+
+[[check]]
+apis = ["user32!GetDlgItem", "user32!GetDlgItemTextA", "user32!SetDlgItemTextA", "user32!SendDlgItemMessageA"]
+clauses = []
+kani = "user_dialog_item_lookup"
+
+[[check]]
+apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]
+clauses = []
+kani = "user_dialog_end_value"
+
+[[check]]
+apis = ["gdi32!GetTextFaceA"]
+clauses = []
+kani = "gdi_face_ascii"
+
+[[check]]
+apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_scaled"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_pitch_and_family"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_chars"
+
+[[check]]
+apis = ["gdi32!GetObjectA"]
+clauses = []
+kani = "gdi_deleted_font_object"
+
+[[check]]
+apis = ["user32!IsWindowVisible"]
+clauses = []
+kani = "user_family_shown_step"
+
+[[check]]
+apis = ["user32!GetWindowLongA", "user32!SetWindowLongA"]
+clauses = []
+kani = "user_control_extra_bytes"
+
+[[check]]
 apis = ["user32!GetDesktopWindow", "user32!GetWindowLongA"]
 clauses = []
 kani = "user_desktop_longs"
@@ -870,6 +985,11 @@ apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseCon
 clauses = []
 kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_dialog_font_case"
 
 [[check]]
 apis = ["version!GetFileVersionInfoA", "version!GetFileVersionInfoW", "version!VerQueryValueW"]

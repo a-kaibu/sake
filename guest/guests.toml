@@ -1241,6 +1241,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncedialog"
+about = "最初の GetSystemMetrics と SM_CXSIZE の準備をモーダルのダイアログの道筋が済ませるかを確かめるゲスト (`guest/oncedialog.c`、資源は `guest/oncedialog.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "onceinput"
 about = "SM_CXSIZE の準備 (onceinput)を確かめるゲスト (`guest/onceinput.c`)。"
 golden = true
@@ -1882,5 +1888,17 @@ codepage = 1252
 [[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dialog"
+about = "モーダルのダイアログ (DialogBoxParamA・EndDialog・項目の関数) とダイアログの手続きが受けるメッセージの順を問うゲスト (`guest/dialog.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysfont"
+about = "システムのフォント (msgothic.ttc の三つの面) の名前の一致と寸法を測るゲスト (`guest/sysfont.c`)。"
 golden = true
 codepage = 1252

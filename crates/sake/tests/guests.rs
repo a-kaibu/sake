@@ -10,13 +10,16 @@ mod behaviors;
 #[path = "common/scenario.rs"]
 mod scenario;
 
-/// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前で動かす。
+/// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント
+/// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 #[cfg(test)]
 fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    let program = sake::run::Program::exe(guest.exe).named(name);
+    let files = sake_testkit::machine_fonts()?;
+    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
+    let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(&fonts);
     match guest.stderr {
         Some(stderr) => scenario::matches_windows_with_stderr(program, golden, stderr, guest.exit, behavior),
         None => scenario::matches_windows(program, golden, guest.exit, behavior),

@@ -47,6 +47,10 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+pub(crate) mod dialog;
+pub(crate) mod control;
+pub(crate) mod family;
+mod destroy;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -254,6 +258,8 @@ pub struct Class {
     pub encoding: ClassEncoding,
     /// 名前 (大文字にした ASCII で比べる)。
     pub key: Vec<u8>,
+    /// 登録した綴りの名前 (GetClassNameA が返す)。
+    pub name: Vec<u8>,
     /// アトム。
     pub atom: u16,
     /// 登録したモジュール。
@@ -277,6 +283,8 @@ pub struct Class {
     /// このクラスの生きているウィンドウの数。
     pub windows: u32,
 }
+
+pub use family::{Family, Role};
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -349,6 +357,12 @@ pub struct Window {
     /// 枠を変えた (SetMenu・DrawMenuBar) ことがあるか (Windows 実機 guest/menuicon.golden: ウィンドウで最初に枠を変えると
     /// 最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る)。
     pub frame_changed: bool,
+    /// 家族の中の位置 (親と子の番号)。
+    pub family: Family,
+    /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
+    pub children: Vec<Hwnd>,
+    /// 手続きの持ち主。
+    pub role: Role,
 }
 
 impl Window {
@@ -463,6 +477,8 @@ pub struct User {
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
+    /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
+    pub dialogs: BTreeMap<Hwnd, dialog::template::Template>,
     /// 画面とポインタとキーボードと活性化。
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
@@ -718,10 +734,15 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
+        if let Family::Child { parent, .. } = window.family
+            && let Some(entry) = self.windows.get_mut(&parent)
+        {
+            entry.children.retain(|child| *child != hwnd);
+        }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         for queue in self.queues.values_mut() {
             queue.posted.retain(|message| message.hwnd != hwnd.0);
@@ -753,8 +774,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -766,6 +787,7 @@ impl User {
         let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
+            self.dialogs.remove(&hwnd);
             if let Some(window) = self.forget(hwnd) {
                 props.extend(window.props);
             }
@@ -786,11 +808,14 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 28] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 31] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
+    &dialog::APIS,
+    &dialog::items::APIS,
+    &family::APIS,
     &cursor::APIS,
     &desktop::APIS,
     &display::APIS,

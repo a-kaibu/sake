@@ -16,6 +16,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+scripts/ci/fonts.sh
+
 # 引数なしは常に従来と同じ全試験。CI の分割だけが追加のターゲットを渡す。
 shard=""
 selectors=()

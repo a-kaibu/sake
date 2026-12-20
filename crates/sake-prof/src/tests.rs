@@ -104,7 +104,7 @@ fn the_flame_graph_holds_every_frame_and_no_raw_markup() {
 #[test]
 fn the_command_line_is_read_and_refused_with_reasons() {
     let args = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
-    let measure = |out: &str, engine, every, args: Option<&str>, args_limit| Measure { out: PathBuf::from(out), engine, every, args: args.map(str::to_owned), args_limit };
+    let measure = |out: &str, engine, every, args: Option<&str>, args_limit| Measure { out: PathBuf::from(out), engine, every, args: args.map(str::to_owned), args_limit, fonts: None };
     let every = core::num::NonZeroU64::new(DEFAULT_EVERY);
     assert_eq!(
         parse(args("run game.exe")),
@@ -127,6 +127,14 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         parse(args("replay game.exe t.trace --engine baseline --every 5")),
         Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Baseline, core::num::NonZeroU64::new(5), None, DEFAULT_ARGS_LIMIT), cross: false })
     );
+    let fonted = Measure { fonts: Some(PathBuf::from("f")), ..measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT) };
+    assert_eq!(parse(args("replay game.exe t.trace --fonts f")), Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: fonted.clone(), cross: false }));
+    assert_eq!(
+        parse(args("run game.exe --fonts f")),
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, bench: false, record: None, clock: crate::cli::HostClock::Real })
+    );
+    assert!(parse(args("top a --fonts f")).unwrap_err().contains("--fonts"));
+    assert!(parse(args("run game.exe --fonts")).unwrap_err().contains("--fonts の値"));
     assert_eq!(
         parse(args("replay game.exe t.trace --cross")),
         Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Optimizing, core::num::NonZeroU64::new(crate::cli::DEFAULT_EVERY), None, DEFAULT_ARGS_LIMIT), cross: true })

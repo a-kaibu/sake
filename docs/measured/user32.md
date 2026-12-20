@@ -12,3 +12,32 @@
 - EnableMenuItem は灰色と選べないを旗のとおりにし (MF_ENABLED は両方外す)、前の二つの和を返す。MF_CHECKED は見ない。
 - AppendMenuA: MF_STRING と MF_GRAYED | MF_CHECKED は名前の項目、MF_SEPARATOR は灰色で選べない区切り (番号を持つ)、MF_POPUP は
   サブメニュー。どれも TRUE で最後のエラーを変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
+
+## モーダルのダイアログとシステムのコントロール (guest/dialog.golden、CI の Windows、code page 1252)
+
+- DialogBoxParamA の無いテンプレートは -1 と ERROR_RESOURCE_NAME_NOT_FOUND (0x716)。
+- ダイアログの手続きが受けるのは WM_SETFONT (フォント、0) と WM_INITDIALOG (最初の WS_TABSTOP の子、引数) だけ。作成の
+  メッセージは届かない。WM_INITDIALOG の中で EndDialog すると、続けて WM_CHANGEUISTATE (3, 0)・0x0090・WM_DESTROY・
+  WM_NCDESTROY が届き、最後の EndDialog の値が最後のエラー 0 で返る。テンプレートのフォントは壊した後で消える
+  (GetObjectA が 0)。
+- 様式 0x90CA08C0 は 0x84CA08C4 (WS_VISIBLE を外し WS_CLIPSIBLINGS・DS_3DLOOK を足す)、拡張の様式は 0x10101。枠の内側の幅は
+  左右 8・上 31・下 8。DS_CENTER は作業の領域の真ん中に切り捨てで置く。
+- テンプレートの 8 ポイントの書体は高さ -11・太さ 400。基準の単位は書体の英字の幅の (和 / 26 + 1) / 2 と tmHeight
+  (測ったフォントで 6 × 12)。座標は四つとも別々に MulDiv する。GetDialogBaseUnits は 0x00100008。
+- 子は WS_EX_NOPARENTNOTIFY を足す。DS_3DLOOK はどのコントロールの WS_BORDER も外して WS_EX_CLIENTEDGE にする。
+  ComboBox は WS_VSCROLL を外し CBS_HASSTRINGS を足し、高さは tmHeight + 8。中の Edit は番号 1001、様式 0x50000380、
+  拡張 0、(3, 3, cx - 3 - 17, cy - 3)、WM_GETDLGCODE 0x89。msctls_progress32 は WS_BORDER を WS_EX_STATICEDGE に替える。
+  SS_ETCHEDHORZ は WS_EX_STATICEDGE で高さ 2・幅 - 2、SS_ETCHEDVERT は幅 2・高さ - 2、SS_ETCHEDFRAME と SS_GRAYFRAME は
+  縁が無い、SS_SUNKEN は WS_EX_STATICEDGE。SS_BITMAP と刻んだ線は WM_GETFONT が 0。
+- WM_GETDLGCODE: Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8D、ComboBox 0x81、
+  進み具合の棒 0。DM_GETDEFID は 0x534B0001 (DC_HASDEFID と番号)。
+- GetDlgItem の無い番号は ERROR_CONTROL_ID_NOT_FOUND (0x58D)。SetDlgItemTextA は子があれば最後のエラーを 0 にする。
+- EndDialog は呼ぶたびに WM_WINDOWPOSCHANGING (旗 0x97、後ろ 0) を送って TRUE、最後のエラーは変えない。
+
+## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
+
+- プロセスで最初のダイアログを作ると、GetSystemMetrics の初めての準備 (最後のエラーを 0 にする) と SM_CXSIZE の準備の両方が済む。後の GetSystemMetrics(0) と SM_CXSIZE は最後のエラーを変えない。
+- DialogBoxParamA は毎回 WM_SETFONT の前に最後のエラーを 0 にする。子を作るときは msctls_progress32 (comctl32) だけが ERROR_INVALID_HANDLE (6) を残すので、WM_INITDIALOG は 6 で入る。他の子は変えない。
+- 壊すときは 0x90 の前に最後のエラーを 0 にし、DialogBoxParamA から戻ったときの最後のエラーは 0。
+- SS_BITMAP の Static への STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返し、最後のエラーを変えない。左上を動かさずにウィンドウとクライアントをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。STM_GETIMAGE は今の像、二度目の STM_SETIMAGE は一度目の像を返す。
+

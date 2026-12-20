@@ -27,7 +27,7 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	0
-missing.count	73
+missing.count	65
 peak.backings	35
 peak.compiled	347457903
 peak.guest_bytes	11218944
@@ -49,7 +49,7 @@ stat.fallback.cold	17002
 stat.fallback.inside	0
 stat.fallback.short	3098
 stat.fallback.unplaced	0
-stat.jit.calls	26261
+stat.jit.calls	26265
 stat.jit.compiled	347457903
 stat.jit.deduped	1
 stat.jit.flushes	0

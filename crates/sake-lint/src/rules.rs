@@ -102,6 +102,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::user::unhandled_destroy, crate::user::unhandled_activation],
     },
     Rule {
+        id: "own-procedures", kind: crate::Kind::Ledger,
+        about: "sake の手続きのままのコントロールとダイアログへ送るメッセージは、ControlProc と DefDlgProcA の既定の処理が扱う",
+        check: crate::user::own_procedures_handle_sent,
+        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_init_dialog],
+    },
+    Rule {
         id: "guest-stdout", kind: crate::Kind::Structure,
         about: "縦断シナリオのゲストの入口は、書く前に標準出力のハンドルを取る",
         check: crate::guest::stdout_first,

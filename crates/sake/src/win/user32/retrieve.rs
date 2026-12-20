@@ -200,7 +200,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
 /// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
+    let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && super::family::shown(ctx.dll(), **hwnd) && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
 }
 
@@ -277,7 +277,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// - 後: 入力の宛先と違う、同じスレッドの見えるウィンドウで、その矩形が入力の点を含むものがあれば真
 fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
     let pt = entry.message.pt;
-    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && window.visible && window.window.contains(pt.x, pt.y))
+    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && window.family == super::Family::Top && window.visible && window.window.contains(pt.x, pt.y))
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。

@@ -125,7 +125,7 @@ fn register_ansi(ctx: &mut Ctx<'_, '_, User>, api: &'static str, fields: [u32; 1
         Err(reply) => return Ok(reply),
     };
     let class = Class {
-        encoding: ClassEncoding::Ansi, key: class_key(&text), atom: 0, instance, proc_addr, style, window_extra,
+        encoding: ClassEncoding::Ansi, key: class_key(&text), name: text.clone(), atom: 0, instance, proc_addr, style, window_extra,
         icon, icon_small, icon_replaced: false, background, cursor, windows: 0,
     };
     register(ctx, api, class)
@@ -170,7 +170,7 @@ impl WideInput {
             return Err(WinError::INVALID_PARAMETER);
         }
         Ok(Class {
-            encoding: ClassEncoding::Wide, key, atom: 0, instance: self.instance, proc_addr: self.proc_addr,
+            encoding: ClassEncoding::Wide, name: key.clone(), key, atom: 0, instance: self.instance, proc_addr: self.proc_addr,
             style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, windows: 0,
         })
     }
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(user.find_class(&class_key(b"sakeobservewideclass"), owner), Some(atom));
         assert_eq!(user.find_class(&key, 0x0050_0000), None);
         let expected = Class {
-            encoding: ClassEncoding::Wide, key: key.clone(), atom, instance: owner, proc_addr: proc,
+            encoding: ClassEncoding::Wide, key: key.clone(), name: key.clone(), atom, instance: owner, proc_addr: proc,
             style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, windows: 0,
         };
         for (api, encoding) in [("RegisterClassExW", ClassEncoding::Wide), ("RegisterClassA", ClassEncoding::Ansi)] {

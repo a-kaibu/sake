@@ -487,6 +487,7 @@ impl Windows {
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
         };
+        win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
         win.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
