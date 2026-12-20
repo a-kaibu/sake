@@ -40,6 +40,9 @@ proofs = [
     "sake:default_locale_of_code_page",
     "sake:load_ex_routes",
     "sake:thread_calls_decision",
+    "sake:message_request_rules",
+    "sake:message_language_rules",
+    "sake:message_cut_rules",
   ],
   [
     "sake:file_read_completion_selects_only_reported_prefix",
@@ -89,5 +92,6 @@ proofs = [
     "guest-crt:kernelbase_critsec_enter",
     "guest-crt:kernelbase_critsec_try_enter",
     "guest-crt:kernelbase_critsec_leave",
+    "sake:message_placement_rules",
   ],
 ]

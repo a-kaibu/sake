@@ -53,6 +53,8 @@ impl WinError {
     pub const DIRECTORY: WinError = WinError(267);
     /// ERROR_NOT_OWNER
     pub const NOT_OWNER: WinError = WinError(288);
+    /// ERROR_MR_MID_NOT_FOUND
+    pub const MR_MID_NOT_FOUND: WinError = WinError(317);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_OPERATION_ABORTED

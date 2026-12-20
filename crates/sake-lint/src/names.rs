@@ -1,6 +1,6 @@
 //! 日本語版 Windows 実機の出力 (guest/*.ja-golden) の置き場所。
 //!
-//! guest/*.ja-golden は CI の Windows 実機 (1252) では出し直せないので guest/guests.toml で golden = true にせず、
+//! guest/*.ja-golden は CI の Windows 実機 (1252) では出し直せないので、guest/<名前>.golden の無いゲストは guest/guests.toml で golden = true にせず、
 //! sake-testkit が `JapaneseGolden` の型で持つ (sake を 932 で動かして比べる)。
 
 use crate::guests::GUESTS_TOML;
@@ -15,8 +15,9 @@ pub(crate) fn japanese_goldens(repo: &Repo, report: &mut Report) {
     let testkit = repo.text(TESTKIT_RS);
     for (path, _) in repo.under("guest/", ".ja-golden") {
         let name = path.trim_start_matches("guest/").trim_end_matches(".ja-golden");
-        if let Some((at, _)) = guests.iter().find(|(_, guest)| guest.golden && guest.name == name) {
-            report.add(GUESTS_TOML, *at, format!("{path} は日本語版 Windows 実機の出力なので、CI の Windows 実機 (1252) と比べない"));
+        // CI の Windows 実機と比べるゲストは、その出力を guest/<名前>.golden に持つ (日本語版の出力と別のファイル)。
+        if let Some((at, _)) = guests.iter().find(|(_, guest)| guest.golden && guest.name == name && !repo.has(&format!("guest/{name}.golden"))) {
+            report.add(GUESTS_TOML, *at, format!("{path} は日本語版 Windows 実機の出力なので、CI の Windows 実機 (1252) と比べない (比べるなら guest/{name}.golden を別に持つ)"));
         }
         if !testkit.contains(&format!("JapaneseGolden(include_bytes!(\"../../../{path}\"))")) {
             report.add(TESTKIT_RS, 1, format!("{path} を JapaneseGolden の型で持っていない (932 で比べる)"));

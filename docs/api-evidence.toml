@@ -522,3 +522,28 @@ apis = ["user32!wsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!FormatMessageA", "kernel32!FormatMessageW"]
+clauses = []
+kani = "message_request_rules"
+domain = "旗の頼み (FROM_SYSTEM・IGNORE_INSERTS・幅 0/0xFF・ALLOCATE_BUFFER)"
+
+[[check]]
+apis = ["kernel32!FormatMessageA", "kernel32!FormatMessageW"]
+clauses = []
+kani = "message_language_rules"
+domain = "言語の指定の言語"
+
+[[check]]
+apis = ["kernel32!FormatMessageA", "kernel32!FormatMessageW"]
+clauses = []
+kani = "message_placement_rules"
+test = "sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows"
+domain = "入れ物へ置く分 (全て・大きさ - 1・何も置かない)"
+
+[[check]]
+apis = ["kernel32!FormatMessageA"]
+clauses = []
+kani = "message_cut_rules"
+domain = "A 版で切る所が一バイトの文字の始まりか"

@@ -969,6 +969,20 @@ verified = ["envw.golden: free, free.again"]
 
 [[api]]
 module = "kernel32"
+name = "FormatMessageA"
+contract = "FORMAT_MESSAGE_FROM_SYSTEM と IGNORE_INSERTS で、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は既定の ANSI コードページのバイト。長さは終わりの 0 を数えない。大きさが W 版の長さ以下なら何も書かず、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでと 0 を書く (どちらも ERROR_INSUFFICIENT_BUFFER で 0)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::MessageCutInsideChar", "Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
+verified = ["formatmsg.ja-golden: a, a.exact, a.plus1, a.minus1, a.small, lang.neutral_default.a, lang.en_us.a, lang.ja_jp.a, plain_flags.a, unknown.a, zero_size.a, max_width.a, alloc.a, alloc.a.free", "trialmisc.golden: message.success, message.success.text, message.not_found, message.not_found.text, message.path_not_found, message.path_not_found.text, message.denied, message.denied.text, message.handle, message.handle.text, message.memory, message.memory.text, message.parameter, message.parameter.text, message.mod_not_found, message.mod_not_found.text, message.proc_not_found, message.proc_not_found.text, message.window_handle, message.window_handle.text, message.plain_flags, message.plain_flags.text, message.unknown, message.unknown.text, message.small, message.small.text"]
+
+[[api]]
+module = "kernel32"
+name = "FormatMessageW"
+contract = "FORMAT_MESSAGE_FROM_SYSTEM と IGNORE_INSERTS で、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は UTF-16。長さは終わりの 0 を数えない単位の数。長さ + 1 単位に足りなければ大きさ - 1 単位までと 0 を書いて ERROR_INSUFFICIENT_BUFFER で 0 (大きさ 0 は何も書かない)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
+verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.neutral_default.w, lang.en_us.w, lang.ja_jp.w, plain_flags.w, unknown.w, zero_size.w, max_width.w, alloc.w, alloc.w.free"]
+
+[[api]]
+module = "kernel32"
 name = "FreeLibrary"
 contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは読み込んだまま TRUE。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
 unsupported = []

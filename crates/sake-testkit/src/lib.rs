@@ -15,6 +15,9 @@ pub struct JapaneseGolden(pub &'static [u8]);
 /// Shift_JIS の名前の縦断シナリオのゲストが日本語版 Windows 実機で書く標準出力。
 pub const SJISPATH_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/sjispath.ja-golden"));
 
+/// システムのメッセージの文を問うゲストが日本語版 Windows 実機 (808) で書く標準出力 (guest/formatmsg.c)。
+pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/formatmsg.ja-golden"));
+
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
 pub const DLLBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dllbase.dll"));
 
