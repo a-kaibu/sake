@@ -1094,6 +1094,8 @@ sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
 sake::guests regopen::any_working_host_matches_windows
 sake::guests regopen::the_default_host_matches_windows
+sake::guests regslash::any_working_host_matches_windows
+sake::guests regslash::the_default_host_matches_windows
 sake::guests rescursor::any_working_host_matches_windows
 sake::guests rescursor::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
