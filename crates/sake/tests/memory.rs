@@ -65,6 +65,7 @@ mod memory {
             watched in prop::collection::vec(0usize..4, 0..4),
             writes in prop::collection::vec(write(), 1..20),
             unwatch_at in 0usize..20,
+            reclaim in 0usize..4,
             in_wasmi in any::<bool>(),
         ) {
             let region: Box<dyn Region> = if in_wasmi {
@@ -103,6 +104,13 @@ mod memory {
                 let expected = written.is_ok() && reached.iter().any(|seen| model.contains(seen));
                 prop_assert_eq!(counted, expected, "{:#x} {} 見張り {:?}", addr, len, model);
             }
+            // 実体を回収すると、その実体の頁を見張っていたときだけ世代が進む。
+            let before = memory.watch_epoch();
+            let (_, (reclaimed, _)) = pages[reclaim];
+            prop_assert!(layout.backings.remove(reclaimed).is_ok(), "置いた実体を回収できない");
+            let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+            let held = model.iter().any(|(owner, _)| *owner == reclaimed);
+            prop_assert_eq!(memory.watch_epoch() != before, held, "回収 {:?} 見張り {:?}", reclaimed, model);
         }
     }
 

@@ -161,7 +161,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 拒む: 台帳に無い実体なら `UnknownBacking` (何も変えない) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ (見張っていた頁があれば見張りの世代を進め)、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ (見張っていた頁があれば見張りの世代を進め)、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self.code, self.layout, self.ledger, self.total, self.watch_epoch, self.watched, self.writes, self.writes_changed
     /// - 失敗: 何も変えない @test(an_unplaced_backing_waits_for_its_reclaim)
     pub fn remove(&mut self, backing: BackingId) -> Result<Reclaimed, UnknownBacking> {
