@@ -1915,6 +1915,13 @@ verified = ["lcdump.golden: user, user.error"]
 
 [[api]]
 module = "kernel32"
+name = "GetUserDefaultLocaleName"
+contract = "利用者の既定の地域の名前 (932 は ja-JP、1252 は en-US)。大きさ (単位) に終わりの 0 まで収まれば書いて 0 を含む単位の数を返し、最後のエラーは変えない。収まらなければ (0 と NULL も) 何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = []
+verified = ["lcdump.golden: user_name, user_name.exact, user_name.short, user_name.zero, user_name.null_zero"]
+
+[[api]]
+module = "kernel32"
 name = "GetVersion"
 contract = "互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 を、下位の語に主版 (下位バイト) と副版 (上位バイト)、上位の語に build 番号 (NT なので最上位のビットは 0) として返す (0x23F00206。最後のエラーは変えない)。"
 unsupported = []

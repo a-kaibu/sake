@@ -7,6 +7,8 @@
  *   0x1001・0x1002・3・7・0x1004・0xB・0x5C・0x59・0x5A の値 (無ければ !誤りの番号)。ASCII でない文字は \uXXXX。
  * - stop: 3 番目で FALSE を返した列挙の答えと呼ばれた数。
  * - null: NULL の呼び戻しの答えと最後のエラー。
+ * - info.*: GetLocaleInfoEx の約束 (大きさを問う、足りない入れ物、LOCALE_RETURN_NUMBER、大文字と小文字、知らない名前、
+ *   NULL と !x-sys-default-locale の名前、知らない種類)。答え、最後のエラー、書いた 8 単位。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -107,6 +109,37 @@ static void result(const char *name, DWORD value) {
     put("\r\n");
 }
 
+static const WCHAR JA_JP[] = {'j', 'a', '-', 'J', 'P', 0};
+static const WCHAR JA_JP_MIXED[] = {'J', 'A', '-', 'j', 'p', 0};
+static const WCHAR UNKNOWN[] = {'x', 'x', '-', 'Z', 'Z', 0};
+static const WCHAR SYSTEM[] = {'!', 'x', '-', 's', 'y', 's', '-', 'd', 'e', 'f', 'a', 'u', 'l', 't', '-',
+                               'l', 'o', 'c', 'a', 'l', 'e', 0};
+
+/* GetLocaleInfoEx(name, type, data, size) の答え、最後のエラー、書いた単位 (0x2323 で埋めた 8 単位)。 */
+static void info(const char *label, const WCHAR *name, DWORD type, int size, int null_data) {
+    WCHAR value[16];
+    int i;
+    int n;
+    for (i = 0; i < 16; i++) {
+        value[i] = 0x2323u;
+    }
+    SetLastError(MARK);
+    n = GetLocaleInfoEx(name, type, null_data ? NULL : value, size);
+    add(label);
+    add("=");
+    add_hex((DWORD)n, 8);
+    add(" error=");
+    add_hex(GetLastError(), 8);
+    add(" units=");
+    for (i = 0; i < 8; i++) {
+        if (i != 0) {
+            add(",");
+        }
+        add_hex(value[i], 4);
+    }
+    flush();
+}
+
 void entry(void) {
     DWORD got;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -122,6 +155,16 @@ void entry(void) {
     line("stop.calls", calls);
     SetLastError(MARK);
     result("null", (DWORD)EnumSystemLocalesEx(NULL, 3, 0, NULL));
+    info("info.size", JA_JP, 0x1001, 0, 1);
+    info("info.short", JA_JP, 0x1001, 3, 0);
+    info("info.number", JA_JP, 0x20001004, 2, 0);
+    info("info.number_short", JA_JP, 0x20001004, 1, 0);
+    info("info.number_size", JA_JP, 0x20001004, 0, 1);
+    info("info.mixed_case", JA_JP_MIXED, 0x5C, 16, 0);
+    info("info.unknown_name", UNKNOWN, 0x5C, 16, 0);
+    info("info.null_name", NULL, 0x5C, 16, 0);
+    info("info.system_name", SYSTEM, 0x5C, 16, 0);
+    info("info.unknown_type", JA_JP, 0x9999, 16, 0);
     put("localesex: exit\r\n");
     ExitProcess(42);
 }

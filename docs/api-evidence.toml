@@ -689,3 +689,9 @@ apis = ["kernel32!CloseHandle"]
 clauses = []
 kani = "close_pseudo_handles"
 domain = "CloseHandle の疑似ハンドルの判定。表のハンドルを閉じることは guest/headless.c・sysmisc.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetUserDefaultLocaleName"]
+clauses = []
+kani = "default_locale_names"
+domain = "GetUserDefaultLocaleName の名前。書くことと誤りは guest/lcdump.c の縦断試験"

@@ -126,3 +126,4 @@ GdiTransparentBlt@44
     PolylineTo@12
     TextOutA@20
     ExtTextOutA@32
+CreateDCA@16

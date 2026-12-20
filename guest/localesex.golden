@@ -1,1 +1,919 @@
 localesex: start
+loc. flags=00000021 lparam=00005678|Invariant Language|Invariant Country|IVL||1252|437||iv|IV
+loc.aa flags=00000011 lparam=00005678|Afar|Ethiopia|ZZZ|ETH|0|1|aa|aa|ET
+loc.aa-DJ flags=00000021 lparam=00005678|Afar|Djibouti|ZZZ|DJI|0|1|aa-DJ|aa|DJ
+loc.aa-ER flags=00000021 lparam=00005678|Afar|Eritrea|ZZZ|ERI|0|1|aa-ER|aa|ER
+loc.aa-ET flags=00000021 lparam=00005678|Afar|Ethiopia|ZZZ|ETH|0|1|aa-ET|aa|ET
+loc.af flags=00000011 lparam=00005678|Afrikaans|South Africa|AFK|ZAF|1252|850|af|af|ZA
+loc.af-NA flags=00000021 lparam=00005678|Afrikaans|Namibia|ZZZ|NAM|1252|850|af-NA|af|NA
+loc.af-ZA flags=00000021 lparam=00005678|Afrikaans|South Africa|AFK|ZAF|1252|850|af-ZA|af|ZA
+loc.agq flags=00000011 lparam=00005678|Aghem|Cameroon|ZZZ|CMR|0|1|agq|agq|CM
+loc.agq-CM flags=00000021 lparam=00005678|Aghem|Cameroon|ZZZ|CMR|0|1|agq-CM|agq|CM
+loc.ak flags=00000011 lparam=00005678|Akan|Ghana|ZZZ|GHA|0|1|ak|ak|GH
+loc.ak-GH flags=00000021 lparam=00005678|Akan|Ghana|ZZZ|GHA|0|1|ak-GH|ak|GH
+loc.am flags=00000011 lparam=00005678|Amharic|Ethiopia|AMH|ETH|0|1|am|am|ET
+loc.am-ET flags=00000021 lparam=00005678|Amharic|Ethiopia|AMH|ETH|0|1|am-ET|am|ET
+loc.ar flags=00000011 lparam=00005678|Arabic|Saudi Arabia|ARA|SAU|1256|720|ar|ar|SA
+loc.ar-001 flags=00000021 lparam=00005678|Arabic|world|ZZZ|001|1256|720|ar-001|ar|001
+loc.ar-AE flags=00000021 lparam=00005678|Arabic|United Arab Emirates|ARU|ARE|1256|720|ar-AE|ar|AE
+loc.ar-BH flags=00000021 lparam=00005678|Arabic|Bahrain|ARH|BHR|1256|720|ar-BH|ar|BH
+loc.ar-DJ flags=00000021 lparam=00005678|Arabic|Djibouti|ZZZ|DJI|1256|720|ar-DJ|ar|DJ
+loc.ar-DZ flags=00000021 lparam=00005678|Arabic|Algeria|ARG|DZA|1256|720|ar-DZ|ar|DZ
+loc.ar-EG flags=00000021 lparam=00005678|Arabic|Egypt|ARE|EGY|1256|720|ar-EG|ar|EG
+loc.ar-ER flags=00000021 lparam=00005678|Arabic|Eritrea|ZZZ|ERI|1256|720|ar-ER|ar|ER
+loc.ar-IL flags=00000021 lparam=00005678|Arabic|Israel|ZZZ|ISR|1256|720|ar-IL|ar|IL
+loc.ar-IQ flags=00000021 lparam=00005678|Arabic|Iraq|ARI|IRQ|1256|720|ar-IQ|ar|IQ
+loc.ar-JO flags=00000021 lparam=00005678|Arabic|Jordan|ARJ|JOR|1256|720|ar-JO|ar|JO
+loc.ar-KM flags=00000021 lparam=00005678|Arabic|Comoros|ZZZ|COM|1256|720|ar-KM|ar|KM
+loc.ar-KW flags=00000021 lparam=00005678|Arabic|Kuwait|ARK|KWT|1256|720|ar-KW|ar|KW
+loc.ar-LB flags=00000021 lparam=00005678|Arabic|Lebanon|ARB|LBN|1256|720|ar-LB|ar|LB
+loc.ar-LY flags=00000021 lparam=00005678|Arabic|Libya|ARL|LBY|1256|720|ar-LY|ar|LY
+loc.ar-MA flags=00000021 lparam=00005678|Arabic|Morocco|ARM|MAR|1256|720|ar-MA|ar|MA
+loc.ar-MR flags=00000021 lparam=00005678|Arabic|Mauritania|ZZZ|MRT|1256|720|ar-MR|ar|MR
+loc.ar-OM flags=00000021 lparam=00005678|Arabic|Oman|ARO|OMN|1256|720|ar-OM|ar|OM
+loc.ar-PS flags=00000021 lparam=00005678|Arabic|Palestinian Authority|ZZZ|PSE|1256|720|ar-PS|ar|PS
+loc.ar-QA flags=00000021 lparam=00005678|Arabic|Qatar|ARQ|QAT|1256|720|ar-QA|ar|QA
+loc.ar-SA flags=00000021 lparam=00005678|Arabic|Saudi Arabia|ARA|SAU|1256|720|ar-SA|ar|SA
+loc.ar-SD flags=00000021 lparam=00005678|Arabic|Sudan|ZZZ|SDN|1256|720|ar-SD|ar|SD
+loc.ar-SO flags=00000021 lparam=00005678|Arabic|Somalia|ZZZ|SOM|1256|720|ar-SO|ar|SO
+loc.ar-SS flags=00000021 lparam=00005678|Arabic|South Sudan|ZZZ|SSD|1256|720|ar-SS|ar|SS
+loc.ar-SY flags=00000021 lparam=00005678|Arabic|Syria|ARS|SYR|1256|720|ar-SY|ar|SY
+loc.ar-TD flags=00000021 lparam=00005678|Arabic|Chad|ZZZ|TCD|1256|720|ar-TD|ar|TD
+loc.ar-TN flags=00000021 lparam=00005678|Arabic|Tunisia|ART|TUN|1256|720|ar-TN|ar|TN
+loc.ar-YE flags=00000021 lparam=00005678|Arabic|Yemen|ARY|YEM|1256|720|ar-YE|ar|YE
+loc.arn flags=00000011 lparam=00005678|Mapuche|Chile|MPD|CHL|1252|850|arn|arn|CL
+loc.arn-CL flags=00000021 lparam=00005678|Mapuche|Chile|MPD|CHL|1252|850|arn-CL|arn|CL
+loc.as flags=00000011 lparam=00005678|Assamese|India|ASM|IND|0|1|as|as|IN
+loc.as-IN flags=00000021 lparam=00005678|Assamese|India|ASM|IND|0|1|as-IN|as|IN
+loc.asa flags=00000011 lparam=00005678|Asu|Tanzania|ZZZ|TZA|0|1|asa|asa|TZ
+loc.asa-TZ flags=00000021 lparam=00005678|Asu|Tanzania|ZZZ|TZA|0|1|asa-TZ|asa|TZ
+loc.ast flags=00000011 lparam=00005678|Asturian|Spain|ZZZ|ESP|0|1|ast|ast|ES
+loc.ast-ES flags=00000021 lparam=00005678|Asturian|Spain|ZZZ|ESP|0|1|ast-ES|ast|ES
+loc.az flags=00000011 lparam=00005678|Azerbaijani|Azerbaijan|AZE|AZE|1254|857|az|az|AZ
+loc.az-Cyrl flags=00000011 lparam=00005678|Azerbaijani (Cyrillic)|Azerbaijan|AZC|AZE|1251|866|az-Cyrl|az|AZ
+loc.az-Cyrl-AZ flags=00000021 lparam=00005678|Azerbaijani (Cyrillic)|Azerbaijan|AZC|AZE|1251|866|az-Cyrl-AZ|az|AZ
+loc.az-Latn flags=00000011 lparam=00005678|Azerbaijani (Latin)|Azerbaijan|AZE|AZE|1254|857|az-Latn|az|AZ
+loc.az-Latn-AZ flags=00000021 lparam=00005678|Azerbaijani (Latin)|Azerbaijan|AZE|AZE|1254|857|az-Latn-AZ|az|AZ
+loc.ba flags=00000011 lparam=00005678|Bashkir|Russia|BAS|RUS|1251|866|ba|ba|RU
+loc.ba-RU flags=00000021 lparam=00005678|Bashkir|Russia|BAS|RUS|1251|866|ba-RU|ba|RU
+loc.bas flags=00000011 lparam=00005678|Basaa|Cameroon|ZZZ|CMR|0|1|bas|bas|CM
+loc.bas-CM flags=00000021 lparam=00005678|Basaa|Cameroon|ZZZ|CMR|0|1|bas-CM|bas|CM
+loc.be flags=00000011 lparam=00005678|Belarusian|Belarus|BEL|BLR|1251|866|be|be|BY
+loc.be-BY flags=00000021 lparam=00005678|Belarusian|Belarus|BEL|BLR|1251|866|be-BY|be|BY
+loc.bem flags=00000011 lparam=00005678|Bemba|Zambia|ZZZ|ZMB|0|1|bem|bem|ZM
+loc.bem-ZM flags=00000021 lparam=00005678|Bemba|Zambia|ZZZ|ZMB|0|1|bem-ZM|bem|ZM
+loc.bez flags=00000011 lparam=00005678|Bena|Tanzania|ZZZ|TZA|0|1|bez|bez|TZ
+loc.bez-TZ flags=00000021 lparam=00005678|Bena|Tanzania|ZZZ|TZA|0|1|bez-TZ|bez|TZ
+loc.bg flags=00000011 lparam=00005678|Bulgarian|Bulgaria|BGR|BGR|1251|866|bg|bg|BG
+loc.bg-BG flags=00000021 lparam=00005678|Bulgarian|Bulgaria|BGR|BGR|1251|866|bg-BG|bg|BG
+loc.bgc flags=00000011 lparam=00005678|Haryanvi|India|ZZZ|IND|0|1|bgc|bgc|IN
+loc.bgc-Deva flags=00000011 lparam=00005678|Haryanvi (Devanagari)|India|ZZZ|IND|0|1|bgc-Deva|bgc|IN
+loc.bgc-Deva-IN flags=00000021 lparam=00005678|Haryanvi (Devanagari)|India|ZZZ|IND|0|1|bgc-Deva-IN|bgc|IN
+loc.bho flags=00000011 lparam=00005678|Bhojpuri|India|ZZZ|IND|0|1|bho|bho|IN
+loc.bho-Deva flags=00000011 lparam=00005678|Bhojpuri (Devanagari)|India|ZZZ|IND|0|1|bho-Deva|bho|IN
+loc.bho-Deva-IN flags=00000021 lparam=00005678|Bhojpuri (Devanagari)|India|ZZZ|IND|0|1|bho-Deva-IN|bho|IN
+loc.bin flags=00000011 lparam=00005678|Edo|Nigeria|ZZZ|NGA|1252|850|bin|bin|NG
+loc.bin-NG flags=00000021 lparam=00005678|Edo|Nigeria|ZZZ|NGA|1252|850|bin-NG|bin|NG
+loc.bm flags=00000011 lparam=00005678|Bamanankan|Mali|ZZZ|MLI|0|1|bm|bm|ML
+loc.bm-Latn flags=00000011 lparam=00005678|Bamanankan (Latin)|Mali|ZZZ|MLI|0|1|bm-Latn|bm|ML
+loc.bm-Latn-ML flags=00000021 lparam=00005678|Bamanankan (Latin)|Mali|ZZZ|MLI|0|1|bm-Latn-ML|bm|ML
+loc.bn flags=00000011 lparam=00005678|Bangla|Bangladesh|BNB|BGD|0|1|bn|bn|BD
+loc.bn-BD flags=00000021 lparam=00005678|Bangla|Bangladesh|BNB|BGD|0|1|bn-BD|bn|BD
+loc.bn-IN flags=00000021 lparam=00005678|Bengali|India|BNG|IND|0|1|bn-IN|bn|IN
+loc.bo flags=00000011 lparam=00005678|Tibetan|China|BOB|CHN|0|1|bo|bo|CN
+loc.bo-CN flags=00000021 lparam=00005678|Tibetan|China|BOB|CHN|0|1|bo-CN|bo|CN
+loc.bo-IN flags=00000021 lparam=00005678|Tibetan|India|ZZZ|IND|0|1|bo-IN|bo|IN
+loc.br flags=00000011 lparam=00005678|Breton|France|BRE|FRA|1252|850|br|br|FR
+loc.br-FR flags=00000021 lparam=00005678|Breton|France|BRE|FRA|1252|850|br-FR|br|FR
+loc.brx flags=00000011 lparam=00005678|Bodo|India|ZZZ|IND|0|1|brx|brx|IN
+loc.brx-IN flags=00000021 lparam=00005678|Bodo|India|ZZZ|IND|0|1|brx-IN|brx|IN
+loc.bs flags=00000011 lparam=00005678|Bosnian|Bosnia & Herzegovina|BSB|BIH|1250|852|bs|bs|BA
+loc.bs-Cyrl flags=00000011 lparam=00005678|Bosnian (Cyrillic)|Bosnia and Herzegovina|BSC|BIH|1251|855|bs-Cyrl|bs|BA
+loc.bs-Cyrl-BA flags=00000021 lparam=00005678|Bosnian (Cyrillic)|Bosnia and Herzegovina|BSC|BIH|1251|855|bs-Cyrl-BA|bs|BA
+loc.bs-Latn flags=00000011 lparam=00005678|Bosnian (Latin)|Bosnia & Herzegovina|BSB|BIH|1250|852|bs-Latn|bs|BA
+loc.bs-Latn-BA flags=00000021 lparam=00005678|Bosnian (Latin)|Bosnia & Herzegovina|BSB|BIH|1250|852|bs-Latn-BA|bs|BA
+loc.byn flags=00000011 lparam=00005678|Blin|Eritrea|ZZZ|ERI|0|1|byn|byn|ER
+loc.byn-ER flags=00000021 lparam=00005678|Blin|Eritrea|ZZZ|ERI|0|1|byn-ER|byn|ER
+loc.ca flags=00000011 lparam=00005678|Catalan|Spain|CAT|ESP|1252|850|ca|ca|ES
+loc.ca-AD flags=00000021 lparam=00005678|Catalan|Andorra|ZZZ|AND|1252|850|ca-AD|ca|AD
+loc.ca-ES flags=00000021 lparam=00005678|Catalan|Spain|CAT|ESP|1252|850|ca-ES|ca|ES
+loc.ca-ES-valencia flags=00000021 lparam=00005678|Valencian|Spain|VAL|ESP|1252|850|ca-ES-valencia|ca|ES
+loc.ca-FR flags=00000021 lparam=00005678|Catalan|France|ZZZ|FRA|1252|850|ca-FR|ca|FR
+loc.ca-IT flags=00000021 lparam=00005678|Catalan|Italy|ZZZ|ITA|1252|850|ca-IT|ca|IT
+loc.ccp flags=00000011 lparam=00005678|Chakma|Bangladesh|ZZZ|BGD|0|1|ccp|ccp|BD
+loc.ccp-Cakm flags=00000011 lparam=00005678|Chakma (Chakma)|Bangladesh|ZZZ|BGD|0|1|ccp-Cakm|ccp|BD
+loc.ccp-Cakm-BD flags=00000021 lparam=00005678|Chakma (Chakma)|Bangladesh|ZZZ|BGD|0|1|ccp-Cakm-BD|ccp|BD
+loc.ccp-Cakm-IN flags=00000021 lparam=00005678|Chakma (Chakma)|India|ZZZ|IND|0|1|ccp-Cakm-IN|ccp|IN
+loc.ce flags=00000011 lparam=00005678|Chechen|Russia|ZZZ|RUS|0|1|ce|ce|RU
+loc.ce-RU flags=00000021 lparam=00005678|Chechen|Russia|ZZZ|RUS|0|1|ce-RU|ce|RU
+loc.ceb flags=00000011 lparam=00005678|Cebuano|Philippines|ZZZ|PHL|0|1|ceb|ceb|PH
+loc.ceb-Latn flags=00000011 lparam=00005678|Cebuano (Latin)|Philippines|ZZZ|PHL|0|1|ceb-Latn|ceb|PH
+loc.ceb-Latn-PH flags=00000021 lparam=00005678|Cebuano (Latin)|Philippines|ZZZ|PHL|0|1|ceb-Latn-PH|ceb|PH
+loc.cgg flags=00000011 lparam=00005678|Chiga|Uganda|ZZZ|UGA|0|1|cgg|cgg|UG
+loc.cgg-UG flags=00000021 lparam=00005678|Chiga|Uganda|ZZZ|UGA|0|1|cgg-UG|cgg|UG
+loc.chr flags=00000011 lparam=00005678|Cherokee|United States|CRE|USA|0|1|chr|chr|US
+loc.chr-Cher flags=00000011 lparam=00005678|Cherokee|United States|CRE|USA|0|1|chr-Cher|chr|US
+loc.chr-Cher-US flags=00000021 lparam=00005678|Cherokee|United States|CRE|USA|0|1|chr-Cher-US|chr|US
+loc.co flags=00000011 lparam=00005678|Corsican|France|COS|FRA|1252|850|co|co|FR
+loc.co-FR flags=00000021 lparam=00005678|Corsican|France|COS|FRA|1252|850|co-FR|co|FR
+loc.cs flags=00000011 lparam=00005678|Czech|Czechia|CSY|CZE|1250|852|cs|cs|CZ
+loc.cs-CZ flags=00000021 lparam=00005678|Czech|Czechia|CSY|CZE|1250|852|cs-CZ|cs|CZ
+loc.cu flags=00000011 lparam=00005678|Church Slavic|Russia|ZZZ|RUS|0|1|cu|cu|RU
+loc.cu-RU flags=00000021 lparam=00005678|Church Slavic|Russia|ZZZ|RUS|0|1|cu-RU|cu|RU
+loc.cv flags=00000011 lparam=00005678|Chuvash|Russia|ZZZ|RUS|0|1|cv|cv|RU
+loc.cv-Cyrl flags=00000011 lparam=00005678|Chuvash (Cyrillic)|Russia|ZZZ|RUS|0|1|cv-Cyrl|cv|RU
+loc.cv-Cyrl-RU flags=00000021 lparam=00005678|Chuvash (Cyrillic)|Russia|ZZZ|RUS|0|1|cv-Cyrl-RU|cv|RU
+loc.cy flags=00000011 lparam=00005678|Welsh|United Kingdom|CYM|GBR|1252|850|cy|cy|GB
+loc.cy-GB flags=00000021 lparam=00005678|Welsh|United Kingdom|CYM|GBR|1252|850|cy-GB|cy|GB
+loc.da flags=00000011 lparam=00005678|Danish|Denmark|DAN|DNK|1252|850|da|da|DK
+loc.da-DK flags=00000021 lparam=00005678|Danish|Denmark|DAN|DNK|1252|850|da-DK|da|DK
+loc.da-GL flags=00000021 lparam=00005678|Danish|Greenland|ZZZ|GRL|1252|850|da-GL|da|GL
+loc.dav flags=00000011 lparam=00005678|Taita|Kenya|ZZZ|KEN|0|1|dav|dav|KE
+loc.dav-KE flags=00000021 lparam=00005678|Taita|Kenya|ZZZ|KEN|0|1|dav-KE|dav|KE
+loc.de flags=00000011 lparam=00005678|German|Germany|DEU|DEU|1252|850|de|de|DE
+loc.de-AT flags=00000021 lparam=00005678|German|Austria|DEA|AUT|1252|850|de-AT|de|AT
+loc.de-BE flags=00000021 lparam=00005678|German|Belgium|ZZZ|BEL|1252|850|de-BE|de|BE
+loc.de-CH flags=00000021 lparam=00005678|German|Switzerland|DES|CHE|1252|850|de-CH|de|CH
+loc.de-DE flags=00000021 lparam=00005678|German|Germany|DEU|DEU|1252|850|de-DE|de|DE
+loc.de-IT flags=00000021 lparam=00005678|German|Italy|ZZZ|ITA|0|1|de-IT|de|IT
+loc.de-LI flags=00000021 lparam=00005678|German|Liechtenstein|DEC|LIE|1252|850|de-LI|de|LI
+loc.de-LU flags=00000021 lparam=00005678|German|Luxembourg|DEL|LUX|1252|850|de-LU|de|LU
+loc.dje flags=00000011 lparam=00005678|Zarma|Niger|ZZZ|NER|0|1|dje|dje|NE
+loc.dje-NE flags=00000021 lparam=00005678|Zarma|Niger|ZZZ|NER|0|1|dje-NE|dje|NE
+loc.doi flags=00000011 lparam=00005678|Dogri|India|ZZZ|IND|0|1|doi|doi|IN
+loc.doi-Deva flags=00000011 lparam=00005678|Dogri (Devanagari)|India|ZZZ|IND|0|1|doi-Deva|doi|IN
+loc.doi-Deva-IN flags=00000021 lparam=00005678|Dogri (Devanagari)|India|ZZZ|IND|0|1|doi-Deva-IN|doi|IN
+loc.dsb flags=00000011 lparam=00005678|Lower Sorbian|Germany|DSB|DEU|1252|850|dsb|dsb|DE
+loc.dsb-DE flags=00000021 lparam=00005678|Lower Sorbian|Germany|DSB|DEU|1252|850|dsb-DE|dsb|DE
+loc.dua flags=00000011 lparam=00005678|Duala|Cameroon|ZZZ|CMR|0|1|dua|dua|CM
+loc.dua-CM flags=00000021 lparam=00005678|Duala|Cameroon|ZZZ|CMR|0|1|dua-CM|dua|CM
+loc.dv flags=00000011 lparam=00005678|Divehi|Maldives|DIV|MDV|0|1|dv|dv|MV
+loc.dv-MV flags=00000021 lparam=00005678|Divehi|Maldives|DIV|MDV|0|1|dv-MV|dv|MV
+loc.dyo flags=00000011 lparam=00005678|Jola-Fonyi|Senegal|ZZZ|SEN|0|1|dyo|dyo|SN
+loc.dyo-SN flags=00000021 lparam=00005678|Jola-Fonyi|Senegal|ZZZ|SEN|0|1|dyo-SN|dyo|SN
+loc.dz flags=00000011 lparam=00005678|Dzongkha|Bhutan|ZZZ|BTN|0|1|dz|dz|BT
+loc.dz-BT flags=00000021 lparam=00005678|Dzongkha|Bhutan|ZZZ|BTN|0|1|dz-BT|dz|BT
+loc.ebu flags=00000011 lparam=00005678|Embu|Kenya|ZZZ|KEN|0|1|ebu|ebu|KE
+loc.ebu-KE flags=00000021 lparam=00005678|Embu|Kenya|ZZZ|KEN|0|1|ebu-KE|ebu|KE
+loc.ee flags=00000011 lparam=00005678|Ewe|Ghana|ZZZ|GHA|0|1|ee|ee|GH
+loc.ee-GH flags=00000021 lparam=00005678|Ewe|Ghana|ZZZ|GHA|0|1|ee-GH|ee|GH
+loc.ee-TG flags=00000021 lparam=00005678|Ewe|Togo|ZZZ|TGO|0|1|ee-TG|ee|TG
+loc.el flags=00000011 lparam=00005678|Greek|Greece|ELL|GRC|1253|737|el|el|GR
+loc.el-CY flags=00000021 lparam=00005678|Greek|Cyprus|ZZZ|CYP|1253|737|el-CY|el|CY
+loc.el-GR flags=00000021 lparam=00005678|Greek|Greece|ELL|GRC|1253|737|el-GR|el|GR
+loc.en flags=00000011 lparam=00005678|English|United States|ENU|USA|1252|437|en|en|US
+loc.en-001 flags=00000021 lparam=00005678|English|world|ZZZ|001|1252|850|en-001|en|001
+loc.en-029 flags=00000021 lparam=00005678|English|Caribbean|ENB|029|1252|850|en-029|en|029
+loc.en-150 flags=00000021 lparam=00005678|English|Europe|ZZZ|150|0|1|en-150|en|150
+loc.en-AE flags=00000021 lparam=00005678|English|United Arab Emirates|ZZZ|ARE|0|1|en-AE|en|AE
+loc.en-AG flags=00000021 lparam=00005678|English|Antigua & Barbuda|ZZZ|ATG|1252|850|en-AG|en|AG
+loc.en-AI flags=00000021 lparam=00005678|English|Anguilla|ZZZ|AIA|1252|850|en-AI|en|AI
+loc.en-AS flags=00000021 lparam=00005678|English|American Samoa|ZZZ|ASM|1252|850|en-AS|en|AS
+loc.en-AT flags=00000021 lparam=00005678|English|Austria|ZZZ|AUT|0|1|en-AT|en|AT
+loc.en-AU flags=00000021 lparam=00005678|English|Australia|ENA|AUS|1252|850|en-AU|en|AU
+loc.en-BB flags=00000021 lparam=00005678|English|Barbados|ZZZ|BRB|1252|850|en-BB|en|BB
+loc.en-BE flags=00000021 lparam=00005678|English|Belgium|ZZZ|BEL|1252|850|en-BE|en|BE
+loc.en-BI flags=00000021 lparam=00005678|English|Burundi|ZZZ|BDI|0|1|en-BI|en|BI
+loc.en-BM flags=00000021 lparam=00005678|English|Bermuda|ZZZ|BMU|1252|850|en-BM|en|BM
+loc.en-BS flags=00000021 lparam=00005678|English|Bahamas|ZZZ|BHS|1252|850|en-BS|en|BS
+loc.en-BW flags=00000021 lparam=00005678|English|Botswana|ZZZ|BWA|1252|850|en-BW|en|BW
+loc.en-BZ flags=00000021 lparam=00005678|English|Belize|ENL|BLZ|1252|850|en-BZ|en|BZ
+loc.en-CA flags=00000021 lparam=00005678|English|Canada|ENC|CAN|1252|850|en-CA|en|CA
+loc.en-CC flags=00000021 lparam=00005678|English|Cocos (Keeling) Islands|ZZZ|CCK|1252|850|en-CC|en|CC
+loc.en-CH flags=00000021 lparam=00005678|English|Switzerland|ZZZ|CHE|0|1|en-CH|en|CH
+loc.en-CK flags=00000021 lparam=00005678|English|Cook Islands|ZZZ|COK|1252|850|en-CK|en|CK
+loc.en-CM flags=00000021 lparam=00005678|English|Cameroon|ZZZ|CMR|1252|850|en-CM|en|CM
+loc.en-CX flags=00000021 lparam=00005678|English|Christmas Island|ZZZ|CXR|1252|850|en-CX|en|CX
+loc.en-CY flags=00000021 lparam=00005678|English|Cyprus|ZZZ|CYP|0|1|en-CY|en|CY
+loc.en-DE flags=00000021 lparam=00005678|English|Germany|ZZZ|DEU|0|1|en-DE|en|DE
+loc.en-DK flags=00000021 lparam=00005678|English|Denmark|ZZZ|DNK|0|1|en-DK|en|DK
+loc.en-DM flags=00000021 lparam=00005678|English|Dominica|ZZZ|DMA|1252|850|en-DM|en|DM
+loc.en-ER flags=00000021 lparam=00005678|English|Eritrea|ZZZ|ERI|1252|850|en-ER|en|ER
+loc.en-FI flags=00000021 lparam=00005678|English|Finland|ZZZ|FIN|0|1|en-FI|en|FI
+loc.en-FJ flags=00000021 lparam=00005678|English|Fiji|ZZZ|FJI|1252|850|en-FJ|en|FJ
+loc.en-FK flags=00000021 lparam=00005678|English|Falkland Islands|ZZZ|FLK|1252|850|en-FK|en|FK
+loc.en-FM flags=00000021 lparam=00005678|English|Micronesia|ZZZ|FSM|1252|850|en-FM|en|FM
+loc.en-GB flags=00000021 lparam=00005678|English|United Kingdom|ENG|GBR|1252|850|en-GB|en|GB
+loc.en-GD flags=00000021 lparam=00005678|English|Grenada|ZZZ|GRD|1252|850|en-GD|en|GD
+loc.en-GG flags=00000021 lparam=00005678|English|Guernsey|ZZZ|GGY|1252|850|en-GG|en|GG
+loc.en-GH flags=00000021 lparam=00005678|English|Ghana|ZZZ|GHA|1252|850|en-GH|en|GH
+loc.en-GI flags=00000021 lparam=00005678|English|Gibraltar|ZZZ|GIB|1252|850|en-GI|en|GI
+loc.en-GM flags=00000021 lparam=00005678|English|Gambia|ZZZ|GMB|1252|850|en-GM|en|GM
+loc.en-GU flags=00000021 lparam=00005678|English|Guam|ZZZ|GUM|1252|850|en-GU|en|GU
+loc.en-GY flags=00000021 lparam=00005678|English|Guyana|ZZZ|GUY|1252|850|en-GY|en|GY
+loc.en-HK flags=00000021 lparam=00005678|English|Hong Kong SAR|ENH|HKG|1252|850|en-HK|en|HK
+loc.en-ID flags=00000021 lparam=00005678|English|Indonesia|ZZZ|IDN|1252|850|en-ID|en|ID
+loc.en-IE flags=00000021 lparam=00005678|English|Ireland|ENI|IRL|1252|850|en-IE|en|IE
+loc.en-IL flags=00000021 lparam=00005678|English|Israel|ZZZ|ISR|0|1|en-IL|en|IL
+loc.en-IM flags=00000021 lparam=00005678|English|Isle of Man|ZZZ|IMN|1252|850|en-IM|en|IM
+loc.en-IN flags=00000021 lparam=00005678|English|India|ENN|IND|1252|437|en-IN|en|IN
+loc.en-IO flags=00000021 lparam=00005678|English|British Indian Ocean Territory|ZZZ|IOT|1252|850|en-IO|en|IO
+loc.en-JE flags=00000021 lparam=00005678|English|Jersey|ZZZ|JEY|1252|850|en-JE|en|JE
+loc.en-JM flags=00000021 lparam=00005678|English|Jamaica|ENJ|JAM|1252|850|en-JM|en|JM
+loc.en-KE flags=00000021 lparam=00005678|English|Kenya|ZZZ|KEN|1252|850|en-KE|en|KE
+loc.en-KI flags=00000021 lparam=00005678|English|Kiribati|ZZZ|KIR|1252|850|en-KI|en|KI
+loc.en-KN flags=00000021 lparam=00005678|English|St. Kitts & Nevis|ZZZ|KNA|1252|850|en-KN|en|KN
+loc.en-KY flags=00000021 lparam=00005678|English|Cayman Islands|ZZZ|CYM|1252|850|en-KY|en|KY
+loc.en-LC flags=00000021 lparam=00005678|English|St. Lucia|ZZZ|LCA|1252|850|en-LC|en|LC
+loc.en-LR flags=00000021 lparam=00005678|English|Liberia|ZZZ|LBR|1252|850|en-LR|en|LR
+loc.en-LS flags=00000021 lparam=00005678|English|Lesotho|ZZZ|LSO|1252|850|en-LS|en|LS
+loc.en-MG flags=00000021 lparam=00005678|English|Madagascar|ZZZ|MDG|1252|850|en-MG|en|MG
+loc.en-MH flags=00000021 lparam=00005678|English|Marshall Islands|ZZZ|MHL|1252|850|en-MH|en|MH
+loc.en-MO flags=00000021 lparam=00005678|English|Macao SAR|ZZZ|MAC|1252|850|en-MO|en|MO
+loc.en-MP flags=00000021 lparam=00005678|English|Northern Mariana Islands|ZZZ|MNP|1252|850|en-MP|en|MP
+loc.en-MS flags=00000021 lparam=00005678|English|Montserrat|ZZZ|MSR|1252|850|en-MS|en|MS
+loc.en-MT flags=00000021 lparam=00005678|English|Malta|ZZZ|MLT|1252|850|en-MT|en|MT
+loc.en-MU flags=00000021 lparam=00005678|English|Mauritius|ZZZ|MUS|1252|850|en-MU|en|MU
+loc.en-MV flags=00000021 lparam=00005678|English|Maldives|ZZZ|MDV|0|1|en-MV|en|MV
+loc.en-MW flags=00000021 lparam=00005678|English|Malawi|ZZZ|MWI|1252|850|en-MW|en|MW
+loc.en-MY flags=00000021 lparam=00005678|English|Malaysia|ENM|MYS|1252|437|en-MY|en|MY
+loc.en-NA flags=00000021 lparam=00005678|English|Namibia|ZZZ|NAM|1252|850|en-NA|en|NA
+loc.en-NF flags=00000021 lparam=00005678|English|Norfolk Island|ZZZ|NFK|1252|850|en-NF|en|NF
+loc.en-NG flags=00000021 lparam=00005678|English|Nigeria|ZZZ|NGA|1252|850|en-NG|en|NG
+loc.en-NL flags=00000021 lparam=00005678|English|Netherlands|ZZZ|NLD|0|1|en-NL|en|NL
+loc.en-NR flags=00000021 lparam=00005678|English|Nauru|ZZZ|NRU|1252|850|en-NR|en|NR
+loc.en-NU flags=00000021 lparam=00005678|English|Niue|ZZZ|NIU|1252|850|en-NU|en|NU
+loc.en-NZ flags=00000021 lparam=00005678|English|New Zealand|ENZ|NZL|1252|850|en-NZ|en|NZ
+loc.en-PG flags=00000021 lparam=00005678|English|Papua New Guinea|ZZZ|PNG|1252|850|en-PG|en|PG
+loc.en-PH flags=00000021 lparam=00005678|English|Philippines|ENP|PHL|1252|437|en-PH|en|PH
+loc.en-PK flags=00000021 lparam=00005678|English|Pakistan|ZZZ|PAK|1252|850|en-PK|en|PK
+loc.en-PN flags=00000021 lparam=00005678|English|Pitcairn Islands|ZZZ|PCN|1252|850|en-PN|en|PN
+loc.en-PR flags=00000021 lparam=00005678|English|Puerto Rico|ZZZ|PRI|1252|850|en-PR|en|PR
+loc.en-PW flags=00000021 lparam=00005678|English|Palau|ZZZ|PLW|1252|850|en-PW|en|PW
+loc.en-RW flags=00000021 lparam=00005678|English|Rwanda|ZZZ|RWA|1252|850|en-RW|en|RW
+loc.en-SB flags=00000021 lparam=00005678|English|Solomon Islands|ZZZ|SLB|1252|850|en-SB|en|SB
+loc.en-SC flags=00000021 lparam=00005678|English|Seychelles|ZZZ|SYC|1252|850|en-SC|en|SC
+loc.en-SD flags=00000021 lparam=00005678|English|Sudan|ZZZ|SDN|1252|850|en-SD|en|SD
+loc.en-SE flags=00000021 lparam=00005678|English|Sweden|ZZZ|SWE|0|1|en-SE|en|SE
+loc.en-SG flags=00000021 lparam=00005678|English|Singapore|ENE|SGP|1252|437|en-SG|en|SG
+loc.en-SH flags=00000021 lparam=00005678|English|St Helena, Ascension, Tristan da Cunha|ZZZ|SHN|1252|850|en-SH|en|SH
+loc.en-SI flags=00000021 lparam=00005678|English|Slovenia|ZZZ|SVN|0|1|en-SI|en|SI
+loc.en-SL flags=00000021 lparam=00005678|English|Sierra Leone|ZZZ|SLE|1252|850|en-SL|en|SL
+loc.en-SS flags=00000021 lparam=00005678|English|South Sudan|ZZZ|SSD|1252|850|en-SS|en|SS
+loc.en-SX flags=00000021 lparam=00005678|English|Sint Maarten|ZZZ|SXM|1252|850|en-SX|en|SX
+loc.en-SZ flags=00000021 lparam=00005678|English|Eswatini|ZZZ|SWZ|1252|850|en-SZ|en|SZ
+loc.en-TC flags=00000021 lparam=00005678|English|Turks & Caicos Islands|ZZZ|TCA|1252|850|en-TC|en|TC
+loc.en-TK flags=00000021 lparam=00005678|English|Tokelau|ZZZ|TKL|1252|850|en-TK|en|TK
+loc.en-TO flags=00000021 lparam=00005678|English|Tonga|ZZZ|TON|1252|850|en-TO|en|TO
+loc.en-TT flags=00000021 lparam=00005678|English|Trinidad & Tobago|ENT|TTO|1252|850|en-TT|en|TT
+loc.en-TV flags=00000021 lparam=00005678|English|Tuvalu|ZZZ|TUV|1252|850|en-TV|en|TV
+loc.en-TZ flags=00000021 lparam=00005678|English|Tanzania|ZZZ|TZA|1252|850|en-TZ|en|TZ
+loc.en-UG flags=00000021 lparam=00005678|English|Uganda|ZZZ|UGA|1252|850|en-UG|en|UG
+loc.en-UM flags=00000021 lparam=00005678|English|U.S. Outlying Islands|ZZZ|UMI|1252|850|en-UM|en|UM
+loc.en-US flags=00000021 lparam=00005678|English|United States|ENU|USA|1252|437|en-US|en|US
+loc.en-VC flags=00000021 lparam=00005678|English|St. Vincent & Grenadines|ZZZ|VCT|1252|850|en-VC|en|VC
+loc.en-VG flags=00000021 lparam=00005678|English|British Virgin Islands|ZZZ|VGB|1252|850|en-VG|en|VG
+loc.en-VI flags=00000021 lparam=00005678|English|U.S. Virgin Islands|ZZZ|VIR|1252|850|en-VI|en|VI
+loc.en-VU flags=00000021 lparam=00005678|English|Vanuatu|ZZZ|VUT|1252|850|en-VU|en|VU
+loc.en-WS flags=00000021 lparam=00005678|English|Samoa|ZZZ|WSM|1252|850|en-WS|en|WS
+loc.en-ZA flags=00000021 lparam=00005678|English|South Africa|ENS|ZAF|1252|437|en-ZA|en|ZA
+loc.en-ZM flags=00000021 lparam=00005678|English|Zambia|ZZZ|ZMB|1252|850|en-ZM|en|ZM
+loc.en-ZW flags=00000021 lparam=00005678|English|Zimbabwe|ENW|ZWE|1252|437|en-ZW|en|ZW
+loc.eo flags=00000011 lparam=00005678|Esperanto|world|ZZZ|001|0|1|eo|eo|001
+loc.eo-001 flags=00000021 lparam=00005678|Esperanto|world|ZZZ|001|0|1|eo-001|eo|001
+loc.es flags=00000011 lparam=00005678|Spanish|Spain|ESP|ESP|1252|850|es|es|ES
+loc.es-419 flags=00000021 lparam=00005678|Spanish|Latin America|ESJ|419|1252|850|es-419|es|419
+loc.es-AR flags=00000021 lparam=00005678|Spanish|Argentina|ESS|ARG|1252|850|es-AR|es|AR
+loc.es-BO flags=00000021 lparam=00005678|Spanish|Bolivia|ESB|BOL|1252|850|es-BO|es|BO
+loc.es-BR flags=00000021 lparam=00005678|Spanish|Brazil|ZZZ|BRA|0|1|es-BR|es|BR
+loc.es-BZ flags=00000021 lparam=00005678|Spanish|Belize|ZZZ|BLZ|0|1|es-BZ|es|BZ
+loc.es-CL flags=00000021 lparam=00005678|Spanish|Chile|ESL|CHL|1252|850|es-CL|es|CL
+loc.es-CO flags=00000021 lparam=00005678|Spanish|Colombia|ESO|COL|1252|850|es-CO|es|CO
+loc.es-CR flags=00000021 lparam=00005678|Spanish|Costa Rica|ESC|CRI|1252|850|es-CR|es|CR
+loc.es-CU flags=00000021 lparam=00005678|Spanish|Cuba|ESK|CUB|1252|850|es-CU|es|CU
+loc.es-DO flags=00000021 lparam=00005678|Spanish|Dominican Republic|ESD|DOM|1252|850|es-DO|es|DO
+loc.es-EC flags=00000021 lparam=00005678|Spanish|Ecuador|ESF|ECU|1252|850|es-EC|es|EC
+loc.es-ES flags=00000021 lparam=00005678|Spanish|Spain|ESN|ESP|1252|850|es-ES|es|ES
+loc.es-GQ flags=00000021 lparam=00005678|Spanish|Equatorial Guinea|ZZZ|GNQ|1252|850|es-GQ|es|GQ
+loc.es-GT flags=00000021 lparam=00005678|Spanish|Guatemala|ESG|GTM|1252|850|es-GT|es|GT
+loc.es-HN flags=00000021 lparam=00005678|Spanish|Honduras|ESH|HND|1252|850|es-HN|es|HN
+loc.es-MX flags=00000021 lparam=00005678|Spanish|Mexico|ESM|MEX|1252|850|es-MX|es|MX
+loc.es-NI flags=00000021 lparam=00005678|Spanish|Nicaragua|ESI|NIC|1252|850|es-NI|es|NI
+loc.es-PA flags=00000021 lparam=00005678|Spanish|Panama|ESA|PAN|1252|850|es-PA|es|PA
+loc.es-PE flags=00000021 lparam=00005678|Spanish|Peru|ESR|PER|1252|850|es-PE|es|PE
+loc.es-PH flags=00000021 lparam=00005678|Spanish|Philippines|ZZZ|PHL|1252|850|es-PH|es|PH
+loc.es-PR flags=00000021 lparam=00005678|Spanish|Puerto Rico|ESU|PRI|1252|850|es-PR|es|PR
+loc.es-PY flags=00000021 lparam=00005678|Spanish|Paraguay|ESZ|PRY|1252|850|es-PY|es|PY
+loc.es-SV flags=00000021 lparam=00005678|Spanish|El Salvador|ESE|SLV|1252|850|es-SV|es|SV
+loc.es-US flags=00000021 lparam=00005678|Spanish|United States|EST|USA|1252|850|es-US|es|US
+loc.es-UY flags=00000021 lparam=00005678|Spanish|Uruguay|ESY|URY|1252|850|es-UY|es|UY
+loc.es-VE flags=00000021 lparam=00005678|Spanish|Venezuela|ESV|VEN|1252|850|es-VE|es|VE
+loc.et flags=00000011 lparam=00005678|Estonian|Estonia|ETI|EST|1257|775|et|et|EE
+loc.et-EE flags=00000021 lparam=00005678|Estonian|Estonia|ETI|EST|1257|775|et-EE|et|EE
+loc.eu flags=00000011 lparam=00005678|Basque|Spain|EUQ|ESP|1252|850|eu|eu|ES
+loc.eu-ES flags=00000021 lparam=00005678|Basque|Spain|EUQ|ESP|1252|850|eu-ES|eu|ES
+loc.ewo flags=00000011 lparam=00005678|Ewondo|Cameroon|ZZZ|CMR|0|1|ewo|ewo|CM
+loc.ewo-CM flags=00000021 lparam=00005678|Ewondo|Cameroon|ZZZ|CMR|0|1|ewo-CM|ewo|CM
+loc.fa flags=00000011 lparam=00005678|Persian|Iran|FAR|IRN|1256|720|fa|fa|IR
+loc.fa-AF flags=00000021 lparam=00005678|Persian|Afghanistan|ZZZ|AFG|1256|720|fa-AF|fa|AF
+loc.fa-IR flags=00000021 lparam=00005678|Persian|Iran|FAR|IRN|1256|720|fa-IR|fa|IR
+loc.ff flags=00000011 lparam=00005678|Fula|Senegal|FUL|SEN|1252|850|ff|ff|SN
+loc.ff-Adlm flags=00000011 lparam=00005678|Fula (Adlam)|Guinea|ZZZ|GIN|0|1|ff-Adlm|ff|GN
+loc.ff-Adlm-BF flags=00000021 lparam=00005678|Fula (Adlam)|Burkina Faso|ZZZ|BFA|0|1|ff-Adlm-BF|ff|BF
+loc.ff-Adlm-CM flags=00000021 lparam=00005678|Fula (Adlam)|Cameroon|ZZZ|CMR|0|1|ff-Adlm-CM|ff|CM
+loc.ff-Adlm-GH flags=00000021 lparam=00005678|Fula (Adlam)|Ghana|ZZZ|GHA|0|1|ff-Adlm-GH|ff|GH
+loc.ff-Adlm-GM flags=00000021 lparam=00005678|Fula (Adlam)|Gambia|ZZZ|GMB|0|1|ff-Adlm-GM|ff|GM
+loc.ff-Adlm-GN flags=00000021 lparam=00005678|Fula (Adlam)|Guinea|ZZZ|GIN|0|1|ff-Adlm-GN|ff|GN
+loc.ff-Adlm-GW flags=00000021 lparam=00005678|Fula (Adlam)|Guinea-Bissau|ZZZ|GNB|0|1|ff-Adlm-GW|ff|GW
+loc.ff-Adlm-LR flags=00000021 lparam=00005678|Fula (Adlam)|Liberia|ZZZ|LBR|0|1|ff-Adlm-LR|ff|LR
+loc.ff-Adlm-MR flags=00000021 lparam=00005678|Fula (Adlam)|Mauritania|ZZZ|MRT|0|1|ff-Adlm-MR|ff|MR
+loc.ff-Adlm-NE flags=00000021 lparam=00005678|Fula (Adlam)|Niger|ZZZ|NER|0|1|ff-Adlm-NE|ff|NE
+loc.ff-Adlm-NG flags=00000021 lparam=00005678|Fula (Adlam)|Nigeria|ZZZ|NGA|0|1|ff-Adlm-NG|ff|NG
+loc.ff-Adlm-SL flags=00000021 lparam=00005678|Fula (Adlam)|Sierra Leone|ZZZ|SLE|0|1|ff-Adlm-SL|ff|SL
+loc.ff-Adlm-SN flags=00000021 lparam=00005678|Fula (Adlam)|Senegal|ZZZ|SEN|0|1|ff-Adlm-SN|ff|SN
+loc.ff-Latn flags=00000011 lparam=00005678|Fulah (Latin)|Senegal|FUL|SEN|1252|850|ff-Latn|ff|SN
+loc.ff-Latn-BF flags=00000021 lparam=00005678|Fula (Latin)|Burkina Faso|ZZZ|BFA|0|1|ff-Latn-BF|ff|BF
+loc.ff-Latn-CM flags=00000021 lparam=00005678|Fula (Latin)|Cameroon|ZZZ|CMR|1252|850|ff-Latn-CM|ff|CM
+loc.ff-Latn-GH flags=00000021 lparam=00005678|Fula (Latin)|Ghana|ZZZ|GHA|0|1|ff-Latn-GH|ff|GH
+loc.ff-Latn-GM flags=00000021 lparam=00005678|Fula (Latin)|Gambia|ZZZ|GMB|0|1|ff-Latn-GM|ff|GM
+loc.ff-Latn-GN flags=00000021 lparam=00005678|Fula (Latin)|Guinea|ZZZ|GIN|1252|850|ff-Latn-GN|ff|GN
+loc.ff-Latn-GW flags=00000021 lparam=00005678|Fula (Latin)|Guinea-Bissau|ZZZ|GNB|0|1|ff-Latn-GW|ff|GW
+loc.ff-Latn-LR flags=00000021 lparam=00005678|Fula (Latin)|Liberia|ZZZ|LBR|0|1|ff-Latn-LR|ff|LR
+loc.ff-Latn-MR flags=00000021 lparam=00005678|Fula (Latin)|Mauritania|ZZZ|MRT|1252|850|ff-Latn-MR|ff|MR
+loc.ff-Latn-NE flags=00000021 lparam=00005678|Fula (Latin)|Niger|ZZZ|NER|0|1|ff-Latn-NE|ff|NE
+loc.ff-Latn-NG flags=00000021 lparam=00005678|Fula (Latin)|Nigeria|ZZZ|NGA|1252|850|ff-Latn-NG|ff|NG
+loc.ff-Latn-SL flags=00000021 lparam=00005678|Fula (Latin)|Sierra Leone|ZZZ|SLE|0|1|ff-Latn-SL|ff|SL
+loc.ff-Latn-SN flags=00000021 lparam=00005678|Fulah (Latin)|Senegal|FUL|SEN|1252|850|ff-Latn-SN|ff|SN
+loc.fi flags=00000011 lparam=00005678|Finnish|Finland|FIN|FIN|1252|850|fi|fi|FI
+loc.fi-FI flags=00000021 lparam=00005678|Finnish|Finland|FIN|FIN|1252|850|fi-FI|fi|FI
+loc.fil flags=00000011 lparam=00005678|Filipino|Philippines|FPO|PHL|1252|437|fil|fil|PH
+loc.fil-PH flags=00000021 lparam=00005678|Filipino|Philippines|FPO|PHL|1252|437|fil-PH|fil|PH
+loc.fo flags=00000011 lparam=00005678|Faroese|Faroe Islands|FOS|FRO|1252|850|fo|fo|FO
+loc.fo-DK flags=00000021 lparam=00005678|Faroese|Denmark|ZZZ|DNK|0|1|fo-DK|fo|DK
+loc.fo-FO flags=00000021 lparam=00005678|Faroese|Faroe Islands|FOS|FRO|1252|850|fo-FO|fo|FO
+loc.fr flags=00000011 lparam=00005678|French|France|FRA|FRA|1252|850|fr|fr|FR
+loc.fr-029 flags=00000021 lparam=00005678|French|Caribbean|ZZZ|029|1252|850|fr-029|fr|029
+loc.fr-BE flags=00000021 lparam=00005678|French|Belgium|FRB|BEL|1252|850|fr-BE|fr|BE
+loc.fr-BF flags=00000021 lparam=00005678|French|Burkina Faso|ZZZ|BFA|1252|850|fr-BF|fr|BF
+loc.fr-BI flags=00000021 lparam=00005678|French|Burundi|ZZZ|BDI|1252|850|fr-BI|fr|BI
+loc.fr-BJ flags=00000021 lparam=00005678|French|Benin|ZZZ|BEN|1252|850|fr-BJ|fr|BJ
+loc.fr-BL flags=00000021 lparam=00005678|French|St. Barth\u00e9lemy|ZZZ|BLM|1252|850|fr-BL|fr|BL
+loc.fr-CA flags=00000021 lparam=00005678|French|Canada|FRC|CAN|1252|850|fr-CA|fr|CA
+loc.fr-CD flags=00000021 lparam=00005678|French|Congo (DRC)|FRD|COD|1252|850|fr-CD|fr|CD
+loc.fr-CF flags=00000021 lparam=00005678|French|Central African Republic|ZZZ|CAF|1252|850|fr-CF|fr|CF
+loc.fr-CG flags=00000021 lparam=00005678|French|Congo|ZZZ|COG|1252|850|fr-CG|fr|CG
+loc.fr-CH flags=00000021 lparam=00005678|French|Switzerland|FRS|CHE|1252|850|fr-CH|fr|CH
+loc.fr-CI flags=00000021 lparam=00005678|French|C\u00f4te d\u2019Ivoire|FRI|CIV|1252|850|fr-CI|fr|CI
+loc.fr-CM flags=00000021 lparam=00005678|French|Cameroon|FRE|CMR|1252|850|fr-CM|fr|CM
+loc.fr-DJ flags=00000021 lparam=00005678|French|Djibouti|ZZZ|DJI|1252|850|fr-DJ|fr|DJ
+loc.fr-DZ flags=00000021 lparam=00005678|French|Algeria|ZZZ|DZA|1252|850|fr-DZ|fr|DZ
+loc.fr-FR flags=00000021 lparam=00005678|French|France|FRA|FRA|1252|850|fr-FR|fr|FR
+loc.fr-GA flags=00000021 lparam=00005678|French|Gabon|ZZZ|GAB|1252|850|fr-GA|fr|GA
+loc.fr-GF flags=00000021 lparam=00005678|French|French Guiana|ZZZ|GUF|1252|850|fr-GF|fr|GF
+loc.fr-GN flags=00000021 lparam=00005678|French|Guinea|ZZZ|GIN|1252|850|fr-GN|fr|GN
+loc.fr-GP flags=00000021 lparam=00005678|French|Guadeloupe|ZZZ|GLP|1252|850|fr-GP|fr|GP
+loc.fr-GQ flags=00000021 lparam=00005678|French|Equatorial Guinea|ZZZ|GNQ|1252|850|fr-GQ|fr|GQ
+loc.fr-HT flags=00000021 lparam=00005678|French|Haiti|FRH|HTI|1252|850|fr-HT|fr|HT
+loc.fr-KM flags=00000021 lparam=00005678|French|Comoros|ZZZ|COM|1252|850|fr-KM|fr|KM
+loc.fr-LU flags=00000021 lparam=00005678|French|Luxembourg|FRL|LUX|1252|850|fr-LU|fr|LU
+loc.fr-MA flags=00000021 lparam=00005678|French|Morocco|FRO|MAR|1252|850|fr-MA|fr|MA
+loc.fr-MC flags=00000021 lparam=00005678|French|Monaco|FRM|MCO|1252|850|fr-MC|fr|MC
+loc.fr-MF flags=00000021 lparam=00005678|French|St. Martin|ZZZ|MAF|1252|850|fr-MF|fr|MF
+loc.fr-MG flags=00000021 lparam=00005678|French|Madagascar|ZZZ|MDG|1252|850|fr-MG|fr|MG
+loc.fr-ML flags=00000021 lparam=00005678|French|Mali|FRF|MLI|1252|850|fr-ML|fr|ML
+loc.fr-MQ flags=00000021 lparam=00005678|French|Martinique|ZZZ|MTQ|1252|850|fr-MQ|fr|MQ
+loc.fr-MR flags=00000021 lparam=00005678|French|Mauritania|ZZZ|MRT|1252|850|fr-MR|fr|MR
+loc.fr-MU flags=00000021 lparam=00005678|French|Mauritius|ZZZ|MUS|1252|850|fr-MU|fr|MU
+loc.fr-NC flags=00000021 lparam=00005678|French|New Caledonia|ZZZ|NCL|1252|850|fr-NC|fr|NC
+loc.fr-NE flags=00000021 lparam=00005678|French|Niger|ZZZ|NER|1252|850|fr-NE|fr|NE
+loc.fr-PF flags=00000021 lparam=00005678|French|French Polynesia|ZZZ|PYF|1252|850|fr-PF|fr|PF
+loc.fr-PM flags=00000021 lparam=00005678|French|St. Pierre & Miquelon|ZZZ|SPM|1252|850|fr-PM|fr|PM
+loc.fr-RE flags=00000021 lparam=00005678|French|R\u00e9union|FRR|REU|1252|850|fr-RE|fr|RE
+loc.fr-RW flags=00000021 lparam=00005678|French|Rwanda|ZZZ|RWA|1252|850|fr-RW|fr|RW
+loc.fr-SC flags=00000021 lparam=00005678|French|Seychelles|ZZZ|SYC|1252|850|fr-SC|fr|SC
+loc.fr-SN flags=00000021 lparam=00005678|French|Senegal|FRN|SEN|1252|850|fr-SN|fr|SN
+loc.fr-SY flags=00000021 lparam=00005678|French|Syria|ZZZ|SYR|1252|850|fr-SY|fr|SY
+loc.fr-TD flags=00000021 lparam=00005678|French|Chad|ZZZ|TCD|1252|850|fr-TD|fr|TD
+loc.fr-TG flags=00000021 lparam=00005678|French|Togo|ZZZ|TGO|1252|850|fr-TG|fr|TG
+loc.fr-TN flags=00000021 lparam=00005678|French|Tunisia|ZZZ|TUN|1252|850|fr-TN|fr|TN
+loc.fr-VU flags=00000021 lparam=00005678|French|Vanuatu|ZZZ|VUT|1252|850|fr-VU|fr|VU
+loc.fr-WF flags=00000021 lparam=00005678|French|Wallis & Futuna|ZZZ|WLF|1252|850|fr-WF|fr|WF
+loc.fr-YT flags=00000021 lparam=00005678|French|Mayotte|ZZZ|MYT|1252|850|fr-YT|fr|YT
+loc.fur flags=00000011 lparam=00005678|Friulian|Italy|ZZZ|ITA|0|1|fur|fur|IT
+loc.fur-IT flags=00000021 lparam=00005678|Friulian|Italy|ZZZ|ITA|0|1|fur-IT|fur|IT
+loc.fy flags=00000011 lparam=00005678|Western Frisian|Netherlands|FYN|NLD|1252|850|fy|fy|NL
+loc.fy-NL flags=00000021 lparam=00005678|Western Frisian|Netherlands|FYN|NLD|1252|850|fy-NL|fy|NL
+loc.ga flags=00000011 lparam=00005678|Irish|Ireland|IRE|IRL|1252|850|ga|ga|IE
+loc.ga-GB flags=00000021 lparam=00005678|Irish|United Kingdom|ZZZ|GBR|0|1|ga-GB|ga|GB
+loc.ga-IE flags=00000021 lparam=00005678|Irish|Ireland|IRE|IRL|1252|850|ga-IE|ga|IE
+loc.gd flags=00000011 lparam=00005678|Scottish Gaelic|United Kingdom|GLA|GBR|1252|850|gd|gd|GB
+loc.gd-GB flags=00000021 lparam=00005678|Scottish Gaelic|United Kingdom|GLA|GBR|1252|850|gd-GB|gd|GB
+loc.gl flags=00000011 lparam=00005678|Galician|Spain|GLC|ESP|1252|850|gl|gl|ES
+loc.gl-ES flags=00000021 lparam=00005678|Galician|Spain|GLC|ESP|1252|850|gl-ES|gl|ES
+loc.gn flags=00000011 lparam=00005678|Guarani|Paraguay|GRN|PRY|1252|850|gn|gn|PY
+loc.gn-PY flags=00000021 lparam=00005678|Guarani|Paraguay|GRN|PRY|1252|850|gn-PY|gn|PY
+loc.gsw flags=00000011 lparam=00005678|Swiss German|Switzerland|ZZZ|CHE|1252|850|gsw|gsw|CH
+loc.gsw-CH flags=00000021 lparam=00005678|Swiss German|Switzerland|ZZZ|CHE|1252|850|gsw-CH|gsw|CH
+loc.gsw-FR flags=00000021 lparam=00005678|Alsatian|France|GSW|FRA|1252|850|gsw-FR|gsw|FR
+loc.gsw-LI flags=00000021 lparam=00005678|Swiss German|Liechtenstein|ZZZ|LIE|1252|850|gsw-LI|gsw|LI
+loc.gu flags=00000011 lparam=00005678|Gujarati|India|GUJ|IND|0|1|gu|gu|IN
+loc.gu-IN flags=00000021 lparam=00005678|Gujarati|India|GUJ|IND|0|1|gu-IN|gu|IN
+loc.guz flags=00000011 lparam=00005678|Gusii|Kenya|ZZZ|KEN|0|1|guz|guz|KE
+loc.guz-KE flags=00000021 lparam=00005678|Gusii|Kenya|ZZZ|KEN|0|1|guz-KE|guz|KE
+loc.gv flags=00000011 lparam=00005678|Manx|Isle of Man|ZZZ|IMN|0|1|gv|gv|IM
+loc.gv-IM flags=00000021 lparam=00005678|Manx|Isle of Man|ZZZ|IMN|0|1|gv-IM|gv|IM
+loc.ha flags=00000011 lparam=00005678|Hausa|Nigeria|HAU|NGA|1252|437|ha|ha|NG
+loc.ha-Latn flags=00000011 lparam=00005678|Hausa (Latin)|Nigeria|HAU|NGA|1252|437|ha-Latn|ha|NG
+loc.ha-Latn-GH flags=00000021 lparam=00005678|Hausa (Latin)|Ghana|ZZZ|GHA|1252|437|ha-Latn-GH|ha|GH
+loc.ha-Latn-NE flags=00000021 lparam=00005678|Hausa (Latin)|Niger|ZZZ|NER|1252|437|ha-Latn-NE|ha|NE
+loc.ha-Latn-NG flags=00000021 lparam=00005678|Hausa (Latin)|Nigeria|HAU|NGA|1252|437|ha-Latn-NG|ha|NG
+loc.haw flags=00000011 lparam=00005678|Hawaiian|United States|HAW|USA|1252|437|haw|haw|US
+loc.haw-US flags=00000021 lparam=00005678|Hawaiian|United States|HAW|USA|1252|437|haw-US|haw|US
+loc.he flags=00000011 lparam=00005678|Hebrew|Israel|HEB|ISR|1255|862|he|he|IL
+loc.he-IL flags=00000021 lparam=00005678|Hebrew|Israel|HEB|ISR|1255|862|he-IL|he|IL
+loc.hi flags=00000011 lparam=00005678|Hindi|India|HIN|IND|0|1|hi|hi|IN
+loc.hi-IN flags=00000021 lparam=00005678|Hindi|India|HIN|IND|0|1|hi-IN|hi|IN
+loc.hi-Latn flags=00000011 lparam=00005678|Hindi (Latin)|India|ZZZ|IND|0|1|hi-Latn|hi|IN
+loc.hi-Latn-IN flags=00000021 lparam=00005678|Hindi (Latin)|India|ZZZ|IND|0|1|hi-Latn-IN|hi|IN
+loc.hr flags=00000011 lparam=00005678|Croatian|Croatia|HRV|HRV|1250|852|hr|hr|HR
+loc.hr-BA flags=00000021 lparam=00005678|Croatian|Bosnia & Herzegovina|HRB|BIH|1250|852|hr-BA|hr|BA
+loc.hr-HR flags=00000021 lparam=00005678|Croatian|Croatia|HRV|HRV|1250|852|hr-HR|hr|HR
+loc.hsb flags=00000011 lparam=00005678|Upper Sorbian|Germany|HSB|DEU|1252|850|hsb|hsb|DE
+loc.hsb-DE flags=00000021 lparam=00005678|Upper Sorbian|Germany|HSB|DEU|1252|850|hsb-DE|hsb|DE
+loc.hu flags=00000011 lparam=00005678|Hungarian|Hungary|HUN|HUN|1250|852|hu|hu|HU
+loc.hu-HU flags=00000021 lparam=00005678|Hungarian|Hungary|HUN|HUN|1250|852|hu-HU|hu|HU
+loc.hy flags=00000011 lparam=00005678|Armenian|Armenia|HYE|ARM|0|1|hy|hy|AM
+loc.hy-AM flags=00000021 lparam=00005678|Armenian|Armenia|HYE|ARM|0|1|hy-AM|hy|AM
+loc.ia flags=00000011 lparam=00005678|Interlingua|world|ZZZ|001|0|1|ia|ia|001
+loc.ia-001 flags=00000021 lparam=00005678|Interlingua|world|ZZZ|001|0|1|ia-001|ia|001
+loc.ibb flags=00000011 lparam=00005678|Ibibio|Nigeria|ZZZ|NGA|1252|850|ibb|ibb|NG
+loc.ibb-NG flags=00000021 lparam=00005678|Ibibio|Nigeria|ZZZ|NGA|1252|850|ibb-NG|ibb|NG
+loc.id flags=00000011 lparam=00005678|Indonesian|Indonesia|IND|IDN|1252|850|id|id|ID
+loc.id-ID flags=00000021 lparam=00005678|Indonesian|Indonesia|IND|IDN|1252|850|id-ID|id|ID
+loc.ig flags=00000011 lparam=00005678|Igbo|Nigeria|IBO|NGA|1252|437|ig|ig|NG
+loc.ig-NG flags=00000021 lparam=00005678|Igbo|Nigeria|IBO|NGA|1252|437|ig-NG|ig|NG
+loc.ii flags=00000011 lparam=00005678|Yi|China|III|CHN|0|1|ii|ii|CN
+loc.ii-CN flags=00000021 lparam=00005678|Yi|China|III|CHN|0|1|ii-CN|ii|CN
+loc.is flags=00000011 lparam=00005678|Icelandic|Iceland|ISL|ISL|1252|850|is|is|IS
+loc.is-IS flags=00000021 lparam=00005678|Icelandic|Iceland|ISL|ISL|1252|850|is-IS|is|IS
+loc.it flags=00000011 lparam=00005678|Italian|Italy|ITA|ITA|1252|850|it|it|IT
+loc.it-CH flags=00000021 lparam=00005678|Italian|Switzerland|ITS|CHE|1252|850|it-CH|it|CH
+loc.it-IT flags=00000021 lparam=00005678|Italian|Italy|ITA|ITA|1252|850|it-IT|it|IT
+loc.it-SM flags=00000021 lparam=00005678|Italian|San Marino|ZZZ|SMR|1252|850|it-SM|it|SM
+loc.it-VA flags=00000021 lparam=00005678|Italian|Vatican City|ZZZ|VAT|0|1|it-VA|it|VA
+loc.iu flags=00000011 lparam=00005678|Inuktitut|Canada|IUK|CAN|1252|437|iu|iu|CA
+loc.iu-Cans flags=00000011 lparam=00005678|Inuktitut (Syllabics)|Canada|IUS|CAN|0|1|iu-Cans|iu|CA
+loc.iu-Cans-CA flags=00000021 lparam=00005678|Inuktitut (Syllabics)|Canada|IUS|CAN|0|1|iu-Cans-CA|iu|CA
+loc.iu-Latn flags=00000011 lparam=00005678|Inuktitut (Latin)|Canada|IUK|CAN|1252|437|iu-Latn|iu|CA
+loc.iu-Latn-CA flags=00000021 lparam=00005678|Inuktitut (Latin)|Canada|IUK|CAN|1252|437|iu-Latn-CA|iu|CA
+loc.ja flags=00000011 lparam=00005678|Japanese|Japan|JPN|JPN|932|932|ja|ja|JP
+loc.ja-JP flags=00000021 lparam=00005678|Japanese|Japan|JPN|JPN|932|932|ja-JP|ja|JP
+loc.jgo flags=00000011 lparam=00005678|Ngomba|Cameroon|ZZZ|CMR|0|1|jgo|jgo|CM
+loc.jgo-CM flags=00000021 lparam=00005678|Ngomba|Cameroon|ZZZ|CMR|0|1|jgo-CM|jgo|CM
+loc.jmc flags=00000011 lparam=00005678|Machame|Tanzania|ZZZ|TZA|0|1|jmc|jmc|TZ
+loc.jmc-TZ flags=00000021 lparam=00005678|Machame|Tanzania|ZZZ|TZA|0|1|jmc-TZ|jmc|TZ
+loc.jv flags=00000011 lparam=00005678|Javanese|Indonesia|JAV|IDN|1252|850|jv|jv|ID
+loc.jv-Java flags=00000011 lparam=00005678|Javanese (Javanese)|Indonesia|ZZZ|IDN|1252|850|jv-Java|jv|ID
+loc.jv-Java-ID flags=00000021 lparam=00005678|Javanese (Javanese)|Indonesia|ZZZ|IDN|1252|850|jv-Java-ID|jv|ID
+loc.jv-Latn flags=00000011 lparam=00005678|Javanese|Indonesia|JAV|IDN|1252|850|jv-Latn|jv|ID
+loc.jv-Latn-ID flags=00000021 lparam=00005678|Javanese|Indonesia|JAV|IDN|1252|850|jv-Latn-ID|jv|ID
+loc.ka flags=00000011 lparam=00005678|Georgian|Georgia|KAT|GEO|0|1|ka|ka|GE
+loc.ka-GE flags=00000021 lparam=00005678|Georgian|Georgia|KAT|GEO|0|1|ka-GE|ka|GE
+loc.kab flags=00000011 lparam=00005678|Kabyle|Algeria|ZZZ|DZA|0|1|kab|kab|DZ
+loc.kab-DZ flags=00000021 lparam=00005678|Kabyle|Algeria|ZZZ|DZA|0|1|kab-DZ|kab|DZ
+loc.kam flags=00000011 lparam=00005678|Kamba|Kenya|ZZZ|KEN|0|1|kam|kam|KE
+loc.kam-KE flags=00000021 lparam=00005678|Kamba|Kenya|ZZZ|KEN|0|1|kam-KE|kam|KE
+loc.kde flags=00000011 lparam=00005678|Makonde|Tanzania|ZZZ|TZA|0|1|kde|kde|TZ
+loc.kde-TZ flags=00000021 lparam=00005678|Makonde|Tanzania|ZZZ|TZA|0|1|kde-TZ|kde|TZ
+loc.kea flags=00000011 lparam=00005678|Kabuverdianu|Cabo Verde|ZZZ|CPV|0|1|kea|kea|CV
+loc.kea-CV flags=00000021 lparam=00005678|Kabuverdianu|Cabo Verde|ZZZ|CPV|0|1|kea-CV|kea|CV
+loc.kgp flags=00000011 lparam=00005678|Kaingang|Brazil|ZZZ|BRA|0|1|kgp|kgp|BR
+loc.kgp-Latn flags=00000011 lparam=00005678|Kaingang (Latin)|Brazil|ZZZ|BRA|0|1|kgp-Latn|kgp|BR
+loc.kgp-Latn-BR flags=00000021 lparam=00005678|Kaingang (Latin)|Brazil|ZZZ|BRA|0|1|kgp-Latn-BR|kgp|BR
+loc.khq flags=00000011 lparam=00005678|Koyra Chiini|Mali|ZZZ|MLI|0|1|khq|khq|ML
+loc.khq-ML flags=00000021 lparam=00005678|Koyra Chiini|Mali|ZZZ|MLI|0|1|khq-ML|khq|ML
+loc.ki flags=00000011 lparam=00005678|Kikuyu|Kenya|ZZZ|KEN|0|1|ki|ki|KE
+loc.ki-KE flags=00000021 lparam=00005678|Kikuyu|Kenya|ZZZ|KEN|0|1|ki-KE|ki|KE
+loc.kk flags=00000011 lparam=00005678|Kazakh|Kazakhstan|KKZ|KAZ|0|1|kk|kk|KZ
+loc.kk-KZ flags=00000021 lparam=00005678|Kazakh|Kazakhstan|KKZ|KAZ|0|1|kk-KZ|kk|KZ
+loc.kkj flags=00000011 lparam=00005678|Kako|Cameroon|ZZZ|CMR|0|1|kkj|kkj|CM
+loc.kkj-CM flags=00000021 lparam=00005678|Kako|Cameroon|ZZZ|CMR|0|1|kkj-CM|kkj|CM
+loc.kl flags=00000011 lparam=00005678|Kalaallisut|Greenland|KAL|GRL|1252|850|kl|kl|GL
+loc.kl-GL flags=00000021 lparam=00005678|Kalaallisut|Greenland|KAL|GRL|1252|850|kl-GL|kl|GL
+loc.kln flags=00000011 lparam=00005678|Kalenjin|Kenya|ZZZ|KEN|0|1|kln|kln|KE
+loc.kln-KE flags=00000021 lparam=00005678|Kalenjin|Kenya|ZZZ|KEN|0|1|kln-KE|kln|KE
+loc.km flags=00000011 lparam=00005678|Khmer|Cambodia|KHM|KHM|0|1|km|km|KH
+loc.km-KH flags=00000021 lparam=00005678|Khmer|Cambodia|KHM|KHM|0|1|km-KH|km|KH
+loc.kn flags=00000011 lparam=00005678|Kannada|India|KDI|IND|0|1|kn|kn|IN
+loc.kn-IN flags=00000021 lparam=00005678|Kannada|India|KDI|IND|0|1|kn-IN|kn|IN
+loc.ko flags=00000011 lparam=00005678|Korean|Korea|KOR|KOR|949|949|ko|ko|KR
+loc.ko-KP flags=00000021 lparam=00005678|Korean|North Korea|ZZZ|PRK|0|1|ko-KP|ko|KP
+loc.ko-KR flags=00000021 lparam=00005678|Korean|Korea|KOR|KOR|949|949|ko-KR|ko|KR
+loc.kok flags=00000011 lparam=00005678|Konkani|India|KNK|IND|0|1|kok|kok|IN
+loc.kok-IN flags=00000021 lparam=00005678|Konkani|India|KNK|IND|0|1|kok-IN|kok|IN
+loc.kr flags=00000011 lparam=00005678|Kanuri|Nigeria|ZZZ|NGA|1252|850|kr|kr|NG
+loc.kr-Latn flags=00000011 lparam=00005678|Kanuri (Latin)|Nigeria|ZZZ|NGA|1252|850|kr-Latn|kr|NG
+loc.kr-Latn-NG flags=00000021 lparam=00005678|Kanuri (Latin)|Nigeria|ZZZ|NGA|1252|850|kr-Latn-NG|kr|NG
+loc.ks flags=00000011 lparam=00005678|Kashmiri|India|ZZZ|IND|0|1|ks|ks|IN
+loc.ks-Arab flags=00000011 lparam=00005678|Kashmiri (Arabic)|India|ZZZ|IND|0|1|ks-Arab|ks|IN
+loc.ks-Arab-IN flags=00000021 lparam=00005678|Kashmiri (Arabic)|India|ZZZ|IND|0|1|ks-Arab-IN|ks|IN
+loc.ks-Deva flags=00000011 lparam=00005678|Kashmiri (Devanagari)|India|ZZZ|IND|0|1|ks-Deva|ks|IN
+loc.ks-Deva-IN flags=00000021 lparam=00005678|Kashmiri (Devanagari)|India|ZZZ|IND|0|1|ks-Deva-IN|ks|IN
+loc.ksb flags=00000011 lparam=00005678|Shambala|Tanzania|ZZZ|TZA|0|1|ksb|ksb|TZ
+loc.ksb-TZ flags=00000021 lparam=00005678|Shambala|Tanzania|ZZZ|TZA|0|1|ksb-TZ|ksb|TZ
+loc.ksf flags=00000011 lparam=00005678|Bafia|Cameroon|ZZZ|CMR|0|1|ksf|ksf|CM
+loc.ksf-CM flags=00000021 lparam=00005678|Bafia|Cameroon|ZZZ|CMR|0|1|ksf-CM|ksf|CM
+loc.ksh flags=00000011 lparam=00005678|Colognian|Germany|ZZZ|DEU|0|1|ksh|ksh|DE
+loc.ksh-DE flags=00000021 lparam=00005678|Colognian|Germany|ZZZ|DEU|0|1|ksh-DE|ksh|DE
+loc.ku flags=00000011 lparam=00005678|Central Kurdish|Iraq|KUR|IRQ|1256|720|ku|ku|IQ
+loc.ku-Arab flags=00000011 lparam=00005678|Central Kurdish|Iraq|KUR|IRQ|1256|720|ku-Arab|ku|IQ
+loc.ku-Arab-IQ flags=00000021 lparam=00005678|Central Kurdish|Iraq|KUR|IRQ|1256|720|ku-Arab-IQ|ku|IQ
+loc.ku-Arab-IR flags=00000021 lparam=00005678|Kurdish (Arabic)|Iran|ZZZ|IRN|0|1|ku-Arab-IR|ku|IR
+loc.kw flags=00000011 lparam=00005678|Cornish|United Kingdom|ZZZ|GBR|0|1|kw|kw|GB
+loc.kw-GB flags=00000021 lparam=00005678|Cornish|United Kingdom|ZZZ|GBR|0|1|kw-GB|kw|GB
+loc.ky flags=00000011 lparam=00005678|Kyrgyz|Kyrgyzstan|KYR|KGZ|1251|866|ky|ky|KG
+loc.ky-KG flags=00000021 lparam=00005678|Kyrgyz|Kyrgyzstan|KYR|KGZ|1251|866|ky-KG|ky|KG
+loc.la flags=00000011 lparam=00005678|Latin|Vatican City|ZZZ|VAT|1252|437|la|la|VA
+loc.la-VA flags=00000021 lparam=00005678|Latin|Vatican City|ZZZ|VAT|1252|437|la-VA|la|VA
+loc.lag flags=00000011 lparam=00005678|Langi|Tanzania|ZZZ|TZA|0|1|lag|lag|TZ
+loc.lag-TZ flags=00000021 lparam=00005678|Langi|Tanzania|ZZZ|TZA|0|1|lag-TZ|lag|TZ
+loc.lb flags=00000011 lparam=00005678|Luxembourgish|Luxembourg|LBX|LUX|1252|850|lb|lb|LU
+loc.lb-LU flags=00000021 lparam=00005678|Luxembourgish|Luxembourg|LBX|LUX|1252|850|lb-LU|lb|LU
+loc.lg flags=00000011 lparam=00005678|Ganda|Uganda|ZZZ|UGA|0|1|lg|lg|UG
+loc.lg-UG flags=00000021 lparam=00005678|Ganda|Uganda|ZZZ|UGA|0|1|lg-UG|lg|UG
+loc.lkt flags=00000011 lparam=00005678|Lakota|United States|ZZZ|USA|0|1|lkt|lkt|US
+loc.lkt-US flags=00000021 lparam=00005678|Lakota|United States|ZZZ|USA|0|1|lkt-US|lkt|US
+loc.ln flags=00000011 lparam=00005678|Lingala|Congo (DRC)|ZZZ|COD|0|1|ln|ln|CD
+loc.ln-AO flags=00000021 lparam=00005678|Lingala|Angola|ZZZ|AGO|0|1|ln-AO|ln|AO
+loc.ln-CD flags=00000021 lparam=00005678|Lingala|Congo (DRC)|ZZZ|COD|0|1|ln-CD|ln|CD
+loc.ln-CF flags=00000021 lparam=00005678|Lingala|Central African Republic|ZZZ|CAF|0|1|ln-CF|ln|CF
+loc.ln-CG flags=00000021 lparam=00005678|Lingala|Congo|ZZZ|COG|0|1|ln-CG|ln|CG
+loc.lo flags=00000011 lparam=00005678|Lao|Laos|LAO|LAO|0|1|lo|lo|LA
+loc.lo-LA flags=00000021 lparam=00005678|Lao|Laos|LAO|LAO|0|1|lo-LA|lo|LA
+loc.lrc flags=00000011 lparam=00005678|Northern Luri|Iran|ZZZ|IRN|0|1|lrc|lrc|IR
+loc.lrc-IQ flags=00000021 lparam=00005678|Northern Luri|Iraq|ZZZ|IRQ|0|1|lrc-IQ|lrc|IQ
+loc.lrc-IR flags=00000021 lparam=00005678|Northern Luri|Iran|ZZZ|IRN|0|1|lrc-IR|lrc|IR
+loc.lt flags=00000011 lparam=00005678|Lithuanian|Lithuania|LTH|LTU|1257|775|lt|lt|LT
+loc.lt-LT flags=00000021 lparam=00005678|Lithuanian|Lithuania|LTH|LTU|1257|775|lt-LT|lt|LT
+loc.lu flags=00000011 lparam=00005678|Luba-Katanga|Congo (DRC)|ZZZ|COD|0|1|lu|lu|CD
+loc.lu-CD flags=00000021 lparam=00005678|Luba-Katanga|Congo (DRC)|ZZZ|COD|0|1|lu-CD|lu|CD
+loc.luo flags=00000011 lparam=00005678|Luo|Kenya|ZZZ|KEN|0|1|luo|luo|KE
+loc.luo-KE flags=00000021 lparam=00005678|Luo|Kenya|ZZZ|KEN|0|1|luo-KE|luo|KE
+loc.luy flags=00000011 lparam=00005678|Luyia|Kenya|ZZZ|KEN|0|1|luy|luy|KE
+loc.luy-KE flags=00000021 lparam=00005678|Luyia|Kenya|ZZZ|KEN|0|1|luy-KE|luy|KE
+loc.lv flags=00000011 lparam=00005678|Latvian|Latvia|LVI|LVA|1257|775|lv|lv|LV
+loc.lv-LV flags=00000021 lparam=00005678|Latvian|Latvia|LVI|LVA|1257|775|lv-LV|lv|LV
+loc.mai flags=00000011 lparam=00005678|Maithili|India|ZZZ|IND|0|1|mai|mai|IN
+loc.mai-IN flags=00000021 lparam=00005678|Maithili|India|ZZZ|IND|0|1|mai-IN|mai|IN
+loc.mas flags=00000011 lparam=00005678|Masai|Kenya|ZZZ|KEN|0|1|mas|mas|KE
+loc.mas-KE flags=00000021 lparam=00005678|Masai|Kenya|ZZZ|KEN|0|1|mas-KE|mas|KE
+loc.mas-TZ flags=00000021 lparam=00005678|Masai|Tanzania|ZZZ|TZA|0|1|mas-TZ|mas|TZ
+loc.mer flags=00000011 lparam=00005678|Meru|Kenya|ZZZ|KEN|0|1|mer|mer|KE
+loc.mer-KE flags=00000021 lparam=00005678|Meru|Kenya|ZZZ|KEN|0|1|mer-KE|mer|KE
+loc.mfe flags=00000011 lparam=00005678|Morisyen|Mauritius|ZZZ|MUS|0|1|mfe|mfe|MU
+loc.mfe-MU flags=00000021 lparam=00005678|Morisyen|Mauritius|ZZZ|MUS|0|1|mfe-MU|mfe|MU
+loc.mg flags=00000011 lparam=00005678|Malagasy|Madagascar|MLG|MDG|0|1|mg|mg|MG
+loc.mg-MG flags=00000021 lparam=00005678|Malagasy|Madagascar|MLG|MDG|0|1|mg-MG|mg|MG
+loc.mgh flags=00000011 lparam=00005678|Makhuwa-Meetto|Mozambique|ZZZ|MOZ|0|1|mgh|mgh|MZ
+loc.mgh-MZ flags=00000021 lparam=00005678|Makhuwa-Meetto|Mozambique|ZZZ|MOZ|0|1|mgh-MZ|mgh|MZ
+loc.mgo flags=00000011 lparam=00005678|Meta\u02bc|Cameroon|ZZZ|CMR|0|1|mgo|mgo|CM
+loc.mgo-CM flags=00000021 lparam=00005678|Meta\u02bc|Cameroon|ZZZ|CMR|0|1|mgo-CM|mgo|CM
+loc.mi flags=00000011 lparam=00005678|M\u0101ori|New Zealand|MRI|NZL|0|1|mi|mi|NZ
+loc.mi-NZ flags=00000021 lparam=00005678|M\u0101ori|New Zealand|MRI|NZL|0|1|mi-NZ|mi|NZ
+loc.mk flags=00000011 lparam=00005678|Macedonian|North Macedonia|MKI|MKD|1251|866|mk|mk|MK
+loc.mk-MK flags=00000021 lparam=00005678|Macedonian|North Macedonia|MKI|MKD|1251|866|mk-MK|mk|MK
+loc.ml flags=00000011 lparam=00005678|Malayalam|India|MYM|IND|0|1|ml|ml|IN
+loc.ml-IN flags=00000021 lparam=00005678|Malayalam|India|MYM|IND|0|1|ml-IN|ml|IN
+loc.mn flags=00000011 lparam=00005678|Mongolian|Mongolia|MON|MNG|1251|866|mn|mn|MN
+loc.mn-Cyrl flags=00000011 lparam=00005678|Mongolian|Mongolia|MNN|MNG|1251|866|mn-Cyrl|mn|MN
+loc.mn-MN flags=00000021 lparam=00005678|Mongolian|Mongolia|MNN|MNG|1251|866|mn-MN|mn|MN
+loc.mn-Mong flags=00000011 lparam=00005678|Mongolian (Traditional Mongolian)|China|MNG|CHN|0|1|mn-Mong|mn|CN
+loc.mn-Mong-CN flags=00000021 lparam=00005678|Mongolian (Traditional Mongolian)|China|MNG|CHN|0|1|mn-Mong-CN|mn|CN
+loc.mn-Mong-MN flags=00000021 lparam=00005678|Mongolian (Traditional Mongolian)|Mongolia|MNM|MNG|0|1|mn-Mong-MN|mn|MN
+loc.mni flags=00000011 lparam=00005678|Manipuri|India|ZZZ|IND|0|1|mni|mni|IN
+loc.mni-Beng flags=00000011 lparam=00005678|Manipuri (Bangla)|India|ZZZ|IND|0|1|mni-Beng|mni|IN
+loc.mni-IN flags=00000021 lparam=00005678|Manipuri (Bangla)|India|ZZZ|IND|0|1|mni-IN|mni|IN
+loc.moh flags=00000011 lparam=00005678|Mohawk|Canada|MWK|CAN|1252|850|moh|moh|CA
+loc.moh-CA flags=00000021 lparam=00005678|Mohawk|Canada|MWK|CAN|1252|850|moh-CA|moh|CA
+loc.mr flags=00000011 lparam=00005678|Marathi|India|MAR|IND|0|1|mr|mr|IN
+loc.mr-IN flags=00000021 lparam=00005678|Marathi|India|MAR|IND|0|1|mr-IN|mr|IN
+loc.ms flags=00000011 lparam=00005678|Malay|Malaysia|MSL|MYS|1252|850|ms|ms|MY
+loc.ms-BN flags=00000021 lparam=00005678|Malay|Brunei|MSB|BRN|1252|850|ms-BN|ms|BN
+loc.ms-ID flags=00000021 lparam=00005678|Malay|Indonesia|ZZZ|IDN|0|1|ms-ID|ms|ID
+loc.ms-MY flags=00000021 lparam=00005678|Malay|Malaysia|MSL|MYS|1252|850|ms-MY|ms|MY
+loc.ms-SG flags=00000021 lparam=00005678|Malay|Singapore|ZZZ|SGP|1252|850|ms-SG|ms|SG
+loc.mt flags=00000011 lparam=00005678|Maltese|Malta|MLT|MLT|0|1|mt|mt|MT
+loc.mt-MT flags=00000021 lparam=00005678|Maltese|Malta|MLT|MLT|0|1|mt-MT|mt|MT
+loc.mua flags=00000011 lparam=00005678|Mundang|Cameroon|ZZZ|CMR|0|1|mua|mua|CM
+loc.mua-CM flags=00000021 lparam=00005678|Mundang|Cameroon|ZZZ|CMR|0|1|mua-CM|mua|CM
+loc.my flags=00000011 lparam=00005678|Burmese|Myanmar|MYA|MMR|0|1|my|my|MM
+loc.my-MM flags=00000021 lparam=00005678|Burmese|Myanmar|MYA|MMR|0|1|my-MM|my|MM
+loc.mzn flags=00000011 lparam=00005678|Mazanderani|Iran|ZZZ|IRN|0|1|mzn|mzn|IR
+loc.mzn-IR flags=00000021 lparam=00005678|Mazanderani|Iran|ZZZ|IRN|0|1|mzn-IR|mzn|IR
+loc.naq flags=00000011 lparam=00005678|Nama|Namibia|ZZZ|NAM|0|1|naq|naq|NA
+loc.naq-NA flags=00000021 lparam=00005678|Nama|Namibia|ZZZ|NAM|0|1|naq-NA|naq|NA
+loc.nb flags=00000011 lparam=00005678|Norwegian Bokm\u00e5l|Norway|NOR|NOR|1252|850|nb|nb|NO
+loc.nb-NO flags=00000021 lparam=00005678|Norwegian Bokm\u00e5l|Norway|NOR|NOR|1252|850|nb-NO|nb|NO
+loc.nb-SJ flags=00000021 lparam=00005678|Norwegian Bokm\u00e5l|Svalbard & Jan Mayen|ZZZ|SJM|1252|850|nb-SJ|nb|SJ
+loc.nd flags=00000011 lparam=00005678|North Ndebele|Zimbabwe|ZZZ|ZWE|0|1|nd|nd|ZW
+loc.nd-ZW flags=00000021 lparam=00005678|North Ndebele|Zimbabwe|ZZZ|ZWE|0|1|nd-ZW|nd|ZW
+loc.nds flags=00000011 lparam=00005678|Low German|Germany|ZZZ|DEU|0|1|nds|nds|DE
+loc.nds-DE flags=00000021 lparam=00005678|Low German|Germany|ZZZ|DEU|0|1|nds-DE|nds|DE
+loc.nds-NL flags=00000021 lparam=00005678|Low German|Netherlands|ZZZ|NLD|0|1|nds-NL|nds|NL
+loc.ne flags=00000011 lparam=00005678|Nepali|Nepal|NEP|NPL|0|1|ne|ne|NP
+loc.ne-IN flags=00000021 lparam=00005678|Nepali|India|NEI|IND|0|1|ne-IN|ne|IN
+loc.ne-NP flags=00000021 lparam=00005678|Nepali|Nepal|NEP|NPL|0|1|ne-NP|ne|NP
+loc.nl flags=00000011 lparam=00005678|Dutch|Netherlands|NLD|NLD|1252|850|nl|nl|NL
+loc.nl-AW flags=00000021 lparam=00005678|Dutch|Aruba|ZZZ|ABW|1252|850|nl-AW|nl|AW
+loc.nl-BE flags=00000021 lparam=00005678|Dutch|Belgium|NLB|BEL|1252|850|nl-BE|nl|BE
+loc.nl-BQ flags=00000021 lparam=00005678|Dutch|Bonaire, Sint Eustatius and Saba|ZZZ|BES|1252|850|nl-BQ|nl|BQ
+loc.nl-CW flags=00000021 lparam=00005678|Dutch|Cura\u00e7ao|ZZZ|CUW|1252|850|nl-CW|nl|CW
+loc.nl-NL flags=00000021 lparam=00005678|Dutch|Netherlands|NLD|NLD|1252|850|nl-NL|nl|NL
+loc.nl-SR flags=00000021 lparam=00005678|Dutch|Suriname|ZZZ|SUR|1252|850|nl-SR|nl|SR
+loc.nl-SX flags=00000021 lparam=00005678|Dutch|Sint Maarten|ZZZ|SXM|1252|850|nl-SX|nl|SX
+loc.nmg flags=00000011 lparam=00005678|Kwasio|Cameroon|ZZZ|CMR|0|1|nmg|nmg|CM
+loc.nmg-CM flags=00000021 lparam=00005678|Kwasio|Cameroon|ZZZ|CMR|0|1|nmg-CM|nmg|CM
+loc.nn flags=00000011 lparam=00005678|Norwegian Nynorsk|Norway|NON|NOR|1252|850|nn|nn|NO
+loc.nn-NO flags=00000021 lparam=00005678|Norwegian Nynorsk|Norway|NON|NOR|1252|850|nn-NO|nn|NO
+loc.nnh flags=00000011 lparam=00005678|Ngiemboon|Cameroon|ZZZ|CMR|0|1|nnh|nnh|CM
+loc.nnh-CM flags=00000021 lparam=00005678|Ngiemboon|Cameroon|ZZZ|CMR|0|1|nnh-CM|nnh|CM
+loc.no flags=00000011 lparam=00005678|Norwegian|Norway|NOR|NOR|1252|850|no|nb|NO
+loc.nqo flags=00000011 lparam=00005678|N'ko|Guinea|NQO|GIN|0|1|nqo|nqo|GN
+loc.nqo-GN flags=00000021 lparam=00005678|N'ko|Guinea|NQO|GIN|0|1|nqo-GN|nqo|GN
+loc.nr flags=00000011 lparam=00005678|South Ndebele|South Africa|ZZZ|ZAF|0|1|nr|nr|ZA
+loc.nr-ZA flags=00000021 lparam=00005678|South Ndebele|South Africa|ZZZ|ZAF|0|1|nr-ZA|nr|ZA
+loc.nso flags=00000011 lparam=00005678|Sesotho sa Leboa|South Africa|NSO|ZAF|1252|850|nso|nso|ZA
+loc.nso-ZA flags=00000021 lparam=00005678|Sesotho sa Leboa|South Africa|NSO|ZAF|1252|850|nso-ZA|nso|ZA
+loc.nus flags=00000011 lparam=00005678|Nuer|South Sudan|ZZZ|SSD|0|1|nus|nus|SS
+loc.nus-SS flags=00000021 lparam=00005678|Nuer|South Sudan|ZZZ|SSD|0|1|nus-SS|nus|SS
+loc.nyn flags=00000011 lparam=00005678|Nyankole|Uganda|ZZZ|UGA|0|1|nyn|nyn|UG
+loc.nyn-UG flags=00000021 lparam=00005678|Nyankole|Uganda|ZZZ|UGA|0|1|nyn-UG|nyn|UG
+loc.oc flags=00000011 lparam=00005678|Occitan|France|OCI|FRA|1252|850|oc|oc|FR
+loc.oc-ES flags=00000021 lparam=00005678|Occitan|Spain|ZZZ|ESP|0|1|oc-ES|oc|ES
+loc.oc-FR flags=00000021 lparam=00005678|Occitan|France|OCI|FRA|1252|850|oc-FR|oc|FR
+loc.om flags=00000011 lparam=00005678|Oromo|Ethiopia|ORM|ETH|0|1|om|om|ET
+loc.om-ET flags=00000021 lparam=00005678|Oromo|Ethiopia|ORM|ETH|0|1|om-ET|om|ET
+loc.om-KE flags=00000021 lparam=00005678|Oromo|Kenya|ZZZ|KEN|0|1|om-KE|om|KE
+loc.or flags=00000011 lparam=00005678|Odia|India|ORI|IND|0|1|or|or|IN
+loc.or-IN flags=00000021 lparam=00005678|Odia|India|ORI|IND|0|1|or-IN|or|IN
+loc.os flags=00000011 lparam=00005678|Ossetic|Georgia|ZZZ|GEO|0|1|os|os|GE
+loc.os-GE flags=00000021 lparam=00005678|Ossetic|Georgia|ZZZ|GEO|0|1|os-GE|os|GE
+loc.os-RU flags=00000021 lparam=00005678|Ossetic|Russia|ZZZ|RUS|0|1|os-RU|os|RU
+loc.pa flags=00000011 lparam=00005678|Punjabi|India|PAN|IND|0|1|pa|pa|IN
+loc.pa-Arab flags=00000011 lparam=00005678|Punjabi|Pakistan|PAP|PAK|1256|720|pa-Arab|pa|PK
+loc.pa-Arab-PK flags=00000021 lparam=00005678|Punjabi|Pakistan|PAP|PAK|1256|720|pa-Arab-PK|pa|PK
+loc.pa-Guru flags=00000011 lparam=00005678|Punjabi|India|PAN|IND|0|1|pa-Guru|pa|IN
+loc.pa-IN flags=00000021 lparam=00005678|Punjabi|India|PAN|IND|0|1|pa-IN|pa|IN
+loc.pap flags=00000011 lparam=00005678|Papiamento|Caribbean|ZZZ|029|1252|850|pap|pap|029
+loc.pap-029 flags=00000021 lparam=00005678|Papiamento|Caribbean|ZZZ|029|1252|850|pap-029|pap|029
+loc.pcm flags=00000011 lparam=00005678|Nigerian Pidgin|Nigeria|ZZZ|NGA|0|1|pcm|pcm|NG
+loc.pcm-Latn flags=00000011 lparam=00005678|Nigerian Pidgin (Latin)|Nigeria|ZZZ|NGA|0|1|pcm-Latn|pcm|NG
+loc.pcm-Latn-NG flags=00000021 lparam=00005678|Nigerian Pidgin (Latin)|Nigeria|ZZZ|NGA|0|1|pcm-Latn-NG|pcm|NG
+loc.pl flags=00000011 lparam=00005678|Polish|Poland|PLK|POL|1250|852|pl|pl|PL
+loc.pl-PL flags=00000021 lparam=00005678|Polish|Poland|PLK|POL|1250|852|pl-PL|pl|PL
+loc.prg flags=00000011 lparam=00005678|Prussian|world|ZZZ|001|0|1|prg|prg|001
+loc.prg-001 flags=00000021 lparam=00005678|Prussian|world|ZZZ|001|0|1|prg-001|prg|001
+loc.ps flags=00000011 lparam=00005678|Pashto|Afghanistan|PAS|AFG|0|1|ps|ps|AF
+loc.ps-AF flags=00000021 lparam=00005678|Pashto|Afghanistan|PAS|AFG|0|1|ps-AF|ps|AF
+loc.ps-PK flags=00000021 lparam=00005678|Pashto|Pakistan|ZZZ|PAK|0|1|ps-PK|ps|PK
+loc.pt flags=00000011 lparam=00005678|Portuguese|Brazil|PTB|BRA|1252|850|pt|pt|BR
+loc.pt-AO flags=00000021 lparam=00005678|Portuguese|Angola|PTA|AGO|1252|850|pt-AO|pt|AO
+loc.pt-BR flags=00000021 lparam=00005678|Portuguese|Brazil|PTB|BRA|1252|850|pt-BR|pt|BR
+loc.pt-CH flags=00000021 lparam=00005678|Portuguese|Switzerland|ZZZ|CHE|0|1|pt-CH|pt|CH
+loc.pt-CV flags=00000021 lparam=00005678|Portuguese|Cabo Verde|ZZZ|CPV|1252|850|pt-CV|pt|CV
+loc.pt-GQ flags=00000021 lparam=00005678|Portuguese|Equatorial Guinea|ZZZ|GNQ|0|1|pt-GQ|pt|GQ
+loc.pt-GW flags=00000021 lparam=00005678|Portuguese|Guinea-Bissau|ZZZ|GNB|1252|850|pt-GW|pt|GW
+loc.pt-LU flags=00000021 lparam=00005678|Portuguese|Luxembourg|ZZZ|LUX|0|1|pt-LU|pt|LU
+loc.pt-MO flags=00000021 lparam=00005678|Portuguese|Macao SAR|ZZZ|MAC|1252|850|pt-MO|pt|MO
+loc.pt-MZ flags=00000021 lparam=00005678|Portuguese|Mozambique|ZZZ|MOZ|1252|850|pt-MZ|pt|MZ
+loc.pt-PT flags=00000021 lparam=00005678|Portuguese|Portugal|PTG|PRT|1252|850|pt-PT|pt|PT
+loc.pt-ST flags=00000021 lparam=00005678|Portuguese|S\u00e3o Tom\u00e9 & Pr\u00edncipe|ZZZ|STP|1252|850|pt-ST|pt|ST
+loc.pt-TL flags=00000021 lparam=00005678|Portuguese|Timor-Leste|ZZZ|TLS|1252|850|pt-TL|pt|TL
+loc.quc flags=00000011 lparam=00005678|K\u02bciche\u02bc|Guatemala|QUC|GTM|1252|850|quc|quc|GT
+loc.quc-Latn flags=00000011 lparam=00005678|K\u02bciche\u02bc (Latin)|Guatemala|QUC|GTM|1252|850|quc-Latn|quc|GT
+loc.quc-Latn-GT flags=00000021 lparam=00005678|K\u02bciche\u02bc (Latin)|Guatemala|QUC|GTM|1252|850|quc-Latn-GT|quc|GT
+loc.quz flags=00000011 lparam=00005678|Quechua|Bolivia|QUB|BOL|1252|850|quz|quz|BO
+loc.quz-BO flags=00000021 lparam=00005678|Quechua|Bolivia|QUB|BOL|1252|850|quz-BO|quz|BO
+loc.quz-EC flags=00000021 lparam=00005678|Quechua|Ecuador|QUE|ECU|1252|850|quz-EC|quz|EC
+loc.quz-PE flags=00000021 lparam=00005678|Quechua|Peru|QUP|PER|1252|850|quz-PE|quz|PE
+loc.raj flags=00000011 lparam=00005678|Rajasthani|India|ZZZ|IND|0|1|raj|raj|IN
+loc.raj-Deva flags=00000011 lparam=00005678|Rajasthani (Devanagari)|India|ZZZ|IND|0|1|raj-Deva|raj|IN
+loc.raj-Deva-IN flags=00000021 lparam=00005678|Rajasthani (Devanagari)|India|ZZZ|IND|0|1|raj-Deva-IN|raj|IN
+loc.rm flags=00000011 lparam=00005678|Romansh|Switzerland|RMC|CHE|1252|850|rm|rm|CH
+loc.rm-CH flags=00000021 lparam=00005678|Romansh|Switzerland|RMC|CHE|1252|850|rm-CH|rm|CH
+loc.rn flags=00000011 lparam=00005678|Rundi|Burundi|ZZZ|BDI|0|1|rn|rn|BI
+loc.rn-BI flags=00000021 lparam=00005678|Rundi|Burundi|ZZZ|BDI|0|1|rn-BI|rn|BI
+loc.ro flags=00000011 lparam=00005678|Romanian|Romania|ROM|ROU|1250|852|ro|ro|RO
+loc.ro-MD flags=00000021 lparam=00005678|Romanian|Moldova|ROD|MDA|1250|852|ro-MD|ro|MD
+loc.ro-RO flags=00000021 lparam=00005678|Romanian|Romania|ROM|ROU|1250|852|ro-RO|ro|RO
+loc.rof flags=00000011 lparam=00005678|Rombo|Tanzania|ZZZ|TZA|0|1|rof|rof|TZ
+loc.rof-TZ flags=00000021 lparam=00005678|Rombo|Tanzania|ZZZ|TZA|0|1|rof-TZ|rof|TZ
+loc.ru flags=00000011 lparam=00005678|Russian|Russia|RUS|RUS|1251|866|ru|ru|RU
+loc.ru-BY flags=00000021 lparam=00005678|Russian|Belarus|ZZZ|BLR|1251|866|ru-BY|ru|BY
+loc.ru-KG flags=00000021 lparam=00005678|Russian|Kyrgyzstan|ZZZ|KGZ|1251|866|ru-KG|ru|KG
+loc.ru-KZ flags=00000021 lparam=00005678|Russian|Kazakhstan|ZZZ|KAZ|1251|866|ru-KZ|ru|KZ
+loc.ru-MD flags=00000021 lparam=00005678|Russian|Moldova|RUM|MDA|1251|866|ru-MD|ru|MD
+loc.ru-RU flags=00000021 lparam=00005678|Russian|Russia|RUS|RUS|1251|866|ru-RU|ru|RU
+loc.ru-UA flags=00000021 lparam=00005678|Russian|Ukraine|ZZZ|UKR|1251|866|ru-UA|ru|UA
+loc.rw flags=00000011 lparam=00005678|Kinyarwanda|Rwanda|KIN|RWA|1252|437|rw|rw|RW
+loc.rw-RW flags=00000021 lparam=00005678|Kinyarwanda|Rwanda|KIN|RWA|1252|437|rw-RW|rw|RW
+loc.rwk flags=00000011 lparam=00005678|Rwa|Tanzania|ZZZ|TZA|0|1|rwk|rwk|TZ
+loc.rwk-TZ flags=00000021 lparam=00005678|Rwa|Tanzania|ZZZ|TZA|0|1|rwk-TZ|rwk|TZ
+loc.sa flags=00000011 lparam=00005678|Sanskrit|India|SAN|IND|0|1|sa|sa|IN
+loc.sa-IN flags=00000021 lparam=00005678|Sanskrit|India|SAN|IND|0|1|sa-IN|sa|IN
+loc.sah flags=00000011 lparam=00005678|Yakut|Russia|SAH|RUS|1251|866|sah|sah|RU
+loc.sah-RU flags=00000021 lparam=00005678|Sakha|Russia|SAH|RUS|1251|866|sah-RU|sah|RU
+loc.saq flags=00000011 lparam=00005678|Samburu|Kenya|ZZZ|KEN|0|1|saq|saq|KE
+loc.saq-KE flags=00000021 lparam=00005678|Samburu|Kenya|ZZZ|KEN|0|1|saq-KE|saq|KE
+loc.sat flags=00000011 lparam=00005678|Santali|India|ZZZ|IND|0|1|sat|sat|IN
+loc.sat-Olck flags=00000011 lparam=00005678|Santali (Ol Chiki)|India|ZZZ|IND|0|1|sat-Olck|sat|IN
+loc.sat-Olck-IN flags=00000021 lparam=00005678|Santali (Ol Chiki)|India|ZZZ|IND|0|1|sat-Olck-IN|sat|IN
+loc.sbp flags=00000011 lparam=00005678|Sangu|Tanzania|ZZZ|TZA|0|1|sbp|sbp|TZ
+loc.sbp-TZ flags=00000021 lparam=00005678|Sangu|Tanzania|ZZZ|TZA|0|1|sbp-TZ|sbp|TZ
+loc.sc flags=00000011 lparam=00005678|Sardinian|Italy|ZZZ|ITA|0|1|sc|sc|IT
+loc.sc-Latn flags=00000011 lparam=00005678|Sardinian (Latin)|Italy|ZZZ|ITA|0|1|sc-Latn|sc|IT
+loc.sc-Latn-IT flags=00000021 lparam=00005678|Sardinian (Latin)|Italy|ZZZ|ITA|0|1|sc-Latn-IT|sc|IT
+loc.sd flags=00000011 lparam=00005678|Sindhi|Pakistan|SIP|PAK|1256|720|sd|sd|PK
+loc.sd-Arab flags=00000011 lparam=00005678|Sindhi|Pakistan|SIP|PAK|1256|720|sd-Arab|sd|PK
+loc.sd-Arab-PK flags=00000021 lparam=00005678|Sindhi|Pakistan|SIP|PAK|1256|720|sd-Arab-PK|sd|PK
+loc.sd-Deva flags=00000011 lparam=00005678|Sindhi (Devanagari)|India|ZZZ|IND|0|1|sd-Deva|sd|IN
+loc.sd-Deva-IN flags=00000021 lparam=00005678|Sindhi (Devanagari)|India|ZZZ|IND|0|1|sd-Deva-IN|sd|IN
+loc.se flags=00000011 lparam=00005678|Northern Sami|Norway|SME|NOR|1252|850|se|se|NO
+loc.se-FI flags=00000021 lparam=00005678|Sami (Northern)|Finland|SMG|FIN|1252|850|se-FI|se|FI
+loc.se-NO flags=00000021 lparam=00005678|Northern Sami|Norway|SME|NOR|1252|850|se-NO|se|NO
+loc.se-SE flags=00000021 lparam=00005678|Sami (Northern)|Sweden|SMF|SWE|1252|850|se-SE|se|SE
+loc.seh flags=00000011 lparam=00005678|Sena|Mozambique|ZZZ|MOZ|0|1|seh|seh|MZ
+loc.seh-MZ flags=00000021 lparam=00005678|Sena|Mozambique|ZZZ|MOZ|0|1|seh-MZ|seh|MZ
+loc.ses flags=00000011 lparam=00005678|Koyraboro Senni|Mali|ZZZ|MLI|0|1|ses|ses|ML
+loc.ses-ML flags=00000021 lparam=00005678|Koyraboro Senni|Mali|ZZZ|MLI|0|1|ses-ML|ses|ML
+loc.sg flags=00000011 lparam=00005678|Sango|Central African Republic|ZZZ|CAF|0|1|sg|sg|CF
+loc.sg-CF flags=00000021 lparam=00005678|Sango|Central African Republic|ZZZ|CAF|0|1|sg-CF|sg|CF
+loc.shi flags=00000011 lparam=00005678|Tachelhit|Morocco|ZZZ|MAR|0|1|shi|shi|MA
+loc.shi-Latn flags=00000011 lparam=00005678|Tachelhit (Latin)|Morocco|ZZZ|MAR|0|1|shi-Latn|shi|MA
+loc.shi-Latn-MA flags=00000021 lparam=00005678|Tachelhit (Latin)|Morocco|ZZZ|MAR|0|1|shi-Latn-MA|shi|MA
+loc.shi-Tfng flags=00000011 lparam=00005678|Tachelhit (Tifinagh)|Morocco|ZZZ|MAR|0|1|shi-Tfng|shi|MA
+loc.shi-Tfng-MA flags=00000021 lparam=00005678|Tachelhit (Tifinagh)|Morocco|ZZZ|MAR|0|1|shi-Tfng-MA|shi|MA
+loc.si flags=00000011 lparam=00005678|Sinhala|Sri Lanka|SIN|LKA|0|1|si|si|LK
+loc.si-LK flags=00000021 lparam=00005678|Sinhala|Sri Lanka|SIN|LKA|0|1|si-LK|si|LK
+loc.sk flags=00000011 lparam=00005678|Slovak|Slovakia|SKY|SVK|1250|852|sk|sk|SK
+loc.sk-SK flags=00000021 lparam=00005678|Slovak|Slovakia|SKY|SVK|1250|852|sk-SK|sk|SK
+loc.sl flags=00000011 lparam=00005678|Slovenian|Slovenia|SLV|SVN|1250|852|sl|sl|SI
+loc.sl-SI flags=00000021 lparam=00005678|Slovenian|Slovenia|SLV|SVN|1250|852|sl-SI|sl|SI
+loc.sma flags=00000011 lparam=00005678|Sami (Southern)|Sweden|SMB|SWE|1252|850|sma|sma|SE
+loc.sma-NO flags=00000021 lparam=00005678|Sami (Southern)|Norway|SMA|NOR|1252|850|sma-NO|sma|NO
+loc.sma-SE flags=00000021 lparam=00005678|Sami (Southern)|Sweden|SMB|SWE|1252|850|sma-SE|sma|SE
+loc.smj flags=00000011 lparam=00005678|Sami (Lule)|Sweden|SMK|SWE|1252|850|smj|smj|SE
+loc.smj-NO flags=00000021 lparam=00005678|Sami (Lule)|Norway|SMJ|NOR|1252|850|smj-NO|smj|NO
+loc.smj-SE flags=00000021 lparam=00005678|Sami (Lule)|Sweden|SMK|SWE|1252|850|smj-SE|smj|SE
+loc.smn flags=00000011 lparam=00005678|Sami (Inari)|Finland|SMN|FIN|1252|850|smn|smn|FI
+loc.smn-FI flags=00000021 lparam=00005678|Sami (Inari)|Finland|SMN|FIN|1252|850|smn-FI|smn|FI
+loc.sms flags=00000011 lparam=00005678|Sami (Skolt)|Finland|SMS|FIN|1252|850|sms|sms|FI
+loc.sms-FI flags=00000021 lparam=00005678|Sami (Skolt)|Finland|SMS|FIN|1252|850|sms-FI|sms|FI
+loc.sn flags=00000011 lparam=00005678|Shona|Zimbabwe|SNA|ZWE|0|1|sn|sn|ZW
+loc.sn-Latn flags=00000011 lparam=00005678|Shona (Latin)|Zimbabwe|SNA|ZWE|0|1|sn-Latn|sn|ZW
+loc.sn-Latn-ZW flags=00000021 lparam=00005678|Shona (Latin)|Zimbabwe|SNA|ZWE|0|1|sn-Latn-ZW|sn|ZW
+loc.so flags=00000011 lparam=00005678|Somali|Somalia|SOM|SOM|0|1|so|so|SO
+loc.so-DJ flags=00000021 lparam=00005678|Somali|Djibouti|ZZZ|DJI|0|1|so-DJ|so|DJ
+loc.so-ET flags=00000021 lparam=00005678|Somali|Ethiopia|ZZZ|ETH|0|1|so-ET|so|ET
+loc.so-KE flags=00000021 lparam=00005678|Somali|Kenya|ZZZ|KEN|0|1|so-KE|so|KE
+loc.so-SO flags=00000021 lparam=00005678|Somali|Somalia|SOM|SOM|0|1|so-SO|so|SO
+loc.sq flags=00000011 lparam=00005678|Albanian|Albania|SQI|ALB|1250|852|sq|sq|AL
+loc.sq-AL flags=00000021 lparam=00005678|Albanian|Albania|SQI|ALB|1250|852|sq-AL|sq|AL
+loc.sq-MK flags=00000021 lparam=00005678|Albanian|North Macedonia|ZZZ|MKD|1250|852|sq-MK|sq|MK
+loc.sq-XK flags=00000021 lparam=00005678|Albanian|Kosovo|ZZZ|XKS|1250|852|sq-XK|sq|XK
+loc.sr flags=00000011 lparam=00005678|Serbian|Serbia|SRB|SRB|1250|852|sr|sr|RS
+loc.sr-Cyrl flags=00000011 lparam=00005678|Serbian (Cyrillic)|Serbia|SRO|SRB|1251|855|sr-Cyrl|sr|RS
+loc.sr-Cyrl-BA flags=00000021 lparam=00005678|Serbian (Cyrillic)|Bosnia and Herzegovina|SRN|BIH|1251|855|sr-Cyrl-BA|sr|BA
+loc.sr-Cyrl-ME flags=00000021 lparam=00005678|Serbian (Cyrillic)|Montenegro|SRQ|MNE|1251|855|sr-Cyrl-ME|sr|ME
+loc.sr-Cyrl-RS flags=00000021 lparam=00005678|Serbian (Cyrillic)|Serbia|SRO|SRB|1251|855|sr-Cyrl-RS|sr|RS
+loc.sr-Cyrl-XK flags=00000021 lparam=00005678|Serbian (Cyrillic)|Kosovo|ZZZ|XKS|1251|855|sr-Cyrl-XK|sr|XK
+loc.sr-Latn flags=00000011 lparam=00005678|Serbian (Latin)|Serbia|SRM|SRB|1250|852|sr-Latn|sr|RS
+loc.sr-Latn-BA flags=00000021 lparam=00005678|Serbian (Latin)|Bosnia & Herzegovina|SRS|BIH|1250|852|sr-Latn-BA|sr|BA
+loc.sr-Latn-ME flags=00000021 lparam=00005678|Serbian (Latin)|Montenegro|SRP|MNE|1250|852|sr-Latn-ME|sr|ME
+loc.sr-Latn-RS flags=00000021 lparam=00005678|Serbian (Latin)|Serbia|SRM|SRB|1250|852|sr-Latn-RS|sr|RS
+loc.sr-Latn-XK flags=00000021 lparam=00005678|Serbian (Latin)|Kosovo|ZZZ|XKS|1250|852|sr-Latn-XK|sr|XK
+loc.ss flags=00000011 lparam=00005678|siSwati|South Africa|ZZZ|ZAF|0|1|ss|ss|ZA
+loc.ss-SZ flags=00000021 lparam=00005678|siSwati|Eswatini|ZZZ|SWZ|0|1|ss-SZ|ss|SZ
+loc.ss-ZA flags=00000021 lparam=00005678|siSwati|South Africa|ZZZ|ZAF|0|1|ss-ZA|ss|ZA
+loc.ssy flags=00000011 lparam=00005678|Saho|Eritrea|ZZZ|ERI|0|1|ssy|ssy|ER
+loc.ssy-ER flags=00000021 lparam=00005678|Saho|Eritrea|ZZZ|ERI|0|1|ssy-ER|ssy|ER
+loc.st flags=00000011 lparam=00005678|Sesotho|South Africa|SOT|ZAF|0|1|st|st|ZA
+loc.st-LS flags=00000021 lparam=00005678|Sesotho|Lesotho|ZZZ|LSO|0|1|st-LS|st|LS
+loc.st-ZA flags=00000021 lparam=00005678|Sesotho|South Africa|SOT|ZAF|0|1|st-ZA|st|ZA
+loc.su flags=00000011 lparam=00005678|Sundanese|Indonesia|ZZZ|IDN|0|1|su|su|ID
+loc.su-Latn flags=00000011 lparam=00005678|Sundanese (Latin)|Indonesia|ZZZ|IDN|0|1|su-Latn|su|ID
+loc.su-Latn-ID flags=00000021 lparam=00005678|Sundanese (Latin)|Indonesia|ZZZ|IDN|0|1|su-Latn-ID|su|ID
+loc.sv flags=00000011 lparam=00005678|Swedish|Sweden|SVE|SWE|1252|850|sv|sv|SE
+loc.sv-AX flags=00000021 lparam=00005678|Swedish|\u00c5land Islands|ZZZ|ALA|1252|850|sv-AX|sv|AX
+loc.sv-FI flags=00000021 lparam=00005678|Swedish|Finland|SVF|FIN|1252|850|sv-FI|sv|FI
+loc.sv-SE flags=00000021 lparam=00005678|Swedish|Sweden|SVE|SWE|1252|850|sv-SE|sv|SE
+loc.sw flags=00000011 lparam=00005678|Kiswahili|Kenya|SWK|KEN|1252|437|sw|sw|KE
+loc.sw-CD flags=00000021 lparam=00005678|Kiswahili|Congo (DRC)|ZZZ|COD|1252|437|sw-CD|sw|CD
+loc.sw-KE flags=00000021 lparam=00005678|Kiswahili|Kenya|SWK|KEN|1252|437|sw-KE|sw|KE
+loc.sw-TZ flags=00000021 lparam=00005678|Kiswahili|Tanzania|ZZZ|TZA|1252|437|sw-TZ|sw|TZ
+loc.sw-UG flags=00000021 lparam=00005678|Kiswahili|Uganda|ZZZ|UGA|1252|437|sw-UG|sw|UG
+loc.syr flags=00000011 lparam=00005678|Syriac|Syria|SYR|SYR|0|1|syr|syr|SY
+loc.syr-SY flags=00000021 lparam=00005678|Syriac|Syria|SYR|SYR|0|1|syr-SY|syr|SY
+loc.ta flags=00000011 lparam=00005678|Tamil|India|TAI|IND|0|1|ta|ta|IN
+loc.ta-IN flags=00000021 lparam=00005678|Tamil|India|TAI|IND|0|1|ta-IN|ta|IN
+loc.ta-LK flags=00000021 lparam=00005678|Tamil|Sri Lanka|TAM|LKA|0|1|ta-LK|ta|LK
+loc.ta-MY flags=00000021 lparam=00005678|Tamil|Malaysia|ZZZ|MYS|0|1|ta-MY|ta|MY
+loc.ta-SG flags=00000021 lparam=00005678|Tamil|Singapore|ZZZ|SGP|0|1|ta-SG|ta|SG
+loc.te flags=00000011 lparam=00005678|Telugu|India|TEL|IND|0|1|te|te|IN
+loc.te-IN flags=00000021 lparam=00005678|Telugu|India|TEL|IND|0|1|te-IN|te|IN
+loc.teo flags=00000011 lparam=00005678|Teso|Uganda|ZZZ|UGA|0|1|teo|teo|UG
+loc.teo-KE flags=00000021 lparam=00005678|Teso|Kenya|ZZZ|KEN|0|1|teo-KE|teo|KE
+loc.teo-UG flags=00000021 lparam=00005678|Teso|Uganda|ZZZ|UGA|0|1|teo-UG|teo|UG
+loc.tg flags=00000011 lparam=00005678|Tajik|Tajikistan|TAJ|TJK|1251|866|tg|tg|TJ
+loc.tg-Cyrl flags=00000011 lparam=00005678|Tajik (Cyrillic)|Tajikistan|TAJ|TJK|1251|866|tg-Cyrl|tg|TJ
+loc.tg-Cyrl-TJ flags=00000021 lparam=00005678|Tajik (Cyrillic)|Tajikistan|TAJ|TJK|1251|866|tg-Cyrl-TJ|tg|TJ
+loc.th flags=00000011 lparam=00005678|Thai|Thailand|THA|THA|874|874|th|th|TH
+loc.th-TH flags=00000021 lparam=00005678|Thai|Thailand|THA|THA|874|874|th-TH|th|TH
+loc.ti flags=00000011 lparam=00005678|Tigrinya|Eritrea|TIR|ERI|0|1|ti|ti|ER
+loc.ti-ER flags=00000021 lparam=00005678|Tigrinya|Eritrea|TIR|ERI|0|1|ti-ER|ti|ER
+loc.ti-ET flags=00000021 lparam=00005678|Tigrinya|Ethiopia|TIE|ETH|0|1|ti-ET|ti|ET
+loc.tig flags=00000011 lparam=00005678|Tigre|Eritrea|ZZZ|ERI|0|1|tig|tig|ER
+loc.tig-ER flags=00000021 lparam=00005678|Tigre|Eritrea|ZZZ|ERI|0|1|tig-ER|tig|ER
+loc.tk flags=00000011 lparam=00005678|Turkmen|Turkmenistan|TUK|TKM|1250|852|tk|tk|TM
+loc.tk-TM flags=00000021 lparam=00005678|Turkmen|Turkmenistan|TUK|TKM|1250|852|tk-TM|tk|TM
+loc.tn flags=00000011 lparam=00005678|Setswana|South Africa|TSN|ZAF|1252|850|tn|tn|ZA
+loc.tn-BW flags=00000021 lparam=00005678|Setswana|Botswana|TSB|BWA|1252|850|tn-BW|tn|BW
+loc.tn-ZA flags=00000021 lparam=00005678|Setswana|South Africa|TSN|ZAF|1252|850|tn-ZA|tn|ZA
+loc.to flags=00000011 lparam=00005678|Tongan|Tonga|ZZZ|TON|0|1|to|to|TO
+loc.to-TO flags=00000021 lparam=00005678|Tongan|Tonga|ZZZ|TON|0|1|to-TO|to|TO
+loc.tr flags=00000011 lparam=00005678|Turkish|T\u00fcrkiye|TRK|TUR|1254|857|tr|tr|TR
+loc.tr-CY flags=00000021 lparam=00005678|Turkish|Cyprus|ZZZ|CYP|1254|857|tr-CY|tr|CY
+loc.tr-TR flags=00000021 lparam=00005678|Turkish|T\u00fcrkiye|TRK|TUR|1254|857|tr-TR|tr|TR
+loc.ts flags=00000011 lparam=00005678|Xitsonga|South Africa|TSO|ZAF|0|1|ts|ts|ZA
+loc.ts-ZA flags=00000021 lparam=00005678|Xitsonga|South Africa|TSO|ZAF|0|1|ts-ZA|ts|ZA
+loc.tt flags=00000011 lparam=00005678|Tatar|Russia|TTT|RUS|1251|866|tt|tt|RU
+loc.tt-RU flags=00000021 lparam=00005678|Tatar|Russia|TTT|RUS|1251|866|tt-RU|tt|RU
+loc.twq flags=00000011 lparam=00005678|Tasawaq|Niger|ZZZ|NER|0|1|twq|twq|NE
+loc.twq-NE flags=00000021 lparam=00005678|Tasawaq|Niger|ZZZ|NER|0|1|twq-NE|twq|NE
+loc.tzm flags=00000011 lparam=00005678|Central Atlas Tamazight|Algeria|TZA|DZA|1252|850|tzm|tzm|DZ
+loc.tzm-Arab flags=00000011 lparam=00005678|Central Atlas Tamazight (Arabic)|Morocco|ZZZ|MAR|1256|720|tzm-Arab|tzm|MA
+loc.tzm-Arab-MA flags=00000021 lparam=00005678|Central Atlas Tamazight (Arabic)|Morocco|ZZZ|MAR|1256|720|tzm-Arab-MA|tzm|MA
+loc.tzm-Latn flags=00000011 lparam=00005678|Central Atlas Tamazight (Latin)|Algeria|TZA|DZA|1252|850|tzm-Latn|tzm|DZ
+loc.tzm-Latn-DZ flags=00000021 lparam=00005678|Central Atlas Tamazight (Latin)|Algeria|TZA|DZA|1252|850|tzm-Latn-DZ|tzm|DZ
+loc.tzm-Latn-MA flags=00000021 lparam=00005678|Central Atlas Tamazight (Latin)|Morocco|ZZZ|MAR|0|1|tzm-Latn-MA|tzm|MA
+loc.tzm-Tfng flags=00000011 lparam=00005678|Central Atlas Tamazight (Tifinagh)|Morocco|TZM|MAR|0|1|tzm-Tfng|tzm|MA
+loc.tzm-Tfng-MA flags=00000021 lparam=00005678|Central Atlas Tamazight (Tifinagh)|Morocco|TZM|MAR|0|1|tzm-Tfng-MA|tzm|MA
+loc.ug flags=00000011 lparam=00005678|Uyghur|China|UIG|CHN|1256|720|ug|ug|CN
+loc.ug-CN flags=00000021 lparam=00005678|Uyghur|China|UIG|CHN|1256|720|ug-CN|ug|CN
+loc.uk flags=00000011 lparam=00005678|Ukrainian|Ukraine|UKR|UKR|1251|866|uk|uk|UA
+loc.uk-UA flags=00000021 lparam=00005678|Ukrainian|Ukraine|UKR|UKR|1251|866|uk-UA|uk|UA
+loc.ur flags=00000011 lparam=00005678|Urdu|Pakistan|URD|PAK|1256|720|ur|ur|PK
+loc.ur-IN flags=00000021 lparam=00005678|Urdu|India|URI|IND|1256|720|ur-IN|ur|IN
+loc.ur-PK flags=00000021 lparam=00005678|Urdu|Pakistan|URD|PAK|1256|720|ur-PK|ur|PK
+loc.uz flags=00000011 lparam=00005678|Uzbek|Uzbekistan|UZB|UZB|1254|857|uz|uz|UZ
+loc.uz-Arab flags=00000011 lparam=00005678|Uzbek (Arabic)|Afghanistan|ZZZ|AFG|0|1|uz-Arab|uz|AF
+loc.uz-Arab-AF flags=00000021 lparam=00005678|Uzbek (Arabic)|Afghanistan|ZZZ|AFG|0|1|uz-Arab-AF|uz|AF
+loc.uz-Cyrl flags=00000011 lparam=00005678|Uzbek (Cyrillic)|Uzbekistan|UZC|UZB|1251|866|uz-Cyrl|uz|UZ
+loc.uz-Cyrl-UZ flags=00000021 lparam=00005678|Uzbek (Cyrillic)|Uzbekistan|UZC|UZB|1251|866|uz-Cyrl-UZ|uz|UZ
+loc.uz-Latn flags=00000011 lparam=00005678|Uzbek (Latin)|Uzbekistan|UZB|UZB|1254|857|uz-Latn|uz|UZ
+loc.uz-Latn-UZ flags=00000021 lparam=00005678|Uzbek (Latin)|Uzbekistan|UZB|UZB|1254|857|uz-Latn-UZ|uz|UZ
+loc.vai flags=00000011 lparam=00005678|Vai|Liberia|ZZZ|LBR|0|1|vai|vai|LR
+loc.vai-Latn flags=00000011 lparam=00005678|Vai (Latin)|Liberia|ZZZ|LBR|0|1|vai-Latn|vai|LR
+loc.vai-Latn-LR flags=00000021 lparam=00005678|Vai (Latin)|Liberia|ZZZ|LBR|0|1|vai-Latn-LR|vai|LR
+loc.vai-Vaii flags=00000011 lparam=00005678|Vai (Vai)|Liberia|ZZZ|LBR|0|1|vai-Vaii|vai|LR
+loc.vai-Vaii-LR flags=00000021 lparam=00005678|Vai (Vai)|Liberia|ZZZ|LBR|0|1|vai-Vaii-LR|vai|LR
+loc.ve flags=00000011 lparam=00005678|Venda|South Africa|ZZZ|ZAF|0|1|ve|ve|ZA
+loc.ve-ZA flags=00000021 lparam=00005678|Venda|South Africa|ZZZ|ZAF|0|1|ve-ZA|ve|ZA
+loc.vi flags=00000011 lparam=00005678|Vietnamese|Vietnam|VIT|VNM|1258|1258|vi|vi|VN
+loc.vi-VN flags=00000021 lparam=00005678|Vietnamese|Vietnam|VIT|VNM|1258|1258|vi-VN|vi|VN
+loc.vo flags=00000011 lparam=00005678|Volap\u00fck|world|ZZZ|001|0|1|vo|vo|001
+loc.vo-001 flags=00000021 lparam=00005678|Volap\u00fck|world|ZZZ|001|0|1|vo-001|vo|001
+loc.vun flags=00000011 lparam=00005678|Vunjo|Tanzania|ZZZ|TZA|0|1|vun|vun|TZ
+loc.vun-TZ flags=00000021 lparam=00005678|Vunjo|Tanzania|ZZZ|TZA|0|1|vun-TZ|vun|TZ
+loc.wae flags=00000011 lparam=00005678|Walser|Switzerland|ZZZ|CHE|0|1|wae|wae|CH
+loc.wae-CH flags=00000021 lparam=00005678|Walser|Switzerland|ZZZ|CHE|0|1|wae-CH|wae|CH
+loc.wal flags=00000011 lparam=00005678|Wolaytta|Ethiopia|ZZZ|ETH|0|1|wal|wal|ET
+loc.wal-ET flags=00000021 lparam=00005678|Wolaytta|Ethiopia|ZZZ|ETH|0|1|wal-ET|wal|ET
+loc.wo flags=00000011 lparam=00005678|Wolof|Senegal|WOL|SEN|1252|850|wo|wo|SN
+loc.wo-SN flags=00000021 lparam=00005678|Wolof|Senegal|WOL|SEN|1252|850|wo-SN|wo|SN
+loc.xh flags=00000011 lparam=00005678|isiXhosa|South Africa|XHO|ZAF|1252|850|xh|xh|ZA
+loc.xh-ZA flags=00000021 lparam=00005678|isiXhosa|South Africa|XHO|ZAF|1252|850|xh-ZA|xh|ZA
+loc.xog flags=00000011 lparam=00005678|Soga|Uganda|ZZZ|UGA|0|1|xog|xog|UG
+loc.xog-UG flags=00000021 lparam=00005678|Soga|Uganda|ZZZ|UGA|0|1|xog-UG|xog|UG
+loc.yav flags=00000011 lparam=00005678|Yangben|Cameroon|ZZZ|CMR|0|1|yav|yav|CM
+loc.yav-CM flags=00000021 lparam=00005678|Yangben|Cameroon|ZZZ|CMR|0|1|yav-CM|yav|CM
+loc.yi flags=00000011 lparam=00005678|Yiddish|world|ZZZ|001|0|1|yi|yi|001
+loc.yi-001 flags=00000021 lparam=00005678|Yiddish|world|ZZZ|001|0|1|yi-001|yi|001
+loc.yo flags=00000011 lparam=00005678|Yoruba|Nigeria|YOR|NGA|1252|437|yo|yo|NG
+loc.yo-BJ flags=00000021 lparam=00005678|Yoruba|Benin|ZZZ|BEN|1252|437|yo-BJ|yo|BJ
+loc.yo-NG flags=00000021 lparam=00005678|Yoruba|Nigeria|YOR|NGA|1252|437|yo-NG|yo|NG
+loc.yrl flags=00000011 lparam=00005678|Nheengatu|Brazil|ZZZ|BRA|0|1|yrl|yrl|BR
+loc.yrl-Latn flags=00000011 lparam=00005678|Nheengatu (Latin)|Brazil|ZZZ|BRA|0|1|yrl-Latn|yrl|BR
+loc.yrl-Latn-BR flags=00000021 lparam=00005678|Nheengatu (Latin)|Brazil|ZZZ|BRA|0|1|yrl-Latn-BR|yrl|BR
+loc.yrl-Latn-CO flags=00000021 lparam=00005678|Nheengatu (Latin)|Colombia|ZZZ|COL|0|1|yrl-Latn-CO|yrl|CO
+loc.yrl-Latn-VE flags=00000021 lparam=00005678|Nheengatu (Latin)|Venezuela|ZZZ|VEN|0|1|yrl-Latn-VE|yrl|VE
+loc.zgh flags=00000011 lparam=00005678|Standard Moroccan Tamazight|Morocco|ZHG|MAR|0|1|zgh|zgh|MA
+loc.zgh-Tfng flags=00000011 lparam=00005678|Standard Moroccan Tamazight (Tifinagh)|Morocco|ZHG|MAR|0|1|zgh-Tfng|zgh|MA
+loc.zgh-Tfng-MA flags=00000021 lparam=00005678|Standard Moroccan Tamazight (Tifinagh)|Morocco|ZHG|MAR|0|1|zgh-Tfng-MA|zgh|MA
+loc.zh flags=00000011 lparam=00005678|Chinese|China|CHS|CHN|936|936|zh|zh|CN
+loc.zh-CN flags=00000021 lparam=00005678|Chinese (Simplified)|China|CHS|CHN|936|936|zh-CN|zh|CN
+loc.zh-Hans flags=00000011 lparam=00005678|Chinese (Simplified)|China|CHS|CHN|936|936|zh-Hans|zh|CN
+loc.zh-Hans-HK flags=00000021 lparam=00005678|Chinese (Simplified)|Hong Kong SAR|ZZZ|HKG|936|936|zh-Hans-HK|zh|HK
+loc.zh-Hans-MO flags=00000021 lparam=00005678|Chinese (Simplified)|Macao SAR|ZZZ|MAC|936|936|zh-Hans-MO|zh|MO
+loc.zh-Hant flags=00000011 lparam=00005678|Chinese (Traditional)|Hong Kong SAR|CHT|HKG|950|950|zh-Hant|zh|HK
+loc.zh-HK flags=00000021 lparam=00005678|Chinese (Traditional)|Hong Kong SAR|ZHH|HKG|950|950|zh-HK|zh|HK
+loc.zh-MO flags=00000021 lparam=00005678|Chinese (Traditional)|Macao SAR|ZHM|MAC|950|950|zh-MO|zh|MO
+loc.zh-SG flags=00000021 lparam=00005678|Chinese (Simplified)|Singapore|ZHI|SGP|936|936|zh-SG|zh|SG
+loc.zh-TW flags=00000021 lparam=00005678|Chinese (Traditional)|Taiwan|CHT|TWN|950|950|zh-TW|zh|TW
+loc.zu flags=00000011 lparam=00005678|isiZulu|South Africa|ZUL|ZAF|1252|850|zu|zu|ZA
+loc.zu-ZA flags=00000021 lparam=00005678|isiZulu|South Africa|ZUL|ZAF|1252|850|zu-ZA|zu|ZA
+all=0x00000001 error=0x000004d2
+stop=0x00000001 error=0x000004d2
+stop.calls=0x00000003
+null=0x00000000 error=0x00000057
+localesex: exit

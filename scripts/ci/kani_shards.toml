@@ -53,6 +53,7 @@ proofs = [
     "sake:menu_item_state_bits",
     "sake:slist_empty_header",
     "sake:condition_variable_init",
+    "sake:default_locale_names",
   ],
   [
     "sake:user_metric_wide_history_scope",

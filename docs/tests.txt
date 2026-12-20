@@ -606,6 +606,8 @@ sake::guests compute::the_default_host_matches_windows
 sake::guests cp932::the_default_host_matches_windows
 sake::guests cpufeature::any_working_host_matches_windows
 sake::guests cpufeature::the_default_host_matches_windows
+sake::guests createdc::any_working_host_matches_windows
+sake::guests createdc::the_default_host_matches_windows
 sake::guests createerr::any_working_host_matches_windows
 sake::guests createerr::the_default_host_matches_windows
 sake::guests createfont::any_working_host_matches_windows
