@@ -39,6 +39,7 @@ InvalidateRect@12
 UpdateWindow@4
 GetDC@4
 ReleaseDC@8
+DrawTextA@20
 LoadImageA@24
 GetKeyboardLayout@4
 GetKeyboardLayoutNameA@4

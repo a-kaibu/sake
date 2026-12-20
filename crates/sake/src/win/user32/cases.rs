@@ -46,6 +46,7 @@ cases! {
         DestroyedMenu = "壊したメニュー",
         DestroyedWhileMeasuring = "計る途中で壊したウィンドウ",
         DestroyedWindowMenu = "壊したウィンドウのメニュー",
+        DrawTextFormat = "DrawTextA の 0 でない整形の選択肢",
         DeviceName = "NULL 以外の装置名",
         DisabledOrMinimized = "無効か最小化したウィンドウ",
         DrawDestroyedMenuBar = "壊したメニューの行を描く",

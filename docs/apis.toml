@@ -646,6 +646,13 @@ unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "U
 verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back"]
 
 [[api]]
+module = "user32"
+name = "DrawTextA"
+contract = "矩形を文字列を確かめる前に読み (NULL はアクセス違反)、NULL の文字列か長さ 0 は最後のエラーを変えず 0。空でない一行はグリフを描かずに既定のフォントの高さ 18 を返し、最後のエラーを 0 にする (描画はフォントの深井戸 — 測定は返り値だけ)。"
+unsupported = ["User32Case::DrawTextFormat"]
+verified = ["drawtext.golden: nulltext, zerolen, simple, terminated"]
+
+[[api]]
 module = "gdi32"
 name = "Ellipse"
 contract = "楕円の中をブラシで塗り枠をペンで引く。箱は左右・上下の順に整える。ペンがあるとき形はパスの Ellipse と同じ 4 つの 3 次ベジェを 28.4 固定小数点 (座標は 32 ビットに折り返す) で HFD に平坦化した折れ線で、枠は grid intersect quantization の化粧線。ブラシもあるとき先に平坦化した形を画素の上端の走査線で塗り、その輪郭を引く。PS_NULL では中だけを CreateEllipticRgn と同じ行の区間で塗り、幅と高さ 1 から 40 は実機で測った表を使う。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。"

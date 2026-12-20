@@ -1036,6 +1036,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawtext"
+about = "テキストを矩形に描く縦断シナリオのゲスト (`guest/drawtext.c`)。"
+golden = true
+
+[[guest]]
 name = "findres"
 about = "実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。"
 golden = true

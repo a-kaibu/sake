@@ -631,6 +631,8 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
+sake::guests drawtext::any_working_host_matches_windows
+sake::guests drawtext::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
 sake::guests dsound::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
