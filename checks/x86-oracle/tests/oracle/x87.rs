@@ -63,7 +63,7 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                 bytes.insert(0, 0x66);
             }
             bytes.push(0x43 | (reg << 3));
-            bytes.push((rng.below(96) as i32 - 48) as u8);
+            bytes.push((rng.below(96).cast_signed() - 48) as u8);
         } else {
             bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
         }
@@ -220,7 +220,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
         return Ok(());
     }
     let got = image(&cpu.fpu);
-    let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8))..][..10];
+    let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1].cast_signed()))..][..10];
     let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
     let word = |image: &[u8], at: usize| u16::from_le_bytes([image[at], image[at + 1]]);
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
@@ -252,7 +252,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
         _ => None,
     };
     if let Some((ip, ip_end, env_end)) = fields {
-        let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8));
+        let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1].cast_signed()));
         let end = if updates { at + env_end } else { at + ip_end };
         expected_memory[at + ip..end].copy_from_slice(&model.scratch[at + ip..end]);
     }
@@ -264,9 +264,9 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
 /// あふれを隠していないときは CPU で違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の
 /// CPU は下位桁あふれにして指数をずらした値を書く。この場合だけは比べない。
 fn differs_between_cpus(op: X87, fpu: &Fpu) -> bool {
-    let denormal = |x: F80| x.sign_exponent & 0x7FFF == 0 && x.significand != 0 && x.significand >> 63 == 0;
+    let denormal = |x: F80| x.sign_exponent.trailing_zeros() >= 15 && x.significand != 0 && x.significand >> 63 == 0;
     let infinite = |y: F80| y.sign_exponent & 0x7FFF == 0x7FFF && y.significand == 1 << 63;
-    let zero = |y: F80| y.sign_exponent & 0x7FFF == 0 && y.significand == 0;
+    let zero = |y: F80| y.sign_exponent.trailing_zeros() >= 15 && y.significand == 0;
     let by = match op {
         X87::Remainder { .. } => fpu.st(1).is_some_and(infinite),
         X87::Scale => fpu.st(1).is_some_and(zero),
@@ -311,7 +311,7 @@ fn within_an_ulp(a: &[u8], b: &[u8]) -> bool {
         let significand = u64::from_le_bytes(bytes[..8].try_into().unwrap());
         let sign_exponent = u16::from_le_bytes([bytes[8], bytes[9]]);
         // 正規化した数 (整数のビットが立つ) と非正規化数 (指数 0) は、指数と仮数の小数部をつないだ値で並ぶ。
-        let ordered = significand >> 63 == 1 || sign_exponent & 0x7FFF == 0;
+        let ordered = significand >> 63 == 1 || sign_exponent.trailing_zeros() >= 15;
         (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), ordered)
     };
     let ((sign_a, order_a, ordered_a), (sign_b, order_b, ordered_b)) = (key(a), key(b));
@@ -483,7 +483,7 @@ fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
             libc::_exit(0);
         }
         let mut status = 0;
-        libc::waitpid(child, &mut status, 0);
+        libc::waitpid(child, &raw mut status, 0);
         libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
     }
 }

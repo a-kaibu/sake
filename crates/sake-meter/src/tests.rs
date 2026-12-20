@@ -64,7 +64,7 @@ fn steps_land_on_the_innermost_frame() {
     recorder.steps(3);
     let outer = recorder.enter(Frame::Phase(Phase::Execute));
     recorder.steps(5);
-    let guest = recorder.enter(Frame::Guest(Guest::Entry(0x401000)));
+    let guest = recorder.enter(Frame::Guest(Guest::Entry(0x0040_1000)));
     recorder.steps(7);
     recorder.leave(guest);
     recorder.leave(outer);

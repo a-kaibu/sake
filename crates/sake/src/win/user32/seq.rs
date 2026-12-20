@@ -308,7 +308,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
     if let Some(dc) = sent.dc {
-        let _ = super::needs::remove_dc(ctx, dc);
+        super::needs::discard_dc(ctx, dc);
     }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
@@ -509,7 +509,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 Arg::Block(bytes)
             }
             Param::Dc => {
-                let update = ctx.dll().window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
+                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
                 let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
                 let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
                 dc = Some(handle);
@@ -533,7 +533,7 @@ const CALC_POS: usize = 48;
 /// # 契約
 /// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
 #[must_use]
-pub fn position(rect: super::Rect) -> [i32; 4] {
+pub const fn position(rect: super::Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }
 

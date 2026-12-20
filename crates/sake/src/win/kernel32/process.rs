@@ -197,7 +197,7 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Resul
 /// - 後: 渡した数 (最後のエラーは変えない) @test(sake::guests process::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<Reply, End> {
+const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(count))
 }
 
@@ -205,7 +205,7 @@ fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<R
 /// - 拒む: なし
 /// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(crate::win::PROCESS_ID))
 }
 
@@ -213,7 +213,7 @@ fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 /// - 拒む: なし
 /// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_PROCESS))
 }
 

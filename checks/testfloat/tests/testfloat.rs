@@ -33,8 +33,18 @@ fn hex(text: &str) -> u128 {
     u128::from_str_radix(text, 16).unwrap()
 }
 
+/// 下位 64 ビット。
+fn low_u64(value: u128) -> u64 {
+    u64::try_from(value & u128::from(u64::MAX)).unwrap()
+}
+
+/// 下位 32 ビット。
+fn low_u32(value: u128) -> u32 {
+    u32::try_from(value & u128::from(u32::MAX)).unwrap()
+}
+
 fn f80(value: u128) -> F80 {
-    F80 { significand: value as u64, sign_exponent: (value >> 64) as u16 }
+    F80 { significand: low_u64(value), sign_exponent: u16::try_from((value >> 64) & 0xFFFF).unwrap() }
 }
 
 fn rejected(value: F80) -> bool {
@@ -156,7 +166,7 @@ fn conversions() {
                 let (value, raised, _) = a.to_int(integer, rounding);
                 let raised = without_denormal(raised);
                 let mask = if width == 64 { u64::MAX } else { (1u64 << width) - 1 };
-                Some((u128::from(value as u64 & mask) == t[1] && raised == flags, format!("{value:#x} {:#x}", raised.bits())))
+                Some((u128::from(value.cast_unsigned() & mask) == t[1] && raised == flags, format!("{value:#x} {:#x}", raised.bits())))
             });
         }
         run.cases("extF80_roundToInt", &[option, "-exact"], |t, flags| {
@@ -170,18 +180,18 @@ fn conversions() {
         });
     }
     run.cases("f32_to_extF80", &[], |t, flags| {
-        let got = F80::from_f32_bits(t[0] as u32);
+        let got = F80::from_f32_bits(low_u32(t[0]));
         let raised = without_denormal(got.raised);
         Some((got.value == f80(t[1]) && raised == flags, format!("{:x?} {:#x}", got.value, raised.bits())))
     });
     run.cases("f64_to_extF80", &[], |t, flags| {
-        let got = F80::from_f64_bits(t[0] as u64);
+        let got = F80::from_f64_bits(low_u64(t[0]));
         let raised = without_denormal(got.raised);
         Some((got.value == f80(t[1]) && raised == flags, format!("{:x?} {:#x}", got.value, raised.bits())))
     });
     for function in ["i32_to_extF80", "i64_to_extF80"] {
         run.cases(function, &[], |t, flags| {
-            let value = if function == "i32_to_extF80" { i64::from(t[0] as u32 as i32) } else { t[0] as u64 as i64 };
+            let value = if function == "i32_to_extF80" { i64::from(low_u32(t[0]).cast_signed()) } else { low_u64(t[0]).cast_signed() };
             let got = F80::from_i64(value);
             Some((got == f80(t[1]) && flags == Exceptions::NONE, format!("{got:x?}")))
         });

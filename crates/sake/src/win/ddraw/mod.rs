@@ -141,7 +141,7 @@ pub(crate) struct VertexBuffer7 {
 /// - 拒む: 失敗しない
 /// - 後: 段とステートの既定の値
 /// - 変える: なし
-pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
+pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
     match state {
         1 | 4 => {
             if stage == 0 {
@@ -151,9 +151,7 @@ pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
             }
         }
         2 | 5 => 2,
-        3 | 6 => 1,
-        12..=14 => 1,
-        16..=18 => 1,
+        3 | 6 | 12..=14 | 16..=18 => 1,
         _ => 0,
     }
 }
@@ -282,7 +280,7 @@ impl Surface {
     /// - 拒む: 失敗しない
     /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
     /// - 変える: self.role
-    pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    pub(crate) const fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
         let old = self.backing();
         if let Some((pixels, reserved)) = backing {
             self.role = match self.role {
@@ -301,7 +299,7 @@ impl Surface {
     ///
     /// # 契約
     /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
-    pub(crate) fn caps(&self) -> u32 {
+    pub(crate) const fn caps(&self) -> u32 {
         let base = match self.role {
             Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
             Role::Offscreen { video: false, .. } => DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN,

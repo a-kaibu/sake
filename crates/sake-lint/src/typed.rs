@@ -15,7 +15,9 @@ const TYPED_RS: &str = "crates/sake-lint/src/typed.rs";
 
 /// `path` が台帳か (docs/ の TOML、構成表、互換設定の置き場)。
 fn is_ledger(path: &str) -> bool {
-    (path.starts_with("docs/") && path.ends_with(".toml")) || path == "architecture.toml" || path == "compat/"
+    (path.starts_with("docs/") && std::path::Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("toml"))) || path == "architecture.toml" || path == "compat/"
 }
 
 /// 行の `const NAME: &str = "値";` の NAME と値。

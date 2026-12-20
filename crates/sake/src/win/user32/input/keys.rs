@@ -80,7 +80,7 @@ impl Keys {
     /// # 契約
     /// - 後: 仮想キーごとのバイトが `bytes` の状態 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
-    pub fn from_bytes(bytes: [u8; 256]) -> Keys {
+    pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
     }
 
@@ -89,7 +89,7 @@ impl Keys {
     /// # 契約
     /// - 後: 仮想キーごとのバイト @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
-    pub fn bytes(&self) -> [u8; 256] {
+    pub const fn bytes(&self) -> [u8; 256] {
         self.0
     }
 

@@ -61,7 +61,8 @@ pub(crate) fn not_run(repo: &mut Repo) {
 
 /// 自己試験: 体験版を全て外す。
 pub(crate) fn empty_list(repo: &mut Repo) {
-    repo.edit(LIST, |text| text.lines().filter(|line| line.starts_with('#')).map(|line| format!("{line}\n")).collect());
+    repo.edit(LIST, |text| text.lines().filter(|line| line.starts_with('#')).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: 形を確かめずに再生する。

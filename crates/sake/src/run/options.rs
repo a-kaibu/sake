@@ -139,7 +139,7 @@ impl<'a> ExeName<'a> {
     ///   (ゲストが見る ANSI のバイトは、プロセスを始めるときに既定の ANSI コードページで作る)
     /// - 後: 実行ファイルの名前 @test(names_take_only_plain_file_names)
     #[must_use]
-    pub fn new(name: &'a str) -> Option<ExeName<'a>> {
+    pub fn new(name: &'a str) -> Option<Self> {
         let usable = |ch: char| !ch.is_ascii_control() && !"\\/:*?\"<>|".contains(ch);
         (!name.is_empty() && name.chars().all(usable)).then_some(ExeName(name))
     }
@@ -172,7 +172,7 @@ impl<'a> Arguments<'a> {
     /// - 拒む: タブと印字できる ASCII の他の文字を含めば `None`
     /// - 後: コマンド行の引数 @test(names_take_only_plain_file_names)
     #[must_use]
-    pub fn new(text: &'a str) -> Option<Arguments<'a>> {
+    pub fn new(text: &'a str) -> Option<Self> {
         text.bytes().all(|byte| byte == b'\t' || (0x20..=0x7E).contains(&byte)).then_some(Arguments(text))
     }
 

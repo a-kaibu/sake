@@ -43,7 +43,7 @@ impl Windows {
         block.stage = Stage::Filter;
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
-        let args = [self.exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
+        let args = [Self::exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
         let filter = self.kernel32.top_filter;
         self.enter_guest(env, thread, at, &block, filter, &args)
     }
@@ -78,7 +78,7 @@ impl Windows {
     fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         let local = at.wrapping_sub(RECORD_BYTES);
         let below = local.wrapping_sub(BLOCK_BYTES);
-        let record = ExceptionRecord::plain(STATUS_UNWIND, EXCEPTION_UNWINDING, 0, self.bottom_gate());
+        let record = ExceptionRecord::plain(STATUS_UNWIND, EXCEPTION_UNWINDING, 0, Self::bottom_gate());
         let mut unwind = Block::new(Kind::Final, local, block.context, block.current);
         unwind.origin = block.record;
         let pieces: [(u32, &[u8]); 2] = [(local, &record.bytes()), (below, &unwind.bytes(below))];

@@ -133,7 +133,7 @@ pub(super) fn ram_matches(ram: &super::harness::Ram, start: sake_cpu::Cpu, budge
         let (mut got_cpu, mut got_memory) = (start, ram.clone());
         let got = translator.run(&mut got_cpu, &mut got_memory, None, budget).unwrap();
         assert_eq!((got, got_cpu), (expected, cpu), "実行量 {budget}");
-        assert!(got_memory == memory);
+        assert_eq!(got_memory, memory);
     }
     translator
 }
@@ -294,7 +294,7 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
             let (mut got_cpu, mut got_memory) = (start, ram.clone());
             let got = translator.run(&mut got_cpu, &mut got_memory, None, 1000).unwrap();
             assert_eq!((got, got_cpu), (expected, cpu));
-            assert!(got_memory == memory);
+            assert_eq!(got_memory, memory);
         }
     };
     // 数えて上がる形と、初めから最適化の段で訳す形 (最初の命令だけの baseline のブロックを直に作る)。

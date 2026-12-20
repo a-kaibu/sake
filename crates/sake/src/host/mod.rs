@@ -420,6 +420,25 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// 終端の時刻の分からない要求 (実ホストの非同期の読み出し) を、要求が無いこととも、今終端することとも区別する。
 /// 前者と取り違えると実行は待つ出来事が無いとして止まり、後者と取り違えると時計を進めずに回り続ける。
+///
+/// 答えは捨てられない (`#[must_use]` と、ワークスペースの `unused_must_use`・clippy の `let_underscore_must_use`)。
+/// 答えを使えば通る:
+///
+/// ```
+/// #![deny(unused_must_use)]
+/// fn waits(host: &mut dyn sake::host::Transfers) -> bool {
+///     host.next_ready() != sake::host::Ready::Idle
+/// }
+/// ```
+///
+/// 答えを文として捨てるとコンパイルできない (`#[must_use]` を外すとこの例が通り、試験が落ちる):
+///
+/// ```compile_fail
+/// #![deny(unused_must_use)]
+/// fn drops(host: &mut dyn sake::host::Transfers) {
+///     host.next_ready();
+/// }
+/// ```
 #[must_use]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ready {

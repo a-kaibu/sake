@@ -64,7 +64,7 @@ fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [lef
 /// - 後: 空なら true
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn empty([l, t, r, b]: [i32; 4]) -> bool {
+pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
     r <= l || b <= t
 }
 

@@ -101,7 +101,7 @@ impl Windows {
             (esp, GATE_FIRST),
             (esp.wrapping_add(4), parameter),
             (bottom, NO_HANDLER),
-            (bottom.wrapping_add(4), self.bottom_gate()),
+            (bottom.wrapping_add(4), Self::bottom_gate()),
         ]);
         words
             .into_iter()
@@ -123,7 +123,7 @@ impl Windows {
         let (eip, attach) = if self.notices(env, reason)?.is_empty() {
             (start.get(), None)
         } else {
-            (self.attach_gate(), Some((start.get(), reason)))
+            (Self::attach_gate(), Some((start.get(), reason)))
         };
         let mut cpu = Cpu::new(eip);
         cpu.set_reg(Reg::Esp, esp.get());
@@ -196,7 +196,7 @@ impl Windows {
     /// - 後: `next` 番目の知らせる関数があれば `reason` で呼ぶ答え。無ければ、始めるときは 0 を返し、終えるときはプロセスかスレッドを `code` で終える
     /// - 変える: env
     /// - 失敗: 変えうる env — 終える途中で止まる
-    pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
+    pub(crate) fn notify(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
@@ -226,7 +226,7 @@ impl Windows {
     /// - 後: 次の知らせる関数を呼ぶか、知らせ終えた後の処理をする
     /// - 変える: env
     /// - 失敗: 変えうる env — 終える途中で止まる
-    pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
+    pub(crate) fn notified(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
             let called = next.checked_sub(1).and_then(|at| usize::try_from(at).ok()).and_then(|at| notices.get(at));
@@ -245,7 +245,7 @@ impl Windows {
     /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
-    pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(crate) fn end_thread(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
@@ -262,7 +262,7 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 他のスレッドを終わらせた後で止まる
     /// - 順序: 他のスレッドを終わらせてから知らせる
-    pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(crate) fn exit_process(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);

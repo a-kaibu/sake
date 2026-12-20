@@ -61,7 +61,7 @@ fn a_built_program_passes_a_handle_from_one_call_to_the_next() {
     let open = call("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
     let read = call("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(8), Arg::Data(16), Arg::Value(0)]);
     let close = call("CloseHandle", &[Arg::Result(0)]);
-    for (calls, code) in [(vec![open.clone(), read.clone()], 1), (vec![open.clone(), read.clone(), close.clone()], 1), (vec![open.clone(), close.clone(), close.clone()], 0)] {
+    for (calls, code) in [(vec![open.clone(), read.clone()], 1), (vec![open.clone(), read, close.clone()], 1), (vec![open, close.clone(), close], 0)] {
         assert_eq!(execute(&program(&calls, &[])).end, End::Exited { code, exception: None }, "{calls:?}");
     }
     // 名前の表の無いファイルは開けない (GetLastError が ERROR_FILE_NOT_FOUND)。
