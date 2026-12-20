@@ -135,7 +135,6 @@ user_control_dialog_codes	1	全てのコントロールの種類と押しボタ�
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
-user_dialog_mul_div_rounds	1	絶対値 0x8000 未満の a・b と任意の i32 の c、と商のあふれる一例。MulDiv の結果が正確な商から半分以内、0 で割るかあふれれば -1。ゲストのメモリを除く
 user_dialog_units_to_pixels	1	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_dialog_centered	1	任意の i32 の外枠と箱の大きさ。左右の余りの差が 0 か 1。作業領域の取得を除く
 user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続きの答えをそのまま返すのが WM_CTLCOLOR* と五つのメッセージだけであること。手続きの呼び出しを除く

@@ -39,6 +39,7 @@ use super::control::{self, Control, Kind, SystemClass};
 use super::seq::{Check, Done, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
+use crate::win::kernel32::muldiv::mul_div;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
@@ -130,35 +131,6 @@ pub enum DialogStep {
     Init,
     /// WM_CHANGEUISTATE。
     UiState,
-}
-
-/// MulDiv (`a` × `b` ÷ `c` を半分は 0 から遠い方へ丸める。`c` が 0 か 32 ビットを超えれば -1)。
-///
-/// # 契約
-/// - 後: Windows の MulDiv と同じ丸めの商 (`c` が 0 か商が 32 ビットを超えれば -1) @test(mul_div_rounds_halves_away_from_zero) @kani(user_dialog_mul_div_rounds)
-///
-/// 篩型で絞らない: 値はどの値でも (64 ビットで計算する)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
-#[must_use]
-pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
-    // `c` が 0 か商が 32 ビットに収まらなければ、Windows の MulDiv は -1 を返す (契約の「後」)。
-    rounded_quotient(a, b, c).unwrap_or(-1)
-}
-
-/// `a` × `b` ÷ `c` を半分は 0 から遠い方へ丸めた商。
-///
-/// # 契約
-/// - 拒む: `c` が 0 か、商が 32 ビットに収まらなければ `None`
-/// - 後: 丸めた商 @test(mul_div_rounds_halves_away_from_zero) @kani(user_dialog_mul_div_rounds)
-///
-/// 篩型で絞らない: 値はどの値でも (64 ビットで計算する)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
-fn rounded_quotient(a: i32, b: i32, c: i32) -> Option<i32> {
-    let product = i64::from(a).checked_mul(i64::from(b))?;
-    let divisor = i64::from(c);
-    let half = divisor.unsigned_abs().checked_div(2).and_then(|half| i64::try_from(half).ok())?;
-    let rounded = if (product < 0) == (divisor < 0) { product.checked_add(half)?.checked_div(divisor)? } else { product.checked_sub(half)?.checked_div(divisor)? };
-    i32::try_from(rounded).ok()
 }
 
 /// ダイアログの単位 (x, y, cx, cy) を基準の単位 `units` で画素にする (各々を MulDiv。横は 4、縦は 8 で割る)。

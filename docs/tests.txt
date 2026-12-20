@@ -62,7 +62,6 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
-sake win::user32::dialog::tests::mul_div_rounds_halves_away_from_zero
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
 sake win::user32::dialog::tests::the_trial_startdlg_template_parses
 sake win::user32::dialog::tests::unknown_class_ordinals_are_refused

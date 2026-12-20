@@ -1,26 +1,6 @@
-//! ダイアログの規則の証明: MulDiv の丸め、単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
+//! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
 use super::{centered, direct_result, mul_div, to_pixels};
-
-/// MulDiv は正確な商から半分より遠くない (0 で割れば -1、商が 32 ビットを超えれば -1)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_dialog_mul_div_rounds() {
-    let a: i32 = kani::any();
-    let b: i32 = kani::any();
-    let c: i32 = kani::any();
-    kani::assume(a.unsigned_abs() < 0x8000 && b.unsigned_abs() < 0x8000);
-    assert_eq!(mul_div(i32::MAX, 4, 1), -1);
-    let got = mul_div(a, b, c);
-    if c == 0 {
-        assert_eq!(got, -1);
-        return;
-    }
-    let exact = i64::from(a) * i64::from(b);
-    let scaled = i64::from(got) * i64::from(c);
-    let gap = (exact - scaled).abs() * 2;
-    assert!(gap <= i64::from(c).abs());
-}
 
 /// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
 #[kani::proof]

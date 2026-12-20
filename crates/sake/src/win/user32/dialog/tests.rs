@@ -249,16 +249,3 @@ fn unknown_class_ordinals_are_refused() {
     bytes[0] = 2;
     assert_eq!(parse(&bytes), Err(TemplateError::Version(2)));
 }
-
-#[test]
-fn mul_div_rounds_halves_away_from_zero() {
-    use super::mul_div;
-    assert_eq!(mul_div(347, 6, 4), 521);
-    assert_eq!(mul_div(9, 12, 8), 14);
-    assert_eq!(mul_div(-9, 12, 8), -14);
-    assert_eq!(mul_div(9, -12, 8), -14);
-    assert_eq!(mul_div(-9, -12, 8), 14);
-    assert_eq!(mul_div(5, 3, 0), -1);
-    assert_eq!(mul_div(i32::MAX, 4, 1), -1);
-    assert_eq!(mul_div(8, 96, 72), 11);
-}

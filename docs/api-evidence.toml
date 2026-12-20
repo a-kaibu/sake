@@ -847,11 +847,6 @@ clauses = []
 kani = "user_control_etched_size"
 
 [[check]]
-apis = ["user32!DialogBoxParamA", "user32!MapDialogRect"]
-clauses = []
-kani = "user_dialog_mul_div_rounds"
-
-[[check]]
 apis = ["user32!DefDlgProcA"]
 clauses = []
 kani = "user_dialog_direct_results"

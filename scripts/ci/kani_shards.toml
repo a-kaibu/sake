@@ -68,7 +68,6 @@ proofs = [
     "sake:user_control_plan_keeps_the_child_bits",
     "sake:user_progress_clamp_in_range",
     "sake:user_control_etched_size",
-    "sake:user_dialog_mul_div_rounds",
     "sake:user_dialog_units_to_pixels",
     "sake:user_dialog_centered",
     "sake:user_dialog_direct_results",
