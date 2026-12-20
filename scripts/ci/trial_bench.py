@@ -8,6 +8,9 @@
   trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
       GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
+  trial_bench.py cross <docs/trials.tsv> [sha]
+      参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
+      1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
 """
 
 import os
@@ -77,8 +80,23 @@ def read_trials(path):
             if len(fields) != 9:
                 raise ValueError(f"{path}: 欄が 9 つでない行: {line}")
             sha, codepage, steps, engine, year, exe, layer, cross, about = fields
+            steps, cross = whole(path, sha, "steps", steps), whole(path, sha, "cross", cross)
+            if cross > steps:
+                raise ValueError(f"{path}: {sha} の cross ({cross}) が steps ({steps}) より多い")
             rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "about": about})
     return rows
+
+
+def whole(path, sha, name, text):
+    """欄 name を 1 以上の命令数として読む (体験版を比べずに済ませる値は無い)。"""
+    if not text.isdigit() or int(text) == 0:
+        raise ValueError(f"{path}: {sha} の {name} が 1 以上の命令数でない: {text}")
+    return int(text)
+
+
+def cross_rows(trials, only):
+    """参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで。only が空でなければその sha だけ。"""
+    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
 
 
 def check(trials, baselines, outputs, update):
@@ -124,6 +142,9 @@ def check(trials, baselines, outputs, update):
 def main(argv):
     update = "--update" in argv
     args = [arg for arg in argv if arg != "--update"]
+    if len(args) in (2, 3) and args[0] == "cross":
+        print("\n".join(cross_rows(read_trials(args[1]), args[2] if len(args) == 3 else "")))
+        return 0
     if len(args) != 4 or args[0] != "check":
         print(__doc__, file=sys.stderr)
         return 2
