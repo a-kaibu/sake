@@ -10,6 +10,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
 use super::input::SCREEN;
+use super::input::api::OTHER_APP_WINDOW;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
@@ -57,6 +58,8 @@ const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILD
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
+/// WS_EX_STATICEDGE。
+const WS_EX_STATICEDGE: u32 = 0x0002_0000;
 
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]
@@ -338,14 +341,14 @@ impl Insets {
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
-/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE・WS_EX_STATICEDGE 以外の拡張の様式など) は `api` の `End`
+/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足し、WS_EX_STATICEDGE は枠の族なら四辺から 1 を引き、無ければ 1 を足す @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE) != 0 {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE) != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -367,6 +370,19 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if ex_style & WS_EX_CLIENTEDGE != 0 {
         border = border.saturating_add(EDGE);
         top = top.saturating_add(EDGE);
+    }
+    // 実機: WS_EX_STATICEDGE の効き方は枠の族で分かれる (framemat プローブの行列で測定) —
+    // 太い枠・WS_DLGFRAME・題名つきの枠の族があるときは四辺から 1 を引き (thick 7→6・caption 8/31→7/30・
+    // dlgframe 3→2)、無ければ 1 を足す (border 1→2・clientedge 2→3・無印 0→1)。
+    if ex_style & WS_EX_STATICEDGE != 0 {
+        let family = style & WS_THICKFRAME != 0 || edges == WS_DLGFRAME || edges == WS_CAPTION;
+        if family {
+            border = border.saturating_sub(1);
+            top = top.saturating_sub(1);
+        } else {
+            border = border.saturating_add(1);
+            top = top.saturating_add(1);
+        }
     }
     Ok(Insets { border, top })
 }
@@ -547,22 +563,32 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation
+/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。他のアプリの窓はゼロの長方形。あれば選んだ長方形を書いて TRUE。書けなければ ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか長方形を書く途中で止まる
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
+    // 実機は他のアプリの窓でも読み出しに成功する (membad プローブの winrect.control) —
+    // 幾何は環境の値なのでゼロの長方形を書く。
+    let picked = if hwnd == OTHER_APP_WINDOW {
+        Rect { left: 0, top: 0, right: 0, bottom: 0 }
+    } else {
+        let window = match window_or_fail(ctx, hwnd, 0)? {
+            Ok(window) => window,
+            Err(reply) => return Ok(reply),
+        };
+        pick(window)
     };
-    let picked = pick(window);
-    let at = ctx.at();
-    write_rect(ctx, at, rect, picked, TRUE)
+    // 実機は書けない出力先を ERROR_INVALID_WINDOW_HANDLE で FALSE とする
+    // (違反を起こさない — membad プローブの winrect.null/ro・clientr.ro)。
+    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &picked.bytes()).or_fault()? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(_) => ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0),
+    }
 }
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
+/// - 後: 画面の座標のウィンドウの長方形を書いて TRUE。他のアプリの窓はゼロの長方形。無いウィンドウや書けない出力先は ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
@@ -572,7 +598,7 @@ fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Res
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
+/// - 後: 左上を 0,0 にしたクライアントの長方形を書いて TRUE。他のアプリの窓はゼロの長方形。無いウィンドウや書けない出力先は ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {

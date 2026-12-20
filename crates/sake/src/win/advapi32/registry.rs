@@ -150,6 +150,9 @@ impl Default for Registry {
                 registry.add(software, vendor, Known::Partial);
             }
         }
+        // HKEY_CURRENT_USER\Environment は実機に在る (ユーザの環境変数のキー — membad プローブの regopen.hkcu)。
+        // 値の中身は環境のものなのでモデルは存在だけに留める。
+        registry.add(USER_ROOT, "Environment", Known::Partial);
         registry
     }
 }

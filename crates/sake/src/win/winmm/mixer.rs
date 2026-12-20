@@ -363,14 +363,18 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
 }
 
 /// # 契約
-/// - 拒む: 開いていない HMIXER、読めないか大きさが 168 でない MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物は `Unsupported`
-/// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
+/// - 拒む: 読めないか大きさが 168 でない MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物は `Unsupported`
+/// - 後: 装置の番号 0 と開いている HMIXER を受け付け、他は MMSYSERR_BADDEVICEID。引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "mixerGetLineInfoA";
     let (winmm, core, env) = ctx.parts();
-    opened(winmm, API, mixer)?;
+    // 実機は開いたハンドルでなくても装置の番号 (0 から装置数-1) をそのまま受け付ける
+    // (mxsweep プローブ — 番号のある装置は番号で NOERROR)。sake の装置は 0 だけ。
+    if mixer != 0 && !winmm.mixers.open.contains(&mixer) {
+        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
+    }
     let [size, destination, source, id] = read_words::<4>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableMixerLine))?;
     if size != LINE_LEN {
         return Err(unsupported(API, WinmmCase::UnmeasuredMixerLineSize));

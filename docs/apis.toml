@@ -27,7 +27,7 @@ verified = ["frame.golden: adjust.short"]
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。枠が全てゼロなら長方形に触れず TRUE。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。枠が全てゼロなら長方形に触れず TRUE。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_STATICEDGE は太い枠・WS_DLGFRAME・題名つきの枠の族なら四辺から 1 を引き、無ければ 1 を足す。WS_EX_WINDOWEDGE は変えない。"
 unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::FirstSharedMetricsCall"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
@@ -1020,8 +1020,8 @@ verified = ["delphiapp.golden: classicon.get, classicon.after"]
 [[api]]
 module = "user32"
 name = "GetClientRect"
-contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::UnwritablePlace"]
+contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。他のアプリの窓はゼロの長方形。無いウィンドウや書けない出力先は FALSE と ERROR_INVALID_WINDOW_HANDLE (違反にしない)。"
+unsupported = []
 verified = ["frame.golden: sdl, placed, client.gone"]
 
 [[api]]
@@ -1712,8 +1712,8 @@ verified = ["window.golden: userdata, userdata.new"]
 [[api]]
 module = "user32"
 name = "GetWindowRect"
-contract = "画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::UnwritablePlace"]
+contract = "画面の座標のウィンドウの長方形を書いて TRUE。他のアプリの窓はゼロの長方形。無いウィンドウや書けない出力先は FALSE と ERROR_INVALID_WINDOW_HANDLE (違反にしない)。"
+unsupported = []
 verified = ["frame.golden: sdl, placed, rect.gone"]
 
 [[api]]
@@ -4370,7 +4370,7 @@ verified = ["registry.golden: flush"]
 [[api]]
 module = "advapi32"
 name = "RegOpenKeyExA"
-contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
+contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。HKEY_CURRENT_USER\\Environment は在る。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
@@ -5270,8 +5270,8 @@ verified = ["mixer.golden: controls, control"]
 [[api]]
 module = "winmm"
 name = "mixerGetLineInfoA"
-contract = "行き先・源・線の番号で Windows 実機の線の表を引き、あれば MIXERLINEA を書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない。行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない)。"
-unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::UnreadableMixerLine", "WinmmCase::UnmeasuredMixerLineSize", "WinmmCase::MissingDestinationSource", "WinmmCase::UnmeasuredLineInfoQuery", "WinmmCase::UnwritableMixerLine"]
+contract = "装置の番号 0 と開いている HMIXER を受け付け、他は MMSYSERR_BADDEVICEID。行き先・源・線の番号で Windows 実機の線の表を引き、あれば MIXERLINEA を書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない。行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない)。"
+unsupported = ["WinmmCase::UnreadableMixerLine", "WinmmCase::UnmeasuredMixerLineSize", "WinmmCase::MissingDestinationSource", "WinmmCase::UnmeasuredLineInfoQuery", "WinmmCase::UnwritableMixerLine"]
 verified = ["mixer.golden: dest, line, source, byid, byid.bad"]
 
 [[api]]
