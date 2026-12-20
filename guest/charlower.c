@@ -7,7 +7,8 @@
  * - as.0xR0: w w w w: CharLowerA に 1 バイトの文字列を渡して写した後のバイト (0x00 は写さず 0)。as.answer: 答えが元の
  *   ポインタと同じだった数。
  * - ab.*: CharLowerBuffA の答えと書いた中身 (長さ 0・3・終わりの 0 を越える長さ、NULL と長さ 0)。
- * - one.*・str.*: CharLowerA の答えと最後のエラー (NULL、空の文字列)。
+ * - one.*・str.*: CharLowerA の答えと最後のエラー (NULL、空の文字列、932 の全角の ＡＢ、終わりの先頭のバイト)。
+ *   ab.wide: CharLowerBuffA に全角の ＡＢ の 4 バイト。
  * - w1.AAAA=BBBB: CharLowerW に一つの文字を渡した答えが LCMapStringW(0x400, LCMAP_LOWERCASE) と違う単位。
  *   ws.AAAA=BBBB: CharLowerW に 256 単位ずつの文字列 (0 の代わりに 1) を渡して写した後が LCMapStringW と違う単位。
  *   w1.high: 一つの文字の答えの上位の語の OR。ws.answer: 文字列を渡した答えが元のポインタと同じだった数 (256 回のうち)。
@@ -136,6 +137,25 @@ static void calls(void) {
     answer("ab.2", CharLowerBuffA(text, 2));
     reset();
     answer("ab.null0", CharLowerBuffA(0, 0));
+    /* 932 の全角の ＡＢ (82 60 82 61) と、終わりの先頭のバイト (82 0)。1252 では 4 つの一バイトの文字。 */
+    reset();
+    text[0] = (char)0x82;
+    text[1] = (char)0x60;
+    text[2] = (char)0x82;
+    text[3] = (char)0x61;
+    text[4] = 0;
+    answer("str.wide", (DWORD)CharLowerA(text) == (DWORD)text);
+    reset();
+    text[0] = (char)0x82;
+    text[1] = (char)0x60;
+    text[2] = (char)0x82;
+    text[3] = (char)0x61;
+    answer("ab.wide", CharLowerBuffA(text, 4));
+    reset();
+    text[0] = 'A';
+    text[1] = (char)0x82;
+    text[2] = 0;
+    answer("str.lead_end", (DWORD)CharLowerA(text) == (DWORD)text);
 }
 
 static void wide(void) {

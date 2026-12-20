@@ -214,3 +214,15 @@ fn user_control_extra_bytes() {
         || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
     assert_eq!(super::api::control_extra_bytes(index, control), control && !is_named);
 }
+
+/// CharLowerW・CharUpperW の一つの単位の写し (`Letter::apply`) は LCMAP_LOWERCASE・LCMAP_UPPERCASE の写しで、ASCII の
+/// 単位は ASCII の小文字・大文字になる。任意の ASCII の単位。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_letter_units() {
+    let byte: u8 = kani::any();
+    kani::assume(byte.is_ascii());
+    let unit = u16::from(byte);
+    assert_eq!(super::bytemap::Letter::Upper.apply(unit), u16::from(byte.to_ascii_uppercase()));
+    assert_eq!(super::bytemap::Letter::Lower.apply(unit), u16::from(byte.to_ascii_lowercase()));
+}

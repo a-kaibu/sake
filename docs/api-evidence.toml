@@ -648,11 +648,11 @@ kani = "locale_listing_flags"
 domain = "EnumSystemLocalesA の旗の扱い"
 
 [[check]]
-apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharNextA"]
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA"]
 clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
-domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
+domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!LoadStringA"]
@@ -1014,3 +1014,21 @@ apis = ["kernel32!GetEnvironmentStringsW", "kernel32!GetFullPathNameA", "kernel3
 clauses = []
 kani = "codepage_western_round_trip"
 domain = "1252 の名前と文字"
+
+[[check]]
+apis = ["kernel32!MultiByteToWideChar"]
+clauses = []
+kani = "codepage_utf8_decode_is_measured"
+domain = "UTF-8 の読み方"
+
+[[check]]
+apis = ["kernel32!WideCharToMultiByte"]
+clauses = []
+kani = "codepage_utf8_encode_is_measured"
+domain = "UTF-8 の書き方"
+
+[[check]]
+apis = ["user32!CharUpperW", "user32!CharLowerW"]
+clauses = []
+kani = "user_letter_units"
+domain = "CharLowerW・CharUpperW の一つの単位"

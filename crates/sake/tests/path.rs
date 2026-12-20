@@ -122,9 +122,11 @@ mod path {
     fn refused_forms_are_refused() {
         assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
-        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
+        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt"] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
         }
+        // 1252 の ASCII でないバイトは表の文字の名前 (0x81 は文字の無いバイトで U+0081)。
+        assert_eq!(resolve(b"\xE3\x81\x82", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["ã\u{81}‚".to_owned()]));
     }
 
     /// guest/findfile.golden の型紙と名前 (Windows 実機の答え)。

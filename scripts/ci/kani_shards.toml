@@ -96,6 +96,7 @@ proofs = [
     "sake:version_wide_answers",
     "sake:user_load_string_japanese_bytes",
     "sake:kernel32_japanese_screen_names",
+    "sake:user_letter_units",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -175,5 +176,7 @@ proofs = [
     "sake:user_framed_show",
     "sake:find_dot_entries",
     "sake:codepage_western_round_trip",
+    "sake:codepage_utf8_decode_is_measured",
+    "sake:codepage_utf8_encode_is_measured",
   ],
 ]
