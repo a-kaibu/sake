@@ -8,7 +8,7 @@
 //! - 無ければ、PostQuitMessage の後で、列に投函が一つも残っていなければ WM_QUIT が出る (選び方の範囲に
 //!   関わらない。選び方に合わない投函が残れば出ない)。
 //! - 無ければ、期限を過ぎた選び方に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
-//!   作ったもの (置き直しても作った順は変わらない) の WM_TIMER が出る。取り出したら、そのタイマの期限は今より後の最も近い周期の倍数へ進む (何周期過ぎても一つだけ)。
+//!   作ったもの (置き直しても作った順は変わらない。周期・期限・TIMERPROC は置き換わる) の WM_TIMER が出る (lParam は TIMERPROC)。取り出したら、そのタイマの期限は今より後の最も近い周期の倍数へ進む (何周期過ぎても一つだけ)。
 //! - 何も出ないとき、選び方に合うタイマの次の期限は今より後 (待ちが空回りしない)。
 
 #[cfg(test)]
@@ -26,7 +26,7 @@ mod messages {
     enum Op {
         Post { hwnd: u32, message: u32 },
         Quit(u32),
-        SetTimer { hwnd: u32, id: u32, millis: u32 },
+        SetTimer { hwnd: u32, id: u32, millis: u32, proc_addr: u32 },
         Kill { hwnd: u32, id: u32 },
         Advance(u64),
         Take { target: u8, first: u32, last: u32, remove: bool },
@@ -41,7 +41,7 @@ mod messages {
         prop_oneof![
             (hwnd(), message).prop_map(|(hwnd, message)| Op::Post { hwnd, message }),
             (0u32..4).prop_map(Op::Quit),
-            (hwnd(), 1u32..4, 0u32..40).prop_map(|(hwnd, id, millis)| Op::SetTimer { hwnd, id, millis }),
+            (hwnd(), 1u32..4, 0u32..40, prop_oneof![Just(0u32), Just(0x0040_1000), Just(0x0040_2000)]).prop_map(|(hwnd, id, millis, proc_addr)| Op::SetTimer { hwnd, id, millis, proc_addr }),
             (hwnd(), 1u32..4).prop_map(|(hwnd, id)| Op::Kill { hwnd, id }),
             (0u64..60_000_000).prop_map(Op::Advance),
             (0u8..4, prop_oneof![Just(0u32), 0x400u32..0x408, Just(WM_TIMER)], 0u32..8, any::<bool>())
@@ -99,6 +99,7 @@ mod messages {
         id: u32,
         period: u64,
         due: u64,
+        proc_addr: u32,
     }
 
     proptest! {
@@ -123,16 +124,17 @@ mod messages {
                         user.queues.get_mut(&thread).unwrap().quit = Some(code);
                         quit = Some(code);
                     }
-                    Op::SetTimer { hwnd, id, millis } => {
-                        let id = user.set_timer(thread, hwnd, id, millis, 0, now).unwrap();
+                    Op::SetTimer { hwnd, id, millis, proc_addr } => {
+                        let id = user.set_timer(thread, hwnd, id, millis, proc_addr, now).unwrap();
                         let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
                         let due = now.nanos().saturating_add(period);
                         match timers.iter_mut().find(|timer| timer.hwnd == hwnd && timer.id == id) {
                             Some(timer) => {
                                 timer.period = period;
                                 timer.due = due;
+                                timer.proc_addr = proc_addr;
                             }
-                            None => timers.push(ModelTimer { hwnd, id, period, due }),
+                            None => timers.push(ModelTimer { hwnd, id, period, due, proc_addr }),
                         }
                     }
                     Op::Kill { hwnd, id } => {
@@ -165,7 +167,7 @@ mod messages {
                             .min_by_key(|timer| interrupt_at_or_after(Instant::from_nanos(timer.due)))
                         {
                             let got = got.unwrap();
-                            prop_assert_eq!((got.hwnd, got.message, got.wparam), (timer.hwnd, WM_TIMER, timer.id));
+                            prop_assert_eq!((got.hwnd, got.message, got.wparam, got.lparam), (timer.hwnd, WM_TIMER, timer.id, timer.proc_addr));
                             if remove {
                                 let late = now.nanos().saturating_sub(timer.due);
                                 let periods = late.checked_div(timer.period).unwrap().saturating_add(1);
