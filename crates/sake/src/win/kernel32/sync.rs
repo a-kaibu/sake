@@ -51,9 +51,11 @@ pub(in crate::win) struct Section {
 ///
 /// # 契約
 /// - 後: 上位 30 ビットの 1 の補数 (待つスレッドの数)
-#[flux_rs::sig(fn(u32) -> u32{v: v < 1073741824})]
+///
+/// 篩型で絞らない: どの LockCount の値でも呼べ、Flux はビットの反転の値の範囲を知らない。
+#[flux_rs::sig(fn(u32) -> u32)]
 const fn waiters(lock_count: u32) -> u32 {
-    (!lock_count) >> 2
+    (!lock_count) / 4
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。

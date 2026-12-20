@@ -22,38 +22,38 @@
       "exe": "headless.exe",
       "translate": true,
       "baseline": {
-        "steps": 992726,
+        "steps": 992740,
         "translated": 16,
         "invalidated": 0,
         "blocks": 16,
         "wasm_bytes": 18704,
         "engine_bytes": 18704,
-        "peak_guest_bytes": 2199552,
-        "memory_calls": 36,
+        "peak_guest_bytes": 2215936,
+        "memory_calls": 30,
         "helper_calls": 0,
         "block_calls": 344,
-        "load_ms": 8.270553,
-        "run_ms": 21.983272,
-        "instantiate_ms": 1.860483,
-        "first_call_ms": 0.584406
+        "load_ms": 12.860693,
+        "run_ms": 20.405167,
+        "instantiate_ms": 1.870504,
+        "first_call_ms": 0.641239
       }
     },
     "headless_reference": {
       "exe": "headless.exe",
       "translate": false,
       "baseline": {
-        "steps": 992726,
+        "steps": 992740,
         "translated": 0,
         "invalidated": 0,
         "blocks": 0,
         "wasm_bytes": 0,
         "engine_bytes": 0,
-        "peak_guest_bytes": 2199552,
+        "peak_guest_bytes": 2215936,
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 9.45827,
-        "run_ms": 171.992915,
+        "load_ms": 13.493245,
+        "run_ms": 153.681498,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -68,14 +68,14 @@
         "blocks": 45,
         "wasm_bytes": 31702,
         "engine_bytes": 31702,
-        "peak_guest_bytes": 1142784,
-        "memory_calls": 19,
+        "peak_guest_bytes": 1159168,
+        "memory_calls": 14,
         "helper_calls": 0,
         "block_calls": 395,
-        "load_ms": 8.268277,
-        "run_ms": 16.03105,
-        "instantiate_ms": 3.7104,
-        "first_call_ms": 1.218077
+        "load_ms": 8.994456,
+        "run_ms": 16.903809,
+        "instantiate_ms": 4.239684,
+        "first_call_ms": 1.327267
       }
     },
     "compute_reference": {
@@ -88,12 +88,12 @@
         "blocks": 0,
         "wasm_bytes": 0,
         "engine_bytes": 0,
-        "peak_guest_bytes": 1142784,
+        "peak_guest_bytes": 1159168,
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 8.892976,
-        "run_ms": 437.202224,
+        "load_ms": 8.858731,
+        "run_ms": 389.13551,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }

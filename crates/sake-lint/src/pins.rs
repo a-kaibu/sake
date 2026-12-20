@@ -156,6 +156,27 @@ pub fn guards_tested(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 行 `line` が関数 `name` を宣言するか。`fn` の前には可視性 (`pub`・`pub(..)`) と `const`・`unsafe`・`async` だけを許す
+/// (可視性の書き方を並べた表にしない: `pub(in crate::win) const fn` のような組み合わせも見つける)。
+fn declares_fn(line: &str, name: &str) -> bool {
+    let code = line.trim_start();
+    let Some((head, rest)) = code.split_once("fn ") else { return false };
+    let mut head = head.trim();
+    while !head.is_empty() {
+        if let Some(inside) = head.strip_prefix("pub(") {
+            let Some((_, after)) = inside.split_once(')') else { return false };
+            head = after.trim_start();
+            continue;
+        }
+        let (word, after) = head.split_once(' ').unwrap_or((head, ""));
+        if !["pub", "const", "unsafe", "async"].contains(&word) {
+            return false;
+        }
+        head = after.trim_start();
+    }
+    rest.strip_prefix(name).is_some_and(|after| after.starts_with(['(', '<']))
+}
+
 /// 守る関数 `ファイル 関数` (関数は cargo-mutants の名前の書き方、`型::名前` か `<impl T for U>::名前`) が
 /// 製品のコードにあるか。無ければ理由。名前を変えたり動かしたりしたら、同じ PR で台帳を直させる。
 fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
@@ -166,12 +187,7 @@ fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
         return Some(format!("{file} が無い"));
     }
     let last = name.rsplit("::").next().unwrap_or(name);
-    let declared = repo.text(file).lines().any(|line| {
-        let code = line.trim_start();
-        ["fn ", "pub fn ", "pub(crate) fn ", "pub(super) fn ", "pub(in crate::win) fn ", "pub(in crate::win::gdi32) fn ", "const fn ", "pub const fn ", "pub(crate) const fn "]
-            .iter()
-            .any(|head| code.strip_prefix(head).is_some_and(|rest| rest.strip_prefix(last).is_some_and(|after| after.starts_with(['(', '<']))))
-    });
+    let declared = repo.text(file).lines().any(|line| declares_fn(line, last));
     if declared { None } else { Some(format!("{file} に fn {last} が無い")) }
 }
 
@@ -235,3 +251,18 @@ pub(crate) const GUARDS_RULE: Rule = Rule {
     check: guards_tested,
     breaks: &[missing_test, live_rule, renamed_function, no_functions],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::declares_fn;
+
+    #[test]
+    fn a_declaration_is_found_with_any_visibility_and_qualifiers() {
+        for line in ["fn woken(", "    pub(in crate::win) const fn woken(outcome: WaitOutcome)", "pub(crate) unsafe fn woken<T>(", "pub const fn woken("] {
+            assert!(declares_fn(line, "woken"), "{line}");
+        }
+        for line in ["    let f = woken(outcome);", "// fn woken(", "fn woken_all(", "    pub fn wake(", "let x = |fn woken(| 0;"] {
+            assert!(!declares_fn(line, "woken"), "{line}");
+        }
+    }
+}

@@ -2,8 +2,6 @@
 //! 頁は基準の経路でたどった後で表に載せる。
 
 use kome::Access;
-use sake_guestmem::PAGE_BITS;
-
 use kome::ProcessId;
 
 use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Table, Transfer};
@@ -61,14 +59,12 @@ impl Memory<'_> {
         if done < len {
             return false;
         }
-        let moved = pieces.iter().filter(|(_, _, bytes)| *bytes != 0).all(|&(position, from, bytes)| {
-            let until = from.saturating_add(bytes);
-            match transfer {
-                Transfer::Probe => true,
-                Transfer::Load(out) => out.get_mut(from..until).is_some_and(|target| self.region.read(position, target)),
-                Transfer::Store(data) => data.get(from..until).is_some_and(|source| self.region.write(position, source)),
+        let mut moved = true;
+        for (position, from, bytes) in pieces {
+            if bytes != 0 && moved {
+                moved = self.move_piece(transfer, position, from, bytes);
             }
-        });
+        }
         if !moved {
             self.broken.get_or_insert(MemoryBroken::TableOutsideRegion);
         }
@@ -92,8 +88,32 @@ impl Memory<'_> {
         self.fill_table(u64::from(addr), access);
         // 32 ビットを越えた先には何も無い (基準の経路が拒んでいる) ので、終わりの頁は 32 ビットの中でだけ載せる。
         let last = u64::from(addr).saturating_add(len64(len)).saturating_sub(1);
-        if last >> PAGE_BITS != u64::from(addr) >> PAGE_BITS && last < 1u64 << 32 {
+        if (last & !PAGE_LAST) != (u64::from(addr) & !PAGE_LAST) && last < 1u64 << 32 {
             self.fill_table(last, access);
+        }
+    }
+
+    /// 範囲の中の位置 `from` から `bytes` バイトを、線形領域の位置 `position` で確かめるか読むか書く。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲が転送の切れ端の外か、領域がその位置を読み書きできなければ偽
+    /// - 後: 確かめるだけなら真。読むなら領域から切れ端へ、書くなら切れ端から領域へ写して真 @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.region, transfer
+    ///
+    /// 篩型で絞らない: どの位置と長さでも呼べる (切れ端の外は偽を返す)。
+    #[flux_rs::sig(fn(&mut Self, &mut Transfer, position: u64, from: usize, bytes: usize) -> bool)]
+    fn move_piece(&mut self, transfer: &mut Transfer<'_>, position: u64, from: usize, bytes: usize) -> bool {
+        let until = from.saturating_add(bytes);
+        match transfer {
+            Transfer::Probe => true,
+            Transfer::Load(out) => match out.get_mut(from..until) {
+                Some(target) => self.region.read(position, target),
+                None => false,
+            },
+            Transfer::Store(data) => match data.get(from..until) {
+                Some(source) => self.region.write(position, source),
+                None => false,
+            },
         }
     }
 }
