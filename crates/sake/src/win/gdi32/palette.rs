@@ -38,7 +38,7 @@ const MEASURED_OBJECT: u32 = 124;
 
 /// # 契約
 /// - 拒む: 1025 より多い項目なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す。見出しを読めなければ access violation。項目を読めなければ読めない項目を 0 とする @test(the_palette_scenario_translated_matches_windows)
+/// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す。見出しを読めなければ access violation。項目が (一部でも) 読めなければ 0 @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
@@ -59,8 +59,10 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
         return Err(unsupported(API, Gdi32Case::Over1025Entries));
     }
     let len = usize::from(count).saturating_mul(4);
-    let mut bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical.wrapping_add(4)), len).or_none()?.unwrap_or_default();
-    bytes.resize(len, 0);
+    // 実機 (このマシンで直接測定 — target/palprobe): 項目の並びが一部でも読めなければ例外は起きず 0 を返す (0 埋めにはならない)。
+    let Some(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical.wrapping_add(4)), len).or_none()? else {
+        return Ok(Reply::Return(0));
+    };
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = ctx.dll_mut().insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
