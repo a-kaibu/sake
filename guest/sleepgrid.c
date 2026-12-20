@@ -11,6 +11,8 @@
  *
  * 実機は実行ごとに揺れるので、どれも 5 回測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
+ * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
+ * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
  * 行: <場合>=<値>。
  */
 #include "out.h"
@@ -177,7 +179,6 @@ void entry(void) {
     line("period1.sleep1.millis", sleep_millis(1));
     line("period1.sleep2.millis", sleep_millis(2));
     line("period1.sleep5.millis", sleep_millis(5));
-    line("period1.sleep1.run", sleep_run(1));
     line("period1.sleep1.interrupts", sleep_interrupts(1));
     line("period1.end", timeEndPeriod(1));
     line("ended.sleep1.interrupts", sleep_interrupts(1));
