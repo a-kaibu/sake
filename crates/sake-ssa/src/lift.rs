@@ -420,6 +420,42 @@ impl Exec<'_> {
         }
     }
 
+    /// XADD: 足した値を宛先へ書き、宛先の前の値を源のレジスタへ置く (源と宛先が同じレジスタなら和が残る)。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ XADD (フラグは ADD と同じ、源のレジスタを置いてから宛先を書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store, self.lazy
+    fn xadd(&mut self, width: Width, dst: Place, src: RegRef) {
+        let a = self.read(width, dst);
+        let b = self.old_part(src);
+        let zero = self.b.c(0);
+        let (sum, flags) = self.b.add(width, a, b, zero);
+        self.status_lazy(LazyOp { kind: LazyKind::Add, width, keeps_carry: false }, a, b, flags);
+        self.set_part(src, a);
+        self.write(width, dst, sum);
+    }
+
+    /// CMPXCHG: 累算器と宛先を比べ (フラグは CMP と同じ)、等しければ源を、違えば宛先の値をそのまま宛先へ書き
+    /// (メモリなら必ず書く)、累算器を宛先の前の値にする。等しいときは累算器と前の値が同じなので、累算器へは
+    /// どちらでも前の値を置けばよい。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ CMPXCHG (宛先へは必ず書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store, self.lazy
+    fn cmpxchg(&mut self, width: Width, dst: Place, src: RegRef) {
+        let acc = RegRef::accumulator(width);
+        let expected = self.old_part(acc);
+        let found = self.read(width, dst);
+        let zero = self.b.c(0);
+        let (_, flags) = self.b.sub(width, expected, found, zero);
+        self.status_lazy(LazyOp { kind: LazyKind::Sub, width, keeps_carry: false }, expected, found, flags);
+        let equal = self.b.bin(Bin::Eq, expected, found);
+        let replacement = self.old_part(src);
+        let written = self.b.select(equal, replacement, found);
+        self.set_part(acc, found);
+        self.write(width, dst, written);
+    }
+
     /// # 契約
     /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next, self.store, self.lazy
@@ -517,6 +553,8 @@ impl Exec<'_> {
                 self.set_part(b, value);
                 self.write(width, a, other);
             }
+            Op::Xadd { width, dst, src } => self.xadd(width, dst, src),
+            Op::Cmpxchg { width, dst, src } => self.cmpxchg(width, dst, src),
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
             Op::Shift { op, width, dst, count } => {
@@ -568,8 +606,6 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::Xadd { .. }
-            | Op::Cmpxchg { .. }
             | Op::Pushad
             | Op::Popad
             | Op::Pushfd

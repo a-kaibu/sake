@@ -35,20 +35,6 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
-kind = "Xadd"
-ops = "XADD"
-why = "LOCK つきでは読み出しと書き込みが一つの不可分な作用で、並列の worker (段階 9) のメモリ順序の模型と一緒に決める。命令の作用の不可分さ (Atomicity) は持つが、読みと書きの組を一つの作用にする表現が無い"
-lift_in = "F"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
-kind = "Cmpxchg"
-ops = "CMPXCHG"
-why = "比べた結果で書き込むかが決まる条件つきの書き込みで、LOCK つきは不可分。SSA の書き込みの作用は条件を持たず、不可分な読み書きの組も無い (XADD と同じく段階 9 で決める)"
-lift_in = "F"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
 kind = "PushPopAll"
 ops = "PUSHAD・POPAD"
 why = "参照実行器は 8 つのレジスタの 32 バイトを一つの書き込み (POPAD は一つの読み出し) として行い、ページを跨いで途中で失敗すれば何も書かない。SSA の作用の幅は 1・2・4 バイトだけで、命令の書き込みは最後に一つという約束なので、32 バイトの作用が要る"
