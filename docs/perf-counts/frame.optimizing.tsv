@@ -1,34 +1,34 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	6077260
+alloc_bytes	6713885
 alloc_bytes [API]	12938
 alloc_bytes [入口] 呼び出しの復帰	4432
 alloc_bytes [参照実行] 冷たい入口	256
 alloc_bytes [段] Effectの処理	18961
 alloc_bytes [段] つなぎ	48
 alloc_bytes [段] サービス	8896
-alloc_bytes [段] 初回呼び出し	404278
-alloc_bytes [段] 実行	50890
-alloc_bytes [段] 持ち上げ(SSA)	1029360
-alloc_bytes [段] 生成(最適化の段)	518831
-alloc_bytes [段] 簡約	775144
-alloc_bytes [段] 読み込み(instantiate)	849867
+alloc_bytes [段] 初回呼び出し	404830
+alloc_bytes [段] 実行	530075
+alloc_bytes [段] 持ち上げ(SSA)	1279984
+alloc_bytes [段] 生成(最適化の段)	682644
+alloc_bytes [段] 簡約	959257
+alloc_bytes [段] 読み込み(instantiate)	404161
 alloc_bytes [段] 起動	1433475
-alloc_bytes [段] 重複ロードの削減	9512
-allocs	16531
+alloc_bytes [段] 重複ロードの削減	13556
+allocs	11125
 allocs [API]	796
 allocs [入口] 呼び出しの復帰	60
 allocs [参照実行] 冷たい入口	1
 allocs [段] Effectの処理	12
 allocs [段] つなぎ	2
 allocs [段] サービス	4
-allocs [段] 初回呼び出し	137
-allocs [段] 実行	234
-allocs [段] 持ち上げ(SSA)	829
-allocs [段] 生成(最適化の段)	1754
-allocs [段] 簡約	759
-allocs [段] 読み込み(instantiate)	11326
+allocs [段] 初回呼び出し	138
+allocs [段] 実行	742
+allocs [段] 持ち上げ(SSA)	1067
+allocs [段] 生成(最適化の段)	2228
+allocs [段] 簡約	971
+allocs [段] 読み込み(instantiate)	4449
 allocs [段] 起動	295
-allocs [段] 重複ロードの削減	83
+allocs [段] 重複ロードの削減	121
 calls [API]	825
 calls [kome] advance	1
 calls [kome] complete	743
@@ -37,29 +37,29 @@ calls [kome] poll_effect	2338
 calls [kome] publish_io	743
 calls [kome] relinquish	839
 calls [入口] 呼び出しの復帰	14
-calls [参照実行] 冷たい入口	1239
+calls [参照実行] 冷たい入口	1219
 calls [段] Effectの処理	840
 calls [段] I/Oの終端	839
-calls [段] つなぎ	1897
+calls [段] つなぎ	1902
 calls [段] サービス	839
 calls [段] 入力	839
 calls [段] 出力	1679
-calls [段] 初回呼び出し	85
+calls [段] 初回呼び出し	86
 calls [段] 実行	839
 calls [段] 後始末	1
-calls [段] 持ち上げ(SSA)	85
-calls [段] 生成(最適化の段)	85
-calls [段] 簡約	85
-calls [段] 読み込み(instantiate)	85
+calls [段] 持ち上げ(SSA)	109
+calls [段] 生成(最適化の段)	109
+calls [段] 簡約	109
+calls [段] 読み込み(instantiate)	29
 calls [段] 起動	1
-calls [段] 重複ロードの削減	85
+calls [段] 重複ロードの削減	109
 exit	42
 experience.peak.backings	6
 experience.peak.guest_bytes	1101824
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
-fallback.cold	1239
+fallback.cold	1219
 fallback.inside	0
 fallback.short	0
 fallback.unplaced	0
@@ -89,16 +89,16 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	83423323
-jit.calls	1897
-jit.compiled	46162
+instructions	87419733
+jit.calls	1902
+jit.compiled	46415
 jit.deduped	0
 jit.flushes	0
-jit.interpreted	9634
+jit.interpreted	9381
 jit.invalidated	0
-jit.optimized	85
-jit.optimized_steps	46162
-jit.translated	85
-jit.wasm_bytes	92383
+jit.optimized	109
+jit.optimized_steps	46415
+jit.translated	109
+jit.wasm_bytes	126486
 peak_guest_bytes	1101824
 steps	55796

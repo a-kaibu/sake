@@ -1,30 +1,30 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	4585910
+alloc_bytes	4585590
 alloc_bytes [API]	35217
 alloc_bytes [参照実行] 冷たい入口	256
 alloc_bytes [段] Effectの処理	16404
 alloc_bytes [段] つなぎ	48
 alloc_bytes [段] サービス	9440
 alloc_bytes [段] 初回呼び出し	255790
-alloc_bytes [段] 実行	34682
-alloc_bytes [段] 持ち上げ(SSA)	597200
-alloc_bytes [段] 生成(最適化の段)	309351
-alloc_bytes [段] 簡約	450757
-alloc_bytes [段] 読み込み(instantiate)	471613
+alloc_bytes [段] 実行	211610
+alloc_bytes [段] 持ち上げ(SSA)	614736
+alloc_bytes [段] 生成(最適化の段)	318812
+alloc_bytes [段] 簡約	465088
+alloc_bytes [段] 読み込み(instantiate)	253037
 alloc_bytes [段] 起動	1436611
 alloc_bytes [段] 重複ロードの削減	3803
-allocs	10332
+allocs	7582
 allocs [API]	1228
 allocs [参照実行] 冷たい入口	1
 allocs [段] Effectの処理	12
 allocs [段] つなぎ	2
 allocs [段] サービス	5
 allocs [段] 初回呼び出し	96
-allocs [段] 実行	208
-allocs [段] 持ち上げ(SSA)	483
-allocs [段] 生成(最適化の段)	1001
-allocs [段] 簡約	423
-allocs [段] 読み込み(instantiate)	6268
+allocs [段] 実行	493
+allocs [段] 持ち上げ(SSA)	502
+allocs [段] 生成(最適化の段)	1045
+allocs [段] 簡約	441
+allocs [段] 読み込み(instantiate)	3152
 allocs [段] 起動	316
 allocs [段] 重複ロードの削減	34
 calls [API]	1087
@@ -34,7 +34,7 @@ calls [kome] grant	1087
 calls [kome] poll_effect	2983
 calls [kome] publish_io	937
 calls [kome] relinquish	1087
-calls [参照実行] 冷たい入口	901
+calls [参照実行] 冷たい入口	892
 calls [段] Effectの処理	1088
 calls [段] I/Oの終端	1087
 calls [段] つなぎ	2603
@@ -44,19 +44,19 @@ calls [段] 出力	2175
 calls [段] 初回呼び出し	47
 calls [段] 実行	1087
 calls [段] 後始末	1
-calls [段] 持ち上げ(SSA)	47
-calls [段] 生成(最適化の段)	47
-calls [段] 簡約	47
-calls [段] 読み込み(instantiate)	47
+calls [段] 持ち上げ(SSA)	49
+calls [段] 生成(最適化の段)	49
+calls [段] 簡約	49
+calls [段] 読み込み(instantiate)	22
 calls [段] 起動	1
-calls [段] 重複ロードの削減	47
+calls [段] 重複ロードの削減	49
 exit	42
 experience.peak.backings	6
 experience.peak.guest_bytes	1101824
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
-fallback.cold	901
+fallback.cold	892
 fallback.inside	0
 fallback.short	0
 fallback.unplaced	0
@@ -86,16 +86,16 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	64461477
+instructions	63203522
 jit.calls	2603
-jit.compiled	50187
+jit.compiled	50323
 jit.deduped	0
 jit.flushes	0
-jit.interpreted	6810
+jit.interpreted	6674
 jit.invalidated	0
-jit.optimized	47
-jit.optimized_steps	50187
-jit.translated	47
-jit.wasm_bytes	53645
+jit.optimized	49
+jit.optimized_steps	50323
+jit.translated	49
+jit.wasm_bytes	55164
 peak_guest_bytes	1114112
 steps	56997

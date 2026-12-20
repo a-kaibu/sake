@@ -23,19 +23,20 @@
       "translate": true,
       "baseline": {
         "steps": 992740,
-        "translated": 16,
+        "translated": 17,
         "invalidated": 0,
-        "blocks": 16,
-        "wasm_bytes": 18704,
-        "engine_bytes": 18704,
+        "blocks": 17,
+        "wasm_bytes": 19284,
+        "engine_bytes": 18014,
         "peak_guest_bytes": 2215936,
         "memory_calls": 30,
         "helper_calls": 0,
         "block_calls": 344,
-        "load_ms": 12.860693,
-        "run_ms": 20.405167,
-        "instantiate_ms": 1.870504,
-        "first_call_ms": 0.641239
+        "modules": 7,
+        "load_ms": 9.574817,
+        "run_ms": 17.185957,
+        "instantiate_ms": 1.85889,
+        "first_call_ms": 0.57997
       }
     },
     "headless_reference": {
@@ -52,8 +53,9 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 13.493245,
-        "run_ms": 153.681498,
+        "modules": 0,
+        "load_ms": 10.058528,
+        "run_ms": 149.654064,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -63,19 +65,20 @@
       "translate": true,
       "baseline": {
         "steps": 2664012,
-        "translated": 45,
+        "translated": 47,
         "invalidated": 0,
-        "blocks": 45,
-        "wasm_bytes": 31702,
-        "engine_bytes": 31702,
+        "blocks": 47,
+        "wasm_bytes": 33245,
+        "engine_bytes": 29944,
         "peak_guest_bytes": 1159168,
         "memory_calls": 14,
         "helper_calls": 0,
-        "block_calls": 395,
-        "load_ms": 8.994456,
-        "run_ms": 16.903809,
-        "instantiate_ms": 4.239684,
-        "first_call_ms": 1.327267
+        "block_calls": 391,
+        "modules": 21,
+        "load_ms": 9.684148,
+        "run_ms": 17.045112,
+        "instantiate_ms": 3.733856,
+        "first_call_ms": 1.260222
       }
     },
     "compute_reference": {
@@ -92,8 +95,9 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 8.858731,
-        "run_ms": 389.13551,
+        "modules": 0,
+        "load_ms": 9.399408,
+        "run_ms": 392.420529,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
