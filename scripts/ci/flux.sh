@@ -35,10 +35,14 @@ if [ "${#crates[@]}" -eq 0 ]; then
 fi
 # kome は `cfg(flux)` のときだけ Flux の標準ライブラリの篩型 (flux_core) を読む。その置き場を渡す。
 lib="${FLUX_HOME:-$HOME/.flux}/sysroot/lib"
+# 全ての crate を一度の cargo flux で検査する。crate ごとに `-p` で分けて呼ぶと、選んだ crate ごとに依存の features の
+# 組が変わり、共通の依存 (sake-wasm など) を何度も検査し直す (sake-wasm 一つで約 5 分、CI で 10 分のうち半分)。
+packages=()
 for name in "${crates[@]}"; do
-    RUSTFLAGS="-L $lib" cargo flux -p "$name"
-    echo "ok        cargo flux -p $name"
+    packages+=(-p "$name")
 done
+RUSTFLAGS="-L $lib" cargo flux "${packages[@]}"
+echo "ok        cargo flux ${crates[*]}"
 
 # 検査器が本物の誤りを検出することの確認。shift の回数 0 の早期の return を、起こらない条件
 # (count % 32 は 32 にならない) に変えると、回数 0 で `count - 1` が本当に下へ桁あふれする。

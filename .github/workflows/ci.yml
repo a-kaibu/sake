@@ -227,11 +227,16 @@ jobs:
         run: scripts/ci/bench.sh
 
   trials:
-    # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
+    # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
+    # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
+    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -243,7 +248,21 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/ci/trials.sh
+      - name: 体験版のプロファイルと数
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trials
+          path: |
+            target/trials-out/*.sakeprof
+            target/trials-out/*.summary
+            target/trials-out/*.triage.json
+            target/trials-out/*.seconds
+            target/trials-out/*.log
+          if-no-files-found: warn
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
@@ -376,7 +395,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
-      # ツールチェーンと cargo のキャッシュの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
+      # ツールチェーンと cargo のキャッシュと一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
       # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
       # 付け、ゲストが target/guest に作るファイルに引き継がれて実機の golden (属性 0x20) と食い違う。今までは
       # rust-cache が target を戻していたので出なかった (この変更でキャッシュの鍵が変わり、空から始まって出た)。
@@ -385,9 +404,13 @@ jobs:
           mkdir -p target
           root=$(cygpath -w "$RUNNER_TEMP")
           mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
+          mkdir -p "$RUNNER_TEMP/tmp"
           {
             echo "CARGO_HOME=$root\\cargo"
             echo "RUSTUP_HOME=$root\\rustup"
+            # 一時ファイル (rustc・リンカ・試験の Scratch) も D: に置く。既定の TEMP は C: の利用者の下。
+            echo "TEMP=$root\\tmp"
+            echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install

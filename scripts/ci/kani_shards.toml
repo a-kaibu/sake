@@ -29,6 +29,9 @@ proofs = [
     "sake:tick_words_round_trip",
     "sake:tick_clock_phase_is_monotonic",
     "sake:tick_clock_euclidean_order",
+    "sake:performance_count_is_monotonic_and_never_zero",
+    "sake:performance_count_tracks_the_clock",
+    "sake:performance_frequency_is_one_second_of_ticks",
   ],
   [
     "sake:file_read_completion_selects_only_reported_prefix",

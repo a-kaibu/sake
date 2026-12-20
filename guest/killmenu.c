@@ -10,7 +10,7 @@
  * - 番号で消す: ポップアップの中の項目、無い番号。無いハンドル。
  * - それぞれの答え・最後のエラー・項目の数・その間に手続きへ来たメッセージの数。
  * - 消した後の DrawMenuBar の答え・最後のエラー・WM_UAHMEASUREMENUITEM の数・その間のメッセージ (番号、登録した
- *   ものは 0xC000、WM_GETICON は wParam も) と、残った最上段の項目の長方形。続けてもう一度、ポップアップの中の項目だけを
+ *   ものは 0xC000、WM_GETICON は wParam も、WM_UAHINITMENU は UAHMENU の旗も) と、残った最上段の項目の長方形。続けてもう一度、ポップアップの中の項目だけを
  *   消した後、最上段のコマンドの項目を消した後、消せなかった後の DrawMenuBar。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
@@ -65,6 +65,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (tracing) {
         put_value("  msg", msg < 0xC000u ? msg : 0xC000u);
         put_value(" wparam", msg == 0x007Fu ? wparam : 0u);
+        if (msg == 0x0093u) {
+            put_value(" flags", ((const DWORD *)lparam)[2]);
+        }
         put("\r\n");
     }
     if (msg == 0x0094u) {
@@ -90,6 +93,40 @@ static void draw(const char *name, HWND window) {
     put("\r\n");
 }
 
+/* 行の全ての項目の長方形 (GetMenuItemRect) と、その最後のエラー・間に手続きへ来たメッセージ。失敗した項目は 0 の長方形を書く。 */
+static void rects(const char *name, HWND window, HMENU menu) {
+    int count;
+    int i;
+    count = GetMenuItemCount(menu);
+    for (i = 0; i < count; i++) {
+        RECT rect;
+        rect.left = 0;
+        rect.top = 0;
+        rect.right = 0;
+        rect.bottom = 0;
+        BOOL done;
+        messages = 0;
+        put(name);
+        put_value(".item", (DWORD)i);
+        put("\r\n");
+        tracing = 1;
+        SetLastError(MARK);
+        done = GetMenuItemRect(window, menu, (UINT)i, &rect);
+        tracing = 0;
+        put_value("  ok", (DWORD)done);
+        put_value(" error", GetLastError());
+        put_value(" messages", messages);
+        put_value(" rect", (DWORD)rect.left);
+        put(",");
+        put_hex((DWORD)rect.top);
+        put(",");
+        put_hex((DWORD)rect.right);
+        put(",");
+        put_hex((DWORD)rect.bottom);
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc;
@@ -98,8 +135,6 @@ void entry(void) {
     HMENU popup7;
     HMENU nested;
     HMENU popup2;
-    int count;
-    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("killmenu: start\r\n");
     module = GetModuleHandleA(NULL);
@@ -145,20 +180,7 @@ void entry(void) {
     del("bad", (HMENU)0x1234, 0, MF_BYPOSITION);
 
     draw("draw", window);
-    count = GetMenuItemCount(menu);
-    for (i = 0; i < count; i++) {
-        RECT rect;
-        put_value("rect.item", (DWORD)i);
-        put_value(" ok", (DWORD)GetMenuItemRect(window, menu, (UINT)i, &rect));
-        put_value(" rect", (DWORD)rect.left);
-        put(",");
-        put_hex((DWORD)rect.top);
-        put(",");
-        put_hex((DWORD)rect.right);
-        put(",");
-        put_hex((DWORD)rect.bottom);
-        put("\r\n");
-    }
+    rects("rect", window, menu);
     draw("draw.again", window);
     del("nested.only", menu, 40014, MF_BYCOMMAND);
     draw("draw.nested", window);
@@ -166,6 +188,12 @@ void entry(void) {
     draw("draw.top", window);
     del("top.missing", menu, 30, MF_BYPOSITION);
     draw("draw.missing", window);
+    /* 並べた後に位置で消すと、並べ直すまで長方形を答えない (並べた長方形を忘れる)。 */
+    rects("laid", window, menu);
+    del("laid.delete", menu, 0, MF_BYPOSITION);
+    rects("unlaid", window, menu);
+    draw("draw.relaid", window);
+    rects("relaid", window, menu);
     DestroyWindow(window);
     put("killmenu: end\r\n");
     ExitProcess(42);

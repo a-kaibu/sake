@@ -1,7 +1,7 @@
 # 試験で守る約束の台帳。sake-lint の guards-tested が照合する。
 #
-# 実装の行を文字列で固定していた規則 (Kind::Pin) を消すとき、同じ誤りを捕まえる試験をここに挙げる。
-# 消す前に、その規則の壊し方 (breaks) を製品のコードに当てて、挙げた試験が落ちることを確かめる。
+# 実装の行を文字列で固定していた規則 (Pin、今は全て消した) の代わりに、同じ誤りを捕まえる試験をここに挙げる。
+# 消す前に、その規則の壊し方 (breaks) を製品のコードに当てて、挙げた試験が落ちることを確かめた。
 # - replaces: 消した規則の名前 (今ある規則の名前は書けない)。
 # - keeps: 守る振る舞い。
 # - tests: 壊すと落ちる試験 (docs/tests.txt の名前)。
@@ -1327,4 +1327,51 @@ functions = [
     "crates/sake-host-native/src/lib.rs NativeHost::input",
     "crates/sake-host-native/src/lib.rs NativeHost::next_input",
     "crates/sake-host-native/src/lib.rs NativeHost::halted",
+]
+
+[[guard]]
+replaces = "menu-draw"
+keeps = "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り (並べる前 0x200、並べた後 0xa00、活性でない色で 0x10 を足す)、位置で消したメニューを付けたウィンドウは並べた長方形を忘れて次の GetMenuItemRect が WM_UAHINITMENU を一度送ってから並べ直し、WM_GETICON はウィンドウで最初の枠の変化の時だけ送り、DestroyWindow は前面の後ろの活性のウィンドウのフォーカスだけを外す (Windows 実機 guest/showframed・menuicon・killmenu・createerr)"
+tests = [
+    "sake::guests createerr::any_working_host_matches_windows",
+    "sake::guests createerr::the_default_host_matches_windows",
+    "sake::guests killmenu::any_working_host_matches_windows",
+    "sake::guests killmenu::the_default_host_matches_windows",
+    "sake::guests menuicon::any_working_host_matches_windows",
+    "sake::guests menuicon::the_default_host_matches_windows",
+    "sake::guests showframed::any_working_host_matches_windows",
+    "sake::guests showframed::the_default_host_matches_windows",
+    "sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid",
+]
+functions = [
+    "crates/sake/src/win/user32/api.rs hide_steps",
+    "crates/sake/src/win/user32/menu/mod.rs Bar::relaid_flags",
+    "crates/sake/src/win/user32/menu/mod.rs Menu::relaid_flags",
+    "crates/sake/src/win/user32/menu/mod.rs calc_size",
+    "crates/sake/src/win/user32/menu/mod.rs draw_item_bytes",
+    "crates/sake/src/win/user32/menu/rect.rs bar_layout",
+    "crates/sake/src/win/user32/menu/rect.rs get_menu_item_rect",
+    "crates/sake/src/win/user32/menu/rect.rs item_rect",
+    "crates/sake/src/win/user32/menu/rect.rs relaid",
+    "crates/sake/src/win/user32/menu/set.rs frame_changed",
+    "crates/sake/src/win/user32/menu/system.rs delete_menu",
+    "crates/sake/src/win/user32/menu/system.rs forget_layout",
+]
+
+[[guard]]
+replaces = "v8-first-call"
+keeps = "読み込んだブロックの関数はどれも初回呼び出し (V8 の遅延コンパイル) を読み込みの中で済ませる: つなぎの module の warm が EFLAGS を TF だけにし遅延したフラグを消して一度呼び、Interpret で返ったかを答え (TF・EFLAGS の位置・Interpret の番号は Rust の定数から生成し、JavaScript に写しは無い)、ホストは答えた関数だけを数え、答えない関数があれば読み込みを失敗にする。ブロックの module のバイト列はいつも違え (通し番号はプロセスで一つ)、性能のゲートは測った全ての _ms を基準に書き、前後の比較の子プロセスは --single-threaded でなければ測らない"
+tests = [
+    "sake-node::node node::fresh_block_bytes_run_the_same_as_windows",
+    "sake-node::node node::the_ab_child_refuses_to_measure_with_background_threads",
+    "sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks",
+    "sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes",
+    "sake-wasm::caller the_first_call_answers_missing_for_an_empty_or_outside_slot",
+    "sake-wasm::caller the_first_call_answers_zero_when_the_block_runs_instructions",
+    "sake-wasm::caller the_first_call_runs_the_block_with_only_the_trap_flag",
+]
+functions = [
+    "crates/sake-wasm/src/chain.rs refuse_missing",
+    "crates/sake-wasm/src/chain.rs store_state_word",
+    "crates/sake-wasm/src/chain.rs warm_body",
 ]

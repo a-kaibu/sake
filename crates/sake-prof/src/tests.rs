@@ -108,10 +108,10 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     let every = core::num::NonZeroU64::new(DEFAULT_EVERY);
     assert_eq!(
         parse(args("run game.exe")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, bench: false, record: None })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, bench: false, record: None, clock: crate::cli::HostClock::Real })
     );
     assert_eq!(
-        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --bench --record t.trace --args kernel32!Create*,user32!* --args-limit 3")),
+        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --bench --record t.trace --virtual-clock --args kernel32!Create*,user32!* --args-limit 3")),
         Ok(Command::Run {
             exe: PathBuf::from("game.exe"),
             measure: measure("a.sakeprof", Engine::Reference, None, Some("kernel32!Create*,user32!*"), 3),
@@ -120,6 +120,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
             code_page: Some(sake::run::CodePage::Western),
             bench: true,
             record: Some(PathBuf::from("t.trace")),
+            clock: crate::cli::HostClock::Virtual,
         })
     );
     assert_eq!(
