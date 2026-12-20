@@ -909,6 +909,8 @@ sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
 sake::guests menuicon::any_working_host_matches_windows
 sake::guests menuicon::the_default_host_matches_windows
+sake::guests menusep::any_working_host_matches_windows
+sake::guests menusep::the_default_host_matches_windows
 sake::guests menustate::any_working_host_matches_windows
 sake::guests menustate::the_default_host_matches_windows
 sake::guests metricfirst::any_working_host_matches_windows

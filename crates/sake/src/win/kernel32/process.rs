@@ -27,8 +27,9 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
+    api!(Kernel32, "GetCommandLineW", get_command_line_w),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
@@ -54,6 +55,8 @@ pub(in crate::win) struct Process {
     exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
     command_line: u32,
+    /// 同じコマンド行の UTF-16 (0 の語で終わる。GetCommandLineW が返す、A 版とは別の場所)。
+    command_line_wide: u32,
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
     desktop: u32,
     title: u32,
@@ -67,7 +70,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
-    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows)
+    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、続けてデスクトップの名前・題・コマンド行の UTF-16 を置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
     pub(in crate::win) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
@@ -93,6 +96,8 @@ impl Windows {
         let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
         let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
         let title_wide_at = append_wide(&mut text, &title_wide)?;
+        let command_wide: Vec<u16> = program.command_line().encode_utf16().collect();
+        let command_wide_at = append_wide(&mut text, &command_wide)?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -100,7 +105,7 @@ impl Windows {
         };
         abi::write_bytes(self.core.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
-        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
+        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), command_line_wide: at(command_wide_at)?, desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
         Ok(Ok(()))
     }
 
@@ -137,6 +142,17 @@ impl Windows {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().process_text.command_line))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 置いたコマンド行の UTF-16 (A 版とは別の所) の番地を返し、最後のエラーは変えない @test(sake::guests process::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().process_text.command_line_wide))
 }
 
 /// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を

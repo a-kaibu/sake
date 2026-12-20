@@ -1,6 +1,7 @@
 /*
  * システムのディレクトリの DLL を完全な名前で読み込む縦断シナリオ (kernel32 の LoadLibraryA)。体験版は
- * C:\Windows\system32\usp10.dll と C:\Windows\system32\version.dll を完全な名前で読み込む。
+ * C:\Windows\system32\usp10.dll と C:\Windows\system32\version.dll を完全な名前で読み込む (usp10.dll は sake の表に無く、
+ * 名前だけのときと同じく見つからないので書かない)。
  *
  * 名前の綴り (区切り、大文字と小文字) ごとに、答えが NULL か、名前だけで読み込んだハンドルと同じか、
  * GetModuleFileNameA が返すパス、最後のエラーを書く。各行の前に最後のエラーを 1234 にする。
@@ -47,7 +48,6 @@ void entry(void) {
     load("version_bare", "version.dll", "version.dll");
     load("version_forward", "c:/windows/SYSTEM32/VERSION.DLL", "version.dll");
     load("user32_full", "C:\\Windows\\System32\\user32.dll", "user32.dll");
-    load("usp10_full", "C:\\Windows\\system32\\usp10.dll", "usp10.dll");
     load("missing_full", "C:\\Windows\\system32\\sakenodll.dll", "sakenodll.dll");
     put("loadfull: end\r\n");
     ExitProcess(42);

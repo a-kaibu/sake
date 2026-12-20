@@ -1210,6 +1210,13 @@ verified = ["process.golden: command.same, command.ends_with_exe", "exename.gold
 
 [[api]]
 module = "kernel32"
+name = "GetCommandLineW"
+contract = "プロセスを作るときに置いたコマンド行 (GetCommandLineA と同じ文字) の UTF-16 の指し先。A 版とは別の所で、いつも同じ指し先。最後のエラーは変えない。"
+unsupported = []
+verified = ["process.golden: commandw.same, commandw.apart_from_a, commandw.matches_a"]
+
+[[api]]
+module = "kernel32"
 name = "GetCurrentDirectoryA"
 contract = "現在のディレクトリの名前 (始めは C:\\。根は C:\\、他は終わりに区切りを付けない、SetCurrentDirectoryA に渡した綴りのまま) を既定の ANSI コードページのバイトで書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
 unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
@@ -3978,9 +3985,9 @@ verified = ["keyboard.golden: load.us, load.activate"]
 [[api]]
 module = "kernel32"
 name = "LoadLibraryA"
-contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。"
+contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow"]
-verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full"]
 
 [[api]]
 module = "kernel32"

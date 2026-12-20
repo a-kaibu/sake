@@ -6,7 +6,7 @@
  * LCID_INSTALLED と LCID_SUPPORTED の列挙について、呼び返しに来た文字列を来た順に書き、地域ごとに setlocale が
  * 読む種類 (LOCALE_ILANGUAGE・LOCALE_SABBREVLANGNAME・LOCALE_SABBREVCTRYNAME・LOCALE_IDEFAULTCODEPAGE・
  * LOCALE_IDEFAULTANSICODEPAGE・LOCALE_SENGLANGUAGE・LOCALE_SENGCOUNTRY) の A 版の値を書く (印字できない
- * バイトは \xHH)。列挙の戻り値と最後のエラーも書く。0 と不正な旗の列挙も書く。
+ * バイトは \xHH)。列挙の戻り値と最後のエラーも書く。0 と不正な旗の列挙と、呼び返しが FALSE を返して止める列挙も書く。
  */
 #include "out.h"
 
@@ -20,6 +20,8 @@ IMPORT BOOL WINAPI EnumSystemLocalesA(BOOL(WINAPI *proc)(char *), DWORD flags);
 static const DWORD kinds[] = {0x0001u, 0x0003u, 0x0007u, 0x000Bu, 0x1004u, 0x1001u, 0x1002u};
 static DWORD calls;
 static BOOL details;
+/* 0 でなければ、この回数目の呼び返しで FALSE を返す。 */
+static DWORD stop_at;
 
 static void put_text(const char *text, int len) {
     static const char digits[] = "0123456789abcdef";
@@ -64,7 +66,7 @@ static BOOL WINAPI each(char *text) {
     put(" ");
     put(text);
     if (!details) {
-        return TRUE;
+        return calls != stop_at;
     }
     lcid = parse_hex(text);
     for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
@@ -117,6 +119,10 @@ void entry(void) {
     enumerate("both", LCID_INSTALLED | LCID_SUPPORTED, FALSE);
     enumerate("alternate", 4u, FALSE);
     enumerate("bad", 8u, FALSE);
+    stop_at = 3;
+    enumerate("stop", LCID_INSTALLED, FALSE);
+    stop_at = 1;
+    enumerate("stop_alternate", 4u, FALSE);
     put("locales: end\r\n");
     ExitProcess(42);
 }

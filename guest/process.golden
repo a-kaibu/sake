@@ -1,6 +1,9 @@
 process: start
 command.same=0x00000001
 command.ends_with_exe=0x00000001
+commandw.same=0x00000001
+commandw.apart_from_a=0x00000001
+commandw.matches_a=0x00000001
 module.error=0x00000000
 module.length_matches=0x00000001
 module.ends_with_exe=0x00000001

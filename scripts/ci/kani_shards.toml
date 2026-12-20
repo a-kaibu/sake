@@ -48,6 +48,7 @@ proofs = [
     "sake:findwin_title_fold",
     "sake:flush_instruction_cache_true",
     "sake:system32_file_names",
+    "sake:full_name_fresh_errors",
   ],
   [
     "sake:user_metric_wide_history_scope",

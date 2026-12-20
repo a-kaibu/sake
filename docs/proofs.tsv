@@ -101,3 +101,4 @@ flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハ
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
+full_name_fresh_errors	10	full_name_fresh: version・user32 と 7 バイトまでの任意の名前

@@ -1,7 +1,8 @@
 /*
- * プロセスの名前とコマンド行の縦断シナリオ (kernel32 の GetCommandLineA・GetModuleFileNameA):
+ * プロセスの名前とコマンド行の縦断シナリオ (kernel32 の GetCommandLineA・GetCommandLineW・GetModuleFileNameA):
  *
  * - GetCommandLineA はいつも同じ指し先を返し、コマンド行は実行ファイルの名前で終わる (引数が無い)。
+ * - GetCommandLineW もいつも同じ指し先 (A 版とは別の所) を返し、各語は A 版の各バイトと同じ (ASCII のパス)。
  * - GetModuleFileNameA (NULL と実行ファイルの基底) は実行ファイルのパスを返し、成功では最後のエラーを
  *   0 にする。収まらないときは size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER を返す。
  *   知らない基底は 0 と ERROR_MOD_NOT_FOUND。
@@ -14,6 +15,7 @@
 
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT DWORD WINAPI SetHandleCount(DWORD count);
+IMPORT const unsigned short *WINAPI GetCommandLineW(void);
 
 static int ends_with_name(const char *text, DWORD len, const char *name) {
     DWORD n = length(name);
@@ -56,6 +58,7 @@ static int same_prefix(DWORD n) {
 
 void entry(void) {
     LPCSTR command;
+    const unsigned short *wide;
     DWORD len, got, end;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("process: start\r\n");
@@ -67,6 +70,17 @@ void entry(void) {
         end--;
     }
     line("command.ends_with_exe", (DWORD)ends_with_name(command, end, "process.exe"));
+    wide = GetCommandLineW();
+    line("commandw.same", (DWORD)(wide == GetCommandLineW()));
+    line("commandw.apart_from_a", (DWORD)((const void *)wide != (const void *)command));
+    len = length(command);
+    got = 1;
+    for (end = 0; end <= len; end++) {
+        if (wide[end] != (unsigned short)(unsigned char)command[end]) {
+            got = 0;
+        }
+    }
+    line("commandw.matches_a", got);
 
     SetLastError(0x1234u);
     len = GetModuleFileNameA(NULL, full, sizeof(full));

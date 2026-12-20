@@ -116,6 +116,9 @@ InsertMenuItemA@16
 GetMenuStringA@20
 SetMenu@8
 DrawMenuBar@4
+CheckMenuItem@12
+EnableMenuItem@12
+AppendMenuA@16
     FrameRect@12
     InvertRect@8
     SetRect@20

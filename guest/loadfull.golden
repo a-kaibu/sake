@@ -1,0 +1,8 @@
+loadfull: start
+load.version_full null=0x00000000 error=0x000004d2 same_as_bare=0x00000001 path=C:\Windows\system32\version.dll
+load.version_again null=0x00000000 error=0x000004d2 same_as_bare=0x00000001 path=C:\Windows\system32\version.dll
+load.version_bare null=0x00000000 error=0x000004d2 same_as_bare=0x00000001 path=C:\Windows\system32\version.dll
+load.version_forward null=0x00000000 error=0x000004d2 same_as_bare=0x00000001 path=C:\Windows\system32\version.dll
+load.user32_full null=0x00000000 error=0x000036b7 same_as_bare=0x00000001 path=C:\Windows\System32\user32.dll
+load.missing_full null=0x00000001 error=0x0000007e same_as_bare=0x00000001
+loadfull: end

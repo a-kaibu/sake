@@ -503,15 +503,7 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
         Err(reply) => return Ok(reply),
     };
     if text.contains(['\\', '/']) {
-        // システムのディレクトリの DLL を完全な名前で読み込む体験版がある (C:\Windows\system32\usp10.dll)。sake の
-        // システムのディレクトリには表の DLL しか無いので、表に無い DLL は名前だけのときと同じく見つからない。
-        let Some(file) = system32_file(&text) else {
-            return Err(unsupported(api, Kernel32Case::NameWithPath));
-        };
-        if served(module_stem(&compared(file))) {
-            return Err(unsupported(api, Kernel32Case::ServedDllByFullName));
-        }
-        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
+        return load_full_name(ctx, api, &text);
     }
     let wanted = compared(&text);
     if let Some(base) = guest_module(ctx, api, &wanted)? {
@@ -740,7 +732,9 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 
 mod paths;
 pub(in crate::win) use paths::{PathSource, TablePath, path_source};
-use paths::{APISET_PATHS, KEPT, RESIDENT, named_path, system32_file};
+use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
+use fullname::load_full_name;
+mod fullname;
 
 #[cfg(kani)]
 mod proofs;
@@ -758,13 +752,13 @@ mod tests {
     /// 別のドライブ) は取り出さない。
     #[test]
     fn system32_names_split_like_the_trial() {
-        assert_eq!(super::system32_file(r"C:\Windows\system32\usp10.dll"), Some("usp10.dll"));
-        assert_eq!(super::system32_file("c:/WINDOWS/System32/usp10.dll"), Some("usp10.dll"));
-        assert_eq!(super::system32_file(r"C:\Windows\usp10.dll"), None);
-        assert_eq!(super::system32_file(r"C:\Windows\system32\sub\usp10.dll"), None);
-        assert_eq!(super::system32_file(r"C:\Windows\system32\"), None);
-        assert_eq!(super::system32_file(r"D:\Windows\system32\usp10.dll"), None);
-        assert_eq!(super::system32_file("usp10.dll"), None);
+        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\usp10.dll"), Some("usp10.dll"));
+        assert_eq!(super::paths::system32_file("c:/WINDOWS/System32/usp10.dll"), Some("usp10.dll"));
+        assert_eq!(super::paths::system32_file(r"C:\Windows\usp10.dll"), None);
+        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\sub\usp10.dll"), None);
+        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\"), None);
+        assert_eq!(super::paths::system32_file(r"D:\Windows\system32\usp10.dll"), None);
+        assert_eq!(super::paths::system32_file("usp10.dll"), None);
     }
 
     #[test]

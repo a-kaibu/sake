@@ -101,3 +101,22 @@ fn system32_file_names() {
     let spoiled = spoil && original != b'#';
     assert_eq!(super::paths::system32_shaped(&text), !(separated || spoiled));
 }
+
+/// 完全な名前で初めて読み込むときの最後のエラーは、version は変えず、user32 は ERROR_SXS_KEY_NOT_FOUND、他の 7 バイトまでの名前は
+/// 測っていない。
+#[kani::proof]
+#[kani::unwind(10)]
+fn full_name_fresh_errors() {
+    use super::fullname::{FreshError, full_name_fresh};
+    use crate::win::error::WinError;
+    assert_eq!(full_name_fresh("version"), FreshError::Kept);
+    assert_eq!(full_name_fresh("user32"), FreshError::Set(WinError::SXS_KEY_NOT_FOUND));
+    let bytes: [u8; 7] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    let Ok(stem) = core::str::from_utf8(&bytes[..len]) else { return };
+    let got = full_name_fresh(stem);
+    if stem != "version" && stem != "user32" {
+        assert_eq!(got, FreshError::Unmeasured);
+    }
+}
