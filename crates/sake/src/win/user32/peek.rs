@@ -54,7 +54,7 @@ pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
 /// # 契約
 /// - 前: 送られた段・投函・入力・描き直し・期限の来たタイマーのどれも、`filter` で取り出せない @caller
 /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
-/// - 後: スレッド環境に hwnd と印 1 を書き、`filter` に合うスレッドのタイマーの最も早い期限と共に覚える @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+/// - 後: スレッド環境に hwnd と印 1 を書き、`filter` に合うスレッドのタイマーの最も早い期限と共に覚える @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -93,7 +93,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 印を消すスレッド環境へ書けなければ `End`
-    /// - 後: 覚えた期限が kome の今の時刻以前のスレッドの印を 0 にして忘れる。他は変えない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+    /// - 後: 覚えた期限が kome の今の時刻以前のスレッドの印を 0 にして忘れる。他は変えない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 書く途中で止まる
     pub(crate) fn clock_reached(&mut self, env: &mut Env<'_>) -> Result<(), End> {

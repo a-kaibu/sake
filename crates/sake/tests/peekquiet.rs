@@ -36,10 +36,16 @@ fn a_peek_loop_sees_every_way_a_message_arrives() {
     }
 }
 
-/// 翻訳した実行 (baseline・最適化の段) でも、参照の実行器と同じにタイマーを取り出す。
+/// 翻訳した実行 (baseline・最適化の段) でも、参照の実行器と同じにタイマーを取り出し、空の列を回す間は互換層へ
+/// 入らない。
 #[test]
 fn translated_peek_loops_see_the_timer() {
-    let (outcome, seen, _) = translate::same(program(), stepping(100), Options::default(), Limits::DEFAULT);
+    let (outcome, seen, jit) = translate::same(program(), stepping(100), Options::default(), Limits::DEFAULT);
     assert_eq!(outcome.end, End::Exited { code: PEEKQUIET_EXIT, exception: None });
     assert_eq!(seen.stdout, PEEKQUIET_GOLDEN);
+    // 空の列を回す PeekMessageA は翻訳したコードの中で答えるので、ブロックの呼び出し (互換層から翻訳したコード
+    // への入り直し) は回した数に比例しない。印を立てないか、期限の前に消すと、回すたびに互換層へ出入りする
+    // (印のある実行は約 110 回、無い実行は約 18,600 回)。
+    let calls = jit.stats().calls;
+    assert!(calls < 1_000, "PeekMessageA を回す間も互換層へ出入りしている: ブロックの呼び出し {calls} 回");
 }
