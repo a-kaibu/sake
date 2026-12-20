@@ -306,3 +306,6 @@ fn query_performance_counter(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> 
     let count = performance_count(ctx.now());
     Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &count.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -4,15 +4,19 @@ on:
   push:
     branches: [main]
   pull_request:
+    # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
+    # closed では動かない (sake-lint の ci-queue)。
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。実行中のものは取り消さない。
+  # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。PR は新しい push と閉じた (マージした) PR が実行中の
+  # run を取り消す (古いコミットの結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめる。
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -23,6 +27,7 @@ env:
 jobs:
   lint:
     name: lint
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -58,6 +63,7 @@ jobs:
 
   test_shards:
     name: test shard ${{ matrix.shard }}/4
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -79,26 +85,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: nextest を入れる
-        shell: bash
-        run: |
-          bin="${CARGO_HOME:-$HOME/.cargo}/bin"
-          nextest="$bin/cargo-nextest"
-          binary_sha=ca1a3134c525147449bdf517ce16e46974de7eda34586f7cec46b2629c539200
-          if ! test -x "$nextest" || ! printf '%s  %s\n' "$binary_sha" "$nextest" | sha256sum --check --status; then
-            temp=$(mktemp -d "$RUNNER_TEMP/nextest.XXXXXX")
-            trap 'rm -rf -- "$temp"' EXIT
-            archive="$temp/nextest.tar.gz"
-            curl --fail --silent --show-error --location --retry 2 --max-time 60 \
-              -o "$archive" \
-              https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.100/cargo-nextest-0.9.100-x86_64-unknown-linux-gnu.tar.gz
-            printf '%s  %s\n' de8843f9d4cd72ba7ff3995679536b8a5638ebc8f94848cb988c7549d9dc4e7d "$archive" \
-              | sha256sum --check --status
-            tar -xOzf "$archive" cargo-nextest > "$temp/cargo-nextest"
-            printf '%s  %s\n' "$binary_sha" "$temp/cargo-nextest" | sha256sum --check --status
-            install -D -m 0755 "$temp/cargo-nextest" "$nextest"
-          fi
-          "$nextest" nextest --version | grep -Fx 'commit-hash: 7e6129fe2c410ba2b5fd0da0755c61f9f2252b59'
-          printf '%s\n' "$bin" >> "$GITHUB_PATH"
+        run: scripts/ci/nextest.sh
       - name: SMT のソルバ (Guest SSA の翻訳の検証)
         if: matrix.shard == 1
         run: command -v z3 || sudo apt-get install -y --no-install-recommends z3
@@ -120,7 +107,7 @@ jobs:
   test:
     name: test
     needs: test_shards
-    if: ${{ always() }}
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -135,41 +122,71 @@ jobs:
           TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
         run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
-  mutants_diff:
-    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
-    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。
-    name: mutants diff ${{ matrix.shard }}/8
-    if: github.event_name == 'pull_request'
+  mutants_plan:
+    # 差分の行の変異の数から mutants diff の shard の数を決める (scripts/ci/mutants.py plan)。差分の変異が無ければ
+    # mutants diff は動かず、多すぎれば (一つの shard の時間に収まらない) ここで落として PR を分けさせる。
+    name: mutants plan
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    env:
-      CARGO_INCREMENTAL: "1"
+    timeout-minutes: 15
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: 変異試験の道具
-        run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
-          command -v z3 || sudo apt-get install -y --no-install-recommends z3
-          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
-          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
+      - run: scripts/ci/cargo-mutants.sh
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B scripts/ci/mutants.py plan "$BASE" >> "$GITHUB_OUTPUT"
+
+  mutants_diff:
+    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
+    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。shard の数は mutants plan が変異の数から決める。
+    name: mutants diff ${{ matrix.shard }}/${{ needs.mutants_plan.outputs.count }}
+    needs: mutants_plan
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && needs.mutants_plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutants_plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: mutants-diff
           cache-on-failure: true
           save-if: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          scripts/ci/nextest.sh
+          scripts/ci/cargo-mutants.sh
       - name: 差分の変異
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} 8
+          COUNT: ${{ needs.mutants_plan.outputs.count }}
+        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
 
   kikizake:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -211,6 +228,7 @@ jobs:
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -242,6 +260,7 @@ jobs:
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -277,6 +296,7 @@ jobs:
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
     name: oracle
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -294,6 +314,7 @@ jobs:
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
     name: testfloat
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -312,6 +333,7 @@ jobs:
 
   kani_shards:
     name: kani shard ${{ matrix.shard }}/2
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -349,7 +371,7 @@ jobs:
   kani:
     name: kani
     needs: kani_shards
-    if: ${{ always() }}
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -367,6 +389,7 @@ jobs:
 
   flux:
     name: flux
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -390,6 +413,7 @@ jobs:
   windows:
     # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。
     name: windows
+    if: github.event.action != 'closed'
     runs-on: windows-2025
     timeout-minutes: 30
     env:

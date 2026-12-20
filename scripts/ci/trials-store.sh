@@ -27,7 +27,9 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
     cargo build --release --locked -p sake-cli
     built=yes
   fi
-  dir="$(target/release/sake prof fetch "$sha" --cache "$cache" | head -n 1)"
+  # 1 行目が展開したディレクトリ (続く行は実行ファイルの一覧)。head で途中で閉じると書き込みが失敗するので、全て読む。
+  fetched="$(target/release/sake prof fetch "$sha" --cache "$cache")"
+  dir="${fetched%%$'\n'*}"
   if [ ! -f "$dir/$exe" ]; then
     echo "FAIL      $sha: 実行ファイル $exe が $dir に無い" >&2
     fail=1
