@@ -144,6 +144,12 @@ register_batch class-kernel-1 \
     win::user32::class::proofs::user_wide_class_descriptor_words \
     win::user32::resource::proofs::user_load_string_w_count
 
+register_batch io-clock-1 \
+    win::crt::proofs::crt_setmbcp_unsupported_matches_the_pair \
+    win::division::proofs::division_brackets_the_quotient \
+    win::dsound::proofs::dsound_notification_distance \
+    win::kernel32::clock::proofs::performance_count_is_monotonic_and_never_zero
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
