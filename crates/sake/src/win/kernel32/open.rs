@@ -9,7 +9,7 @@ use kome::Resource;
 
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{Chars, Named, read_name, read_path_in};
+use crate::win::kernel32::folders::{Chars, FILE_ATTRIBUTE_ARCHIVE, Named, read_name, read_path_in};
 use crate::win::kernel32::path::absent_device;
 use crate::win::handles::Object;
 use crate::win::Reply;
@@ -34,6 +34,8 @@ const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 /// FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS: 読み方の手掛かりで、開き方と読み書きの答えを変えない
 /// (guest/sysmisc.golden の hint.*)。
 const ACCESS_HINTS: u32 = 0x0800_0000 | 0x1000_0000;
+/// FILE_ATTRIBUTE_TEMPORARY (作ったファイルの属性に残る。guest/tmpattr.golden)。
+pub(in crate::win) const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x100;
 const CREATE_NEW: u32 = 1;
 const CREATE_ALWAYS: u32 = 2;
 const OPEN_EXISTING: u32 = 3;
@@ -87,16 +89,28 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
     create_file(ctx, "CreateFileW", Chars::Wide, args)
 }
 
-/// CreateFile の属性と旗 `flags` が、扱う FILE_ATTRIBUTE_NORMAL (か 0) と読み方の手掛かりだけか。
+/// CreateFile の属性と旗 `flags` が、扱う FILE_ATTRIBUTE_NORMAL (か 0)・FILE_ATTRIBUTE_ARCHIVE・FILE_ATTRIBUTE_TEMPORARY と
+/// 読み方の手掛かりだけか。
 ///
 /// # 契約
-/// - 後: FILE_ATTRIBUTE_NORMAL・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS の他のビットが無ければ真 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(create_file_hint_flags)
+/// - 後: FILE_ATTRIBUTE_NORMAL・FILE_ATTRIBUTE_ARCHIVE・FILE_ATTRIBUTE_TEMPORARY・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS の他のビットが無ければ真 @test(sake::guests tmpattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(create_file_hint_flags)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn plain_attributes(flags: u32) -> bool {
-    flags & !(FILE_ATTRIBUTE_NORMAL | ACCESS_HINTS) == 0
+    flags & !(FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_TEMPORARY | ACCESS_HINTS) == 0
+}
+
+/// 開いたファイルの属性を渡した属性で置き換えるか: 新しく作ったか (前に無かった)、CREATE_ALWAYS で置き換えたとき。
+///
+/// # 契約
+/// - 後: 前に無かったか `how` が CREATE_ALWAYS なら真 @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(create_file_replaces_attributes)
+///
+/// 篩型で絞らない: 開き方はどの値でも (比べるだけ)
+#[flux_rs::sig(fn(bool, u32) -> bool)]
+const fn replaces_attributes(existed: bool, how: u32) -> bool {
+    !existed || how == CREATE_ALWAYS
 }
 
 /// A 版か W 版の CreateFile。
@@ -166,6 +180,10 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
             return ctx.fail(error, INVALID_HANDLE_VALUE);
         }
     };
+    // 作ったファイル (CREATE_ALWAYS で置き換えたものも) は渡した FILE_ATTRIBUTE_TEMPORARY を属性に持つ (guest/tmpattr.golden)。
+    if replaces_attributes(opened.existed, how) {
+        ctx.parts().1.files.set_temporary(folded.clone(), flags & FILE_ATTRIBUTE_TEMPORARY != 0);
+    }
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
         let (_, core, env) = ctx.parts();

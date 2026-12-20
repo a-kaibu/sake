@@ -126,8 +126,8 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 /// ANSI のバイトの小文字か大文字 (CharLowerA・CharUpperA の一つの文字)。
 ///
 /// # 契約
-/// - 拒む: 写した文字が一バイトで表せなければ `None`
-/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 拒む: 日本語の設定で、写した文字が一バイトで表せなければ `None`
+/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(CodePage, Letter, u8) -> Option<u8>)]
@@ -144,7 +144,7 @@ pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u
         return Some(byte);
     }
     match pages {
-        CodePage::Western => western(mapped),
+        CodePage::Western => Some(western(mapped).unwrap_or(byte)),
         CodePage::Japanese => japanese_byte(mapped),
     }
 }

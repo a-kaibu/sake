@@ -291,6 +291,8 @@ enum After {
     Keep,
     /// この値にする。
     Set(WinError),
+    /// この旗では測っていない (読み込まずに `Unsupported`)。
+    Unmeasured,
 }
 
 /// `LoadLibraryExW` で測った名前一つ: 名前 (小文字、".dll" を外す)、読み込む DLL (".dll" を外す)、
@@ -316,10 +318,12 @@ const fn kept(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden)。
-const ROUTES: [Route; 23] = [
+const ROUTES: [Route; 24] = [
     kept("advapi32", "advapi32"),
     kept("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     kept("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
+    // 旗 0 だけを測った (guest/apisetcom.golden: combase.dll のハンドルで、最後のエラーは ERROR_FILE_NOT_FOUND)。
+    Route { name: "api-ms-win-core-com-l1-1-1", target: "combase", system32: After::Unmeasured, plain: After::Set(WinError::FILE_NOT_FOUND) },
     kept("api-ms-win-core-datetime-l1-1-1", "kernelbase"),
     kept("api-ms-win-core-fibers-l1-1-1", "kernelbase"),
     kept("api-ms-win-core-file-l1-2-2", "kernelbase"),
@@ -380,10 +384,10 @@ fn route_of(stem: &str) -> Option<&'static Route> {
 /// DLL を UTF-16 の名前と旗で読み込む。
 ///
 /// # 契約
-/// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_SEARCH_SYSTEM32 以外の旗、NULL とパスを含む名前、測っていない API の集まりの名前と
+/// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_SEARCH_SYSTEM32 以外の旗、NULL とパスを含む名前、測っていない API の集まりの名前 (その旗で測っていないものも) と
 ///   KnownDLLs の名前、読み込んでいないゲストの DLL は `Unsupported`
 /// - 後: 測った名前は、行き先が読み込んだゲストの DLL ならその基底、他はその行き先の DLL を読み込んだ数を一つ増やしてハンドルを返し、最後のエラーを測ったとおりにする。読み込んだゲストの
-///   DLL と実行ファイルはその基底。どれでもなければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests loadexw::the_default_host_matches_windows)
+///   DLL と実行ファイルはその基底。どれでもなければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -408,6 +412,9 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     let wanted = compared(&text);
     let stem = module_stem(&wanted).to_owned();
     if let Some(route) = route_of(&stem) {
+        if route.after(system32) == After::Unmeasured {
+            return Err(unsupported(API, Kernel32Case::ApisetUnmeasured));
+        }
         // 行き先が sake のゲストの DLL (kernelbase.dll) なら、その DLL (GetModuleHandleA と同じハンドル)。
         let guest = [route.target, ".dll"].concat();
         if let Some(base) = ctx.core().modules.iter().find(|loaded| loaded.name == guest).map(|loaded| loaded.base) {
@@ -498,8 +505,8 @@ fn guest_module(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) ->
 /// 名前の DLL を読み込み、そのハンドルを返す (`LoadLibraryA` と旗 0 の `LoadLibraryExA`)。
 ///
 /// # 契約
-/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
+/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先 (combase) は `Unsupported`
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -521,6 +528,17 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
         return Ok(Reply::Return(base));
     }
     let stem = module_stem(&wanted).to_owned();
+    if let Some(&(_, path)) = APISET_PATHS.iter().find(|(host, _)| *host == stem)
+        && !served(&stem)
+    {
+        // 表の無い API の集まりの行き先 (combase) は、API の集まりの名前で読み込んだ後なら同じハンドル (guest/apisetcom.golden の
+        // same_combase)。初めて名前で読み込むことは測っていない。
+        if load_state(&ctx.dll().table_modules, &stem).0 {
+            return Err(unsupported(api, Kernel32Case::UnloadedApisetHost));
+        }
+        count_load(ctx.dll_mut(), api, &stem, Some(path.to_owned()))?;
+        return needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い")).map(Reply::Return);
+    }
     if !served(&stem) {
         return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     }
@@ -751,49 +769,5 @@ mod fullname;
 mod proofs;
 
 #[cfg(test)]
-mod tests {
-    use super::{After, ROUTES, SXS_KEY_NOT_FOUND, route_of};
-    use crate::win::error::WinError;
+mod tests;
 
-    /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
-    /// ERROR_FILE_NOT_FOUND) と user32 (LOAD_LIBRARY_SEARCH_SYSTEM32 だけ ERROR_SXS_KEY_NOT_FOUND) だけ (guest/loadexw.golden)。
-    /// 名前で読み込むと、Windows は渡した綴りのまま System32 の下のパスを覚え、拡張子が無ければ ".DLL" を足す
-    /// (guest/loadexw.golden の user32 → user32.DLL)。
-    /// 体験版の `C:\Windows\system32\usp10.dll` は名前だけを取り出し、他の形 (別のディレクトリ、深い道、空の名前、
-    /// 別のドライブ) は取り出さない。
-    #[test]
-    fn system32_names_split_like_the_trial() {
-        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\usp10.dll"), Some("usp10.dll"));
-        assert_eq!(super::paths::system32_file("c:/WINDOWS/System32/usp10.dll"), Some("usp10.dll"));
-        assert_eq!(super::paths::system32_file(r"C:\Windows\usp10.dll"), None);
-        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\sub\usp10.dll"), None);
-        assert_eq!(super::paths::system32_file(r"C:\Windows\system32\"), None);
-        assert_eq!(super::paths::system32_file(r"D:\Windows\system32\usp10.dll"), None);
-        assert_eq!(super::paths::system32_file("usp10.dll"), None);
-    }
-
-    #[test]
-    fn the_loaded_paths_keep_the_measured_spelling() {
-        assert_eq!(super::named_path("user32"), r"C:\Windows\System32\user32.DLL");
-        assert_eq!(super::named_path("advapi32"), r"C:\Windows\System32\advapi32.DLL");
-        assert_eq!(super::named_path("kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
-        assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
-    }
-
-    #[test]
-    fn the_measured_routes_are_unique_and_keep_errors() {
-        for pair in ROUTES.windows(2) {
-            assert!(pair.first().map(|route| route.name) < pair.get(1).map(|route| route.name), "{pair:?}");
-        }
-        for route in &ROUTES {
-            assert!(route_of(route.name).is_some_and(|found| found.name == route.name && found.target == route.target), "{}", route.name);
-            let (system32, plain) = match route.name {
-                "api-ms-win-core-winrt-l1-1-0" => (After::Set(WinError::FILE_NOT_FOUND), After::Set(WinError::FILE_NOT_FOUND)),
-                "user32" => (After::Set(SXS_KEY_NOT_FOUND), After::Keep),
-                _ => (After::Keep, After::Keep),
-            };
-            assert_eq!((route.after(true), route.after(false)), (system32, plain), "{}", route.name);
-        }
-        assert!(route_of("api-ms-win-core-unmeasured-l1-1-0").is_none());
-    }
-}

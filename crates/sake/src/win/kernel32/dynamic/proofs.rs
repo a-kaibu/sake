@@ -9,7 +9,11 @@ use super::{PathSource, TablePath, path_source};
 use crate::win::kernel32::library::{Unloaded, unloaded};
 
 fn any_after() -> After {
-    if kani::any() { After::Keep } else { After::Set(WinError(kani::any())) }
+    match kani::any::<u8>() % 3 {
+        0 => After::Keep,
+        1 => After::Set(WinError(kani::any())),
+        _ => After::Unmeasured,
+    }
 }
 
 #[kani::proof]
