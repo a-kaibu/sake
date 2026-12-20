@@ -14,3 +14,5 @@ ExitProcess@4
 Sleep@4
 GetModuleHandleA@4
 MulDiv@12
+CreateFileA@28
+CreateEventA@16
