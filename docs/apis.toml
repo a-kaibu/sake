@@ -53,6 +53,69 @@ unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::Di
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
+module = "kernel32"
+name = "DisableThreadLibraryCalls"
+contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
+verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "kernel32"
+name = "FlsAlloc"
+contract = "使っている最も大きい番号の次 (無ければ 1) を返し、後始末の関数を覚える。4080 に着けば ERROR_NOT_ENOUGH_MEMORY で FLS_OUT_OF_INDEXES。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::FlsReuseAfterTop"]
+verified = ["fls.golden: alloc.first, alloc.second, alloc.reused, capacity.count, alloc.after_capacity", "flsorder.golden: plain.a, plain.b, plain.after_free_a, plain.after_free_all, valued.after_free_a, valued.next, late.after_set_freed, late.after_clear_freed, three.after_free_b, three.after_free_a, three.next"]
+
+[[api]]
+module = "kernel32"
+name = "FlsFree"
+contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。"
+unsupported = ["Kernel32Case::FlsIndexZero"]
+verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup"]
+
+[[api]]
+module = "kernel32"
+name = "FlsGetValue"
+contract = "範囲の外か呼んだスレッドの欄が無ければ ERROR_INVALID_PARAMETER で 0。そうでなければ (番号を使っているかに関わらず) 置いた値 (無ければ 0) を返し、最後のエラーを 0 にする。"
+unsupported = ["Kernel32Case::FlsIndexZero"]
+verified = ["fls.golden: get.fresh, get.first, get.freed, get.reused, get.outside"]
+
+[[api]]
+module = "kernel32"
+name = "FlsSetValue"
+contract = "範囲の外は ERROR_INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄に値を置いて TRUE。スレッドとプロセスの終わりに、番号の順に後始末の関数を DLL の知らせより先に呼ぶ。"
+unsupported = ["Kernel32Case::FlsIndexZero"]
+verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit.cleanup.value, exit.cleanup.on_main", "flsexit.golden: fls.first(0x11), fls.second(0x22), tls.process_detach"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemInfo"
+contract = "x86 のシステムの情報 (頁 0x1000、範囲 0x10000 から 0x7FFEFFFF、確保の単位 0x10000、型 586、系列とリビジョンは CPUID から) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["sysmisc.golden: info.error, info.architecture, info.reserved, info.page_size, info.minimum, info.maximum, info.processor_type, info.granularity, info.active_mask_is_system_mask, info.processors_are_mask_bits, info.level_is_family, info.revision_is_model_stepping"]
+
+[[api]]
+module = "kernel32"
+name = "HeapSetInformation"
+contract = "HeapCompatibilityInformation は長さ 4 未満で ERROR_INSUFFICIENT_BUFFER、値 2 なら TRUE、他は ERROR_GEN_FAILURE、値が読めなければアクセス違反の例外。HeapEnableTerminationOnCorruption は TRUE。HeapOptimizeResources は値の置き場が NULL なら ERROR_INVALID_PARAMETER。他の種類は TRUE。"
+unsupported = ["Kernel32Case::HeapOptimizeWithInformation"]
+verified = ["sysmisc.golden: heap.compat_lfh, heap.compat_standard, heap.compat_lookaside, heap.compat_three, heap.compat_short, heap.terminate, heap.terminate_heap, heap.terminate_info, heap.optimize_null, heap.kind_two, heap.kind_big"]
+
+[[api]]
+module = "comctl32"
+name = "InitCommonControls"
+contract = "何も変えずに戻る (コントロールの登録は Windows と同じく変わらない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["commctl.golden: init.error"]
+
+[[api]]
+module = "comctl32"
+name = "InitCommonControlsEx"
+contract = "大きさが 8 でないか、ビット 14 から 30 のどれかがあれば FALSE。そうでなければ TRUE で、ビット 0 から 7 の種類を二度目に登録すると最後のエラーを ERROR_CLASS_ALREADY_EXISTS にする。"
+unsupported = ["Comctl32Case::RepeatedLaterClasses"]
+verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.small, ex.big, ex.bit00, ex.bit07, ex.bit08, ex.bit13, ex.bit14, ex.bit30, ex.bit31, ex.win95, ex.standard"]
+
+[[api]]
 module = "gdi32"
 name = "Pie"
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"

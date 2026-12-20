@@ -1,0 +1,67 @@
+//! コモンコントロールの初期化 (comctl32 の `InitCommonControls`・`InitCommonControlsEx`)。
+//!
+//! Windows 実機 (comctl32 5.82、guest/commctl.golden) で測った決まり:
+//! - `InitCommonControls` は何もしない (最後のエラーも変えない)。
+//! - `InitCommonControlsEx` は大きさが 8 でなければ FALSE。種類のビット 14 から 30 のどれかがあれば FALSE
+//!   (ICC_STANDARD_CLASSES・ICC_LINK_CLASS など comctl32 6 の種類)。他は TRUE で、ビット 0 から 7 の種類を
+//!   二度目に登録すると (クラスが既にあるので) 最後のエラーが ERROR_CLASS_ALREADY_EXISTS になる。
+//!   どの失敗も最後のエラーを変えない。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Comctl32Case;
+use crate::win::comctl32::Comctl32;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::Reply;
+
+/// コモンコントロールの初期化の関数。
+pub static APIS: [Api; 2] = [
+    api!(Comctl32, "InitCommonControls", init_common_controls),
+    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex),
+];
+
+/// INITCOMMONCONTROLSEX の大きさ。
+const SIZE: u32 = 8;
+/// comctl32 5.82 が断る種類のビット (14 から 30)。
+const REFUSED: u32 = 0x7FFF_C000;
+/// 二度目の登録で最後のエラーを残す種類 (ビット 0 から 7)。
+const EARLY: u32 = 0x0000_00FF;
+/// 二度目の登録を測っていない種類 (ビット 8 から 13)。
+const LATER: u32 = 0x0000_3F00;
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 何もしない (最後のエラーも変えない) @test(sake::guests commctl::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+const fn init_common_controls(_: &mut Ctx<'_, '_, Comctl32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(0))
+}
+
+/// # 契約
+/// - 拒む: 構造を読めなければアクセス違反の例外。ビット 8 から 13 の二度目の登録 (Windows で測っていない) は `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 大きさが 8 でないか、ビット 14 から 30 があれば FALSE。他は種類を登録して TRUE。ビット 0 から 7 の二度目の登録なら最後のエラーを ERROR_CLASS_ALREADY_EXISTS にする。他は最後のエラーを変えない @test(sake::guests commctl::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn init_common_controls_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (init,): (Va,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let [size, classes] = match abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), init).or_raise(at)? {
+        Ok(fields) => fields,
+        Err(reply) => return Ok(reply),
+    };
+    if size != SIZE || classes & REFUSED != 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let registered = ctx.dll().registered;
+    if registered & classes & LATER != 0 {
+        return Err(unsupported("InitCommonControlsEx", Comctl32Case::RepeatedLaterClasses));
+    }
+    ctx.dll_mut().registered = registered | classes;
+    if registered & classes & EARLY != 0 {
+        ctx.set_last_error(WinError::CLASS_ALREADY_EXISTS)?;
+    }
+    Ok(Reply::Return(TRUE))
+}

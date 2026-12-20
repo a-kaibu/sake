@@ -6,7 +6,6 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::{Ctx, FromArg};
@@ -159,8 +158,6 @@ fn is_processor_feature_present(_ctx: &mut Ctx<'_, '_, Kernel32>, (feature,): (F
     Ok(Reply::Return(if present(feature) { TRUE } else { FALSE }))
 }
 
-/// SYSTEM_INFO のページの大きさ。
-const PAGE_SIZE: u32 = 0x1000;
 /// 確保の単位 (VirtualAlloc が予約の先頭を揃える境)。
 const GRANULARITY: u32 = 0x1_0000;
 /// 利用者の範囲の最初のアドレス。
@@ -176,14 +173,27 @@ const PROCESSOR_INTEL_PENTIUM: u32 = 586;
 ///
 /// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
 #[flux_rs::sig(fn(u32) -> (u16, u16))]
-fn level_and_revision(signature: u32) -> (u16, u16) {
+const fn level_and_revision(signature: u32) -> (u16, u16) {
     let base_family = (signature >> 8) & 0xF;
     let extended = if base_family == 0xF { (signature >> 20) & 0xFF } else { 0 };
     let family = base_family.saturating_add(extended);
     let high_model = if base_family == 6 || base_family == 0xF { ((signature >> 16) & 0xF) << 4 } else { 0 };
     let model = ((signature >> 4) & 0xF) | high_model;
     let revision = (model << 8) | (signature & 0xF);
-    (u16::try_from(family).unwrap_or(u16::MAX), u16::try_from(revision).unwrap_or(u16::MAX))
+    // 系列は 0xF + 0xFF まで、リビジョンは 0xFF << 8 | 0xF までで、どちらも 16 ビットに収まる。
+    (low_half(family), low_half(revision))
+}
+
+/// 16 ビットに収まる数の下半分。
+///
+/// # 契約
+/// - 後: `value` の下位 16 ビット
+///
+/// 篩型で絞らない: 呼び手が 16 ビットに収まる数だけを渡す
+#[flux_rs::sig(fn(u32) -> u16)]
+const fn low_half(value: u32) -> u16 {
+    let [low, high, _, _] = value.to_le_bytes();
+    u16::from_le_bytes([low, high])
 }
 
 /// `GetSystemInfo`: 32 ビットのプロセスから見たシステムの情報を書く。
@@ -194,18 +204,14 @@ fn level_and_revision(signature: u32) -> (u16, u16) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let mask = super::affinity::PROCESSORS;
     let (level, revision) = level_and_revision(leaf(1)[0]);
     let mut bytes = Vec::with_capacity(36);
     bytes.extend_from_slice(&[0, 0, 0, 0]);
-    for word in [PAGE_SIZE, MINIMUM_ADDRESS, super::vm::USER_LIMIT, mask, mask.count_ones(), PROCESSOR_INTEL_PENTIUM, GRANULARITY] {
+    for word in [sake_guestmem::PAGE, MINIMUM_ADDRESS, super::vm::USER_LIMIT, mask, mask.count_ones(), PROCESSOR_INTEL_PENTIUM, GRANULARITY] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, &bytes).or_raise(at)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(0))
+    super::process::write_record(ctx, info, &bytes)
 }

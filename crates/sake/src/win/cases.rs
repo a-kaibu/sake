@@ -22,6 +22,7 @@ pub use super::crt::cases::CrtCase;
 pub use super::version::cases::VersionCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
+pub use super::comctl32::cases::Comctl32Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -111,4 +112,6 @@ pub enum Case {
     Shell32(Shell32Case),
     /// mpr の使い方。
     Mpr(MprCase),
+    /// comctl32 の使い方。
+    Comctl32(Comctl32Case),
 }

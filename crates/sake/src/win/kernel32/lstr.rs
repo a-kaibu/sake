@@ -146,11 +146,15 @@ fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, 
 /// - 順序: 書き先の終わりを数え、読み元を読み切ってから、後ろから一バイトずつ書く
 fn append(mem: &mut abi::Batch<'_, '_>, to: Va, from: Va) -> Result<(), MemFault> {
     let end = to.get().wrapping_add(length_of(mem, to.get())?);
-    let (tail, last) = terminated(mem, from.get())?;
-    let mut at = end.wrapping_add(last);
-    for byte in tail.iter().rev() {
-        mem.write(Va::new(at), &[*byte])?;
-        at = at.wrapping_sub(1);
+    let tail = terminated(mem, from)?;
+    let mut at = end;
+    let mut writes = Vec::with_capacity(tail.len());
+    for byte in tail {
+        writes.push((Va::new(at), byte));
+        at = at.wrapping_add(1);
+    }
+    for (place, byte) in writes.into_iter().rev() {
+        mem.write(place, &[byte])?;
     }
     Ok(())
 }
@@ -159,19 +163,22 @@ fn append(mem: &mut abi::Batch<'_, '_>, to: Va, from: Va) -> Result<(), MemFault
 ///
 /// # 契約
 /// - 拒む: 終わりの 0 までに読めないアドレスがあれば fault
-/// - 後: 終わりの 0 を含めたバイト列と、終わりの 0 の位置 (= 長さ)
+/// - 後: 終わりの 0 を含めたバイト列
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 理由を覚える
-fn terminated(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<(Vec<u8>, u32), MemFault> {
+///
+/// 篩型で絞らない: 読んだバイトはゲストのメモリの値で、u8 の全ての値をとる
+#[flux_rs::sig(fn(&mut abi::Batch, Va) -> Result<Vec<u8>, MemFault>)]
+fn terminated(mem: &mut abi::Batch<'_, '_>, text: Va) -> Result<Vec<u8>, MemFault> {
     let mut bytes = Vec::new();
-    let mut offset = 0u32;
+    let mut at = text.get();
     loop {
-        let byte = byte_at(mem, text.wrapping_add(offset))?;
+        let byte = byte_at(mem, at)?;
         bytes.push(byte);
         if byte == 0 {
-            return Ok((bytes, offset));
+            return Ok(bytes);
         }
-        offset = offset.wrapping_add(1);
+        at = at.wrapping_add(1);
     }
 }
 

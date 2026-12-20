@@ -317,7 +317,8 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
 /// - 後: 読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE。実行ファイルと読み込んだ表の DLL は TRUE。どれでもないハンドル (NULL を含む) は MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (u32,)) -> Result<Reply, End> {
+fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,)) -> Result<Reply, End> {
+    let module = module.get();
     if module != 0 && module == ctx.core().image_base {
         if ctx.core().tls.is_some() {
             return Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks));

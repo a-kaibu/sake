@@ -202,7 +202,6 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     let [input, output, error] = ctx.dll().std_handles;
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,
@@ -225,7 +224,20 @@ fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, &bytes).or_raise(at)? {
+    write_record(ctx, info, &bytes)
+}
+
+/// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
+///
+/// # 契約
+/// - 拒む: 書けなければアクセス違反の例外
+/// - 後: `info` から `bytes` を書いて 0 を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Reply, End>)]
+pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
+    let at = ctx.at();
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

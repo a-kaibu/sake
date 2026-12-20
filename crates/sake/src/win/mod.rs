@@ -24,6 +24,7 @@ pub mod pixels;
 mod mpr;
 pub mod shell32;
 pub mod version;
+pub mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
@@ -303,6 +304,8 @@ pub struct Windows {
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
     version: version::Version,
+    /// comctl32 の状態。
+    comctl32: comctl32::Comctl32,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
 }
@@ -453,6 +456,7 @@ impl Windows {
             mpr: mpr::Mpr,
             shell32: shell32::Shell32,
             version: version::Version,
+            comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;

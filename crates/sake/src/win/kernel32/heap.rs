@@ -24,7 +24,7 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
@@ -515,10 +515,43 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Repl
     Ok(Reply::Return(TRUE))
 }
 
-/// HeapCompatibilityInformation・HeapEnableTerminationOnCorruption・HeapOptimizeResources。
-const HEAP_COMPATIBILITY: u32 = 0;
-const HEAP_TERMINATION: u32 = 1;
-const HEAP_OPTIMIZE: u32 = 3;
+/// HeapSetInformation の情報の種類 (HEAP_INFORMATION_CLASS)。
+#[derive(Clone, Copy)]
+enum HeapClass {
+    /// HeapCompatibilityInformation (0)。
+    Compatibility,
+    /// HeapEnableTerminationOnCorruption (1)。
+    Termination,
+    /// HeapOptimizeResources (3)。
+    Optimize,
+    /// 他の番号。
+    Other,
+}
+
+impl FromArg for HeapClass {
+    /// 篩型で絞らない: 種類の番号はゲストの値で、u32 の全ての値をとる
+    #[flux_rs::sig(fn(u32) -> HeapClass)]
+    fn from_arg(raw: u32) -> Self {
+        match raw {
+            0 => HeapClass::Compatibility,
+            1 => HeapClass::Termination,
+            3 => HeapClass::Optimize,
+            _ => HeapClass::Other,
+        }
+    }
+}
+
+/// ゲストが渡した情報の置き場のバイト数。
+#[derive(Clone, Copy)]
+struct InfoLength(u32);
+
+impl FromArg for InfoLength {
+    /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
+    #[flux_rs::sig(fn(u32) -> InfoLength)]
+    fn from_arg(raw: u32) -> Self {
+        InfoLength(raw)
+    }
+}
 /// 低断片化ヒープ (HeapCompatibilityInformation の値で受け付ける唯一のもの)。
 const LOW_FRAGMENTATION: u32 = 2;
 
@@ -533,31 +566,31 @@ const LOW_FRAGMENTATION: u32 = 2;
 /// - 後: 上の答え。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
+fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, InfoLength(length)): (Va, HeapClass, Va, InfoLength)) -> Result<Reply, End> {
     const API: &str = "HeapSetInformation";
     match kind {
-        HEAP_TERMINATION => return Ok(Reply::Return(TRUE)),
-        HEAP_OPTIMIZE => {
-            if info != 0 {
+        HeapClass::Termination => return Ok(Reply::Return(TRUE)),
+        HeapClass::Optimize => {
+            if info.get() != 0 {
                 return Err(unsupported(API, Kernel32Case::HeapOptimizeWithInformation));
             }
             return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
         }
-        _ => {}
+        HeapClass::Compatibility | HeapClass::Other => {}
     }
-    check(ctx, API, heap, 0)?;
+    check(ctx, API, heap.get(), 0)?;
     match kind {
-        HEAP_COMPATIBILITY => {
+        HeapClass::Compatibility => {
             if length < 4 {
                 return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
             }
             let at = ctx.at();
-            let value = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_raise(at)? {
+            let value = match abi::read_value::<u32>(ctx.process(), ctx.env(), info).or_raise(at)? {
                 Ok(value) => value,
                 Err(reply) => return Ok(reply),
             };
             if value == LOW_FRAGMENTATION { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::GEN_FAILURE, FALSE) }
         }
-        _ => Ok(Reply::Return(TRUE)),
+        HeapClass::Termination | HeapClass::Optimize | HeapClass::Other => Ok(Reply::Return(TRUE)),
     }
 }

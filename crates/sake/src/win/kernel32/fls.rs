@@ -15,7 +15,8 @@ use std::collections::BTreeMap;
 
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::callback::{Arg, Callback, FlsDone, Then};
+use crate::guest::Va;
+use crate::win::callback::{Arg, Callback, FlsCleanup, FlsDone, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::error::WinError;
@@ -46,8 +47,9 @@ impl Index {
     /// # 契約
     /// - 拒む: 0 は `Ok(None)` でなく扱わない使い方 (Windows で測っていない)、4080 以上は `Ok(None)`
     /// - 後: 1 から 4079 なら番号
-    #[flux_rs::sig(fn(u32) -> Result<Option<Index>, End>)]
+    ///
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (範囲の外は None)
+    #[flux_rs::sig(fn(&str, u32) -> Result<Option<Index>, End>)]
     fn of(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
         match raw {
             0 => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
@@ -92,22 +94,23 @@ impl Fls {
     /// # 契約
     /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に。スレッドの欄は無くなる
     /// - 変える: self
-    pub(in crate::win) fn thread_ends(&mut self, thread: ThreadId) -> Vec<(u32, u32)> {
+    pub(in crate::win) fn thread_ends(&mut self, thread: ThreadId) -> Vec<FlsCleanup> {
         let Some(values) = self.values.remove(&thread) else { return Vec::new() };
-        values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|callback| **callback != 0).map(|callback| (*callback, value))).collect()
+        values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|function| **function != 0).map(|function| FlsCleanup { function: *function, value })).collect()
     }
 }
 
 /// 後始末の関数を順に呼ぶ答え。全て呼んだら `done` へ進む。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 残りがあれば最初を呼び、その後に残りを呼ぶ答え。無ければ `None`
-pub(in crate::win) fn cleanups(mut pending: Vec<(u32, u32)>, done: FlsDone) -> Option<Reply> {
+pub(in crate::win) fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> Option<Reply> {
     if pending.is_empty() {
         return None;
     }
-    let (target, value) = pending.remove(0);
-    Some(Reply::Call(Callback { target, args: vec![Arg::Value(value)], then: Then::Fls { pending, done } }))
+    let FlsCleanup { function, value } = pending.remove(0);
+    Some(Reply::Call(Callback { target: function, args: vec![Arg::Value(value)], then: Then::Fls { pending, done } }))
 }
 
 /// # 契約
@@ -115,7 +118,7 @@ pub(in crate::win) fn cleanups(mut pending: Vec<(u32, u32)>, done: FlsDone) -> O
 /// - 後: 使っている最も大きい番号の次 (無ければ 1) を使うことにして返す。上限を超えれば NOT_ENOUGH_MEMORY で FLS_OUT_OF_INDEXES。最後のエラーは成功なら変えない @test(sake::guests flsorder::the_default_host_matches_windows) @test(sake::guests fls::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (u32,)) -> Result<Reply, End> {
+fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Reply, End> {
     let top = ctx.dll().fls.used.keys().next_back().map_or(0, |index| index.0);
     let next = top.wrapping_add(1);
     if next >= LIMIT {
@@ -124,7 +127,7 @@ fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (u32,)) -> Result<Rep
         }
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
     }
-    ctx.dll_mut().fls.used.insert(Index(next), callback);
+    ctx.dll_mut().fls.used.insert(Index(next), callback.get());
     Ok(Reply::Return(next))
 }
 
@@ -148,7 +151,8 @@ fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result
 /// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄を作って値を置き TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, u32)) -> Result<Reply, End> {
+fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) -> Result<Reply, End> {
+    let value = value.get();
     let Some(index) = Index::of("FlsSetValue", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let thread = ctx.thread();
     let values = ctx.dll_mut().fls.values.entry(thread).or_default();
@@ -173,7 +177,7 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Repl
     if callback == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    Ok(cleanups(values.into_iter().map(|value| (callback, value)).collect(), FlsDone::Return(TRUE)).unwrap_or(Reply::Return(TRUE)))
+    Ok(cleanups(values.into_iter().map(|value| FlsCleanup { function: callback, value }).collect(), FlsDone::Return(TRUE)).unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 後始末の関数が戻った。残りを呼び、呼び終えたら `done` へ進む。
@@ -183,13 +187,12 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Repl
 /// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 終える途中で止まる
-pub(in crate::win) fn returned(win: &Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<(u32, u32)>, done: FlsDone) -> Result<Reply, End> {
+pub(in crate::win) fn returned(win: &Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
     if let Some(reply) = cleanups(pending, done) {
         return Ok(reply);
     }
     match done {
         FlsDone::Return(value) => Ok(Reply::Return(value)),
-        FlsDone::Thread(code) => win.thread_detach(env, thread, code),
-        FlsDone::Process(code) => win.process_detach(env, thread, code),
+        FlsDone::End(ending) => win.detach(env, thread, ending),
     }
 }
