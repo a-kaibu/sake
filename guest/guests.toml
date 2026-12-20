@@ -1926,3 +1926,9 @@ name = "childmenu"
 about = "子のウィンドウへの SetMenu (見える子と隠れた子、NULL・メニュー・メニューでない値) を確かめるゲスト (`guest/childmenu.c`、資源は `guest/childmenu.rc`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "richedit"
+about = "RichEdit 1.0 (riched32.dll) の読み込み・クラス・体験版 206195984562 と同じ手順の作成と WM_SETFONT・EM_EXLIMITTEXT を測るゲスト (`guest/richedit.c`、資源は `guest/richedit.rc`)。"
+golden = true
+codepage = 1252
