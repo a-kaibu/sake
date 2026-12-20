@@ -19,6 +19,7 @@ use sake_guestmem::region::{Region, RegionFull};
 use crate::copies::Copies;
 use crate::guest::{Va, len64};
 
+mod fetch;
 mod table;
 mod through;
 use through::wanted;
@@ -50,6 +51,8 @@ pub struct Backings {
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
     peak: u64,
+    /// 参照実行器が最後に命令を読んだ頁 (命令の取り出しの速い道、[`fetch`])。
+    fetched: Option<fetch::Fetched>,
 }
 
 use sake_guestmem::{PAGE_BITS, Page};
@@ -102,7 +105,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -792,8 +795,7 @@ impl Bus for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.walk(addr, out.len(), exec::Access::Execute, Transfer::Probe)?;
-        self.walk(addr, out.len(), exec::Access::Execute, Transfer::Load(out))
+        self.fetch_code(addr, out)
     }
 
     /// # 契約

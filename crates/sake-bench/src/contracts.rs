@@ -229,6 +229,10 @@ pub const API_CALL_INSTRUCTIONS: [(&str, &str, i128); 3] = [
     ("sectionloop.1x.optimizing", "sectionloop.2x.optimizing", 6_000),
 ];
 
+/// 参照実行器の一命令あたりにかけてよいホストの CPU の命令の数 (compute.reference、命令の取り出しの頁を覚えて 778)。
+/// 取り出しのたびに基準の経路を二度たどっていたときは 1,389。
+pub const REFERENCE_STEP_INSTRUCTIONS: i128 = 950;
+
 /// 繰り返しの一回の中の API の呼び出しの数 (どちらの繰り返しも二つ)。
 const CALLS_PER_ITERATION: i128 = 2;
 
@@ -252,7 +256,7 @@ pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
 }
 
 /// 全ての契約。
-pub const CONTRACTS: [Contract; 10] = [
+pub const CONTRACTS: [Contract; 11] = [
     Contract {
         rule: "no-leak",
         case: "api-loops",
@@ -362,6 +366,18 @@ pub const CONTRACTS: [Contract; 10] = [
             checks
         },
         breaks: &[|table| nudge(table, "compute.optimizing", &phase_calls(Phase::Simplify), 1), |table| nudge(table, "heap.optimizing", &phase_calls(Phase::Dedupe), 1)],
+    },
+    Contract {
+        rule: "reference-cost",
+        case: "instruction-fetch",
+        about: "参照実行器は命令を読むたびに基準の経路をたどらない (覚えた実行できる頁から読む): 計算の繰り返しの一命令あたりのホストの命令を REFERENCE_STEP_INSTRUCTIONS 以内で済ませる",
+        scenarios: &["compute.reference"],
+        check: |table| {
+            let instructions = value(table, "compute.reference", crate::table::INSTRUCTIONS);
+            let per_step = instructions.checked_div(value(table, "compute.reference", "steps")).unwrap_or(0);
+            vec![Check { name: "compute.reference: 一命令あたりのホストの命令".to_owned(), observed: per_step, expect: Expect::AtMost(REFERENCE_STEP_INSTRUCTIONS) }]
+        },
+        breaks: &[|table| nudge(table, "compute.reference", crate::table::INSTRUCTIONS, 2_000_000_000)],
     },
 ];
 
