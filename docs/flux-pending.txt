@@ -1815,6 +1815,7 @@ crates/sake-ssa/src/smt/outcome.rs	trap_number
 crates/sake-ssa/src/smt/outcome.rs	xmm_index
 crates/sake-wasm/src/abi/x87.rs	decode_x87
 crates/sake-wasm/src/abi/x87.rs	encode_x87
+crates/sake-wasm/src/abi/x87.rs	exact_f64
 crates/sake-wasm/src/abi/x87.rs	x87_at
 crates/sake-wasm/src/adapter.rs	answer
 crates/sake-wasm/src/adapter.rs	arith_function
@@ -2014,7 +2015,6 @@ crates/sake-wasm/src/tier/x87/flush.rs	Locals::new
 crates/sake-wasm/src/tier/x87/flush.rs	Locals::reals
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_enter
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_load_slot
-crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_nonzero
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_reg_at
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_rotated
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_store_slot

@@ -382,6 +382,7 @@ sake-wasm::differential lazy::lazy_flags_in_the_state_decode_to_the_reference_fl
 sake-wasm::differential lazy::the_built_flags_body_is_what_the_flags_source_makes
 sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_for_every_op
 sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_on_random_values
+sake-wasm::differential lazy::x87_registers_that_fit_a_double_are_kept_as_doubles
 sake-wasm::differential lazy::x87_state_round_trips_through_the_state_memory
 sake-wasm::differential lazy::xmm_crosses_the_state_only_when_simd_is_synced
 sake-wasm::differential limit::every_block_limit_holds_in_every_tier

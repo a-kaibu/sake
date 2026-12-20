@@ -1,23 +1,23 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	2844670
+alloc_bytes	2821276
 alloc_bytes [段] Effectの処理	544
 alloc_bytes [段] つなぎ	16
 alloc_bytes [段] サービス	544
-alloc_bytes [段] 初回呼び出し	122196
-alloc_bytes [段] 実行	162556
+alloc_bytes [段] 初回呼び出し	109574
+alloc_bytes [段] 実行	174434
 alloc_bytes [段] 持ち上げ(SSA)	44192
-alloc_bytes [段] 生成(最適化の段)	76391
+alloc_bytes [段] 生成(最適化の段)	58477
 alloc_bytes [段] 簡約	39227
-alloc_bytes [段] 読み込み(instantiate)	28822
+alloc_bytes [段] 読み込み(instantiate)	24086
 alloc_bytes [段] 起動	1347244
-allocs	1124
+allocs	1123
 allocs [段] Effectの処理	1
 allocs [段] つなぎ	1
 allocs [段] サービス	1
 allocs [段] 初回呼び出し	53
-allocs [段] 実行	123
+allocs [段] 実行	124
 allocs [段] 持ち上げ(SSA)	78
-allocs [段] 生成(最適化の段)	159
+allocs [段] 生成(最適化の段)	157
 allocs [段] 簡約	70
 allocs [段] 読み込み(instantiate)	184
 allocs [段] 起動	165
@@ -78,7 +78,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	13395548
+instructions	12190892
 jit.calls	2
 jit.compiled	40878
 jit.deduped	0
@@ -88,6 +88,6 @@ jit.invalidated	0
 jit.optimized	8
 jit.optimized_steps	40878
 jit.translated	8
-jit.wasm_bytes	19492
+jit.wasm_bytes	14762
 peak_guest_bytes	1081344
 steps	40973

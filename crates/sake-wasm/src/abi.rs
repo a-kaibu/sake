@@ -30,7 +30,7 @@ use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
 mod x87;
 
-pub use x87::{decode_x87, encode_x87};
+pub use x87::{decode_x87, encode_x87, exact_f64};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
@@ -91,8 +91,8 @@ pub const MXCSR: u32 = LAZY_B + 4;
 /// XMM0 (16 バイトごとに XMM0 から XMM7、欄はリトルエンディアン)。最適化の段のブロックはここを直に読み書きする。
 pub const XMM: u32 = MXCSR + 12;
 const _: () = assert!(XMM.is_multiple_of(16), "XMM は 16 バイトの境");
-/// x87 の状態 ([`X87_LEN`] バイト)。初めに物理的なレジスタ R0 から R7 (16 バイトごとに、仮数 8 バイトと符号・指数 2 バイト)、
-/// その後に [`X87_TOP`] から [`X87_C1_B`] の欄。x87 の命令を行う最適化の段のブロックがここを直に読み書きする。
+/// x87 の状態 ([`X87_LEN`] バイト)。初めに物理的なレジスタ R0 から R7 (16 バイトごとに、仮数 8 バイトと符号・指数 2 バイト。
+/// [`X87_F64`] のビットが立つレジスタは初めの 8 バイトが倍精度のビット)、その後に [`X87_TOP`] から [`X87_F64`] の欄。x87 の命令を行う最適化の段のブロックがここを直に読み書きする。
 pub const X87: u32 = XMM + 8 * 16;
 /// TOP (下位 3 ビット)。
 pub const X87_TOP: u32 = X87 + 8 * 16;
@@ -115,11 +115,17 @@ pub const X87_C1_A: u32 = X87_C1 + 4;
 /// 遅延した C1 の二つ目の値 (8 バイト)。
 pub const X87_C1_B: u32 = X87_C1_A + 8;
 const _: () = assert!(X87_C1_A.is_multiple_of(8), "倍精度の値は 8 バイトの境");
+/// 倍精度で持つ物理的なレジスタの印 (ビット i が R(i))。
+///
+/// ビットが立つレジスタは、16 バイトの初めの 8 バイトが値を正確に表す倍精度のビットで、符号・指数の 2 バイトは意味を持たない。
+/// 最適化の段のブロックは値を倍精度で持つので、入口と抜け道で 80 ビットの形と行き来せずに倍精度のまま読み書きする。
+/// ホストは [`encode_x87`] で倍精度に正確に収まる値 (0 か倍精度の正規化数) を倍精度で置き、[`decode_x87`] で 80 ビットに戻す。
+pub const X87_F64: u32 = X87_C1_B + 8;
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = X87_C1_B + 8;
+pub const STATE_BYTES: u32 = X87_F64 + 4;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 440;
-const _: () = assert!(STATE_BYTES == 440, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 444;
+const _: () = assert!(STATE_BYTES == 444, "STATE_LEN と同じにする");
 
 /// 一度の `run` の呼び出しの指定: 実行してよい命令の数と、呼び出しの前後に写す状態の記憶の範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,7 +181,7 @@ const XMM_RANGE: core::ops::Range<usize> = 12..SIMD_LEN;
 const _: () = assert!(XMM == MXCSR + 12 && X87 == XMM + 128, "XMM_RANGE と同じにする");
 /// x87 の部分のバイト数。
 pub const X87_LEN: usize = STATE_LEN - INTEGER_LEN - SIMD_LEN;
-const _: () = assert!(X87_LEN == 168 && STATE_BYTES == X87 + 168, "x87 は状態の記憶の終わりまで");
+const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態の記憶の終わりまで");
 
 /// XMM レジスタ `xmm` の 32 ビットの欄 `lane` の状態の記憶の位置。
 ///

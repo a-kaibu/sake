@@ -109,6 +109,37 @@ proptest! {
         prop_assert!(sake_wasm::abi::decode_simd(&simd[..sake_wasm::abi::SIMD_LEN - 1], &mut decoded).is_none());
     }
 
+    /// 倍精度の値から作った 80 ビットの値は、0 か正規化数なら同じ倍精度で置き (符号・指数の 2 バイトは読まない)、
+    /// 非正規化数・無限大・NaN は 80 ビットの形で置く。どちらも戻すと同じ値。
+    #[test]
+    fn x87_registers_that_fit_a_double_are_kept_as_doubles(raw: [(u64, u8); 8], garbage: u16) {
+        // 四つに一つは指数の欄を 0 (0 か非正規化数)、四つに一つは全て 1 (無限大か NaN) にする。
+        let doubles = raw.map(|(bits, kind)| match kind % 4 {
+            0 => bits & !(0x7FF << 52),
+            1 => bits | (0x7FF << 52),
+            _ => bits,
+        });
+        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
+        let mut parts = cpu.fpu.parts();
+        parts.regs = doubles.map(|bits| sake_cpu::f80::F80::from_f64_bits(bits).value);
+        cpu.fpu.set_parts(parts);
+        let mut bytes = sake_wasm::abi::encode_x87(&cpu);
+        let at = |offset: u32| usize::try_from(offset.checked_sub(sake_wasm::abi::X87).unwrap()).unwrap();
+        let marks = u32::from_le_bytes(bytes[at(sake_wasm::abi::X87_F64)..][..4].try_into().unwrap());
+        for ((index, bits), slot) in (0u32..).zip(doubles).zip(bytes.as_chunks_mut::<16>().0) {
+            let field = bits >> 52 & 0x7FF;
+            let kept = (1..=0x7FE).contains(&field) || bits << 1 == 0;
+            prop_assert_eq!(marks >> index & 1 == 1, kept);
+            if kept {
+                prop_assert_eq!(u64::from_le_bytes(slot[..8].try_into().unwrap()), bits);
+                slot[8..10].copy_from_slice(&garbage.to_le_bytes());
+            }
+        }
+        let mut decoded = sake_cpu::Cpu::new(0);
+        sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
+        prop_assert_eq!(decoded.fpu.parts(), cpu.fpu.parts());
+    }
+
     /// x87 の部分は物理的なレジスタ・TOP・空きの印・状態語・制御語・FIP を書き、戻すと同じ状態になる (FOP・FDP は戻す先のまま)。
     /// 遅延した C1 (番号と二つの値) があれば、戻すときに参照実行器の丸めで状態語の C1 を作り、知らない番号は拒む。
     #[test]
@@ -127,6 +158,17 @@ proptest! {
         sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
         prop_assert_eq!(decoded.fpu.parts(), cpu.fpu.parts());
         let at = |offset: u32| usize::try_from(offset.checked_sub(sake_wasm::abi::X87).unwrap()).unwrap();
+        // 倍精度に正確に収まる値 (0 か倍精度の正規化数) だけを倍精度で置き、その倍精度は同じ値。
+        let doubles = u32::from_le_bytes(bytes[at(sake_wasm::abi::X87_F64)..][..4].try_into().unwrap());
+        for (index, value) in (0u32..).zip(parts.regs) {
+            let exact = value.to_f64_bits(sake_cpu::f80::Rounding::Nearest);
+            let field = exact.0 >> 52 & 0x7FF;
+            let zero = value.exponent() == 0 && value.significand == 0;
+            let fits = exact.1.bits() == 0 && sake_cpu::f80::F80::from_f64_bits(exact.0).value == value && (zero || (1..=0x7FE).contains(&field));
+            prop_assert_eq!(doubles >> index & 1 == 1, fits);
+            prop_assert_eq!(sake_wasm::abi::exact_f64(value), fits.then_some(exact.0));
+        }
+        prop_assert_eq!(doubles >> 8, 0);
         bytes[at(sake_wasm::abi::X87_C1)..][..4].copy_from_slice(&code.to_le_bytes());
         bytes[at(sake_wasm::abi::X87_C1_A)..][..8].copy_from_slice(&a.to_le_bytes());
         bytes[at(sake_wasm::abi::X87_C1_B)..][..8].copy_from_slice(&b.to_le_bytes());

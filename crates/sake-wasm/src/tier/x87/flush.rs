@@ -1,7 +1,8 @@
 //! 最適化の段の x87 の入口と抜け道: 状態の記憶の x87 の部分 ([`abi::X87`]) と局所変数の行き来。
 //!
-//! 80 ビットの値と f64 の変換: 0 は符号だけ、正規化数は指数を 0x3C00 ずらし、仮数の上位 52 ビットを写す (入口では、
-//! 指数が倍精度の正規化数の範囲で仮数の最上位が 1、下位 11 ビットが 0 のときだけ正確)。
+//! レジスタの値は倍精度のまま行き来する: 入口は [`abi::X87_F64`] のビットが立つ (ホストが倍精度に正確に収まる値を倍精度で置いた)
+//! ことを確かめて倍精度のビットを読み、抜け道は倍精度のビットを書いてビットを立てる。80 ビットの形との変換はホスト
+//! ([`abi::encode_x87`]・[`abi::decode_x87`]) だけが行う。
 
 use sake_cpu::fpu::{C1 as C1_BIT, LazyC1};
 use sake_ssa::ir::Step;
@@ -34,7 +35,7 @@ pub(in crate::tier) struct Locals {
     /// PE が立っているか (i32: FIST・FRNDINT)。
     pub(in crate::tier) pe: u32,
     /// 作業用の i32。
-    pub(in crate::tier) tmp: [u32; 4],
+    pub(in crate::tier) tmp: [u32; 2],
     /// RC を置く i32 の最初。
     pub(in crate::tier) rc_first: u32,
     /// 周の入口の C1 の一つ目・二つ目の値 (i64 のビット)。
@@ -42,7 +43,7 @@ pub(in crate::tier) struct Locals {
     /// 周の入口の C1 の二つ目の値。
     pub(in crate::tier) c1_b: u32,
     /// 作業用の i64。
-    pub(in crate::tier) wide: [u32; 2],
+    pub(in crate::tier) wide: [u32; 1],
     /// 相対の欄ごとの周の入口の値 (f64)。入口で読む欄と、周を繰り返すなら周の中で書く欄だけが局所変数を持つ。ほかの欄は
     /// `u32::MAX` (読まない。読めば module の検証で落ちる)。
     pub(in crate::tier) home: [u32; 8],
@@ -51,9 +52,9 @@ pub(in crate::tier) struct Locals {
 }
 
 /// i32 の局所変数の数 (RC を除く)。
-pub(in crate::tier) const I32_LOCALS: u32 = 13;
+pub(in crate::tier) const I32_LOCALS: u32 = 11;
 /// i64 の局所変数の数。
-pub(in crate::tier) const I64_LOCALS: u32 = 4;
+pub(in crate::tier) const I64_LOCALS: u32 = 3;
 
 impl Locals {
     /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる (home を持つのは `homes` のビットの欄だけ)。
@@ -82,11 +83,11 @@ impl Locals {
             arith_ok: i(6),
             single_ok: i(7),
             pe: i(8),
-            tmp: [i(9), i(10), i(11), i(12)],
+            tmp: [i(9), i(10)],
             rc_first: i(I32_LOCALS),
             c1_a: w(0),
             c1_b: w(1),
-            wide: [w(2), w(3)],
+            wide: [w(2)],
             home,
             value_first: r(homes.count_ones()),
         }
@@ -132,8 +133,13 @@ impl State {
     }
 }
 
-/// 倍精度の仮数のビット。
-const MANTISSA: i64 = (1 << 52) - 1;
+/// 倍精度のビットを書いた相対の欄 (ビット i が欄 i)。
+///
+/// 欄へ倍精度のビットを書く [`Tier::x87_store_slot`] はこれを受け取って欄を足して返し、[`Tier::x87_mark_doubles`] が
+/// 受け取って [`abi::X87_F64`] のビットを立てる。印を立てずに捨てるとコンパイルが通らない (`unused_must_use` は deny)
+/// ので、ホストが倍精度のビットを 80 ビットの形として読む誤りを書けない。
+#[must_use = "倍精度のビットを書いた欄は x87_mark_doubles で印を立てる"]
+struct Doubles(u8);
 
 /// # 契約
 /// - 後: 状態の記憶の `offset` への揃え `align` の即値
@@ -176,7 +182,7 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 前: x87 の作用がある @caller
-    /// - 後: TOP・状態語・制御語・C1・FIP を局所変数へ読み、ok を「PM を隠し、待っている例外が無く、入口の形が前提どおりで、読む欄が倍精度で正確」にし、arith_ok・single_ok・pe を置き、読む欄の値を home へ読む命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: TOP・状態語・制御語・C1・FIP を局所変数へ読み、ok を「PM を隠し、待っている例外が無く、入口の形が前提どおりで、読む欄が倍精度で置いてある ([`abi::X87_F64`])」にし、arith_ok・single_ok・pe を置き、読む欄の値を home へ読む命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self.code
     pub(in crate::tier) fn x87_entry(&mut self) {
         let l = self.x87.locals;
@@ -232,6 +238,20 @@ impl Tier<'_> {
         self.konst(u32::from(needs.empty));
         self.op(Instruction::I32Eq);
         self.op(Instruction::I32And);
+        if needs.loaded != 0 {
+            // 読む欄が倍精度で置いてある: 相対の並び = (倍精度の印 × 257) >> TOP。
+            self.konst(0);
+            self.op(Instruction::I32Load(state(abi::X87_F64, 2)));
+            self.konst(257);
+            self.op(Instruction::I32Mul);
+            self.op(Instruction::LocalGet(l.top));
+            self.op(Instruction::I32ShrU);
+            self.konst(u32::from(needs.loaded));
+            self.op(Instruction::I32And);
+            self.konst(u32::from(needs.loaded));
+            self.op(Instruction::I32Eq);
+            self.op(Instruction::I32And);
+        }
         self.op(Instruction::LocalSet(l.ok));
         for (slot, home) in (0u32..).zip(l.home) {
             if needs.loaded & (1u8 << slot) != 0 {
@@ -259,135 +279,48 @@ impl Tier<'_> {
         }
     }
 
-    /// 相対の欄 `slot` の 80 ビットの値を f64 にして home へ置き、正確に表せなければ ok を 0 にする。
+    /// 相対の欄 `slot` の倍精度のビットを home へ読む。
     ///
     /// # 契約
-    /// - 後: 0 か、指数が 0x3C01 から 0x43FE で仮数の最上位が 1・下位 11 ビットが 0 なら倍精度の値を home へ置く。他は ok を 0 にする命令を足す
+    /// - 前: 欄が倍精度で置いてあるかを ok が確かめる (置いてなければ値は使わずに抜ける) @caller
+    /// - 後: 物理的なレジスタの初めの 8 バイトを f64 として home へ置く命令を足す
     /// - 変える: self.code
     fn x87_load_slot(&mut self, slot: u32, home: u32) {
-        let l = self.x87.locals;
-        let [at_local, sexp, exp, zero] = l.tmp;
-        let sig = l.wide[0];
         self.x87_reg_at(slot);
-        self.op(Instruction::LocalTee(at_local));
-        self.op(Instruction::I64Load(state(abi::X87, 3)));
-        self.op(Instruction::LocalSet(sig));
-        self.op(Instruction::LocalGet(at_local));
-        self.op(Instruction::I32Load16U(state(abi::X87.saturating_add(8), 1)));
-        self.op(Instruction::LocalTee(sexp));
-        self.konst(0x7FFF);
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalTee(exp));
-        self.op(Instruction::I32Eqz);
-        self.op(Instruction::LocalGet(sig));
-        self.op(Instruction::I64Eqz);
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalSet(zero));
-        // 正規化数で倍精度に収まるか。
-        self.op(Instruction::LocalGet(sig));
-        self.op(Instruction::I64Const(0));
-        self.op(Instruction::I64LtS);
-        self.op(Instruction::LocalGet(sig));
-        self.op(Instruction::I64Const(0x7FF));
-        self.op(Instruction::I64And);
-        self.op(Instruction::I64Eqz);
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalGet(exp));
-        self.konst(0x3C01);
-        self.op(Instruction::I32Sub);
-        self.konst(0x43FE - 0x3C01 + 1);
-        self.op(Instruction::I32LtU);
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalGet(zero));
-        self.op(Instruction::I32Or);
-        self.op(Instruction::LocalGet(l.ok));
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalSet(l.ok));
-        // 値: 符号 | (0 でなければ) 指数 − 0x3C00 と仮数の上位 52 ビット。
-        self.op(Instruction::LocalGet(sexp));
-        self.konst(0x8000);
-        self.op(Instruction::I32And);
-        self.op(Instruction::I64ExtendI32U);
-        self.op(Instruction::I64Const(48));
-        self.op(Instruction::I64Shl);
-        self.op(Instruction::LocalGet(exp));
-        self.konst(0x3C00);
-        self.op(Instruction::I32Sub);
-        self.op(Instruction::I64ExtendI32U);
-        self.op(Instruction::I64Const(52));
-        self.op(Instruction::I64Shl);
-        self.op(Instruction::LocalGet(sig));
-        self.op(Instruction::I64Const(11));
-        self.op(Instruction::I64ShrU);
-        self.op(Instruction::I64Const(MANTISSA));
-        self.op(Instruction::I64And);
-        self.op(Instruction::I64Or);
-        self.op(Instruction::I64Const(0));
-        self.op(Instruction::LocalGet(zero));
-        self.op(Instruction::I32Eqz);
-        self.op(Instruction::Select);
-        self.op(Instruction::I64Or);
-        self.op(Instruction::F64ReinterpretI64);
+        self.op(Instruction::F64Load(state(abi::X87, 3)));
         self.op(Instruction::LocalSet(home));
     }
 
-    /// f64 の局所変数 `value` を相対の欄 `slot` の物理的なレジスタへ 80 ビットの形で書く。
+    /// f64 の局所変数 `value` を相対の欄 `slot` の物理的なレジスタへ倍精度のビットで書き、書いた欄を `doubles` に足す
+    /// ([`abi::X87_F64`] のビットは [`Tier::x87_mark_doubles`] が立てる)。
     ///
     /// # 契約
     /// - 前: value は 0 か倍精度の正規化数 @caller
-    /// - 後: 仮数 (0 でなければ最上位の 1 と 52 ビットを 11 ずらしたもの) と符号・指数 (0 でなければ指数 + 0x3C00) を書く命令を足す
+    /// - 後: 物理的なレジスタの初めの 8 バイトへ value のビットを書く命令を足し、doubles に slot を足して返す
     /// - 変える: self.code
-    fn x87_store_slot(&mut self, slot: u32, value: u32) {
-        let l = self.x87.locals;
-        let bits = l.wide[1];
-        let at_local = l.tmp[0];
-        self.op(Instruction::LocalGet(value));
-        self.op(Instruction::I64ReinterpretF64);
-        self.op(Instruction::LocalSet(bits));
+    fn x87_store_slot(&mut self, slot: u32, value: u32, doubles: Doubles) -> Doubles {
         self.x87_reg_at(slot);
-        self.op(Instruction::LocalTee(at_local));
-        self.op(Instruction::LocalGet(bits));
-        self.op(Instruction::I64Const(11));
-        self.op(Instruction::I64Shl);
-        self.op(Instruction::I64Const(i64::MIN));
-        self.op(Instruction::I64Or);
-        self.op(Instruction::I64Const(0));
-        self.x87_nonzero(bits);
-        self.op(Instruction::Select);
-        self.op(Instruction::I64Store(state(abi::X87, 3)));
-        self.op(Instruction::LocalGet(at_local));
-        self.op(Instruction::LocalGet(bits));
-        self.op(Instruction::I64Const(48));
-        self.op(Instruction::I64ShrU);
-        self.op(Instruction::I32WrapI64);
-        self.konst(0x8000);
-        self.op(Instruction::I32And);
-        self.op(Instruction::LocalGet(bits));
-        self.op(Instruction::I64Const(52));
-        self.op(Instruction::I64ShrU);
-        self.op(Instruction::I32WrapI64);
-        self.konst(0x7FF);
-        self.op(Instruction::I32And);
-        self.konst(0x3C00);
-        self.op(Instruction::I32Add);
-        self.konst(0);
-        self.x87_nonzero(bits);
-        self.op(Instruction::Select);
-        self.op(Instruction::I32Or);
-        self.op(Instruction::I32Store16(state(abi::X87.saturating_add(8), 1)));
+        self.op(Instruction::LocalGet(value));
+        self.op(Instruction::F64Store(state(abi::X87, 3)));
+        Doubles(doubles.0 | 1u8.checked_shl(slot).unwrap_or(0))
     }
 
-    /// i64 の局所変数 `bits` の倍精度の値が 0 でないか (符号を除いて) を積む。
+    /// 欄 `doubles` の物理的なレジスタを倍精度で置いたことにする。
     ///
     /// # 契約
-    /// - 後: (bits << 1) ≠ 0 の i32 を積む命令を足す
+    /// - 後: doubles が空でなければ [`abi::X87_F64`] に doubles を物理的な並びへ回したビットを足す命令を足す
     /// - 変える: self.code
-    fn x87_nonzero(&mut self, bits: u32) {
-        self.op(Instruction::LocalGet(bits));
-        self.op(Instruction::I64Const(1));
-        self.op(Instruction::I64Shl);
-        self.op(Instruction::I64Const(0));
-        self.op(Instruction::I64Ne);
+    fn x87_mark_doubles(&mut self, doubles: Doubles) {
+        let Doubles(mask) = doubles;
+        if mask == 0 {
+            return;
+        }
+        self.konst(0);
+        self.konst(0);
+        self.op(Instruction::I32Load(state(abi::X87_F64, 2)));
+        self.x87_rotated(mask);
+        self.op(Instruction::I32Or);
+        self.op(Instruction::I32Store(state(abi::X87_F64, 2)));
     }
 
     /// 抜けるときに x87 の状態を記憶へ書く。`step` が `None` (周の入口) なら、前の周の終わりの状態 (局所変数の home などに
@@ -423,23 +356,27 @@ impl Tier<'_> {
         let l = self.x87.locals;
         let loops = self.loops;
         let mut carried = Vec::new();
+        let mut stored = Doubles(0);
         for (slot, (value, home)) in (0u32..).zip(track.value.into_iter().zip(l.home)) {
             let b = 1u8 << slot;
             match value {
-                Some(value) => self.x87_store_slot(slot, value),
+                Some(value) => stored = self.x87_store_slot(slot, value, stored),
                 None if loops && plan.needs.written & b != 0 => carried.push((slot, home)),
                 None => {}
             }
         }
+        self.x87_mark_doubles(stored);
         // 周の中でまだ書いていない欄は、前の周が書いていれば (周を一度でも終えていれば) home の値。
         if !carried.is_empty() {
             self.op(Instruction::LocalGet(DONE));
             self.op(Instruction::I64Eqz);
             self.op(Instruction::I32Eqz);
             self.op(Instruction::If(BlockType::Empty));
+            let mut written = Doubles(0);
             for (slot, home) in carried {
-                self.x87_store_slot(slot, home);
+                written = self.x87_store_slot(slot, home, written);
             }
+            self.x87_mark_doubles(written);
             self.op(Instruction::End);
         }
         // 空きの印: 分かっている欄だけ変える。
