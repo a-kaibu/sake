@@ -183,9 +183,10 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
         return Err(Kernel32Case::ProfileNulInFile);
     }
     let mut sections: Vec<Section> = Vec::new();
-    let mut lines = text.split(|unit| *unit == 0x0A).peekable();
-    while let Some(raw) = lines.next() {
-        let last = lines.peek().is_none();
+    let lines: Vec<&[u16]> = text.split(|unit| *unit == 0x0A).collect();
+    let count = lines.len();
+    for (index, &raw) in lines.iter().enumerate() {
+        let last = index.saturating_add(1) == count;
         let line = if last {
             raw
         } else if raw.last() == Some(&0x0D) {
