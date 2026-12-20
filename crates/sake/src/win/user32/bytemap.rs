@@ -15,16 +15,20 @@
 //! - CharNextA (guest/charlower.golden): 終わりの 0 ならその位置、他は一つ後ろ (1252 には先頭のバイトが無い)。
 //! - どれも最後のエラーは変えない。
 //!
-//! 日本語の設定 (OEM と ANSI がどちらも 932) は実機で測っていないので、932 の一バイトの文字 (先頭のバイトでなく、
-//! Windows 実機の 932 の表で文字のあるもの) だけを、測った 932 の表で文字へ読んでバイトへ戻して写す。二バイトの文字と
-//! 文字の無いバイトは `Unsupported`。
+//! 日本語版 Windows 実機 (OEM と ANSI がどちらも 932、guest/oemchar.ja-golden・guest/charlower.ja-golden):
+//! - OEM と ANSI は同じコードページなので、どのバイトもそのまま写す (先頭のバイトも文字の無いバイトも)。
+//! - CharLowerA の一つの文字は、932 の表で一つの文字に読めればその小文字 (一バイトに戻せるとき)、先頭のバイトは
+//!   そのまま。0x80 以上の一バイトの文字には小文字が無いので、変わるのは ASCII だけ。
+//! - CharLowerA・CharLowerBuffA の文字列は、932 の列として読み (変換できない組と終わりの先頭のバイトは U+30FB)、
+//!   小文字にして 932 へ戻し、元の長さで切る (1 バイトの文字列の先頭のバイトは 0x81、U+30FB の 81 45 の前半)。
+//! - CharNextA は先頭のバイトと 0 でない次のバイトなら 2 つ後ろ、先頭のバイトの次が 0 なら 1 つ後ろ。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
-use crate::win::kernel32::codepage::{Length, read_bytes, read_units, western, western_unit};
+use crate::win::kernel32::codepage::{CP932_INFO, Length, encode_into, read_bytes, read_units, western, western_unit};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -48,7 +52,7 @@ include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));
 
 /// 一バイトの写し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mapping {
+pub(super) enum Mapping {
     /// OEM から ANSI (OemToChar*)。
     ToChar,
     /// ANSI から OEM (CharToOem*)。
@@ -88,18 +92,21 @@ fn japanese_byte(unit: u16) -> Option<u8> {
     }
 }
 
-/// ANSI のバイトの小文字。
+/// ANSI のバイトの小文字 (CharLowerA の一つの文字)。
 ///
 /// # 契約
-/// - 拒む: 日本語の設定で、932 の一バイトの文字でないか、小文字が一バイトで表せなければ `None`
-/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト) @test(the_charlower_scenario_translated_matches_windows)
+/// - 拒む: 小文字が一バイトで表せなければ `None`
+/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(CodePage, u8) -> Option<u8>)]
-fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
+pub(super) fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
     let unit = match pages {
         CodePage::Western => western_unit(byte),
-        CodePage::Japanese => japanese_unit(byte)?,
+        CodePage::Japanese => match japanese_unit(byte) {
+            Some(unit) => unit,
+            None => return Some(byte),
+        },
     };
     let lowered = lower(unit);
     if lowered == unit {
@@ -114,15 +121,15 @@ fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
 /// 一バイトの写し。
 ///
 /// # 契約
-/// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
-/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM は 932 の表で読んで戻したバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
+/// - 拒む: 小文字が一バイトで表せなければ `None`
+/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(CodePage, Mapping, u8) -> Option<u8>)]
-fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
+pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
         (Mapping::Lower, _) => return lower_byte(pages, byte),
-        (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return japanese_unit(byte).and_then(japanese_byte),
+        (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return Some(byte),
         (Mapping::ToChar, CodePage::Western) => &OEM_TO_CHAR,
         (Mapping::ToOem, CodePage::Western) => &CHAR_TO_OEM,
     };
@@ -159,17 +166,39 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
     if reads_back(from, bytes.len(), to) {
         return Err(unsupported(api, User32Case::DestInsideSourceTail));
     }
-    let mut mapped = Vec::with_capacity(bytes.len());
-    for byte in &bytes {
-        match map(ctx.core().code_page, mapping, *byte) {
-            Some(byte) => mapped.push(byte),
-            None => return Err(unsupported(api, User32Case::Cp932DoubleByteOrUnmapped)),
+    let mapped = if mapping == Mapping::Lower && ctx.core().code_page == CodePage::Japanese {
+        japanese_lower(&bytes)
+    } else {
+        let mut mapped = Vec::with_capacity(bytes.len());
+        for byte in &bytes {
+            match map(ctx.core().code_page, mapping, *byte) {
+                Some(byte) => mapped.push(byte),
+                None => return Err(unsupported(api, User32Case::Cp932DoubleByteOrUnmapped)),
+            }
         }
-    }
+        mapped
+    };
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(to), &mapped).or_fault()?.is_err() {
         return Err(unsupported(api, User32Case::UnreadableWritableMemory));
     }
     Ok(())
+}
+
+/// 日本語の設定の、932 の文字列の小文字 (終わりの 0 があればその前まで写し、0 はそのまま)。
+///
+/// # 契約
+/// - 後: 932 の列として読み (変換できない組は U+30FB)、LCMAP_LOWERCASE で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
+fn japanese_lower(bytes: &[u8]) -> Vec<u8> {
+    let text = bytes.strip_suffix(&[0]).unwrap_or(bytes);
+    let units: Vec<u16> = cp932::decode(text, Invalid::Replace).unwrap_or_default().into_iter().map(lower).collect();
+    let [default, _] = CP932_INFO.default_char;
+    let mut out = encode_into(&units, true, default, None).bytes;
+    out.truncate(text.len());
+    out.extend_from_slice(bytes.get(text.len()..).unwrap_or_default());
+    out
 }
 
 /// OemToCharA と CharToOemA。
@@ -350,26 +379,70 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, Length::Counted(1))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
-    match (bytes.first().copied(), ctx.core().code_page) {
-        (Some(0), _) => Ok(Reply::Return(text)),
-        (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, User32Case::Cp932LeadByte)),
-        (Some(_), CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),
-        (None, _) => Err(unsupported(API, User32Case::UnreadableWritableMemory)),
+    let pages = ctx.core().code_page;
+    let Some(first) = bytes.first().copied() else {
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
+    };
+    // 次のバイトは先頭のバイトのときだけ読む (終わりの 0 の後ろは読まない)。
+    let second = if pages == CodePage::Japanese && cp932::is_lead(first) {
+        let Some(next) = read_bytes(ctx.process(), ctx.env(), text.wrapping_add(1), Length::Counted(1))? else {
+            return Err(unsupported(API, User32Case::UnreadableWritableMemory));
+        };
+        next.first().copied().ok_or(unsupported(API, User32Case::UnreadableWritableMemory))?
+    } else {
+        0
+    };
+    Ok(Reply::Return(text.wrapping_add(next_offset(pages, first, second))))
+}
+
+/// CharNextA が進むバイト数。
+///
+/// # 契約
+/// - 後: 終わりの 0 なら 0。日本語の設定で 932 の先頭のバイトと 0 でない次のバイトなら 2。他は 1 @test(sake::guests charlower::the_default_host_matches_windows) @test(sake::guests charlower_matches_japanese_windows)
+///
+/// 篩型で絞らない: 字やバイトはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(CodePage, u8, u8) -> u32)]
+pub(super) fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
+    match (first, pages) {
+        (0, _) => 0,
+        (_, CodePage::Japanese) if cp932::is_lead(first) && second != 0 => 2,
+        (_, CodePage::Western | CodePage::Japanese) => 1,
     }
+}
+
+/// 日本語の設定の一バイトの写しの性質: OEM と ANSI はそのまま、CharLowerA の一つの文字は ASCII の大文字だけを小文字に、
+/// CharNextA は先頭のバイトと 0 でない次のバイトのときだけ 2 つ進む (日本語版 Windows 実機)。
+///
+/// # 契約
+/// - 後: 性質が成り立たなければ panic する @test(japanese_oem_and_ansi_bytes_stay)
+///
+/// 篩型で絞らない: バイトはどの値でも (表を引いて比べるだけ)
+#[cfg(any(test, kani))]
+#[flux_rs::spec(fn(u8, u8))]
+pub(super) fn japanese_byte_maps_hold(first: u8, second: u8) {
+    assert_eq!(map(CodePage::Japanese, Mapping::ToChar, first), Some(first));
+    assert_eq!(map(CodePage::Japanese, Mapping::ToOem, first), Some(first));
+    let lowered = if first.is_ascii() { u8::try_from(lower(u16::from(first))).ok() } else { Some(first) };
+    assert_eq!(lower_byte(CodePage::Japanese, first), lowered);
+    let step = match first {
+        0 => 0,
+        _ if cp932::is_lead(first) && second != 0 => 2,
+        _ => 1,
+    };
+    assert_eq!(next_offset(CodePage::Japanese, first, second), step);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CodePage, Mapping, map};
 
-    /// 日本語の設定の OemToCharA・CharToOemA は、932 の一バイトの文字 (ASCII と半角カナ 0xA1..=0xDF) を測った
-    /// 932 の表で読んで同じバイトへ戻す。先頭のバイト (0x81) は写さない。
+    /// 日本語の設定の一バイトの写しは、日本語版 Windows 実機 (guest/oemchar.ja-golden・guest/charlower.ja-golden) と同じ
+    /// (Kani の `user_japanese_byte_maps` と同じ性質を、全てのバイトで確かめる)。
     #[test]
-    fn japanese_single_bytes_go_through_the_932_table() {
-        for byte in (0x20..=0x7E_u8).chain(0xA1..=0xDF) {
-            assert_eq!(map(CodePage::Japanese, Mapping::ToChar, byte), Some(byte), "{byte:#04x}");
-            assert_eq!(map(CodePage::Japanese, Mapping::ToOem, byte), Some(byte), "{byte:#04x}");
+    fn japanese_oem_and_ansi_bytes_stay() {
+        for first in 0..=u8::MAX {
+            for second in [0, 0x40, first] {
+                super::japanese_byte_maps_hold(first, second);
+            }
         }
-        assert_eq!(map(CodePage::Japanese, Mapping::ToChar, 0x81), None);
     }
 }

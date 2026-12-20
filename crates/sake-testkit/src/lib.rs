@@ -10,10 +10,22 @@ pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
 
 /// 日本語版 Windows 実機 (既定の ANSI コードページ 932) で測ったゲストの標準出力 (guest/*.ja-golden)。CI の
 /// Windows 実機は 1252 なので CI では出し直さず、sake も 932 で動かして比べる (型で 1252 の比べ方と分ける)。
+#[derive(Clone, Copy, Debug)]
 pub struct JapaneseGolden(pub &'static [u8]);
 
 /// Shift_JIS の名前の縦断シナリオのゲストが日本語版 Windows 実機で書く標準出力。
 pub const SJISPATH_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/sjispath.ja-golden"));
+
+/// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
+/// 932 で動かして比べる。
+pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 6] = [
+    ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
+    ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
+    ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
+    ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
+    ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
+    ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
+];
 
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
 pub const DLLBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dllbase.dll"));

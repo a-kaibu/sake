@@ -574,8 +574,8 @@ pub(crate) fn western_unit(byte: u8) -> u16 {
 /// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: そのコードページの表に無い文字 (932 は最も近い文字にもできないもの) があれば `None`
-/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト、1252 は表のそのままの対応 @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows)
+/// - 拒む: 1252 の表に無い文字があれば `None` (932 は拒まない)
+/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応 @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
@@ -583,8 +583,35 @@ pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => units.iter().map(|unit| western(*unit)).collect(),
         CodePage::Japanese => {
-            let filled = encode_into(units, true, b'?', None);
-            if filled.used { None } else { Some(filled.bytes) }
+            let [default, _] = CP932_INFO.default_char;
+            Some(encode_into(units, true, default, None).bytes)
+        }
+    }
+}
+
+/// 932 の ANSI の性質: どの文字も一バイトか二バイトになり (変換できなければ既定の文字 `?`)、ASCII はそのまま。
+///
+/// # 契約
+/// - 後: 性質が成り立たなければ panic する @test(every_unit_has_japanese_ansi_bytes)
+///
+/// 篩型で絞らない: 単位はどの値でも (表を引いて比べるだけ)
+#[cfg(any(test, kani))]
+#[flux_rs::spec(fn(u16))]
+pub(crate) fn japanese_ansi_holds(unit: u16) {
+    let bytes = ansi(&[unit], CodePage::Japanese);
+    assert!(bytes.as_ref().is_some_and(|bytes| (1..=2).contains(&bytes.len())));
+    if let Ok(ascii) = u8::try_from(unit) && ascii.is_ascii() {
+        assert_eq!(bytes, Some(vec![ascii]));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// どの UTF-16 の単位も、932 の ANSI で一バイトか二バイトになる (Kani の `user_load_string_japanese_bytes` と同じ性質)。
+    #[test]
+    fn every_unit_has_japanese_ansi_bytes() {
+        for unit in 0..=u16::MAX {
+            super::japanese_ansi_holds(unit);
         }
     }
 }

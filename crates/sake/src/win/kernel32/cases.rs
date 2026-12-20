@@ -62,7 +62,6 @@ cases! {
         LengthBelowMinus1 = "-1 より小さい長さ",
         LoadBesideExeLater = "実行ファイルと同じ所の DLL を後から読み込む",
         LoadCountOverflow = "2^32 回重ねて読み込む",
-        LocalizedName = "画面の言語で変わる名前 (日本語の設定)",
         MaskForNonThread = "スレッドでないハンドルに割り当てられないマスク",
         MissingKindQuery = "無い種類の、長さだけの問い合わせか数での問い合わせ",
         ModifyFixedToMoveable = "固定のブロックを動かせるブロックにする MODIFY",
