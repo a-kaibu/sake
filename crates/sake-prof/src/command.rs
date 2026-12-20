@@ -21,7 +21,7 @@ use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
 use crate::alloc::Counting;
 use crate::fetch;
-use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, Measure, parse};
+use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, HostClock, Measure, parse};
 use crate::triage::triage;
 use crate::mirror::{Archive, find, line};
 use crate::report::{diff, folded, top};
@@ -194,9 +194,13 @@ fn execute(command: Command) -> Result<u8, String> {
         }
     };
     match command {
-        Command::Run { exe, measure, root, steps, code_page, bench, record } => {
+        Command::Run { exe, measure, root, steps, code_page, bench, record, clock } => {
             let root = root.unwrap_or_else(|| exe.parent().map_or_default(Path::to_path_buf));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
+            let host = match clock {
+                HostClock::Real => host,
+                HostClock::Virtual => host.with_virtual_clock(),
+            };
             let defaults = Options::default();
             let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), ..defaults };
             failure(measured(&exe, &measure, Drive::Run { host, options, record: record.as_deref() }).map(|outcome| finish(&outcome, bench)))

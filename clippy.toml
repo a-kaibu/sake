@@ -16,5 +16,7 @@ disallowed-types = [
 ]
 disallowed-methods = [
     # kome の保持を確かめない読み取りは kome の試験とモデル比較の口 (自前レビュー kome 282563c §S2)。
+    # UTF-8 でない引数で panic する (展開した CP932 の名前の実行ファイルで sake が落ちた)。
+    { path = "std::env::args", reason = "UTF-8 でない引数で panic する。std::env::args_os を読み、into_string の失敗を誤りにする" },
     { path = "kome::Kernel::observe", reason = "保持を確かめない読み取り。保持するプロセスを渡す読み取り (signal_count(process, ..) など) を使う" },
 ]

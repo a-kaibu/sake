@@ -1345,9 +1345,9 @@ verified = ["menu.golden: top.item, sub.item, bad.id", "delphiapp.golden: sysmen
 [[api]]
 module = "user32"
 name = "GetMenuItemRect"
-contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。"
-unsupported = ["User32Case::MissingWindow", "User32Case::NotWindowMenuBar", "User32Case::MenuBarNotLaidOut", "User32Case::ItemOutOfRange"]
-verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]
+contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。位置で消して並べた長方形を忘れた行は、手続きへ WM_UAHINITMENU (旗 0x800) を一度送ってから並べ直す。"
+unsupported = ["User32Case::MissingWindow", "User32Case::NotWindowMenuBar", "User32Case::MenuBarNotRelaid", "User32Case::ItemOutOfRange"]
+verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx", "killmenu.golden: laid.item, unlaid.item, relaid.item"]
 
 [[api]]
 module = "user32"
@@ -1678,6 +1678,20 @@ name = "GetTickCount64"
 contract = "GetTickCount と同じ単調時計の格子を使い、起動からの経過ミリ秒を 64 ビット (x86 の EDX:EAX) で返す。32 ビットを超えても回らず、最後のエラーを変えない。Windows 実機とゲストで、前後の 64 ビット値の間に 32 ビット値があること、時間が進むこと、最後のエラーの保持を照合する。32 ビットの境界は別の仮想時計の試験で確かめる。"
 unsupported = []
 verified = ["tickcount64_native.golden: monotonic, low_word, last_error, advances"]
+
+[[api]]
+module = "kernel32"
+name = "QueryPerformanceCounter"
+contract = "起動からの時計 (GetTickCount と同じ 1 ミリ秒の位相を足した kome の時刻) を 100 ナノ秒で数えた値を 64 ビットで書いて TRUE (0 にならず減らない。揃っていない番地にも書く)。書けなければ (NULL を含む) 書き込みのアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["perfcounter.golden: counter.ret, counter.error, counter.nonzero, reads.decreases, sleep.in_range, sleep.near_tick, odd.ret, odd.guards, odd.written, null.counter"]
+
+[[api]]
+module = "kernel32"
+name = "QueryPerformanceFrequency"
+contract = "周波数 10000000 (Windows 10 以降の実機) を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければ (NULL を含む) 書き込みのアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["perfcounter.golden: frequency.ret, frequency.error, frequency.low, frequency.high, odd.frequency.ret, odd.frequency.same, null.frequency"]
 
 [[api]]
 module = "kernel32"
