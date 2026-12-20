@@ -165,7 +165,7 @@ fn imports(wasm: &[u8]) -> Vec<(String, String, bool)> {
     out
 }
 
-/// つなぎの表を import するのはつなぎの module だけで、baseline と最適化の段のブロックは表を import せず
+/// 表 (つなぎの表と、呼び口のブロックの表) を import するのはつなぎの module だけで、baseline と最適化の段のブロックは表を import せず
 /// `env.chain` を import する (V8 は表を import する Instance ごとに表の大きさの分の仕事をし、表を import
 /// した Instance が多いほど `Table.set` も重くなる)。
 #[test]
@@ -180,7 +180,8 @@ fn only_the_chain_module_imports_the_link_table() {
         assert!(imports.iter().any(|(module, name, _)| module == "env" && name == sake_wasm::chain::EXPORT), "{imports:?}");
     }
     let chain = imports(&sake_wasm::chain::module());
-    assert_eq!(chain.iter().filter(|(_, _, table)| *table).count(), 1, "{chain:?}");
+    let tables: Vec<&str> = chain.iter().filter(|(_, _, table)| *table).map(|(_, name, _)| name.as_str()).collect();
+    assert_eq!(tables, ["links", "blocks"], "{chain:?}");
     wasmparser::Validator::new().validate_all(&sake_wasm::chain::module()).unwrap();
 }
 

@@ -497,3 +497,20 @@ sake bench (wasmi、ホストの命令の数) の前後:
 見張った頁の内容は変わっていないので、つないだブロックの頁を重ねずに覚え、頁ごとに一度、対応と保護
 (`Backing::mapping`) だけを比べる形にした: allocloop の API 一回 15,351 → 13,483 命令 (−12.2%、
 allocloop.2x.optimizing 9,230,062 → 8,787,761)。他の場面は ±0.5% の中。
+
+## ブロックを Wasm から直に呼ぶ (2026-12-20)
+
+Node のホストは、sake_node.wasm の import jit_call を JavaScript の関数で受け、ブロックの `run` を呼んでいた。
+ブロックに入るたびに Wasm → JavaScript → Wasm と境を越え、実行量 (i64) は BigInt に、状態の記憶は JavaScript の
+配列の写し (呼ぶ前と後) になる。実ゲーム (NScripter 体験版 46663181b48b、2000 万命令、Node 22 `--single-threaded`、
+`--cpu-prof`) では jit_call・js-to-wasm・copyState・wasm-to-js の自己時間が約 110 ms (CPU 時間の約 14%) あった。
+
+つなぎの module に呼び口 `call(module, state, budget)` を足した: ブロックの `run` を番号の欄に置いた表 `env.blocks`
+を引き、`memory.copy` でホストの記憶と状態の記憶の間を写し、`call_indirect` で呼ぶ。sake_node.wasm の import
+jit_call は、表 `callers` の欄 0 (つなぎの module を作った後に呼び口を置く) を呼ぶだけの中継ぎの module の export
+で与える (sake_node.wasm を作るときには、その記憶を import するつなぎの module がまだ無いため)。呼び出しは全て
+Wasm から Wasm になる。
+
+CPU 時間 (三回): 855・765・786 ms から 690・670・704 ms (約 −14%)。呼び口の自己時間は約 24 ms。ブロックの呼び出しの
+数 (250,718) と止まる所は同じ。
+

@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	2589475
+alloc_bytes	2595375
 alloc_bytes [API]	10304
 alloc_bytes [段] Effectの処理	544
 alloc_bytes [段] つなぎ	16
@@ -9,10 +9,10 @@ alloc_bytes [段] 実行	108794
 alloc_bytes [段] 持ち上げ(SSA)	10576
 alloc_bytes [段] 生成(最適化の段)	13190
 alloc_bytes [段] 簡約	7993
-alloc_bytes [段] 読み込み(instantiate)	29669
+alloc_bytes [段] 読み込み(instantiate)	29861
 alloc_bytes [段] 起動	1347332
 alloc_bytes [段] 重複ロードの削減	283
-allocs	1339
+allocs	1368
 allocs [API]	257
 allocs [段] Effectの処理	1
 allocs [段] つなぎ	1
@@ -22,7 +22,7 @@ allocs [段] 実行	90
 allocs [段] 持ち上げ(SSA)	26
 allocs [段] 生成(最適化の段)	57
 allocs [段] 簡約	27
-allocs [段] 読み込み(instantiate)	405
+allocs [段] 読み込み(instantiate)	406
 allocs [段] 起動	173
 allocs [段] 重複ロードの削減	4
 calls [API]	257
@@ -82,7 +82,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	8787761
+instructions	8823918
 jit.calls	241
 jit.compiled	1555
 jit.deduped	0

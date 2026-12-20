@@ -129,7 +129,7 @@ pub const RULES: &[Rule] = &[
         id: "node-contract", kind: crate::Kind::Ledger,
         about: "Node のホストの Rust と JavaScript で、関数の名前、状態の記憶の位置、記憶域の失敗の番号が一致する",
         check: node::node_contract,
-        breaks: &[node::missing_import, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code],
+        breaks: &[node::missing_import, node::javascript_call, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code],
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,

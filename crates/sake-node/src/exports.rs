@@ -231,8 +231,8 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
     );
     if let Some((stats, blocks, bytes)) = stats {
         text.push_str(&format!(
-            "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
-            stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes
+            "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
+            stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.calls
         ));
     }
     text
