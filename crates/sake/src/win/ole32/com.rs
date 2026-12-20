@@ -349,3 +349,24 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::fits_in;
+
+    #[test]
+    fn fits_in_bounds_the_region() {
+        // 収まる: 先頭 100 から 20 バイト、終わり 200。
+        assert_eq!(fits_in(Some((100, 200)), 20), Some((100, 120, 200)));
+        // ちょうど終わりまで (境界) も収まる。
+        assert_eq!(fits_in(Some((100, 200)), 100), Some((100, 200, 200)));
+        // 超えると収まらない。
+        assert_eq!(fits_in(Some((100, 200)), 101), None);
+        // 区画が無ければ収まらない。
+        assert_eq!(fits_in(None, 1), None);
+        // 次の位置が 32 ビットを超えれば収まらない。
+        assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 1), Some((u32::MAX - 1, u32::MAX, u32::MAX)));
+        assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 2), None);
+        assert_eq!(fits_in(Some((u32::MAX, u32::MAX)), 1), None);
+    }
+}

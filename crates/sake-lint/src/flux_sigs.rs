@@ -393,12 +393,9 @@ fn dropped_row(repo: &mut Repo) {
     repo.remove(PENDING);
 }
 
-/// 自己試験: CPU の状態の行を残りの節へ移す。
+/// 自己試験: CPU の状態の行を残りの節へ書く (台帳は空なので、節の外に置けば並びの検査が拾う)。
 fn misplaced_row(repo: &mut Repo) {
-    repo.edit(PENDING, |text| {
-        let Some(row) = text.lines().find(|line| line.starts_with("crates/sake-cpu/")).map(str::to_owned) else { return text.to_owned() };
-        format!("{}{row}\n", text.replacen(&format!("{row}\n"), "", 1))
-    });
+    repo.append(PENDING, "crates/sake-cpu/src/none.rs\tnone\n");
 }
 
 /// 自己試験: 節に書いたファイルが無くなる (台帳の行も一緒に消す)。

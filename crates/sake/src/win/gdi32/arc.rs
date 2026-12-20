@@ -299,10 +299,10 @@ fn cos_sin_precise(degrees: f32) -> (f32, f32) {
 ///
 /// # 契約
 /// - 前: `x` と `y` は楕円の半径で割った方向 (両方 0 でもよい)
+/// - 後: 角度と象限
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32, f32) -> (f32, i32))]
-/// - 後: 角度と象限
+#[flux_rs::spec(fn(f32, f32) -> (f32, Quadrant))]
 fn v_arctan(x: f32, y: f32) -> (f32, Quadrant) {
     let mut ax = x;
     let mut ay = y;

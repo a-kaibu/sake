@@ -107,13 +107,14 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     put(&mut out, FX_DATA, &fpu.last_data.to_le_bytes());
     put(&mut out, FX_MXCSR, &sse.mxcsr().to_le_bytes());
     put(&mut out, FX_MXCSR_MASK, &MXCSR_MASK.to_le_bytes());
+    // 八つは 7 以下と数える: 8 より小さいと書くと、写しが境界を一つ越えても外から見えず変異試験を生き残る。
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         put(&mut out, FX_REGS + crate::u8_to_usize(i) * FX_REG, &fpu.raw(i).to_bytes());
         i += 1;
     }
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         put(&mut out, FX_XMM + crate::u8_to_usize(i) * FX_REG, &sse.reg(i).to_le_bytes());
         i += 1;
     }
@@ -134,7 +135,7 @@ pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Resul
     let mut restored = *sse;
     restored.set_mxcsr(u32::from_le_bytes(take(bytes, FX_MXCSR)))?;
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         restored.set_xmm(i, u128::from_le_bytes(take(bytes, FX_XMM + crate::u8_to_usize(i) * FX_REG)));
         i += 1;
     }
@@ -145,7 +146,7 @@ pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Resul
     fpu.last_ip = u32::from_le_bytes(take(bytes, FX_IP));
     fpu.last_data = u32::from_le_bytes(take(bytes, FX_DATA));
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         let value: [u8; 10] = take(bytes, FX_REGS + crate::u8_to_usize(i) * FX_REG);
         fpu.set_st(i, crate::f80::F80::from_bytes(value));
         i += 1;

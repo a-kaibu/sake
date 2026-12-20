@@ -209,10 +209,11 @@ impl Menus {
     ///
     /// # 契約
     ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Option<Target>>)]
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Option<Target>>)]
     pub fn target(&self, handle: u32, position: u32) -> Result<Option<Target>, NotMenu> {
         let menu = self.menus.get(&handle).ok_or(NotMenu)?;
         Ok(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
@@ -223,10 +224,11 @@ impl Menus {
     ///
     /// # 契約
     ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u16) -> Option<Option<(u32, usize)>>)]
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `None` @test(sake::guests menustate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u16) -> Option<Option<(u32, usize)>>)]
     pub fn find_command(&self, handle: u32, id: u16) -> Result<Option<(u32, usize)>, NotMenu> {
         self.menus.get(&handle).ok_or(NotMenu)?;
         let mut pending = vec![(handle, 0usize)];

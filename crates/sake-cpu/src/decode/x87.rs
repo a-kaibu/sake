@@ -188,3 +188,20 @@ const fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
         _ => return Err(DecodeError::Invalid),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arith_or_compare_reads_the_reg_field() {
+        let st = Operand::St(0);
+        // reg 0・1・4・5・6・7 は四則。
+        for (reg, op) in [(0u8, Arith::Add), (1, Arith::Mul), (4, Arith::Sub), (5, Arith::SubR), (6, Arith::Div), (7, Arith::DivR)] {
+            assert!(matches!(arith_or_compare(reg, st), X87::Arith { op: got, .. } if got == op), "{reg}");
+        }
+        // reg 2 は比べるだけ (pops 0)、3 は比べて一つ下ろす (pops 1)。
+        assert!(matches!(arith_or_compare(2, st), X87::Compare { pops: 0, .. }));
+        assert!(matches!(arith_or_compare(3, st), X87::Compare { pops: 1, .. }));
+    }
+}

@@ -568,6 +568,14 @@ mod tests {
         assert_eq!(widths.map(Width::mask), [0xFF, 0xFFFF, 0xFFFF_FFFF]);
         assert_eq!(widths.map(Width::sign), [0x80, 0x8000, 0x8000_0000]);
         assert_eq!(widths.map(|width| width.sign_extend(0x1234_5680)), [0xFFFF_FF80, 0x5680, 0x1234_5680]);
+        // 符号の広げ方は幅ごとに、正 (最上位が 0)・負 (最上位が 1)・境界と上位のゴミを広げる。
+        assert_eq!(widths.map(|width| width.sign_extend(0x7F)), [0x7F, 0x7F, 0x7F]);
+        assert_eq!(widths.map(|width| width.sign_extend(0x80)), [0xFFFF_FF80, 0x80, 0x80]);
+        assert_eq!(widths.map(|width| width.sign_extend(0xFF)), [0xFFFF_FFFF, 0xFF, 0xFF]);
+        assert_eq!(widths.map(|width| width.sign_extend(0x7FFF)), [0xFFFF_FFFF, 0x7FFF, 0x7FFF]);
+        assert_eq!(widths.map(|width| width.sign_extend(0x8000)), [0, 0xFFFF_8000, 0x8000]);
+        assert_eq!(widths.map(|width| width.sign_extend(0xFFFF)), [0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF]);
+        assert_eq!(widths.map(|width| width.sign_extend(0xABCD_0000)), [0, 0, 0xABCD_0000]);
         for (at, reg) in Reg::ALL.into_iter().enumerate() {
             assert_eq!(Reg::from_bits(u8::try_from(at).unwrap() | 8), reg);
             assert_eq!(usize::try_from(reg.number()).unwrap(), at);
@@ -591,10 +599,14 @@ mod tests {
         cpu.set_part(RegRef::AH, 0xAB);
         cpu.set_part(RegRef::low(Width::W8, Reg::Eax), 0xCD);
         assert_eq!((cpu.reg(Reg::Eax), cpu.part(RegRef::AH), cpu.part(RegRef::low(Width::W16, Reg::Eax))), (0x1122_ABCD, 0xAB, 0xABCD));
+        // 部分の読み出しは上位を落とす。
+        assert_eq!(cpu.part(RegRef::low(Width::W8, Reg::Eax)), 0xCD);
+        cpu.set_reg(Reg::Ebx, 0x1234_5678);
+        assert_eq!((cpu.part(RegRef::low(Width::W8, Reg::Ebx)), cpu.part(RegRef { reg: Reg::Ebx, part: Part::High8 }), cpu.part(RegRef::low(Width::W16, Reg::Ebx)), cpu.part(RegRef::full(Reg::Ebx))), (0x78, 0x56, 0x5678, 0x1234_5678));
         cpu.set_part(RegRef::low(Width::W16, Reg::Ecx), 0xFFFF_0001);
         assert_eq!(cpu.reg(Reg::Ecx), 0x1122_0001);
         cpu.set_part(RegRef::full(Reg::Edx), 5);
-        assert_eq!((cpu.part(RegRef::full(Reg::Edx)), cpu.reg(Reg::Ebx)), (5, 0x1122_3344 ^ 3));
+        assert_eq!((cpu.part(RegRef::full(Reg::Edx)), cpu.reg(Reg::Ebx)), (5, 0x1234_5678));
 
         let flags = Flags::from_bits(Flags::CF | (1 << 16) | Flags::IF);
         assert_eq!(flags.bits(), Flags::CF | (1 << 1) | (1 << 16) | Flags::IF);

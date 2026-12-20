@@ -151,3 +151,12 @@ covered_by = [
     "sake::guests menustate::the_default_host_matches_windows",
     "sake::guests insertmenu::the_default_host_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake-wasm/src/dispatch.rs"
+reason = "翻訳の統括 (置き場の上限・追い出し・冷たい入口・実行の駆動) は同じ置き場の不変条件を使う。分けると不変条件の操作が散る。篩型の注釈の分だけ既存の上限を超えた"
+covered_by = [
+    "sake-wasm::differential cache::a_full_cache_keeps_the_blocks_in_use",
+    "sake-wasm::differential rewrite::any_cache_limits_run_the_same_as_the_reference",
+]

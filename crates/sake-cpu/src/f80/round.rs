@@ -103,6 +103,7 @@ const WRAP: i32 = 24576;
 /// # 契約
 /// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
 /// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None` @test(a_denormal_tie_rounds_to_even_only_when_nearest)
+///
 /// 篩型で絞らない: 丸めと詰め込みはビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(bool, i32, u64, u64, Precision, Rounding) -> Rounded)]
 fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {

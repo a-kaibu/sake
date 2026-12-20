@@ -15,12 +15,12 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | --- | --- | --- |
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs` |
 | `sake-guestmem` | ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う | `flux-rs`、`sake-cpu` |
-| `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `sake-cpu` |
+| `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-cpu` |
 | `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-meter`、`sha2` |
-| `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `kome`、`sake` |
-| `sake-host-native` | OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む | `jiff`、`kome`、`sake`、`sake-meter` |
-| `sake-cli` | sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える | `sake`、`sake-bench`、`sake-host-native`、`sake-prof` |
-| `sake-jit` | 翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する | `sake`、`sake-cpu`、`sake-guestmem`、`sake-meter`、`sake-wasm` |
+| `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
+| `sake-host-native` | OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む | `flux-rs`、`jiff`、`kome`、`sake`、`sake-meter` |
+| `sake-cli` | sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える | `flux-rs`、`sake`、`sake-bench`、`sake-host-native`、`sake-prof` |
+| `sake-jit` | 翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する | `flux-rs`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-meter`、`sake-wasm` |
 | `sake-harness` | 試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない | `sake-cpu`、`sake-guestmem` |
 | `sake-guestbuild` | ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う) | (なし) |
 | `sake-crt` | C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす | `sake-guestbuild` |
@@ -28,12 +28,12 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-rawread-ci` | Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない | `sake`、`sake-host-native`、`sake-testkit` |
 | `sake-lint` | 設計上の規則の検査 | `kome-contract`、`proc-macro2`、`quote`、`serde`、`syn`、`toml` |
 | `sake-census` | 生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う | `sake-ssa`、`sake-wasm`、`wasmparser` |
-| `sake-meter` | プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える | (なし) |
+| `sake-meter` | プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える | `flux-rs` |
 | `sake-prof` | プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ | `sake`、`sake-host-native`、`sake-jit`、`sake-meter`、`sake-wasm`、`sake-wasmi`、`sha2` |
 | `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts/ と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
-| `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト | `sake-cpu`、`sake-guestmem`、`sake-meter`、`sake-ssa`、`wasm-encoder` |
-| `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `sake-cpu`、`sake-guestmem`、`sake-wasm`、`wasmi` |
-| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-jit`、`sake-meter`、`sake-wasm` |
+| `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-meter`、`sake-ssa`、`wasm-encoder` |
+| `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-wasm`、`wasmi` |
+| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-jit`、`sake-meter`、`sake-wasm` |
 
 <!-- 生成ここまで -->
 

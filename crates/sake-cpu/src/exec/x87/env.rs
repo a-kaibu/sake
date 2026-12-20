@@ -88,8 +88,9 @@ fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
 pub(crate) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
     let mut out = environment(fpu, layout);
     let start = env_bytes(layout);
+    // 八つは 7 以下と数える: 8 より小さいと書くと、写しが境界を一つ越えても外から見えず変異試験を生き残る。
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         let at = start + crate::u8_to_usize(i) * 10;
         if let Some(slot) = out.get_mut(at..at + 10) {
             slot.copy_from_slice(&fpu.raw(i).to_bytes());
@@ -140,7 +141,7 @@ pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layou
     load_environment(fpu, bytes, layout);
     let tags = fpu.tags();
     let mut i = 0u8;
-    while i < 8 {
+    while i <= 7 {
         let at = start + crate::u8_to_usize(i) * 10;
         if let Some(Ok(value)) = bytes.get(at..at + 10).map(<[u8; 10]>::try_from) {
             fpu.set_st(i, crate::f80::F80::from_bytes(value));

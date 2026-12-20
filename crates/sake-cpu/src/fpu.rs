@@ -106,7 +106,7 @@ const fn physical(top: RegBits, i: RegBits) -> RegBits {
 /// # 契約
 /// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
 #[flux_rs::spec(fn(u8) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16 || v == 32 || v == 64 || v == 128})]
-fn bit(physical: u8) -> u8 {
+const fn bit(physical: u8) -> u8 {
     match physical % 8 {
         0 => 1,
         1 => 2,
@@ -281,7 +281,7 @@ impl Fpu {
     /// # 契約
     /// - 後: ST(`i`) が空き (中身は残る) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.empty
-    pub fn free(&mut self, i: RegBits) {
+    pub const fn free(&mut self, i: RegBits) {
         self.empty |= bit(physical(self.top, i));
     }
 
@@ -290,7 +290,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 積む先 ST(7) が空きなら `true` @kani(fpu_words_round_trip)
     #[must_use]
-    pub fn room(&self) -> bool {
+    pub const fn room(&self) -> bool {
         self.empty & bit(physical(self.top, 7)) != 0
     }
 
@@ -310,7 +310,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 前の ST(0) が空きで、TOP を一つ上げた @kani(fpu_words_round_trip)
     /// - 変える: self.empty, self.top
-    pub fn pop(&mut self) {
+    pub const fn pop(&mut self) {
         self.free(0);
         self.rotate(1);
     }
@@ -395,5 +395,28 @@ mod tests {
         fpu.set_st(1, F80::ONE);
         fpu.init();
         assert_eq!((fpu.top(), fpu.st(1), fpu.raw(1), fpu.control()), (0, None, F80::ONE, CONTROL_INIT));
+    }
+
+    #[test]
+    fn empty_bits_are_one_hot() {
+        for n in 0..8u8 {
+            assert_eq!(bit(n), 1u8 << n);
+        }
+        // 8 を超えた番号は下位 3 ビットに丸まる。
+        assert_eq!((bit(8), bit(15), bit(255)), (1, 128, 128));
+    }
+
+    #[test]
+    fn the_status_word_sets_the_stack_top() {
+        let mut fpu = Fpu::INIT;
+        for top in 0..8u8 {
+            fpu.set_status(u16::from(top) << 11);
+            assert_eq!(fpu.top(), top);
+        }
+        // 上位のビットは先頭に届かない。
+        fpu.set_status(0xFFFF);
+        assert_eq!(fpu.top(), 7);
+        fpu.set_status(0);
+        assert_eq!(fpu.top(), 0);
     }
 }

@@ -186,6 +186,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
             if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
                 report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
+            }
             if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && line.contains("impl ") {
                 report.add(path, at.saturating_add(1), "注釈の中に impl Trait を書くと Flux の desugar が ICE で止まる (総称の引数 `<F: Fn(..) -> ..>` にして注釈には F と書く)");
             }

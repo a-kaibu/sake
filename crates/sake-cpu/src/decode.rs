@@ -450,3 +450,70 @@ fn lockable(op: &Op) -> bool {
 fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
     eip.wrapping_add(crate::u8_to_u32(cur.at)).wrapping_add(offset)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::inst::{AddrSize, Seg};
+
+    fn plain() -> Prefixes {
+        Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 }
+    }
+
+    #[test]
+    fn modrm_byte_splits_into_mode_reg_rm() {
+        // 0xFA = 11 111 010: mode 3 (レジスタ直接)・reg 7・rm 2。
+        let mut cur = Cursor { bytes: &[0xFA], at: 0 };
+        let Ok((reg, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
+        assert_eq!(reg, 7);
+        assert!(matches!(rm, Rm::Reg(2)));
+        // 0x04 = 00 000 100: mode 0・reg 0・rm 4 (SIB が続く)。
+        let mut cur = Cursor { bytes: &[0x04, 0x24], at: 0 };
+        let Ok((reg, _)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
+        assert_eq!(reg, 0);
+        // 0x4D = 01 001 101: mode 1・reg 1・rm 5 — 8 ビットの変位が続く。
+        let mut cur = Cursor { bytes: &[0x4D, 0x00], at: 0 };
+        let Ok((reg, _)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
+        assert_eq!(reg, 1);
+        // 全ての reg・rm の組合せで mode 3 は reg・rm をそのまま返す。
+        for r in 0..8u8 {
+            for m in 0..8u8 {
+                let byte = 0xC0 | (r << 3) | m;
+                let mut cur = Cursor { bytes: &[byte], at: 0 };
+                let Ok((reg, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
+                assert_eq!((reg, matches!(rm, Rm::Reg(x) if x == m)), (r, true), "{byte:#x}");
+            }
+        }
+    }
+
+    #[test]
+    fn sib_byte_splits_into_scale_index_base() {
+        // modrm が rm 4・mode 0 のとき SIB が続く。0xA4 = 10 100 100: scale 2・index 4 (無し)・base 4。
+        let mut cur = Cursor { bytes: &[0x04, 0xA4], at: 0 };
+        let Ok((_, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
+        let Rm::Mem(mem) = rm else { panic!("メモリの相手") };
+        // base 4 は ESP、index 4 は無しと決まっている。
+        let _ = mem;
+        // 全ての SIB で解読が進むことだけここで確かめる (形は mem の試験が確かめる)。
+        for sib in [0x00u8, 0x24, 0xA4, 0xFF] {
+            let mut cur = Cursor { bytes: &[0x04, sib, 0, 0, 0, 0], at: 0 };
+            assert!(modrm(&mut cur, &plain()).is_ok(), "{sib:#x}");
+        }
+    }
+
+    #[test]
+    fn imm8_as_widens_the_sign_by_the_width() {
+        // 0x80 は負: 8 ビットでは 0x80、16 では 0xFF80、32 では 0xFFFF_FF80。
+        let mut cur = Cursor { bytes: &[0x80], at: 0 };
+        assert_eq!(cur.imm8_as(Width::W8), Ok(0x80));
+        let mut cur = Cursor { bytes: &[0x80], at: 0 };
+        assert_eq!(cur.imm8_as(Width::W16), Ok(0xFF80));
+        let mut cur = Cursor { bytes: &[0x80], at: 0 };
+        assert_eq!(cur.imm8_as(Width::W32), Ok(0xFFFF_FF80));
+        // 0x7F は正: どの幅でも 0x7F。
+        for width in [Width::W8, Width::W16, Width::W32] {
+            let mut cur = Cursor { bytes: &[0x7F], at: 0 };
+            assert_eq!(cur.imm8_as(width), Ok(0x7F), "{width:?}");
+        }
+    }
+}

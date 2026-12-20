@@ -512,13 +512,15 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 後: 即値の回数か、命令の前の CL (8 ビット) @flux
-    #[flux_rs::spec(fn(&Self, Count) -> u32{v: v < 256})]
+    /// - 後: 即値の回数か、命令の前の ECX @flux
+    ///
+    /// ずらし・回転は回数の下位 5 ビットだけを使う (alu::shift・double_shift が剰余を取る) ので、
+    /// 実機が CL (下位 8 ビット) へ切り詰める段は見えない — 256 は 32 の倍数で、剰余の合成は同じ値になる。
+    #[flux_rs::spec(fn(&Self, Count) -> u32)]
     fn count(&self, count: Count) -> u32 {
         match count {
             Count::Imm(imm) => crate::u8_to_u32(imm),
-            // `& 0xFF` は `% 256` と同じ (剰余なら篩型の検査器が範囲を追える)。
-            Count::Cl => self.old.reg(Reg::Ecx) % 256,
+            Count::Cl => self.old.reg(Reg::Ecx),
         }
     }
 

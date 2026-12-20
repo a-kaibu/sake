@@ -8,7 +8,7 @@ mod contract {
 use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
 use sake_cpu::inst::Trap;
 use sake_cpu::alu::DivideError;
-use sake_cpu::{Cpu, Reg};
+use sake_cpu::{Cpu, Flags, Reg};
 
 /// 0x1000 から 0x2FFF に読み書きできるメモリがあり、0x3000 から 0x3FFF は読み出しだけできる。
 struct Ram {
@@ -101,6 +101,31 @@ fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
     step(&mut cpu, &mut ram).unwrap();
     assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
     assert_eq!(ram.u32_at(0x1FFC), 0xAABB_CCDD);
+}
+
+/// ずらしの回数は ECX の下位 5 ビット: CL の切り詰めと合わせて、256 を足しても結果は同じで、
+/// 回数が 0 でなければずらす (回数の取り違えは結果に出る)。
+#[test]
+fn a_shift_count_uses_the_low_five_bits_of_ecx() {
+    // shl eax, cl (0xD3 0xE0)
+    for (ecx, by) in [(5u32, 5u32), (261, 5), (256, 0), (32, 0), (33, 1)] {
+        let mut ram = Ram::new(&[0xD3, 0xE0]);
+        let mut cpu = fresh();
+        cpu.set_reg(Reg::Eax, 1);
+        cpu.set_reg(Reg::Ecx, ecx);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.reg(Reg::Eax), 1u32 << by, "ecx={ecx}");
+        // 回数が 0 ならフラグを変えない。
+        if by == 0 {
+            assert_eq!(cpu.flags, Flags::INITIAL, "ecx={ecx}");
+        }
+    }
+    // shl eax, 5 (0xC1 0xE0 0x05) — 即値の回数。
+    let mut ram = Ram::new(&[0xC1, 0xE0, 0x05]);
+    let mut cpu = fresh();
+    cpu.set_reg(Reg::Eax, 1);
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!(cpu.reg(Reg::Eax), 32);
 }
 
 /// ブロックの命令の数の上限は 1 から 64 までの数を持ち、その数の命令で届く。
@@ -322,6 +347,20 @@ fn x87_waits_raise_the_pending_float_error() {
                 }
             }
         }
+    }
+}
+
+/// 隠していない例外を起こした x87 の命令は、11 ビットの命令番号 (先頭のバイトの下位 3 ビット × 256 + 次の
+/// バイト) を FOP に残す: 0xD9 の頁なら上位は 1、0xD8 の頁なら 0。
+#[test]
+fn an_unmasked_x87_exception_records_the_eleven_bit_opcode() {
+    for (code, expected) in [(&[0xD9, 0xC0][..], 0x1C0u16), (&[0xD8, 0xC0][..], 0xC0)] {
+        let mut ram = Ram::new(code);
+        let mut cpu = fresh();
+        // IE (ビット 0) を隠さない制御語。空きのスタックで FLD/FADD ST(0), ST(0) は IE+SF を起こす。
+        cpu.fpu.set_control(cpu.fpu.control() & !1);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.fpu.last_opcode, expected, "{code:02x?}");
     }
 }
 

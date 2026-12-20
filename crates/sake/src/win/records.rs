@@ -127,10 +127,11 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Option<u32>>)]
     /// - 拒む: 記録が無ければ `NotRecorded`
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Option<u32>>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }

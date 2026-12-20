@@ -68,6 +68,7 @@ impl Resources {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&Self) -> Vec<(&Key, &Key, &[Data])>)]
+    #[must_use]
     pub fn all(&self) -> Vec<(&Key, &Key, &[Data])> {
         self.entries.iter().map(|((kind, name), data)| (kind, name, data.as_slice())).collect()
     }

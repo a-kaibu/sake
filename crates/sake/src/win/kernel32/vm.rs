@@ -1015,6 +1015,15 @@ mod tests {
     }
 
     #[test]
+    fn the_span_constants_count_their_ranges() {
+        assert_eq!(GATE_SPAN, 0x1_0000);
+        assert_eq!(USER_SPAN, 0x7FEF_0000);
+        assert_eq!(SYSTEM_SPAN, 0x4_0000);
+        // 範囲は重ならずに並ぶ。
+        assert!(USER_FIRST + USER_SPAN - 1 == USER_LAST && GATE_FIRST + GATE_SPAN - 1 == GATE_LAST && SYSTEM_FIRST + SYSTEM_SPAN - 1 == SYSTEM_LAST);
+    }
+
+    #[test]
     fn pages_cover_partial_pages_on_both_ends() {
         assert_eq!(Pages::covering(0x1_0FFF, 2), Some(Pages { first: 0x1_0000, end: 0x1_2000 }));
         assert_eq!(Pages::covering(0xFFFF_F000, 0x1000), None);
