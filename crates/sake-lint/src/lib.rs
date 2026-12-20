@@ -40,6 +40,7 @@ mod pinned;
 mod menudraw;
 mod nodeguests;
 mod trials;
+mod trials_store;
 mod rewrites;
 mod deadlines;
 mod listed;

@@ -169,7 +169,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 範囲の中の trait の実装が自分の契約を書いたなら、それも確かめる (宣言の「変える」の内でも、実装の「変える」から外せば誤り)。
     |repo| repo.edit("crates/sake/src/trace/recorder.rs", |text| text.replacen("`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.events, self.host\n", "`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.host\n", 1)),
     // 標準の `Instant` の `elapsed` は読むだけである (書き込みと数えると、「変える」に書いても古いと言えない)。
-    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    fn elapsed(&self)", "    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    /// - 変える: self.start\n    fn elapsed(&self)", 1)),
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)\n    fn elapsed(&self)", "仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)\n    /// - 変える: self.time\n    fn elapsed(&self)", 1)),
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit?;\n", "        if remove {\n            queue.quit = None;\n        }\n        let code = queue.quit?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。

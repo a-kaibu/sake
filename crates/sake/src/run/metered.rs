@@ -95,7 +95,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由。分けて実行しても、続けて実行したのと同じ止まり方と命令の数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: cpu, self.backings, self.executor, self.images, self.region
+    /// - 変える: cpu, self.backings, self.executor, self.images, self.observed, self.region
     pub(super) fn execute(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
         let open = self.enter(Frame::Phase(Phase::Execute));
         let executed = match self.sampling() {
@@ -141,21 +141,35 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 前: `interval` は 0 でない @caller
-    /// - 後: 予算を使い切るか、予算以外で止まるか、経路の障害か実行器の失敗まで、`interval` ずつ実行した結果 (命令の数は合計)。分けるたびにゲストの呼び出しの連なりを標本の枠で読み、その関数の枠の中で実行する
-    /// - 変える: cpu, self.backings, self.executor, self.images, self.region
+    /// - 後: 予算を使い切るか、予算以外で止まるか、経路の障害か実行器の失敗まで、`interval` ずつ実行した結果 (命令の数は合計)。同じスレッドが前の標本から `interval` 命令を実行していれば (またはスレッドが変われば) ゲストの呼び出しの連なりを標本の枠で読み直し、その関数の枠の中で実行する @test(sampling_keeps_its_interval_across_short_runs)
+    /// - 変える: cpu, self.backings, self.executor, self.images, self.observed, self.region
     fn sampled(&mut self, win: &Windows, start: Option<u32>, permit: &RunPermit, cpu: &mut Cpu, budget: u64, interval: u64) -> Executed {
         if self.images.len() != win.image_count() {
             self.images = win.image_ranges();
         }
+        let thread = permit.thread();
         let mut total = 0u64;
         loop {
             let chunk = budget.saturating_sub(total).min(interval);
-            let open = self.enter(Frame::Phase(Phase::Sample));
-            let frames = {
-                let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
-                sample::stack(cpu, &mut memory, &self.images, start, |addr| win.gate_frame(addr))
+            // 標本は同じスレッドが間隔の命令を実行するたびに取る (API の出入りで短く分かれた実行の区切り
+            // ごとに取ると、標本を読む時間が実行を何倍も上回る)。間の実行は最後の標本の連なりの枠に入れる。
+            let frames = match self.observed.last_sample.take() {
+                Some(last) if last.thread == thread && last.since < interval => {
+                    let frames = last.frames.clone();
+                    self.observed.last_sample = Some(last);
+                    frames
+                }
+                Some(_) | None => {
+                    let open = self.enter(Frame::Phase(Phase::Sample));
+                    let frames = {
+                        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
+                        sample::stack(cpu, &mut memory, &self.images, start, |addr| win.gate_frame(addr))
+                    };
+                    self.leave(open);
+                    self.observed.last_sample = Some(super::observe::LastSample { thread, since: 0, frames: frames.clone() });
+                    frames
+                }
             };
-            self.leave(open);
             let mut opened = Vec::with_capacity(frames.len());
             for frame in frames {
                 opened.push(self.enter(frame));
@@ -169,6 +183,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 Err(error) => return (Err(error), broken, fault),
             };
             total = total.saturating_add(ran.steps);
+            if let Some(last) = &mut self.observed.last_sample {
+                last.since = last.since.saturating_add(ran.steps);
+            }
             let more = broken.is_none() && matches!(ran.exit, Exit::Budget) && ran.steps >= chunk && total < budget;
             if !more {
                 return (Ok(Ran { exit: ran.exit, steps: total }), broken, fault);

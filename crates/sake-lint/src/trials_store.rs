@@ -1,0 +1,146 @@
+//! 実ゲームの体験版の継続ベンチが、外 (VN Mirror Archive) を読まず GitHub Packages の固定した層だけで動くことを保つ。
+//!
+//! - docs/trials.tsv の行は 9 欄 (sha256 codepage steps engine year exe layer cross about) で、layer は
+//!   `sha256:<64 桁の 16 進>` (置き場に置いた層のダイジェスト。CI は中身をこれで照らす)。
+//! - 行ごとに継続ベンチの基準 docs/trial-bench/<sha>.tsv がある。基準だけ残った体験版も無い。
+//! - CI が動かす scripts/ci/trials.sh は外から取らない (`prof fetch` も目録の URL も書かない)。取るのは
+//!   scripts/ci/trial_store.py の `pull` だけ。
+//! - 継続ベンチは仮想の時計で動かす (`--virtual-clock`。実時間に頼ると数が揺れて基準と照らせない)。
+//!
+//! 意味は scripts/ci/test_trial_store.py (層の固め方・ダイジェストの照らし方) と
+//! scripts/ci/test_trial_bench.py (基準との照らし方)、試験
+//! `sake_host_native::the_virtual_clock_moves_only_with_steps_and_sleeps` が確かめる。
+
+use crate::{Repo, Report, Rule};
+
+/// 体験版の一覧。
+const LIST: &str = "docs/trials.tsv";
+/// 継続ベンチの基準の置き場。
+const BENCH: &str = "docs/trial-bench/";
+/// CI が動かす台本。
+const SCRIPT: &str = "scripts/ci/trials.sh";
+/// 置き場から取る手順。
+const PULL: &str = "scripts/ci/trial_store.py pull";
+/// 仮想の時計。
+const CLOCK: &str = "--virtual-clock";
+/// 外から取る手掛かり。
+const OUTSIDE: [&str; 3] = ["prof fetch", "a-kaibu.github.io/mirror", "huggingface.co"];
+/// 欄の数。
+const FIELDS: usize = 9;
+
+/// 層のダイジェストか (`sha256:` と 64 桁の小文字の 16 進)。
+fn pinned(layer: &str) -> bool {
+    layer.strip_prefix("sha256:").is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
+
+/// 継続ベンチが固定した層だけで動く。
+pub fn trials_store(repo: &Repo, report: &mut Report) {
+    let mut listed = Vec::new();
+    for (line_no, line) in (1..).zip(repo.text(LIST).lines()) {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [sha, _, _, _, _, _, layer, _, _] = fields.as_slice() else {
+            report.add(LIST, line_no, format!("欄が {} ある ({FIELDS} 欄: sha256 codepage steps engine year exe layer cross about)", fields.len()));
+            continue;
+        };
+        if !pinned(layer) {
+            report.add(LIST, line_no, format!("{sha} の層が固定されていない ({layer})。trials-store が出したダイジェストを書く"));
+        }
+        if !repo.has(&format!("{BENCH}{sha}.tsv")) {
+            report.add(LIST, line_no, format!("{sha} の継続ベンチの基準 {BENCH}{sha}.tsv が無い (TRIAL_BENCH_UPDATE=1 scripts/ci/trials.sh で作る)"));
+        }
+        listed.push(*sha);
+    }
+    for (path, _) in repo.under(BENCH, ".tsv") {
+        let sha = path.trim_start_matches(BENCH).trim_end_matches(".tsv");
+        if !listed.contains(&sha) {
+            report.add(path, 1, format!("{sha} は {LIST} に無い (基準だけ残っている)"));
+        }
+    }
+    let script = repo.text(SCRIPT);
+    for (line_no, line) in (1..).zip(script.lines()) {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        if let Some(needle) = OUTSIDE.iter().find(|needle| line.contains(*needle)) {
+            report.add(SCRIPT, line_no, format!("CI が外から体験版を取っている ({needle})。置き場の層を {PULL} で取る"));
+        }
+    }
+    for (needle, why) in [(PULL, "置き場の層を取っていない"), (CLOCK, "継続ベンチを仮想の時計で動かしていない (数が揺れる)")] {
+        if !script.contains(needle) {
+            report.add(SCRIPT, 1, why);
+        }
+    }
+}
+
+/// 最初の体験版の行の欄を書き換える。
+fn first_row(repo: &mut Repo, change: impl Fn(&mut Vec<String>)) {
+    repo.edit(LIST, |text| {
+        let mut done = false;
+        let mut out = String::new();
+        for line in text.lines() {
+            if !done && !line.starts_with('#') && !line.trim().is_empty() {
+                let mut fields: Vec<String> = line.split('\t').map(str::to_owned).collect();
+                change(&mut fields);
+                out.push_str(&fields.join("\t"));
+                done = true;
+            } else {
+                out.push_str(line);
+            }
+            out.push('\n');
+        }
+        out
+    });
+}
+
+/// 自己試験: 層を固定しない。
+pub(crate) fn unpinned(repo: &mut Repo) {
+    first_row(repo, |fields| {
+        if let Some(layer) = fields.get_mut(6) {
+            "-".clone_into(layer);
+        }
+    });
+}
+
+/// 自己試験: 欄を一つ落とす。
+pub(crate) fn short_row(repo: &mut Repo) {
+    first_row(repo, |fields| {
+        if fields.len() > 6 {
+            fields.remove(6);
+        }
+    });
+}
+
+/// 自己試験: 最初の体験版の基準を消す。
+pub(crate) fn no_baseline(repo: &mut Repo) {
+    let sha = repo.text(LIST).lines().find(|line| !line.starts_with('#') && !line.trim().is_empty()).and_then(|line| line.split('\t').next()).map(str::to_owned);
+    if let Some(sha) = sha {
+        repo.remove(&format!("{BENCH}{sha}.tsv"));
+    }
+}
+
+/// 自己試験: 一覧に無い体験版の基準を残す。
+pub(crate) fn stale_baseline(repo: &mut Repo) {
+    repo.edit(&format!("{BENCH}000000000000.tsv"), |_| "key\tvalue\n".to_owned());
+}
+
+/// 自己試験: CI で目録から取る。
+pub(crate) fn fetches(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replacen(PULL, "target/release/sake prof fetch", 1));
+}
+
+/// 自己試験: 実時間で動かす。
+pub(crate) fn real_clock(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replace(CLOCK, ""));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "trials-store",
+    kind: crate::Kind::Ledger,
+    about: "docs/trials.tsv の体験版は GitHub Packages に置いた層のダイジェストで固定し、行ごとに docs/trial-bench/<sha>.tsv の基準がある。CI の trials.sh は外から取らず、継続ベンチを仮想の時計で動かす",
+    check: trials_store,
+    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock],
+};

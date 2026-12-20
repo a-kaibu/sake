@@ -445,6 +445,8 @@ pub struct WallClock {
 impl WallClock {
     /// 1970 年 1 月 1 日 0 時 (UTC) の FILETIME。
     pub const EPOCH_1970: u64 = 116_444_736_000_000_000;
+    /// 決まった壁時計 (偽のホストと仮想の時計の実ホストの時刻 0): 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
+    pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
 }
 
 /// 単調時刻と壁時計。

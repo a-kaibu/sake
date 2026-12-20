@@ -1016,11 +1016,13 @@ sake::process process::the_command_line_quotes_the_path_and_appends_the_argument
 sake::profile profile::a_profiled_run_matches_the_plain_run_and_names_its_frames
 sake::profile profile::a_profiled_run_records_gauges_and_sound_starvation
 sake::profile profile::a_profiled_translated_run_names_the_translation_phases
+sake::profile profile::a_start_failure_is_the_end_of_the_profile
 sake::profile profile::an_unsupported_stop_names_its_caller_stack
 sake::profile profile::any_sampling_interval_gives_the_same_run
 sake::profile profile::captured_calls_carry_arguments_and_results
 sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
+sake::profile profile::sampling_keeps_its_interval_across_short_runs
 sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
