@@ -64,6 +64,17 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
+/// SystemParametersInfoA の表を guest/spi.golden と、最初の呼び出しの golden ([`spi::FIRST_ACTIONS`]) から `OUT_DIR/spi_table.rs` に書く。
+fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn Error>> {
+    let mut first_goldens = Vec::new();
+    for (action, name) in spi::FIRST_ACTIONS {
+        first_goldens.push((action, fs::read_to_string(guest.join(format!("{name}.golden")))?));
+    }
+    let table = spi::system_parameters(&fs::read_to_string(parameters)?, &first_goldens).map_err(|error| format!("{}: {error}", parameters.display()))?;
+    fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
     let root = manifest.parent().and_then(Path::parent).ok_or("ワークスペースの根が無い")?;
@@ -94,14 +105,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
     fs::write(out.join("icons_table.rs"), literal::readable(&table))?;
     let parameters = guest.join("spi.golden");
-    let spifirst = guest.join("spifirst.golden");
-    let spiwork = guest.join("spiwork.golden");
-    let mut first_goldens = Vec::new();
-    for (action, name) in spi::FIRST_ACTIONS {
-        first_goldens.push((action, fs::read_to_string(guest.join(format!("{name}.golden")))?));
-    }
-    let table = spi::system_parameters(&fs::read_to_string(&parameters)?, &first_goldens).map_err(|error| format!("{}: {error}", parameters.display()))?;
-    fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
+    spi_table(&guest, &out, &parameters)?;
     let ctype = guest.join("ctype.golden");
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
@@ -130,7 +134,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), spifirst.clone(), spiwork.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -182,8 +187,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", localesex.display());
     println!("cargo:rerun-if-changed={}", mixer_golden.display());
     println!("cargo:rerun-if-changed={}", parameters.display());
-    println!("cargo:rerun-if-changed={}", spifirst.display());
-    println!("cargo:rerun-if-changed={}", spiwork.display());
+    for (_, name) in spi::FIRST_ACTIONS { println!("cargo:rerun-if-changed={}", guest.join(format!("{name}.golden")).display()); }
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
     println!("cargo:rerun-if-changed={}", guest.join("crt").display());
     println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());

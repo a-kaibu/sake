@@ -349,7 +349,8 @@ impl Kind {
     /// 進み具合の棒 (comctl32) だけが ERROR_INVALID_HANDLE を残し、他は変えない)。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒は ERROR_INVALID_HANDLE、他は `None` @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 拒む: 進み具合の棒の他は `None` (最後のエラーを変えない) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 後: 進み具合の棒は ERROR_INVALID_HANDLE @test(sake::guests oncedialog::the_default_host_matches_windows)
     #[must_use]
     pub const fn created_error(&self) -> Option<crate::win::error::WinError> {
         match self {

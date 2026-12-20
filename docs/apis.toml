@@ -119,7 +119,7 @@ verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, 
 module = "kernel32"
 name = "GetTempPathA"
 contract = "環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値の完全な名前 (区切りを \\ にし、名前の書いたドライブの文字を保つ)、どれも無ければ C:\\Windows に、区切りで終わらなければ \\ を足した名前を書く。存在しないディレクトリでもそのまま。入れ物の決まりは GetWindowsDirectoryA と同じ (足りなければ終わりの 0 を含む長さを返して何も書かない)。最後のエラーは変えない。"
-unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::RootFullName", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::Non1252AsciiChar", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
+unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::RootFullName", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
 verified = ["temppath.golden: path.none, path.userprofile, path.temp, path.temp_slash, path.tmp, path.tmp_forward, size.0x00000000, size.0x00000008, size.0x00000009, size.0x0000000a"]
 
 [[api]]
@@ -474,7 +474,6 @@ unsupported = [
     "Kernel32Case::TruncateWithoutWrite",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
-    "Kernel32Case::NameNonAsciiIn1252",
     "Kernel32Case::NameUnreadableIn932",
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",
@@ -1032,7 +1031,7 @@ verified = ["findfile.golden: close, close.error, list.close, list.close.again, 
 module = "kernel32"
 name = "FindFirstFileA"
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
 verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none", "rootfind.golden: dot_star.dots, star.dots, drive_star.dots, slash_star.dots, windows_star.dots"]
 
 [[api]]
@@ -1409,7 +1408,7 @@ verified = ["environ.golden: block.sake_count, block.order, block.spelling"]
 module = "kernel32"
 name = "GetEnvironmentStringsW"
 contract = "呼ぶたびに今の環境を既定の ANSI コードページから UTF-16 にした写しを新しい領域に置いて返す (2 バイトの境。「名前=値」の 0 終わりの並びの後に 0 の文字。最後のエラーは変えない)。FreeEnvironmentStringsW で返せる。"
-unsupported = ["Kernel32Case::EnvironmentNonAsciiIn1252"]
+unsupported = []
 verified = ["envw.golden: get.nonzero, get.align, ascii, differ, narrow.end, nonempty, again.nonzero, again.copy"]
 
 [[api]]
@@ -1517,7 +1516,7 @@ unsupported = [
     "Kernel32Case::NullBuffer",
     "Kernel32Case::InvalidName",
     "Kernel32Case::RootFullName",
-    "Kernel32Case::Non1252AsciiChar",
+    "Kernel32Case::CharNotIn1252",
     "Kernel32Case::CharOutsideBmp",
     "Kernel32Case::CharNotIn932",
 ]
@@ -4263,7 +4262,6 @@ unsupported = [
     "Kernel32Case::DatafileWithoutPath",
     "Kernel32Case::ExistingFileAsDatafile",
     "Kernel32Case::DirectoryAsDatafile",
-    "Kernel32Case::NameNonAsciiIn1252",
     "Kernel32Case::NameUnreadableIn932",
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",
@@ -5133,7 +5131,6 @@ unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::NameEmptyAsText",
-    "Kernel32Case::NameNonAsciiIn1252",
     "Kernel32Case::NameUnreadableIn932",
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",

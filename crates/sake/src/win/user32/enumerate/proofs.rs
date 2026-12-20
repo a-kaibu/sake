@@ -4,9 +4,9 @@ use super::folded_title;
 use crate::run::CodePage;
 
 /// 1252 の題: ASCII の 2 バイトなら ASCII の大文字にした単位で、二つの題の畳んだ形が等しいのは大文字と小文字を
-/// 区別せずに等しいときだけ。ASCII でないバイトがあれば `None`。
+/// 区別せずに等しいときだけ。ASCII でないバイトがあっても表の文字にして畳み、同じ長さの単位になる。
 #[kani::proof]
-#[kani::unwind(16)]
+#[kani::unwind(28)]
 fn findwin_title_fold() {
     let left: [u8; 2] = kani::any();
     let right: [u8; 2] = kani::any();
@@ -18,6 +18,6 @@ fn findwin_title_fold() {
             assert_eq!(folded == folded_title(&right, CodePage::Western), left.eq_ignore_ascii_case(&right));
         }
     } else {
-        assert!(folded.is_none());
+        assert!(folded.is_some_and(|units| units.len() == 2));
     }
 }

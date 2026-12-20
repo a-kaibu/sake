@@ -1169,6 +1169,8 @@ sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
+sake::guests thickframe::any_working_host_matches_windows
+sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
 sake::guests threadexit::the_default_host_matches_windows
 sake::guests tickcount64_native::any_working_host_matches_windows
@@ -1326,6 +1328,7 @@ sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused
 sake::sjispath sjispath::measured_cases_fold_together
 sake::sjispath sjispath::shift_jis_names_decode_like_windows
 sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
+sake::sjispath sjispath::western_names_follow_the_1252_table
 sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ
 sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul
 sake::tickcount64 native_clock_invariants_match_windows

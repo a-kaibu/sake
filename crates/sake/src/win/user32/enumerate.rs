@@ -144,16 +144,15 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
 /// 題を比べるための形: 既定の ANSI コードページから UTF-16 にし、名前の照合の大文字の表で畳んだ単位。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でない題は `None`
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ単位 (変換できない組は置き換える)、1252 は ASCII のまま広げた単位を、
+/// - 拒む: 932 の置き換える変換が失敗すれば `None`
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ単位 (変換できない組は置き換える)、1252 は MultiByteToWideChar(1252, 0) と同じ表の単位を、
 ///   `fold_unit` で畳んだもの @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     let units: Vec<u16> = match code_page {
-        CodePage::Western if text.is_ascii() => text.iter().map(|byte| u16::from(*byte)).collect(),
-        CodePage::Western => return None,
+        CodePage::Western => text.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
         CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(text, crate::win::kernel32::codepage::cp932::Invalid::Replace).ok()?,
     };
     Some(units.into_iter().map(crate::host::fold_unit).collect())

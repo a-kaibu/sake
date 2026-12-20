@@ -11,6 +11,8 @@
 //! 変換は一文字ずつ進み、出力先へ書きながら、変換できない列 (MB_ERR_INVALID_CHARS) や入れ物の
 //! 不足に出会ったところで止まる (それまでに書いた文字は残る)。
 
+#[cfg(kani)]
+mod proofs;
 pub mod cp932;
 mod flags;
 pub mod valid;

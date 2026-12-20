@@ -987,3 +987,15 @@ apis = ["user32!ShowWindow"]
 clauses = []
 kani = "user_framed_show"
 domain = "ShowWindow の枠つきのウィンドウの形"
+
+[[check]]
+apis = ["kernel32!FindFirstFileA"]
+clauses = []
+kani = "find_dot_entries"
+domain = "FindFirstFileA の . と .. の数"
+
+[[check]]
+apis = ["kernel32!GetEnvironmentStringsW", "kernel32!GetFullPathNameA", "kernel32!SetCurrentDirectoryA"]
+clauses = []
+kani = "codepage_western_round_trip"
+domain = "1252 の名前と文字"

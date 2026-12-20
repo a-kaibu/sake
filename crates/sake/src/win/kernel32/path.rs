@@ -14,6 +14,7 @@ use crate::win::cases::Kernel32Case;
 use crate::host::HostPath;
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
+use crate::win::kernel32::codepage::{western, western_unit};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。
@@ -36,15 +37,15 @@ const fn forbidden(c: char) -> bool {
 /// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でないバイトは扱わない
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+/// - 拒む: 932 の置き換える変換が失敗するか、表の文字が代用対なら `Unsupported` (1252 は拒まない)
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は MultiByteToWideChar(1252, 0) と同じ表の文字 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Result<String, PathError>)]
 fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
     match code_page {
-        CodePage::Western if name.is_ascii() => Ok(name.iter().map(|byte| char::from(*byte)).collect()),
-        CodePage::Western => Err(PathError::Unsupported(Kernel32Case::NameNonAsciiIn1252)),
+        // 表の文字はどれも代用対でないので、置き換えは起きない。
+        CodePage::Western => Ok(String::from_utf16_lossy(&name.iter().map(|byte| western_unit(*byte)).collect::<Vec<u16>>())),
         CodePage::Japanese => {
             let mut text = String::with_capacity(name.len());
             let mut rest = name;
@@ -197,8 +198,8 @@ pub struct FullName {
 /// 文字を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: そのコードページに無い文字は扱わない
-/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+/// - 拒む: そのコードページに無い文字は扱わない (最も近い文字への置き換えは測っていない)
+/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は表のそのままの対応 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&str, CodePage) -> Result<Vec<u8>, PathError>)]
@@ -206,7 +207,7 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         match code_page {
-            CodePage::Western => out.push(u8::try_from(c).ok().filter(u8::is_ascii).ok_or(PathError::Unsupported(Kernel32Case::Non1252AsciiChar))?),
+            CodePage::Western => out.push(u16::try_from(u32::from(c)).ok().and_then(western).ok_or(PathError::Unsupported(Kernel32Case::CharNotIn1252))?),
             CodePage::Japanese => {
                 let unit = u16::try_from(u32::from(c)).map_err(|_| PathError::Unsupported(Kernel32Case::CharOutsideBmp))?;
                 match encode(unit, false) {
