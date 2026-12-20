@@ -20,6 +20,7 @@ use kome::ProcessId;
 use sake_cpu::exec::MemFault;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// クリティカルセクションの関数。
 pub static APIS: [Api; 2] = [
@@ -51,9 +52,11 @@ const RECORD_LINKS: u32 = 8;
 const RECORD_CONTENTIONS: u32 = 20;
 /// 記録の大きさ。
 const RECORD_LEN: u32 = 32;
-/// 記録の置き場 (sake の kernelbase.dll の静的な区画、guest/crt/kernelbase.c の section_records) の記録の数。
+/// 記録の置き場 (初めてスレッドが待つときに互換層がシステムの範囲に取る) の記録の数。
 /// 置き場の先頭 8 バイトは記録をつなぐ列の頭 (LIST_ENTRY)、続いて記録が並ぶ。
 const RECORDS: u32 = 1024;
+/// 置き場の大きさ (列の頭と記録を収めるページの倍数)。
+const POOL_LEN: u32 = (RECORD_LINKS + RECORDS * RECORD_LEN).div_ceil(0x1000) * 0x1000;
 /// LIST_ENTRY の Blink の位置 (Flink は 0)。
 const BLINK: u32 = 4;
 
@@ -72,7 +75,7 @@ pub(in crate::win) struct Section {
 /// セクションの削除で返す。初期化し直しは記録を返さない (DebugInfo を記録なしの印に戻すだけ)。
 #[derive(Debug, Default)]
 pub(in crate::win) struct Records {
-    /// 置き場のアドレス (初めての SectionWait が渡す)。
+    /// 置き場のアドレス (初めてスレッドが待つときに取る)。
     pool: Option<u32>,
     /// まだ一度も使っていない記録の最初の番号。
     next: u32,
@@ -137,17 +140,14 @@ impl Records {
     /// 置き場 `pool` から記録を一つ取る。
     ///
     /// # 契約
-    /// - 拒む: 前と違う置き場なら `End`
+    /// - 拒む: 記録の番号があふれれば `End`
     /// - 後: 返された記録 (後に返されたもの) か、まだ使っていない記録のアドレス。どちらも無ければ `None` で何も変えない
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
-    /// 篩型で絞らない: 置き場のアドレスはゲストが決める
+    /// 篩型で絞らない: 置き場のアドレスは互換層が取った領域
     #[flux_rs::spec(fn(&mut Records, u32) -> Result<Option<u32>, End>)]
     fn take(&mut self, pool: u32) -> Result<Option<u32>, End> {
-        if self.pool.is_some_and(|known| known != pool) {
-            return Err(state("SectionWait の記録の置き場が前と違う"));
-        }
         let slot = match self.free.last() {
             Some(&slot) => slot,
             None => self.next,
@@ -156,7 +156,6 @@ impl Records {
             return Ok(None);
         };
         let next = if self.free.is_empty() { slot.checked_add(1).ok_or(state("記録の番号"))? } else { self.next };
-        self.pool = Some(pool);
         self.free.pop();
         self.next = next;
         Ok(Some(address))
@@ -337,20 +336,47 @@ fn unlink_record(process: ProcessId, env: &mut Env<'_>, address: u32) -> Result<
     })
 }
 
+/// 記録の置き場をシステムの範囲に取り、記録をつなぐ列の頭を空の列 (頭が自分を指す) にする
+/// (利用者の範囲の確保の並びを変えない。Windows も ntdll の中の静的な記録から使う)。
+///
+/// # 契約
+/// - 拒む: 場所が無ければ `End::Limit`、kome の失敗なら `End`
+/// - 後: 置き場を覚えてそのアドレスを返す。列の頭に触れられなければその `MemFault`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を取った後で列の頭を書けずに止まる
+///
+/// 篩型で絞らない: 番地はシステムの範囲のどこでも (空きの最も低い所)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Result<u32, MemFault>, End>)]
+fn pool(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Result<u32, MemFault>, End> {
+    let base = match needs::system_block(ctx, POOL_LEN)? {
+        Ok(base) => base,
+        Err(resource) => return Err(End::Limit(resource)),
+    };
+    let head = base.get();
+    if let Err(fault) = abi::batch(ctx.process(), ctx.env(), |memory| {
+        memory.write_u32(base, head)?;
+        memory.write_u32(base.wrapping_add(BLINK), head)
+    })? {
+        return Ok(Err(fault));
+    }
+    ctx.dll_mut().section_records.pool = Some(head);
+    Ok(Ok(head))
+}
+
 /// スレッドが待つ前に、Windows と同じく記録と SpinCount を書く: 初めて待つなら置き場から記録を取って
 /// 記録をつなぐ列の終わりに加え (ContentionCount 1)、DebugInfo をその記録に向ける。記録があれば ContentionCount を
 /// 一つ足す。SpinCount の回る回数を一つ減らす (guest/csreinit.golden の contended・contended2)。
 ///
 /// # 契約
-/// - 拒む: DebugInfo・SpinCount が互換層の置いた形でない、回る回数が 0、記録を使い切った、または置き場が前と違えば `End` で何も変えない
+/// - 拒む: DebugInfo・SpinCount が互換層の置いた形でない、回る回数が 0、記録を使い切った、または置き場を取れなければ `End` で何も変えない
 /// - 後: 記録と DebugInfo・SpinCount を書いた。触れられなければその `MemFault`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取った後で書く途中で触れられない所に当たる
 /// - 順序: 欄を読んで確かめてから記録を取り、記録、列のつなぎ、DebugInfo、SpinCount の順に書く
 ///
 /// 篩型で絞らない: アドレスはゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, Option<u32>) -> Result<Result<(), MemFault>, End>)]
-fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, pool: u32, record: Option<u32>) -> Result<Result<(), MemFault>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Option<u32>) -> Result<Result<(), MemFault>, End>)]
+fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>) -> Result<Result<(), MemFault>, End> {
     const API: &str = "EnterCriticalSection";
     let process = ctx.process();
     let section = Va::new(cs);
@@ -364,6 +390,13 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, pool: u32, record: 
         return Err(unsupported(API, Kernel32Case::ForeignSectionFields));
     }
     let Some(address) = record else {
+        let pool = match ctx.dll().section_records.pool {
+            Some(pool) => pool,
+            None => match pool(ctx)? {
+                Ok(pool) => pool,
+                Err(fault) => return Ok(Err(fault)),
+            },
+        };
         let address = ctx.dll_mut().section_records.take(pool)?.ok_or(unsupported(API, Kernel32Case::ContendedSectionRecordsFull))?;
         if let Some(entry) = ctx.dll_mut().sections.get_mut(&cs) {
             entry.record = Some(address);
@@ -371,11 +404,7 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, pool: u32, record: 
         return abi::batch(process, ctx.env(), |memory| {
             let head = Va::new(pool);
             let links = address.wrapping_add(RECORD_LINKS);
-            // 列の頭は 0 で始まる (静的な区画): 初めて加えるときは空の列 (頭が自分を指す) とみなす。
-            let tail = match memory.read_u32(head)? {
-                0 => pool,
-                _ => memory.read_u32(head.wrapping_add(BLINK))?,
-            };
+            let tail = memory.read_u32(head.wrapping_add(BLINK))?;
             memory.write(Va::new(address), &record_image(cs, pool, tail))?;
             memory.write_u32(Va::new(tail), links)?;
             memory.write_u32(head.wrapping_add(BLINK), links)?;
@@ -391,8 +420,8 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, pool: u32, record: 
     })
 }
 
-/// `SectionWait(cs, pool)`: ゲストの EnterCriticalSection が待つスレッドに数えた後で、記録 (置き場 `pool`) と
-/// SpinCount を書き、起こされるまで待つ。
+/// `SectionWait(cs)`: ゲストの EnterCriticalSection が待つスレッドに数えた後で、記録と SpinCount を書き、
+/// 起こされるまで待つ。
 ///
 /// # 契約
 /// - 拒む: 初期化していない、記録を書けない形 (note_contention)、資源が足りない、または合図の待ちが合図以外で解ければ `End`
@@ -401,12 +430,12 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, pool: u32, record: 
 /// - 失敗: 変えうる ctx — 待ちを始めた後で資源が足りないか合図以外で解けたと分かる
 ///
 /// 篩型で絞らない: セクションの番地はゲストが決める。
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, pool): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let at = ctx.at();
     let (wake, record) = ctx.dll().sections.get(&cs).map(|section| (section.wake, section.record)).ok_or(unknown("EnterCriticalSection"))?;
-    if let Err(fault) = note_contention(ctx, cs, pool, record)? {
+    if let Err(fault) = note_contention(ctx, cs, record)? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))? {

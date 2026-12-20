@@ -488,7 +488,7 @@ verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い�
 [[api]]
 module = "sake"
 name = "SectionWait"
-contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で、セクションと記録の置き場 (kernelbase.dll の静的な区画) を渡して呼ぶ。初めて待つセクションには置き場から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。SpinCount の回る回数を一つ減らす。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。初めて待つセクションには記録の置き場 (初めて要るときにシステムの範囲に取る) から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。SpinCount の回る回数を一つ減らす。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedSectionRecordsFull"]
 verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)"]
 

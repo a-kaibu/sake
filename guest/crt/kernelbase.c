@@ -46,7 +46,7 @@ typedef struct {
 
 /* 互換層の口 (guest/sake.def)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
-IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section, DWORD *records);
+IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
 IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);
 IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags);
@@ -88,13 +88,6 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #define WAITER 4
 /* 一度でもスレッドが待ったセクションの LockSemaphore。 */
 #define CONTENDED 0xFFFFFFFFu
-
-/*
- * 待たせたセクションの記録 (RTL_CRITICAL_SECTION_DEBUG、32 バイト) の置き場: 先頭の 2 語は記録をつなぐ列の頭
- * (LIST_ENTRY)、続いて記録 1024 個。初めてスレッドが待つセクションに互換層 (SectionWait) が記録を取って書き、
- * DebugInfo を向ける (Windows の ntdll が静的な記録を使うのと同じ)。削除で互換層が置き場へ返す。
- */
-static DWORD section_records[2u + 1024u * 8u];
 
 #ifdef SAKE_PROOF
 static DWORD teb(DWORD offset);
@@ -159,7 +152,7 @@ static void __attribute__((noinline)) enter_slowly(CRITICAL_SECTION *section, DW
             continue;
         }
         section->lock_semaphore = CONTENDED;
-        SectionWait(section, section_records);
+        SectionWait(section);
         /* 起こされた: 待つ数から抜け、起こしたスレッドの印 (起こした側が 0 にした 1 ビット目) を戻す。 */
         __sync_fetch_and_add(&section->lock_count, WAITER + NONE_WOKEN);
     }
