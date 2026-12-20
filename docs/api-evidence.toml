@@ -472,6 +472,12 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetUserDefaultUILanguage", "kernel32!GetSystemDefaultUILanguage"]
+clauses = []
+kani = "default_locale_of_code_page"
+domain = "画面の言語 (地域の言語と同じ、両方のコードページの設定)。Windows との照合は guest/uilang.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"

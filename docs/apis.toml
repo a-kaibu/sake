@@ -1970,6 +1970,20 @@ unsupported = []
 verified = ["lcdump.golden: system, system.error"]
 
 [[api]]
+module = "kernel32"
+name = "GetSystemDefaultUILanguage"
+contract = "システムの画面の言語。地域の言語と同じ (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["uilang.ja-golden: system_ui"]
+
+[[api]]
+module = "kernel32"
+name = "GetUserDefaultUILanguage"
+contract = "利用者の画面の言語。地域の言語と同じ (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["uilang.ja-golden: user_ui"]
+
+[[api]]
 module = "user32"
 name = "GetSystemMenu"
 contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
