@@ -137,7 +137,7 @@ impl Call {
     }
 }
 
-fn align(value: u32, to: u32) -> u32 {
+const fn align(value: u32, to: u32) -> u32 {
     value.div_ceil(to).saturating_mul(to)
 }
 
@@ -183,7 +183,32 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
 /// 進むか、自分で戻らない (同じ番地に別の命令を置いた二つの実行ファイルを作るのに使う)。
 #[must_use]
 pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
-    build(code, calls, data, None)
+    build(code, calls, data, None, CodeSection::ReadExecute)
+}
+
+/// [`program_after`] と同じ実行ファイルで、コードの領域へも書ける (自分の命令を書き換える機械語を試す)。
+#[must_use]
+pub fn self_modifying(code: &[u8]) -> Vec<u8> {
+    build(code, &[], &[], None, CodeSection::Writable)
+}
+
+/// コードの領域の権限。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CodeSection {
+    /// 読んで実行するだけ (書くと例外)。
+    ReadExecute,
+    /// 読み書きと実行。
+    Writable,
+}
+
+impl CodeSection {
+    /// セクションの表の Characteristics (コードを持ち、実行と読みを許す。書けるなら書きも)。
+    const fn characteristics(self) -> u32 {
+        match self {
+            CodeSection::ReadExecute => 0x6000_0020,
+            CodeSection::Writable => 0xE000_0020,
+        }
+    }
 }
 
 /// `calls` の列を `times` 回繰り返して行い、最後の EAX を終了コードとして `ExitProcess` を呼ぶ実行ファイル。
@@ -191,11 +216,11 @@ pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
 /// 二つの実行の差は、呼び出しの列一回ごとの費用 (翻訳し終えた後の定常の費用) になる。
 #[must_use]
 pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
-    build(&[], calls, data, Some(times))
+    build(&[], calls, data, Some(times), CodeSection::ReadExecute)
 }
 
 /// 機械語 `code` に続けて `calls` を (`times` があればその回数だけ繰り返して) 行う実行ファイル。
-fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>) -> Vec<u8> {
+fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>, section: CodeSection) -> Vec<u8> {
     let prologue = code;
     let data = data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]);
     // import する関数 (DLL と名前)。同じ DLL の関数は一つの記述子に並べる。
@@ -308,7 +333,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
 
     // データ領域は内容の長さによらず DATA_MAX バイトで、結果の表と名前の表が続く。
     let sections: [Section<'_>; 3] = [
-        (b".text\0\0\0", CODE_RVA, &code, len32(code.len()), 0x6000_0020),
+        (b".text\0\0\0", CODE_RVA, &code, len32(code.len()), section.characteristics()),
         (b".idata\0\0", idata_rva, &idata, idata_len, 0xC000_0040),
         (b".data\0\0\0", data_rva, &data_section, data_span, 0xC000_0040),
     ];

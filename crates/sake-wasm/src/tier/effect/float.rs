@@ -25,7 +25,8 @@ use crate::abi::{self, Code};
 use crate::emit::at;
 
 /// 自ら計算する MXCSR の 5 から 15 ビット ([`FAST_MASK`] を掛けた値): 隠しが全て (0x1F80)、丸めは最も近い値、
-/// FTZ・DAZ なし、PE (0x20) が立つ。
+/// FTZ・DAZ なし、PE (0x20) が立つ。電源投入の値からずれればビルドが止まる (下の const の確かめ)。値を演算で
+/// 作らないのは、`|` と `^` が同じ値になり変異試験が見分けられないため。
 pub(crate) const FAST_MXCSR: u32 = 0x1FA0;
 /// MXCSR の 5 から 15 ビット (PE・DAZ・隠し・丸め・FTZ)。
 pub(crate) const FAST_MASK: u32 = 0xFFE0;
@@ -88,7 +89,7 @@ impl Tier<'_> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
     #[flux_rs::spec(fn(&Self, Size, u32) -> u32)]
-    fn float_local(&self, size: Size, index: u32) -> u32 {
+    const fn float_local(&self, size: Size, index: u32) -> u32 {
         let base = match size {
             Size::Double => self.floats,
             Size::Single => self.floats.saturating_add(crate::emit::FLOAT_LOCALS),
@@ -268,7 +269,7 @@ impl Tier<'_> {
                     None => self.operand_bits(size, low, high),
                 }
                 self.op(kind(size).from_bits);
-                if let Size::Single = size {
+                if size == Size::Single {
                     self.op(Instruction::F64PromoteF32);
                 }
                 self.op(if truncate { Instruction::F64Trunc } else { Instruction::F64Nearest });
@@ -338,7 +339,7 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, Size, usize) -> ())]
     fn half_bits(&mut self, size: Size, source: usize) {
         self.op(Instruction::LocalGet(self.half_local(source)));
-        if let Size::Single = size {
+        if size == Size::Single {
             self.op(Instruction::I32WrapI64);
         }
     }
@@ -355,7 +356,7 @@ impl Tier<'_> {
     fn set_low(&mut self, fact: ScalarFact, dst: usize) {
         let size = fact.size;
         let local = self.half_local(dst);
-        if let Size::Single = size {
+        if size == Size::Single {
             self.op(Instruction::I64ExtendI32U);
             self.op(Instruction::LocalGet(local));
             self.op(Instruction::I64Const(HIGH_LANE.cast_signed()));

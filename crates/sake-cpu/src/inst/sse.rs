@@ -249,7 +249,7 @@ pub enum Shuffle {
 
 /// 移す命令の向き。オペランドの二つともがメモリになることは無いので、命令は ModRM の reg の XMM と
 /// r/m の `Xmm` を一つずつ持ち、どちらが書く先かをこれで表す (二つの `Xmm` を持つと `Op` が大きくなり、
-/// 全ての命令の解読と実行で写す量が増える。lint sse-state の op-size)。
+/// 全ての命令の解読と実行で写す量が増える。試験 an_instruction_is_at_most_28_bytes)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
     /// reg の XMM へ r/m から読む。

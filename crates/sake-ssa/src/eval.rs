@@ -144,7 +144,7 @@ impl Machine<'_> {
 /// # 契約
 /// - 後: 幅 `width` のバイト数 @flux
 #[flux_rs::spec(fn(Width[@w]) -> usize[if w == Width::W8 { 1 } else if w == Width::W16 { 2 } else { 4 }])]
-fn bytes(width: Width) -> usize {
+const fn bytes(width: Width) -> usize {
     match width {
         Width::W8 => 1,
         Width::W16 => 2,

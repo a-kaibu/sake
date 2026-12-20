@@ -62,6 +62,6 @@ impl Scratch {
 impl Drop for Scratch {
     fn drop(&mut self) {
         // 消せなくても (試験がファイルを開いたまま、など) 試験の結果は変えない。一時ディレクトリに残るだけ。
-        let _ = std::fs::remove_dir_all(&self.dir);
+        drop(std::fs::remove_dir_all(&self.dir));
     }
 }

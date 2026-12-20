@@ -112,7 +112,7 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
+const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Seh(Request::Unwind { target, record, value }))
 }
 
@@ -220,12 +220,12 @@ impl Windows {
                 return self.raise_nested(env, thread, at, &block, &record, STATUS_BAD_STACK);
             };
             block.current = reg;
-            if handler == self.bottom_gate() {
+            if handler == Self::bottom_gate() {
                 // 底のハンドラ (__except の関数) は巻き戻しに探し続けると答える。
                 reg = self.unlink(env, thread, reg, limits)?;
                 continue;
             }
-            let Some(nested) = self.nested_of(handler) else {
+            let Some(nested) = Self::nested_of(handler) else {
                 self.save_block(env, at, &block, record.flags)?;
                 return self.call_handler(env, thread, at, block, handler, Nested::Unwind);
             };
@@ -248,7 +248,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
-    fn unlink(&mut self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
+    fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
         let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
         self.set_exception_list(env, thread, next)?;
         Ok(next)

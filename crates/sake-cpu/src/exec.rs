@@ -154,6 +154,52 @@ impl Gate {
     }
 }
 
+/// 一つのブロックに入れる命令の数の上限 (1 以上 [`BlockLimit::MAX`] 以下)。参照実行器でまとめて走らせる区切り、
+/// baseline の翻訳、最適化の段の持ち上げは、どれも同じ値を受け取る (段ごとに別の上限を持てない)。
+/// 範囲は篩型の不変条件が守る (0 や上限を越える値を作れない)。
+#[flux_rs::refined_by(n: int)]
+#[flux_rs::invariant(1 <= n && n <= 64)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockLimit(#[flux_rs::field(usize[n])] usize);
+
+impl BlockLimit {
+    /// 一命令だけのブロック。
+    pub const ONE: BlockLimit = BlockLimit(1);
+    /// 上限の最大 (既定の翻訳の形はこれを使う)。
+    pub const MAX: BlockLimit = BlockLimit(64);
+
+    /// 命令 `count` 個までのブロック。0 か [`BlockLimit::MAX`] を越えるなら `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 0 か 64 を越えるなら `None` @flux
+    /// - 後: 命令 `count` 個までの上限 @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
+    #[flux_rs::sig(fn(count: usize) -> Option<BlockLimit[count]>)]
+    #[must_use]
+    pub const fn new(count: usize) -> Option<BlockLimit> {
+        if 1 <= count && count <= 64 { Some(BlockLimit(count)) } else { None }
+    }
+
+    /// 命令の数の上限。
+    ///
+    /// # 契約
+    /// - 後: 上限の命令の数 (1 以上 64 以下) @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
+    #[flux_rs::sig(fn(BlockLimit[@n]) -> usize[n])]
+    #[must_use]
+    pub const fn get(self) -> usize {
+        self.0
+    }
+
+    /// 命令を `count` 個入れたブロックが上限に届いたか。
+    ///
+    /// # 契約
+    /// - 後: `count` が上限以上なら `true` @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
+    #[flux_rs::sig(fn(BlockLimit[@n], count: usize) -> bool[count >= n])]
+    #[must_use]
+    pub const fn reached(self, count: usize) -> bool {
+        count >= self.0
+    }
+}
+
 /// [`run`] の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ran {
@@ -215,7 +261,7 @@ impl Store {
     ///
     /// 篩型で絞らない: 番地と値は全てのビットの並びで、添字・長さには使わない
     #[flux_rs::spec(fn(u32, Width, u32) -> Store)]
-    fn value(addr: u32, width: Width, value: u32) -> Store {
+    const fn value(addr: u32, width: Width, value: u32) -> Self {
         let mut bytes = [0; 32];
         let [b0, b1, b2, b3] = value.to_le_bytes();
         bytes[0] = b0;
@@ -318,7 +364,7 @@ fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 ///
 /// 篩型で絞らない: 基底は全てのビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&Regs, Seg) -> u32)]
-fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
+const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
         Seg::Fs => cpu.fs_base,
@@ -423,7 +469,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: 命令の後のフラグに `update` を適用し、未定義のビットを加えた
     /// - 変える: self.next, self.undefined
-    fn flags(&mut self, update: Update) {
+    const fn flags(&mut self, update: Update) {
         self.next.flags = update.apply(self.next.flags);
         self.undefined |= update.undefined();
     }
@@ -442,7 +488,7 @@ impl<B: Bus> Ctx<'_, B> {
     ///
     /// 篩型で絞らない: スタックの番地は 2^32 で回る算術の全てのビットの並びで、添字・長さには使わない
     #[flux_rs::spec(fn(&mut Self, u32) -> Store)]
-    fn push(&mut self, value: u32) -> Store {
+    const fn push(&mut self, value: u32) -> Store {
         let esp = self.next.reg(Reg::Esp).wrapping_sub(4);
         self.next.set_reg(Reg::Esp, esp);
         Store::value(esp, Width::W32, value)
@@ -554,8 +600,53 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
 /// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグだけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
+    let decoded = decode_at(bus, cpu.eip);
+    step_decoded(cpu, bus, decoded)
+}
+
+/// 番地 `eip` で読んで解読した命令 (読めない・解読できないなら、その命令を実行したときの止まる理由)。
+/// 作れるのは [`decode_at`] だけで、[`step_decoded`] は解読し直さずに実行する。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Decoded {
+    eip: u32,
+    inst: Result<crate::inst::Inst, Exit>,
+}
+
+impl Decoded {
+    /// 解読した命令 (読めない・解読できないなら止まる理由)。
+    ///
+    /// # 契約
+    /// - 拒む: [`fetch_decode`] が拒む理由
+    /// - 後: 解読した命令 @test(a_decoded_step_matches_the_plain_step)
+    pub const fn inst(&self) -> Result<crate::inst::Inst, Exit> {
+        self.inst
+    }
+}
+
+/// `eip` の命令を読んで解読し、[`step_decoded`] へ渡せる形にする (区切りを調べてから同じ命令を実行する
+/// 参照実行器が、命令を二度読んで解読しないため)。
+///
+/// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+///
+/// # 契約
+/// - 後: `eip` と [`fetch_decode`] の結果 @test(a_decoded_step_matches_the_plain_step)
+/// - 変える: bus
+#[flux_rs::sig(fn(&mut B, eip: u32) -> Decoded)]
+pub fn decode_at<B: Bus>(bus: &mut B, eip: u32) -> Decoded {
+    Decoded { eip, inst: fetch_decode(bus, eip) }
+}
+
+/// [`decode_at`] で解読した命令を一つ実行する ([`step`] と同じ意味)。`decoded` が今の EIP で解読したもので
+/// なければ、今の EIP で読み直す。
+///
+/// # 契約
+/// - 拒む: [`step`] と同じ
+/// - 後: [`step`] と同じ。命令は今の EIP で解読したもの (`decoded` がそうなら読み直さない) @test(a_decoded_step_matches_the_plain_step)
+/// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — [`step`] と同じ @test(a_decoded_step_matches_the_plain_step) @test(a_faulting_store_changes_nothing)
+pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
-    let inst = fetch_decode(bus, eip)?;
+    let inst = if decoded.eip == eip { decoded.inst? } else { fetch_decode(bus, eip)? };
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
@@ -568,7 +659,7 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
         // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
-                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());
+                cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }

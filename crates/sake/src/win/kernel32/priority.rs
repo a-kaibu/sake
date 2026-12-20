@@ -32,7 +32,7 @@ const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
 /// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_THREAD))
 }
 

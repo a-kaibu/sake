@@ -206,6 +206,7 @@ dependencies = [
  "libfuzzer-sys",
  "sake",
  "sake-cpu",
+ "sake-host-fake",
  "sake-testkit",
 ]
 
@@ -219,6 +220,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-cpu",
+]
+
+[[package]]
+name = "sake-host-fake"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake",
 ]
 
 [[package]]

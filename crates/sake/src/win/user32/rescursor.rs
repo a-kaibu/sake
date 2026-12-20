@@ -150,7 +150,7 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Core, &str, u32, u16, &Key) -> Result<Option<Data>, End>)]
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
-    let Some(Some(resources)) = core.resources_of(module) else {
+    let Ok(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, User32Case::ModuleWithoutResources));
     };
     one_language(api, resources.languages(&Key::Id(kind), name))

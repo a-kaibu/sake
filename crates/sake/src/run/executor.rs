@@ -16,24 +16,17 @@ pub trait Executor {
     /// これが真の実行器だけ。
     const METERED: bool;
 
-    /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
-    ///
-    /// # 契約
-    /// - 後: 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる @test(the_headless_scenario_translated_matches_windows)
-    /// - 変える: self
-    fn begin(&mut self);
-
     /// 実行器が作るゲストのメモリの内容の領域 (翻訳したブロックが直に読み書きできる記憶の中)。
     type Region: Region;
 
-    /// 新しい実行のゲストのメモリの内容を置く領域 ([`Region`])。翻訳したブロックが直に読み書きできる
-    /// 所に置く。`begin` の後に一度呼ぶ。
+    /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストの
+    /// メモリの内容を置く領域 ([`Region`]) を返す。領域はこれでしか得られないので、前の実行のコードを
+    /// 持ったまま新しい実行を始めることは書けない。
     ///
     /// # 契約
-    /// - 前: `begin` の後に一度呼ぶ @caller
-    /// - 後: 新しい実行のゲストのメモリの内容を置く、翻訳したブロックが直に読み書きできる領域 @test(the_headless_scenario_translated_matches_windows)
+    /// - 後: 前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストのメモリの内容を置く、翻訳したブロックが直に読み書きできる領域 @test(the_headless_scenario_translated_matches_windows)
     /// - 変える: self
-    fn region(&mut self) -> Self::Region;
+    fn begin(&mut self) -> Self::Region;
 
     /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地。ブロックを持たない実行器 (参照実行器)
     /// は `None` (領域にブロックの記憶の中の番地を求めない)。
@@ -119,12 +112,8 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
 
     type Region = X::Region;
 
-    fn begin(&mut self) {
-        self.inner.begin();
-    }
-
-    fn region(&mut self) -> X::Region {
-        self.inner.region()
+    fn begin(&mut self) -> X::Region {
+        self.inner.begin()
     }
 
     ///
@@ -170,9 +159,7 @@ impl Executor for Reference {
 
     type Region = VecRegion;
 
-    fn begin(&mut self) {}
-
-    fn region(&mut self) -> VecRegion {
+    fn begin(&mut self) -> VecRegion {
         VecRegion::default()
     }
 
@@ -211,12 +198,8 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     type Region = E::Region;
 
-    fn begin(&mut self) {
-        (**self).begin();
-    }
-
-    fn region(&mut self) -> E::Region {
-        (**self).region()
+    fn begin(&mut self) -> E::Region {
+        (**self).begin()
     }
 
     ///

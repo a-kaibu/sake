@@ -58,7 +58,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     }
     let viewport = initial_viewport(ctx, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01fff000, [0x45000000, 0, 0x45000000, 0]), clip_planes: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
     let addr = new_object(ctx, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(ctx, API, device)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
@@ -225,7 +225,7 @@ fn initial_viewport(ctx: &Ctx<'_, '_, Ddraw>, target: u32) -> [u32; 6] {
 #[flux_rs::spec(fn() -> [[u32; 16]; 7])]
 fn identity_transforms() -> [[u32; 16]; 7] {
     let mut transforms = [[0u32; 16]; 7];
-    for slot in transforms.iter_mut() {
+    for slot in &mut transforms {
         slot[0] = 0x3F80_0000;
         slot[5] = 0x3F80_0000;
         slot[10] = 0x3F80_0000;
@@ -502,14 +502,8 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
         }
         (i32::from_le_bytes(words[0].to_le_bytes()), i32::from_le_bytes(words[1].to_le_bytes()))
     };
-    let width = match i32::try_from(from.width().unwrap_or(0)) {
-        Ok(width) => width,
-        Err(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
-    };
-    let height = match i32::try_from(from.height().unwrap_or(0)) {
-        Ok(height) => height,
-        Err(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
-    };
+    let Ok(width) = i32::try_from(from.width().unwrap_or(0)) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
+    let Ok(height) = i32::try_from(from.height().unwrap_or(0)) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
     let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
@@ -563,7 +557,7 @@ pub(in crate::win::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info,
     if size == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS_82));
     }
-    let zeros = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    let zeros = vec![0u8; crate::guest::host_len(size)];
     write_out(ctx, API, out, &zeros)?;
     if (1..=3).contains(&info) {
         Ok(Reply::Return(1))
@@ -651,7 +645,7 @@ pub(in crate::win::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
 pub(in crate::win::ddraw) fn get_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetClipPlane";
     let dev = device7(ctx.dll(), API, this)?;
-    let plane = dev.clip_planes.iter().find(|(at, _)| *at == index).map(|(_, plane)| *plane).unwrap_or([0u32; 4]);
+    let plane = dev.clip_planes.iter().find(|(at, _)| *at == index).map_or([0u32; 4], |(_, plane)| *plane);
     let mut bytes = Vec::with_capacity(16);
     for value in plane {
         bytes.extend_from_slice(&value.to_le_bytes());

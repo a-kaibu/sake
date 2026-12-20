@@ -117,7 +117,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Object) -> Option<u32>)]
-fn kind_of(object: &Object) -> Option<u32> {
+const fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
         Object::Brush(_) => Some(OBJ_BRUSH),

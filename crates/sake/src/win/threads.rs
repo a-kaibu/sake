@@ -107,7 +107,7 @@ impl Windows {
             (esp, GATE_FIRST),
             (esp.wrapping_add(4), parameter),
             (bottom, NO_HANDLER),
-            (bottom.wrapping_add(4), self.bottom_gate()),
+            (bottom.wrapping_add(4), Self::bottom_gate()),
         ]);
         words
             .into_iter()
@@ -129,7 +129,7 @@ impl Windows {
         let (eip, attach) = if self.notices(env, reason)?.is_empty() {
             (start.get(), None)
         } else {
-            (self.attach_gate(), Some((start.get(), reason)))
+            (Self::attach_gate(), Some((start.get(), reason)))
         };
         let mut cpu = Cpu::new(eip);
         cpu.set_reg(Reg::Esp, esp.get());
@@ -211,7 +211,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
-    pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
+    pub(crate) fn notify(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
@@ -244,7 +244,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
-    pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
+    pub(crate) fn notified(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
             let called = next.checked_sub(1).and_then(|at| usize::try_from(at).ok()).and_then(|at| notices.get(at));
@@ -266,7 +266,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
-    pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(crate) fn end_thread(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
@@ -286,7 +286,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
-    pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(crate) fn exit_process(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);

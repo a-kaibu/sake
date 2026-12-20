@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
 use sake_cpu::decode::decode;
-use sake_cpu::exec::{Bus, Gate, fetch_decode};
+use sake_cpu::exec::{BlockLimit, Bus, Gate, fetch_decode};
 use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, Inst, MemRef, Op, Place, Seg, Unary, Value as Operand};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
@@ -20,9 +20,6 @@ mod control;
 mod sse;
 
 pub use sse::lifted as sse_lifted;
-
-/// 一つのブロックの命令の数の上限。
-pub const LIMIT: usize = 64;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 ///
@@ -46,17 +43,17 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 }
 
 /// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。`gate` の範囲に
-/// ある命令 (最初の命令を除く) の前でも終わる。
+/// ある命令 (最初の命令を除く) の前と、命令を `limit` 個入れた後でも終わる。
 ///
 /// # 契約
-/// - 後: `start` からの命令を、上限 LIMIT 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
+/// - 後: `start` からの命令を、上限 `limit` 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
 /// - 変える: bus
 /// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>) -> Block)]
-pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
-    lift_with(start, gate, |eip| fetch_decode(bus, eip).ok())
+pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
+    lift_with(start, gate, limit, |eip| fetch_decode(bus, eip).ok())
 }
 
 /// メモリや実行器のない入力。先頭を `start` に置いた連続する命令バイトだけを読む。
@@ -67,8 +64,8 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
 ///
 /// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
 #[flux_rs::spec(fn(u32, &[u8], Option<Gate>) -> Block)]
-pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>) -> Block {
-    lift_with(start, gate, |eip| {
+pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
+    lift_with(start, gate, limit, |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
         decode(bytes.get(offset..)?, eip).ok()
     })
@@ -76,11 +73,11 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>) -> Block {
 
 /// # 契約
 /// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
-/// - 後: LIMIT、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
+/// - 後: 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
 ///
 /// 篩型で絞らない: 番地は巡回し、命令の読み出しはどの結果でも (読めなければ終端)
-#[flux_rs::spec(fn<F>(u32, Option<Gate>, F) -> Block)]
-fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, mut fetch: F) -> Block {
+#[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
+fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
     let mut b = Builder::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
     let flags = b.push(Node::Input(Input::Flags));
@@ -89,7 +86,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, mut 
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
     let mut eip = start;
     let stop = loop {
-        if lifter.steps.len() >= LIMIT {
+        if limit.reached(lifter.steps.len()) {
             break Stop::Limit;
         }
         if !lifter.steps.is_empty() && gate.is_some_and(|gate| gate.contains(eip)) {
@@ -119,7 +116,7 @@ impl Regs {
     /// # 契約
     /// - 後: レジスタ `reg` の値の置き場
     /// - 変える: self.regs
-    fn slot(&mut self, reg: Reg) -> &mut Value {
+    const fn slot(&mut self, reg: Reg) -> &mut Value {
         match reg {
             Reg::Eax => &mut self.regs[0],
             Reg::Ecx => &mut self.regs[1],
@@ -134,7 +131,7 @@ impl Regs {
 
     /// # 契約
     /// - 後: レジスタ `reg` の値
-    fn get(mut self, reg: Reg) -> Value {
+    const fn get(mut self, reg: Reg) -> Value {
         *self.slot(reg)
     }
 }
@@ -225,7 +222,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 命令の後のレジスタ `reg` を `value` にする
     /// - 変える: self.next
-    fn set_reg(&mut self, reg: Reg, value: Value) {
+    const fn set_reg(&mut self, reg: Reg, value: Value) {
         *self.next.slot(reg) = value;
     }
 
@@ -319,7 +316,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
     /// - 変える: self.store
-    fn stage(&mut self, width: Width, addr: Value, value: Value) {
+    const fn stage(&mut self, width: Width, addr: Value, value: Value) {
         self.store = Some(Effect::Store { width, addr, value });
     }
 

@@ -124,7 +124,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(&Self) -> usize)]
-    pub(crate) fn image_count(&self) -> usize {
+    pub(crate) const fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
 

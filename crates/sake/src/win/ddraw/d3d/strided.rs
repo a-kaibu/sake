@@ -77,7 +77,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
         }
         for tex in 0..tex_pairs {
             let uv = read_element(ctx, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)?;
-            let base = uv_slot.saturating_add(usize::try_from(tex).unwrap_or(0).saturating_mul(2));
+            let base = uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2));
             for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
                 if let Some(word) = words.get_mut(base.saturating_add(at)) {
                     *word = u32::from_le_bytes(*chunk);

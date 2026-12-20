@@ -540,8 +540,11 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-host-fake",
  "sake-meter",
+ "sake-testkit",
  "sake-wasm",
+ "sake-wasmi",
 ]
 
 [[package]]

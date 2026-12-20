@@ -44,9 +44,9 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
         Err(reply) => return Ok(reply),
     };
     let resources = match ctx.core().resources_of(module) {
-        Some(Some(resources)) => resources,
-        Some(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
-        None => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
+        Ok(Some(resources)) => resources,
+        Ok(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
+        Err(_) => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
@@ -68,7 +68,7 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     let entry = info.checked_sub(module)?;
-    let Some(Some(resources)) = ctx.core().resources_of(module) else {
+    let Ok(Some(resources)) = ctx.core().resources_of(module) else {
         return None;
     };
     for (_, _, languages) in resources.all() {
@@ -109,7 +109,7 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) ->
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply, End> {
+const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(data))
 }
 
@@ -136,6 +136,6 @@ fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (u32,)) -> Result<Reply, End> {
+const fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(FALSE))
 }

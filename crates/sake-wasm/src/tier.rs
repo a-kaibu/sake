@@ -18,7 +18,7 @@
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
 use sake_cpu::Reg;
-use sake_cpu::exec::{Bus, Gate};
+use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
 use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
@@ -598,8 +598,8 @@ pub struct Prepared {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &mut R) -> Prepared)]
-pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
-    prepare_with(bus, eip, gate, Passes::default(), meter)
+pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit, meter: &mut R) -> Prepared {
+    prepare_with(bus, eip, gate, Passes::default(), limit, meter)
 }
 
 /// # 契約
@@ -608,9 +608,9 @@ pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Ga
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, &mut R) -> Prepared)]
-pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, meter: &mut R) -> Prepared {
+pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R) -> Prepared {
     let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = sake_ssa::lift::lift(bus, eip, gate);
+    let lifted = sake_ssa::lift::lift(bus, eip, gate, limit);
     meter.leave(open);
     optimize(lifted, passes, meter)
 }

@@ -72,7 +72,7 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u
     let found = match flags {
         MF_BYCOMMAND => {
             let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-            menus.find_command(menu, id).flatten()
+            menus.find_command(menu, id).ok().flatten()
         }
         MF_BYPOSITION => {
             if item.cast_signed() < 0 {
@@ -130,18 +130,15 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, i
     if !known {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let found = match by_position {
-        FALSE => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-            ctx.dll().menus.find_command(menu, id).flatten()
+    let found = if by_position == FALSE {
+        let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
+        ctx.dll().menus.find_command(menu, id).ok().flatten()
+    } else {
+        let index = usize::try_from(item).map_err(|_| unsupported(API, User32Case::PositionOutOfRange))?;
+        if ctx.dll().menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
+            return Err(unsupported(API, User32Case::PositionOutOfRange));
         }
-        _ => {
-            let index = usize::try_from(item).map_err(|_| unsupported(API, User32Case::PositionOutOfRange))?;
-            if ctx.dll().menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
-                return Err(unsupported(API, User32Case::PositionOutOfRange));
-            }
-            Some((menu, index))
-        }
+        Some((menu, index))
     };
     let Some(entry) = found.and_then(|(owner, index)| ctx.dll_mut().menus.item_mut(owner, index)) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);

@@ -6,20 +6,18 @@
 //! - `-no-pie` は `rustc-link-arg-bins` で実行ファイルにだけ付ける。`rustc-link-arg` にすると試験の実行ファイルや
 //!   共有ライブラリの link にも付いて、`-shared` との組で link できない (bins-only)。
 //! - 対象は Linux の x86-64 だけ。wasm32 (sake-node) や macOS (PIE しか許さない) に付けると link できない (target)。
+//!
+//! no_pie.rs の `link_line` が対象と `rustc-link-arg-bins` を選ぶことは試験
+//! `sake-cli::link only_linux_x86_64_executables_are_linked_without_pie` が確かめる (build script は cargo-mutants が
+//! 変異させないので docs/guards.toml には書かない)。ここは、wasmi を使う実行ファイルが呼ぶことと、どの build script も `-no-pie` を全ての link に
+//! 付けないことを確かめる。
 
 use crate::{Repo, Report, Rule};
 
-const NO_PIE: &str = "crates/sake-cli/build/no_pie.rs";
 /// 計測する実行ファイル (`sake`) の build script。
 const CLI_BUILD: &str = "crates/sake-cli/build.rs";
 /// build script の中の呼び出し。
 const CALL: &str = "    no_pie::link_without_pie();\n";
-
-/// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 2] = [
-    (NO_PIE, "    if target(\"CARGO_CFG_TARGET_OS\") == \"linux\" && target(\"CARGO_CFG_TARGET_ARCH\") == \"x86_64\" {\n        println!(\"cargo::rustc-link-arg-bins=-no-pie\");\n    }", "Linux の x86-64 以外にも -no-pie を付けて link できないか、実行ファイル以外の link にも付く (target, bins-only)"),
-    (NO_PIE, "pub fn link_without_pie() {", "build script から呼ぶ関数が無い (bins-call)"),
-];
 
 /// `name` の component が architecture.toml の依存をたどって wasmi (sake-wasmi か wasmi) に届くか。
 fn reaches_wasmi(components: &[crate::arch::Component], name: &str) -> bool {
@@ -42,7 +40,6 @@ fn reaches_wasmi(components: &[crate::arch::Component], name: &str) -> bool {
 
 /// wasmi を (依存をたどって) 使う crate の実行ファイルが non-PIE で link される。
 fn no_pie(repo: &Repo, report: &mut Report) {
-    report.keeps(repo, &KEEPS);
     let components = crate::arch::components(repo, report);
     for component in components.iter().filter(|component| reaches_wasmi(&components, &component.name)) {
         let krate = component.root();
@@ -64,12 +61,12 @@ fn no_pie(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-const BREAKS: [fn(&mut Repo); 4] = [uncalled, every_link, every_target, no_build_script];
+const BREAKS: [fn(&mut Repo); 3] = [uncalled, every_link, no_build_script];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
-    id: "no-pie",
-    kind: crate::Kind::Pin,
+    id: "no-pie-bins",
+    kind: crate::Kind::Structure,
     about: "wasmi を使う実行ファイルは build script の no_pie::link_without_pie で Linux の x86-64 だけ non-PIE で link し (起動の再配置を無くす)、-no-pie は rustc-link-arg-bins で実行ファイルにだけ付ける",
     check: no_pie,
     breaks: &BREAKS,
@@ -80,14 +77,9 @@ fn uncalled(repo: &mut Repo) {
     repo.edit(CLI_BUILD, |text| text.replace(CALL, ""));
 }
 
-/// 自己試験: 全ての link に付ける。
+/// 自己試験: build script が全ての link に付ける。
 fn every_link(repo: &mut Repo) {
-    repo.edit(NO_PIE, |text| text.replace(&["rustc-link-arg-", "bins=-no-pie"].concat(), &["rustc-link-", "arg=-no-pie"].concat()));
-}
-
-/// 自己試験: 対象の OS を確かめない。
-fn every_target(repo: &mut Repo) {
-    repo.edit(NO_PIE, |text| text.replace(&["target(\"CARGO_CFG_TARGET_OS\") == ", "\"linux\" && "].concat(), ""));
+    repo.edit(CLI_BUILD, |text| text.replace(CALL, &format!("{CALL}    println!(\"cargo::{}\");\n", ["rustc-link-arg", "=-no-pie"].concat())));
 }
 
 /// 自己試験: `sake` の build script が無い。

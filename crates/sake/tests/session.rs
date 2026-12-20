@@ -63,15 +63,33 @@ mod session {
         }
     }
 
-    /// `slices` の長さで順に区切って終わるまで進める。取り出した出力も返す。`slices` には正の長さが一つ以上要る
-    /// (0 命令の区切りは何も実行しないので、0 だけでは終わらない)。
-    fn drive<X: Executor>(mut session: Session<FakeHost, X>, slices: &[u64], wait: Wait) -> (Ended<FakeHost>, Vec<Output>) {
-        assert!(slices.iter().any(|steps| *steps > 0), "正の長さの区切りが無い: {slices:?}");
+    mod slices {
+        /// 区切りの長さの列。正の長さを一つ以上含む (0 命令の区切りは何も実行しないので、0 だけでは終わらない)。
+        /// 欄は見せず、作るのは [`Slices::new`] だけ。
+        #[derive(Clone, Debug)]
+        pub struct Slices(Vec<u64>);
+
+        impl Slices {
+            /// 正の長さが一つ以上あれば、その列。
+            pub fn new(lengths: Vec<u64>) -> Option<Slices> {
+                lengths.iter().any(|steps| *steps > 0).then_some(Slices(lengths))
+            }
+
+            /// `index` 番目 (列を繰り返して) の長さ。
+            pub fn at(&self, index: usize) -> u64 {
+                self.0.get(index.checked_rem(self.0.len()).unwrap_or(0)).copied().unwrap_or(u64::MAX)
+            }
+        }
+    }
+    use slices::Slices;
+
+    /// `slices` の長さで順に区切って終わるまで進める。取り出した出力も返す。
+    fn drive<X: Executor>(mut session: Session<FakeHost, X>, slices: &Slices, wait: Wait) -> (Ended<FakeHost>, Vec<Output>) {
         let mut taken = Vec::new();
         let mut index = 0usize;
         loop {
             index = index.wrapping_add(1);
-            let steps = slices.get(index.checked_rem(slices.len()).unwrap_or(0)).copied().unwrap_or(u64::MAX);
+            let steps = slices.at(index);
             session = match session.advance(Slice { steps, wait }) {
                 Advanced::Ended(mut ended) => {
                     taken.append(&mut ended.outputs);
@@ -104,17 +122,17 @@ mod session {
     }
 
     /// 区切りの長さの列: 0 を含みうるが、正の長さを一つ以上含む。
-    fn slicing() -> impl Strategy<Value = Vec<u64>> {
-        (1u64..40_000, prop::collection::vec(0u64..40_000, 0..5), any::<prop::sample::Index>()).prop_map(|(positive, mut rest, at)| {
+    fn slicing() -> impl Strategy<Value = Slices> {
+        (1u64..40_000, prop::collection::vec(0u64..40_000, 0..5), any::<prop::sample::Index>()).prop_filter_map("正の長さが無い", |(positive, mut rest, at)| {
             rest.insert(at.index(rest.len().saturating_add(1)), positive);
-            rest
+            Slices::new(rest)
         })
     }
 
     #[test]
     fn the_headless_scenario_through_a_session_matches_windows() {
         let session = start(HEADLESS, host(Behavior::default()), Options::default(), Flow::default());
-        let (ended, taken) = drive(session, &[u64::MAX], Wait::Sleep);
+        let (ended, taken) = drive(session, &Slices::new(vec![u64::MAX]).unwrap(), Wait::Sleep);
         assert_eq!(ended.outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(HEADLESS_GOLDEN));
         assert!(taken.is_empty());
@@ -123,7 +141,7 @@ mod session {
     #[test]
     fn the_gui_scenario_through_a_session_matches_windows() {
         let session = start(GUI, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
-        let (ended, taken) = drive(session, &[10_000], Wait::Return);
+        let (ended, taken) = drive(session, &Slices::new(vec![10_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(GUI_GOLDEN));
         // 出力は接続が持ち、ホストへは渡さない。
@@ -213,7 +231,7 @@ mod session {
             };
             prop_assert_eq!((session.status().steps, session.status().time), (before.steps, before.time));
         }
-        let (ended, taken) = drive(session, &[10_000], Wait::Return);
+        let (ended, taken) = drive(session, &Slices::new(vec![10_000]).unwrap(), Wait::Return);
         prop_assert_eq!(&ended.outcome, &outcome);
         prop_assert_eq!(taken.as_slice(), expected.outputs());
         Ok(())
@@ -273,7 +291,7 @@ mod session {
 
         /// 接続から渡した入力は、ホストが同じ時刻に届けた入力と同じ実行になる。
         #[test]
-        fn session_inputs_match_host_inputs(mut events in prop::collection::vec((0u64..2_500, event()), 0..12), slices in prop::collection::vec(1u64..40_000, 1..4)) {
+        fn session_inputs_match_host_inputs(mut events in prop::collection::vec((0u64..2_500, event()), 0..12), slices in prop::collection::vec(1u64..40_000, 1..4).prop_filter_map("正の長さが無い", Slices::new)) {
             events.sort_by_key(|(millis, _)| *millis);
             let at = |millis: u64| Instant::from_nanos(millis.saturating_mul(1_000_000));
             let mut fed = FakeHost::new(Behavior::default());
@@ -299,7 +317,7 @@ mod session {
         let program = Program::exe(DLL).with_libraries(&libraries);
         let mut whole = FakeHost::new(Behavior::default());
         let outcome = run_program(&mut whole, &mut Reference, program, Options::default());
-        let (ended, taken) = drive(start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &[3_000], Wait::Return);
+        let (ended, taken) = drive(start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &Slices::new(vec![3_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome, outcome);
         assert_eq!(ended.outcome.end, End::Exited { code: DLL_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(DLL_GOLDEN));
@@ -308,7 +326,7 @@ mod session {
 
     #[test]
     fn the_input_scenario_through_a_session_matches_windows() {
-        let (ended, _) = drive(start(INPUT, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &[5_000], Wait::Return);
+        let (ended, _) = drive(start(INPUT, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &Slices::new(vec![5_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(INPUT_GOLDEN));
     }

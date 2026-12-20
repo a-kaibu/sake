@@ -53,7 +53,7 @@ fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
         if id <= last.as_str() {
             report.add(PINS, at, format!("`{id}` が名前の順でないか重なる"));
         }
-        last = id.to_owned();
+        id.clone_into(&mut last);
         rows.push((id.to_owned(), file.to_owned(), at));
     }
     rows
@@ -106,6 +106,8 @@ struct Guard {
     keeps: String,
     /// 壊すと落ちる試験 (docs/tests.txt の名前)。
     tests: Vec<String>,
+    /// 守る振る舞いを実装する関数 (`ファイル 関数`)。週次の変異試験がその関数の全ての変異を当てる。
+    functions: Vec<String>,
 }
 
 /// 台帳の全体。
@@ -143,7 +145,34 @@ pub fn guards_tested(repo: &Repo, report: &mut Report) {
                 report.add(GUARDS, at, format!("試験 `{test}` が docs/tests.txt に無い"));
             }
         }
+        if guard.functions.is_empty() {
+            report.add(GUARDS, at, "守る関数 (functions) が無い (週次の変異試験が当てる所が無い)");
+        }
+        for spec in &guard.functions {
+            if let Some(why) = missing_function(repo, spec) {
+                report.add(GUARDS, at, format!("守る関数 `{spec}`: {why}"));
+            }
+        }
     }
+}
+
+/// 守る関数 `ファイル 関数` (関数は cargo-mutants の名前の書き方、`型::名前` か `<impl T for U>::名前`) が
+/// 製品のコードにあるか。無ければ理由。名前を変えたり動かしたりしたら、同じ PR で台帳を直させる。
+fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
+    let Some((file, name)) = spec.split_once(' ') else { return Some("`ファイル 関数` の形でない".to_owned()) };
+    if !file.starts_with("crates/") || !std::path::Path::new(file)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("rs")) || !repo.has(file) {
+        return Some(format!("{file} が無い"));
+    }
+    let last = name.rsplit("::").next().unwrap_or(name);
+    let declared = repo.text(file).lines().any(|line| {
+        let code = line.trim_start();
+        ["fn ", "pub fn ", "pub(crate) fn ", "pub(super) fn ", "pub(in crate::win) fn ", "pub(in crate::win::gdi32) fn ", "const fn ", "pub const fn ", "pub(crate) const fn "]
+            .iter()
+            .any(|head| code.strip_prefix(head).is_some_and(|rest| rest.strip_prefix(last).is_some_and(|after| after.starts_with(['(', '<']))))
+    });
+    if declared { None } else { Some(format!("{file} に fn {last} が無い")) }
 }
 
 /// 自己試験: 構造の規則を Pin にする。
@@ -171,12 +200,22 @@ fn stale_row(repo: &mut Repo) {
 
 /// 自己試験: 台帳の試験の名前を docs/tests.txt に無いものにする。
 fn missing_test(repo: &mut Repo) {
-    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"zz-gone\"\nkeeps = \"x\"\ntests = [\"sake::nothing nothing::here\"]\n"));
+    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"zz-gone\"\nkeeps = \"x\"\ntests = [\"sake::nothing nothing::here\"]\nfunctions = [\"crates/sake/src/win/kernel32/lstr.rs lstrlen_a\"]\n"));
+}
+
+/// 自己試験: 守る関数の名前を変える (台帳を直さずに)。
+fn renamed_function(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/lstr.rs", |text| text.replacen("fn lstrcpy_a(", "fn lstrcpy_ansi(", 1).replace("lstrcpy_a)", "lstrcpy_ansi)"));
+}
+
+/// 自己試験: 守る関数を書かない約束を足す。
+fn no_functions(repo: &mut Repo) {
+    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"zz-gone\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\nfunctions = []\n"));
 }
 
 /// 自己試験: まだある規則を消したことにする。
 fn live_rule(repo: &mut Repo) {
-    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"dup\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\n"));
+    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"dup\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\nfunctions = [\"crates/sake/src/win/kernel32/lstr.rs lstrlen_a\"]\n"));
 }
 
 /// 規則: Pin の凍結。
@@ -192,7 +231,7 @@ pub(crate) const FROZEN_RULE: Rule = Rule {
 pub(crate) const GUARDS_RULE: Rule = Rule {
     id: "guards-tested",
     kind: crate::Kind::Ledger,
-    about: "Pin の規則を消した代わりの約束 (docs/guards.toml) は、消した規則・守る振る舞い・docs/tests.txt にある試験を持つ",
+    about: "Pin の規則を消した代わりの約束 (docs/guards.toml) は、消した規則・守る振る舞い・docs/tests.txt にある試験と、製品のコードにある守る関数 (週次の変異試験が当てる) を持つ",
     check: guards_tested,
-    breaks: &[missing_test, live_rule],
+    breaks: &[missing_test, live_rule, renamed_function, no_functions],
 };

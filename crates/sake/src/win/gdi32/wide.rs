@@ -56,7 +56,7 @@ const HOBBY_LIMIT: i128 = 104;
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(i128, i128) -> i128)]
-fn add(a: i128, b: i128) -> i128 {
+const fn add(a: i128, b: i128) -> i128 {
     a.saturating_add(b)
 }
 
@@ -67,7 +67,7 @@ fn add(a: i128, b: i128) -> i128 {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(i128, i128) -> i128)]
-fn sub(a: i128, b: i128) -> i128 {
+const fn sub(a: i128, b: i128) -> i128 {
     a.saturating_sub(b)
 }
 
@@ -78,7 +78,7 @@ fn sub(a: i128, b: i128) -> i128 {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(i128, i128) -> i128)]
-fn mul(a: i128, b: i128) -> i128 {
+const fn mul(a: i128, b: i128) -> i128 {
     a.saturating_mul(b)
 }
 
@@ -89,7 +89,7 @@ fn mul(a: i128, b: i128) -> i128 {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(i128) -> i128)]
-fn neg(a: i128) -> i128 {
+const fn neg(a: i128) -> i128 {
     a.saturating_neg()
 }
 
@@ -180,7 +180,7 @@ fn draw_vertices(pen: &[(i32, i32)], dx: i128, dy: i128) -> (usize, usize) {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(usize, usize) -> usize)]
-fn add_usize(a: usize, b: usize) -> usize {
+const fn add_usize(a: usize, b: usize) -> usize {
     a.saturating_add(b)
 }
 
@@ -351,7 +351,7 @@ struct Seg {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(i128, i128, i128, i128) -> i128)]
-fn turn_sign(ax: i128, ay: i128, bx: i128, by: i128) -> i128 {
+const fn turn_sign(ax: i128, ay: i128, bx: i128, by: i128) -> i128 {
     let cross = sub(mul(ax, by), mul(ay, bx));
     if cross != 0 {
         return cross.signum();
@@ -362,7 +362,7 @@ fn turn_sign(ax: i128, ay: i128, bx: i128, by: i128) -> i128 {
     let sx = if ax >= 0 { 1 } else { -1 };
     let sy = if ay >= 0 { 1 } else { -1 };
     let swap = ay.saturating_abs() > ax.saturating_abs() || (ay.saturating_abs() == ax.saturating_abs() && ay > 0);
-    if (mul(sx, sy) < 0) != swap { -1 } else { 1 }
+    if (mul(sx, sy) < 0) == swap { 1 } else { -1 }
 }
 
 /// 有理数 `num / den` を最も近い整数へ丸める。半分は正の無限大側。
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn width5_square_miter_has_the_measured_outer_points() {
         let figures = widen_open_fixed(&bench(), 5 * 16, Cap::Square, Join::Miter).unwrap_or_default();
-        let first = figures.first().map(Vec::as_slice).unwrap_or(&[]);
+        let first = figures.first().map_or(&[][..], Vec::as_slice);
         assert!(first.contains(&(371, 30)));
         assert!(first.contains(&(-3, 338)));
     }
@@ -856,9 +856,9 @@ mod tests {
     #[test]
     fn zero_length_round_pen_is_pulled_in_on_a_pixel() {
         let figure = widen_open_fixed(&[(32, 192)], 2 * 16, Cap::Round, Join::Round).unwrap_or_default();
-        let rows = figure.first().map(Vec::len).unwrap_or(0);
+        let rows = figure.first().map_or(0, Vec::len);
         assert_eq!(rows, 6);
-        assert!(figure.first().map(|f| f.contains(&(39, 177))).unwrap_or(false));
+        assert!(figure.first().is_some_and(|f| f.contains(&(39, 177))));
     }
 
     #[test]

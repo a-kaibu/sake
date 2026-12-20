@@ -84,7 +84,7 @@ pub(super) fn signed(width: Lane, x: u64) -> i64 {
 ///
 /// 篩型で絞らない: ビットの切り詰めはビット演算で、値の範囲は篩型に載らない
 #[flux_rs::spec(fn(Lane, i64) -> u64)]
-fn unsigned(width: Lane, x: i64) -> u64 {
+const fn unsigned(width: Lane, x: i64) -> u64 {
     u64::from_le_bytes(x.to_le_bytes()) & mask(width)
 }
 

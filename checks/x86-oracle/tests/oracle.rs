@@ -31,7 +31,22 @@ impl Rng {
     }
 
     fn below(&mut self, n: u32) -> u32 {
-        self.0.below(u64::from(n)) as u32
+        u32::try_from(self.0.below(u64::from(n))).unwrap()
+    }
+
+    /// `n` より小さいバイト。
+    fn small(&mut self, n: u8) -> u8 {
+        u8::try_from(self.below(u32::from(n))).unwrap()
+    }
+
+    /// `items` の一つ。
+    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+        items[usize::try_from(self.below(u32::try_from(items.len()).unwrap())).unwrap()]
+    }
+
+    /// 32 ビットの値 (乱数の下位 32 ビット)。
+    fn word(&mut self) -> u32 {
+        u32::try_from(self.next() & u64::from(u32::MAX)).unwrap()
     }
 
     fn byte(&mut self) -> u8 {
@@ -49,15 +64,15 @@ impl Rng {
             0xFFFF_FFFF,
         ];
         match self.below(4) {
-            0 => EDGES[self.below(EDGES.len() as u32) as usize],
-            1 => self.next() as u32 & 0xFF,
-            _ => self.next() as u32,
+            0 => self.pick(&EDGES),
+            1 => self.word() & 0xFF,
+            _ => self.word(),
         }
     }
 
     /// ESP 以外のレジスタの番号。
     fn reg(&mut self) -> u8 {
-        [0, 1, 2, 3, 5, 6, 7][self.below(7) as usize]
+        self.pick(&[0, 1, 2, 3, 5, 6, 7])
     }
 }
 
@@ -76,7 +91,7 @@ struct Case {
 fn modrm(rng: &mut Rng, reg: u8, allow_memory: bool, bytes: &mut Vec<u8>) -> (bool, u8) {
     if allow_memory && rng.below(3) == 0 {
         bytes.push(0x40 | (reg << 3) | 3);
-        bytes.push((rng.below(96) as i32 - 48) as u8);
+        bytes.push((rng.below(96).cast_signed() - 48) as u8);
         (true, 3)
     } else {
         let rm = rng.reg();
@@ -111,19 +126,19 @@ fn generate(seed: u64) -> Case {
     match rng.below(30) {
         0 | 1 => {
             // 二項演算: r/m と r の 4 つの形。
-            bytes.push((rng.below(8) as u8) << 3 | (rng.below(2) as u8) << 1 | w);
+            bytes.push((rng.small(8)) << 3 | (rng.small(2)) << 1 | w);
             case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
         }
         2 => {
             // 二項演算: 累算器と即値。
-            bytes.push((rng.below(8) as u8) << 3 | 4 | w);
+            bytes.push((rng.small(8)) << 3 | 4 | w);
             imm(&mut rng, narrow, wide, &mut bytes);
         }
         3 | 4 => {
             // 二項演算: r/m と即値 (0x80・0x81・0x83)。
             let short = wide && rng.chance();
             bytes.push(if short { 0x83 } else { 0x80 | w });
-            let digit = rng.below(8) as u8;
+            let digit = rng.small(8);
             case.ebx_points = modrm(&mut rng, digit, true, &mut bytes).0;
             imm(&mut rng, narrow, wide && !short, &mut bytes);
         }
@@ -133,12 +148,12 @@ fn generate(seed: u64) -> Case {
         }
         6 => {
             bytes.push(0xF6 | w);
-            let digit = rng.below(2) as u8;
+            let digit = rng.small(2);
             case.ebx_points = modrm(&mut rng, digit, true, &mut bytes).0;
             imm(&mut rng, narrow, wide, &mut bytes);
         }
         7 => {
-            bytes.push(0x88 | (rng.below(2) as u8) << 1 | w);
+            bytes.push(0x88 | (rng.small(2)) << 1 | w);
             case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
         }
         8 => {
@@ -148,13 +163,13 @@ fn generate(seed: u64) -> Case {
         }
         9 => {
             // MOVZX・MOVSX。
-            bytes.extend_from_slice(&[0x0F, [0xB6, 0xB7, 0xBE, 0xBF][rng.below(4) as usize]]);
+            bytes.extend_from_slice(&[0x0F, rng.pick(&[0xB6, 0xB7, 0xBE, 0xBF])]);
             case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
         }
         10 => {
             // LEA: `[base + index * scale + disp32]`。
             let (base, index) = (rng.reg(), rng.reg());
-            bytes.extend_from_slice(&[0x8D, 0x80 | (reg << 3) | 4, (rng.below(4) as u8) << 6 | index << 3 | base]);
+            bytes.extend_from_slice(&[0x8D, 0x80 | (reg << 3) | 4, (rng.small(4)) << 6 | index << 3 | base]);
             bytes.extend_from_slice(&rng.value().to_le_bytes());
         }
         11 => {
@@ -163,13 +178,13 @@ fn generate(seed: u64) -> Case {
         }
         12 => {
             // INC・DEC・NOT・NEG。
-            let (opcode, digit) = [(0xFE, 0), (0xFE, 1), (0xF6, 2), (0xF6, 3)][rng.below(4) as usize];
+            let (opcode, digit) = rng.pick(&[(0xFE, 0), (0xFE, 1), (0xF6, 2), (0xF6, 3)]);
             bytes.push(opcode | w);
             case.ebx_points = modrm(&mut rng, digit, true, &mut bytes).0;
         }
         13 | 14 => {
             // 累算器の掛け算・割り算。
-            let digit = 4 + rng.below(4) as u8;
+            let digit = 4 + rng.small(4);
             bytes.push(0xF6 | w);
             let (memory, rm) = modrm(&mut rng, digit, true, &mut bytes);
             case.ebx_points = memory;
@@ -200,10 +215,10 @@ fn generate(seed: u64) -> Case {
             // シフト・回転。
             let form = rng.below(3);
             bytes.push([0xC0, 0xD0, 0xD2][form as usize] | w);
-            let digit = rng.below(8) as u8;
+            let digit = rng.small(8);
             case.ebx_points = modrm(&mut rng, digit, true, &mut bytes).0;
             if form == 0 {
-                bytes.push(if rng.chance() { rng.below(34) as u8 } else { rng.byte() });
+                bytes.push(if rng.chance() { rng.small(34) } else { rng.byte() });
             }
         }
         19 => {
@@ -212,7 +227,7 @@ fn generate(seed: u64) -> Case {
             bytes.extend_from_slice(&[0x0F, if rng.chance() { 0xA4 } else { 0xAC } | u8::from(by_cl)]);
             case.ebx_points = modrm(&mut rng, reg, !by_cl, &mut bytes).0;
             if !by_cl {
-                bytes.push(if narrow { rng.below(17) as u8 } else { rng.byte() });
+                bytes.push(if narrow { rng.small(17) } else { rng.byte() });
             } else if narrow {
                 // 回数が CL から来る形は 32 ビットだけにする。
                 bytes.remove(0);
@@ -221,11 +236,11 @@ fn generate(seed: u64) -> Case {
         20 => {
             // ビット検査。メモリが相手のときは、隣の語へ出ない即値の番号だけを使う。
             if rng.chance() {
-                bytes.extend_from_slice(&[0x0F, [0xA3, 0xAB, 0xB3, 0xBB][rng.below(4) as usize]]);
+                bytes.extend_from_slice(&[0x0F, rng.pick(&[0xA3, 0xAB, 0xB3, 0xBB])]);
                 modrm(&mut rng, reg, false, &mut bytes);
             } else {
                 bytes.extend_from_slice(&[0x0F, 0xBA]);
-                let digit = 4 + rng.below(4) as u8;
+                let digit = 4 + rng.small(4);
                 case.ebx_points = modrm(&mut rng, digit, true, &mut bytes).0;
                 bytes.push(rng.byte());
             }
@@ -245,16 +260,16 @@ fn generate(seed: u64) -> Case {
             case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
         }
         24 => {
-            bytes.extend_from_slice(&[0x0F, 0x90 | rng.below(16) as u8]);
+            bytes.extend_from_slice(&[0x0F, 0x90 | rng.small(16)]);
             case.ebx_points = modrm(&mut rng, 0, true, &mut bytes).0;
         }
         25 => {
-            bytes.extend_from_slice(&[0x0F, 0x40 | rng.below(16) as u8]);
+            bytes.extend_from_slice(&[0x0F, 0x40 | rng.small(16)]);
             case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
         }
         26 => {
             // オペランドを持たない命令。
-            let opcode = [0x98, 0x99, 0x9E, 0x9F, 0xF5, 0xF8, 0xF9, 0xFC, 0xFD, 0x90, 0xD7][rng.below(11) as usize];
+            let opcode = rng.pick(&[0x98, 0x99, 0x9E, 0x9F, 0xF5, 0xF8, 0xF9, 0xFC, 0xFD, 0x90, 0xD7]);
             bytes.push(opcode);
             case.ebx_points = opcode == 0xD7;
         }
@@ -262,12 +277,12 @@ fn generate(seed: u64) -> Case {
             bytes.push(0x90 | rng.reg());
         }
         28 => {
-            bytes.push(0xB0 | u8::from(wide) << 3 | if wide { rng.reg() } else { rng.below(8) as u8 });
+            bytes.push(0xB0 | u8::from(wide) << 3 | if wide { rng.reg() } else { rng.small(8) });
             imm(&mut rng, narrow, wide, &mut bytes);
         }
         _ => {
             // 文字列命令。繰り返しの接頭辞は 66 より前に置く。
-            let opcode = [0xA4, 0xA6, 0xAA, 0xAC, 0xAE][rng.below(5) as usize] | w;
+            let opcode = rng.pick(&[0xA4, 0xA6, 0xAA, 0xAC, 0xAE]) | w;
             match rng.below(3) {
                 0 => {}
                 1 => bytes.insert(0, 0xF3),
@@ -327,8 +342,8 @@ fn divide_faults(signed: bool, bits: u32, low: u32, high: u32, divisor: u32) -> 
     if !signed {
         return dividend / divisor > mask;
     }
-    let extend = |value: u64, bits: u32| ((value << (64 - bits)) as i64) >> (64 - bits);
-    let dividend = if bits == 32 { dividend as i64 } else { extend(dividend, bits * 2) };
+    let extend = |value: u64, bits: u32| (value << (64 - bits)).cast_signed() >> (64 - bits);
+    let dividend = if bits == 32 { dividend.cast_signed() } else { extend(dividend, bits * 2) };
     let quotient = i128::from(dividend) / i128::from(extend(divisor, bits));
     quotient < -(1i128 << (bits - 1)) || quotient >= (1i128 << (bits - 1))
 }
@@ -343,7 +358,7 @@ fn state_regs(rng: &mut Rng, ebx: u32) -> ([u32; 8], u32) {
         *reg = rng.value();
     }
     regs[3] = ebx;
-    (regs, (rng.next() as u32) & Flags::STATUS)
+    (regs, rng.word() & Flags::STATUS)
 }
 
 /// 実 CPU で走らせる命令の列: EBX + IMAGE の像を読み込む命令 `load`、命令 `bytes`、像を EBX + IMAGE へ
@@ -361,7 +376,7 @@ fn around_image(load: &[u8], bytes: &[u8], save: &[u8]) -> Vec<u8> {
 fn scratch_memory(rng: &mut Rng) -> Vec<u8> {
     let mut memory = vec![0u8; PAGE];
     for byte in &mut memory {
-        *byte = if rng.below(4) == 0 { rng.byte() } else { rng.below(3) as u8 };
+        *byte = if rng.below(4) == 0 { rng.byte() } else { rng.small(3) };
     }
     memory
 }
@@ -386,7 +401,7 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     for reg in &mut regs {
         *reg = rng.value();
     }
-    let mut flags = (rng.next() as u32) & Flags::STATUS;
+    let mut flags = rng.word() & Flags::STATUS;
     if case.ebx_points {
         regs[3] = scratch_at + (PAGE as u32) / 2;
     }
@@ -424,7 +439,7 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
         let bits = if case.bytes[usize::from(narrow)] & 1 == 0 { 8 } else if narrow { 16 } else { 32 };
         let divisor = if rm == 0xFF {
             // メモリの形は `[ebx + disp8]` で、変位は命令の最後のバイトにある。
-            let at = (PAGE / 2).wrapping_add_signed(isize::from(case.bytes[case.bytes.len() - 1] as i8));
+            let at = (PAGE / 2).wrapping_add_signed(isize::from(case.bytes[case.bytes.len() - 1].cast_signed()));
             u32::from_le_bytes([memory[at], memory[at + 1], memory[at + 2], memory[at + 3]])
         } else if bits == 8 && rm >= 4 {
             regs[usize::from(rm - 4)] >> 8

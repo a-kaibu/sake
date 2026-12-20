@@ -78,7 +78,7 @@ enum Point {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
-fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
+const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
         Value::Background => &mut attributes.background,
         Value::Mode => &mut attributes.mode,
@@ -97,7 +97,7 @@ fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&mut Attributes, Point) -> &mut [i32; 2])]
-fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
+const fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
     match which {
         Point::BrushOrigin => &mut attributes.brush_origin,
         Point::Position => &mut attributes.position,
@@ -161,7 +161,7 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
-fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
+const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
         Value::Background => &attributes.background,
         Value::Mode => &attributes.mode,
@@ -362,7 +362,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; 2]) -> [u8; 8])]
-fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
+const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
     let [x0, x1, x2, x3] = x.to_le_bytes();
     let [y0, y1, y2, y3] = y.to_le_bytes();
     [x0, x1, x2, x3, y0, y1, y2, y3]

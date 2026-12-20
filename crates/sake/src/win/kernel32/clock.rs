@@ -205,7 +205,7 @@ pub(in crate::win) fn civil(days: u64) -> (u64, u64, u64) {
 ///
 /// 篩型で絞らない: 年はどの値でも (剰余で決めるだけ)
 #[flux_rs::spec(fn(u64) -> bool)]
-pub(in crate::win) fn leap(year: u64) -> bool {
+pub(in crate::win) const fn leap(year: u64) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
@@ -286,7 +286,7 @@ fn calendar(ticks: u64) -> [u8; 16] {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let (low, _) = crate::win::calls::return_words_64(tick_count_millis(ctx.now()));
     Ok(Reply::Return(low))
 }
@@ -300,6 +300,6 @@ fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }

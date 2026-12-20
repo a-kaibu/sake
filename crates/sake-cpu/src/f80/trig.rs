@@ -119,9 +119,8 @@ impl F80 {
                 return match function {
                     Function::Sin => Trig::Values(zero, zero),
                     Function::Cos => Trig::Values(one, one),
-                    Function::SinCos => Trig::Values(zero, one),
-                    Function::Tan => Trig::Values(zero, one),
-                };
+                    Function::SinCos | Function::Tan => Trig::Values(zero, one),
+                    };
             }
             Class::Normal | Class::Denormal => {}
         }

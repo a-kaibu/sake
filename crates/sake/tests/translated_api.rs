@@ -217,6 +217,18 @@ mod translated_api {
         matches_golden(sake_testkit::VQUERY, sake_testkit::VQUERY_EXIT, sake_testkit::VQUERY_GOLDEN, CodePage::Japanese);
     }
 
+    /// 確定を戻した頁を、翻訳したブロックが速い経路の表に載せた後で読む
+    #[test]
+    fn the_decommitread_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::DECOMMITREAD, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert!(
+            matches!(&outcome.end, End::Exited { code, exception: Some(_) } if *code == sake_testkit::DECOMMITREAD_EXIT),
+            "{:?}",
+            outcome.end
+        );
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::DECOMMITREAD_GOLDEN));
+    }
+
     /// キーボードの配列
     #[test]
     fn the_keyboard_scenario_translated_matches_windows() {

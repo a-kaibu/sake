@@ -164,8 +164,8 @@ fn exhaustive_dc_bitmap_lifetimes() {
 
     let mut gdi = Gdi::default();
     let stock = gdi.default_bitmap();
-    let dcs = [(); 2].map(|_| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
-    let [a, b] = [(); 2].map(|_| {
+    let dcs = [(); 2].map(|()| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
+    let [a, b] = [(); 2].map(|()| {
         let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }] };
         gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップ")
     });

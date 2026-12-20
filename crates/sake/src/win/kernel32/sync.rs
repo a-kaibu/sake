@@ -74,7 +74,7 @@ impl Section {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    fn lock_count(&self) -> u32 {
+    const fn lock_count(&self) -> u32 {
         let unlocked = if self.owner.is_none() { UNLOCKED_BIT } else { 0 };
         let none_woken = if self.woken { 0 } else { NONE_WOKEN_BIT };
         ((!self.waiters) << 2) | none_woken | unlocked

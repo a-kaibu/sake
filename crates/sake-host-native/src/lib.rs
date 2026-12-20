@@ -68,6 +68,15 @@ fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
     Ok(None)
 }
 
+/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
+/// 空の道筋は現在のディレクトリ `.` にする。
+///
+/// # 契約
+/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
+fn storage_root(root: PathBuf) -> PathBuf {
+    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
+}
+
 impl NativeHost {
     /// 作ってからの実時間。
     ///
@@ -83,9 +92,8 @@ impl NativeHost {
     /// - 後: `root` (空の道筋は現在のディレクトリ `.`。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めない) を記憶域の根にし、開いたファイルも終端も無く、時刻の起点を今にしたホスト @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(an_empty_root_is_the_current_directory)
     #[must_use]
     pub fn new(root: PathBuf) -> NativeHost {
-        let root = if root.as_os_str().is_empty() { PathBuf::from(".") } else { root };
         NativeHost {
-            root,
+            root: storage_root(root),
             start: std::time::Instant::now(),
             open: BTreeMap::new(),
             next_token: 1,
@@ -477,7 +485,7 @@ pub struct ProgramFiles {
 /// - 失敗: 何も変えない @test(a_program_is_read_with_the_dlls_beside_it)
 pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     let image = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
-    let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = exe.parent().map_or_default(PathBuf::from);
     let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
     let entries = fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut libraries = Vec::new();
@@ -489,7 +497,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
         }
     }
     libraries.sort();
-    let file = exe.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let file = exe.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     Ok(ProgramFiles { image, libraries, file })
 }
 
@@ -550,7 +558,7 @@ mod tests {
         odd.file = "ゲーム?.com".to_owned();
         assert!(odd.with(|_| ()).unwrap_err().contains("制御文字"));
         // ASCII でない名前は受ける。
-        let mut japanese = files.clone();
+        let mut japanese = files;
         japanese.file = "ゲーム.com".to_owned();
         assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
     }

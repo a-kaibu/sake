@@ -15,7 +15,7 @@ use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{fill, paint, draw_target};
 use crate::win::gdi32::surface::{Area, Region, Rgb};
 use crate::win::gdi32::text::{memfont_extra, memfont_of};
-use crate::win::gdi32::{Brush, Hgdi};
+use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::{Reply, WinError};
@@ -76,16 +76,16 @@ fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi3
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
-fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
+const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
         2 => x.wrapping_sub(width),
         6 => x.wrapping_sub(width.wrapping_div(2)),
         _ => x,
     };
-    let y = match align & 24 {
-        8 => y.wrapping_sub(height),
-        24 => y.wrapping_sub(ascent),
+    let y = match align & 0x18 {
+        0x08 => y.wrapping_sub(height),
+        0x18 => y.wrapping_sub(ascent),
         _ => y,
     };
     (x, y)
@@ -226,15 +226,45 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
     cps_of(&bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))
 }
 
-/// GDI の TextOutA: 文字列を描く。
+/// TextOutA が長さで決める道。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TextLength {
+    /// 上位のビットが立った長さ (負の長さ)。
+    Negative,
+    /// 長さ 0 で、ビットマップを選んだメモリ DC が SYSTEM_FONT か DEFAULT_GUI_FONT を選んでいる: 何も読まず TRUE。
+    Skip,
+    /// 文字列を読んで描く (長さ 0 でも、他のフォントはメモリのフォントかを確かめる)。
+    Draw,
+}
+
+/// TextOutA の長さの道を決める。`stock_memory_dc` はビットマップを選んだメモリ DC が SYSTEM_FONT か
+/// DEFAULT_GUI_FONT を選んでいるか。
 ///
-/// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は FALSE。長さ 0 は何も描かずに TRUE。
-/// 返り値は TRUE (1)。位置は TA_UPDATECP が無ければ進まない。
+/// 篩型で絞らない: 長さはゲストが渡す 32 ビットの全ての値をとる
 ///
 /// # 契約
-/// - 前: `text` に長さの分だけゲストのメモリがある
-/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
+/// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
+#[flux_rs::sig(fn(u32, bool) -> TextLength)]
+pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
+    if len & 0x8000_0000 != 0 {
+        TextLength::Negative
+    } else if len == 0 && stock_memory_dc {
+        TextLength::Skip
+    } else {
+        TextLength::Draw
+    }
+}
+
+/// GDI の TextOutA: 文字列を描く。
+///
+/// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は ERROR_INVALID_HANDLE で FALSE。
+/// メモリ DC の SYSTEM_FONT と DEFAULT_GUI_FONT は長さ 0 なら、描かず、位置・フォント・最後のエラーを変えずに TRUE
+/// (guest/gditextzero.golden)。文字列が NULL でもよい。既存のメモリフォントでの描画とは分ける。
+///
+/// # 契約
+/// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
+/// - 拒む: 上記の長さ 0 のほかはメモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功では最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -245,8 +275,16 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::NegativeLength));
+    const DEFAULT_GUI_FONT: u32 = 17;
+    let gdi = ctx.dll();
+    let stock_memory_dc = gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
+        state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
+    });
+    match text_length(len, stock_memory_dc) {
+        TextLength::Negative => return Err(unsupported(API, Gdi32Case::NegativeLength)),
+        // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
+        TextLength::Skip => return Ok(Reply::Return(1)),
+        TextLength::Draw => {}
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;

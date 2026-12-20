@@ -23,9 +23,8 @@ pub struct Component {
     /// 表の中の `[component.NAME]` の行 (1 始まり)。読んだ後に埋める。
     #[serde(skip)]
     pub line: usize,
-    /// 何をする component か (人が読むための文。lint は照合しない)。
-    #[serde(rename = "about")]
-    _about: String,
+    /// 何をする component か (人が読むための文。docs/architecture.md の依存の表へ写す)。
+    pub about: String,
     pub dependencies: Vec<String>,
     #[serde(rename = "unsafe")]
     pub unsafe_allowed: bool,
@@ -37,6 +36,10 @@ pub struct Component {
     pub thread_locals: Vec<String>,
     /// プロセスの全体で共有する可変な static を持ってよいファイル。
     pub process_globals: Vec<String>,
+    /// 実行ファイル (src/main.rs・src/bin/・Cargo.toml の `[[bin]]`) を持ってよいか。使う人へのコマンドは
+    /// sake-cli の一つだけで、他に持つのは開発の道具 (構造レビュー 86fb192 の段階 3-3)。
+    #[serde(default)]
+    pub executable: bool,
 }
 
 impl Component {
@@ -187,6 +190,21 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    for component in components.iter().filter(|component| !component.executable) {
+        let root = component.root();
+        for (path, _) in repo.under(&root, ".rs") {
+            let inner = path.strip_prefix(&root).unwrap_or(path);
+            if inner == "src/main.rs" || inner.starts_with("src/bin/") {
+                report.add(path, 1, format!("{}: executable = true でない crate の実行ファイル。使う人へのコマンドは `sake` のサブコマンドにする (crates/sake-cli/src/main.rs が振り分ける)", component.name));
+            }
+        }
+        let manifest = format!("{root}Cargo.toml");
+        for (at, line) in repo.text(&manifest).lines().enumerate() {
+            if line.trim() == "[[bin]]" {
+                report.add(&manifest, at.saturating_add(1), format!("{}: executable = true でない crate の [[bin]]", component.name));
+            }
+        }
+    }
     for component in &components {
         if !repo.has(&format!("{}Cargo.toml", component.root())) {
             report.add(ARCHITECTURE, component.line, format!("{}: crates/{}/Cargo.toml が無い", component.name, component.name));
@@ -256,7 +274,7 @@ pub fn mutable_globals(repo: &Repo, report: &mut Report) {
         listed_files_exist(repo, &component, &component.thread_locals, "thread_locals", report);
         listed_files_exist(repo, &component, &component.process_globals, "process_globals", report);
         for (relative, path, text) in sources(repo, &component) {
-            for (line, kind) in syntax::facts(path, text, report).map(|facts| facts.globals).unwrap_or_default() {
+            for (line, kind) in syntax::facts(path, text, report).map_or_default(|facts| facts.globals) {
                 let (allowed, what) = match kind {
                     Global::Thread => (&component.thread_locals, "thread_local! は thread_locals"),
                     Global::Process => (&component.process_globals, "プロセスで共有する可変な static は process_globals"),
@@ -311,19 +329,6 @@ pub fn test_isolation(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 順序が実行ごとに変わる (種が乱数の) 入れ物と、版で変わりうるハッシュ。
-pub const NONDETERMINISTIC: [&str; 6] =
-    ["std::collections::HashMap", "std::collections::HashSet", "std::collections::hash_map", "std::collections::hash_set", "std::hash::RandomState", "std::hash::DefaultHasher"];
-
-/// ARCH007: どの crate も、試験も、実行ごとに順序の変わる入れ物を使わない (BTreeMap・BTreeSet・Vec を使う)。
-pub fn determinism(repo: &Repo, report: &mut Report) {
-    for (path, text) in every_rust_file(repo) {
-        for (line, found) in touches(path, text, &NONDETERMINISTIC, &[], &[], false, report) {
-            report.add(path, line, format!("`{found}`: 種が乱数のハッシュは実行ごとに順序が変わる。BTreeMap・BTreeSet を使う"));
-        }
-    }
-}
-
 /// ARCH005: unsafe = false の component は unsafe を禁じた lint の表を使い、unsafe を書かない。
 pub fn unsafe_code(repo: &Repo, report: &mut Report) {
     let workspace_forbids = repo.text("Cargo.toml").contains("unsafe_code = \"forbid\"");
@@ -364,7 +369,7 @@ pub(crate) fn target_dependency(repo: &mut Repo) {
 }
 
 /// 自己試験: 表に無い依存を足す・表に無い crate を作る・表の component を余らせる。
-pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
+pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 12] = [
     |repo| repo.append(crate::rules::CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
     |repo| repo.append(crate::rules::SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
@@ -374,6 +379,10 @@ pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
     |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
     |repo| repo.append(ARCHITECTURE, "[component.ghost]\nabout = \"crate の無い component\"\ndependencies = []\nunsafe = false\nhost_io = []\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []"),
     target_dependency,
+    // sake-cli の外の実行ファイル。
+    |repo| repo.edit("crates/sake-prof/src/main.rs", |_| "fn main() {}\n".to_owned()),
+    |repo| repo.edit("crates/sake-bench/src/bin/gate.rs", |_| "fn main() {}\n".to_owned()),
+    |repo| repo.append("crates/sake-bench/Cargo.toml", "[[bin]]\nname = \"sake-bench\"\npath = \"src/command.rs\""),
 ];
 
 /// 自己試験: 標準出力へ書くマクロ (`println!`)。
@@ -487,14 +496,6 @@ pub(crate) const ISOLATION_BREAKS: [fn(&mut Repo); 7] = [
     |repo| repo.remove(SCRATCH_RS),
 ];
 
-/// ARCH007 の壊し方。
-pub(crate) const DETERMINISM_BREAKS: [fn(&mut Repo); 5] = [
-    |repo| repo.append("crates/sake/src/run.rs", "fn table() -> std::collections::HashMap<u32, u32> { std::collections::HashMap::new() }\n"),
-    |repo| repo.append("crates/sake-ssa/src/lib.rs", "use std::collections::HashSet as Seen;\nfn seen() -> Seen<u32> { Seen::new() }\n"),
-    |repo| repo.append("crates/sake-lint/src/lib.rs", "fn state() -> std::hash::RandomState { std::hash::RandomState::new() }\n"),
-    |repo| repo.append("crates/sake/tests/reclaim.rs", "use std::collections::*;\n"),
-    |repo| repo.append("fuzz/fuzz_targets/decode.rs", "fn hash() -> std::hash::DefaultHasher { std::hash::DefaultHasher::new() }\n"),
-];
 
 /// ARCH002 の壊し方。
 pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [

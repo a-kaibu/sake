@@ -206,7 +206,7 @@ impl Rgb {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
-    pub fn colorref(self) -> u32 {
+    pub const fn colorref(self) -> u32 {
         u32::from_le_bytes([self.red, self.green, self.blue, 0])
     }
 
@@ -357,7 +357,7 @@ impl Region {
     /// # 契約
     /// - 後: 含む点が無ければ真 @test(regions_hold_exactly_their_points)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 

@@ -22,7 +22,7 @@ pub(crate) type Row = (i64, i64);
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u8) -> u8)]
-fn hex_digit(byte: u8) -> u8 {
+const fn hex_digit(byte: u8) -> u8 {
     match byte {
         b'0'..=b'9' => byte.wrapping_sub(b'0'),
         b'a'..=b'f' => byte.wrapping_sub(b'a').wrapping_add(10),

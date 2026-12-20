@@ -334,7 +334,7 @@ pub struct Core {
     pub(in crate::win) image_size: u32,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
-    pub(in crate::win) image_resources: Option<crate::pe::Resources>,
+    pub(in crate::win) image_resources: user32::resource::ModuleResources,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
@@ -349,7 +349,7 @@ pub struct Core {
 
 /// # 契約
 /// - 後: 内部の不変条件の違反 `what` での終わり
-fn state(what: &'static str) -> End {
+const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
@@ -390,7 +390,7 @@ fn gate_at(index: usize) -> Option<u32> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32, MemFault) -> Exception)]
-fn access_violation(eip: u32, fault: MemFault) -> Exception {
+const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     violation(eip, fault.addr, touch(fault.access))
 }
 
@@ -401,7 +401,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32, u32, Touch) -> Exception)]
-fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
+const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }
 
@@ -449,7 +449,7 @@ impl Windows {
                 image_base: 0,
                 image_size: 0,
                 image_exports: crate::pe::Exports::default(),
-                image_resources: None,
+                image_resources: user32::resource::ModuleResources::hold_resources(None),
                 image_handlers: crate::pe::Handlers::Any,
                 code_page,
                 tls: None,
@@ -472,7 +472,7 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
-        win.core.image_resources = core::mem::take(&mut image.resources);
+        win.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         win.core.image_handlers = core::mem::take(&mut image.handlers);
         win.core.image_size = image.size();
         win.core.image_exports = core::mem::take(&mut image.exports);
@@ -672,7 +672,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    fn wave_service_gate(&self) -> u32 {
+    const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
@@ -683,7 +683,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    fn exception_return_gate(&self) -> u32 {
+    const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
 
@@ -694,7 +694,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, kernel32::seh::Nested) -> u32)]
-    fn nested_gate(&self, nested: kernel32::seh::Nested) -> u32 {
+    const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
             kernel32::seh::Nested::Unwind => 6,
@@ -709,7 +709,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    fn bottom_gate(&self) -> u32 {
+    const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
 
@@ -721,8 +721,8 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Option<kernel32::seh::Nested>)]
-    fn nested_of(&self, addr: u32) -> Option<kernel32::seh::Nested> {
-        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
+    fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
+        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。
@@ -732,7 +732,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    fn attach_gate(&self) -> u32 {
+    const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }
 

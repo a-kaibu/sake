@@ -46,7 +46,7 @@ impl<T: Copy + Ord> Rect<T> {
     /// - 拒む: 共通の点が無ければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 両方に入る点だけを持つ空でない矩形 @test(rectangles_follow_their_corners)
     #[must_use]
-    pub fn overlap(self, other: Rect<T>) -> Option<Rect<T>> {
+    pub fn overlap(self, other: Self) -> Option<Self> {
         Some(self.intersect(other)).filter(|rect| !rect.is_empty())
     }
 
@@ -153,7 +153,7 @@ impl Rect<i32> {
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
     #[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<Rect<i32>>)]
-    pub fn at(left: u32, top: u32, width: u32, height: u32) -> Option<Rect<i32>> {
+    pub fn at(left: u32, top: u32, width: u32, height: u32) -> Option<Self> {
         let left = i32::try_from(left).ok()?;
         let top = i32::try_from(top).ok()?;
         Some(Rect { left, top, right: left.checked_add(i32::try_from(width).ok()?)?, bottom: top.checked_add(i32::try_from(height).ok()?)? })
@@ -168,7 +168,7 @@ impl Rect<i32> {
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
     #[flux_rs::spec(fn(Self, i32, i32) -> Option<Rect<i32>>)]
-    pub fn moved(self, dx: i32, dy: i32) -> Option<Rect<i32>> {
+    pub fn moved(self, dx: i32, dy: i32) -> Option<Self> {
         Some(Rect {
             left: self.left.checked_add(dx)?,
             top: self.top.checked_add(dy)?,

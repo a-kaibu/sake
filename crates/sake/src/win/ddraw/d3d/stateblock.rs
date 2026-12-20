@@ -37,7 +37,7 @@ const D3DERR_INVALIDSTATEBLOCK: u32 = 0x8876_0834;
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
-fn is_vertex_state(state: u32) -> bool {
+const fn is_vertex_state(state: u32) -> bool {
     matches!(state, 29 | 32 | 137 | 139 | 140 | 141 | 145 | 146 | 147 | 148)
 }
 

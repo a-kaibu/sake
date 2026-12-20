@@ -8,6 +8,7 @@ IMPORT HANDLE WINAPI GetModuleHandleW(const unsigned short *name);
 IMPORT BOOL WINAPI GetModuleHandleExW(DWORD flags, const unsigned short *address, HANDLE *module);
 IMPORT LPVOID WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 IMPORT DWORD marker(void);
+IMPORT HANDLE WINAPI LoadImageA(HANDLE instance, LPCSTR name, DWORD type, int cx, int cy, DWORD flags);
 
 #define FROM_ADDRESS_UNCHANGED_REFCOUNT 0x6u
 #define SLOT_CANARY ((HANDLE)(DWORD)0x55667788u)
@@ -56,6 +57,11 @@ static void images(void) {
         ExitProcess(44);
     observe("exe ok=", (const void *)images, exe, 0xdead);
     observe("dll ok=", symbol, dll, 0xbeef);
+    /* 資源のディレクトリの無い DLL の資源も、実行ファイルと同じく NULL と ERROR_RESOURCE_DATA_NOT_FOUND。 */
+    SetLastError(1234u);
+    field("dll.image=", (DWORD)LoadImageA(dll, (LPCSTR)1, 1u, 0, 0, 0));
+    field(" error=", GetLastError());
+    put("\r\n");
 }
 
 static void private_page(void) {

@@ -23,7 +23,6 @@
 //! - `missing`: 実装していない import (呼ばれて止めたら 1)。
 //! - `event`: 時系列の出来事 ([`timeline`])。実時間と仮想の時刻 (ナノ秒) と種類と値。
 
-use core::fmt::Write as _;
 use core::num::NonZeroU64;
 use std::collections::BTreeMap;
 
@@ -168,24 +167,24 @@ impl Profile {
         let mut text = String::new();
         let sampling = self.meta.sampling.map_or(0, NonZeroU64::get);
         let meta = self.meta;
-        let _ = writeln!(text, "{HEADER}");
-        let _ = writeln!(text, "meta unbalanced={} clock_reads={} read_cost_ns={} sampling={sampling} dropped={}", meta.unbalanced, meta.clock_reads, meta.read_cost_ns, meta.dropped);
+        text.push_str(&format!("{HEADER}\n"));
+        text.push_str(&format!("meta unbalanced={} clock_reads={} read_cost_ns={} sampling={sampling} dropped={}\n", meta.unbalanced, meta.clock_reads, meta.read_cost_ns, meta.dropped));
         for row in &self.rows {
             let stack: Vec<String> = row.stack.iter().map(|name| clean(name)).collect();
-            let _ = writeln!(text, "row {} {} {} {} {}\t{}", row.self_ns, row.calls, row.steps, row.alloc_bytes, row.allocs, stack.join(";"));
+            text.push_str(&format!("row {} {} {} {} {}\t{}\n", row.self_ns, row.calls, row.steps, row.alloc_bytes, row.allocs, stack.join(";")));
         }
         for block in &self.blocks {
             let exits: Vec<String> = block.exits.iter().map(u64::to_string).collect();
-            let _ = writeln!(text, "block {:#x} {} {} {} {}\t{}", block.entry, block.tier.letter(), block.calls, block.steps, exits.join(","), clean(&block.place));
+            text.push_str(&format!("block {:#x} {} {} {} {}\t{}\n", block.entry, block.tier.letter(), block.calls, block.steps, exits.join(","), clean(&block.place)));
         }
         for (key, value) in &self.stats {
-            let _ = writeln!(text, "stat {} {value}", word(key));
+            text.push_str(&format!("stat {} {value}\n", word(key)));
         }
         for missing in &self.missing {
-            let _ = writeln!(text, "missing {}\t{}\t{}", u8::from(missing.called), clean(&missing.module), clean(&missing.symbol));
+            text.push_str(&format!("missing {}\t{}\t{}\n", u8::from(missing.called), clean(&missing.module), clean(&missing.symbol)));
         }
         for timed in &self.timeline {
-            let _ = writeln!(text, "{}", timeline::write(timed));
+            text.push_str(&format!("{}\n", timeline::write(timed)));
         }
         text
     }

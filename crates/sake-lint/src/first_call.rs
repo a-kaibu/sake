@@ -19,14 +19,15 @@ const ABI_RS: &str = "crates/sake-wasm/src/abi.rs";
 const STATE_RS: &str = "crates/sake-cpu/src/state.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 7] = [
-    (SAKE_MJS, "\nlet freshSerial = 0;\n", "freshBlocks の通し番号をプロセスで一つにしない (作り直した Sake が前と同じバイト列を読み込み、V8 が機械語を使い回す)"),
+const KEEPS: [(&str, &str, &str); 8] = [
+    (SAKE_MJS, "\nglobalThis[FRESH_SERIAL] ??= { next: 0 };\nconst freshSerial = globalThis[FRESH_SERIAL];\n", "freshBlocks の通し番号をプロセスで一つにしない (作り直した Sake や前後の比較の変更前の sake.mjs が同じバイト列を読み込み、V8 が機械語を使い回す)"),
     (SAKE_MJS, "          this.stateWords[FLAGS / 4] |= TF;\n          const code = instance.exports.run(1n);\n", "読み込んだブロックを TF を立てて一度呼ばない (V8 の遅延コンパイルが読み込みに数えられず、最初の実行に紛れる)"),
     (SAKE_MJS, "          this.savedState.set(this.stateWords);\n", "初回呼び出しの前の状態の記憶を残さない"),
     (SAKE_MJS, "          this.stateWords.set(this.savedState);\n", "初回呼び出しの後に状態の記憶を書き戻さない"),
     (SAKE_MJS, "          if (code !== INTERPRET) return -1;\n", "初回呼び出しが Interpret で返らなかった (ブロックが命令を実行した) のに読み込みを続ける"),
     (BENCH_MJS, "new Sake(dir, { quiet: true, freshBlocks: true })", "性能のゲートが同じバイト列のブロックを繰り返し読み込み、V8 が使い回した機械語で測る"),
     (BENCH_MJS, "\"instantiate_ms\", \"first_call_ms\"]", "性能のゲートが初回呼び出しの時間を基準と比べない"),
+    (BENCH_MJS, "execFileSync(process.execPath, [\"--single-threaded\", new URL(import.meta.url).pathname, \"--ab\"", "前後の比較を V8 の背景のスレッドのある同じプロセスで測る (背景のコンパイル・GC の終わる時機で比が揺れ、変えていない PR が落ちる)"),
 ];
 
 /// `text` の中の `prefix` に続く文 (`;` まで)。
@@ -70,11 +71,16 @@ pub fn v8_first_call(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 8] = [per_sake_serial, no_call, no_restore, keeps_wrong_code, shared_bytes, wrong_flags, wrong_tf, wrong_interpret];
+pub(crate) const BREAKS: [fn(&mut Repo); 9] = [per_sake_serial, no_call, no_restore, keeps_wrong_code, shared_bytes, wrong_flags, wrong_tf, wrong_interpret, threaded_ab];
 
-/// 自己試験: 通し番号を Sake ごとに数え直す。
+/// 自己試験: 前後の比較を背景のスレッドのある子プロセスで測る。
+fn threaded_ab(repo: &mut Repo) {
+    repo.edit(BENCH_MJS, |text| text.replace(&["[\"--single", "-threaded\", new URL"].concat(), "[new URL"));
+}
+
+/// 自己試験: 通し番号を sake.mjs の写しごとに数える。
 fn per_sake_serial(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace(&["\nlet fresh", "Serial = 0;\n"].concat(), "\n").replace("${freshSerial++}", "${this.freshSerial++}"));
+    repo.edit(SAKE_MJS, |text| text.replace(&["\nglobalThis[FRESH_", "SERIAL] ??= { next: 0 };\nconst freshSerial = globalThis[FRESH_SERIAL];\n"].concat(), "\nconst freshSerial = { next: 0 };\n"));
 }
 
 /// 自己試験: 初回呼び出しをしない。

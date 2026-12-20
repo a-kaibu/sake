@@ -411,7 +411,7 @@ fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal>
         if mcu != 0 && u32::try_from(mcu).map_err(|_| Invariant("MCU の数"))?.checked_rem(header.restart) == Some(0) {
             bits.restart(restarts)?;
             restarts = restarts.wrapping_add(1);
-            predictions.iter_mut().for_each(|prediction| *prediction = 0);
+            predictions.fill(0);
         }
         let (mx, my) = (mcu.checked_rem(mcu_x).ok_or(Invariant("幅 0 の MCU の並び"))?, mcu.checked_div(mcu_x).ok_or(Invariant("幅 0 の MCU の並び"))?);
         for ((&(quant, dc, ac, ch, cv), plane), prediction) in tables.iter().zip(planes.iter_mut()).zip(predictions.iter_mut()) {

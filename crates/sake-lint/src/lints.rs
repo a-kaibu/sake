@@ -4,7 +4,7 @@ use crate::rules::ROOT_MANIFEST;
 use crate::{Repo, Report, exceptions};
 
 /// どのクレートでも拒否する lint。
-const REQUIRED: [&str; 13] = [
+const REQUIRED: [&str; 16] = [
     "unsafe_code = \"forbid\"",
     "missing_docs = \"deny\"",
     "unwrap_used = \"deny\"",
@@ -18,7 +18,38 @@ const REQUIRED: [&str; 13] = [
     "wildcard_enum_match_arm = \"deny\"",
     "match_wildcard_for_single_variants = \"deny\"",
     "all = { level = \"deny\", priority = -1 }",
+    "pedantic = { level = \"deny\", priority = -1 }",
+    "nursery = { level = \"deny\", priority = -1 }",
+    "let_underscore_must_use = \"deny\"",
 ];
+
+/// ワークスペースの外で clippy にかける Rust (CI の lint の job が同じ一覧を回す)。
+pub(crate) const OUTSIDE_MANIFESTS: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+
+/// ワークスペースの外でも誤りにする clippy の組。
+const OUTSIDE_REQUIRED: [&str; 3] = [
+    "all = { level = \"deny\", priority = -1 }",
+    "pedantic = { level = \"deny\", priority = -1 }",
+    "nursery = { level = \"deny\", priority = -1 }",
+];
+
+/// 実 CPU との突き合わせだけが足してよい許し (乱数の語の下位のビットを取り、浮動小数を CPU と同じ向きに変換する)。
+const ORACLE_ALLOWS: [&str; 3] = ["cast_possible_truncation", "cast_sign_loss", "cast_precision_loss"];
+
+/// 表の中の `名前 = "allow"` の名前。
+fn allowed(text: &str) -> Vec<&str> {
+    text.lines().filter_map(|line| line.trim().strip_suffix(" = \"allow\"")).collect()
+}
+
+/// どの表も、ワークスペースの表が理由を書いて許した lint の他は許さない。
+fn allows_within(path: &str, text: &str, root: &[&str], report: &mut Report) {
+    for name in allowed(text) {
+        let oracle = path == OUTSIDE_MANIFESTS[0] && ORACLE_ALLOWS.contains(&name);
+        if !root.contains(&name) && !oracle {
+            report.add(path, 1, format!("`{name} = \"allow\"` はワークスペースの表に無い許し。コードを直すか、ワークスペースの表に理由と一緒に書く"));
+        }
+    }
+}
 
 pub fn required_lints(repo: &Repo, report: &mut Report) {
     let root = repo.text(ROOT_MANIFEST);
@@ -27,6 +58,16 @@ pub fn required_lints(repo: &Repo, report: &mut Report) {
         if !root.contains(lint) {
             report.add(ROOT_MANIFEST, 1, format!("ワークスペースの lint に `{lint}` が無い"));
         }
+    }
+    let root_allows = allowed(root);
+    for path in OUTSIDE_MANIFESTS {
+        let text = repo.text(path);
+        for lint in OUTSIDE_REQUIRED {
+            if !text.contains(lint) {
+                report.add(path, 1, format!("ワークスペースの外の lint の表に `{lint}` が無い"));
+            }
+        }
+        allows_within(path, text, &root_allows, report);
     }
     // 自分の表を持つ crate は、docs/exceptions.toml の例外が外した lint の他は全てを持つ。
     let ledger = exceptions::exceptions(repo, report);
@@ -44,6 +85,7 @@ pub fn required_lints(repo: &Repo, report: &mut Report) {
             report.add(path, 1, "`[lints] workspace = true` が無く、docs/exceptions.toml にも例外が無い");
             continue;
         };
+        allows_within(path, text, &root_allows, report);
         for lint in &all {
             let name = lint.split(' ').next().unwrap_or("");
             let omitted = exception.omits.iter().any(|omit| omit == name);

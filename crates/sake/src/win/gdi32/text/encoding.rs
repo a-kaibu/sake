@@ -21,7 +21,7 @@ impl Unit {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> usize)]
-    pub fn byte_len(self) -> usize {
+    pub const fn byte_len(self) -> usize {
         if self.trail.is_some() { 2 } else { 1 }
     }
 
@@ -31,7 +31,7 @@ impl Unit {
     /// - 後: lead byte と続くバイトの対なら true @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
-    pub fn is_double(self) -> bool {
+    pub const fn is_double(self) -> bool {
         self.trail.is_some()
     }
 
@@ -44,7 +44,7 @@ impl Unit {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> u8)]
-    pub fn first(self) -> u8 {
+    pub const fn first(self) -> u8 {
         self.first
     }
 
@@ -58,7 +58,7 @@ impl Unit {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> Option<u8>)]
-    pub fn trail(self) -> Option<u8> {
+    pub const fn trail(self) -> Option<u8> {
         self.trail
     }
 }
@@ -92,7 +92,7 @@ pub fn units(bytes: &[u8]) -> Vec<Unit> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u8) -> bool)]
-pub fn is_lead(byte: u8) -> bool {
+pub const fn is_lead(byte: u8) -> bool {
     matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
 }
 
@@ -107,6 +107,6 @@ pub fn is_lead(byte: u8) -> bool {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u8) -> bool)]
-pub fn is_trail(byte: u8) -> bool {
+pub const fn is_trail(byte: u8) -> bool {
     matches!(byte, 0x40..=0x7E | 0x80..=0xFC)
 }

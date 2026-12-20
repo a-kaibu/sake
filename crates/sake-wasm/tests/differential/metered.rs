@@ -24,7 +24,7 @@ impl Clock for Ticks {
 
 /// 冷たい入口を一度参照実行器で走らせ、二度走ったブロックを最適化の段へ上げる統括 (全ての段に届く)。
 fn tiered() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tiering: sake_wasm::Tiering::After(2), translate_after: 1 }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(2), translate_after: 1 }, Limits::DEFAULT)
 }
 
 /// 同じ場合を計測せずと計測して `rounds` 回ずつ走らせ、毎回同じであることと、計測器が数えた命令の数が

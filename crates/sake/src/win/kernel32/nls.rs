@@ -49,7 +49,7 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
-fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     match ctx.core().code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,
@@ -66,7 +66,7 @@ fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx)))
 }
 
@@ -78,7 +78,7 @@ fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
 }
 

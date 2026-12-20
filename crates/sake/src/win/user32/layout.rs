@@ -60,7 +60,7 @@ impl Mapping {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u32) -> Option<Mapping>)]
-    pub fn from_code(code: u32) -> Option<Mapping> {
+    pub const fn from_code(code: u32) -> Option<Self> {
         match code {
             0 => Some(Mapping::VkToScan),
             1 => Some(Mapping::ScanToVk),

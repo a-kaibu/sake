@@ -24,7 +24,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -34,6 +34,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
         run: python3 -B scripts/ci/api_evidence.py --base "$BASE"
+      - name: 変異試験の台帳と守る関数の書き方
+        run: python3 -B scripts/ci/mutants.py check
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
@@ -48,6 +50,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホスト、wasm32)
         run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
+        run: |
+          for manifest in checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml fuzz/Cargo.toml; do
+            (cd "$(dirname "$manifest")" && cargo clippy --all-targets --locked -- -D warnings)
+          done
 
   test_shards:
     name: test shard ${{ matrix.shard }}/4
@@ -128,6 +135,40 @@ jobs:
           TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
         run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
+  mutants_diff:
+    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
+    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。
+    name: mutants diff ${{ matrix.shard }}/8
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      CARGO_INCREMENTAL: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: mutants-diff
+          cache-on-failure: true
+          save-if: false
+      - name: 差分の変異
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} 8
+
   kikizake:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -171,9 +212,12 @@ jobs:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
+          fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
@@ -226,7 +270,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
-        run: cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml
+        run: scripts/ci/oracle.sh
 
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
@@ -336,6 +380,21 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
+      # ツールチェーンと cargo のキャッシュの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
+      # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
+      # 付け、ゲストが target/guest に作るファイルに引き継がれて実機の golden (属性 0x20) と食い違う。今までは
+      # rust-cache が target を戻していたので出なかった (この変更でキャッシュの鍵が変わり、空から始まって出た)。
+      - name: Rust のキャッシュを D ドライブに置く
+        run: |
+          mkdir -p target
+          root=$(cygpath -w "$RUNNER_TEMP")
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
+          {
+            echo "CARGO_HOME=$root\\cargo"
+            echo "RUSTUP_HOME=$root\\rustup"
+          } >> "$GITHUB_ENV"
+          RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:

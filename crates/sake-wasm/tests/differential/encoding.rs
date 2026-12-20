@@ -1,6 +1,7 @@
 //! 符号の試験: 翻訳器が自分で書く Wasm の符号 (命令の本体 [`Body`]、module の頭 [`Head`] の後の code
 //! section) が、`wasm_encoder` の符号と一バイトも違わない。
 
+use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
 use wasm_encoder::{BlockType, CodeSection, Encode, Function, Instruction, MemArg, MemArgTarget, ValType};
 
@@ -63,7 +64,7 @@ fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
     let mut modules = 0u32;
     for seed in 0..300u64 {
         let mut ram = case(seed, 1usize.wrapping_add(usize::try_from(seed % 40).unwrap()), false).ram;
-        let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None));
+        let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, BlockLimit::MAX));
         let Some(wasm) = sake_wasm::tier::module(&head, &block) else { continue };
         assert!(wasm.starts_with(head.bytes()), "種 {seed}");
         let mut code = CodeSection::new();

@@ -102,7 +102,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 正規化はビットのずらしで、値は篩型に載らない
     #[flux_rs::spec(fn(u128, u128, i32, bool) -> Wide)]
-    fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Wide {
+    const fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Self {
         if top >> 127 != 0 {
             Wide { negative, exponent, mantissa: top }
         } else {

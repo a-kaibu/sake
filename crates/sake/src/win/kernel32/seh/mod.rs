@@ -143,7 +143,7 @@ impl ExceptionRecord {
     ///
     /// # 契約
     /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス。SSE の例外で引数が二つ以上なら、二つ目の MXCSR
-    fn exception(&self) -> Exception {
+    const fn exception(&self) -> Exception {
         let [first, second, ..] = self.info;
         let detail = if self.params < 2 {
             Detail::Plain

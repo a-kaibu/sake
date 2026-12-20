@@ -210,7 +210,7 @@ fn caps_bytes() -> Vec<u8> {
 /// - 拒む: なし
 /// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
-fn is_source(line: &Line) -> bool {
+const fn is_source(line: &Line) -> bool {
     line.words[LINE_FLAGS_AT] & LINE_SOURCE != 0
 }
 
@@ -391,7 +391,7 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
         return Err(unsupported(API, WinmmCase::UnmeasuredMixerCapsSize));
     }
     let mut data = caps_bytes();
-    data.truncate(usize::try_from(size).unwrap_or(0));
+    data.truncate(crate::guest::host_len(size));
     if !write_parts(core.process, env, caps, &[(0, data)])? {
         return Err(unsupported(API, WinmmCase::UnwritableMixerCaps));
     }

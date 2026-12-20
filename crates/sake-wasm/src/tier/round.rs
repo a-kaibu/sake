@@ -44,10 +44,7 @@ impl Tier<'_> {
         let loop_full = self.loop_full;
         let next_flags = match flags_write(block, &step) {
             FlagsWrite::Unchanged => None,
-            FlagsWrite::Lazy(lazy) => match loop_full {
-                true => Some(state.flags),
-                false => writes_prior(block, lazy).then_some(lazy.prior),
-            },
+            FlagsWrite::Lazy(lazy) => if loop_full { Some(state.flags) } else { writes_prior(block, lazy).then_some(lazy.prior) },
             FlagsWrite::Value(value) => Some(value),
         };
         let mut loads: Vec<u32> = Vec::new();

@@ -119,9 +119,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 }
                 Ok(())
             }
-            Ok(IoSettled::Orphaned(_)) => Ok(()),
+            Ok(IoSettled::Orphaned(_)) | Err(Error::Refused(Refusal::IoSettled) | Error::Stale(_)) => Ok(()),
             // 二度目の完了、回収した後の完了は、ホストの重複として捨てる。
-            Err(Error::Refused(Refusal::IoSettled) | Error::Stale(_)) => Ok(()),
             Err(error) => Err(End::from(error)),
         }
     }

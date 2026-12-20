@@ -92,29 +92,6 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 台本のホスト。
-pub(crate) const SCRIPTED_RS: &str = "crates/sake/src/trace/scripted.rs";
-/// 出している転送。
-const FLIGHT_RS: &str = "crates/sake/src/run/flight.rs";
-
-/// 記録を縮めるときは、呼び出し側が選んだ失敗の条件 (`Keep`) を元の記録で確かめてから保たせ、
-/// 短い転送をまとめるときは続きが運んだバイト数の後の続きであることを確かめ、書き込みの
-/// 終端に内容を求めない。続きの形 (`Transfer::after`) はランタイムと台本で一つ。
-pub fn minimize_keeps(repo: &Repo, report: &mut Report) {
-    for (path, needle, why) in [
-        (TRACE_RS, "pub fn minimize<'p, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options, keep: &Keep)", "縮小が失敗の条件を受け取らない"),
-        (TRACE_RS, "    if !keep.holds(trace, &outcome, trace) {\n        return Err(ReplayError::NotKept);", "元の記録が失敗の条件を満たすか確かめていない"),
-        (TRACE_RS, "keep.holds(trace, &outcome, &candidate)", "縮めた記録が失敗の条件を保つか確かめていない"),
-        (SCRIPTED_RS, "            if part.transfer != transfer.after(done)? {\n                return None;", "まとめる続きが、運んだバイト数の後の続きか確かめていない"),
-        (SCRIPTED_RS, "IoOutcome::Done { transferred } if reads =>", "書き込みの終端にも読んだ内容を求めている (短い書き込みをまとめられない)"),
-        (FLIGHT_RS, "        self.transfer.after(self.done)", "ランタイムの続きの形が Transfer::after と別にある"),
-    ] {
-        if !repo.text(path).replace("\r\n", "\n").contains(needle) {
-            report.add(path, 1, format!("{why} (縮めた記録が別の失敗を写す)"));
-        }
-    }
-}
-
 /// 壊し方: ランタイムの識別が、組み込んだ C のランタイムの DLL のバイト列を名乗らない。
 pub(crate) fn no_crt_bytes(repo: &mut Repo) {
     repo.edit(TRACE_RS, |text| text.replace(&[", embedded(&sake_crt::RUNT", "IMES))"].concat(), ", BUILD)"));
@@ -149,32 +126,4 @@ pub(crate) fn replace_rev(text: &str, with: &str) -> String {
             }
         })
         .collect()
-}
-
-/// kome の保持を確かめない読み取り (Kernel::observe) を使わない。
-pub(crate) const KOME_OBSERVE_RULE: crate::Rule = crate::Rule {
-    id: "kome-observe",
-    kind: crate::Kind::Structure,
-    about: "kome の保持を確かめない読み取り (Kernel::observe) を使わない",
-    check: kome_observe,
-    breaks: &[observing],
-};
-
-/// kome の `Kernel::observe` は、保持を確かめずに資源の数や中身を読む、kome 自身の試験とモデル比較のための口。
-/// sake は、保持を確かめる読み取り (`signal_count(process, ..)` など) だけを使う (自前レビュー kome 282563c §S2)。
-pub fn kome_observe(repo: &Repo, report: &mut Report) {
-    // この検査の文字列そのものに当たらないよう、分けて書く。
-    let needle = [".obs", "erve()"].concat();
-    for (path, text) in repo.under("crates/", ".rs") {
-        for (at, line) in text.lines().enumerate() {
-            if line.contains(&needle) && !line.trim_start().starts_with("//") {
-                report.add(path, at.saturating_add(1), "kome の observe() (保持を確かめない読み取り) を使っている。保持するプロセスを渡す読み取りを使う");
-            }
-        }
-    }
-}
-
-/// 自己試験: 保持を確かめない読み取りを使う。
-pub fn observing(repo: &mut Repo) {
-    repo.append("crates/sake/src/run.rs", &["fn peek(kernel: &kome::Kernel, object: kome::ObjectId) -> u64 { kernel.obs", "erve().signal_count(object).unwrap_or(0) }"].concat());
 }

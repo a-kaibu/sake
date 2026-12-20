@@ -129,11 +129,9 @@ impl<B: Bus> Ctx<'_, B> {
         let (bytes, count, from_bits, to_bits, keep) = match kind {
             Convert::Scalar(Size::Single) => (4, 1, Lane::D, Lane::Q, true),
             Convert::Scalar(Size::Double) => (8, 1, Lane::Q, Lane::D, true),
-            Convert::Packed(Size::Single) => (8, 2, Lane::D, Lane::Q, false),
-            Convert::Packed(Size::Double) => (16, 2, Lane::Q, Lane::D, false),
+            Convert::Packed(Size::Single) | Convert::IntsToDoubles => (8, 2, Lane::D, Lane::Q, false),
+            Convert::Packed(Size::Double) | Convert::DoublesToInts(_) => (16, 2, Lane::Q, Lane::D, false),
             Convert::IntsToSingles | Convert::SinglesToInts(_) => (16, 4, Lane::D, Lane::D, false),
-            Convert::IntsToDoubles => (8, 2, Lane::D, Lane::Q, false),
-            Convert::DoublesToInts(_) => (16, 2, Lane::Q, Lane::D, false),
         };
         let b = self.xmm(src, bytes, bytes == 16)?;
         let mut value = if keep { old } else { 0 };

@@ -31,7 +31,7 @@ impl Mode {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u32) -> Option<Mode>)]
-    pub(crate) fn of(mode: u32) -> Option<Mode> {
+    pub(crate) const fn of(mode: u32) -> Option<Self> {
         match mode {
             1 => Some(Mode::And),
             2 => Some(Mode::Or),

@@ -22,7 +22,7 @@ use crate::win::Reply;
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTexture";
-    let texture = device7(ctx.dll(), API, this)?.textures.iter().find(|(at, _)| *at == stage).map(|(_, h)| *h).unwrap_or(0);
+    let texture = device7(ctx.dll(), API, this)?.textures.iter().find(|(at, _)| *at == stage).map_or(0, |(_, h)| *h);
     if texture != 0 && ctx.dll().objects.contains_key(&texture) {
         retain(ctx, API, texture)?;
     }
@@ -77,9 +77,7 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
     let value = dev
         .texstates
         .iter()
-        .find(|(at, st, _)| *at == stage && *st == index)
-        .map(|(_, _, v)| *v)
-        .unwrap_or_else(|| super::texstate_default(stage, index));
+        .find(|(at, st, _)| *at == stage && *st == index).map_or_else(|| super::texstate_default(stage, index), |(_, _, v)| *v);
     write_out(ctx, API, out, &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

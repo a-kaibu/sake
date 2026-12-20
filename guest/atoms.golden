@@ -93,4 +93,7 @@ destroy=0x00000001
 prop.refs.destroyed=0x00000000
 prop.refs.twice_destroyed=0x00000001
 prop.refs.atom_destroyed=0x00000001
+prop.owner.wait=0x00000000
+prop.owner.code=0x00000000
+prop.refs.thread_ended=0x00000000
 atoms: exit

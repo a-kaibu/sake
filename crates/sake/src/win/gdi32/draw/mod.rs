@@ -63,7 +63,7 @@ pub(super) enum Pixels {
 impl Pixels {
     /// # 契約
     /// - 後: DIB かウィンドウの面の並び
-    pub(super) fn layout(&self) -> Layout {
+    pub(super) const fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
             Pixels::Window { layout, .. } | Pixels::Device { layout, .. } => *layout,
@@ -160,7 +160,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map_or(Area { left: 0, top: 0, right: 1, bottom: 1 }, |dib| dib.layout.bounds()),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
@@ -199,7 +199,7 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> u8)]
-fn rop_code(rop: u32) -> u8 {
+const fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
     code
 }
@@ -262,7 +262,7 @@ impl Pattern {
                 // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
                 let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
-                let index = usize::try_from(y).unwrap_or(0).wrapping_mul(8).wrapping_add(usize::try_from(x).unwrap_or(0));
+                let index = crate::guest::host_len(y).wrapping_mul(8).wrapping_add(crate::guest::host_len(x));
                 cells.get(index).copied().unwrap_or(0)
             }
         }

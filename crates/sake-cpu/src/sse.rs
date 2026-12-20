@@ -11,14 +11,22 @@ use crate::state::RegBits;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
 pub const MXCSR_INIT: u32 = 0x1F80;
-/// MXCSR の書けるビット (FXSAVE が書く MXCSR_MASK。DAZ を持つ)。
+/// MXCSR の書けるビット (FXSAVE が書く MXCSR_MASK。DAZ を持つ)。書けるビットは下位 16 ビットちょうどなので、
+/// [`Sse`] は MXCSR を u16 で持ち、予約のビットを立てた値は型で持てない。
 pub const MXCSR_MASK: u32 = 0xFFFF;
+const _: () = assert!(MXCSR_MASK == 0xFFFF, "MXCSR の書けるビットが u16 に収まらない (Sse の欄の型を見直す)");
+/// [`MXCSR_INIT`] の下位 16 ビット (上位は 0)。
+const INIT_BITS: u16 = {
+    let [low, high, upper, top] = MXCSR_INIT.to_le_bytes();
+    assert!(upper == 0 && top == 0, "MXCSR の電源投入の値に予約のビットが立っている");
+    u16::from_le_bytes([low, high])
+};
 /// DAZ。
-const DAZ: u32 = 1 << 6;
+const DAZ: u16 = 1 << 6;
 /// 例外の隠しの位置。
-const MASK_SHIFT: u32 = 7;
+const MASK_SHIFT: u16 = 7;
 /// FTZ。
-const FTZ: u32 = 1 << 15;
+const FTZ: u16 = 1 << 15;
 
 /// 計算の前に決まる例外 (IE・DE・ZE)。
 const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
@@ -68,13 +76,13 @@ pub struct ReservedMxcsr(pub u32);
 pub struct Sse {
     /// XMM0 から XMM7 (小さい順のバイトの 128 ビットの値)。
     pub xmm: [u128; 8],
-    /// MXCSR (予約のビットは常に 0)。
-    mxcsr: u32,
+    /// MXCSR (予約のビット 16 から 31 は型で持てない)。
+    mxcsr: u16,
 }
 
 impl Sse {
     /// 電源投入の後の状態 (XMM は 0、MXCSR は [`MXCSR_INIT`])。
-    pub const INIT: Sse = Sse { xmm: [0; 8], mxcsr: MXCSR_INIT };
+    pub const INIT: Sse = Sse { xmm: [0; 8], mxcsr: INIT_BITS };
 
     /// MXCSR。
     ///
@@ -84,8 +92,32 @@ impl Sse {
     /// 篩型で絞らない: 予約のビットは常に 0 (65536 未満) だが、その維持はビットごとの OR に依存し、ビット演算の値は篩型に載らない
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> u32)]
-    pub const fn mxcsr(&self) -> u32 {
+    pub fn mxcsr(&self) -> u32 {
+        u32::from(self.mxcsr)
+    }
+
+    /// MXCSR の書けるビット (予約のビットを持たない値)。
+    ///
+    /// # 契約
+    /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(mxcsr_bits_decide_rounding_flush_and_daz)
+    ///
+    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
+    #[flux_rs::sig(fn(&Sse) -> u16)]
+    #[must_use]
+    pub const fn mxcsr_bits(&self) -> u16 {
         self.mxcsr
+    }
+
+    /// MXCSR を書ける値で書く (予約のビットは型で持てないので失敗しない)。
+    ///
+    /// # 契約
+    /// - 後: MXCSR が `bits` @test(mxcsr_bits_decide_rounding_flush_and_daz)
+    /// - 変える: self.mxcsr
+    ///
+    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
+    #[flux_rs::sig(fn(&mut Sse, u16))]
+    pub const fn set_mxcsr_bits(&mut self, bits: u16) {
+        self.mxcsr = bits;
     }
 
     /// MXCSR を書く (LDMXCSR・FXRSTOR)。
@@ -98,12 +130,7 @@ impl Sse {
     #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
         ensures ok == (v < 65536))]
     pub fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
-        // ビット 16 以上が立つことは、値が 65536 以上であることと同じ (`value & !MXCSR_MASK != 0`。
-        // 比較なら篩型の検査器が追える)。
-        if value >= 65_536 {
-            return Err(ReservedMxcsr(value));
-        }
-        self.mxcsr = value;
+        self.mxcsr = u16::try_from(value).map_err(|_| ReservedMxcsr(value))?;
         Ok(())
     }
 
@@ -136,8 +163,8 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub fn mode(&self) -> Mode {
-        let rounding = Rounding::from_control(u16::try_from((self.mxcsr >> 3) & 0xC00).unwrap_or(0));
+    pub const fn mode(&self) -> Mode {
+        let rounding = Rounding::from_control((self.mxcsr >> 3) & 0xC00);
         let flush = self.mxcsr & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
         Mode { rounding, flush, daz: self.mxcsr & DAZ != 0 }
     }
@@ -147,8 +174,8 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub fn masked(&self) -> Exceptions {
-        Exceptions::from_bits(u16::try_from((self.mxcsr >> MASK_SHIFT) & 0x3F).unwrap_or(0))
+    pub const fn masked(&self) -> Exceptions {
+        Exceptions::from_bits((self.mxcsr >> MASK_SHIFT) & 0x3F)
     }
 
     /// 例外のフラグを立てる (前からのフラグは残る)。
@@ -156,8 +183,8 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR の例外のフラグに `raised` を加えたもの @test(sse_unmasked_exceptions_match_the_cpu)
     /// - 変える: self.mxcsr
-    pub fn raise_flags(&mut self, raised: Exceptions) {
-        self.mxcsr |= u32::from(raised.bits());
+    pub const fn raise_flags(&mut self, raised: Exceptions) {
+        self.mxcsr |= raised.bits();
     }
 
     /// 欄ごとの結果の例外を Intel SDM 11.5 の順で決め、MXCSR のフラグを立てる: どの欄かの計算の前の例外

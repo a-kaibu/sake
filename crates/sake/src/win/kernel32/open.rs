@@ -41,7 +41,7 @@ const TRUNCATE_EXISTING: u32 = 5;
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(u32) -> Option<(Create, bool)>)]
-fn disposition(value: u32) -> Option<(Create, bool)> {
+const fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
         CREATE_ALWAYS => Some((Create::IfMissing, true)),

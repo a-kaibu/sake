@@ -215,7 +215,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
         return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
     }
     winmm.services.insert(service, handle);
-    winmm.waves.insert(handle, Wave { device: Device::new(pcm), notify, service, wake, calls: Default::default(), closed: false });
+    winmm.waves.insert(handle, Wave { device: Device::new(pcm), notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() } }));
     announce(ctx, handle, WOM_OPEN)
 }
@@ -618,7 +618,7 @@ fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u3
 /// - 失敗: 変えうる env, win — 装置を進めた後で止まる
 /// - 順序: 進めてから、手続きの通知、閉じた後始末、待つの順に見る
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-    let eip = win.wave_service_gate();
+    let eip = crate::win::Windows::wave_service_gate();
     serve_wave(&mut Ctx::new(win, env, At { thread, eip }))
 }
 

@@ -61,7 +61,7 @@ fn a_built_program_passes_a_handle_from_one_call_to_the_next() {
     let open = call("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
     let read = call("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(8), Arg::Data(16), Arg::Value(0)]);
     let close = call("CloseHandle", &[Arg::Result(0)]);
-    for (calls, code) in [(vec![open.clone(), read.clone()], 1), (vec![open.clone(), read.clone(), close.clone()], 1), (vec![open.clone(), close.clone(), close.clone()], 0)] {
+    for (calls, code) in [(vec![open.clone(), read.clone()], 1), (vec![open.clone(), read, close.clone()], 1), (vec![open, close.clone(), close], 0)] {
         assert_eq!(execute(&program(&calls, &[])).end, End::Exited { code, exception: None }, "{calls:?}");
     }
     // 名前の表の無いファイルは開けない (GetLastError が ERROR_FILE_NOT_FOUND)。
@@ -69,6 +69,44 @@ fn a_built_program_passes_a_handle_from_one_call_to_the_next() {
     assert_eq!(execute(&program(&[missing, call("GetLastError", &[])], &[])).end, End::Exited { code: 2, exception: None });
     // まだ行っていない呼び出しの結果は 0。
     assert_eq!(execute(&program(&[call("SetLastError", &[Arg::Result(5)]), call("GetLastError", &[])], &[])).end, End::Exited { code: 0, exception: None });
+}
+
+/// fuzz の入力の読み方は、引数の種類の下位 3 ビットで即値・データの位置・小さな値・特別な値・前の結果の
+/// どれか・名前・直前の結果を選ぶ。最初の呼び出しには前の結果が無いので 0 になる。
+#[test]
+fn the_fuzz_reading_picks_every_argument_kind() {
+    let mut bytes = vec![2, 0xAA, 0xBB];
+    let arg = |bytes: &mut Vec<u8>, kind: u8, value: u32| {
+        bytes.push(kind);
+        bytes.extend_from_slice(&value.to_le_bytes());
+    };
+    bytes.push(0);
+    arg(&mut bytes, 6, 4);
+    bytes.push(0);
+    arg(&mut bytes, 0, 4);
+    bytes.push(1);
+    for kind in [0, 1, 2, 3, 4, 5, 6, 7, 0x0E] {
+        arg(&mut bytes, kind, 4);
+    }
+    let (calls, data) = from_bytes(&bytes, &[("One", 1), ("Nine", 9)]);
+    assert_eq!(data, [0xAA, 0xBB]);
+    let name = Name::ALL.get(4 % Name::ALL.len()).copied().unwrap_or(Name::Data);
+    let want = vec![
+        Call::kernel32("One", &[Arg::Value(0)]),
+        Call::kernel32("One", &[Arg::Value(4)]),
+        Call::kernel32("Nine", &[
+            Arg::Value(4),
+            Arg::Data(4),
+            Arg::Value(4),
+            Arg::Value(0xFFFF_FFF6),
+            Arg::Result(0),
+            Arg::Name(name),
+            Arg::Result(1),
+            Arg::Result(1),
+            Arg::Result(1),
+        ]),
+    ];
+    assert_eq!(calls, want);
 }
 
 /// 書けない記録 (実行ファイルの見出し) で RtlUnwind を呼ぶと、ゲストの access violation になる (前はランタイムが

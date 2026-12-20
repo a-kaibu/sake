@@ -68,7 +68,7 @@ impl Windows {
             }
             return Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll));
         }
-        if !self.beside_exe(&wanted) && self.known_dll(&wanted) {
+        if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
             return Err(unsupported(api, Kernel32Case::BuiltinDllName));
         }
         Ok(None)
@@ -187,7 +187,7 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(u32, u32, Option<u32>) -> Option<(u32, Option<WinError>)>)]
-fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
+const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
     if flags != 6 || address == 0 {
         return None;
     }

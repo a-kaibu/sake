@@ -37,6 +37,11 @@ clauses = []
 kani = "gdi_restore_index"
 
 [[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_length"
+
+[[check]]
 apis = ["gdi32!SaveDC", "gdi32!RestoreDC", "gdi32!SelectObject", "gdi32!DeleteDC"]
 clauses = []
 test = "sake win::gdi32::state_tests::exhaustive_dc_bitmap_lifetimes"

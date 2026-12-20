@@ -290,7 +290,7 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 ///
 /// # 契約
-/// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 後: 入力の領域の実行ファイルを、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら baseline だけの V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`translate` が 0・1・2 でも `speakers` が 0・1 でもなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks) @test(baseline_v8_blocks_match_the_reference)
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
@@ -383,9 +383,18 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: R
             return u32::MAX;
         }
     };
+    let profile = match translate {
+        0 => None,
+        1 => Some(TargetProfile::OPTIMIZING),
+        2 => Some(TargetProfile::BASELINE),
+        _ => {
+            set_output(&format!("error translate {translate}\n"));
+            return u32::MAX;
+        }
+    };
     let options = Options { step_limit, speakers, ..Options::default() };
-    let (outcome, stats) = if translate != 0 {
-        let mut translator = sake_jit::Jit(Translator::new(JsEngine::default(), TargetProfile::OPTIMIZING, Limits::DEFAULT));
+    let (outcome, stats) = if let Some(profile) = profile {
+        let mut translator = sake_jit::Jit(Translator::new(JsEngine::default(), profile, Limits::DEFAULT));
         let outcome = measured(&mut host, &mut translator, &exe, options, record);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {

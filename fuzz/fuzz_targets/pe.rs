@@ -5,7 +5,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Library, Options, Program, Reference, run, run_program};
 
 fuzz_target!(|bytes: &[u8]| {
@@ -18,7 +18,7 @@ fuzz_target!(|bytes: &[u8]| {
     if sake::pe::parse_dll(bytes).is_ok() {
         let libraries = [Library { name: "dllbase.dll", bytes }, Library { name: "dllmod.dll", bytes: sake_testkit::DLLMOD }];
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run_program(&mut host, &mut Reference, Program { exe: sake_testkit::DLL, libraries: &libraries }, options);
+        let outcome = run_program(&mut host, &mut Reference, Program::exe(sake_testkit::DLL).with_libraries(&libraries), options);
         assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
     }
 });

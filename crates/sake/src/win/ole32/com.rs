@@ -67,6 +67,7 @@ pub static INTERFACES: [&Interface; 19] = [
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Interface) -> Option<usize>)]
+#[must_use]
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
@@ -79,6 +80,7 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(usize, usize) -> Option<&Api>)]
+#[must_use]
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),

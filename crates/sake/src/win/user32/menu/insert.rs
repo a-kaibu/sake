@@ -124,14 +124,11 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
     if name == 0 {
         return Err(unsupported(API, User32Case::NullName));
     }
-    let bytes = match abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) | Err(_) => return Err(unsupported(API, User32Case::UnreadableOrLongName)),
-    };
+    let Ok(Some(bytes)) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? else { return Err(unsupported(API, User32Case::UnreadableOrLongName)) };
     let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameInvalidCp932In932))?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-        ctx.dll().menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+        ctx.dll().menus.find_command(menu, wanted).ok().flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
@@ -165,7 +162,7 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     let found = match flags {
         MF_BYCOMMAND => {
             let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-            menus.find_command(menu, id).flatten()
+            menus.find_command(menu, id).ok().flatten()
         }
         MF_BYPOSITION => usize::try_from(item).ok().filter(|&index| menus.get(menu).is_some_and(|found| index < found.items.len())).map(|index| (menu, index)),
         _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),

@@ -11,7 +11,7 @@ use wasm_encoder::Instruction;
 ///
 /// 篩型で絞らない: 値はどれでも (使う値を並べるだけ)
 #[flux_rs::spec(fn(Node) -> [Option<Value>; 3])]
-pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
+pub(crate) const fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
         Node::Un(_, a) => [Some(a), None, None],
