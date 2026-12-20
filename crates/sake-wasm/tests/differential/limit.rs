@@ -15,7 +15,7 @@ const COUNTS: [u16; 5] = [1, 8, 16, 32, 64];
 fn profiles(limit: BlockLimit) -> [TargetProfile; 4] {
     [
         TargetProfile { block_limit: limit, ..TargetProfile::BASELINE },
-        TargetProfile { block_limit: limit, tiering: Tiering::After(1), translate_after: 0 },
+        TargetProfile { block_limit: limit, tiering: Tiering::After(1), translate_after: 0, batch_after: 0 },
         TargetProfile { block_limit: limit, ..TargetProfile::OPTIMIZED_AT_ONCE },
         TargetProfile { block_limit: limit, ..TargetProfile::OPTIMIZING },
     ]

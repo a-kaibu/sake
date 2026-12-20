@@ -24,6 +24,7 @@ use std::rc::Rc;
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
+use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::dispatch::{Called, Chain, Engine};
 use sake_guestmem::backing::Backing;
 use sake_wasm::helpers::{self, BadCall};
@@ -592,16 +593,16 @@ impl Engine for Wasmi {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (module のバイト列)
-    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<Block, Failure>)]
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<Block, Failure> {
+    #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<Block>, Failure>)]
+    fn instantiate(&mut self, batch: &Batch) -> Result<Vec<Block>, Failure> {
         // wasmi の Module::new が検証する (前に別の検証器で検証し直さない)。
-        let module = Module::new(&self.engine, wasm)?;
+        let module = Module::new(&self.engine, batch.bytes())?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let instance = self.linker.instantiate_and_start(&mut shared.store, &module)?;
-        let run = instance.get_typed_func::<i64, i32>(&shared.store, "run")?;
-        self.live = self.live.saturating_add(1);
-        self.held = self.held.saturating_add(wasm.len());
-        Ok(Block(run))
+        let runs = (0..batch.count()).map(|index| instance.get_typed_func::<i64, i32>(&shared.store, &export_name(index)).map(Block)).collect::<Result<Vec<Block>, _>>()?;
+        self.live = self.live.saturating_add(runs.len());
+        self.held = self.held.saturating_add(batch.bytes().len());
+        Ok(runs)
     }
 
     fn release(&mut self, _module: Block) {

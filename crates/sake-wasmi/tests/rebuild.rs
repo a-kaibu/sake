@@ -26,9 +26,10 @@ fn reset_peak() -> Outcome<()> {
 }
 
 /// ブロックの形 (`run(i64) -> i32` を書き出す) だけの、0 を返す module (読み込んで返すと、作り直しが起きる)。
-const EMPTY: [u8; 37] = [
+const EMPTY: [u8; 40] = [
     0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, // 印と版
     0x01, 0x06, 0x01, 0x60, 0x01, 0x7E, 0x01, 0x7F, // 型: (i64) -> i32
+    0x02, 0x01, 0x00, // import: なし
     0x03, 0x02, 0x01, 0x00, // 関数: 型 0
     0x07, 0x07, 0x01, 0x03, b'r', b'u', b'n', 0x00, 0x00, // 書き出し: run
     0x0A, 0x06, 0x01, 0x04, 0x00, 0x41, 0x00, 0x0B, // 本体: i32.const 0
@@ -48,7 +49,8 @@ fn rebuild_peak(guest: u64) -> Outcome<u64> {
             return Err(format!("{at:#x} へ書けない"));
         }
     }
-    let module = wasmi.instantiate(&EMPTY).map_err(|error| format!("{error:?}"))?;
+    let batch = sake_wasm::batch::Batch::of(&[&EMPTY]).ok_or("ブロックの module の形でない")?;
+    let module = wasmi.instantiate(&batch).map_err(|error| format!("{error:?}"))?.pop().ok_or("関数が無い")?;
     if wasmi.held() == 0 {
         return Err("読み込んだ module を持っていない".to_owned());
     }
