@@ -35,3 +35,25 @@ fn crt_read_unsupported_matches_the_exact_pair() {
     };
     assert!(matches!(wrong, End::Broken(Broken::State(_))));
 }
+
+/// _setmbcp の扱わない使い方 (_MB_CP_OEM・_MB_CP_LOCALE) の記録の理由は、その組のときだけ Unsupported になる。
+#[kani::proof]
+#[kani::unwind(64)]
+fn crt_setmbcp_unsupported_matches_the_pair() {
+    let reason = CrtCase::MbCpOemOrLocale.text();
+    match unsupported_pair(b"_setmbcp", reason.as_bytes()) {
+        End::Unsupported(Unsupported::Api { api, case }) => {
+            assert_eq!(api, "_setmbcp");
+            assert_eq!(case, CrtCase::MbCpOemOrLocale.into());
+        }
+        _ => panic!("registered reason did not stop as Unsupported"),
+    }
+    let byte: usize = kani::any();
+    kani::assume(byte < reason.len());
+    let mask: u8 = kani::any();
+    kani::assume(mask != 0);
+    let mut changed = [0; 50];
+    changed[..reason.len()].copy_from_slice(reason.as_bytes());
+    changed[byte] ^= mask;
+    assert!(matches!(unsupported_pair(b"_setmbcp", &changed[..reason.len()]), End::Broken(Broken::State(_))));
+}

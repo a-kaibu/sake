@@ -29,7 +29,6 @@ cases! {
         ClientMoveOnly = "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED",
         ClientMoveOrSizeOnly = "クライアントの位置か大きさの片方だけが変わる枠の変化",
         Cp932DoubleByteOrUnmapped = "日本語の設定の、932 の二バイトの文字か文字の無いバイト",
-        Cp932LeadByte = "日本語の設定の、932 の先頭のバイト",
         CreateRefused = "WM_NCCREATE か WM_CREATE が作成を拒む",
         CursorHandlesExhausted = "尽きたカーソルのハンドル",
         CursorNot32x32Mono = "32x32 の白黒でない資源のカーソル",

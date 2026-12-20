@@ -11,7 +11,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::nls_table::{Entry, TABLE};
+use crate::win::kernel32::nls_table::{Entry, JAPANESE_SCREEN, TABLE};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
@@ -38,9 +38,6 @@ const LOCALE_RETURN_NUMBER: u32 = 0x2000_0000;
 const LOCALE_NOUSEROVERRIDE: u32 = 0x8000_0000;
 /// 数で返せると測った種類と、その値の文字列の基数 (ILANGUAGE は 16 進、コードページは 10 進)。
 const NUMBERS: [(u32, u32); 4] = [(0x0001, 16), (0x000B, 10), (0x1004, 10), (0x1011, 10)];
-/// 画面の言語で変わる名前 (LOCALE_SLOCALIZEDDISPLAYNAME・LOCALE_SLOCALIZEDCOUNTRYNAME・
-/// LOCALE_SLOCALIZEDLANGUAGENAME)。
-const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 
 /// 実行の設定の既定の地域。
 ///
@@ -82,6 +79,23 @@ const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> 
     Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
 }
 
+/// 種類 `kind` の値。日本語の設定 (画面の言語も日本語) では [`JAPANESE_SCREEN`] が先。
+///
+/// # 契約
+/// - 拒む: 測っていない種類なら `None`
+/// - 後: `japanese` なら日本語 (日本)、他は英語 (米国) の値 @test(sake::guests lcdump::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32, bool, CodePage) -> Option<Entry>)]
+pub(in crate::win) fn locale_entry(kind: u32, japanese: bool, code_page: CodePage) -> Option<Entry> {
+    let screen = match code_page {
+        CodePage::Japanese => JAPANESE_SCREEN.as_slice(),
+        CodePage::Western => &[],
+    };
+    let (_, english, japan) = screen.iter().chain(TABLE.iter()).find(|(candidate, _, _)| *candidate == kind)?;
+    Some(if japanese { *japan } else { *english })
+}
+
 /// 地域の情報を書く。
 ///
 /// # 契約
@@ -102,11 +116,8 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
     };
     let number = kind & LOCALE_RETURN_NUMBER != 0;
     let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
-    if LOCALIZED.contains(&base) && ctx.core().code_page == CodePage::Japanese {
-        return Err(unsupported(API, Kernel32Case::LocalizedName));
-    }
-    let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
-    let (text, clears) = match if japanese { *japan } else { *english } {
+    let entry = locale_entry(base, japanese, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
+    let (text, clears) = match entry {
         Entry::Value(text) => (text, false),
         Entry::ClearsError(text) => (text, true),
         Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
@@ -141,3 +152,41 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
     }
     Ok(Reply::Return(need))
 }
+
+/// 日本語の設定の地域の値の性質: 画面の言語で変わる種類は [`JAPANESE_SCREEN`] の値、他は [`TABLE`] と同じ。書く値は
+/// どれも 0 で終わる。
+///
+/// # 契約
+/// - 後: 性質が成り立たなければ panic する @test(japanese_screen_names_come_first)
+///
+/// 篩型で絞らない: 種類はどの値でも (表を引いて比べるだけ)
+#[cfg(any(test, kani))]
+#[flux_rs::spec(fn(u32, bool))]
+fn japanese_screen_holds(kind: u32, japanese: bool) {
+    let found = locale_entry(kind, japanese, CodePage::Japanese);
+    let expected = JAPANESE_SCREEN.iter().chain(TABLE.iter()).find(|(candidate, _, _)| *candidate == kind).map(|(_, english, japan)| if japanese { *japan } else { *english });
+    assert_eq!(found, expected);
+    if JAPANESE_SCREEN.iter().all(|(candidate, _, _)| *candidate != kind) {
+        assert_eq!(found, locale_entry(kind, japanese, CodePage::Western));
+    }
+    if let Some(Entry::Value(text) | Entry::ClearsError(text)) = found {
+        assert_eq!(text.last(), Some(&0));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// 測った全ての種類と、表に無い種類で、日本語の設定の地域の値の性質が成り立つ (Kani の
+    /// `kernel32_japanese_screen_names` と同じ性質)。
+    #[test]
+    fn japanese_screen_names_come_first() {
+        for kind in (0..=0x0080).chain(0x1000..=0x1020) {
+            for japanese in [false, true] {
+                super::japanese_screen_holds(kind, japanese);
+            }
+        }
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
