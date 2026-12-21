@@ -164,6 +164,33 @@ impl Font {
         self.header[5].to_le_bytes()[3]
     }
 
+    /// # 契約
+    /// - 後: lfWidth の符号付きの値 @test(sake::guests textsys::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> i32)]
+    pub(in crate::win::gdi32) const fn width(&self) -> i32 {
+        self.header[1].cast_signed()
+    }
+
+    /// # 契約
+    /// - 後: lfEscapement か lfOrientation が 0 以外なら真
+    #[must_use]
+    pub(in crate::win::gdi32) const fn is_turned(&self) -> bool {
+        self.header[2] != 0 || self.header[3] != 0
+    }
+
+    /// # 契約
+    /// - 後: lfQuality @test(sake::guests textsys::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u8)]
+    pub(in crate::win::gdi32) const fn quality(&self) -> u8 {
+        self.header[6].to_le_bytes()[2]
+    }
+
     /// 名前 (lfFaceName の最初の NUL の前のバイト)。
     ///
     /// # 契約

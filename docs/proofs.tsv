@@ -311,3 +311,14 @@ user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
 user_control_preparations	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_uncover_local	1	任意の長方形・原点・点
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
+gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
+gdi_scan_corner	1	全ての辺の向きの符号の組
+gdi_emboldening	1	65535 までの全ての em の画素の数
+gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
+gdi_six_windows	7	全ての三つの画素の標本
+gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
+gdi_six_raised	1	全ての二つの標本の組
+gdi_coverage_level	1	全ての 32 ビットの重みつきの数
+gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
