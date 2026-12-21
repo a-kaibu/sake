@@ -5,7 +5,7 @@
 //! n = 0 でも 1 ms / 100 ns = 10000 以上 (0 にならない)。周波数 × 1 刻みのナノ秒 = 1 秒なので、c の増え方を
 //! 周波数で割った秒は kome の時刻の秒と 100 ns の切り捨ての差しか違わない。
 
-use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, performance_count};
+use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, order_of, performance_count, to_local, to_utc};
 use kome::Instant;
 
 #[kani::proof]
@@ -38,4 +38,26 @@ fn performance_count_tracks_the_clock() {
 fn performance_frequency_is_one_second_of_ticks() {
     assert_eq!(PERFORMANCE_FREQUENCY * PERFORMANCE_TICK_NANOS, 1_000_000_000);
     assert_eq!(u64::from_le_bytes(PERFORMANCE_FREQUENCY.to_le_bytes()), 10_000_000);
+}
+
+/// 地方時から UTC へ変えて戻せば元の値 (どのずれでも、64 ビットで回っても)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn local_and_utc_round_trip() {
+    let local: u64 = kani::any();
+    let bias: i32 = kani::any();
+    assert_eq!(to_local(to_utc(local, bias), bias), local);
+    assert_eq!(to_utc(to_local(local, bias), bias), local);
+}
+
+/// CompareFileTime の答えは符号なしの比較と一致し、入れ替えると符号が反転する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn file_time_order_is_unsigned_and_antisymmetric() {
+    let first: u64 = kani::any();
+    let second: u64 = kani::any();
+    let order = order_of(first, second).cast_signed();
+    let swapped = order_of(second, first).cast_signed();
+    assert_eq!(order, match first.cmp(&second) { core::cmp::Ordering::Less => -1, core::cmp::Ordering::Equal => 0, core::cmp::Ordering::Greater => 1 });
+    assert_eq!(order, -swapped);
 }
