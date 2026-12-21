@@ -4,7 +4,8 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
-use super::ttf::{Reader, character_map, tables_at};
+use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, outline, tables_at};
+use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -53,6 +54,14 @@ pub struct Face {
     pub char_range: CharRange,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
+    /// 目録の位置 (ファイルの頭から)。
+    pub(super) directory: usize,
+    /// グリフの位置の表 (loca) が 4 バイトの形 (head の indexToLocFormat が 1) か。
+    pub(super) long_offsets: bool,
+    /// 大きさごとの描き方 (gasp の (rangeMaxPPEM, rangeGaspBehavior)、表の順)。無ければ空。
+    pub(super) behaviors: Vec<(u16, u16)>,
+    /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
+    pub(super) strikes: Vec<u8>,
 }
 
 impl Face {
@@ -64,6 +73,50 @@ impl Face {
     pub fn line_is_em(&self) -> bool {
         self.win_line == u32::from(self.upm)
     }
+
+    /// em が `ppem` 画素の大きさを、グリフの命令も埋め込みのビットマップも使わない輪郭で描くか。
+    ///
+    /// # 契約
+    /// - 後: gasp で最初に届く範囲が [`SMOOTH_OUTLINE`] で、EBLC にその大きさが無ければ真 @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
+        let behavior = self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem);
+        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
+    }
+}
+
+/// gasp の GASP_GRIDFIT・GASP_DOGRAY・GASP_SYMMETRIC_SMOOTHING で GASP_SYMMETRIC_GRIDFIT の無い値: ClearType は格子に合わせず縦も平滑化する。
+const SMOOTH_OUTLINE: u16 = 0x000B;
+
+/// gasp の範囲の並び。
+///
+/// # 契約
+/// - 拒む: 範囲の数の分だけ読めなければ `None`
+/// - 後: (rangeMaxPPEM, rangeGaspBehavior) の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u16, u16)>>)]
+fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
+    let range = |index: usize| {
+        let at = index.checked_mul(4)?.checked_add(4)?;
+        Some((gasp.u16(at)?, gasp.u16(at.checked_add(2)?)?))
+    };
+    (0..usize::from(gasp.u16(2)?)).map(range).collect()
+}
+
+/// EBLC の埋め込みのビットマップの大きさ (ppemY) の並び。
+///
+/// # 契約
+/// - 拒む: numSizes の分だけ読めなければ `None`
+/// - 後: BitmapSize の ppemY の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<u8>>)]
+fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
+    let count = usize::try_from(eblc.u32(4)?).ok()?;
+    (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
 }
 
 /// 一つのフォントのファイル: 中身と面。
@@ -71,6 +124,8 @@ impl Face {
 pub struct FontFile {
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
+    /// 中身 (グリフの輪郭は使うときに [`FontFile::contours`] で読む)。
+    bytes: Rc<[u8]>,
 }
 
 /// TTC の見出しの印。
@@ -174,9 +229,30 @@ impl FontFile {
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances });
+            let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
+            let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
+            let long_offsets = head.i16(50)? == 1;
+            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes });
         }
-        Some(FontFile { faces })
+        Some(FontFile { faces, bytes: bytes.into() })
+    }
+
+    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    ///
+    /// # 契約
+    /// - 拒む: loca か glyf を読めないか、複合のグリフなら `None`
+    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
+    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+        let index = usize::from(glyph);
+        let start = glyph_offset(&loca, index, face.long_offsets)?;
+        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+        let bytes = glyf.bytes.get(start..end)?;
+        if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
     }
 }
 

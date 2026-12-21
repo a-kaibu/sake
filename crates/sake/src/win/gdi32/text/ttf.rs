@@ -230,16 +230,45 @@ fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
     Some(out)
 }
 
-/// 単純なグリフの読み出し: 輪郭の点 (on-curve だけ) を復元する。
+/// 輪郭の点 (em の単位、y は上向き)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct OutlinePoint {
+    /// 横。
+    pub(super) x: i16,
+    /// 縦。
+    pub(super) y: i16,
+    /// 曲線の上の点か (偽なら制御点)。
+    pub(super) on: bool,
+}
+
+/// 単純なグリフの外枠 (xMin, yMin, xMax, yMax) と輪郭。
+type Outline = ((i16, i16, i16, i16), Vec<Vec<OutlinePoint>>);
+
+/// 単純なグリフの読み出し: 境界の矩形と、輪郭の曲線の上の点。
 ///
 /// # 契約
 /// - 前: `bytes` はグリフのバイト列 (複合でない)
-/// - 拒む: 複合、読めない並び、繰り返しや 8 ビットや曲線の印なら `None`
-/// - 後: 境界の矩形と輪郭ごとの点の並び
+/// - 拒む: [`outline`] の拒むもの
+/// - 後: 境界の矩形と、輪郭ごとの曲線の上の点の並び
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Glyph>)]
 fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
+    let (bbox, contours) = outline(bytes)?;
+    let on = |contour: Vec<OutlinePoint>| contour.into_iter().filter(|point| point.on).map(|point| (point.x, point.y)).collect();
+    Some((bbox, contours.into_iter().map(on).collect()))
+}
+
+/// 単純なグリフの輪郭の点を復元する。
+///
+/// # 契約
+/// - 前: `bytes` はグリフのバイト列
+/// - 拒む: 複合か、読めない並びなら `None`
+/// - 後: 境界の矩形と輪郭ごとの点の並び (制御点も) @test(sysface::tests::the_outlines_keep_their_control_points)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Outline>)]
+pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
     let r = Reader { bytes };
     let contours = r.i16(0)?;
     if contours < 0 {
@@ -324,10 +353,8 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
             let (Some(&px), Some(&py)) = (xs.get(i), ys.get(i)) else {
                 return None;
             };
-            let on = flags.get(i).copied().unwrap_or(0) & 1 != 0;
-            if on {
-                contour.push((px, py));
-            }
+            let on = flags.get(i).copied()? & 1 != 0;
+            contour.push(OutlinePoint { x: px, y: py, on });
         }
         out.push(contour);
         start = end.checked_add(1)?;
@@ -362,7 +389,7 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Reader, usize, bool) -> Option<usize>)]
-fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
+pub(super) fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
     if long {
         usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
     } else {
