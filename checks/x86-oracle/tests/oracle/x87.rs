@@ -21,7 +21,7 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::Op;
 use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::{Flags, Reg};
-use x86_oracle::{Native, PAGE, State};
+use x86_oracle::{Native, PAGE, State, in_child};
 
 use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
 
@@ -472,18 +472,14 @@ pub(super) fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool
     // 例外は全て隠した初めの状態 (FNINIT) で、メモリのオペランドは scratch の中。
     let mut program = vec![0xDB, 0xE3];
     program.extend_from_slice(bytes);
-    // SAFETY: 子のプロセスは命令を一つ実行して終わるだけで、親の状態に触れない。
-    unsafe {
-        let child = libc::fork();
-        assert!(child >= 0, "fork できない");
-        if child == 0 {
+    // SAFETY: 子は命令を一つ実行して `_exit` か信号で終わるだけで、確保もロックもしない (命令列は親が組んだ)。
+    let status = unsafe {
+        in_child(|| {
             let mut regs = [0u32; 8];
             regs[3] = ebx;
             native.run(&program, &mut State { regs, flags: 2 });
             libc::_exit(0);
-        }
-        let mut status = 0;
-        libc::waitpid(child, &raw mut status, 0);
-        libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
-    }
+        })
+    };
+    libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
 }
