@@ -183,6 +183,20 @@ static const unsigned short DRIVE_UNITS[] = {
     0x2160, 0x212A, 0x24B6, 0x30A2, 0x4E00, 0xFF21, 0xFF41,
 };
 #define DRIVE_UNIT_COUNT (sizeof DRIVE_UNITS / sizeof DRIVE_UNITS[0])
+
+/* W だけで、`\\?\Volume{GUID}` の根の名前と GUID の字の大小を確かめる文字列 (A の関数は `\\?\` を根としない)。 */
+static const char *const VOLUMES[] = {
+    "\\\\?\\VOLUME{12345678-1234-1234-1234-123456789abc}",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789ABC}",
+    "\\\\?\\vOlUmE{12345678-1234-1234-1234-123456789abc}",
+    "\\\\?\\Volume{01234567-89ab-cdef-0123-456789abcdef}",
+    "\\\\?\\Volume{01234567-89AB-CDEF-0123-456789ABCDEF}",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}}",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}\\\\a",
+    "\\\\.\\Volume{12345678-1234-1234-1234-123456789abc}\\a",
+};
+#define VOLUME_COUNT (sizeof VOLUMES / sizeof VOLUMES[0])
 #endif
 
 static TCH text[SIZE];
@@ -546,6 +560,16 @@ void entry(void) {
         text[3] = 'a';
         text_len = (i % 2u == 0) ? 4u : 3u;
         text[text_len] = 0;
+        row(index);
+        index++;
+    }
+    for (i = 0; i < VOLUME_COUNT; i++) {
+        DWORD k;
+        for (k = 0; VOLUMES[i][k] != 0; k++) {
+            text[k] = (TCH)(unsigned char)VOLUMES[i][k];
+        }
+        text[k] = 0;
+        text_len = k;
         row(index);
         index++;
     }

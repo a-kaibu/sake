@@ -1,13 +1,16 @@
-//! shlwapi (シェルの軽い道具) の関数。状態は持たない。
+//! shlwapi (シェルの軽い道具) の関数。状態はパスの関数の初めの呼び出しだけ。
 
 pub mod cases;
 mod autocomplete;
 mod path;
 mod needs;
 
-/// shlwapi の状態 (プロセスの [`crate::win::Windows`] の一部)。今の関数は他の DLL の状態だけを読むので中身は無い。
+/// shlwapi の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
-pub struct Shlwapi;
+pub struct Shlwapi {
+    /// パスの関数の初めの呼び出し (A の関数が一度だけ最後のエラーを変える)。
+    first: path::FirstCall,
+}
 
 impl crate::win::ctx::DllState for Shlwapi {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
@@ -20,8 +23,9 @@ impl crate::win::ctx::DllState for Shlwapi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Shlwapi`] の [`crate::win::api::Dll::tables`])。win/shlwapi/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &autocomplete::APIS,
+    &path::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Shlwapi {}

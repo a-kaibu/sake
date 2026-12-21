@@ -1152,6 +1152,18 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["shlwapi!PathRemoveFileSpecA", "shlwapi!PathRemoveFileSpecW", "shlwapi!PathFindFileNameA", "shlwapi!PathFindFileNameW", "shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW", "shlwapi!PathRemoveBackslashA", "shlwapi!PathRemoveBackslashW", "shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW", "shlwapi!PathStripPathA", "shlwapi!PathStripPathW", "shlwapi!PathIsRelativeA", "shlwapi!PathIsRelativeW", "shlwapi!PathIsUNCA", "shlwapi!PathIsUNCW", "shlwapi!PathIsRootA", "shlwapi!PathIsRootW", "shlwapi!PathStripToRootA", "shlwapi!PathStripToRootW", "shlwapi!PathSkipRootA", "shlwapi!PathSkipRootW", "shlwapi!PathFindNextComponentA", "shlwapi!PathFindNextComponentW", "shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW", "shlwapi!PathRemoveExtensionA", "shlwapi!PathRemoveExtensionW", "shlwapi!PathUnquoteSpacesA", "shlwapi!PathUnquoteSpacesW", "shlwapi!PathRemoveBlanksA", "shlwapi!PathRemoveBlanksW", "shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW", "shlwapi!PathRemoveArgsA", "shlwapi!PathRemoveArgsW", "shlwapi!PathGetArgsA", "shlwapi!PathGetArgsW", "shlwapi!PathIsUNCServerA", "shlwapi!PathIsUNCServerW", "shlwapi!PathIsUNCServerShareA", "shlwapi!PathIsUNCServerShareW", "shlwapi!PathQuoteSpacesA", "shlwapi!PathQuoteSpacesW", "shlwapi!PathAddExtensionA", "shlwapi!PathAddExtensionW", "shlwapi!PathRenameExtensionA", "shlwapi!PathRenameExtensionW"]
+clauses = []
+kani = "path_rules_never_panic"
+domain = "パスの関数の規則: 長さ 0 から 3 の任意の文字列と拡張子、W・A の 1252 と 932、全ての働き"
+
+[[check]]
+apis = ["shlwapi!PathRemoveFileSpecA", "shlwapi!PathRemoveFileSpecW", "shlwapi!PathFindFileNameA", "shlwapi!PathFindFileNameW", "shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW", "shlwapi!PathRemoveBackslashA", "shlwapi!PathRemoveBackslashW", "shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW", "shlwapi!PathStripPathA", "shlwapi!PathStripPathW", "shlwapi!PathIsRelativeA", "shlwapi!PathIsRelativeW", "shlwapi!PathIsUNCA", "shlwapi!PathIsUNCW", "shlwapi!PathIsRootA", "shlwapi!PathIsRootW", "shlwapi!PathStripToRootA", "shlwapi!PathStripToRootW", "shlwapi!PathSkipRootA", "shlwapi!PathSkipRootW", "shlwapi!PathFindNextComponentA", "shlwapi!PathFindNextComponentW", "shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW", "shlwapi!PathRemoveExtensionA", "shlwapi!PathRemoveExtensionW", "shlwapi!PathUnquoteSpacesA", "shlwapi!PathUnquoteSpacesW", "shlwapi!PathRemoveBlanksA", "shlwapi!PathRemoveBlanksW", "shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW", "shlwapi!PathRemoveArgsA", "shlwapi!PathRemoveArgsW", "shlwapi!PathGetArgsA", "shlwapi!PathGetArgsW", "shlwapi!PathIsUNCServerA", "shlwapi!PathIsUNCServerW", "shlwapi!PathIsUNCServerShareA", "shlwapi!PathIsUNCServerShareW", "shlwapi!PathQuoteSpacesA", "shlwapi!PathQuoteSpacesW", "shlwapi!PathAddExtensionA", "shlwapi!PathAddExtensionW", "shlwapi!PathRenameExtensionA", "shlwapi!PathRenameExtensionW"]
+clauses = []
+kani = "path_first_call"
+domain = "パスの関数の初めの呼び出しの最後のエラーと状態"
+
+[[check]]
 apis = ["user32!DestroyWindow"]
 clauses = []
 kani = "control_removal_rule"

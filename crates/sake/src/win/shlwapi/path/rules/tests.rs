@@ -29,7 +29,7 @@ fn encode(form: Form, unit: u16, out: &mut String) {
         0 => out.push('~'),
         0x20 => out.push('_'),
         _ if unit == lead(form) => out.push('L'),
-        0x21..=0x7E if !matches!(unit, 0x5F | 0x7E | 0x25) => out.push(char::from(u8::try_from(unit).unwrap_or(b'?'))),
+        0x21..=0x7E if !matches!(unit, 0x5F | 0x7E | 0x25) => out.push(char::from(unit.to_le_bytes()[0])),
         _ => match form {
             Form::Wide => out.push_str(&format!("%{unit:04x}")),
             Form::Ansi(_) => out.push_str(&format!("%{unit:02x}")),
@@ -56,7 +56,10 @@ fn decode(form: Form, text: &str) -> Vec<u16> {
                 rest = rest.get(digits..).unwrap_or_default();
                 u16::from_str_radix(hex, 16).unwrap_or_else(|_| panic!("16 進でない {hex:?} ({text:?})"))
             }
-            _ => u16::try_from(u32::from(c)).unwrap_or_else(|_| panic!("単位でない {c:?}")),
+            _ => {
+                let Ok(unit) = u16::try_from(u32::from(c)) else { panic!("単位でない {c:?}") };
+                unit
+            }
         };
         units.push(unit);
     }
@@ -77,7 +80,7 @@ fn render(form: Form, text: &[u16], buffer: &Buffer) -> String {
         return "=".to_owned();
     }
     let mut out = String::new();
-    for &unit in now.iter().take((text.len() + 2).min(SIZE)) {
+    for &unit in now.iter().take(text.len().saturating_add(2).min(SIZE)) {
         encode(form, unit, &mut out);
     }
     out
@@ -152,11 +155,14 @@ fn mismatches(form: Form, golden: &[u8]) -> (usize, Vec<String>) {
     let text: String = golden.iter().map(|&b| char::from(b)).collect();
     let mut rows = 0usize;
     let mut bad = Vec::new();
-    for line in text.split("\r\n").filter(|line| line.starts_with('p') && line.get(1..2).is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()))) {
-        rows += 1;
+    for line in text.split("\r\n") {
+        if !(line.starts_with('p') && line.get(1..2).is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()))) {
+            continue;
+        }
+        rows = rows.saturating_add(1);
         let mut parts = line.split(' ');
         let head = parts.next().unwrap_or_default();
-        let input = decode(form, head.split_once('=').map(|(_, s)| s).unwrap_or_default());
+        let input = decode(form, head.split_once('=').map_or("", |(_, s)| s));
         let want: Vec<(&str, &str)> = parts.filter_map(|part| part.split_once(':')).collect();
         let got = row(form, &input);
         assert_eq!(want.len(), got.len(), "欄の数: {line}");
