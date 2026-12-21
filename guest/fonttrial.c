@@ -94,10 +94,12 @@ static void clear(GLYPHMETRICS *m) {
     }
 }
 
-/* 形を 1 行に: gray は 1 バイト 1 文字、GGO_BITMAP は 1 ビット 1 文字。 */
-static void put_rows(DWORD need, UINT rows, int gray) {
+/* 形を 1 行に: gray は 1 バイト 1 文字、GGO_BITMAP は 1 ビット 1 文字。行の幅は枠の幅を DWORD に揃えたバイト数で、
+ * 枠の高さより下の行があれば続けて書く。 */
+static void put_rows(DWORD need, UINT across, int gray) {
     static char text[512];
-    DWORD stride = rows == 0 ? 0 : need / rows;
+    DWORD stride = ((gray ? across : (across + 7) / 8) + 3) & ~3u;
+    UINT rows = stride == 0 ? 0 : need / stride;
     UINT y;
     for (y = 0; y < rows; y++) {
         DWORD width = gray ? stride : stride * 8;
@@ -150,7 +152,7 @@ static void glyph(HDC dc, unsigned ch, UINT format) {
     put_error();
     put_metrics(&metrics);
     put("\r\n");
-    put_rows(need, metrics.box_y, format != GGO_BITMAP);
+    put_rows(need, metrics.box_x, format != GGO_BITMAP);
 }
 
 /* 大きさ size のバッファで 's' を尋ね、答えと、書かれたバイトの数を書く。 */
@@ -230,7 +232,6 @@ void entry(void) {
     put("fonttrial: start\r\n");
     dc = CreateCompatibleDC(NULL);
     extent(NULL, "null.dc", one, 1);
-    extent(dc, "stock", one, 1);
     put("null.dc ");
     glyph(NULL, 's', GGO_GRAY8_BITMAP);
     put("stock ");
