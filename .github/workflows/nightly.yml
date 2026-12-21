@@ -50,10 +50,6 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "差分の起点 $base"
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-mutants
-          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - run: scripts/ci/cargo-mutants.sh
       - id: plan
         env:
@@ -81,10 +77,6 @@ jobs:
         with:
           key: mutants-diff
           cache-on-failure: true
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-mutants
-          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18

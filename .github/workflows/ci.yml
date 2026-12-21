@@ -6,7 +6,9 @@ on:
   pull_request:
     # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
     # closed では動かない (sake-lint の ci-queue)。
-    types: [opened, synchronize, reopened, closed]
+    # 下書きの PR では早い検査 (lint・test・windows) だけを走らせ、重いジョブは飛ばす。GitHub は下書きをマージできないので、
+    # マージの前には必ず ready_for_review の run が全てのジョブを走らせる。下書きのまま全てを走らせるには workflow_dispatch。
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   workflow_dispatch:
 
 permissions:
@@ -51,10 +53,16 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: lint
+          # clippy はワークスペースの外の検査と fuzz も見る。その依存も残す。
+          workspaces: |
+            .
+            checks/x86-oracle
+            checks/testfloat
+            fuzz
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: sake-lint
-        run: cargo run -q --locked -p sake-lint
+        run: cargo run -q --locked --profile test -p sake-lint
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホスト、wasm32)
@@ -132,7 +140,7 @@ jobs:
     # 変異を拒む (scripts/ci/mutants.py pr)。超える分と main に入った全ての差分は夜間 (nightly.yml) が当てる。
     # 全体の変異は週次 (weekly.yml) が回す。
     name: mutants
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -145,10 +153,6 @@ jobs:
           key: mutants-diff
           cache-on-failure: true
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-mutants
-          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
@@ -161,7 +165,7 @@ jobs:
         run: python3 scripts/ci/mutants.py pr "$BASE"
 
   kikizake:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -196,6 +200,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # trials のジョブと同じ、release の sake の依存 (保存は trials がする)。
+          shared-key: sake-release
+          save-if: false
       - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
         run: python3 scripts/ci/kikizake.py target/kikizake-src
@@ -203,7 +212,7 @@ jobs:
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -237,18 +246,32 @@ jobs:
             sudo apt-get "${apt_sources[@]}" update
             sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends valgrind
           fi
+      - name: 変更前のコミット
+        id: base
+        run: echo "sha=$(scripts/ci/bench-base.sh)" >> "$GITHUB_OUTPUT"
+      - name: 変更前の成果物 (main の bench が残した sake_node.wasm と sake)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/sake-bench-built
+          key: sake-bench-built-${{ steps.base.outputs.sha }}
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: scripts/ci/bench.sh
+      - name: このコミットの成果物を残す (後の PR の変更前になる)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/sake-bench-built
+          key: sake-bench-built-${{ github.sha }}
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -261,7 +284,7 @@ jobs:
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: trials
+          shared-key: sake-release
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
@@ -284,7 +307,7 @@ jobs:
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
     name: oracle
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -302,7 +325,7 @@ jobs:
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
     name: testfloat
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -319,22 +342,20 @@ jobs:
       - name: testfloat
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
 
-  kani_shards:
-    name: kani shard ${{ matrix.shard }}/2
-    if: github.event.action != 'closed'
+  kani:
+    # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
+    name: kani
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        shard: [0, 1]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 照合の自己試験
+        run: python3 -B scripts/ci/test_kani.py
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: kani-shard-${{ matrix.shard }}
+          key: kani
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-directories: ~/.kani
@@ -345,39 +366,11 @@ jobs:
           fi
           cargo kani setup
       - name: kani
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: scripts/ci/kani.sh --shard "$SHARD"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: sake-kani-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/sake-kani-receipt.json
-          if-no-files-found: error
-          retention-days: 1
-
-  # 必須チェック名は変えない。一方の分割だけでは成功にしない。
-  kani:
-    name: kani
-    needs: kani_shards
-    if: ${{ !cancelled() && github.event.action != 'closed' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: python3 -B scripts/ci/test_kani_shards.py
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.kani_shards.result == 'success'
-        with:
-          pattern: sake-kani-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/sake-kani-results
-      - name: 全証明の照合
-        env:
-          KANI_SHARDS_RESULT: ${{ needs.kani_shards.result }}
-        run: python3 -I scripts/ci/kani_shards.py verify "$RUNNER_TEMP/sake-kani-results"
+        run: python3 -B scripts/ci/kani.py
 
   flux:
     name: flux
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -393,9 +386,9 @@ jobs:
             ~/.flux
             ~/.rustup/toolchains
       - name: flux
-        # 検査器自身が停止したときにも、検査中の関数名をログに残す。
+        # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
         env:
-          FLUXFLAGS: -Fcatch-bugs=yes
+          FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
         run: scripts/ci/flux.sh
 
   windows:
