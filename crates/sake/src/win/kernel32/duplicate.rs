@@ -38,7 +38,7 @@ const FLAG_INHERIT: u32 = 1;
 
 /// DuplicateHandle の求めること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Options {
+struct Asked {
     /// 元を閉じる。
     close: bool,
     /// 元と同じ権利。
@@ -52,12 +52,12 @@ struct Options {
 /// - 後: 二つの旗のそれぞれ @kani(duplicate_options)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Options>)]
-const fn options_of(options: u32) -> Option<Options> {
+#[flux_rs::spec(fn(u32) -> Option<Asked>)]
+const fn options_of(options: u32) -> Option<Asked> {
     if options & !(CLOSE_SOURCE | SAME_ACCESS) != 0 {
         return None;
     }
-    Some(Options { close: options & CLOSE_SOURCE != 0, same: options & SAME_ACCESS != 0 })
+    Some(Asked { close: options & CLOSE_SOURCE != 0, same: options & SAME_ACCESS != 0 })
 }
 
 /// `object` を写すとき、求めた権利 `access` (`same` なら元と同じ) が元の権利の全てになるか。

@@ -122,6 +122,9 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 起動したときの実行ファイルのパス @test(sake::guests cmdargv::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: パスはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u16>)]
     pub(in crate::win) fn exe_path_wide(&self) -> Vec<u16> {
         self.kernel32.process_text.exe_path.encode_utf16().collect()
     }

@@ -354,7 +354,7 @@ mod files {
                             }
                             StampOp::Copied { from, over, now } => {
                                 let now = tick(now);
-                                files.stamps().copied(&path(from), &path(at), over, now);
+                                files.stamps().wrote_copy(&path(from), &path(at), over, now);
                                 let (_, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
                                 let (created, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
                                 stamped.known.insert(parts.to_vec(), (created, written, number));

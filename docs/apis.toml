@@ -5297,14 +5297,14 @@ verified = ["classexw.golden: wide_register, folded_register, short_register, cr
 module = "user32"
 name = "RegisterClipboardFormatA"
 contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255OrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
 verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
 
 [[api]]
 module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255OrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
 verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty", "oncereg.golden: register"]
 
 [[api]]

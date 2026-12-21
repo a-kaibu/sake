@@ -183,11 +183,16 @@ fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full<u16>>, Ker
         return Ok(Some(Full { bytes: [DEVICE, part].concat(), part: None }));
     }
     let Rooted { root, base, rest } = rooted(trimmed, current)?;
-    let mut parts: Vec<&[u16]> = base.split(|&unit| unit == BACKSLASH).filter(|part| !part.is_empty()).collect();
-    let mut pieces = rest.split(|&unit| separator(unit)).peekable();
+    let mut parts: Vec<&[u16]> = Vec::new();
+    for part in base.split(|&unit| unit == BACKSLASH) {
+        if !part.is_empty() {
+            parts.push(part);
+        }
+    }
+    let pieces: Vec<&[u16]> = rest.split(|&unit| separator(unit)).collect();
     let mut trailing = false;
-    while let Some(piece) = pieces.next() {
-        let last = pieces.peek().is_none();
+    for (at, &piece) in pieces.iter().enumerate() {
+        let last = at.saturating_add(1) == pieces.len();
         match piece {
             // 終わりの空の部分は、名前の残りがあるときだけ区切りで終わる名前にする (`dir\`)。`X:\` の根はもとから区切りで終わる。
             [] => trailing = last && !rest.is_empty(),

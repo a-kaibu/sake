@@ -68,6 +68,9 @@ const MONITOR: Device = Device {
 ///
 /// # 契約
 /// - 後: 名前・説明・旗・識別・鍵を欄の頭に置き、残りは 0 @kani(display_device_fields) @test(sake::guests deskname::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 装置の表は定数 (写すだけ)
+#[flux_rs::spec(fn(Option<&Device>) -> [u8; _])]
 fn body(device: Option<&Device>) -> [u8; BODY] {
     let mut bytes = [0; BODY];
     let Some(device) = device else { return bytes };

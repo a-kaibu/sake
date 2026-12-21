@@ -106,7 +106,7 @@ impl Stamps {
     pub fn of(&mut self, path: &HostPath, now: u64) -> Stamp {
         match self.known.get(path) {
             Some(stamp) => *stamp,
-            None => self.fresh(path.clone(), now, now),
+            None => self.enroll(path.clone(), now, now),
         }
     }
 
@@ -118,7 +118,7 @@ impl Stamps {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64) -> Stamp)]
-    fn fresh(&mut self, path: HostPath, created: u64, now: u64) -> Stamp {
+    fn enroll(&mut self, path: HostPath, created: u64, now: u64) -> Stamp {
         self.last = self.last.wrapping_add(1);
         let stamp = Stamp { created, written: now, number: self.last };
         self.known.insert(path, stamp);
@@ -147,7 +147,7 @@ impl Stamps {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64))]
-    fn leave(&mut self, path: HostPath, created: u64, now: u64) {
+    fn vacate(&mut self, path: HostPath, created: u64, now: u64) {
         self.left.retain(|_, left| left.heir(now).is_some());
         self.left.insert(path, Left { created, at: now });
     }
@@ -166,7 +166,7 @@ impl Stamps {
             Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).unwrap_or(now),
             Entry::Directory => now,
         };
-        self.fresh(path, created, now)
+        self.enroll(path, created, now)
     }
 
     /// 道筋 `path` のファイルを時刻 `now` に書いた。
@@ -190,7 +190,7 @@ impl Stamps {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
-    pub fn copied(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
+    pub fn wrote_copy(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
         let written = self.of(from, now).written;
         let stamp = if over { self.of(to, now) } else { self.born(to.clone(), Entry::File, now) };
         self.known.insert(to.clone(), Stamp { written, ..stamp });
@@ -208,7 +208,7 @@ impl Stamps {
         let gone = self.of(path, now);
         self.known.remove(path);
         match entry {
-            Entry::File => self.leave(path.clone(), gone.created, now),
+            Entry::File => self.vacate(path.clone(), gone.created, now),
             Entry::Directory => {}
         }
         self.touch_above(path, now);
@@ -229,7 +229,7 @@ impl Stamps {
             self.forget(to, Entry::File, now);
         }
         self.known.remove(to);
-        self.leave(from.clone(), moved.created, now);
+        self.vacate(from.clone(), moved.created, now);
         self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (rebased(&path, from, to).unwrap_or(path), stamp)).collect();
         if let Some(created) = self.left.get(to).and_then(|left| left.heir(now)) {
             self.known.insert(to.clone(), Stamp { created, ..moved });

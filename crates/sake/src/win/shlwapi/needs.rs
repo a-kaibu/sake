@@ -48,5 +48,5 @@ pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId)
 pub(super) fn file_exists(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, path: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::folders::file_exists(&mut Ctx::new(win, env, at), api, path)
+    crate::win::kernel32::look::file_exists(&mut Ctx::new(win, env, at), api, path)
 }

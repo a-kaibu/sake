@@ -129,6 +129,7 @@ impl Files {
     ///
     /// # 契約
     /// - 後: この表の時刻と番号 @test(open_files_follow_the_model)
+    /// - 変える: self.stamps
     #[must_use]
     pub const fn stamps(&mut self) -> &mut Stamps {
         &mut self.stamps

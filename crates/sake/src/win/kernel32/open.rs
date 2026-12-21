@@ -9,7 +9,8 @@ use kome::Resource;
 
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{Chars, Named, length_of, read_name, read_path_in};
+use crate::win::kernel32::folders::{Chars, Named, read_name, read_path_in};
+use crate::win::kernel32::look::length_of;
 use crate::win::kernel32::path::absent_device;
 use crate::win::handles::Object;
 use crate::win::Reply;

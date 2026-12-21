@@ -14,7 +14,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, Named, length_of, read_path_in};
+use crate::win::kernel32::folders::{Chars, Named, read_path_in};
+use crate::win::kernel32::look::length_of;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -271,7 +272,7 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
             let now = ctx.env().host.wall().utc;
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
-            files.stamps().copied(folded_from, folded_to, over, now);
+            files.stamps().wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(TRUE))

@@ -22,6 +22,7 @@ pub(super) mod file;
 pub(super) mod find;
 pub(super) mod findres;
 pub(super) mod folders;
+pub(super) mod look;
 pub mod fullpath;
 mod duplicate;
 pub(super) mod global;
@@ -171,7 +172,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 58] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 59] = [
     &tempname::APIS,
     &affinity::APIS,
     &atoms::APIS,
@@ -195,6 +196,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 58] = [
     &find::APIS,
     &findres::APIS,
     &folders::APIS,
+    &look::APIS,
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,

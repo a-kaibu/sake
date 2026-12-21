@@ -7,7 +7,8 @@
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_ending};
+use crate::win::kernel32::folders::{Chars, Named, read_path_ending};
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::Reply;
 use crate::end::End;
 use crate::svc::attributes::{Attributes, Marks, TEMPORARY};

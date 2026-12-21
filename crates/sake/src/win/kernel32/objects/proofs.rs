@@ -4,12 +4,17 @@
 
 use super::{BACKSLASH, GLOBAL, LOCAL, dropped_prefix, missing_directory};
 
+/// 9 単位までの任意の名前 (単位の列と長さ)。
+fn any_name() -> ([u16; 9], usize) {
+    let length: usize = kani::any();
+    kani::assume(length <= 9);
+    (kani::any(), length)
+}
+
 #[kani::proof]
 #[kani::unwind(16)]
 fn object_name_namespaces() {
-    let bytes: [u16; 9] = kani::any();
-    let length: usize = kani::any();
-    kani::assume(length <= bytes.len());
+    let (bytes, length) = any_name();
     let text = &bytes[..length];
     let local = text.starts_with(LOCAL);
     let global = text.starts_with(GLOBAL);
@@ -36,9 +41,7 @@ fn object_name_namespaces() {
 #[kani::proof]
 #[kani::unwind(11)]
 fn object_name_directories() {
-    let bytes: [u16; 9] = kani::any();
-    let length: usize = kani::any();
-    kani::assume(length <= bytes.len());
+    let (bytes, length) = any_name();
     let text = &bytes[..length];
     if missing_directory(text) {
         assert!(dropped_prefix(text).is_none());

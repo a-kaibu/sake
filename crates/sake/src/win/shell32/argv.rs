@@ -97,8 +97,8 @@ fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
 /// 篩型で絞らない: 行はどの長さでも (除くだけ)
 #[flux_rs::sig(fn(&[u16]) -> &[u16])]
 fn after_blanks(line: &[u16]) -> &[u16] {
-    let blanks = line.iter().take_while(|&&unit| blank(unit)).count();
-    line.get(blanks..).unwrap_or_default()
+    let start = line.iter().position(|&unit| !blank(unit)).unwrap_or(line.len());
+    line.get(start..).unwrap_or_default()
 }
 
 /// `line` の初めの引数一つと、その後の残り。

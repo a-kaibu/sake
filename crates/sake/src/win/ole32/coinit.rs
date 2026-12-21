@@ -322,6 +322,7 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), E
 /// 状態 `now` のスレッドを一回解放した後の状態。
 ///
 /// # 契約
+/// - 拒む: 最後の一回なら None
 /// - 後: 最後の一回 (回数 1) なら None、他は種類を保って回数を一つ減らした状態 @kani(release_step_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる

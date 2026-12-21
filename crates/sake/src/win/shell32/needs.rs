@@ -45,6 +45,9 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
 /// # 契約
 /// - 後: 実行ファイルの完全なパス @test(sake::guests cmdargv::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: パスはどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&Ctx<Shell32>) -> Vec<u16>)]
 pub(super) fn exe_path(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
     ctx.view().exe_path_wide()
 }

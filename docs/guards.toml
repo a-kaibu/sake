@@ -31,7 +31,7 @@ tests = [
 functions = [
     "crates/sake/src/win/kernel32/folders.rs set_current_directory_a",
     "crates/sake/src/win/kernel32/path.rs resolve",
-    "crates/sake/src/win/kernel32/path.rs full_name",
+    "crates/sake/src/win/kernel32/fullpath.rs full_name",
 ]
 
 [[guard]]
@@ -557,7 +557,7 @@ tests = [
 ]
 functions = [
     "crates/sake/src/win/advapi32/registry.rs reg_open_key_ex_a",
-    "crates/sake/src/win/advapi32/registry.rs reg_query_value_ex_a",
+    "crates/sake/src/win/advapi32/registry/values.rs reg_query_value_ex_a",
 ]
 
 [[guard]]
@@ -1117,7 +1117,7 @@ tests = [
     "sake::guests widefiles::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+    "crates/sake/src/win/kernel32/look.rs file_attributes",
 ]
 
 [[guard]]

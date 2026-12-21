@@ -11,7 +11,8 @@ use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, Kind, Looked, file_bits, length_of, look};
+use crate::win::kernel32::folders::{Chars, file_bits};
+use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::seek::{Target, split, target};
 use crate::win::{Reply, state};
 
@@ -126,7 +127,7 @@ struct Opened {
 /// - 拒む: [`target`] の拒むハンドル
 /// - 後: ファイルならその情報、他の種類と無効なハンドルは ERROR_INVALID_HANDLE の `Err` @test(sake::guests fileinfo::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — ハンドルの指すファイルの情報が表に無い内部の食い違い
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Opened, WinError>, End>)]

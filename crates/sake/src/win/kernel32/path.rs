@@ -325,6 +325,9 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 ///
 /// # 契約
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests fullpathw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
+#[flux_rs::spec(fn(&HostPath) -> Vec<u16>)]
 pub(super) fn current_units(current: &HostPath) -> Vec<u16> {
     let mut text = ascii_units(b"C:\\");
     for (at, part) in current.parts().iter().enumerate() {
