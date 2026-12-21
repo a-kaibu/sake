@@ -8,6 +8,7 @@
 //! - 破棄 (guest/childwin.golden・childdlg.golden): WM_UAHDESTROYWINDOW、親へ WM_PARENTNOTIFY (下の語は WM_DESTROY)、WS_VISIBLE なら
 //!   WM_SHOWWINDOW (0)、WM_DESTROY、WM_NCDESTROY。最後のエラーは変えない。親と一緒に壊すときは WM_DESTROY と WM_NCDESTROY だけ。
 //! - 見えない親の中の ShowWindow(SW_SHOW) (guest/childdlg.golden): WM_SHOWWINDOW (1) だけを送って 0。二度目は何も送らずに 0x18。
+//! - 見えない親の中の ShowWindow(SW_HIDE) (guest/childmove.golden・dlgchild.golden): WM_SHOWWINDOW (0) だけを送って 0x18。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
 use crate::end::End;
@@ -69,7 +70,7 @@ pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
         return Err(User32Case::ChildStyle);
     }
     let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
-    Ok(Insets { border: edge, top: edge })
+    Ok(Insets { border: 0, top: 0, edge })
 }
 
 /// 親のクライアントの左上 `origin` からの位置と大きさ `[x, y, cx, cy]` の、画面の座標の長方形。
@@ -281,8 +282,7 @@ pub(super) fn leave(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (
     }
     let mut steps = vec![tell_parent(parent, hwnd, WM_DESTROY, id)];
     if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
-        steps.push(Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)));
-        steps.push(Step::Effect(Effect::HideChild(hwnd)));
+        steps.extend(hide_steps(hwnd));
     }
     seq::run(ctx, thread, steps, Done::Destroy { hwnd, done })
 }
@@ -301,6 +301,35 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
     let steps = show_steps(ctx.dll(), "ShowWindow", hwnd, parent)?;
     let thread = ctx.thread();
     seq::run(ctx, thread, steps.to_vec(), Done::Value(0))
+}
+
+/// ShowWindow(SW_HIDE) で、見えない親の中の WS_VISIBLE のゲストのクラスの子 `hwnd` を隠す。
+///
+/// # 契約
+/// - 拒む: 見える子 (Windows で測っていない) なら `End`
+/// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろして 0x18 (前は WS_VISIBLE だった) を返す列を始める。最後のエラーは変えない @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests dlgchild::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    if super::family::shown(ctx.dll(), hwnd) {
+        return Err(unsupported("ShowWindow", User32Case::ChildInShownParent));
+    }
+    let thread = ctx.thread();
+    seq::run(ctx, thread, hide_steps(hwnd).to_vec(), Done::Value(super::input::api::WAS_VISIBLE))
+}
+
+/// 見えない親の子 `hwnd` を隠す段。
+///
+/// # 契約
+/// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろす段 @test(sake::guests childmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> [Step; 2])]
+const fn hide_steps(hwnd: Hwnd) -> [Step; 2] {
+    [Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)), Step::Effect(Effect::HideChild(hwnd))]
 }
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、子を並びの端へ動かす測った形なら、その端。

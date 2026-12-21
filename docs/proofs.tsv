@@ -22,7 +22,7 @@ gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 �
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
-user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通)。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く
+user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通) と内側の縁の幅。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
@@ -244,7 +244,10 @@ gdi_map_mode_step	1	u32 の全ての形
 gdi_dib_usage	1	u32 の全ての使い方
 gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・行の幅
 user_changing_sizes	1	u32 の全ての旗と様式
-user_move_window_case	1	u32 の全ての様式と真偽
+user_move_window_case	1	全ての家族の位置・u32 の全ての様式と真偽
+user_move_kept	1	任意の i32 の二つの長方形と動き
+user_wrapped_rect	1	任意の i32 の長方形と動き (32 ビットで回る)
+user_client_edge_room	1	任意の i32 の左上と 0 以上の大きさ (右下が 32 ビットで回らないもの)。縁の幅は 2
 gdi_halftone_flags	1	256 の全ての番号
 lstrcpy_unit_ends	3	全ての 2 バイト
 event_mark_counts	1	2 つの変え方

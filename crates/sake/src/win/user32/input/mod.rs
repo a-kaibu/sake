@@ -733,6 +733,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
         }
+        Effect::Slide(hwnd) => super::moving::slide(user, hwnd)?,
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.ex_style = value;

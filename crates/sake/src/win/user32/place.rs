@@ -1,4 +1,4 @@
-//! ウィンドウを置く関数: SetWindowPos・MoveWindow・IsWindowVisible・IsZoomed・GetParent と、SetWindowLongA の様式の書き換え。
+//! ウィンドウを置く関数: SetWindowPos・MoveWindow ([`super::moving`])・IsWindowVisible・IsZoomed・GetParent と、SetWindowLongA の様式の書き換え。
 //!
 //! Windows 実機の順 (guest/sdlwindow.golden、SDL 1.2 が SDL_SetVideoMode でウィンドウを見せる順):
 //! 隠れた枠つきのウィンドウへの SetWindowPos(HWND_NOTOPMOST、SWP_NOMOVE | SWP_NOCOPYBITS |
@@ -6,12 +6,6 @@
 //! WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0。前面にはしない)・WM_ACTIVATE・
 //! フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (既定の処理が WM_SIZE を送る) の順に
 //! 送る。DWM の WM_DWMNCRENDERINGCHANGED は作ったときに投函してある。
-//!
-//! 隠れた枠つきの重なるウィンドウへの MoveWindow (e155 の体験版。guest/movewin.golden) は、WM_WINDOWPOSCHANGING
-//! (SWP_NOZORDER | SWP_NOACTIVATE。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が変わらなければそれで終える。
-//! 変われば WM_NCCALCSIZE (wParam 1。WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を
-//! 足したもの)、WM_WINDOWPOSCHANGED (隠れているので SWP_NOREDRAW を足す。既定の処理が WM_MOVE と WM_SIZE を送る) を送り、
-//! まだ題名の欄のアイコンを尋ねていないウィンドウなら尋ねる ([`super::caption::ask_icons`])。
 //!
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
@@ -22,6 +16,7 @@ use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
 use super::menu::set::Reframe;
+use super::moving::move_window;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;
@@ -154,7 +149,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         Step::FocusIfNone(handle),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED, since: None }, Check::Nothing),
         Step::Effect(Effect::Arranged),
     ];
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
@@ -174,7 +169,7 @@ pub(in crate::win::user32) const fn shown_move_case(presence: Presence, style: u
     if matches!(presence, Presence::Hidden) {
         return Err(User32Case::PosMoveHidden);
     }
-    if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | WS_CHILD) != super::frame::WS_POPUP || menu {
+    if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | super::family::WS_CHILD) != super::frame::WS_POPUP || menu {
         return Err(User32Case::PosMoveOtherStyle);
     }
     match (unchanged, client_empty) {
@@ -250,81 +245,9 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<
         Step::Effect(Effect::Invalidate(handle)),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER }, Check::Nothing),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER, since: None }, Check::Nothing),
         Step::Succeed,
     ];
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
-}
-
-/// WS_CHILD。
-const WS_CHILD: u32 = 0x4000_0000;
-/// MoveWindow の WM_WINDOWPOSCHANGING の旗 (SWP_NOZORDER | SWP_NOACTIVATE。Windows 実機 guest/movewin.golden)。
-const MOVE_FLAGS: u32 = SWP_NOZORDER | 0x0010;
-/// 隠れたウィンドウを動かした WM_WINDOWPOSCHANGED の旗 (MOVE_FLAGS に SWP_NOREDRAW)。
-const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
-/// 隠れたウィンドウを動かす WM_NCCALCSIZE の WINDOWPOS の旗 (MOVED_HIDDEN に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE)。
-const MOVE_CALC: u32 = MOVED_HIDDEN | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
-
-/// MoveWindow で動かせると測ったウィンドウか: 隠れた、題名の欄があり親の無い (重なる) ウィンドウを、描き直しを求めて
-/// (`repaint` が真) 動かす形。
-///
-/// # 契約
-/// - 拒む: 見える、題名の欄が無い、ポップアップか子、描き直しを求めないなら、その場合 @kani(user_move_window_case)
-/// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn move_window_case(visible: bool, style: u32, repaint: bool) -> Result<(), User32Case> {
-    if visible {
-        return Err(User32Case::MoveVisibleWindow);
-    }
-    if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
-        return Err(User32Case::MoveOtherStyle);
-    }
-    if !repaint {
-        return Err(User32Case::MoveWithoutRepaint);
-    }
-    Ok(())
-}
-
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`move_window_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
-/// - 後: 移す先の長方形を覚えて WM_WINDOWPOSCHANGING を送り、長方形が今と同じならそれで終え、違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、まだならアイコンを尋ねる段を送る列を始めて TRUE。最後のエラーはアイコンを尋ねる段の他は変えない (Windows 実機 guest/movewin.golden) @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
-/// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "MoveWindow";
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
-    }
-    move_window_case(window.visible, window.style, repaint != 0).map_err(|case| unsupported(API, case))?;
-    let [left, top, width, height] = [x, y, cx, cy].map(u32::cast_signed);
-    let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
-    let limits = super::frame::min_max(super::frame::window_insets(API, window)?);
-    if super::frame::track(target, &limits) != Some(target) {
-        return Err(unsupported(API, User32Case::MoveTracked));
-    }
-    let unchanged = target == window.window;
-    let asked = window.caption_icons_asked;
-    let handle = Hwnd(hwnd);
-    ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect: [left, top, width, height], flags: MOVE_FLAGS }), Check::Nothing)];
-    if unchanged {
-        steps.push(Step::Effect(Effect::Unplace(handle)));
-        return seq::run(ctx, at.thread, steps, Done::Value(TRUE));
-    }
-    steps.push(send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: MOVE_CALC }, Check::CalcSize(handle)));
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: MOVED_HIDDEN }, Check::Nothing));
-    if !asked {
-        steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
-    }
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 

@@ -1785,3 +1785,18 @@ kani = "user_control_preparations"
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
 clauses = []
 kani = "user_class_usage"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_move_kept"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_wrapped_rect"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_client_edge_room"

@@ -338,19 +338,28 @@ pub struct Insets {
     pub border: i32,
     /// 上の枠 (枠と題名の欄とメニュー)。
     pub top: i32,
+    /// `border` と `top` の内側の、WS_EX_CLIENTEDGE の四辺の幅 (無ければ 0)。
+    pub edge: i32,
 }
 
 impl Insets {
     /// `rect` (ウィンドウの長方形) の内側のクライアントの長方形。
     ///
     /// # 契約
-    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る)。その後で右を左より、下を上より
-    ///   小さくせず左・上に揃える (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る) の、右を左より、下を上より小さくせず左・上に揃え
+    ///   (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden)、残りの幅と高さがどちらも `edge` の二倍に足りれば四辺を `edge` だけ縮める (guest/edgesmall.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests edgesmall::the_default_host_matches_windows)
     #[must_use]
     pub fn client(self, rect: Rect) -> Rect {
         let left = rect.left.wrapping_add(self.border);
         let top = rect.top.wrapping_add(self.top);
-        Rect { left, top, right: rect.right.wrapping_sub(self.border).max(left), bottom: rect.bottom.wrapping_sub(self.border).max(top) }
+        let right = rect.right.wrapping_sub(self.border).max(left);
+        let bottom = rect.bottom.wrapping_sub(self.border).max(top);
+        let edges = i64::from(self.edge).saturating_mul(2);
+        let fits = |from: i32, to: i32| i64::from(to).saturating_sub(i64::from(from)) >= edges;
+        if !fits(left, right) || !fits(top, bottom) {
+            return Rect { left, top, right, bottom };
+        }
+        Rect { left: left.wrapping_add(self.edge), top: top.wrapping_add(self.edge), right: right.wrapping_sub(self.edge), bottom: bottom.wrapping_sub(self.edge) }
     }
 
     /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。
@@ -360,10 +369,10 @@ impl Insets {
     #[must_use]
     pub const fn window(self, rect: Rect) -> Rect {
         Rect {
-            left: rect.left.wrapping_sub(self.border),
-            top: rect.top.wrapping_sub(self.top),
-            right: rect.right.wrapping_add(self.border),
-            bottom: rect.bottom.wrapping_add(self.border),
+            left: rect.left.wrapping_sub(self.border).wrapping_sub(self.edge),
+            top: rect.top.wrapping_sub(self.top).wrapping_sub(self.edge),
+            right: rect.right.wrapping_add(self.border).wrapping_add(self.edge),
+            bottom: rect.bottom.wrapping_add(self.border).wrapping_add(self.edge),
         }
     }
 }
@@ -387,7 +396,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     }
     let edges = style & WS_CAPTION;
     let full = FRAME.saturating_add(PADDED_BORDER);
-    let mut border = match (edges, style & WS_THICKFRAME != 0) {
+    let border = match (edges, style & WS_THICKFRAME != 0) {
         (0, false) => 0,
         (0, true) => full.saturating_sub(SM_CXBORDER),
         (WS_BORDER, false) => SM_CXBORDER,
@@ -401,11 +410,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if menu {
         top = top.saturating_add(MENU);
     }
-    if ex_style & WS_EX_CLIENTEDGE != 0 {
-        border = border.saturating_add(EDGE);
-        top = top.saturating_add(EDGE);
-    }
-    Ok(Insets { border, top })
+    Ok(Insets { border, top, edge: if ex_style & WS_EX_CLIENTEDGE != 0 { EDGE } else { 0 } })
 }
 
 /// ウィンドウ `window` の枠 (メニューは無い)。
@@ -427,7 +432,7 @@ pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> 
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(Insets) -> Vec<u8>)]
 pub fn min_max(insets: Insets) -> Vec<u8> {
-    let border = insets.border;
+    let border = insets.border.saturating_add(insets.edge);
     let words = [
         0,
         0,

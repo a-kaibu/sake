@@ -665,6 +665,8 @@ sake::guests childlate::any_working_host_matches_windows
 sake::guests childlate::the_default_host_matches_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
+sake::guests childmove::any_working_host_matches_windows
+sake::guests childmove::the_default_host_matches_windows
 sake::guests childwin::any_working_host_matches_windows
 sake::guests childwin::the_default_host_matches_windows
 sake::guests classcursor::any_working_host_matches_windows
@@ -842,6 +844,8 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dlgchild::any_working_host_matches_windows
+sake::guests dlgchild::the_default_host_matches_windows
 sake::guests dlgcombo::any_working_host_matches_windows
 sake::guests dlgcombo::the_default_host_matches_windows
 sake::guests dlgfirst::any_working_host_matches_windows
@@ -863,6 +867,8 @@ sake::guests dsoundord::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows
+sake::guests edgesmall::any_working_host_matches_windows
+sake::guests edgesmall::the_default_host_matches_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
@@ -1366,6 +1372,8 @@ sake::guests tmpattr::any_working_host_matches_windows
 sake::guests tmpattr::the_default_host_matches_windows
 sake::guests tmpname::any_working_host_matches_windows
 sake::guests tmpname::the_default_host_matches_windows
+sake::guests topmove::any_working_host_matches_windows
+sake::guests topmove::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
 sake::guests translateaccel::any_working_host_matches_windows

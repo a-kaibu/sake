@@ -32,7 +32,7 @@ const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
 const SW_SHOWDEFAULT: u32 = 10;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
-const WAS_VISIBLE: u32 = 0x18;
+pub(in crate::win::user32) const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
 const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_NCPAINT: u32 = 0x0085;
@@ -142,6 +142,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
         return match (window.visible, command) {
             (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
+            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd)),
             (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
@@ -278,7 +279,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
             send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
             send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
             Step::FocusIfNone(handle),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN, since: None }, Check::Nothing),
         ];
         return seq::run(ctx, at.thread, steps, Done::Value(0));
     }
@@ -295,7 +296,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         Step::FocusIfNone(handle),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN, since: None }, Check::Nothing),
     ];
     // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
     // (guest/showplain.golden)。
@@ -351,7 +352,7 @@ fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
         Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED }),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED, since: None }),
         Step::Effect(Effect::Arranged),
     ]
 }

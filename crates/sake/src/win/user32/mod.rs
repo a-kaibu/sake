@@ -55,6 +55,7 @@ pub(crate) mod family;
 mod create;
 mod destroy;
 pub mod child;
+mod moving;
 mod form;
 mod usage;
 mod richedit;

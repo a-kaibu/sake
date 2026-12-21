@@ -37,6 +37,7 @@ mod no_pie;
 mod packed_simd;
 mod nodeguests;
 mod top_family;
+mod window_rects;
 mod trials;
 mod trials_store;
 mod rewrites;

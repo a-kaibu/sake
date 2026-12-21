@@ -59,7 +59,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
         Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(place), check: Check::Nothing })
     };
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
-    let shown = Param::Placed { hwnd: form, after: OTHER_APP_WINDOW, flags: SWP_SHOWN };
+    let shown = Param::Placed { hwnd: form, after: OTHER_APP_WINDOW, flags: SWP_SHOWN, since: None };
     let steps = vec![
         values(form, WM_SHOWWINDOW, 1, 0),
         pos(form, SWP_SHOW),

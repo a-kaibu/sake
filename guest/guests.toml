@@ -2313,3 +2313,23 @@ golden = true
 name = "dsoundord"
 about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
 golden = true
+
+[[guest]]
+name = "childmove"
+about = "隠れた親の中のゲストのクラスの子を MoveWindow で動かし、ShowWindow で隠して見せるゲスト (`guest/childmove.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "topmove"
+about = "子のある隠れた重なるウィンドウを、位置だけ・大きさだけ・描き直しを求めずに MoveWindow で動かすゲスト (`guest/topmove.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgchild"
+about = "隠れたダイアログの中でゲストのクラスの子を作り、見せ、動かし、隠し、壊し、作成を拒むゲスト (`guest/dlgchild.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "edgesmall"
+about = "WS_EX_CLIENTEDGE の枠に足りない大きさの WM_NCCALCSIZE の既定の処理のゲスト (`guest/edgesmall.c`)。"
+golden = true

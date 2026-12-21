@@ -121,15 +121,13 @@ fn set_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, title: u32) -> Result<Re
 const SWP_NOSIZE: u32 = 0x0001;
 /// WS_POPUP・WS_CHILD。
 const WS_POPUP_OR_CHILD: u32 = 0xC000_0000;
-/// WS_POPUP。
-const WS_POPUP: u32 = 0x8000_0000;
 
 /// WM_WINDOWPOSCHANGING の既定の処理が WM_GETMINMAXINFO を送るか: SWP_NOSIZE があれば送らず、無ければ重なるウィンドウ
-/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ (WS_POPUP があり WS_CHILD が無い) には
-/// 送らない (guest/swpmove.golden)。
+/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ (guest/swpmove.golden) と子
+/// (guest/childmove.golden) には送らない。
 ///
 /// # 契約
-/// - 拒む: SWP_NOSIZE が無く、子のウィンドウ (Windows で測っていない) なら `Err(WindowPosSizeOtherStyle)` @kani(user_changing_sizes)
+/// - 拒む: SWP_NOSIZE が無く、WS_POPUP と WS_CHILD の両方を持つウィンドウ (Windows で測っていない) なら `Err(WindowPosSizeOtherStyle)` @kani(user_changing_sizes)
 /// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests swpmove::the_default_host_matches_windows) @kani(user_changing_sizes)
 ///
 /// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
@@ -139,7 +137,7 @@ pub(super) const fn changing_sizes(flags: u32, style: u32) -> Result<bool, User3
         Ok(false)
     } else if style & WS_POPUP_OR_CHILD == 0 {
         Ok(true)
-    } else if style & WS_POPUP_OR_CHILD == WS_POPUP {
+    } else if style & WS_POPUP_OR_CHILD != WS_POPUP_OR_CHILD {
         Ok(false)
     } else {
         Err(User32Case::WindowPosSizeOtherStyle)
@@ -262,8 +260,8 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
         }
         WM_CLOSE => begin_destroy(ctx, hwnd, 0),
-        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
-        // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
+        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。左上だけが変われば WM_MOVE を
+        // 送る (guest/childmove.golden)。共に変われば WM_MOVE (クライアントの左上の、子なら親のクライアントからの座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
         // 付け外しした SetMenu)。
         WM_WINDOWPOSCHANGED => {
             let flags = match window_pos_flags(ctx, lparam)? {
@@ -272,12 +270,14 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             };
             let (width, height) = client_rect.size();
             let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
-            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
+            let family = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?.family;
+            let corner = super::moving::told(ctx.dll(), family, client_rect)?;
+            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: corner.left, y: corner.top }));
             let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => vec![Step::Send(origin)],
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
@@ -482,8 +482,8 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
-    // ゲストのクラスの子のウィンドウの枠は、作る間の wParam 0 だけを測った (guest/childwin.golden・ownedtool.golden)。
-    let insets = if wparam == 0 && matches!(window.family, super::Family::Child { .. }) {
+    // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden)。
+    let insets = if matches!(window.family, super::Family::Child { .. }) {
         super::child::insets(window.style, window.ex_style).map_err(|case| unsupported(API, case))?
     } else {
         super::frame::window_insets(API, window)?

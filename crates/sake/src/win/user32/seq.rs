@@ -92,8 +92,7 @@ pub enum Param {
         /// SWP_* の組。
         flags: u32,
     },
-    /// 送るときのウィンドウの位置と大きさの WINDOWPOS (後ろの窓 `after`、`flags`)。手続きが中身を
-    /// 変えたら扱わない。
+    /// 送るときのウィンドウの位置と大きさの WINDOWPOS ([`super::moving::standing`])。手続きが中身を変えたら扱わない。
     Placed {
         /// ウィンドウ。
         hwnd: Hwnd,
@@ -101,6 +100,8 @@ pub enum Param {
         after: u32,
         /// SWP_* の組。
         flags: u32,
+        /// 動かすか枠を変える前のクライアントの長方形 (画面の座標)。あれば、そこから変わらないものの旗も立てる。
+        since: Option<super::Rect>,
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
     Style([u32; 2]),
@@ -117,19 +118,6 @@ pub enum Param {
         hwnd: Hwnd,
         /// 最上段の項目の位置。
         position: u32,
-    },
-    /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
-    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
-    /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
-    Framed {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// 枠を変える前のクライアントの長方形 (画面の座標)。
-        client: super::Rect,
-        /// 後ろの窓 (WINDOWPOS の hwndInsertAfter)。
-        after: u32,
-        /// SWP_* の組。
-        flags: u32,
     },
 }
 
@@ -254,6 +242,8 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
+    /// 大きさを変えずに、移す先の長方形 ([`super::User::placing`]) へ動かす (位置だけの変わる MoveWindow)。
+    Slide(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。
@@ -387,10 +377,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
             let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
-            let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
-            window.window = rect;
-            window.client = super::Rect::from_bytes(client);
-            if matches!(sent.check, Check::CalcSize(_)) {
+            let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
+            let client = super::moving::heard(ctx.dll(), family, super::Rect::from_bytes(client))?;
+            super::moving::relocate(ctx.dll_mut(), hwnd, rect, client)?;
+            if matches!(sent.check, Check::CalcSize(_)) && let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.size_pending = false;
             }
         }
@@ -518,9 +508,8 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
-            Param::Placed { hwnd, after, flags } => {
-                let rect = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
-                let value = WindowPos { hwnd, after, rect: position(rect), flags };
+            Param::Placed { hwnd, after, flags, since } => {
+                let value = super::moving::standing(ctx.dll(), hwnd, after, flags, since)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -535,8 +524,9 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-                let mut bytes: Vec<u8> = [rect, window.window, window.client].iter().flat_map(|rect| rect.bytes()).collect();
+                let told = |rect| super::moving::told(ctx.dll(), window.family, rect);
+                let rect = told(ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?)?;
+                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client)?].iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
@@ -557,19 +547,6 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 let handle = send_dc(ctx, hwnd)?;
                 dc = Some(handle);
                 Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
-            }
-            Param::Framed { hwnd, client, after, flags } => {
-                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let moved = (window.client.left, window.client.top) != (client.left, client.top);
-                let sized = window.client.size() != client.size();
-                let flags = match (moved, sized) {
-                    (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
-                    (true, true) => flags,
-                    (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
-                };
-                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
-                fixed = Some((value.bytes(), Fixed::Pos));
-                Arg::Block(value.bytes())
             }
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();
