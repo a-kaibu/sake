@@ -57,6 +57,27 @@ matches_stdout() {
     fi
 }
 
+# 失敗した実機の時計テストだけ、同じ runner で追加の二標本を採る。
+# 追加標本が一致しても、最初の失敗は成功にしない。
+sample_native_sleepgrid() {
+    local sample stdout stderr code
+    for sample in 1 2; do
+        stdout="target/windows-sleepgrid-sample-$sample.txt"
+        stderr="target/windows-sleepgrid-sample-$sample.err"
+        if code=$(timeout 10 target/debug/exit-code "$(exe_of sleepgrid)" "$stdout" "$stderr"); then
+            echo "Windows sleepgrid sample $sample (exit=$code):" >&2
+            if diff -u guest/sleepgrid.golden "$stdout" >&2; then
+                echo "  stdout matches the reference" >&2
+            fi
+            if [ -s "$stderr" ]; then
+                cat "$stderr" >&2
+            fi
+        else
+            echo "Windows sleepgrid sample $sample: timed out or failed to launch" >&2
+        fi
+    done
+}
+
 check() {
     local who="$1" name="$2" got="$3" code="$4" err="$5"
     local golden="guest/$name.golden"
@@ -69,6 +90,9 @@ check() {
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2
+        if [[ "$who" == "Windows 実機" && "$name" == sleepgrid ]]; then
+            sample_native_sleepgrid
+        fi
         if [ -s "$err" ]; then
             echo "($who の $name の標準エラー:)" >&2
             cat "$err" >&2
