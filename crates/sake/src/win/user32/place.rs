@@ -366,23 +366,37 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
     }
 }
 
-/// SetWindowLongA の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
+/// 親の無いウィンドウに書いた様式の、Windows が実際に覚える様式: WS_CLIPSIBLINGS をいつも足す (Windows 実機
+/// guest/widewin.golden: WS_CLIPSIBLINGS を外した様式を書くと、WM_STYLECHANGING には書いた値、WM_STYLECHANGED と
+/// 後の GetWindowLongW には足した値が出る)。
+///
+/// # 契約
+/// - 後: 親が無ければ WS_CLIPSIBLINGS を足した様式、子なら書いた様式 @kani(user_kept_style)
+///
+/// 篩型で絞らない: 様式はどのビットでも (1 ビットを足すだけ)
+#[flux_rs::spec(fn(u32, bool) -> u32)]
+pub(in crate::win::user32) const fn kept_style(value: u32, top: bool) -> u32 {
+    if top { value | super::frame::WS_CLIPSIBLINGS } else { value }
+}
+
+/// SetWindowLongA・SetWindowLongW の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
 /// WM_STYLECHANGED を送る)。
 ///
 /// # 契約
-/// - 拒む: 今と違う様式なら `End`
-/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: [`kept_style`] が今と違う様式なら `End`
+/// - 後: WM_STYLECHANGING (前の様式と書いた様式) と WM_STYLECHANGED (前と後の様式) を GWL_STYLE で送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
-    if old != value {
-        return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
+    let (old, top) = ctx.dll().window(hwnd.0).map_or((0, false), |window| (window.style, window.family == super::Family::Top));
+    let kept = kept_style(value, top);
+    if old != kept {
+        return Err(unsupported(api, User32Case::ChangeStyle));
     }
-    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
+    let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
+    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), send(WM_STYLECHANGED, kept)], Done::Value(old))
 }

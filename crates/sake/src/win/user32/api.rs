@@ -4,13 +4,13 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
+use super::class::{self, get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding};
 use super::richedit::get_class_info_ex_a;
-use super::defproc::def_window_proc_a;
+use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
-use super::{Hwnd, Life, Rect, Window, class_key};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer};
+use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -22,20 +22,23 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 42] = [
+pub static APIS: [Api; 45] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
     api!(User32, "GetClassInfoA", get_class_info_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateWindowExW", create_window_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "DestroyWindow", destroy_window),
     api!(User32, "IsWindow", is_window),
     api!(User32, "DefWindowProcA", def_window_proc_a),
+    api!(User32, "DefWindowProcW", def_window_proc_w),
     api!(User32, "GetWindowLongA", get_window_long_a),
+    api!(User32, "GetWindowLongW", get_window_long_w),
     api!(User32, "SetWindowLongA", set_window_long_a),
+    api!(User32, "SetWindowLongW", set_window_long_w),
     api!(User32, "SendMessageA", send_message_a),
     api!(User32, "CallWindowProcA", call_window_proc_a),
-    api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
     api!(User32, "GetMessageA", get_message_a),
     api!(User32, "DispatchMessageA", dispatch_message_a),
@@ -98,6 +101,8 @@ pub const WS_VISIBLE: u32 = 0x1000_0000;
 const SIZE_RESTORED: u32 = 0;
 /// 名前の長さの上限 (クラスの名前と題名)。
 pub(super) const NAME_LIMIT: usize = 256;
+/// WS_CHILD。
+const WS_CHILD: u32 = 0x4000_0000;
 /// GWL_* の番号。
 const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
 const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
@@ -159,25 +164,6 @@ pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, valu
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }
 
-/// 呼んだスレッドのウィンドウ `hwnd` か確かめる。無ければ ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え。
-///
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 呼んだスレッドのウィンドウなら `Ok(())`。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして 0 を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<(), Reply>, End>)]
-pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
-    let thread = ctx.thread();
-    match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) if window.thread != thread => Err(unsupported(api, User32Case::OtherThreadsWindow)),
-        Ok(_) => Ok(Ok(())),
-        Err(reply) => Ok(Err(reply)),
-    }
-}
-
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
 ///
 /// # 契約
@@ -208,7 +194,7 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
     };
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
     let class = ctx.dll().classes.get(&atom).ok_or(state("消すクラスが無い"))?;
-    require_ansi("UnregisterClassA", class.encoding)?;
+    require_encoding("UnregisterClassA", Encoding::Ansi, class.encoding)?;
     if class.windows > 0 {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
     }
@@ -258,7 +244,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     let Some(class) = found.and_then(|atom| ctx.dll().classes.get(&atom)) else {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     };
-    require_ansi(API, class.encoding)?;
+    require_encoding(API, Encoding::Ansi, class.encoding)?;
     if class.icon_replaced {
         return Err(unsupported(API, User32Case::ClassIconReplaced));
     }
@@ -300,21 +286,45 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主 (ダイアログの子の RichEdit は [`super::richedit::create_child`] が作る)、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: [`create_window_ex`] の拒むもの
+/// - 後: [`create_window_ex`] の A 版 @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
+fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    create_window_ex(ctx, Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`create_window_ex`] の拒むもの
+/// - 後: [`create_window_ex`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
+fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    create_window_ex(ctx, Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: 関数と文字種の違うクラス、ASCII でない W 版のクラスの名前、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主 (重なるウィンドウのデスクトップは除く。ダイアログの子の RichEdit は [`super::richedit::create_child`] が作る)、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: デスクトップを親にした重なるウィンドウは親の無いウィンドウになる (CREATESTRUCT の親は渡したまま。guest/widewin.golden)。クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
+fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
-    const API: &str = "CreateWindowExA";
+    let api = encoding.create_window();
     let [ex_style, class_name, title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
-    if parent != 0 {
+    if parent != 0 && !(parent == desktop::DESKTOP && style & (super::frame::WS_POPUP | WS_CHILD) == 0) {
         // ダイアログの子に作る RichEdit (riched32 を読み込んだ後の、ゲストのクラスに無い RichEdit の名前)。
-        let rich = match name(ctx, API, class_name)? {
+        let rich = match class::class_name(ctx, api, encoding, class_name)? {
             Ok(Ok(text)) => {
                 let key = class_key(&text);
                 if ctx.dll().find_class(&key, instance).is_some() { None } else { super::richedit::present(ctx, &key) }
@@ -324,48 +334,48 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         };
         return match rich {
             Some(class) => super::richedit::create_child(ctx, args, class),
-            None => Err(unsupported(API, User32Case::ParentOrOwner)),
+            None => Err(unsupported(api, User32Case::ParentOrOwner)),
         };
     }
-    let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
+    let placement = super::frame::placement(api, style, ex_style, [x, y, cx, cy])?;
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
-            return Err(unsupported(API, User32Case::NotMenuMenuHandle));
+            return Err(unsupported(api, User32Case::NotMenuMenuHandle));
         }
         if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
-            return Err(unsupported(API, User32Case::OtherWindowMenu));
+            return Err(unsupported(api, User32Case::OtherWindowMenu));
         }
     }
-    let atom = match name(ctx, API, class_name)? {
+    let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(&text);
-            if key.as_slice() == b"STATIC" && parent == 0 && menu == 0 {
+            if encoding == Encoding::Ansi && key.as_slice() == b"STATIC" && parent == 0 && menu == 0 {
                 return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
             }
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
-                return Err(unsupported(API, User32Case::SystemClass));
+                return Err(unsupported(api, User32Case::SystemClass));
             }
-            module_class(ctx, API, &key, instance)?
+            module_class(ctx, api, &key, instance)?
         }
-        Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
+        Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(api, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(class) = atom.and_then(|atom| ctx.dll().classes.get(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
-    require_ansi(API, class.encoding)?;
+    require_encoding(api, encoding, class.encoding)?;
     let icon = class.icon;
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = entry_error(ctx, API, icon, placement.overlapped)?;
+    let entry_error = entry_error(ctx, api, icon, placement.overlapped)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
     // スレッドの最初のウィンドウの WM_NCCREATE の後の 0 で測った。他のウィンドウのあるスレッドは測っていない。
     let menu = match class_menu {
-        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, API, module, &name)? {
+        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, api, module, &name)? {
             Some(handle) => handle,
-            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(API, User32Case::MissingClassMenuWithWindows)),
+            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(api, User32Case::MissingClassMenuWithWindows)),
             None => 0,
         },
         None => menu,
@@ -386,7 +396,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         instance,
         window: rect,
         client: rect,
-        text: Vec::new(),
+        text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
@@ -413,7 +423,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         ctx.set_last_error(error)?;
     }
     if placement.min_max {
-        let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
+        let insets = super::frame::insets(api, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
@@ -460,7 +470,7 @@ const IDI_APPLICATION: u32 = 32512;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, CreateStep, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    const API: &str = "CreateWindowExA";
+    let api = ctx.dll().encoding(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?.create_window();
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     let next = |step| Then::Create { hwnd, step };
@@ -473,7 +483,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
         }
         CreateStep::NcCreate => {
             if result == 0 {
-                return Err(unsupported(API, User32Case::CreateRefused));
+                return Err(unsupported(api, User32Case::CreateRefused));
             }
             let rect = window.window.bytes().to_vec();
             // スレッドの最初のウィンドウ (他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる
@@ -491,7 +501,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
         }
         CreateStep::Create => {
             if result == u32::MAX {
-                return Err(unsupported(API, User32Case::CreateRefused));
+                return Err(unsupported(api, User32Case::CreateRefused));
             }
             if window.size_pending {
                 return created_window(ctx, thread, hwnd);
@@ -607,18 +617,59 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
     control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
 }
 
+/// GetWindowLong・SetWindowLong の番号 `index` を、文字種 `encoding` の関数がそのまま扱えるか確かめる。
+///
 /// # 契約
-/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
+/// - 拒む: GWL_WNDPROC で、ウィンドウの文字種が `encoding` と違えば `Unsupported`
+/// - 後: 他の番号か、無いウィンドウか、文字種の同じウィンドウなら `Ok(())` @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, Encoding, Hwnd, u32) -> Result<(), End>)]
+fn require_same_proc(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: Hwnd, index: u32) -> Result<(), End> {
+    match ctx.dll().encoding(hwnd) {
+        Some(own) if own != encoding && index == GWL_WNDPROC => Err(unsupported(api, User32Case::OtherEncodingProc)),
+        Some(_) | None => Ok(()),
+    }
+}
+
+/// # 契約
+/// - 拒む: [`get_window_long`] の拒むもの
+/// - 後: [`get_window_long`] の A 版 @test(sake::guests desktopwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+    get_window_long(ctx, "GetWindowLongA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`get_window_long`] の拒むもの
+/// - 後: [`get_window_long`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+    get_window_long(ctx, "GetWindowLongW", Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32)) -> Result<Reply, End>)]
+fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
-        return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported("GetWindowLongA", User32Case::UnmeasuredDesktopLong));
+        return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported(api, User32Case::UnmeasuredDesktopLong));
     }
+    require_same_proc(ctx, api, encoding, Hwnd(hwnd), index)?;
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -631,7 +682,7 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,
-        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => match extra_word(&window.extra, offset) {
             Some(value) => value,
             None => return ctx.fail(WinError::INVALID_INDEX, 0),
@@ -653,27 +704,51 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号・コントロールの追加のバイトの書き換えなら `End`
+/// - 拒む: [`set_window_long`] の拒むもの
+/// - 後: [`set_window_long`] の A 版 @test(sake::guests ovlstatic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    set_window_long(ctx, "SetWindowLongA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`set_window_long`] の拒むもの
+/// - 後: [`set_window_long`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn set_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    set_window_long(ctx, "SetWindowLongW", Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、今と違う様式、拡張の様式・モジュール・親・番号・コントロールの追加のバイトの書き換えなら `End`
 /// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetWindowLongA";
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
+fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);
     }
+    require_same_proc(ctx, api, encoding, Hwnd(hwnd), index)?;
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
     let old = match index {
         GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value),
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
-        GWL_STYLE => return super::place::set_style(ctx, Hwnd(hwnd), value),
+        GWL_STYLE => return super::place::set_style(ctx, api, Hwnd(hwnd), value),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
-            return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
+            return Err(unsupported(api, User32Case::RewriteStyleModuleParentId));
         }
-        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

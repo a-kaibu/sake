@@ -27,6 +27,7 @@ mod proofs;
 use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
+use crate::text::Wide;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
@@ -299,8 +300,8 @@ pub(in crate::win::user32) struct Shape {
     pub(in crate::win::user32) window: Rect,
     /// クライアントの長方形 (画面の座標)。
     pub(in crate::win::user32) client: Rect,
-    /// 題名 (ANSI のバイト列)。
-    pub(in crate::win::user32) text: Vec<u8>,
+    /// 題名。
+    pub(in crate::win::user32) text: Wide,
     /// 家族の中の位置。
     pub(in crate::win::user32) family: Family,
     /// 手続きの持ち主。
@@ -460,13 +461,12 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     };
     let code_page = ctx.core().code_page;
     let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
-    let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), &face)?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
-    let frame = super::frame::placement(upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
+    let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
     let insets = super::frame::insets(API, frame.style, frame.ex_style, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
@@ -481,7 +481,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     let ex_style = frame.ex_style | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
     let modal = Modal { font: handle.0, units, def_id: 0, focus: None, ended: None, param };
     let shape = Shape {
-        class: SystemClass::Dialog, style: frame.style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: title,
+        class: SystemClass::Dialog, style: frame.style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: Family::Top, role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
@@ -506,7 +506,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
     const API: &str = "DialogBoxParamA";
     let comctl32 = super::needs::comctl32_loaded(ctx);
-    let code_page = ctx.core().code_page;
     let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client.left, window.client.top))).ok_or(state("ダイアログが無い"))?;
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     let (units, font) = (modal.units, modal.font);
@@ -515,7 +514,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             return Err(unsupported(API, User32Case::ControlCreationData));
         }
         let text = match &item.text {
-            Name::Text(units) => ansi(code_page, units).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?,
+            Name::Text(units) => Wide::new(units.clone()),
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
         let plan = control::plan(&item.class, item.style, item.ex_style, text.is_empty(), comctl32).map_err(|case| unsupported(API, case))?;
@@ -536,7 +535,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let created_error = kind.created_error();
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
-        let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
+        let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
             family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control { kind, font: control_font }),

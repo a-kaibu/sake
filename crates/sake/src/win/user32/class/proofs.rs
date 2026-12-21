@@ -1,34 +1,14 @@
-//! 実行ファイルの W クラスの記述子と、A の操作へ渡す前の境界。
+//! WNDCLASSEX の欄の並べ替えと、文字種の違うクラスの境界。
 
-use super::{ClassEncoding, require_ansi, wide_input};
+use super::{Encoding, require_encoding};
 
+/// 関数と同じ文字種のクラスだけを通す。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_ordinary_wide_class_layout() {
-    let fields: [u32; 12] = kani::any();
-    let [size, style, proc_addr, class_extra, window_extra, owner, icon, cursor, brush, menu, name, small_icon] = fields;
-    let exe: u32 = kani::any();
-    let image: Option<u32> = kani::any();
-    let other = style | class_extra | window_extra | icon | cursor | brush | menu | small_icon;
-    let result = wide_input(fields, exe, image);
-    let plain = other == 0 && name > 65535 && owner != 0 && owner == exe && proc_addr != 0 && image == Some(exe);
-    assert_eq!(result.is_some(), plain && (size == 44 || size == 48));
-    if let Some(input) = result {
-        assert_eq!(input.short, size == 44);
-        assert_eq!(input.instance, owner);
-        assert_eq!(input.proc_addr, proc_addr);
-        assert_eq!(input.name, name);
-    }
-}
-
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_ansi_class_gate() {
-    let wide: bool = kani::any();
-    let encoding = if wide { ClassEncoding::Wide } else { ClassEncoding::Ansi };
-    assert_eq!(require_ansi("GetClassInfoA", encoding).is_err(), wide);
-    assert_eq!(require_ansi("CreateWindowExA", encoding).is_err(), wide);
-    assert_eq!(require_ansi("UnregisterClassA", encoding).is_err(), wide);
+fn user_class_encoding_gate() {
+    let pick = |wide: bool| if wide { Encoding::Wide } else { Encoding::Ansi };
+    let (api, class): (bool, bool) = kani::any();
+    assert_eq!(require_encoding("CreateWindowEx", pick(api), pick(class)).is_ok(), api == class);
 }
 
 #[kani::proof]
@@ -36,7 +16,7 @@ fn user_ansi_class_gate() {
 fn user_wide_class_descriptor_words() {
     let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
     let class = super::Class {
-        encoding: ClassEncoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
+        encoding: Encoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
         icon, icon_small: 0, icon_replaced: false, background, cursor, menu_name: None, windows: 0,
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);
@@ -44,20 +24,23 @@ fn user_wide_class_descriptor_words() {
     assert_eq!((s, p, extra, owner, i, c, brush, asked), (style, proc_addr, window_extra, instance, icon, cursor, background, name));
 }
 
-/// WNDCLASSEXA は cbSize 48 のときだけ、cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べ、hIconSm を分ける。
+/// cbSize 48 のときだけ、cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べ、hIconSm を分ける。A 版の他の大きさと
+/// W 版の 44 は無効な引数、W 版の他の大きさと NULL のモジュールは止める。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_ansi_class_ex_words() {
+fn user_class_ex_words() {
     let fields: [u32; 12] = kani::any();
+    let wide: bool = kani::any();
     let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu, name, small] = fields;
-    match super::ansi_fields_of_ex(fields) {
-        Some((ansi, got_small)) => {
-            assert!(size == 48);
-            let [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] = ansi;
+    match super::class_ex_fields(if wide { Encoding::Wide } else { Encoding::Ansi }, fields) {
+        Ok(Some((words, got_small))) => {
+            assert!(size == 48 && (!wide || instance != 0));
+            let [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] = words;
             assert!(a0 == style && a1 == proc_addr && a2 == class_extra && a3 == window_extra && a4 == instance);
             assert!(a5 == icon && a6 == cursor && a7 == background && a8 == menu && a9 == name);
             assert!(got_small == small);
         }
-        None => assert_ne!(size, 48),
+        Ok(None) => assert!(if wide { size == 44 } else { size != 48 }),
+        Err(_) => assert!(wide && size != 44 && (size != 48 || instance == 0)),
     }
 }

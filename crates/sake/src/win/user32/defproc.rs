@@ -1,4 +1,4 @@
-//! DefWindowProcA: 手続きが既定の処理へ渡したメッセージ。
+//! DefWindowProcA・DefWindowProcW: 手続きが既定の処理へ渡したメッセージ。二つは題名の文字種だけが違う。
 //!
 //! 枠の無いポップアップの既定の処理 (Windows 実機: guest/window.golden・guest/input.golden):
 //! WM_NCHITTEST はウィンドウの中なら HTCLIENT、WM_SETCURSOR はクラスのカーソルが無ければ FALSE、
@@ -11,13 +11,13 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, name};
+use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER};
 use super::destroy::begin_destroy;
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
-use super::{Hwnd, Point, WM_TIMER};
+use super::{Encoding, Hwnd, Point, WM_TIMER};
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::error::WinError;
@@ -76,8 +76,6 @@ pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
 
-const API: &str = "DefWindowProcA";
-
 /// lParam の点 (符号つき 16 ビットの組)。
 ///
 /// # 契約
@@ -93,22 +91,17 @@ fn point(lparam: u32) -> Point {
 /// 題名を `title` の文字列にする (NULL なら空)。
 ///
 /// # 契約
-/// - 拒む: 資源の番号の題名、256 バイトを超える題名なら `End`
-/// - 後: ウィンドウの題名を替えて TRUE。読めなければ access violation
+/// - 拒む: [`super::wintext::read_title`] の拒む題名、資源の番号の題名なら `End`
+/// - 後: ウィンドウの題名を替えて TRUE。読めなければ access violation @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字列を読むために借りる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn set_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, title: u32) -> Result<Reply, End> {
-    let text = if title == 0 {
-        Vec::new()
-    } else {
-        match name(ctx, API, title)? {
-            Ok(Ok(text)) => text,
-            Ok(Err(_)) => return Err(unsupported(API, User32Case::ResourceIdTitle)),
-            Err(reply) => return Ok(reply),
-        }
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32) -> Result<Reply, End>)]
+fn set_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, title: u32) -> Result<Reply, End> {
+    let text = match super::wintext::read_title(ctx, encoding, title)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
     };
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.text = text;
@@ -173,31 +166,57 @@ fn window_pos_flags(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Result<u
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let flags = match window_pos_flags(ctx, lparam)? {
         Ok(flags) => flags,
         Err(raise) => return Ok(raise),
     };
     let style = ctx.dll().window(handle.0).map_or(0, |window| window.style);
-    if !changing_sizes(flags, style).map_err(|case| unsupported(API, case))? {
+    if !changing_sizes(flags, style).map_err(|case| unsupported(api, case))? {
         return Ok(Reply::Return(0));
     }
     seq::run(ctx, at.thread, vec![Step::Send(Send { hwnd: handle, message: WM_GETMINMAXINFO, wparam: Param::Value(0), lparam: Param::MinMax(handle), check: Check::Track(handle) })], Done::Value(0))
 }
 
 /// # 契約
+/// - 拒む: [`def_window_proc`] の拒むもの
+/// - 後: [`def_window_proc`] の A 版 @test(sake::guests wintext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`def_window_proc`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    def_window_proc(ctx, Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`def_window_proc`] の拒むもの
+/// - 後: [`def_window_proc`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`def_window_proc`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn def_window_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    def_window_proc(ctx, Encoding::Wide, args)
+}
+
+/// # 契約
 /// - 前: `at` は呼んだスレッドと呼び出し元の番地 @caller
-/// - 拒む: 扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシやカーソル、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
-/// - 後: 無いウィンドウには 0。あればメッセージごとに DefWindowProcA の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる
+/// - 拒む: ウィンドウと文字種の違う文字のメッセージ、扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシやカーソル、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
+/// - 後: 無いウィンドウには 0。あればメッセージごとに 文字種 `encoding` の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 題名を読むためにゲストのメモリを借りた後や、手順を積む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
+    let api = encoding.def_proc();
+    super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), message)?;
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
     let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
         return Ok(Reply::Return(0));
@@ -210,11 +229,11 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 Err(reply) => return Ok(reply),
             };
             let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
-            set_title(ctx, handle, title)
+            set_title(ctx, encoding, handle, title)
         }
         // 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_SETTEXT => {
-            let reply = set_title(ctx, handle, lparam)?;
+            let reply = set_title(ctx, encoding, handle, lparam)?;
             let shown = ctx.dll().window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
             // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
             let active = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
@@ -241,18 +260,18 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => return Err(unsupported(api, User32Case::ClientMoveOnly)),
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
-        WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam),
-        WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
-        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, handle, wparam),
+        WM_WINDOWPOSCHANGING => window_pos_changing(ctx, api, handle, lparam),
+        WM_NCACTIVATE => nc_activate(ctx, api, handle, wparam),
+        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, api, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
             if ctx.dll().desktop.active != Some(handle) {
-                return Err(unsupported(API, User32Case::ActivateInactiveWindow));
+                return Err(unsupported(api, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
@@ -282,21 +301,21 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 return Ok(Reply::Return(HTCLIENT));
             }
             if frame.contains(pt.x, pt.y) {
-                return Err(unsupported(API, User32Case::NcHitTestOnFrame));
+                return Err(unsupported(api, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
         }
-        WM_NCCALCSIZE => nc_calc_size(ctx, handle, wparam, lparam),
-        WM_STYLECHANGED => super::caption::style_changed(ctx, handle, wparam, lparam),
+        WM_NCCALCSIZE => nc_calc_size(ctx, api, handle, [wparam, lparam]),
+        WM_STYLECHANGED => super::caption::style_changed(ctx, api, handle, [wparam, lparam]),
         super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam),
-        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, handle, wparam, lparam),
-        super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
-        WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
+        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, handle, wparam, lparam),
+        super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
+        WM_SETICON | WM_GETICON => icon_message(ctx, api, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
             let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
-                return Err(unsupported(API, User32Case::ClassCursorSetCursor));
+                return Err(unsupported(api, User32Case::ClassCursorSetCursor));
             }
             Ok(Reply::Return(0))
         }
@@ -313,7 +332,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
-        _ => Err(unsupported(API, User32Case::OtherLowMessage)),
+        _ => Err(unsupported(api, User32Case::OtherLowMessage)),
     }
 }
 
@@ -351,8 +370,8 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+fn nc_activate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let captioned = |style: u32| style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
     match ctx.dll().window(handle.0).map(|window| (window.menu.is_some(), captioned(window.style), window.visible, window.caption_icons_asked)) {
@@ -360,10 +379,10 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
             let steps = super::menu::draw_steps(ctx, handle, wparam == 0)?;
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
-        Some((true, _, false, _)) => Err(unsupported(API, User32Case::NcActivateHiddenWithMenu)),
+        Some((true, _, false, _)) => Err(unsupported(api, User32Case::NcActivateHiddenWithMenu)),
         Some((false, true, _, false)) => {
             if wparam != 0 {
-                return Err(unsupported(API, User32Case::FirstNcActivateActive));
+                return Err(unsupported(api, User32Case::FirstNcActivateActive));
             }
             let steps = super::caption::ask_icons(ctx.dll_mut(), handle);
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
@@ -383,14 +402,14 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 /// - 失敗: 変えうる ctx — 描く列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     if wparam != 1 {
-        return Err(unsupported(API, User32Case::PartialNcPaintWithMenu));
+        return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));
     }
     if ctx.dll().desktop.active != Some(handle) {
-        return Err(unsupported(API, User32Case::NcPaintInactiveWithMenu));
+        return Err(unsupported(api, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
@@ -408,8 +427,8 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Resu
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, [u32; 2]) -> Result<Reply, End>)]
-fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, [u32; 2]) -> Result<Reply, End>)]
+fn icon_message(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     if message == WM_GETICON {
         return match wparam {
             ICON_BIG => Ok(Reply::Return(ctx.dll().window(handle.0).map_or(0, |window| window.big_icon))),
@@ -417,13 +436,13 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
             // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
             ICON_SMALL2 => match ctx.dll().window(handle.0).map_or(0, |window| window.big_icon) {
                 0 => Ok(Reply::Return(0)),
-                _ => Err(unsupported(API, User32Case::SmallIconFromSetBigIcon)),
+                _ => Err(unsupported(api, User32Case::SmallIconFromSetBigIcon)),
             },
-            _ => Err(unsupported(API, User32Case::OtherGetIcon)),
+            _ => Err(unsupported(api, User32Case::OtherGetIcon)),
         };
     }
     if wparam != ICON_BIG || lparam == 0 {
-        return Err(unsupported(API, User32Case::OtherSetIcon));
+        return Err(unsupported(api, User32Case::OtherSetIcon));
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     match core::mem::replace(&mut window.big_icon, lparam) {
@@ -443,13 +462,13 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
+fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     if wparam > 1 {
-        return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
+        return Err(unsupported(api, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
-    let insets = super::frame::window_insets(API, window)?;
+    let insets = super::frame::window_insets(api, window)?;
     let menu = window.menu.as_ref().map(|menu| menu.handle);
     let current = window.window;
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
@@ -465,7 +484,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形だけを測った
         // (guest/setmenu.golden)。
         if wparam != 0 && rect != current {
-            return Err(unsupported(API, User32Case::NcCalcSizeMenuWindow));
+            return Err(unsupported(api, User32Case::NcCalcSizeMenuWindow));
         }
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }

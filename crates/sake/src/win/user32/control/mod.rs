@@ -29,7 +29,7 @@ use crate::win::user32::User;
 use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
-use super::{Class, ClassEncoding, Hwnd, Role};
+use super::{Class, Encoding, Hwnd, Role};
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
 const CONTROL_PROC: &str = "ControlProc";
@@ -221,7 +221,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress => (0, 0),
     };
     let entry = Class {
-        encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
     };
     ctx.dll_mut().classes.insert(atom, entry);
@@ -696,11 +696,12 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
-            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
+            let title = super::wintext::title(ctx, &text)?;
+            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
             Ok(Reply::Return(TRUE))
         }
-        WM_GETTEXT => super::wintext::default_get_text(ctx, text_owner, wparam, lparam),
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, text_owner))),
+        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam, lparam),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, Encoding::Ansi, text_owner).map(Reply::Return),
         WM_SETFONT => {
             if lparam != 0 && super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));

@@ -62,6 +62,7 @@ use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
 
+use crate::text::Wide;
 use crate::win::winmm::timer::interrupt_at_or_after;
 
 /// WM_QUIT。
@@ -246,20 +247,68 @@ impl Filter {
     }
 }
 
-/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
+/// ウィンドウの手続きと関数の文字種 (A 版か W 版か)。クラスの文字種は登録した関数の文字種で、呼び出す側の関数の文字種とは
+/// 限らない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClassEncoding {
-    /// WNDCLASSA。
+pub enum Encoding {
+    /// 既定の ANSI コードページのバイト (A 版)。
     Ansi,
-    /// WNDCLASSEXW。
+    /// UTF-16 の単位 (W 版)。
     Wide,
+}
+
+impl Encoding {
+    /// A 版と W 版の二つから、この文字種のものを選ぶ (関数の名前など)。
+    ///
+    /// # 契約
+    /// - 後: `Ansi` なら `ansi`、`Wide` なら `wide` @test(sake::guests widewin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 名前はどの値でも (選んで返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, &str, &str) -> &str)]
+    pub const fn pick(self, ansi: &'static str, wide: &'static str) -> &'static str {
+        match self {
+            Encoding::Ansi => ansi,
+            Encoding::Wide => wide,
+        }
+    }
+
+    /// この文字種の文字列の終わりの 0 一単位のバイト。
+    ///
+    /// # 契約
+    /// - 後: A 版は 1 バイト、W 版は 2 バイトの 0 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn terminator(self) -> &'static [u8] {
+        match self {
+            Encoding::Ansi => &[0],
+            Encoding::Wide => &[0, 0],
+        }
+    }
+
+    /// CreateWindowExA か CreateWindowExW の名前。
+    ///
+    /// # 契約
+    /// - 後: この文字種のウィンドウを作る関数の名前 @test(sake::guests widewin::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn create_window(self) -> &'static str {
+        self.pick("CreateWindowExA", "CreateWindowExW")
+    }
+
+    /// DefWindowProcA か DefWindowProcW の名前。
+    ///
+    /// # 契約
+    /// - 後: この文字種の既定の手続きの名前 @test(sake::guests widewin::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn def_proc(self) -> &'static str {
+        self.pick("DefWindowProcA", "DefWindowProcW")
+    }
 }
 
 /// ウィンドウクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Class {
     /// 手続きへ渡す文字種。
-    pub encoding: ClassEncoding,
+    pub encoding: Encoding,
     /// 名前 (大文字にした ASCII で比べる)。
     pub key: Vec<u8>,
     /// 登録した綴りの名前 (GetClassNameA が返す)。
@@ -327,8 +376,8 @@ pub struct Window {
     pub window: Rect,
     /// 画面の座標のクライアントの長方形。
     pub client: Rect,
-    /// 題名 (ANSI のバイト列)。
-    pub text: Vec<u8>,
+    /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
+    pub text: Wide,
     /// GWL_USERDATA。
     pub user_data: u32,
     /// クラスが決めた追加のバイト。
@@ -590,6 +639,16 @@ impl User {
     #[flux_rs::spec(fn(&Self, u32) -> Option<&Window>)]
     pub fn window(&self, hwnd: u32) -> Option<&Window> {
         self.windows.get(&Hwnd(hwnd))
+    }
+
+    /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウなら `None`
+    /// - 後: ウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows)
+    #[must_use]
+    pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        self.windows.get(&hwnd).and_then(|window| self.classes.get(&window.atom)).map(|class| class.encoding)
     }
 
     /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで

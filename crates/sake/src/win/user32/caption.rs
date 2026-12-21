@@ -77,8 +77,8 @@ pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captione
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
+pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
     let styles = match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam))? {
         Ok(styles) => styles,
@@ -94,7 +94,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
         Ok(false) => Ok(Reply::Return(0)),
-        Err(case) => Err(crate::win::api::unsupported("DefWindowProcA", case)),
+        Err(case) => Err(crate::win::api::unsupported(api, case)),
     }
 }
 

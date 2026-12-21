@@ -32,6 +32,8 @@ pub enum DcKind {
     Own,
 }
 
+/// CS_CLASSDC。
+pub(super) const CS_CLASSDC: u32 = 0x0040;
 /// CS_OWNDC。
 pub const CS_OWNDC: u32 = 0x0020;
 

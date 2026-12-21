@@ -36,6 +36,7 @@ use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
+use crate::win::kernel32::codepage::{cp932::Invalid, widen};
 use crate::win::{Reply, state};
 
 #[cfg(kani)]
@@ -169,7 +170,6 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
     {
         return Err(unsupported(FIND, User32Case::FindUnregisteredClass));
     }
-    let code_page = ctx.core().code_page;
     let user = ctx.dll();
     let Some(window) = user.window(parent) else {
         return Err(unsupported(FIND, User32Case::FindChildOfNoWindow));
@@ -196,7 +196,7 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
                 if super::control::edits_text(&child.role) && !child.text.is_empty() {
                     return Err(unsupported(FIND, User32Case::FindEditTitle));
                 }
-                folded_title(&child.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted
+                folded(child.text.units()) == *wanted
             }
         };
         if class_matches && title_matches {
@@ -231,11 +231,18 @@ const fn search_start(after_at: Option<usize>) -> Option<usize> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
-    let units: Vec<u16> = match code_page {
-        CodePage::Western => text.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
-        CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(text, crate::win::kernel32::codepage::cp932::Invalid::Replace).ok()?,
-    };
-    Some(units.into_iter().map(crate::host::fold_unit).collect())
+    widen(text, code_page, Invalid::Replace).map(|units| folded(&units))
+}
+
+/// 題の単位を、名前の照合の大文字の表で畳む。
+///
+/// # 契約
+/// - 後: 各々の単位を `fold_unit` で畳んだ同じ長さの並び @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
+fn folded(units: &[u16]) -> Vec<u16> {
+    units.iter().copied().map(crate::host::fold_unit).collect()
 }
 
 /// 探すクラスと題 (畳んだ単位、NULL なら `None`) をゲストの引数から読む (`FindWindowA` と `FindWindowExA`)。
@@ -307,7 +314,6 @@ fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    let code_page = ctx.core().code_page;
     let user = ctx.dll();
     let mut found = None;
     // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
@@ -324,7 +330,7 @@ fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u
         let class_matches = class.matches(user, window);
         let title_matches = match &title {
             None => true,
-            Some(wanted) => folded_title(&window.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted,
+            Some(wanted) => folded(window.text.units()) == *wanted,
         };
         if class_matches && title_matches {
             if window.visible {

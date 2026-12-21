@@ -205,7 +205,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let kind = Kind::RichEdit { limit: DEFAULT_LIMIT };
     let created_error = kind.created_error();
     let shape = super::dialog::Shape {
-        class, style, ex_style, window, client, text: Vec::new(),
+        class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control { kind, font: 0 }),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
@@ -236,7 +236,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     let limit = *limit;
     match message {
         control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, hwnd))),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
             if super::family::shown(ctx.dll(), hwnd) {
