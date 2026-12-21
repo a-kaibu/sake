@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +44,7 @@ pub struct Scripted {
     now: Instant,
     opens: Vec<(HostPath, OpenHow, Result<Opened, StorageError>)>,
     changes: Vec<(HostPath, Change, Result<(), StorageError>)>,
+    relocations: Vec<(HostPath, HostPath, Relocation, Result<u64, StorageError>)>,
     lists: Vec<(HostPath, Result<Vec<Listed>, StorageError>)>,
     writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
     parts: BTreeMap<IoKey, Vec<Part>>,
@@ -75,6 +76,7 @@ impl Scripted {
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
         let mut changes = Vec::new();
+        let mut relocations = Vec::new();
         let mut lists = Vec::new();
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
@@ -92,6 +94,7 @@ impl Scripted {
                 Event::Ran { steps } => ran = ran.saturating_add(*steps),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
+                Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
                 Event::List { path, result } => lists.push((path.clone(), result.clone())),
                 Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
                 Event::Submit { ticket, transfer, .. } => {
@@ -120,7 +123,7 @@ impl Scripted {
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, changes, lists, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
+        Scripted { shape, now: Instant::ZERO, opens, changes, relocations, lists, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
     }
 
     /// 記録に無かった最初の要求。
@@ -228,6 +231,25 @@ impl Namespace for Scripted {
             return result;
         }
         self.miss(format!("change {path:?} {change:?}"));
+        Err(StorageError::Failed)
+    }
+
+    /// # 契約
+    /// - 拒む: 記録に無い移し方なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ道筋と移し方の最初の記録を台本から外し、その答えを返す @test(a_relocation_is_recorded_and_replayed)
+    /// - 変える: self.missing, self.relocations
+    /// - 失敗: 変えうる self.missing, self.relocations — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.relocations.iter().position(|(f, t, h, _)| f == from && t == to && *h == how)
+        {
+            let (_, _, _, result) = self.relocations.remove(at);
+            return result;
+        }
+        self.miss(format!("relocate {from:?} {to:?} {how:?}"));
         Err(StorageError::Failed)
     }
 

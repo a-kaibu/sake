@@ -226,3 +226,6 @@ MapViewOfFile@20
 MapViewOfFileEx@24
 UnmapViewOfFile@4
 FlushViewOfFile@8
+MoveFileA@8
+MoveFileExA@12
+CopyFileA@12

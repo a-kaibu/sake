@@ -16,7 +16,7 @@ mod native_host {
     use super::storage::creates;
     use sake_host_native::{NativeHost, millis};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Namespace, Transfers, StorageError};
+    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Namespace, Relocate, Transfers, StorageError};
     use sake::text::Wtf8;
 
     /// 試験ごとの空のディレクトリ (落とすと消える)。中に `Data.TXT` (4 バイト) と `sub/` を置く。
@@ -149,6 +149,17 @@ mod native_host {
         prop_oneof![3 => (0..NAMES.len(), change).prop_map(|(at, change)| Step::Change(at, change)), 1 => (0..NAMES.len()).prop_map(Step::Create)]
     }
 
+    #[derive(Clone, Copy, Debug)]
+    enum Relocation {
+        Step(Step),
+        Relocate(usize, usize, sake::host::Relocation),
+    }
+
+    fn relocation_step() -> impl Strategy<Value = Relocation> {
+        let how = (prop_oneof![Just(Relocate::Move), Just(Relocate::Copy)], any::<bool>()).prop_map(|(how, replace)| sake::host::Relocation { how, replace });
+        prop_oneof![2 => step().prop_map(Relocation::Step), 3 => (0..NAMES.len(), 0..NAMES.len(), how).prop_map(|(from, to, how)| Relocation::Relocate(from, to, how))]
+    }
+
     fn named(at: usize) -> HostPath {
         HostPath::new(NAMES.get(at).unwrap().split('/').map(Wtf8::from).collect())
     }
@@ -181,6 +192,46 @@ mod native_host {
             for change in [Change::CreateDirectory, Change::RemoveDirectory, Change::RemoveFile] {
                 prop_assert_eq!(native.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
                 prop_assert_eq!(fake.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
+            }
+        }
+
+        /// 作る・消す・移す・写すの任意の並び (同じ名前、大文字と小文字だけ違う名前、ディレクトリを在る名前や自分の下へ
+        /// 移す、ディレクトリへ写すを含む) で、実ホストと偽のホストの答え (失敗、長さ) と、最後に並べた中身が同じ。
+        /// 名前の無い道筋はどちらも AccessDenied。
+        #[test]
+        fn relocations_agree_between_the_native_and_fake_hosts(steps in prop::collection::vec(relocation_step(), 0..24)) {
+            let dir = fresh();
+            let mut native = NativeHost::new(dir.path().to_path_buf());
+            let mut fake = FakeHost::new(Behavior::default());
+            fake.add_file("Data.TXT", b"abcd");
+            prop_assert_eq!(fake.change(&HostPath::new(vec![Wtf8::from("sub")]), Change::CreateDirectory), Ok(()));
+            let how = OpenHow { read: true, write: true, create: Create::IfMissing, truncate: false };
+            for step in steps {
+                match step {
+                    Relocation::Step(step) => match step {
+                        Step::Change(at, change) => prop_assert_eq!(native.change(&named(at), change), fake.change(&named(at), change), "{:?}", step),
+                        Step::Create(at) => {
+                            let (got, want) = (native.open(&named(at), how), fake.open(&named(at), how));
+                            prop_assert_eq!(got.map(|opened| opened.existed), want.map(|opened| opened.existed), "{:?}", step);
+                            if let (Ok(got), Ok(want)) = (got, want) {
+                                native.close(got.file);
+                                fake.close(want.file);
+                            }
+                        }
+                    },
+                    Relocation::Relocate(from, to, how) => {
+                        prop_assert_eq!(native.relocate(&named(from), &named(to), how), fake.relocate(&named(from), &named(to), how), "{} -> {} {:?}", NAMES.get(from).unwrap(), NAMES.get(to).unwrap(), how);
+                    }
+                }
+            }
+            for kind in [Relocate::Move, Relocate::Copy] {
+                let how = sake::host::Relocation { how: kind, replace: false };
+                prop_assert_eq!(native.relocate(&HostPath::new(Vec::new()), &named(0), how), Err(StorageError::AccessDenied));
+                prop_assert_eq!(fake.relocate(&HostPath::new(Vec::new()), &named(0), how), Err(StorageError::AccessDenied));
+            }
+            prop_assert_eq!(native.list(&HostPath::new(Vec::new())), fake.list(&HostPath::new(Vec::new())));
+            for at in 0..NAMES.len() {
+                prop_assert_eq!(native.list(&named(at)), fake.list(&named(at)), "{}", NAMES.get(at).unwrap());
             }
         }
 

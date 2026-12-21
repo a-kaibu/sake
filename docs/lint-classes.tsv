@@ -87,6 +87,7 @@ own-procedures	番人	sake の手続きのままのウィンドウは control::O
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 parked-swapped	番人	休んでいるプロセスの状態 Parked の欄は exchange で必ず入れ替える。規則はプロセスごとの状態の入れ替え忘れを止める
+path-grid	意味	
 payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)

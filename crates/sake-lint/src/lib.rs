@@ -66,6 +66,7 @@ mod guest_text;
 mod names;
 mod geom_types;
 mod oracle_tests;
+mod path_grid;
 mod rounding;
 mod absent_dll;
 mod block_limit;

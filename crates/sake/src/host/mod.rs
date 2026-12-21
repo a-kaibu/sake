@@ -104,6 +104,24 @@ pub enum Change {
     RemoveFile,
 }
 
+/// 名前の付いたものを別の名前へ移すか、ファイルの中身を別の名前へ写すか ([`Namespace::relocate`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Relocate {
+    /// 名前を変える (ファイルかディレクトリ、中のものごと)。開いているファイルの識別は移った先を指したまま。
+    Move,
+    /// ファイルの中身を写す (写す先が在れば、その名前と開いている識別のまま中身を置き換える)。
+    Copy,
+}
+
+/// 移すか写すかと、移す先・写す先に在るファイルを置き換えるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Relocation {
+    /// 移すか写すか。
+    pub how: Relocate,
+    /// 先に在るファイルを置き換える。
+    pub replace: bool,
+}
+
 /// ディレクトリの中の一つ ([`Namespace::list`])。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Listed {
@@ -394,6 +412,17 @@ pub trait Namespace {
     /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
+    /// `from` を `to` へ移すか写す。
+    ///
+    /// # 契約
+    /// - 拒む: 次の順に確かめる。名前の無い道筋 (`from` か `to`) は `AccessDenied`。`from` の途中のディレクトリが無ければ `PathNotFound`、`from` が無ければ `NotFound`。写す元がディレクトリなら `IsDirectory`。`to` の途中のディレクトリが無ければ `PathNotFound`。大文字と小文字を除いて同じ道筋なら、移すのは成功し、写すのは置き換えるなら成功、でなければ `AlreadyExists`。ディレクトリを自分の下へ移すなら `AccessDenied`。先がディレクトリなら、写すか置き換えるなら `IsDirectory`、でなければ `AlreadyExists`。先がファイルで置き換えないなら `AlreadyExists`。ホストのそれ以外の失敗はその失敗
+    /// - 後: 移したか写した (同じ道筋を移すなら名前の綴りを `to` のものにする。置き換えるなら、先のファイルをディレクトリでも置き換える)。`to` に在るファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self, 外のファイル
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError>;
     /// ディレクトリの中のものを並べる。
     ///
     /// # 契約

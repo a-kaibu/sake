@@ -561,7 +561,7 @@ impl Windows {
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
-            shlwapi: shlwapi::Shlwapi,
+            shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
             version: version::Version,
             comctl32: comctl32::Comctl32::default(),

@@ -287,6 +287,7 @@ export class Sake {
     return {
       host_open: (ptr, len, how, out) => this.open(this.names(ptr, len), how, out),
       host_change: (ptr, len, change) => this.change(this.names(ptr, len), change),
+      host_relocate: (fromPtr, fromLen, toPtr, toLen, how) => this.relocate(this.names(fromPtr, fromLen), this.names(toPtr, toLen), how),
       host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.names(ptr, len), out, cap),
       host_close: (token) => {
         const fd = this.files.get(token);
@@ -487,6 +488,67 @@ export class Sake {
       return 0;
     } catch (error) {
       return storageError(error);
+    }
+  }
+
+  // 道筋の部分 `parts` の置かれる所: 途中のディレクトリをたどった { dir, last, found } (found は無ければ null)、
+  // 名前が無ければ ACCESS_DENIED、途中が無ければ PATH_NOT_FOUND の番号。
+  place(parts) {
+    const last = parts[parts.length - 1];
+    if (last === undefined || last.length === 0) return ACCESS_DENIED;
+    let dir = this.root;
+    for (const part of parts.slice(0, -1)) {
+      const found = find(dir, part, this.fold);
+      if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
+      dir = found;
+    }
+    return { dir, last, found: find(dir, last, this.fold) };
+  }
+
+  // 移し方の番号: 1 写す (無ければ移す)、2 先に在るファイルを置き換える (host.rs の relocation_bits)。確かめる順と
+  // 失敗は Namespace::relocate の契約と同じ。`to` のファイルの長さ (ディレクトリは 0) か、負の失敗の番号を返す。
+  relocate(fromParts, toParts, how) {
+    try {
+      const copy = (how & 1) !== 0;
+      const replace = (how & 2) !== 0;
+      if (fromParts[fromParts.length - 1]?.length === 0 || toParts[toParts.length - 1]?.length === 0) return -BigInt(ACCESS_DENIED);
+      const from = this.place(fromParts);
+      if (typeof from === "number") return -BigInt(from);
+      if (from.found === null) return -BigInt(NOT_FOUND);
+      const directory = fs.statSync(from.found).isDirectory();
+      if (directory && copy) return -BigInt(IS_DIRECTORY);
+      const to = this.place(toParts);
+      if (typeof to === "number") return -BigInt(to);
+      const length = (target) => {
+        const stat = fs.statSync(target);
+        return stat.isDirectory() ? 0n : BigInt(stat.size);
+      };
+      const folded = (parts) => parts.map((part) => this.fold(part));
+      const [foldedFrom, foldedTo] = [folded(fromParts), folded(toParts)];
+      const same = foldedFrom.length === foldedTo.length && foldedFrom.every((part, at) => part === foldedTo[at]);
+      if (same) {
+        if (!copy) {
+          const respelled = join(from.dir, to.last);
+          fs.renameSync(from.found, respelled);
+          return length(respelled);
+        }
+        return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
+      }
+      const targetDirectory = to.found !== null && fs.statSync(to.found).isDirectory();
+      if (directory && foldedTo.length > foldedFrom.length && foldedFrom.every((part, at) => part === foldedTo[at])) return -BigInt(ACCESS_DENIED);
+      if (targetDirectory) return -BigInt(replace || copy ? IS_DIRECTORY : ALREADY_EXISTS);
+      if (to.found !== null && !replace) return -BigInt(ALREADY_EXISTS);
+      const target = to.found ?? join(to.dir, to.last);
+      if (copy) {
+        fs.copyFileSync(from.found, target);
+      } else {
+        // ディレクトリでファイルを置き換える (MoveFileExA の REPLACE_EXISTING)。OS の rename はしないので先に消す。
+        if (directory && to.found !== null) fs.unlinkSync(to.found);
+        fs.renameSync(from.found, target);
+      }
+      return length(target);
+    } catch (error) {
+      return -BigInt(storageError(error));
     }
   }
 

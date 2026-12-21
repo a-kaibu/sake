@@ -8,7 +8,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -20,6 +20,9 @@ mod files {
             Err(StorageError::NotFound)
         }
         fn change(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn relocate(&mut self, _: &HostPath, _: &HostPath, _: Relocation) -> Result<u64, StorageError> {
             Err(StorageError::NotFound)
         }
         fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
@@ -63,22 +66,49 @@ mod files {
         End { at: usize, advance: u64, wrote: bool },
         Close(usize),
         CloseAll,
+        /// 記憶域でファイル (`Ok`) かディレクトリ (`Err`、d と e) を移した。
+        Moved(Result<(usize, usize), (usize, usize)>),
+        Replaced(usize, u64),
     }
 
     fn op() -> impl Strategy<Value = Op> {
         prop_oneof![
-            4 => (0usize..3, any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
+            4 => (0usize..PATHS.len(), any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
                 .prop_map(|(path, read, write, share, len)| Op::Insert { path, read, write, share, len }),
             2 => (0usize..8, 0u64..128).prop_map(|(at, position)| Op::Seek(at, position)),
             3 => (0usize..8).prop_map(Op::Begin),
             3 => (0usize..8, 0u64..32, any::<bool>()).prop_map(|(at, advance, wrote)| Op::End { at, advance, wrote }),
             3 => (0usize..8).prop_map(Op::Close),
             1 => Just(Op::CloseAll),
+            2 => (0usize..PATHS.len(), 0usize..PATHS.len()).prop_map(|pair| Op::Moved(Ok(pair))),
+            1 => (0usize..DIRS.len(), 0usize..DIRS.len()).prop_map(|pair| Op::Moved(Err(pair))),
+            1 => (0usize..PATHS.len(), 0u64..64).prop_map(|(at, len)| Op::Replaced(at, len)),
         ]
     }
 
+    /// ファイルの道筋。ディレクトリ d と e の下のものは、ディレクトリを移しても同じ表の中の道筋になる。
+    const PATHS: [&[&str]; 6] = [&["a"], &["b"], &["d", "a"], &["d", "b"], &["e", "a"], &["e", "b"]];
+    /// ディレクトリの道筋。
+    const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
+
+    fn named(parts: &[&str]) -> HostPath {
+        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect())
+    }
+
     fn path(index: usize) -> HostPath {
-        HostPath::new(vec![sake::text::Wtf8::from(format!("f{index}"))])
+        named(PATHS.get(index).unwrap())
+    }
+
+    /// 道筋 `at` を、`from` の下なら `to` の下へ付け替えた道筋の番号。
+    fn rebased(at: usize, from: &[&str], to: &[&str]) -> usize {
+        let parts = PATHS.get(at).unwrap();
+        match parts.strip_prefix(from) {
+            Some(rest) => {
+                let moved: Vec<&str> = to.iter().chain(rest).copied().collect();
+                PATHS.iter().position(|other| *other == moved.as_slice()).unwrap()
+            }
+            None => at,
+        }
     }
 
     /// `share` が、読み `read` と書き `write` を求めるアクセスを許すか。
@@ -158,11 +188,40 @@ mod files {
                         files.close_all(&mut storage);
                         closes.extend(core::mem::take(&mut model).into_values().map(|file| file.token));
                     }
+                    Op::Moved(pair) => {
+                        let (from, to) = match pair {
+                            Ok((from, to)) => (*PATHS.get(from).unwrap(), *PATHS.get(to).unwrap()),
+                            Err((from, to)) => (*DIRS.get(from).unwrap(), *DIRS.get(to).unwrap()),
+                        };
+                        let target = PATHS.iter().position(|other| *other == to);
+                        if target.is_some_and(|target| model.values().any(|file| file.path == target)) || from == to {
+                            continue;
+                        }
+                        files.renamed(&named(from), &named(to));
+                        if let Some(target) = target {
+                            lengths.remove(&target);
+                        }
+                        for file in model.values_mut() {
+                            file.path = rebased(file.path, from, to);
+                        }
+                        lengths = core::mem::take(&mut lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
+                    }
+                    Op::Replaced(at, len) => {
+                        files.replaced(&path(at), len);
+                        if let Some(known) = lengths.get_mut(&at) {
+                            *known = len;
+                        }
+                    }
                 }
                 prop_assert_eq!(&storage.0, &closes);
                 prop_assert_eq!(files.len(), model.len());
                 prop_assert_eq!(files.is_empty(), model.is_empty());
-                for at in 0..3 {
+                for (dir, parts) in DIRS.iter().enumerate() {
+                    let below = model.values().any(|file| file.held && PATHS.get(file.path).unwrap().starts_with(parts));
+                    prop_assert_eq!(files.held_below(&named(parts)), below, "{}", dir);
+                }
+                for at in 0..PATHS.len() {
+                    prop_assert_eq!(files.in_table(&path(at)), model.values().any(|file| file.path == at));
                     let shares: Vec<Share> = model.values().filter(|file| file.held && file.path == at).map(|file| file.share).collect();
                     prop_assert_eq!(files.shares(&path(at)), shares);
                 }

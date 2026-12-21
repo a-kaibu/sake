@@ -85,6 +85,83 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
+    /// - 拒む: [`Namespace::relocate`] の順と失敗 @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 後: 移すなら `from` とその下のもの (内容・ディレクトリ・綴り・開いている識別) を `to` の下へ付け替え、`from` の親のディレクトリは残し、置き換えた先のファイルの開いている識別は閉じたものとし、その名前の綴りは残す。写すなら `to` の内容を `from` の内容にする (在れば綴りはそのまま)。`to` のファイルの長さを返す @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self.files, self.directories, self.spelled, self.open
+    /// - 失敗: 何も変えない @test(relocations_agree_between_the_native_and_fake_hosts)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        let (spelled_to, from, to) = (to, from.folded(), to.folded());
+        let (Some((_, from_parent)), Some((_, to_parent))) = (from.parts().split_last(), to.parts().split_last()) else { return Err(StorageError::AccessDenied) };
+        let (from_parent, to_parent) = (HostPath::new(from_parent.to_vec()), HostPath::new(to_parent.to_vec()));
+        if !self.is_directory(&from_parent) {
+            return Err(StorageError::PathNotFound);
+        }
+        let directory = self.is_directory(&from);
+        if !directory && !self.files.contains_key(&from) {
+            return Err(StorageError::NotFound);
+        }
+        if directory && how.how == Relocate::Copy {
+            return Err(StorageError::IsDirectory);
+        }
+        if !self.is_directory(&to_parent) {
+            return Err(StorageError::PathNotFound);
+        }
+        let (to_file, to_directory) = (self.files.contains_key(&to), self.is_directory(&to));
+        if from == to && how.how == Relocate::Copy && !how.replace {
+            return Err(StorageError::AlreadyExists);
+        }
+        if from == to {
+            if how.how == Relocate::Move
+                && let Some(name) = spelled_to.parts().last()
+            {
+                self.spelled.insert(to.clone(), name.clone());
+            }
+            return Ok(self.files.get(&to).map_or(0, |contents| len64(contents.len())));
+        }
+        if directory && to.parts().starts_with(from.parts()) {
+            return Err(StorageError::AccessDenied);
+        }
+        if to_directory {
+            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+        }
+        if to_file && !how.replace {
+            return Err(StorageError::AlreadyExists);
+        }
+        match how.how {
+            Relocate::Copy => {
+                let contents = self.files.get(&from).cloned().unwrap_or_default();
+                let len = len64(contents.len());
+                self.files.insert(to, contents);
+                self.spell(spelled_to);
+                Ok(len)
+            }
+            Relocate::Move => {
+                self.files.remove(&to);
+                self.open.retain(|_, path| *path != to);
+                // 置き換えたファイルの名前は、在った綴りのまま (実ホストは在る名前へ付け替える)。
+                let kept = self.spelled.remove(&to);
+                self.files = std::mem::take(&mut self.files).into_iter().map(|(path, contents)| (rebased(path, &from, &to), contents)).collect();
+                self.directories = std::mem::take(&mut self.directories).into_iter().map(|path| rebased(path, &from, &to)).collect();
+                self.spelled = std::mem::take(&mut self.spelled).into_iter().map(|(path, name)| (rebased(path, &from, &to), name)).collect();
+                for path in self.open.values_mut() {
+                    *path = rebased(std::mem::replace(path, HostPath::new(Vec::new())), &from, &to);
+                }
+                if let Some(name) = kept.or_else(|| spelled_to.parts().last().cloned()) {
+                    self.spelled.insert(to.clone(), name);
+                }
+                self.spell(spelled_to);
+                if !from_parent.parts().is_empty() {
+                    self.directories.insert(from_parent);
+                }
+                Ok(self.files.get(&to).map_or(0, |contents| len64(contents.len())))
+            }
+        }
+    }
+
+    /// # 契約
     /// - 拒む: ファイルなら `NotDirectory`、無いディレクトリは親がディレクトリなら `NotFound`、でなければ `PathNotFound`
     /// - 後: すぐ下のファイル (長さも) とディレクトリ (作ったものと、より下のものの途中にあるもの) の、置いたときの綴りの名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: なし
@@ -128,5 +205,16 @@ impl Namespace for FakeHost {
     /// - 変える: self.open
     fn close(&mut self, file: FileToken) {
         self.open.remove(&file);
+    }
+}
+
+/// `path` が `from` か、その下なら、同じ残りを `to` の下へ付けた道筋。他はそのまま。
+///
+/// # 契約
+/// - 後: `path` が `from` で始まれば `to` に残りを足した道筋、でなければ `path` @test(relocations_agree_between_the_native_and_fake_hosts)
+fn rebased(path: HostPath, from: &HostPath, to: &HostPath) -> HostPath {
+    match path.parts().strip_prefix(from.parts()) {
+        Some(rest) => HostPath::new(to.parts().iter().chain(rest).cloned().collect()),
+        None => path,
     }
 }

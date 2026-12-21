@@ -30,7 +30,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Speakers, run_program};
 
 /// 記録の形式の版。
@@ -110,6 +110,17 @@ pub enum Event {
         change: Change,
         /// 応答。
         result: Result<(), StorageError>,
+    },
+    /// [`crate::host::Storage::relocate`]。
+    Relocate {
+        /// 元の道筋。
+        from: HostPath,
+        /// 先の道筋。
+        to: HostPath,
+        /// 移すか写すか。
+        how: Relocation,
+        /// 応答。
+        result: Result<u64, StorageError>,
     },
     /// [`crate::host::Storage::list`]。
     List {
