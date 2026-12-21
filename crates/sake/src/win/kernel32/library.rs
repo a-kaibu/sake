@@ -310,11 +310,13 @@ fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output)
                     };
                     needs::module_named(ctx, API, &text)?
                 }
-                Sought::Address => match ctx.core().guest_image_at(name) {
-                    Some((base, _, _)) => Some(base),
-                    None if name > USER_LAST => return Err(unsupported(API, Kernel32Case::AddressInBuiltinDll)),
-                    None => None,
-                },
+                Sought::Address => {
+                    let image = ctx.core().guest_image_at(name).map(|(base, _, _)| base);
+                    if image.is_none() && name > USER_LAST {
+                        return Err(unsupported(API, Kernel32Case::AddressInBuiltinDll));
+                    }
+                    image
+                }
             };
             base.map(|base| (base, counting)).ok_or(WinError::MOD_NOT_FOUND)
         }

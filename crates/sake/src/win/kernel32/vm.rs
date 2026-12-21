@@ -12,9 +12,9 @@
 //! 写しを持たない。
 
 use crate::win::cases::Kernel32Case;
-use kome::{MapSource, PageSize, Prot, Resource};
+use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 
-use crate::win::{Env, GATE_FIRST, GATE_LAST, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_down, align_up};
 use crate::win::USER_FIRST;
@@ -50,23 +50,90 @@ pub(crate) struct Recording(());
 /// このモジュールが `Env` の口へ渡す証。
 const RECORDING: Recording = Recording(());
 
-/// 利用者が使えない範囲 (0 から利用者の範囲の前まで、sake の境界の入口、共有のページから上) を、内容の
-/// 無い予約で塞ぐ。
+/// 利用者が使えない範囲 (0 から利用者の範囲の前までと、共有のページから上) を、内容の無い予約で塞ぐ。
 ///
 /// # 契約
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
-/// - 後: 三つの範囲を内容の無い予約にする @test(sake::guests vquery::the_default_host_matches_windows)
+/// - 後: 二つの範囲を内容の無い予約にする @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 塞ぐ途中で止まる (後片付けは実行統括がプロセスごと行う)
 pub(in crate::win) fn block_unusable(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
     let blocked = [
         (0, u64::from(USER_FIRST)),
-        (GATE_FIRST, u64::from(GATE_SPAN)),
         (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
     ];
     for (first, len) in blocked {
         env.reserve(&RECORDING, process, Va::new(first), len)?.map_err(End::Limit)?;
     }
+    Ok(())
+}
+
+/// 表の関数の入口 (枠) ごとの、ゲストが読むバイト: 他の関数へ移すだけの kernel32 の関数の入口と同じ
+/// `mov edi,edi`・`push ebp`・`mov ebp,esp`・`pop ebp`・`jmp [番地]` と 4 つの `int3` (Windows 実機 guest/apistub.golden)。
+/// 番地は読める [`GATE_FIRST`]。ゲストがここへ来ると実行統括が表の関数を呼ぶので、このバイトは実行しない。
+///
+/// 椎名里緒 (体験版 0b71) は入口の 8 バイトにブレークポイント (0xCC) が無いことを確かめる。
+const GATE_CODE: [u8; 16] = {
+    let [a, b, c, d] = GATE_FIRST.to_le_bytes();
+    [0x8B, 0xFF, 0x55, 0x8B, 0xEC, 0x5D, 0xFF, 0x25, a, b, c, d, 0xCC, 0xCC, 0xCC, 0xCC]
+};
+const _: () = assert!(GATE_SLOT == 16, "入口のバイトは枠の大きさ");
+
+/// 境界の入口のページ `page` への VirtualQuery の答え: 入口の範囲の全体が一つのイメージの、読んで実行できるコードのページ
+/// (kernel32 の関数の入口のページの Windows 実機の答え、guest/apistub.golden)。
+///
+/// # 契約
+/// - 前: `page` は境界の入口の範囲のページの先頭 @caller
+/// - 後: MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保は範囲の先頭からの PAGE_EXECUTE_WRITECOPY、大きさは範囲の終わりまで @test(sake::guests apistub::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (範囲の中かは呼び出し側が見る)
+#[flux_rs::spec(fn(u32) -> BasicInfo)]
+const fn gate_info(page: u32) -> BasicInfo {
+    BasicInfo {
+        base: page,
+        allocation: GATE_FIRST,
+        allocation_protect: PAGE_EXECUTE_WRITECOPY,
+        size: GATE_FIRST.wrapping_add(GATE_SPAN).wrapping_sub(page),
+        state: MEM_COMMIT,
+        protect: PageProtect::ExecuteRead.value(),
+        kind: MEM_IMAGE,
+    }
+}
+
+/// 境界の入口の番地か。
+///
+/// # 契約
+/// - 後: GATE_FIRST から GATE_LAST までなら真 @test(the_entries_are_found_at_both_ends)
+///
+/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(kome::GuestAddr) -> bool)]
+pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
+    let first = u64::from(GATE_FIRST);
+    let last = u64::from(GATE_LAST);
+    first <= addr.get() && addr.get() <= last
+}
+
+/// `addr` を含む境界の入口のページに、読んで実行できる [`GATE_CODE`] を置く。入口のバイトを読むゲストは少ないので、
+/// 初めて触れたページだけを置く ([`Env::repair`])。
+///
+/// # 契約
+/// - 前: `addr` は境界の入口の範囲で、そのページはまだ置いていない @caller
+/// - 拒む: 資源が尽きるか kome の失敗なら `End`
+/// - 後: そのページは読んで実行できる、枠ごとの [`GATE_CODE`] @test(sake::guests apistub::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 置く途中で止まる (後片付けは実行統括がプロセスごと行う)
+pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+    let len = u64::from(PAGE);
+    let contents: Vec<u8> = GATE_CODE.iter().copied().cycle().take(crate::guest::host_len(PAGE)).collect();
+    let backing = or_limit(env.kernel.create_backing(process, len))?.map_err(End::Limit)?;
+    if !matches!(env.fill(backing, len, &contents), Ok(true)) {
+        env.kernel.release_backing(process, backing)?;
+        return Err(End::Limit(Resource::HostMemory));
+    }
+    let page = kome::GuestAddr::new(addr.get() & !u64::from(PAGE - 1));
+    let range = GuestRange::new(page, len).ok_or(state("境界の入口のページの範囲"))?;
+    or_limit(env.map(&RECORDING, process, range, MapSource::Backing { backing, offset: BackingOffset::new(0) }, Prot::READ_EXECUTE))?.map_err(End::Limit)?;
+    env.kernel.release_backing(process, backing)?;
     Ok(())
 }
 
@@ -815,9 +882,9 @@ impl Windows {
     /// `VirtualQuery`。`addr` のページから、状態と権限が同じページの並びを答える。
     ///
     /// # 契約
-    /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
+    /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、
     ///   システムの範囲、または並びを読めなければ `End`
-    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。sake の境界の入口は [`gate_info`]。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
     ///
@@ -833,6 +900,9 @@ impl Windows {
         if addr > USER_LIMIT {
             return Ok(Err(WinError::INVALID_PARAMETER));
         }
+        if (GATE_FIRST..=GATE_LAST).contains(&addr) {
+            return Ok(Ok(gate_info(page)));
+        }
         let Some((allocation_base, allocation)) = self.allocation_of(addr) else {
             // sake は 64 KiB より下を予約で塞ぐ。Windows ではそこも空きで、空きは上の最初の確保まで続く
             // (guest/vquery.golden の free.zero)。
@@ -841,7 +911,7 @@ impl Windows {
                 Some(mapping) => {
                     let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
                     if start <= page {
-                        return Err(unsupported(Kernel32Case::AddressInGateOrSystem));
+                        return Err(unsupported(Kernel32Case::AddressInSystem));
                     }
                     start.min(USER_LIMIT.wrapping_add(1))
                 }
@@ -1287,6 +1357,14 @@ mod tests {
         assert_eq!(alloc_kind(MEM_COMMIT | MEM_TOP_DOWN), Kind::Valid(AllocKind::Commit, Side::High));
         assert_eq!(alloc_kind(MEM_TOP_DOWN), Kind::Invalid);
         assert!(matches!(alloc_kind(MEM_RESERVE | MEM_WRITE_WATCH), Kind::Unsupported(_)));
+    }
+
+    /// 入口の範囲は両端を含み、隣の番地は含まない。
+    #[test]
+    fn the_entries_are_found_at_both_ends() {
+        let at = |addr: u32| super::is_gate(kome::GuestAddr::new(u64::from(addr)));
+        assert_eq!([at(super::GATE_FIRST), at(super::GATE_LAST)], [true, true]);
+        assert_eq!([at(super::USER_LAST), at(super::GATE_LAST + 1)], [false, false]);
     }
 
     /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
