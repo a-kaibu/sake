@@ -146,6 +146,7 @@ proofs = [
     "sake:shell_execute_file",
     "sake:shell_execute_command",
     "sake:shell_execute_answer",
+    "sake:user32_shown",
   ],
   [
     "sake:user_metric_wide_history_scope",
