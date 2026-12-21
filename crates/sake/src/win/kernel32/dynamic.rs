@@ -751,6 +751,8 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
     if !module.null && module.loaded_table { ThreadCalls::Done } else { ThreadCalls::NotFound }
 }
 
+mod lock;
+pub(in crate::win) use lock::Retry;
 mod plug;
 pub(in crate::win) use plug::{Loader, resumed, returned, settled};
 mod paths;

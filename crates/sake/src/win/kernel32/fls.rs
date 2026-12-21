@@ -223,7 +223,7 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Repl
 /// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 終える途中で止まる
-pub(in crate::win) fn returned(win: &Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
+pub(in crate::win) fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
     if let Some(reply) = cleanups(pending, done) {
         return Ok(reply);
     }

@@ -209,6 +209,32 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
     win.release(env, base)
 }
 
+/// 呼んだスレッドがローダの錠に入る ([`crate::win::Windows::loader_enter`])。待つなら、空いてから同じ関数を初めからやり直す。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::loader_enter`] の拒むもの
+/// - 後: 入れば `None`、待つならスレッドを止める答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作った後で止まる
+pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_enter(env, thread, crate::win::kernel32::dynamic::Retry::Gate)
+}
+
+/// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::loader_leave`] の拒むもの
+/// - 後: 深さを一つ減らし、空けば待つスレッドの一つを起こす
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 空けた後で止まる
+pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_leave(env, thread)
+}
+
 /// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
 ///
 /// # 契約

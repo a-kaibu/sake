@@ -68,6 +68,7 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetForegroundWindow(void);
@@ -317,7 +318,9 @@ static int pump(void) {
     int i;
     for (i = 0; i < 80 && PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE); i++) {
         BOOL done;
-        if (msg.message < 0xC000u) {
+        /* 同じスレッドの IME などの窓へのメッセージ (間隔のたびのもの) は、書かずに流す。 */
+        BOOL shown = msg.message < 0xC000u && (msg.hwnd == NULL || msg.hwnd == window || GetParent(msg.hwnd) == window);
+        if (shown) {
             indent();
             put_value("peek", msg.message);
             put_window(" to", msg.hwnd);
@@ -328,7 +331,7 @@ static int pump(void) {
         SetLastError(MARK);
         done = IsDialogMessageA(window, &msg);
         depth--;
-        if (msg.message < 0xC000u) {
+        if (shown) {
             step("isdialog", (DWORD)done);
         }
         if (done) {

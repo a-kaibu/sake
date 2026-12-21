@@ -114,15 +114,17 @@ four.thread:
   plugbase reason=0x00000003 reserved=0x00000000
 four.free:
   plugwide reason=0x00000000 reserved=0x00000000 error=0x000004d2
-  plugside reason=0x00000000 reserved=0x00000000 error=0x00008484
-  plugtop reason=0x00000000 reserved=0x00000000 error=0x00007373
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00008484
   plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
-four.free=0x00000001 error=0x00005151
+  plugside reason=0x00000000 reserved=0x00000000 error=0x00005151
+four.free=0x00000001 error=0x00007373
 fail:
   plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
-  plugfail reason=0x00000001 reserved=0x00000000 error=0x00005151
+  plugside reason=0x00000001 reserved=0x00000000 error=0x00005151
+  plugfail reason=0x00000001 reserved=0x00000000 error=0x00007373
   plugfail reason=0x00000000 reserved=0x00000000 error=0x00006262
   plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugside reason=0x00000000 reserved=0x00000000 error=0x00005151
 fail null error=0x0000045a
 fail.top null error=0x0000007e
 fail.base null error=0x0000007e
