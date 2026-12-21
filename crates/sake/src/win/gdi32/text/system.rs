@@ -256,16 +256,22 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
     })
 }
 
-/// 面の英語 (0x409) の名前 1 (GetTextFaceA が返す名前)。
+/// 名前 `name` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) が面の名前 1 の綴り (全ての言語) のどれかと
+/// 大文字と小文字まで同じか (GetTextFaceA が選んだ名前をそのまま返す場合)。
+///
+/// Windows 実機: 英語の名前で選んだ面は英語の名前 (guest/sysfont.golden の face)、日本語の名前で選んだ面は日本語の名前の
+/// 932 のバイト (guest/fontw.ja-golden の trial の textface) を返す。
 ///
 /// # 契約
 /// - 拒む: 面が無ければ `NoFace`
-/// - 後: 英語の名前 1 (Windows 実機 guest/sysfont.golden の face) @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: コードページで読めて、面の綴りのどれかと単位まで同じなら `true`、他は `false` @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontw_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace) -> Result<&[u16], SystemError>)]
-pub(super) fn english(files: &[FontFile], face: SystemFace) -> Result<&[u16], SystemError> {
-    Ok(&files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)?.english)
+/// 篩型で絞らない: 添字や名前はどの値でも (表を引いて比べるだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &[u8], CodePage) -> Result<bool, SystemError>)]
+pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_page: CodePage) -> Result<bool, SystemError> {
+    let found = files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)?;
+    let name = name.split(|&byte| byte == 0).next().unwrap_or_default();
+    Ok(wide(name, code_page).is_some_and(|units| found.names.contains(&units)))
 }
 
 #[cfg(test)]

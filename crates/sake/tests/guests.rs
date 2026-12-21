@@ -17,33 +17,46 @@ fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(
     let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    let files = sake_testkit::machine_fonts()?;
-    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-    let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(&fonts);
-    match guest.stderr {
-        Some(stderr) => scenario::matches_windows_with_stderr(program, golden, stderr, guest.exit, behavior),
-        None => scenario::matches_windows(program, golden, guest.exit, behavior),
-    }
+    with_machine_fonts(|fonts| {
+        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
+        match guest.stderr {
+            Some(stderr) => scenario::matches_windows_with_stderr(program, golden, stderr, guest.exit, behavior),
+            None => scenario::matches_windows(program, golden, guest.exit, behavior),
+        }
+    })
 }
 
-/// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と既定の ANSI コードページ 932 で動かし、日本語版
+/// 機械のフォント (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) を渡して `run` を動かす。
+#[cfg(test)]
+fn with_machine_fonts(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Result<(), String>) -> Result<(), String> {
+    let files = sake_testkit::machine_fonts()?;
+    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
+    run(&fonts)
+}
+
+/// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と機械のフォントと既定の ANSI コードページ 932 で動かし、日本語版
 /// Windows 実機の標準出力 (guest/<名前>.ja-golden) と比べる。
 #[cfg(test)]
 fn matches_japanese_windows(name: &str) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    let program = sake::run::Program::exe(guest.exe).named(file);
-    scenario::matches_windows(program, *golden, guest.exit, sake_host_fake::Behavior::default())
+    with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
 }
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "loadstr", "mbcs", "nls", "oemchar", "sortkeyja", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontw", "loadstr", "mbcs", "nls", "oemchar", "sortkeyja", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
+}
+
+/// `guest/fontw.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn fontw_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("fontw"), Ok(()));
 }
 
 /// `guest/charlower.c` は日本語版 Windows 実機 (932) と同じ。

@@ -110,6 +110,7 @@ proofs = [
     "sake:gdi_dib_section_rest",
     "sake:user_move_window_case",
     "sake:lstrcpy_unit_ends",
+    "sake:gdi_font_padded",
   ],
   [
     "sake:user_metric_wide_history_scope",
