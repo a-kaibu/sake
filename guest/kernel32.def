@@ -227,3 +227,6 @@ LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20
 GetDiskFreeSpaceExA@16
 SetFileAttributesA@8
+lstrcmpW@8
+lstrcmpiW@8
+lstrlenW@4

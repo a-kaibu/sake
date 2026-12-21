@@ -13,6 +13,7 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod dsound;
+pub mod encoding;
 mod env;
 pub mod error;
 pub use env::Env;

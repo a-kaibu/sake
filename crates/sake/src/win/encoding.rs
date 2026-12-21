@@ -1,4 +1,4 @@
-//! user32 の関数とウィンドウの手続きの文字種 (A 版と W 版)。
+//! 関数とウィンドウの手続きの文字種 (A 版と W 版)。
 
 /// ウィンドウの手続きと関数の文字種 (A 版か W 版か)。クラスの文字種は登録した関数の文字種で、呼び出す側の関数の文字種とは
 /// 限らない。
@@ -38,6 +38,35 @@ impl Encoding {
         match self {
             Encoding::Ansi => &[0],
             Encoding::Wide => &[0, 0],
+        }
+    }
+
+    /// 一単位のバイト数。
+    ///
+    /// # 契約
+    /// - 後: A 版は 1、W 版は 2 @kani(lstrcpy_unit_ends)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> usize{v: 1 <= v && v <= 2})]
+    pub const fn unit_len(self) -> usize {
+        match self {
+            Encoding::Ansi => 1,
+            Encoding::Wide => 2,
+        }
+    }
+
+    /// 読んだ一単位 `one` (A 版なら先頭の 1 バイトだけを見る) が終わりの 0 か。
+    ///
+    /// # 契約
+    /// - 後: 単位の全てのバイトが 0 なら真 @kani(lstrcpy_unit_ends)
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, [u8; 2]) -> bool)]
+    pub const fn ends(self, one: [u8; 2]) -> bool {
+        let [low, high] = one;
+        match self {
+            Encoding::Ansi => low == 0,
+            Encoding::Wide => low == 0 && high == 0,
         }
     }
 

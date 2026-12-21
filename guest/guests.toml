@@ -2238,3 +2238,9 @@ name = "wsprintfw"
 about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "cmpw"
+about = "lstrcmpW・lstrcmpiW・lstrlenW を確かめるゲスト (`guest/cmpw.c`)。"
+golden = true
+codepage = 1252

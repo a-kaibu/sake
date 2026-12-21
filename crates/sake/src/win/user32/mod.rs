@@ -14,7 +14,6 @@ pub mod cases;
 pub mod api;
 mod class;
 mod defproc;
-mod encoding;
 mod needs;
 pub mod frame;
 pub mod input;
@@ -56,7 +55,7 @@ pub(crate) mod family;
 mod destroy;
 mod richedit;
 pub use class::class_key;
-pub use encoding::Encoding;
+pub use crate::win::encoding::Encoding;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
