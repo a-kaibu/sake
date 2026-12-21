@@ -94,6 +94,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 箱の中身を `*self.inner` で分ける | `let Session { inner, .. } = self;` で取り出してから分ける |
 | `a >> BITS` (固定した版は右シフトを知らない) | `a / PAGE` (2 の冪の定数で割る) |
 | `if x == Enum::V { a } else { b }` を呼び出しの引数の中に直接書く (UnsolvedEvar) | 比べた結果を先に `let down = x == Enum::V;` に入れる |
+| 外の変数を進めながら借りを返す閉包 (`let mut f = |..| -> Option<&..>`。止まらないが解く条件が膨らむ) | 読む位置を持つ型のメソッド (lint flux-ice) |
 | 切れ端の `get(a..=b)` (`in_bounds` の篩型が無い) | `get(a..b.checked_add(1)?)` (lint flux-ice) |
 | `(1 << BITS) - 1` を式の中で | 名前のある定数 (`PAGE_LAST`) |
 | 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |

@@ -134,6 +134,15 @@ fn borrowed_in_loop(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 外の変数を書き換えながら借りを返す閉包の宣言の行 (`let mut section = |id: u8| -> Option<&'a [u8]> {`)。
+///
+/// # 契約
+/// - 後: 字下げの後に「let mut 名前 = |」で始まり、結果の型が `Option<&` か `Result<&` で始まる行か
+fn advancing_closure(line: &str) -> bool {
+    let Some((_, closure)) = line.trim_start().strip_prefix("let mut ").and_then(|rest| rest.split_once(" = |")) else { return false };
+    closure.contains("| -> Option<&") || closure.contains("| -> Result<&")
+}
+
 /// 止まる書き方の印と、その理由。
 const PATTERNS: [(&str, &str); 5] = [
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
@@ -309,6 +318,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if dyn_fn_parameter(line) {
                 report.add(path, at.saturating_add(1), "関数の引数に閉包の trait object (&dyn Fn) を取って呼ぶと Flux が ICE で止まる (閉包は呼ばれる関数の中で作る)");
             }
+            if advancing_closure(line) {
+                report.add(path, at.saturating_add(1), "外の変数を進めながら借りを返す閉包は Flux の解く条件が膨らむ (読む位置を持つ型のメソッドにする)");
+            }
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
             }
@@ -364,6 +376,13 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// 自己試験: module を section に分ける閉包で、残りを進める。
+fn advancing(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/batch.rs", |text| {
+        text.replacen("        let types = sections.section(TYPES)?;", "        let mut rest = module;\n        let mut section = |id: u8| -> Option<&'a [u8]> {\n            let (_, after) = rest.split_at_checked(usize::from(id))?;\n            rest = after;\n            Some(after)\n        };\n        let types = section(TYPES)?;", 1)
+    });
 }
 
 /// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
@@ -527,7 +546,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 41] = [take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none, guards::guarded_none_fields, guards::guarded_none_tuple, lending::lent];
+pub(crate) const BREAKS: [fn(&mut Repo); 42] = [advancing, take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none, guards::guarded_none_fields, guards::guarded_none_tuple, lending::lent];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
