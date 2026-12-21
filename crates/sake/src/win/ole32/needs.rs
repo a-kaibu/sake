@@ -3,6 +3,7 @@
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
 
 use super::Ole32;
@@ -101,4 +102,21 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Ole32>, start: u32) -> bool {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 作ったまま (Initialize の前) の DirectSound の装置を作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+///
+/// # 契約
+/// - 拒む: 装置が答えない IID なら `None` (装置は残らない)。COM の区画を作れなければ `End`
+/// - 後: `eight` なら版 8 の、他は版 7 の装置の `iid` のポインタ @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: IID と真偽はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, bool, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let version = if eight { Version::Eight } else { Version::Seven };
+    dsound::activate(&mut Ctx::new(win, env, at), version, iid)
 }

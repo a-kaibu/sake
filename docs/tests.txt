@@ -680,6 +680,8 @@ sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
+sake::guests comdsound::any_working_host_matches_windows
+sake::guests comdsound::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
@@ -1268,6 +1270,8 @@ sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
+sake::guests showpoparea::any_working_host_matches_windows
+sake::guests showpoparea::the_default_host_matches_windows
 sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
