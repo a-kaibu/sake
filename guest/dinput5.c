@@ -4,7 +4,8 @@
  * (DISCL_NONEXCLUSIVE | DISCL_FOREGROUND)・Acquire・GetDeviceState・Unacquire を、隠れたウィンドウと前面のウィンドウで。
  * 前面では、マウスを SendInput で動かし・回し・押したときの状態 (読むたびに動きが 0 へ戻るか) を書く。
  *
- * 出力には、実行のたびに変わる値 (アドレス) を含めない。前面を取れなければ now=other と書く。
+ * 出力には、実行のたびに変わる値 (アドレス) を含めない。ウィンドウが前面にないときは、入力を送らずに
+ * now=other と書いて 3 で終わる (ほかのアプリへ入力を届けない)。
  */
 #include "out.h"
 #include "input.h"
@@ -178,8 +179,20 @@ static void keyboard_state(const char *name, void *device, DWORD size) {
     line("  written", changed);
 }
 
+/* 入力を受け取るウィンドウ。 */
+static HWND front;
+
+/* 入力を送る前に、受け取るのが自分のウィンドウだと確かめる。 */
+static void require_front(void) {
+    if (GetForegroundWindow() != front) {
+        put("now=other\r\n");
+        ExitProcess(3);
+    }
+}
+
 static void send(LONG dx, LONG dy, DWORD data, DWORD flags) {
     INPUT input;
+    require_front();
     input.type = INPUT_MOUSE;
     input.u.mi.dx = dx;
     input.u.mi.dy = dy;
@@ -300,9 +313,12 @@ void entry(void) {
 
     ShowWindow(window, SW_SHOWNORMAL);
     SetForegroundWindow(window);
+    settle();
+    front = window;
+    require_front();
     SetCursorPos(200, 170);
     settle();
-    put(GetForegroundWindow() == window ? "now=it\r\n" : "now=other\r\n");
+    put("now=it\r\n");
     mouse_state("front.mouse.state.before", mouse, 16u);
     simple("front.mouse.acquire", mouse, 7);
     simple("front.mouse.acquire.again", mouse, 7);

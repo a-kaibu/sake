@@ -3,12 +3,16 @@
  * InvalidateRect(NULL, NULL, TRUE) を呼ぶ。
  *
  * 見える二つのポップアップと隠れた一つの更新の領域を空にしてから呼び、答え、呼んでいる間に手続きへ送られたメッセージ、
- * 後の UpdateWindow が送る WM_PAINT と WM_ERASEBKGND の数を書く。消去の引数、NULL でない矩形でも同じことをする。
+ * 後の UpdateWindow が送る WM_PAINT と WM_ERASEBKGND の数を書く。続けて 200 ミリ秒の間、届くメッセージを取り出して、遅れて来る描き直しの
+ * 数も書く (late)。消去の引数、NULL でない矩形でも同じことをする。比べるために、一つ目のウィンドウだけを無効にしたときの数 (one) も書く。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 #include "input.h"
 #include "paint.h"
+
+IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234u
 #define WINDOWS 3
@@ -46,15 +50,36 @@ static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static void drain(int show) {
+/* 200 ミリ秒の間、届くメッセージを取り出す。 */
+static void pump(void) {
+    DWORD start = GetTickCount();
+    MSG msg;
+    while (GetTickCount() - start < 200) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&msg);
+        }
+        Sleep(10);
+    }
+}
+
+/* それぞれのウィンドウの描き直しの数。`label` が NULL なら書かない。`late` なら UpdateWindow の代わりにメッセージを取り出す。 */
+static void drain(const char *label, int late) {
     int i;
     for (i = 0; i < WINDOWS; i++) {
         paints[i] = 0;
         erases[i] = 0;
         areas[i].left = areas[i].top = areas[i].right = areas[i].bottom = 0;
-        UpdateWindow(windows[i]);
-        if (show) {
-            put("  window paints=");
+        if (!late) {
+            UpdateWindow(windows[i]);
+        }
+    }
+    if (late) {
+        pump();
+    }
+    for (i = 0; i < WINDOWS; i++) {
+        if (label != NULL) {
+            put(label);
+            put(" paints=");
             put_hex(paints[i]);
             put(" erases=");
             put_hex(erases[i]);
@@ -71,16 +96,17 @@ static void drain(int show) {
     }
 }
 
-static void run(const char *label, const RECT *rect, BOOL erase) {
+static void run(const char *label, HWND target, const RECT *rect, BOOL erase) {
     BOOL result;
     DWORD error;
     put(label);
     put("\r\n");
-    drain(0);
+    drain(NULL, 0);
+    drain(NULL, 1);
     sent = 0;
     SetLastError(MARK);
     inside = 1;
-    result = InvalidateRect(NULL, rect, erase);
+    result = InvalidateRect(target, rect, erase);
     inside = 0;
     error = GetLastError();
     put("  result=");
@@ -90,7 +116,8 @@ static void run(const char *label, const RECT *rect, BOOL erase) {
     put(" sent=");
     put_hex(sent);
     put("\r\n");
-    drain(1);
+    drain("  window", 0);
+    drain("  late", 1);
 }
 
 void entry(void) {
@@ -114,9 +141,10 @@ void entry(void) {
     }
     ShowWindow(windows[0], SW_SHOWNORMAL);
     ShowWindow(windows[1], SW_SHOWNORMAL);
-    run("erase", NULL, TRUE);
-    run("keep", NULL, FALSE);
-    run("rect", &rect, TRUE);
+    run("one", windows[0], NULL, TRUE);
+    run("erase", NULL, NULL, TRUE);
+    run("keep", NULL, NULL, FALSE);
+    run("rect", NULL, &rect, TRUE);
     for (i = 0; i < WINDOWS; i++) {
         DestroyWindow(windows[i]);
     }

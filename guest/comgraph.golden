@@ -1,0 +1,52 @@
+uninitialized=0x800401f0 out=0x00000000 kept_error=0x00000000
+initialize=0x00000000
+builder=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
+builder.again=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
+graph=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
+control=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
+unknown=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
+other=0x80004002 out=0x00000000 kept_error=0x00000000
+local_server=0x80040154 out=0x00000000 kept_error=0x00000000
+any=0x00000000 out=0x00000001 kept_error=0x00000000
+  addref=0x00000002
+  release=0x00000001
+  query=0x00000000
+  query.same=0x00000001
+  query.release=0x00000001
+  last=0x00000000
+  last.kept_error=0x00000000
