@@ -61,7 +61,7 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::ConsoleHandle)),
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
 
@@ -136,7 +136,7 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, meth
     }
     ctx.parts().1.files.seek(key, position);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = ctx.write_or_raise(Va::new(high_at), &new_high.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -174,14 +174,13 @@ fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let len = match length(ctx, "GetFileSize", handle)? {
         Ok(len) => len,
         Err(error) => return ctx.fail(error, INVALID),
     };
     let (low, high) = split(len);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = ctx.write_or_raise(Va::new(high_at), &high.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -200,12 +199,11 @@ fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let len = match length(ctx, "GetFileSizeEx", handle)? {
         Ok(len) => len,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(size_at), &len.to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -229,6 +227,6 @@ fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
         Some(Object::Key(_)) => Err(unsupported("GetFileType", Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

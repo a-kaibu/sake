@@ -48,11 +48,10 @@ const EXTRA_LIMIT: u32 = 1024;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "RegisterClassA";
-    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()? {
+    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_LEN / 4]>(Va::new(wc))? {
         Ok(fields) => fields,
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(reply) => return Ok(reply),
     };
     register_ansi(ctx, API, fields, 0)
 }
@@ -205,27 +204,17 @@ impl WideInput {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn wide_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
-    let mut text = Vec::new();
-    let mut addr = Va::new(name);
-    while text.len() < NAME_LIMIT {
-        let mut bytes = [0; 2];
-        if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), addr, &mut bytes).or_fault()? {
-            return Ok(Err(Reply::Raise(access_violation(at.eip, fault))));
-        }
-        let unit = u16::from_le_bytes(bytes);
-        if unit == 0 {
-            if text.is_empty() || SYSTEM_CLASSES.contains(&text.as_slice()) {
-                return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
-            }
-            return Ok(Ok(text));
-        }
-        let Some(byte) = u8::try_from(unit).ok().filter(u8::is_ascii) else {
-            return Err(unsupported(api, User32Case::NonAsciiClassName));
-        };
-        text.push(byte.to_ascii_uppercase());
-        addr = addr.wrapping_add(2);
+    let text = match abi::read_wide(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, User32Case::ClassNameOver256Words)),
+        Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
+    };
+    let mut key = text.ascii().ok_or(unsupported(api, User32Case::NonAsciiClassName))?;
+    key.make_ascii_uppercase();
+    if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
+        return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
     }
-    Err(unsupported(api, User32Case::ClassNameOver256Words))
+    Ok(Ok(key))
 }
 
 /// # 契約
@@ -280,7 +269,6 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "GetClassInfoExW";
     if instance == 0 || instance != ctx.core().image_base || class_name >> 16 == 0 {
         return Err(unsupported(API, User32Case::OtherClassQuery));

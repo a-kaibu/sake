@@ -311,7 +311,7 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id)) if ctx.dll().registry.node(id).is_some() => Ok(Some(id)),
         Some(Object::Key(_)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(None),
     }
 }
 
@@ -544,7 +544,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
             ctx.parts().1.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 
@@ -597,7 +597,7 @@ struct Answer {
 fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
     match data {
         Data::Text(units) => {
-            let mut wide: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+            let mut wide: Vec<u8> = crate::guest::le_bytes(units);
             if units.last() != Some(&0) {
                 wide.extend([0, 0]);
             }

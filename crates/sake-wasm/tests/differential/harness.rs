@@ -265,7 +265,10 @@ pub(super) fn same(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<Gate>
 }
 
 /// [`same`] を、最大 `budget` 命令で。
-pub(super) fn same_for(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<Gate>, budget: u64) -> (Ran, Cpu) {
+pub(super) fn same_for<E: sake_wasm::dispatch::Engine<Module = M>, M>(translator: &mut Translator<E, M>, ram: &Ram, cpu: Cpu, gate: Option<Gate>, budget: u64) -> (Ran, Cpu)
+where
+    E::Error: core::fmt::Debug,
+{
     let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
     let expected = run(&mut expected_cpu, &mut expected_ram, gate, budget);
     let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
@@ -275,13 +278,40 @@ pub(super) fn same_for(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<G
     (got, got_cpu)
 }
 
+/// 読み込んだブロック `module` (範囲 `code`) を状態 `cpu`・メモリ `ram` から実行量 `budget` で呼んだ結果が、参照実行器と
+/// 同じ状態・メモリ・命令の数で、参照実行器が実行量で止まれば Next、失敗すれば Fault を返す (`what` は違ったときに書く
+/// 場合の名前)。参照実行器の止まり方と呼んだ結果を返す。
+pub(super) fn called_like_the_reference<E: sake_wasm::dispatch::Engine>(engine: &mut E, module: &E::Module, code: sake_wasm::abi::Running, cpu: Cpu, ram: &Ram, budget: u64, what: &str) -> (sake_cpu::exec::Exit, sake_wasm::dispatch::Called)
+where
+    E::Error: core::fmt::Debug,
+{
+    use sake_cpu::exec::Exit;
+    use sake_wasm::abi::Code;
+    let (mut expected, mut memory) = (cpu, ram.clone());
+    let reference = run(&mut expected, &mut memory, None, budget);
+    let (mut got, mut actual) = (cpu, ram.clone());
+    let request = sake_wasm::abi::Run { budget, sync: sake_wasm::abi::Sync::INTEGER };
+    let called = engine.call(module, &mut got, &mut actual, request, code, &sake_wasm::dispatch::Chain::default()).unwrap();
+    let (want, fault) = match reference.exit {
+        Exit::Budget => (Code::Next, None),
+        Exit::Fault(fault) => (Code::Fault, Some(fault)),
+        Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => panic!("{what}: 参照実行器の止まり方 {:?}", reference.exit),
+    };
+    assert_eq!((called.code, called.steps, called.fault), (want.number(), reference.steps, fault), "{what}");
+    assert_eq!((got, actual), (expected, memory), "{what}");
+    (reference.exit, called)
+}
+
 /// 参照実行器と baseline で実行して比べる。
 pub(super) fn compare(seed: u64, count: usize, rewrite: bool, translator: &mut Jit) -> Result<(), String> {
     compare_case(seed, case(seed, count, rewrite), translator)
 }
 
 /// 場合 `case` を参照実行器と baseline で実行して比べる。
-pub(super) fn compare_case(seed: u64, case: Case, translator: &mut Jit) -> Result<(), String> {
+pub(super) fn compare_case<E: sake_wasm::dispatch::Engine<Module = M>, M>(seed: u64, case: Case, translator: &mut Translator<E, M>) -> Result<(), String>
+where
+    E::Error: core::fmt::Debug,
+{
     let (mut cpu, mut ram) = (case.cpu, case.ram.clone());
     let expected = run(&mut cpu, &mut ram, case.gate, case.budget);
     let (mut cpu2, mut ram2) = (case.cpu, case.ram);

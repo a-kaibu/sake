@@ -10,7 +10,6 @@ use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Reply, state};
-use crate::win::abi::{self, Guest};
 use crate::guest::Va;
 use crate::win::kernel32::sortkey::{compare_keys, sort_key};
 use std::cmp::Ordering;
@@ -238,8 +237,7 @@ fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, sour
     if target_len.cast_signed() <= 0 || length > target_len {
         return Err(unsupported(API, Kernel32Case::SortKeyTargetTooSmall));
     }
-    let at = ctx.at();
-    match abi::write_bytes(ctx.process(), ctx.env(), target, &key).or_raise(at)? {
+    match ctx.write_or_raise(target, &key)? {
         Ok(()) => Ok(Reply::Return(length)),
         Err(reply) => Ok(reply),
     }

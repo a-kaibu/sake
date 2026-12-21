@@ -14,17 +14,7 @@ const ALLOWED: [&str; 2] = ["crates/sake/src/win/kernel32/file.rs", "crates/sake
 
 /// `Payload::new` は要求を作る所と記録を読む所だけで呼ぶ。
 pub fn payload_once(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        if ALLOWED.contains(&path) {
-            continue;
-        }
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            if code.contains("Payload::new(") {
-                report.add(path, at.saturating_add(1), "書き込みの内容のバッファを新しく作っている (要求を作る win/kernel32/file.rs の外では、続きもホストへの写しもバッファを共有する)");
-            }
-        }
-    }
+    repo.forbid(report, "crates/sake/src/", &ALLOWED, "Payload::new(", "書き込みの内容のバッファを新しく作っている (要求を作る win/kernel32/file.rs の外では、続きもホストへの写しもバッファを共有する)");
 }
 
 /// 自己試験: 続きを作るときに残りを新しいバッファへ写す。

@@ -12,13 +12,17 @@ use crate::win::error::WinError;
 /// 別のドライブ) は取り出さない。
 #[test]
 fn system32_names_split_like_the_trial() {
-    assert_eq!(super::paths::system32_file(r"C:\Windows\system32\usp10.dll"), Some("usp10.dll"));
-    assert_eq!(super::paths::system32_file("c:/WINDOWS/System32/usp10.dll"), Some("usp10.dll"));
-    assert_eq!(super::paths::system32_file(r"C:\Windows\usp10.dll"), None);
-    assert_eq!(super::paths::system32_file(r"C:\Windows\system32\sub\usp10.dll"), None);
-    assert_eq!(super::paths::system32_file(r"C:\Windows\system32\"), None);
-    assert_eq!(super::paths::system32_file(r"D:\Windows\system32\usp10.dll"), None);
-    assert_eq!(super::paths::system32_file("usp10.dll"), None);
+    for (path, file) in [
+        (r"C:\Windows\system32\usp10.dll", Some("usp10.dll")),
+        ("c:/WINDOWS/System32/usp10.dll", Some("usp10.dll")),
+        (r"C:\Windows\usp10.dll", None),
+        (r"C:\Windows\system32\sub\usp10.dll", None),
+        (r"C:\Windows\system32\", None),
+        (r"D:\Windows\system32\usp10.dll", None),
+        ("usp10.dll", None),
+    ] {
+        assert_eq!(super::paths::system32_file(path), file, "{path}");
+    }
 }
 
 /// riched32 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。riched32 を二つ

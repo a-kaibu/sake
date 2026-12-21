@@ -68,11 +68,9 @@ mod audio {
 
     #[test]
     fn formats_are_checked() {
-        assert_eq!(Pcm::new(2, 1, 8000, 16000, 2, 16), Err(FormatError::Bad));
-        assert_eq!(Pcm::new(1, 1, 8000, 16000, 3, 16), Err(FormatError::Bad));
-        assert_eq!(Pcm::new(1, 1, 8000, 8000, 2, 16), Err(FormatError::Bad));
-        assert_eq!(Pcm::new(1, 1, 8000, 24000, 3, 24), Err(FormatError::Bad));
-        assert_eq!(Pcm::new(1, 0, 8000, 0, 0, 16), Err(FormatError::Bad));
+        for (tag, channels, rate, bytes, block, bits) in [(2, 1, 8000, 16000, 2, 16), (1, 1, 8000, 16000, 3, 16), (1, 1, 8000, 8000, 2, 16), (1, 1, 8000, 24000, 3, 24), (1, 0, 8000, 0, 0, 16)] {
+            assert_eq!(Pcm::new(tag, channels, rate, bytes, block, bits), Err(FormatError::Bad), "{tag} {channels} {rate} {bytes} {block} {bits}");
+        }
         assert!(matches!(Pcm::new(1, 6, 8000, 96000, 12, 16), Err(FormatError::Unsupported(_))));
         assert!(Pcm::new(1, 2, 44100, 176_400, 4, 16).is_ok());
     }

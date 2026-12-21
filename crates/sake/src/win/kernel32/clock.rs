@@ -63,8 +63,7 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<u64, Reply>, End>)]
 fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u64, Reply>, End> {
-    let at = ctx.at();
-    Ok(abi::read_value::<[u8; 8]>(ctx.process(), ctx.env(), Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
+    Ok(ctx.read_or_raise::<[u8; 8]>(Va::new(addr))?.map(u64::from_le_bytes))
 }
 
 /// 壁時計の今を書く。
@@ -78,9 +77,8 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let now = ctx.env().host.wall().utc;
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(Va::new(out), &now.to_le_bytes())?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 地方時の情報を書く。
@@ -94,12 +92,11 @@ fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let mut info = [0u8; ZONE_INFO_LEN];
     let [b0, b1, b2, b3] = ctx.env().host.wall().bias.to_le_bytes();
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &info).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &info)? {
         return Ok(reply);
     }
     // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
@@ -118,13 +115,12 @@ fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let utc = match read_file_time(ctx, input)? {
         Ok(utc) => utc,
         Err(reply) => return Ok(reply),
     };
     let local = to_local(utc, ctx.env().host.wall().bias);
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(Va::new(out), &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
@@ -149,9 +145,8 @@ fn to_local(utc: u64, bias: i32) -> u64 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let now = ctx.env().host.wall().utc;
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(Va::new(out), &calendar(now))?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 壁時計の今を地方時の暦の時刻で書く。
@@ -249,7 +244,6 @@ fn field(value: u64) -> [u8; 2] {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let ticks = match read_file_time(ctx, input)? {
         Ok(ticks) => ticks,
         Err(reply) => return Ok(reply),
@@ -257,7 +251,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32,
     if ticks > LARGEST {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(Va::new(out), &calendar(ticks))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の SYSTEMTIME の 16 バイト。
@@ -335,8 +329,7 @@ const fn performance_count(now: Instant) -> u64 {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &PERFORMANCE_FREQUENCY.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &PERFORMANCE_FREQUENCY.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 高分解能の時計の今の値を書く。
@@ -347,9 +340,8 @@ fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn query_performance_counter(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let count = performance_count(ctx.now());
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &count.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &count.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 #[cfg(kani)]

@@ -421,8 +421,8 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
     }
     ctx.dll_mut().sections.remove(&cs);
     ctx.env().kernel.release_object(process, wake)?;
-    if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(cs), &[0u8; SECTION_LEN]).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(Va::new(cs), &[0u8; SECTION_LEN])? {
+        return Ok(reply);
     }
     Ok(Reply::Return(0))
 }

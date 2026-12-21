@@ -347,7 +347,6 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassNameA";
-    let at = ctx.at();
     let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -360,7 +359,7 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
     let room = size.checked_sub(1).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
     let bytes = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
     let count = u32::try_from(bytes.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(count))
@@ -410,7 +409,7 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
         return Ok(reply);
     }
     let moved = moved_points(&bytes, dx, dy);
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(points), &moved).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(points), &moved)? {
         return Ok(reply);
     }
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;

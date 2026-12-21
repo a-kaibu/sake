@@ -11,7 +11,7 @@
 //!
 //! 表は実機の出力だけから作る。旗が 0x11・0x21 でないか、値が 9 つでないか、値が誤り (`!`) なら、ビルドを失敗させる。
 
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// `\uXXXX` を戻した文字列。
 fn unescape(text: &str) -> Result<String, String> {
@@ -51,12 +51,11 @@ pub fn generate(golden: &str) -> Result<String, String> {
         for value in values {
             quoted.push(format!("{:?}", unescape(value)?));
         }
-        writeln!(rows, "    Named {{ name: {:?}, kind: {kind}, values: [{}] }},", unescape(name)?, quoted.join(", ")).map_err(|error| error.to_string())?;
+        rows.line(format_args!("    Named {{ name: {:?}, kind: {kind}, values: [{}] }},", unescape(name)?, quoted.join(", ")));
         count = count.saturating_add(1);
     }
     let mut out = String::new();
-    writeln!(out, "/// guest/localesex.golden の列挙の順の地域。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static NAMED: [Named; {count}] = [\n{rows}];").map_err(|error| error.to_string())?;
+    out.item("guest/localesex.golden の列挙の順の地域。", format_args!("pub(super) static NAMED: [Named; {count}] = [\n{rows}];"));
     Ok(out)
 }
 
@@ -98,7 +97,7 @@ pub fn defaults(golden: &str) -> Result<String, String> {
                 Some(hex) => format!("Some({:#x})", u32::from_str_radix(hex, 16).map_err(|error| format!("{line}: {error}"))?),
             };
             let lctype = u32::from_str_radix(&lctype, 16).map_err(|error| format!("{line}: {error}"))?;
-            writeln!(rows, "    Defaulted {{ name: {name:?}, lctype: {lctype:#x}, text: {text}, number: {number} }},").map_err(|error| error.to_string())?;
+            rows.line(format_args!("    Defaulted {{ name: {name:?}, lctype: {lctype:#x}, text: {text}, number: {number} }},"));
             count = count.saturating_add(1);
         }
     }
@@ -106,7 +105,6 @@ pub fn defaults(golden: &str) -> Result<String, String> {
         return Err("def. と num. の対が揃わない".to_owned());
     }
     let mut out = String::new();
-    writeln!(out, "/// guest/localedef.golden の既定の地域の全ての種類。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static DEFAULTS: [Defaulted; {count}] = [\n{rows}];").map_err(|error| error.to_string())?;
+    out.item("guest/localedef.golden の既定の地域の全ての種類。", format_args!("pub(super) static DEFAULTS: [Defaulted; {count}] = [\n{rows}];"));
     Ok(out)
 }

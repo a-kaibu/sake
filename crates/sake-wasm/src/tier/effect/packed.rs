@@ -23,18 +23,6 @@ use super::guard::{Operands, Shape};
 use crate::abi;
 use crate::emit::at;
 
-/// 欄の大きさごとの v128 の命令と定数。
-struct Lanes {
-    abs: Instruction<'static>,
-    ge: Instruction<'static>,
-    lt: Instruction<'static>,
-    eq: Instruction<'static>,
-    /// 最小の正規化数を全ての欄に。
-    min_normal: Instruction<'static>,
-    /// 無限大を全ての欄に。
-    infinity: Instruction<'static>,
-}
-
 /// 32 ビットの値 `bits` を四つの欄に並べた v128 の定数。
 ///
 /// # 契約
@@ -42,7 +30,7 @@ struct Lanes {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u32) -> i128)]
-const fn splat32(bits: u32) -> i128 {
+pub(super) const fn splat32(bits: u32) -> i128 {
     let [a, b, c, d] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, a, b, c, d, a, b, c, d, a, b, c, d])
 }
@@ -54,34 +42,9 @@ const fn splat32(bits: u32) -> i128 {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u64) -> i128)]
-const fn splat64(bits: u64) -> i128 {
+pub(super) const fn splat64(bits: u64) -> i128 {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, e, f, g, h, a, b, c, d, e, f, g, h])
-}
-
-/// 大きさ `size` の v128 の命令と定数。
-///
-/// # 契約
-/// - 後: 単精度は f32x4、倍精度は f64x2 の命令と定数
-const fn lanes(size: Size) -> Lanes {
-    match size {
-        Size::Single => Lanes {
-            abs: Instruction::F32x4Abs,
-            ge: Instruction::F32x4Ge,
-            lt: Instruction::F32x4Lt,
-            eq: Instruction::F32x4Eq,
-            min_normal: Instruction::V128Const(splat32(f32::MIN_POSITIVE.to_bits())),
-            infinity: Instruction::V128Const(splat32(f32::INFINITY.to_bits())),
-        },
-        Size::Double => Lanes {
-            abs: Instruction::F64x2Abs,
-            ge: Instruction::F64x2Ge,
-            lt: Instruction::F64x2Lt,
-            eq: Instruction::F64x2Eq,
-            min_normal: Instruction::V128Const(splat64(f64::MIN_POSITIVE.to_bits())),
-            infinity: Instruction::V128Const(splat64(f64::INFINITY.to_bits())),
-        },
-    }
 }
 
 /// パックの演算の v128 の形。
@@ -139,61 +102,6 @@ impl Tier<'_> {
             self.vec_valid |= mark;
         }
         local
-    }
-
-    /// 局所変数 `local` の欄ごとに、0 か最小の正規化数以上の大きさ (無限大を含む) かの v128 を積む (非正規化数と NaN の
-    /// 欄は 0)。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上か x が 0 の欄が全て 1 の v128 を積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn lanes_not_denormal(&mut self, size: Size, local: u32) {
-        let l = lanes(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(l.abs);
-        self.op(l.min_normal);
-        self.op(l.ge);
-        self.lanes_zero(size, local);
-        self.op(Instruction::V128Or);
-    }
-
-    /// 局所変数 `local` の欄ごとに、正規化数かの v128 を積む。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上で無限大より小さい欄が全て 1 の v128 を積む命令を足す (NaN の欄は 0)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn lanes_normal(&mut self, size: Size, local: u32) {
-        let l = lanes(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(l.abs.clone());
-        self.op(l.min_normal);
-        self.op(l.ge);
-        self.op(Instruction::LocalGet(local));
-        self.op(l.abs);
-        self.op(l.infinity);
-        self.op(l.lt);
-        self.op(Instruction::V128And);
-    }
-
-    /// 局所変数 `local` の欄ごとに、0 (+0 か -0) かの v128 を積む。
-    ///
-    /// # 契約
-    /// - 後: x == 0 の欄が全て 1 の v128 を積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn lanes_zero(&mut self, size: Size, local: u32) {
-        let l = lanes(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(Instruction::V128Const(0));
-        self.op(l.eq);
     }
 
     /// パックの浮動小数点の計算 (作用 `k`、命令 `step` の中): XMM `dst` の欄ごとに `dst op src`。どれかの欄が例外の

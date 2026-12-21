@@ -146,7 +146,7 @@ user_control_dialog_codes	1	全てのコントロールの種類と押しボタ�
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
-user_dialog_units_to_pixels	1	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
+user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_dialog_centered	1	任意の i32 の外枠と箱の大きさ。左右の余りの差が 0 か 1。作業領域の取得を除く
 user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続きの答えをそのまま返すのが WM_CTLCOLOR* と五つのメッセージだけであること。手続きの呼び出しを除く
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
@@ -259,3 +259,11 @@ kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 か
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
 user_timer_reply	1	user32 のタイマ
 folders_delete_file_errors	1	記憶域の失敗
+protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
+view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全ての 32 ビットの値と、写像の権限・ハンドルの権利の全ての組
+view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
+view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProtect・VirtualAlloc の権限の全ての 32 ビットの値と見え方の全ての権限
+unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
+view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
+unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類

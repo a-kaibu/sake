@@ -81,7 +81,7 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドル、ファイルとコンソールとプロセスとレジストリのキーのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。写像のハンドルは ERROR_ACCESS_DENIED で WAIT_FAILED。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
@@ -100,13 +100,35 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
             return Err(unsupported(api, Kernel32Case::WaitFileOrConsole));
         }
         Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Section(..)) => return ctx.fail(unwaitable(Unwaitable::Section), WAIT_FAILED),
         Some(Object::Process(_)) => return Err(unsupported(api, Kernel32Case::WaitProcess)),
-        None => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
+        None => return ctx.fail(unwaitable(Unwaitable::Missing), WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
+    }
+}
+
+/// 待てないハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unwaitable {
+    /// 表に無いハンドル。
+    Missing,
+    /// 写像のハンドル。
+    Section,
+}
+
+/// 待てないハンドルの最後のエラー (どちらも WAIT_FAILED を返す)。
+///
+/// # 契約
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像のハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
+#[flux_rs::sig(fn(Unwaitable) -> WinError)]
+const fn unwaitable(handle: Unwaitable) -> WinError {
+    match handle {
+        Unwaitable::Missing => WinError::INVALID_HANDLE,
+        Unwaitable::Section => WinError::ACCESS_DENIED,
     }
 }
 

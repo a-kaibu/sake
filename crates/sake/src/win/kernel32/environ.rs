@@ -205,7 +205,7 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
         crate::run::CodePage::Western => block.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
         crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
-    Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
+    Ok(crate::guest::le_bytes(&units))
 }
 
 /// 環境の写しを新しい区画に置いて番地を返す。

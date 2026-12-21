@@ -177,7 +177,8 @@ pub fn utf8_name(bytes: &[u8]) -> Option<String> {
         return Some(text.to_owned());
     }
     let units = sake::win::kernel32::codepage::cp932::decode(bytes, sake::win::kernel32::codepage::cp932::Invalid::Fail).ok()?;
-    String::from_utf16(&units).ok()
+    // CP932 の表の文字は基本多言語面のサロゲートでない文字なので、名前はいつも文字列になる。
+    sake::text::Wtf8::from_units(&units).as_str().map(str::to_owned)
 }
 
 /// unzip が地域の設定で表せない文字を崩した `#U` と 16 進 4 桁の並びを含む。

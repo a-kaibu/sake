@@ -37,6 +37,8 @@ pub enum Cause {
     NotPresent,
     /// 権限が無い。
     Protection,
+    /// 見張りのページ (PAGE_GUARD) に触れた。見張りは一度で外れ、同じアクセスをやり直すと元の権限で通る。
+    Guard,
 }
 
 /// メモリアクセスの失敗。

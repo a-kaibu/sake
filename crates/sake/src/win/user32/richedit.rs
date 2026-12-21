@@ -123,7 +123,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     }
     let (atom, proc_addr) = control::ensure_class(ctx, class)?;
     let fields = class_info_words(proc_addr, class.window_extra(), class_name);
-    let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExA))?;
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassExA));

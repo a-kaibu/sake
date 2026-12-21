@@ -13,7 +13,7 @@ use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
+use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
@@ -71,7 +71,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -137,7 +137,6 @@ fn transfer(
     [handle, buffer, len, count, overlapped]: [u32; 5],
     buffer_access: Access,
 ) -> Result<Reply, End> {
-    let at = ctx.at();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
         return Err(unsupported(api, Kernel32Case::OverlappedGiven));
@@ -148,8 +147,8 @@ fn transfer(
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), count, 0).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())? {
+        return Ok(reply);
     }
     let Some(object) = ctx.core().handles.get(Handle(handle)) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
@@ -160,7 +159,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -182,14 +181,14 @@ fn transfer(
     // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
     let buffer = Va::new(buffer);
     let request = if reading {
-        if abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?.is_err() {
-            return ctx.fail(WinError::NOACCESS, FALSE);
+        if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
+            return ctx.fail(WinError::of_buffer(fault), FALSE);
         }
         Request::Read { buffer, len }
     } else {
         let mut data = vec![0u8; host_len(len)];
-        if abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()?.is_err() {
-            return ctx.fail(WinError::NOACCESS, FALSE);
+        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
+            return ctx.fail(WinError::of_buffer(fault), FALSE);
         }
         Request::Write { data }
     };

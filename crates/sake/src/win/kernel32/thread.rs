@@ -5,9 +5,8 @@ use kome::Resource;
 
 use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::{Reply, access_violation, state};
+use crate::win::{Reply, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -33,7 +32,6 @@ fn create_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
 ) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreateThread";
     if security != 0 {
         return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
@@ -49,8 +47,8 @@ fn create_thread(
     ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
-        if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(id_out), id).or_fault()? {
-            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        if let Err(reply) = ctx.write_or_raise(Va::new(id_out), &id.to_le_bytes())? {
+            return Ok(reply);
         }
     }
     Ok(Reply::Return(handle.0))
@@ -68,20 +66,19 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     };
     let code = ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
-    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(code_out), code).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(Va::new(code_out), &code.to_le_bytes())? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }

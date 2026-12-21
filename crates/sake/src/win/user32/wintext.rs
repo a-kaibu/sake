@@ -8,9 +8,8 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use super::Hwnd;
-use super::api::{send, window_or_fail};
+use super::api::{own_window_or_fail, send};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Then};
@@ -36,22 +35,17 @@ pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
     if size != 0 {
         if buffer == 0 {
             return Err(unsupported("GetWindowTextA", User32Case::NullBuffer));
         }
-        if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)? {
+        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &[0])? {
             return Ok(reply);
         }
     }
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextA", User32Case::OtherThreadsWindow));
+    if let Err(reply) = own_window_or_fail(ctx, "GetWindowTextA", hwnd)? {
+        return Ok(reply);
     }
     // 大きさ 0 は送らずに 0 (guest/wintext.golden の own.zero)。
     if size == 0 {
@@ -69,13 +63,8 @@ pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextLengthA", User32Case::OtherThreadsWindow));
+    if let Err(reply) = own_window_or_fail(ctx, "GetWindowTextLengthA", hwnd)? {
+        return Ok(reply);
     }
     send(ctx, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
 }
@@ -91,13 +80,12 @@ fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
-    let at = ctx.at();
     let Some(text) = ctx.dll().window(handle.0).map(|window| window.text.clone()) else {
         return Ok(Reply::Return(0));
     };
     // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
     if size.cast_signed() < 0 {
-        return match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)? {
+        return match ctx.write_or_raise(Va::new(buffer), &[0])? {
             Ok(()) => Ok(Reply::Return(0)),
             Err(reply) => Ok(reply),
         };
@@ -111,7 +99,7 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: 
     }
     let mut copied = text.get(..count).map_or_default(<[u8]>::to_vec);
     copied.push(0);
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &copied).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &copied)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))

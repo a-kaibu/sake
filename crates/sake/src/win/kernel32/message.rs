@@ -340,9 +340,9 @@ fn laid(api: &'static str, width: Width, text: &str, code_page: CodePage, size: 
     let units: Vec<u16> = text.encode_utf16().collect();
     let wide = u32::try_from(units.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;
     let (mut bytes, len, placed) = match width {
-        Width::Wide => (units.iter().flat_map(|unit| unit.to_le_bytes()).collect(), wide, wide_placed(wide, size)),
+        Width::Wide => (crate::guest::le_bytes(&units), wide, wide_placed(wide, size)),
         Width::Narrow => {
-            let bytes = path::encode_text(text, code_page).map_err(|_| unsupported(api, Kernel32Case::CharNotIn932))?;
+            let bytes = path::encode_units(&units, code_page).map_err(|_| unsupported(api, Kernel32Case::CharNotIn932))?;
             let narrow = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;
             let placed = narrow_placed(wide, narrow, size);
             if let Placed::Cut(kept) = placed {

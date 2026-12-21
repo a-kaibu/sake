@@ -20,6 +20,7 @@ use crate::win::{Reply, access_violation};
 use crate::end::End;
 use crate::guest::Va;
 use crate::mem::Memory;
+use crate::text::Wide;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
@@ -139,6 +140,17 @@ impl<const N: usize> Layout for [u8; N] {
     }
 }
 
+impl Layout for crate::win::geom::Rect<i32> {
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
+    #[flux_rs::spec(fn<F>(F) -> Result<crate::win::geom::Rect<i32>, GuestError>)]
+    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError> {
+        let mut bytes = [0u8; 16];
+        fill(&mut bytes)?;
+        Ok(Self::from_bytes(bytes))
+    }
+}
+
 /// `addr` にある `T` を読む。
 ///
 /// # 契約
@@ -221,6 +233,20 @@ pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: 
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Vec<u8>>, GuestError>)]
 pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
     env.mem(process, |mem| mem.read_c_string(addr, limit))?.map_err(GuestError::Fault)
+}
+
+/// `addr` から 0 で終わる UTF-16 の文字列を、終わりの 0 を含めずに読む (W 版の関数の文字列の引数を読む唯一の口)。
+///
+/// # 契約
+/// - 拒む: 終わりまでに触れられなければ `Fault`、kome の失敗なら `End`
+/// - 後: 終わりの 0 を含めない単位の並み (対になっていないサロゲートもそのまま)。`limit` 単位までに 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
+#[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Wide>, GuestError>)]
+pub(crate) fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
+    Ok(env.mem(process, |mem| mem.read_wide_string(addr, limit))?.map_err(GuestError::Fault)?.map(Wide::new))
 }
 
 /// `addr` から `len` バイトへ `access` で触れられるかを確かめる。内容は読まない。
@@ -323,7 +349,7 @@ impl Batch<'_, '_> {
 /// - 後: `steps` の結果
 /// - 変える: env
 /// - 失敗: 変えうる env — `steps` が書いた所は残る
-pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, steps: impl FnOnce(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
+pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
     env.mem(process, |mem| steps(&mut Batch { mem }))
 }
 

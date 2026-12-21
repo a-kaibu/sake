@@ -60,12 +60,12 @@ impl Batch {
         if count == 0 {
             return None;
         }
-        let mut functions = Vec::new();
-        unsigned(&mut functions, u64::try_from(count).ok()?);
-        let mut exports = Vec::new();
-        unsigned(&mut exports, u64::try_from(count).ok()?);
-        let mut code = Vec::new();
-        unsigned(&mut code, u64::try_from(count).ok()?);
+        // 関数・export・コードの節は、どれも要素の数で始まる。
+        let [mut functions, mut exports, mut code] = [(); 3].map(|()| Vec::new());
+        let elements = u64::try_from(count).ok()?;
+        for section in [&mut functions, &mut exports, &mut code] {
+            unsigned(section, elements);
+        }
         for (index, part) in parts.iter().enumerate() {
             unsigned(&mut functions, first.ty);
             let name = export_name(index);
