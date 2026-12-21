@@ -1,0 +1,14 @@
+--- guest/showpoparea.golden
++++ windows-2025/showpoparea
+@@ -24 +24 @@
+-  proc msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=0x00000000
++  proc msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+@@ -61,8 +60,0 @@
+-proc msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-ret msg=0x00000086 result=0x00000001
+-proc msg=0x00000006 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-ret msg=0x00000006 result=0x00000000
+-proc msg=0x0000001c error=0x00000000 wparam=0x00000000
+-ret msg=0x0000001c result=0x00000000
+-proc msg=0x00000008 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-ret msg=0x00000008 result=0x00000000

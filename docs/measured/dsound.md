@@ -36,3 +36,12 @@
 - DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。
 - 一次バッファの旗は DSBCAPS_PRIMARYBUFFER だけか、CTRLVOLUME か STICKYFOCUS を足して作れ、GetCaps は LOCSOFTWARE (8) を足した旗を返す。GLOBALFOCUS (0x8001) は E_INVALIDARG で、出力先に触れない (NULL も書かない)。
 - 二次バッファ (0x80E0) の GetCaps は 0x80E8。複製も同じ。IDirectSoundBuffer8 の照会は E_NOINTERFACE。
+
+## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
+
+- Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・
+  GetSpeakerConfig・SetSpeakerConfig は DSERR_UNINITIALIZED (0x887800AA) で、出力先にも最後のエラーにも触れない。
+- Initialize(NULL) は DS_OK と最後のエラー 0、二度目は DSERR_ALREADYINITIALIZED で最後のエラーを変えない。後の答えは DirectSoundCreate の装置と同じ。
+- 7 の装置も 0x24 の DSBUFFERDESC (guid3DAlgorithm が 0) を受ける。
+- DuplicateSoundBuffer の NULL のバッファは E_INVALIDARG で、出力先に触れない。
+- GetSpeakerConfig は毎回最後のエラーを 0x36B7 にする (DirectSoundCreate の装置でも、COM を初期化していなくても)。DirectSoundCreate の成功は最後のエラーを 0 にする。
