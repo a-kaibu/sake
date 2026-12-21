@@ -30,6 +30,8 @@ const WEEKLY: &str = ".github/workflows/weekly.yml";
 const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
 const KANI_PY: &str = "scripts/ci/kani.py";
+/// リンターは最適化した試験のビルドで動かす (既定の dev では構文木の走査が 8 倍遅い)。
+const LINTER: &str = "        run: cargo run -q --locked --profile test -p sake-lint\n";
 /// CI が全ての証明を解く段と、その照合の自己試験の段。
 const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
 /// crate ごとに一度の `cargo kani` の呼び方。
@@ -112,6 +114,9 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     drafts(&found, report);
+    if !ci.contains(LINTER) {
+        report.add(CI, 1, format!("CI が `{}` を走らせていない", LINTER.trim()));
+    }
     for step in SHARDED {
         if let Some(at) = ci.lines().position(|row| row.contains(step)) {
             report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
@@ -190,6 +195,11 @@ fn heavy_on_draft(repo: &mut Repo) {
 /// 自己試験: 早いジョブが下書きの PR で走らない。
 fn light_skipped(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: {OPEN} && {READY}\n"), 1));
+}
+
+/// 自己試験: リンターを最適化せずに動かす。
+fn slow_linter(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(LINTER, "        run: cargo run -q --locked -p sake-lint\n"));
 }
 
 /// 自己試験: 変異試験の道具をソースから作る。
@@ -271,7 +281,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
     check: ci_queue,
-    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
+    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };

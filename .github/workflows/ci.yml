@@ -62,7 +62,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: sake-lint
-        run: cargo run -q --locked -p sake-lint
+        run: cargo run -q --locked --profile test -p sake-lint
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホスト、wasm32)
