@@ -240,6 +240,23 @@ void entry(void) {
     release("both.free", top);
     handle("both.base", "plugbase.dll", NULL);
 
+    /* 依存として読み込まれただけの DLL のハンドルを放す。 */
+    top = load_ex("held", "plug\\plugtop.dll", ALTERED);
+    base = GetModuleHandleA("plugbase.dll");
+    release("held.free_base", base);
+    handle("held.base", "plugbase.dll", base);
+    release("held.free_top", top);
+    handle("held.top", "plugtop.dll", NULL);
+    handle("held.base_after", "plugbase.dll", NULL);
+
+    /* 実行ファイルのディレクトリに依存が無くても、もう読み込んであれば旗 0 で読める。 */
+    base = load_ex("first_base", "plug\\plugbase.dll", 0);
+    top = load_ex("then_top", "plug\\plugtop.dll", 0);
+    release("then.free_base", base);
+    handle("then.base", "plugbase.dll", base);
+    release("then.free_top", top);
+    handle("then.base_after", "plugbase.dll", base);
+
     load_ex("fail", "plug\\plugfail.dll", ALTERED);
     handle("fail.top", "plugfail.dll", NULL);
     handle("fail.base", "plugbase.dll", NULL);
