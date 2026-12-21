@@ -101,21 +101,8 @@ pub(in crate::win) fn read_name_wide(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     if name == 0 {
         return Ok(Name::Null);
     }
-    let mut units = Vec::new();
-    loop {
-        let offset = u32::try_from(units.len().saturating_mul(2)).map_err(|_| unsupported(api, Kernel32Case::NameOverMaxPath))?;
-        let mut pair = [0u8; 2];
-        abi::read_into(ctx.process(), ctx.env(), Va::new(name.wrapping_add(offset)), &mut pair).or_unsupported(api, Kernel32Case::UnreadableName)?;
-        let unit = u16::from_le_bytes(pair);
-        if unit == 0 {
-            break;
-        }
-        if units.len() >= MAX_PATH_CHARS {
-            return Err(unsupported(api, Kernel32Case::NameOverMaxPath));
-        }
-        units.push(unit);
-    }
-    named(api, units)
+    let units = abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_unsupported(api, Kernel32Case::UnreadableName)?;
+    named(api, units.ok_or(unsupported(api, Kernel32Case::NameOverMaxPath))?.into_units())
 }
 
 /// UTF-16 の名前 `units` の引数の種類。

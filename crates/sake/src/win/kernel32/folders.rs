@@ -16,6 +16,7 @@ use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
+use crate::text::Wtf8;
 use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
@@ -61,7 +62,7 @@ const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS], &[WINDOWS, TEMP], &[WINDOWS, SYST
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
     for parts in SYSTEM_DIRS {
-        let path = HostPath::new(parts.iter().map(|part| (*part).to_owned()).collect());
+        let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
         match env.host.change(&path, Change::CreateDirectory) {
             Ok(()) | Err(StorageError::AlreadyExists) => {}
             Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
@@ -138,7 +139,7 @@ pub(crate) enum Chars {
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。
 ///
 /// # 契約
-/// - 拒む: NULL の名前、MAX_PATH を超える名前、対にならないサロゲート、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -153,23 +154,11 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
     if name == 0 {
         return Err(unsupported(api, Kernel32Case::NullName));
     }
-    let mut units = Vec::new();
-    loop {
-        let offset = u32::try_from(units.len().saturating_mul(2)).unwrap_or(u32::MAX);
-        let mut pair = [0u8; 2];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), Va::new(name.wrapping_add(offset)), &mut pair).or_fault()? {
-            return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault))));
-        }
-        let unit = u16::from_le_bytes(pair);
-        if unit == 0 {
-            break;
-        }
-        if units.len() >= MAX_PATH_CHARS {
-            return Err(unsupported(api, Kernel32Case::NameOverMaxPath));
-        }
-        units.push(unit);
-    }
-    let text = String::from_utf16(&units).map_err(|_| unsupported(api, Kernel32Case::UnpairedSurrogate))?;
+    let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
+        Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
+    };
     match resolve_wide(&text, &ctx.dll().current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
@@ -592,7 +581,7 @@ fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) 
             Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
             Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::TempPathInvalidName)),
         },
-        None => current_name(&HostPath::new(vec![WINDOWS.to_owned()]), code_page).map_err(|error| match error {
+        None => current_name(&HostPath::new(vec![Wtf8::from(WINDOWS)]), code_page).map_err(|error| match error {
             PathError::Unsupported(case) => unsupported(API, case),
             PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
         })?,
@@ -716,7 +705,7 @@ fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(siz
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &[&str], Out) -> Result<Reply, End>)]
 fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, parts: &[&str], out: Out) -> Result<Reply, End> {
-    let path = HostPath::new(parts.iter().map(|part| (*part).to_owned()).collect());
+    let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
     let name = current_name(&path, ctx.core().code_page).map_err(|error| match error {
         PathError::Unsupported(case) => unsupported(api, case),
         PathError::Guest(_) => state("システムのディレクトリの名前の誤り"),

@@ -2,6 +2,7 @@
 //! されること、記録の改変・実行ファイルの違い・設定の違いを再生が見つけること、縮めた記録が
 //! 同じ終わり方で再生されることを確かめる。実ホストの記録は sake-cli の試験がコマンドとして確かめる。
 
+use sake::text::Wtf8;
 use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
@@ -321,7 +322,7 @@ fn a_listing_is_recorded_and_replayed() {
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::List { .. })).unwrap();
     if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
-        *path = sake::host::HostPath::new(vec!["elsewhere".to_owned()]);
+        *path = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
     }
     assert!(matches!(trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
 }

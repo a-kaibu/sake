@@ -3,6 +3,7 @@
 
 use super::{Event, ReplayError, Words, error, hex};
 use crate::host::{Listed, ListedKind, StorageError};
+use crate::text::Wtf8;
 
 /// `list` の行: `list <道筋> ok <数> <名前> <file <長さ>|dir>…`、`list <道筋> err <失敗>`。
 ///
@@ -30,7 +31,7 @@ pub(super) fn line(path: &str, result: &Result<Vec<Listed>, StorageError>) -> St
 /// `list` の後ろの語を読む。
 ///
 /// # 契約
-/// - 拒む: 形の違う中身 (ok か err でない、数と並びの食い違い、UTF-8 でない名前、file か dir でない種類) は `Format`
+/// - 拒む: 形の違う中身 (ok か err でない、数と並びの食い違い、WTF-8 でない名前、file か dir でない種類) は `Format`
 /// - 後: `line` の書いた行のやり取り @test(sake::trace the_text_format_is_refused_line_by_line)
 /// - 変える: words
 /// - 失敗: 変えうる words — 読んだ語の位置まで進む
@@ -41,7 +42,7 @@ pub(super) fn read(words: &mut Words<'_>) -> Result<Event, ReplayError> {
             let count = words.u64()?;
             let mut listed = Vec::new();
             for _ in 0..count {
-                let name = String::from_utf8(words.hex()?).map_err(|_| words.bad("UTF-8 の名前"))?;
+                let name = Wtf8::from_bytes(words.hex()?).ok_or_else(|| words.bad("WTF-8 の名前"))?;
                 let kind = match words.word()? {
                     "file" => ListedKind::File { len: words.u64()? },
                     "dir" => ListedKind::Directory,

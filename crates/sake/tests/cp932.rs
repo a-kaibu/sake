@@ -109,8 +109,9 @@ mod cp932 {
         let mut only_windows = Vec::new();
         for unit in 0..=u16::MAX {
             let windows = bytes_of(encode(unit, false));
-            let whatwg = String::from_utf16(&[unit]).ok().and_then(|text| {
-                let (bytes, _, unmappable) = encoding_rs::SHIFT_JIS.encode(&text);
+            // 一単位の文字 (サロゲートは文字でないので WHATWG の符号化に渡せない)。
+            let whatwg = sake::text::Wtf8::from_units(&[unit]).as_str().and_then(|text| {
+                let (bytes, _, unmappable) = encoding_rs::SHIFT_JIS.encode(text);
                 (!unmappable).then(|| bytes.into_owned())
             });
             match (windows, whatwg) {

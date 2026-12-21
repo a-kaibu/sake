@@ -20,6 +20,7 @@ use crate::win::{Reply, access_violation};
 use crate::end::End;
 use crate::guest::Va;
 use crate::mem::Memory;
+use crate::text::Wide;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
@@ -221,6 +222,20 @@ pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: 
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Vec<u8>>, GuestError>)]
 pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
     env.mem(process, |mem| mem.read_c_string(addr, limit))?.map_err(GuestError::Fault)
+}
+
+/// `addr` から 0 で終わる UTF-16 の文字列を、終わりの 0 を含めずに読む (W 版の関数の文字列の引数を読む唯一の口)。
+///
+/// # 契約
+/// - 拒む: 終わりまでに触れられなければ `Fault`、kome の失敗なら `End`
+/// - 後: 終わりの 0 を含めない単位の並み (対になっていないサロゲートもそのまま)。`limit` 単位までに 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
+#[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Wide>, GuestError>)]
+pub(crate) fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
+    Ok(env.mem(process, |mem| mem.read_wide_string(addr, limit))?.map_err(GuestError::Fault)?.map(Wide::new))
 }
 
 /// `addr` から `len` バイトへ `access` で触れられるかを確かめる。内容は読まない。
