@@ -93,7 +93,7 @@
 - 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
   FreeLibrary は待たない。
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
-  FLS の後始末の関数も錠に入ってから呼ばれる。
+  終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
 
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 

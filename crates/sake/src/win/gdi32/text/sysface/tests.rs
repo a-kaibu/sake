@@ -56,3 +56,10 @@ fn the_pgothic_advances_follow_hmtx() {
     let gothic_letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.faces[0].advances[usize::from(glyph(&file, 0, ch))])).sum();
     assert_eq!(gothic_letters, 6656);
 }
+
+#[test]
+fn the_faces_share_one_copy_of_the_strikes() {
+    let file = gothic();
+    assert_eq!(file.strikes.len(), 1);
+    assert_eq!(file.faces.iter().map(|face| face.strikes).collect::<Vec<_>>(), [Some(0); 3]);
+}

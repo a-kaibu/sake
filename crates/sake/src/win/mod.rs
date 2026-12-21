@@ -201,6 +201,15 @@ pub enum Direction {
     },
 }
 
+/// ローダの錠が空いてから続ける所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoaderResume {
+    /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
+    Entry,
+    /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
+    EndThread(u32),
+}
+
 /// スレッドが止まっている理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pending {
@@ -216,8 +225,11 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
-    /// ローダの錠の待機。空いたら続ける所からやり直す。
-    Loader,
+    /// ローダの錠の待機。
+    Loader {
+        /// 錠が空いてから続ける所。
+        resume: LoaderResume,
+    },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。

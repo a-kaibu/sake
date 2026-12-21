@@ -5,6 +5,7 @@
 //! 太字・斜体の合成と、測っていない形の面は `SystemError` で断る。
 
 use super::font::Font;
+use super::strike::{Dots, StrikeError};
 use super::sysface::{CharRange, Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
@@ -225,16 +226,103 @@ fn sized<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<
 /// 文字 `code` (Unicode の符号位置) の送り幅 (画素)。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
-/// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters) @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
+/// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`、送り幅を字の命令が変える文字 ([`hinted`]) は `Unmeasured`
+/// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters、guest/strikes.golden) @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<i32, SystemError> {
     let (found, size) = sized(files, face, logical)?;
-    let glyph = found.cmap.iter().find(|(cp, _)| *cp == code).ok_or(SystemError::MissingGlyph)?.1;
+    let glyph = glyph_of(found, code).ok_or(SystemError::MissingGlyph)?;
     let units = found.advances.get(usize::from(glyph)).or(found.advances.last()).ok_or(SystemError::NoFace)?;
+    if hinted(code, found.fixed_pitch, *units == found.upm, size) {
+        return Err(SystemError::Unmeasured);
+    }
     scaled(u32::from(*units), size, found.upm).ok_or(SystemError::Unsized)
+}
+
+/// 送り幅が hmtx を大きさに比べた値にならないことがある文字か。
+///
+/// Windows 実機 (CI の windows-2025、msgothic.ttc の 10 から 22 画素): 等幅の面の奇数の大きさでは、漢字やかなの送り幅が半角の幅の
+/// 二倍 (11 画素で 12)、ギリシャ文字やキリル文字は大きさのまま (11) に分かれる。可変の幅の面では、半角のカナのいくつかが 1 画素広い。
+///
+/// # 契約
+/// - 後: ASCII は偽。等幅の面は、全角 (送り幅が em) で大きさが奇数なら真。可変の幅の面は、半角のカナ (U+FF61 から U+FF9F) なら真 @kani(gdi_system_hinted) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号位置と大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool, bool, u32) -> bool)]
+pub(super) const fn hinted(code: u32, fixed: bool, full: bool, ppem: u32) -> bool {
+    if code < 0x80 {
+        false
+    } else if fixed {
+        full && ppem & 1 == 1
+    } else {
+        code >= 0xFF61 && code <= 0xFF9F
+    }
+}
+
+/// 埋め込みビットマップで一行を並べられない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineError {
+    /// 面の寸法を引けない。
+    System(SystemError),
+    /// 像を引けない。
+    Strike(StrikeError),
+}
+
+/// 埋め込みビットマップで並べた一行の文字。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// 行の幅 (送り幅の和)。
+    pub width: i32,
+    /// 行の高さ (tmHeight)。
+    pub height: i32,
+    /// 行の上端から基準の線まで (tmAscent)。
+    pub ascent: i32,
+    /// 文字ごとの (行の左端からのペンの位置, 像)。
+    pub glyphs: Vec<(i32, Dots)>,
+}
+
+/// 文字の並び `codes` (Unicode の符号位置) を、面の埋め込みビットマップで一行に並べる。
+///
+/// # 契約
+/// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、下線か打ち消し線なら `Unmeasured`、その大きさの像か文字の像を引けなければ `Strike`、32 ビットに収まらなければ `Unsized`
+/// - 後: ペンは文字ごとに [`advance`] だけ進み、tmAscent は usWinAscent を [`scaled`] にした値 (Windows 実機 guest/strikes.golden) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, LineError>)]
+pub(super) fn strike_line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line, LineError> {
+    let (found, size) = sized(files, face, logical).map_err(LineError::System)?;
+    if logical.is_decorated() {
+        return Err(LineError::System(SystemError::Unmeasured));
+    }
+    let strikes = files.get(face.file).zip(found.strikes).and_then(|(file, index)| file.strikes.get(index)).ok_or(LineError::Strike(StrikeError::NoStrike))?;
+    if !strikes.has(size) {
+        return Err(LineError::Strike(StrikeError::NoStrike));
+    }
+    let mut width = 0i32;
+    let mut glyphs = Vec::with_capacity(codes.len());
+    for &code in codes {
+        let glyph = glyph_of(found, code).ok_or(LineError::System(SystemError::MissingGlyph))?;
+        glyphs.push((width, strikes.dots(size, glyph).map_err(LineError::Strike)?));
+        width = width.checked_add(advance(files, face, logical, code).map_err(LineError::System)?).ok_or(LineError::System(SystemError::Unsized))?;
+    }
+    let height = i32::try_from(size).map_err(|_| LineError::System(SystemError::Unsized))?;
+    let ascent = scaled(u32::from(found.win_ascent), size, found.upm).ok_or(LineError::System(SystemError::Unsized))?;
+    Ok(Line { width, height, ascent, glyphs })
+}
+
+/// 面 `face` の文字 `code` のグリフの番号 (対応の並びは符号位置の順なので、半分ずつ狭めて探す)。
+///
+/// # 契約
+/// - 拒む: 文字が面の対応に無ければ `None`
+/// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
+fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+    let at = face.cmap.partition_point(|(have, _)| *have < code);
+    face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)
 }
 
 /// tmHeight (em の画素の数。ダイアログの基準の単位の高さ)。

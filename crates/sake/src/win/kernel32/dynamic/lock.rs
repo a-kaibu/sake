@@ -1,11 +1,11 @@
 //! ローダの錠: DLL の初期化の関数を呼ぶ間と、ゲストの DLL の読み込みと解放の間、一つのスレッドだけが持つ (guest/loaderlock.golden)。
 //!
-//! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、呼ばれた入口からやり直す。
+//! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、呼ばれた入口か、スレッドの終わりの続きへ進む。
 
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use crate::end::{End, or_limit};
-use crate::win::{Env, Pending, Reply, Windows, state};
+use crate::win::{Env, LoaderResume, Pending, Reply, Windows, state};
 
 /// 錠の状態。
 #[derive(Debug, Default)]
@@ -38,15 +38,15 @@ pub(super) const fn entered(depth: u32, mine: bool) -> Option<u32> {
 }
 
 impl Windows {
-    /// スレッド `thread` がローダの錠に入る。他のスレッドが持っていれば、空くまで待つ答えを返し、空いたら呼ばれた入口からやり直す。
+    /// スレッド `thread` がローダの錠に入る。他のスレッドが持っていれば、空くまで待つ答えを返し、空いたら `resume` から続ける。
     ///
     /// # 契約
     /// - 拒む: 深さか待つ数があふれれば内部の不変条件の違反、合図を作れなければ `Limit`、kome の失敗は `End`
     /// - 後: 空いているか自分が持っていれば一つ深く入って `None`。他のスレッドが持っていれば待つ数を足して、スレッドを止める答え @test(sake::guests loaderlock::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<Reply>, End>)]
-    pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<Reply>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
+    pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
         let process = self.core.process;
         let lock = &mut self.kernel32.loader.lock;
         let (depth, mine) = lock.owner.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
@@ -68,7 +68,7 @@ impl Windows {
             match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))?.map_err(End::Limit)? {
                 WaitStart::Blocked => {
                     lock.waiting = waiting;
-                    return Ok(Some(Reply::Block(Pending::Loader)));
+                    return Ok(Some(Reply::Block(Pending::Loader { resume })));
                 }
                 WaitStart::Done(_) => {}
             }

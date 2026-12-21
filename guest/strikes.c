@@ -3,7 +3,10 @@
  * 白黒の字の像 (EBLC・EBDT) を持ち、Windows はその大きさでは輪郭でなく像をそのまま置く (体験版 2037 の設定の窓の字は 12 画素)。
  *
  * - size: 大きさごとの、点の並びのハッシュ。面と大きさ、CP932 の先頭バイトごとに 94 字を二行に分けて描き、行の幅も書く。
- *   ascii は 0x20 から 0x7e、kana は半角のカナ 0xa1 から 0xdf。
+ *   ascii は 0x20 から 0x7e、kana は半角のカナ 0xa1 から 0xdf (等幅の面だけ)。全角は偶数の大きさだけ (12 画素は全ての先頭バイト、
+ *   他は 0x81 から 0x83・0x88・0x98・0xea): 奇数の大きさと可変の幅の
+ *   半角のカナは、字の命令 (TrueType の hinting) が送り幅を変える (docs/measured/gdi32.md)。
+ * - clear: 背景を塗らない (TRANSPARENT) 描き方の 10 画素の「g|」の点。行の下端の外の点が切れるか。
  * - row: 「あ漢A」を描いた 12 画素の点 (# は文字の色)。
  */
 #include "out.h"
@@ -53,6 +56,8 @@ IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 IMPORT BOOL WINAPI TextOutA(HANDLE dc, int x, int y, LPCSTR text, int length);
 IMPORT BOOL WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR text, int length, SIZE *size);
+IMPORT BOOL WINAPI PatBlt(HANDLE dc, int x, int y, int cx, int cy, DWORD rop);
+IMPORT int WINAPI SetBkMode(HANDLE dc, int mode);
 IMPORT BOOL WINAPI GdiFlush(void);
 
 #define WIDTH 1152
@@ -63,20 +68,20 @@ static DWORD *bits;
 static HANDLE memory;
 
 static void clear(void) {
-    int i;
-    GdiFlush();
-    for (i = 0; i < WIDTH * HEIGHT; i++) {
-        bits[i] = WHITE;
-    }
+    PatBlt(memory, 0, 0, WIDTH, HEIGHT, 0x00FF0062u);
 }
 
-/* 点の並びの FNV-1a。黒と白の他の色は色ごと混ぜる。 */
-static DWORD hash(void) {
+/* 行の範囲と周りの 2 画素の、点の並びの FNV-1a。黒と白の他の色は色ごと混ぜる。 */
+static DWORD hash(const SIZE *size) {
     DWORD value = 0x811C9DC5u;
-    int i;
+    int x;
+    int y;
     GdiFlush();
-    for (i = 0; i < WIDTH * HEIGHT; i++) {
-        value = (value ^ (bits[i] & WHITE)) * 0x01000193u;
+    for (y = 0; y < size->cy + 2; y++) {
+        const DWORD *row = &bits[y * WIDTH];
+        for (x = 0; x < size->cx + 4; x++) {
+            value = (value ^ (row[x] & WHITE)) * 0x01000193u;
+        }
     }
     return value;
 }
@@ -87,7 +92,7 @@ static void drawn(const char *name, const char *text, int length) {
     TextOutA(memory, 2, 1, text, length);
     GetTextExtentPoint32A(memory, text, length, &size);
     put(name);
-    put_hex(hash());
+    put_hex(hash(&size));
     put(" ");
     put_hex((DWORD)size.cx);
     put(",");
@@ -119,10 +124,12 @@ static void face(const char *name, const char *english, int height) {
     for (i = 0; i < 63; i++) {
         text[i] = (char)(0xA1 + i);
     }
-    drawn("\r\n kana=", text, 63);
+    if (english[3] == 'G') {
+        drawn("\r\n kana=", text, 63);
+    }
     for (lead = 0x81; lead <= 0xEA; lead++) {
         int part;
-        if ((lead >= 0x85 && lead <= 0x87) || (lead >= 0xA0 && lead <= 0xDF)) {
+        if ((height & 1) != 0 || (height != 12 && lead > 0x83 && lead != 0x88 && lead != 0x98 && lead != 0xEA) || (lead >= 0x85 && lead <= 0x87) || (lead >= 0xA0 && lead <= 0xDF)) {
             continue;
         }
         put("\r\n lead=");
@@ -164,6 +171,31 @@ static void face(const char *name, const char *english, int height) {
     DeleteObject(made);
 }
 
+static void clipped(void) {
+    static const LOGFONTA FONT = {10, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
+    HANDLE made = CreateFontIndirectA(&FONT);
+    HANDLE old = SelectObject(memory, made);
+    int x;
+    int y;
+    clear();
+    line("clear.mode", (DWORD)SetBkMode(memory, 1));
+    TextOutA(memory, 2, 1, "g|", 2);
+    GdiFlush();
+    for (y = 0; y < 14; y++) {
+        char row[16];
+        for (x = 0; x < 14; x++) {
+            row[x] = (bits[y * WIDTH + x] & WHITE) == 0 ? '#' : '.';
+        }
+        row[14] = 0;
+        put(" row ");
+        put(row);
+        put("\r\n");
+    }
+    SetBkMode(memory, 2);
+    SelectObject(memory, old);
+    DeleteObject(made);
+}
+
 void entry(void) {
     BITMAPINFO1 info = {40, WIDTH, -HEIGHT, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
     int height;
@@ -177,6 +209,7 @@ void entry(void) {
     face("pgothic", "MS PGothic", 12);
     face("pgothic", "MS PGothic", 16);
     face("uigothic", "MS UI Gothic", 12);
+    clipped();
     put("strikes: exit\r\n");
     ExitProcess(42);
 }

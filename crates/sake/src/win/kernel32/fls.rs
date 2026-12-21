@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::guest::Va;
-use crate::win::callback::{Arg, Callback, FlsCleanup, FlsDone, Then};
+use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::error::WinError;
@@ -229,7 +229,8 @@ pub(in crate::win) fn returned(win: &mut Windows, env: &mut Env<'_>, thread: Thr
     }
     match done {
         FlsDone::Return(value) => Ok(Reply::Return(value)),
-        FlsDone::End(ending) => win.detach(env, thread, ending),
+        FlsDone::End(Ending::Thread(code)) => win.end_cleaned(env, thread, code),
+        FlsDone::End(ending @ Ending::Process(_)) => win.detach(env, thread, ending),
     }
 }
 

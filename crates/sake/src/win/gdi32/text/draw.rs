@@ -263,8 +263,8 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 ///
 /// # 契約
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
-/// - 拒む: 上記の長さ 0 のほかはメモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功では最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows)
+/// - 拒む: 埋め込みビットマップの大きさの機械のフォントは [`super::strike_draw::text_out`] の拒むもの。他は上記の長さ 0 のほかはメモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功では最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -285,6 +285,9 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
         // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
         TextLength::Skip => return Ok(Reply::Return(1)),
         TextLength::Draw => {}
+    }
+    if super::strike_draw::strike_font(ctx.dll(), dc).is_some() {
+        return super::strike_draw::text_out(ctx, API, dc, (x.cast_signed(), y.cast_signed()), (text, len));
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;

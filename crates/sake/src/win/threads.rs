@@ -259,27 +259,42 @@ impl Windows {
         self.notify(env, thread, reason, next, after)
     }
 
-    /// スレッドを `code` で終える。ローダの錠に入ってから (guest/loaderlock.golden の held.fls_cleaned) FLS の後始末の関数を番号の順に呼び、知らせる関数があれば DLL_THREAD_DETACH で
-    /// 呼んでから終わる (Windows 実機の順、guest/flsexit.golden)。
+    /// スレッドを `code` で終える。FLS の後始末の関数を番号の順に呼び (ローダの錠を待たない、guest/loaderlock.golden の held.fls_cleaned)、
+    /// 錠に入ってから、知らせる関数があれば DLL_THREAD_DETACH で呼んで終わる (Windows 実機の順、guest/flsexit.golden)。
     ///
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
-    /// - 後: 他のスレッドがローダの錠を持っていれば、空くまで待って入口からやり直す答え。スレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::detach`] @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 後: スレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
-        if let Some(reply) = self.loader_enter(env, thread)? {
+        let pending = self.kernel32.fls.thread_ends(thread);
+        if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             return Ok(reply);
         }
-        let pending = self.kernel32.fls.thread_ends(thread);
-        match super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
-            Some(reply) => Ok(reply),
-            None => self.detach(env, thread, Ending::Thread(code)),
+        self.end_cleaned(env, thread, code)
+    }
+
+    /// FLS の後始末を終えたスレッドを `code` で終える: ローダの錠に入ってから [`Windows::detach`]。
+    ///
+    /// # 契約
+    /// - 前: `thread` は動いているスレッド @caller
+    /// - 拒む: 錠に入れないか、知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
+    /// - 後: 他のスレッドが錠を持っていれば、空くまで待ってからここをやり直す答え。無ければ [`Windows::detach`] の答え @test(sake::guests loaderlock::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 錠に入った後で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    pub(crate) fn end_cleaned(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if let Some(reply) = self.loader_enter(env, thread, LoaderResume::EndThread(code))? {
+            return Ok(reply);
         }
+        self.detach(env, thread, Ending::Thread(code))
     }
 
     /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、呼んだスレッドの FLS の後始末の関数を番号の順に
@@ -295,7 +310,7 @@ impl Windows {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
-        if let Some(reply) = self.loader_enter(env, thread)? {
+        if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
             return Ok(reply);
         }
         let pending = self.kernel32.fls.thread_ends(thread);
