@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LEDGER = "docs/proofs.tsv"
 # 一つの証明の時間の上限 (秒)。超えた証明は失敗にする。
 LIMIT = 300
-# 同時に解く証明の数。CI の runner (4 CPU・16 GB) で、重い証明が重なっても記憶の使用は 8 GB ほど。
+# 同時に解く証明の数。CI の runner は 4 CPU・16 GB で、重い証明が重なると合わせて 10 GB ほど使う。一つで 4 GB を超える証明は
+# 同じ表を何度も引かない式に直す (日本語の一バイトの写しは、写し方ごとに表を引いて 6.9 GB 使っていた)。
 JOBS = 4
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
