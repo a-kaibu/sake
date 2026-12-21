@@ -66,7 +66,7 @@ const OWNERS: [Owner; 5] = [
             "crates/sake/src/trace/scripted.rs",
         ],
         names: &[
-            "Storage for ", "Namespace for ", "Transfers for ", "Clock for ", "Console for ", "Control for ", "Speaker for ", "Screen for ", "Input for ", "Host for ",
+            "Storage for ", "Namespace for ", "Transfers for ", "Clock for ", "Console for ", "Control for ", "Speaker for ", "Screen for ", "Browser for ", "Input for ", "Host for ",
             "Services for ", "Immediate for ",
         ],
         why: "実行時の中でホストの境界を実装している: OS のホストは sake-host-native、試験の偽のホストは sake-host-fake に置く",

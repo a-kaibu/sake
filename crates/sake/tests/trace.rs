@@ -7,7 +7,7 @@ use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
-use sake::host::StorageError;
+use sake::host::{Browser, Page, PagePlace, PageView, StorageError};
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
@@ -261,6 +261,51 @@ fn a_changed_frame_or_sound_is_found() {
     }
 }
 
+/// HTML の部品の変化は、記録のテキストを通しても同じに再生され、一つでも変えるとちょうどその位置で食い違う。
+#[test]
+fn a_changed_page_is_found() {
+    let view = PageView(0x1_0002);
+    let place = PagePlace { left: -3, top: 14, width: 461, height: 198, shown: false };
+    let pages = [
+        Page::Open { view, place },
+        Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></html>".to_vec() },
+        Page::Place { view, place: PagePlace { shown: true, ..place } },
+        Page::Close { view },
+    ];
+    let mut recorder = trace::Recorder::new(FakeHost::new(Behavior::default()));
+    for page in &pages {
+        recorder.page(page.clone());
+    }
+    let (host, events) = recorder.into_parts();
+    assert_eq!(host.pages(), pages);
+    let read: Vec<Event> = events.iter().map(|event| text::event(&text::line(event), 1).unwrap()).collect();
+    assert_eq!(read, events);
+    let replayed = |shown: &[Page]| {
+        let mut replayer = trace::Replayer::new(events.clone());
+        for page in shown {
+            replayer.page(page.clone());
+        }
+        replayer.finish().map_err(|divergence| divergence.index)
+    };
+    assert_eq!(replayed(&pages), Ok(()));
+    let other = PageView(1);
+    let changes = [
+        (0, Page::Open { view: other, place }),
+        (0, Page::Open { view, place: PagePlace { width: 460, ..place } }),
+        (0, Page::Place { view, place }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(6), html: b"<html></html>".to_vec() }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html><html>".to_vec() }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></htmL>".to_vec() }),
+        (2, Page::Place { view, place }),
+        (3, Page::Close { view: other }),
+    ];
+    for (at, change) in changes {
+        let mut shown = pages.clone();
+        shown[at] = change;
+        assert_eq!(replayed(&shown), Err(at), "{:?}", shown[at]);
+    }
+}
+
 #[test]
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
@@ -363,6 +408,9 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::event("relocate 61 62 move replace ok 4", 1), Ok(Event::Relocate { result: Ok(4), .. })));
     assert!(matches!(text::event("relocate 61 62 copy keep err not-found", 1), Ok(Event::Relocate { result: Err(StorageError::NotFound), .. })));
     for refused in ["relocate 61 62 rename keep ok 1", "relocate 61 62 move maybe ok 1", "relocate 61 62 copy keep fine", "relocate 61 62 copy keep ok"] {
+        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
+    }
+    for refused in ["page paint 1", "page open 1 0 0 4 4 seen", "page open 1 0 0 -4 4 shown", "page place 1 0 0 4 4", "page load 1 0 3 abc", "page close 1 2"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));

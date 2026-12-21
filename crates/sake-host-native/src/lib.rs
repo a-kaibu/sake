@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
 
@@ -512,6 +512,15 @@ impl Speaker for NativeHost {
     /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
+}
+
+impl Browser for NativeHost {
+    // コマンドの実ホストは HTML を描く所を持たない。部品の変化はゲストへ何も返さないので、捨ててもゲストの振る舞いは
+    // 変わらない (受け取るのは公開の接続 sake::session::Session の出力)。
+    /// # 契約
+    /// - 後: 何もしない (端末の実ホストには HTML の表示先が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
+    fn page(&mut self, _page: Page) {}
 }
 
 impl Input for NativeHost {
