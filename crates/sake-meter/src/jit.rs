@@ -168,6 +168,9 @@ pub struct Stats {
 }
 
 impl Stats {
+    /// どれも 0 の内訳 (実行の統括の始まり。const fn から作れる [`Default`])。
+    pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+
     /// 名前を付けた数 (sake-bench の表の列とプロファイラーの記録の `stat` が同じ名前を使う)。
     ///
     /// # 契約

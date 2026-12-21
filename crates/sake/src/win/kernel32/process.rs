@@ -178,7 +178,6 @@ enum Width {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Width, u32, u32, u32) -> Result<Reply, End>)]
 fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Width, module: u32, buffer: u32, size: u32) -> Result<Reply, End> {
-    let at = ctx.at();
     let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
     let table = needs::table_path(ctx, module);
     let text = match (path_source(image.is_some(), table), image, table) {
@@ -197,7 +196,7 @@ fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: W
     let keep = usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?;
     let bytes = written_path(&mut units, width, fits, keep);
     if size != 0
-        && let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_raise(at)?
+        && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)?
     {
         return Ok(reply);
     }
@@ -226,7 +225,7 @@ fn written_path(units: &mut Vec<u16>, width: Width, fits: bool, keep: usize) -> 
     units.push(0);
     match width {
         Width::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
-        Width::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
+        Width::Wide => crate::guest::le_bytes(units),
     }
 }
 
@@ -357,8 +356,7 @@ fn startup_record((desktop, title): (u32, u32), [input, output, error]: [u32; 3]
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Reply, End>)]
 pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
-    let at = ctx.at();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, bytes).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(info, bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

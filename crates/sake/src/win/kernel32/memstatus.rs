@@ -8,7 +8,6 @@
 //! の長さを引いたもの。最後のエラーは変えない。
 
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api};
 use crate::win::Reply;
 use crate::end::End;
@@ -41,12 +40,11 @@ const LENGTH: u32 = 32;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     let avail_virtual = TOTAL_VIRTUAL.saturating_sub(needs::allocated_bytes(ctx));
     let fields = [LENGTH, LOAD, PHYSICAL, PHYSICAL, PAGE_FILE, PAGE_FILE, TOTAL_VIRTUAL, avail_virtual];
     let mut bytes = [0u8; 32];
     for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
         *slot = value.to_le_bytes();
     }
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(status), &bytes).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(Va::new(status), &bytes)?.err().unwrap_or(Reply::Return(0)))
 }

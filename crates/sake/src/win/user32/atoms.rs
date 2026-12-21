@@ -88,7 +88,6 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "SetPropA";
     if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);
@@ -120,7 +119,6 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "GetPropA";
     let props = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window.props.clone(),
@@ -149,7 +147,6 @@ fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "RemovePropA";
     if ctx.dll().window(hwnd).is_none() {
         return Err(unsupported(API, User32Case::MissingWindow));

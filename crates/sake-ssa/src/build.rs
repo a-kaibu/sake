@@ -6,11 +6,11 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Cond;
-use sake_cpu::{Flags, Part, Width};
+use sake_cpu::{Flags, Part, Reg, Width};
 
 use sake_cpu::inst::Trap;
 
-use crate::ir::{Bin, Effect, EffectId, Lazy, LazyKind, Node, Un, Value, Wide};
+use crate::ir::{Bin, Effect, EffectId, Input, Lazy, LazyKind, Node, Un, Value, Wide};
 
 /// 割り算の値 ([`Builder::divide`])。
 #[derive(Clone, Copy, Debug)]
@@ -52,6 +52,19 @@ impl Builder {
         self.full |= value.is_none();
         self.nodes.push(node);
         value.unwrap_or(Value(u32::MAX))
+    }
+
+    /// ブロックの入口のレジスタと EFLAGS の値。
+    ///
+    /// # 契約
+    /// - 後: Reg::ALL の順のレジスタの入力の値と、EFLAGS の入力の値 (この順に足す)
+    /// - 変える: self.full, self.nodes
+    ///
+    /// 篩型で絞らない: 値の番号はグラフの長さで決まり、どの値もありうる
+    #[flux_rs::spec(fn(&mut Self) -> ([Value; 8], Value))]
+    pub(crate) fn entry(&mut self) -> ([Value; 8], Value) {
+        let regs = Reg::ALL.map(|reg| self.push(Node::Input(Input::Reg(reg))));
+        (regs, self.push(Node::Input(Input::Flags)))
     }
 
     /// # 契約

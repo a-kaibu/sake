@@ -27,11 +27,7 @@ fn find_run(lines: &[&str], wanted: &[&str]) -> Option<usize> {
 /// 統括の実行が封じた印でだけつなぎを残し、`Chain::resume` が印の全てを比べる。
 fn links_kept_sealed(repo: &Repo, report: &mut Report) {
     let lines: Vec<&str> = repo.text(DISPATCH).lines().collect();
-    let Some(start) = lines.iter().position(|line| line.contains("pub fn run_metered<")) else {
-        report.add(DISPATCH, 1, "run_metered が無い (実行の入口の名前を変えたら、この規則も直す)");
-        return;
-    };
-    let body = crate::miss_links::method_body(&lines, start);
+    let Some((start, body)) = crate::miss_links::find_method(&lines, DISPATCH, "pub fn run_metered<", "実行の入口", report) else { return };
     match find_run(body, &RESUME) {
         None => report.add(DISPATCH, start.saturating_add(1), "run_metered の始まりが、封じた印が保たれないとき (`!self.chain.resume(bus, gate)`) につなぎと見張りを外していない"),
         Some(at) => {

@@ -3,15 +3,15 @@
 //! 読み込み、まとめても参照実行器と等しい。
 
 use sake_cpu::Reg;
-use sake_cpu::exec::{Bus, Exit, run};
+use sake_cpu::exec::Bus;
 use sake_wasm::TargetProfile;
-use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
+use sake_wasm::abi::{Run, Running, Span, Watch};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::compiler::Compiler;
 use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Limits, Translator};
 use sake_wasmi::Wasmi;
 
-use super::harness::{CODE, DATA, case, program};
+use super::harness::{CODE, DATA, called_like_the_reference, case, compare_case, program, same_for};
 
 /// 長さの違う三つのブロック (どれも `[ebp+4]` を読み、`[ebp+8]` へ書く)。
 const BLOCKS: [&[u8]; 3] = [
@@ -75,16 +75,7 @@ fn a_batch_runs_each_block_like_its_own_module() {
         let budget = u64::try_from(block.insts).unwrap();
         for base in [DATA, 0] {
             cpu.set_reg(Reg::Ebp, base);
-            let (mut expected, mut memory) = (cpu, ram.clone());
-            let reference = run(&mut expected, &mut memory, None, budget);
-            let (mut got, mut actual) = (cpu, ram.clone());
-            let called = engine.call(module, &mut got, &mut actual, Run { budget, sync: Sync::INTEGER }, code, &Chain::default()).unwrap();
-            assert_eq!(called.steps, reference.steps, "{bytes:02x?}");
-            assert_eq!(got, expected, "{bytes:02x?}");
-            assert_eq!(actual, memory, "{bytes:02x?}");
-            if let Exit::Fault(fault) = reference.exit {
-                assert_eq!((called.code, called.fault), (Code::Fault.number(), Some(fault)));
-            }
+            called_like_the_reference(&mut engine, module, code, cpu, &ram, budget, &format!("{bytes:02x?}"));
         }
     }
     for module in modules {
@@ -156,12 +147,7 @@ fn warm_entries_are_loaded_in_one_module() {
     let (ram, cpu) = program(&code);
     let engine = Counting(Wasmi::new().unwrap(), Loads::default());
     let mut translator = Translator::new(engine, profile, Limits::DEFAULT);
-    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
-    let expected = run(&mut expected_cpu, &mut expected_ram, None, 1000);
-    let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
-    let got = translator.run(&mut got_cpu, &mut got_ram, None, 1000).unwrap();
-    assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert_eq!(got_ram, expected_ram);
+    same_for(&mut translator, &ram, cpu, None, 1000);
     let stats = translator.stats();
     let engine = &translator.engine().1;
     assert_eq!((stats.translated, engine.functions, engine.loads), (2, 2, 1), "{stats:?}");
@@ -179,13 +165,7 @@ fn random_programs_run_the_same_when_batched() {
         let engine = Counting(Wasmi::new().unwrap(), Loads::default());
         let mut translator = Translator::new(engine, profile, Limits::DEFAULT);
         for _ in 0..5 {
-            let case = case(seed, count, rewrite);
-            let (mut cpu, mut ram) = (case.cpu, case.ram.clone());
-            let expected = run(&mut cpu, &mut ram, case.gate, case.budget);
-            let (mut got_cpu, mut got_ram) = (case.cpu, case.ram);
-            let got = translator.run(&mut got_cpu, &mut got_ram, case.gate, case.budget).unwrap();
-            assert_eq!((got, got_cpu), (expected, cpu), "種 {seed}");
-            assert_eq!(got_ram, ram, "種 {seed}");
+            compare_case(seed, case(seed, count, rewrite), &mut translator).unwrap();
         }
         loads = loads.wrapping_add(translator.engine().1.loads);
         functions = functions.wrapping_add(translator.engine().1.functions);
@@ -207,12 +187,7 @@ fn a_batch_holds_at_most_batch_most_blocks() {
     code.extend([0x49, 0x75, i8::try_from(back).unwrap().to_le_bytes()[0], 0xF4]);
     let (ram, cpu) = program(&code);
     let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile::OPTIMIZING, Limits::DEFAULT);
-    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
-    let expected = run(&mut expected_cpu, &mut expected_ram, None, 10_000);
-    let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
-    let got = translator.run(&mut got_cpu, &mut got_ram, None, 10_000).unwrap();
-    assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert_eq!(got_ram, expected_ram);
+    same_for(&mut translator, &ram, cpu, None, 10_000);
     let stats = translator.stats();
     let loads = &translator.engine().1;
     assert_eq!((stats.translated, loads.functions, loads.largest, loads.loads), (u64::from(STEPS) + 1, usize::from(STEPS) + 1, BATCH_MOST, 2), "{stats:?}");

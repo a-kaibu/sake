@@ -39,7 +39,7 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
         (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"build\"), &mut files)?;", "ビルドの識別が crate の build script の部品 (build/) を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "files.push(dir.join(\"build.rs\"));", "ビルドの識別が crate の build script を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "walk(&guest.join(\"crt\"), &mut files)?;", "ビルドの識別が C のランタイムのソースを含まない"),
-        (BUILD_RS, repo.text(BUILD_RS), "println!(\"cargo:rerun-if-changed={}\", crates.display());", "ソースが変わってもビルドの識別を計り直さない"),
+        (BUILD_RS, repo.text(BUILD_RS), "for dir in [&crates, &guest.join(\"crt\")] {", "ソースが変わってもビルドの識別を計り直さない"),
     ] {
         if !text.contains(needle) {
             report.add(path, 1, format!("{why} (別のビルドで録った記録を再生してしまう)"));

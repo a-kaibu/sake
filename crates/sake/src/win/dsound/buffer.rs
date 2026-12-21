@@ -263,12 +263,41 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, volume): (u32, u32)) -> Result<Reply, End> {
-    let volume = i32::from_le_bytes(volume.to_le_bytes());
-    if !(-10000..=0).contains(&volume) {
+    set_level(ctx, this, Level::Volume, volume)
+}
+
+/// バッファの符号つきの水準 — 音量 (0 から -10000) とパン (±10000)。
+#[derive(Clone, Copy)]
+enum Level {
+    Volume,
+    Pan,
+}
+
+/// 水準を変える。実機は範囲の外を E_INVALIDARG で断る (dsound.golden)。
+///
+/// # 契約
+/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
+/// - 後: 範囲の内なら、それまでに鳴った音を渡してから覚えて DS_OK。外は E_INVALIDARG で変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
+///
+/// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめて覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, Level, u32) -> Result<Reply, End>)]
+fn set_level(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, level: Level, value: u32) -> Result<Reply, End> {
+    let value = i32::from_le_bytes(value.to_le_bytes());
+    let range = match level {
+        Level::Volume => -10000..=0,
+        Level::Pan => -10000..=10000,
+    };
+    if !range.contains(&value) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
-    buffer_mut(ctx, API, this)?.volume = volume;
+    let buffer = buffer_mut(ctx, API, this)?;
+    *match level {
+        Level::Volume => &mut buffer.volume,
+        Level::Pan => &mut buffer.pan,
+    } = value;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -299,13 +328,7 @@ pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) -> Result<Reply, End> {
-    let pan = i32::from_le_bytes(pan.to_le_bytes());
-    if !(-10000..=10000).contains(&pan) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
-    buffer_mut(ctx, API, this)?.pan = pan;
-    Ok(Reply::Return(DS_OK))
+    set_level(ctx, this, Level::Pan, pan)
 }
 
 /// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。

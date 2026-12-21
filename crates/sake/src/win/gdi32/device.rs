@@ -261,7 +261,7 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
         (SCREEN_BITS, BI_BITFIELDS) => (info.wrapping_add(40), MASKS.to_vec()),
         _ => return Err(unsupported(API, Gdi32Case::OtherBitfieldsLayout)),
     };
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(at), &bytes).or_unsupported(API, Gdi32Case::UnwritableBitmapInfo)?;
     Ok(Reply::Return(lines.min(height)))
 }

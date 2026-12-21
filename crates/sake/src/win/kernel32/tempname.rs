@@ -12,15 +12,15 @@
 mod proofs;
 
 use crate::win::cases::Kernel32Case;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::winmm::timer::tick_count_millis;
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
+use crate::run::CodePage;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -88,6 +88,25 @@ const fn usable_number(number: u16) -> u16 {
     if number == 0 { 1 } else { number }
 }
 
+/// GetTempFileNameA のディレクトリか作る名前 `name` をホストの道にする。
+///
+/// # 契約
+/// - 拒む: 実機で測っていない名前の形と、`resolve` の扱わない名前は `Unsupported`
+/// - 後: ホストの道
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 名前はどのバイト列でも (道にするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &crate::host::HostPath) -> Result<crate::host::HostPath, End>)]
+fn temp_path(name: &[u8], code_page: CodePage, current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
+    const API: &str = "GetTempFileNameA";
+    match resolve(name, code_page, current) {
+        Ok(path) => Ok(path),
+        Err(PathError::Guest(_)) => Err(unsupported(API, Kernel32Case::UnmeasuredTempDirectoryName)),
+        Err(PathError::Unsupported(case)) => Err(unsupported(API, case)),
+    }
+}
+
 /// `GetTempFileNameA(ディレクトリ, 接頭辞, 番号, 入れ物)`。
 ///
 /// # 契約
@@ -113,11 +132,7 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
         return Err(unsupported(API, Kernel32Case::NonAsciiTempPrefix));
     }
     let code_page = ctx.core().code_page;
-    let path = match resolve(&dir, code_page, &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::UnmeasuredTempDirectoryName)),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
+    let path = temp_path(&dir, code_page, &ctx.dll().current_dir)?;
     match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Err(StorageError::IsDirectory) => {}
         Err(StorageError::NotFound | StorageError::PathNotFound) => return ctx.fail(WinError::DIRECTORY, 0),
@@ -133,11 +148,7 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
         for _ in 0..u16::MAX {
             number = usable_number(number);
             let name = temp_name(&dir, &prefix, number);
-            let file = match resolve(&name, code_page, &ctx.dll().current_dir) {
-                Ok(file) => file,
-                Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::UnmeasuredTempDirectoryName)),
-                Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-            };
+            let file = temp_path(&name, code_page, &ctx.dll().current_dir)?;
             match ctx.env().host.open(&file, OpenHow { read: false, write: true, create: Create::New, truncate: false }) {
                 Ok(opened) => {
                     ctx.env().host.close(opened.file);
@@ -160,8 +171,8 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
     };
     let mut bytes = name;
     bytes.push(0);
-    if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+        return Ok(reply);
     }
     if unique == 0 {
         ctx.set_last_error(WinError::SUCCESS)?;

@@ -142,7 +142,6 @@ pub(in crate::win::user32) const fn info_shape(mask: u32, kind: u32, data: u32) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "InsertMenuItemA";
     let Ok([size, mask, kind, _, id, _, _, _, data, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
         return Err(unsupported(API, User32Case::UnreadableMenuItemInfo));
@@ -184,7 +183,6 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetMenuStringA";
     let menus = &ctx.dll().menus;
     if menus.get(menu).is_none() {
@@ -205,7 +203,7 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         if out != 0
             && size != 0
-            && let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &[0]).or_raise(at)?
+            && let Err(reply) = ctx.write_or_raise(Va::new(out), &[0])?
         {
             return Ok(reply);
         }
@@ -218,7 +216,7 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     let shown = text.get(..size.saturating_sub(1).min(text.len())).unwrap_or_default();
     let mut bytes = shown.to_vec();
     bytes.push(0);
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, User32Case::NameTooLong))?))

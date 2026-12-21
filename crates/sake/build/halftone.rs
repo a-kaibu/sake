@@ -1,6 +1,5 @@
 //! 中間調のパレット (CreateHalftonePalette) の表を Windows 実機の出力 guest/halftone.golden から作る。
 
-use std::fmt::Write as _;
 
 use crate::indexed::{MARK, hex, value_error};
 
@@ -40,10 +39,6 @@ pub fn generate(golden: &str) -> Result<String, String> {
     if error != MARK || usize::try_from(count).map_err(|error| error.to_string())? != screen.len() {
         return Err(format!("項目の数 {count} と読んだ項目 {} が違うか、最後のエラーを変える", screen.len()));
     }
-    let listed: Vec<String> = screen.iter().map(|entry| format!("{entry:#010x}")).collect();
-    let mut out = String::new();
-    writeln!(out, "/// Windows 実機で測った中間調のパレット (CreateHalftonePalette) の項目 (guest/halftone.golden から build.rs が作る。画面の DC と NULL の DC で同じ)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub const HALFTONE_ENTRIES: [u32; {}] = [{}];", screen.len(), listed.join(", ")).map_err(|error| error.to_string())?;
-    Ok(out)
+    Ok(crate::emit::u32_table("Windows 実機で測った中間調のパレット (CreateHalftonePalette) の項目 (guest/halftone.golden から build.rs が作る。画面の DC と NULL の DC で同じ)。", "HALFTONE_ENTRIES", &screen))
 }
 

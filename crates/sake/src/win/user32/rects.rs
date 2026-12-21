@@ -6,7 +6,6 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, read_rect_16, unsupported};
 use crate::win::Reply;
@@ -55,9 +54,8 @@ fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Re
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, [i32; 4]) -> Result<(), End>)]
 fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
-    let at = ctx.at();
     let bytes = Rect { left, top, right, bottom }.bytes();
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_raise(at)?.is_err() {
+    if ctx.write_or_raise(Va::new(addr), &bytes)?.is_err() {
         return Err(unsupported(api, User32Case::UnwritableRect));
     }
     Ok(())
@@ -86,7 +84,6 @@ pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -103,7 +100,6 @@ fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -120,7 +116,6 @@ fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if dst == 0 || src == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -174,7 +169,6 @@ pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4]
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let _at = ctx.at();
     transform(ctx, "InflateRect", args, inflate)
 }
 
@@ -187,7 +181,6 @@ fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, En
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let _at = ctx.at();
     transform(ctx, "OffsetRect", args, offset)
 }
 
@@ -200,7 +193,6 @@ fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(TRUE));
     }
@@ -298,7 +290,6 @@ pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let _at = ctx.at();
     combine(ctx, "UnionRect", args, union)
 }
 
@@ -311,7 +302,6 @@ fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End>
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let _at = ctx.at();
     combine(ctx, "IntersectRect", args, intersection)
 }
 
@@ -324,7 +314,6 @@ fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let _at = ctx.at();
     combine(ctx, "SubtractRect", args, difference)
 }
 
@@ -337,7 +326,6 @@ fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, E
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn equal_rect(ctx: &mut Ctx<'_, '_, User>, (a, b): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "EqualRect";
     if a == 0 || b == 0 {
         return Ok(Reply::Return(FALSE));

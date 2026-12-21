@@ -117,7 +117,6 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     match aimed(ctx, "ResumeThread", handle)? {
         Aimed::Live(thread) => match ctx.env().kernel.unsuspend_thread(thread) {
             Ok(previous) => Ok(Reply::Return(previous)),

@@ -152,8 +152,7 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let bytes = match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(logical)).or_raise(at)? {
+    let bytes = match ctx.read_or_raise::<[u8; 16]>(Va::new(logical))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -175,12 +174,11 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "ExtCreatePen";
     if style_count != 0 || user_style != 0 {
         return Err(unsupported(API, Gdi32Case::UserStyle));
     }
-    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(brush)).or_raise(at)? {
+    let [brush_style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush))? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };

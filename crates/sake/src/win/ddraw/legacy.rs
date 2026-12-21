@@ -285,9 +285,23 @@ pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32,
     let current = surface1(ctx.dll(), API, this)?;
     // v2 の記述を作って先頭 0x6c を切り出す — caps の 1 語までが同じ並び。
     let wide = super::surface::describe(current, 0);
+    write_desc1(ctx, API, out, &wide)
+}
+
+/// v2 以降の面の記述 `wide` の先頭 0x6c (v1 の小さい形) を `out` に書いて DD_OK を返す。
+///
+/// # 契約
+/// - 拒む: 記述が 0x6c より短い (内部の不変条件の違反)、書けない出力先なら `End`
+/// - 後: `out` に小さい形の記述を書いて DD_OK
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリに書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u8]) -> Result<Reply, End>)]
+fn write_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, wide: &[u8]) -> Result<Reply, End> {
     let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
     let small = wide.get(..len).ok_or(state("記述の大きさ"))?;
-    write_out(ctx, API, out, small)?;
+    write_out(ctx, api, out, small)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -309,12 +323,7 @@ pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, even
     }
     match super::surface::lock_core(ctx, API, this, rect, flags, event)? {
         super::surface::LockResult::Error(hr) => Ok(Reply::Return(hr)),
-        super::surface::LockResult::Locked(bytes) => {
-            let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
-            let small = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-            write_out(ctx, API, desc, small)?;
-            Ok(Reply::Return(DD_OK))
-        }
+        super::surface::LockResult::Locked(bytes) => write_desc1(ctx, API, desc, &bytes),
     }
 }
 

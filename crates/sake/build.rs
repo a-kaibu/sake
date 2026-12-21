@@ -27,6 +27,8 @@
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
+#[path = "build/emit.rs"]
+mod emit;
 #[path = "build/exports.rs"]
 mod exports;
 #[path = "build/fontlist.rs"]
@@ -159,7 +161,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), sortkey_932, menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, fontfam, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese.clone()];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
@@ -192,32 +194,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-env=SAKE_BUILD={hex}");
     let listed: String = named.iter().flat_map(|(relative, _)| [relative.as_str(), "\n"]).collect();
     fs::write(out.join("build-files.txt"), listed)?;
-    println!("cargo:rerun-if-changed={}", crates.display());
-    println!("cargo:rerun-if-changed={}", root.join("Cargo.toml").display());
-    println!("cargo:rerun-if-changed={}", root.join("Cargo.lock").display());
-    println!("cargo:rerun-if-changed={}", golden.display());
-    println!("cargo:rerun-if-changed={}", metrics.display());
-    println!("cargo:rerun-if-changed={}", first.display());
-    println!("cargo:rerun-if-changed={}", devcaps.display());
-    println!("cargo:rerun-if-changed={}", palette.display());
-    println!("cargo:rerun-if-changed={}", stock.display());
-    println!("cargo:rerun-if-changed={}", icons.display());
-    println!("cargo:rerun-if-changed={}", ctype.display());
-    println!("cargo:rerun-if-changed={}", casemap.display());
-    println!("cargo:rerun-if-changed={}", oemchar.display());
-    println!("cargo:rerun-if-changed={}", exports_golden.display());
-    println!("cargo:rerun-if-changed={}", sortkey_golden.display());
-    println!("cargo:rerun-if-changed={}", sortkey_japanese.display());
-    println!("cargo:rerun-if-changed={}", menu_golden.display());
-    println!("cargo:rerun-if-changed={}", menu_rc.display());
-    println!("cargo:rerun-if-changed={}", localesex.display());
-    println!("cargo:rerun-if-changed={}", mixer_golden.display());
-    println!("cargo:rerun-if-changed={}", parameters.display());
-    for (_, name) in spi::FIRST_ACTIONS { println!("cargo:rerun-if-changed={}", guest.join(format!("{name}.golden")).display()); }
-    println!("cargo:rerun-if-changed={}", manifest.join("build").display());
-    println!("cargo:rerun-if-changed={}", guest.join("crt").display());
-    println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());
-    println!("cargo:rerun-if-changed={}", guest.join("sake.def").display());
+    // 読んだファイルが変われば作り直す (ディレクトリは足したファイルも見る)。
+    for dir in [&crates, &guest.join("crt")] {
+        println!("cargo:rerun-if-changed={}", dir.display());
+    }
+    for (_, path) in &named {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
     Ok(())
 }
 

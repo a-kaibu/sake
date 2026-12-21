@@ -616,10 +616,7 @@ mod tests {
     #[test]
     fn a_program_is_read_with_the_dlls_beside_it() {
         let dir = Scratch::new("program").unwrap();
-        std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
-        std::fs::write(dir.join("b.DLL"), b"MZb").unwrap();
-        std::fs::write(dir.join("a.dll"), b"MZa").unwrap();
-        std::fs::write(dir.join("readme.txt"), b"text").unwrap();
+        dir.write(&[("game.com", b"MZexe".as_slice()), ("b.DLL", b"MZb".as_slice()), ("a.dll", b"MZa".as_slice()), ("readme.txt", b"text".as_slice())]).unwrap();
         std::fs::create_dir_all(dir.join("c.dll")).unwrap();
         let files = read_program(&dir.join("game.com")).unwrap();
         assert_eq!(files.image, b"MZexe");
@@ -649,8 +646,7 @@ mod tests {
         std::fs::write(dir.join("readme.txt"), b"text").unwrap();
         assert!(read_fonts(&dir.join(".")).unwrap_err().contains("フォントのファイル"));
         assert!(read_fonts(&dir.join("none")).unwrap_err().contains("none"));
-        std::fs::write(dir.join("b.TTF"), b"ttf").unwrap();
-        std::fs::write(dir.join("a.ttc"), b"ttc").unwrap();
+        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice())]).unwrap();
         std::fs::create_dir_all(dir.join("c.ttc")).unwrap();
         let fonts = read_fonts(&dir.join(".")).unwrap();
         assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec())]);

@@ -343,7 +343,6 @@ fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (atom, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GlobalGetAtomNameA";
     let atom = low_word(atom);
     let Ok(size) = usize::try_from(size.cast_signed()) else {
@@ -366,7 +365,7 @@ fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (atom, buffer, size):
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_raise(at)?.is_err() {
+    if ctx.write_or_raise(Va::new(buffer), &bytes)?.is_err() {
         return Err(unsupported(API, Kernel32Case::UnwritableOut));
     }
     if fits {

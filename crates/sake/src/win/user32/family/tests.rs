@@ -22,7 +22,7 @@ proptest! {
     /// 点を動かしてから逆に動かすと元に戻り、x と y の語は交互に動く。
     #[test]
     fn points_move_by_the_origin_difference(points in proptest::collection::vec(any::<i32>(), 0..16), dx in any::<i32>(), dy in any::<i32>()) {
-        let bytes: Vec<u8> = points.iter().flat_map(|value| value.to_le_bytes()).collect();
+        let bytes: Vec<u8> = crate::guest::le_bytes(&points);
         let moved = moved_points(&bytes, dx, dy);
         prop_assert_eq!(moved.len(), bytes.len());
         for (index, (word, value)) in moved.as_chunks::<4>().0.iter().zip(&points).enumerate() {

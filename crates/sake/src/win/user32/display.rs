@@ -92,7 +92,7 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
             None => return Ok(Reply::Return(FALSE)),
         }
     };
-    let bytes = |words: &[u32]| -> Vec<u8> { words.iter().flat_map(|word| word.to_le_bytes()).collect() };
+    let bytes = |words: &[u32]| -> Vec<u8> { crate::guest::le_bytes(words) };
     let head = bytes(&[DEVMODE_SIZE, fields]);
     let union = bytes(&[0, 0, 0, 0]);
     let tail = bytes(&[bits, width, height, 0, FREQUENCY]);

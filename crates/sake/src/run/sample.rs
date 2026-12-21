@@ -259,6 +259,11 @@ mod tests {
         memory.0[at..at.saturating_add(bytes.len())].copy_from_slice(bytes);
     }
 
+    /// `at` から続けて語 `words` を書く。
+    fn put_words(memory: &mut Flat, at: usize, words: &[u32]) {
+        put(memory, at, &crate::guest::le_bytes(words));
+    }
+
     #[test]
     fn a_call_before_a_return_address_is_recognised() {
         let mut memory = Flat(vec![0x90; 0x3000]);
@@ -274,13 +279,17 @@ mod tests {
         // 0x1310: call [0x00002004] (表の値は境界の API 0x7FF00010)。戻り先 0x1316。
         put(&mut memory, 0x1310, &[0xFF, 0x15, 0x04, 0x20, 0x00, 0x00]);
         put(&mut memory, 0x2004, &0x7FF0_0010u32.to_le_bytes());
-        assert_eq!(call_before(&mut memory, 0x1005), Some((5, Some(0x1100))));
-        assert_eq!(call_before(&mut memory, 0x1102), Some((2, None)));
-        assert_eq!(call_before(&mut memory, 0x1203), Some((3, None)));
-        assert_eq!(call_before(&mut memory, 0x1306), Some((6, Some(0x1400))));
-        assert_eq!(call_before(&mut memory, 0x1316), Some((6, Some(0x7FF0_0010))));
-        assert_eq!(call_before(&mut memory, 0x1004), None);
-        assert_eq!(call_before(&mut memory, 3), None);
+        for (back, found) in [
+            (0x1005, Some((5, Some(0x1100)))),
+            (0x1102, Some((2, None))),
+            (0x1203, Some((3, None))),
+            (0x1306, Some((6, Some(0x1400)))),
+            (0x1316, Some((6, Some(0x7FF0_0010)))),
+            (0x1004, None),
+            (3, None),
+        ] {
+            assert_eq!(call_before(&mut memory, back), found, "{back:#x}");
+        }
         let images = [(0x1000, 0x1000)];
         assert!(in_images(&images, 0x1fff) && !in_images(&images, 0x2000) && !in_images(&images, 0xfff));
         let api = Frame::Api { module: "user32", name: "DispatchMessageA" };
@@ -292,9 +301,7 @@ mod tests {
         // スタック (0x2800 から): 間接の戻り先 0x1102、関係のない値、main への戻り先 0x1005。実行中は 0x1500。
         let mut cpu = Cpu::new(0x1500);
         cpu.set_reg(Reg::Esp, 0x2800);
-        put(&mut memory, 0x2800, &0x1102u32.to_le_bytes());
-        put(&mut memory, 0x2804, &0x1234_5678u32.to_le_bytes());
-        put(&mut memory, 0x2808, &0x1005u32.to_le_bytes());
+        put_words(&mut memory, 0x2800, &[0x1102, 0x1234_5678, 0x1005]);
         // 0x1005 の呼び先 0x1100 は、一つ内側の位置 (0x1100 の call) より前: 受け入れる。
         assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1100)), Frame::Guest(Guest::Called(0x1102))]);
         // 呼び先が実行中のアドレスより後なら古い戻り先として捨てる。
@@ -305,20 +312,17 @@ mod tests {
         assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1100))]);
         // import の表を通した呼び出し: イメージの中の呼び先はその関数。境界の API は、内側に呼び返しの
         // 戻り先が無ければ (古い戻り先) 捨てる。
-        put(&mut memory, 0x2900, &0x1306u32.to_le_bytes());
-        put(&mut memory, 0x2904, &0x1316u32.to_le_bytes());
+        put_words(&mut memory, 0x2900, &[0x1306, 0x1316]);
         cpu.set_reg(Reg::Esp, 0x2900);
         cpu.eip = 0x1420;
         assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1400))]);
         // 呼び返しの戻り先の外側なら、API がゲストを呼び返している。
-        put(&mut memory, 0x2904, &0x7FF0_0020u32.to_le_bytes());
-        put(&mut memory, 0x2908, &0x1316u32.to_le_bytes());
+        put_words(&mut memory, 0x2904, &[0x7FF0_0020, 0x1316]);
         assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![api, Frame::Guest(Guest::Entry(0x1400))]);
         // API でない入口の呼び先は捨てる。
         assert_eq!(stack(&cpu, &mut memory, &images, None, |addr| if addr == 0x7FF0_0020 { Frame::Gate(Gate::CallbackReturn) } else { Frame::Gate(Gate::Missing) }), vec![Frame::Guest(Guest::Entry(0x1400))]);
         // スタックの底 (開始関数からの戻り先) に届けば、開始関数を一番外にしてそこで止める。
-        put(&mut memory, 0x2a00, &0x7FF0_0000u32.to_le_bytes());
-        put(&mut memory, 0x2a04, &0x1005u32.to_le_bytes());
+        put_words(&mut memory, 0x2a00, &[0x7FF0_0000, 0x1005]);
         let bottom = |addr: u32| if addr == 0x7FF0_0000 { Frame::Gate(Gate::ThreadReturn) } else { gate(addr) };
         cpu.set_reg(Reg::Esp, 0x2a00);
         cpu.eip = 0x1010;

@@ -7,7 +7,7 @@
 //!
 //! 表は実機の出力だけから作る。名前が DLL の行より前にあるか、DLL の名前の数が行の names= と合わなければ、ビルドを失敗させる。
 
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// 一つの DLL の名前の並び。
 struct Exported {
@@ -52,14 +52,13 @@ pub fn generate(golden: &str) -> Result<String, String> {
     let mut dlls = parse(golden)?;
     dlls.sort_by(|a, b| a.stem.cmp(&b.stem));
     let mut out = String::new();
-    writeln!(out, "/// guest/exports.golden の DLL ごとの export の名前 (DLL の名前の順、名前はバイトの昇順)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(in crate::win) static WINDOWS_EXPORTS: [(&str, &[&str]); {}] = [", dlls.len()).map_err(|error| error.to_string())?;
+    out.item("guest/exports.golden の DLL ごとの export の名前 (DLL の名前の順、名前はバイトの昇順)。", format_args!("pub(in crate::win) static WINDOWS_EXPORTS: [(&str, &[&str]); {}] = [", dlls.len()));
     for dll in &mut dlls {
         dll.names.sort();
         dll.names.dedup();
-        write!(out, "({:?}, &[", dll.stem).map_err(|error| error.to_string())?;
+        out.put(format_args!("({:?}, &[", dll.stem));
         for name in &dll.names {
-            write!(out, "{name:?},").map_err(|error| error.to_string())?;
+            out.put(format_args!("{name:?},"));
         }
         out.push_str("]),\n");
     }

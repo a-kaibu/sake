@@ -485,7 +485,7 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
             Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
             None => 0,
         };
-        if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
+        if let Err(reply) = ctx.write_or_raise(Va::new(file_part), &part.to_le_bytes())? {
             return Ok(reply);
         }
     }
