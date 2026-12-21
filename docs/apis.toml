@@ -222,6 +222,13 @@ verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime
 
 [[api]]
 module = "kernel32"
+name = "lstrcmpA"
+contract = "二つの列を大文字と小文字を区別する並べ方のキーの順に比べ -1・0・1 を返す (CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。 @test(sake::guests lstrcmpa::the_default_host_matches_windows)"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["lstrcmpa.golden: first, second, lstrcmpA, compare-2, null-first, null-second, null-both, null-empty"]
+
+[[api]]
+module = "kernel32"
 name = "lstrcmpiA"
 contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]

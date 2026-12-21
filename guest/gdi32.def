@@ -42,6 +42,7 @@ SetBrushOrgEx@16
 GetBrushOrgEx@8
 MoveToEx@16
 GetCurrentPositionEx@8
+EnumFontFamiliesA@16
 EnumFontFamiliesExA@20
 CreateHatchBrush@8
 SetBkColor@8

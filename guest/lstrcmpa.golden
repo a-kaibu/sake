@@ -1,0 +1,68 @@
+lstrcmpa: start
+first=0x00000000 error=0x00000000
+second=0x00000000 error=0x000004d2
+pair CWDP | CWDP
+  lstrcmpA=0x00000000 error=0x000004d2
+  compare-2=0x00000000 error=0x000004d2
+pair a | b
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair b | a
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair a | A
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair A | a
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair ab | aB
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair AB | ab
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair a-b | ab
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair -ab | ab
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair a'b | ab
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair co-op | coop
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair a1 | a10
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair 9 | 10
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair abc | ab
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair  | a
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair  | 
+  lstrcmpA=0x00000000 error=0x000004d2
+  compare-2=0x00000000 error=0x000004d2
+pair a b | ab
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+pair a_b | a.b
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair Z | a
+  lstrcmpA=0x00000001 error=0x000004d2
+  compare-2=0x00000001 error=0x000004d2
+pair file.dat | FILE.DAT
+  lstrcmpA=0xffffffff error=0x000004d2
+  compare-2=0xffffffff error=0x000004d2
+null-first=0xffffffff error=0x00000057
+null-second=0x00000001 error=0x00000057
+null-both=0x00000000 error=0x00000057
+null-empty=0xffffffff error=0x00000057
+lstrcmpa: end

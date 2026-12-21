@@ -986,6 +986,8 @@ sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
+sake::guests lstrcmpa::any_working_host_matches_windows
+sake::guests lstrcmpa::the_default_host_matches_windows
 sake::guests lstrw::any_working_host_matches_windows
 sake::guests lstrw::the_default_host_matches_windows
 sake::guests mapmode::any_working_host_matches_windows
