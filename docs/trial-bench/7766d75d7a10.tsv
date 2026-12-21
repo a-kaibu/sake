@@ -14,7 +14,7 @@ growth.handles	7
 growth.interpreted	97334
 growth.invalidated	0
 growth.ios	0
-growth.objects	99
+growth.objects	100
 growth.sound_starved	0
 growth.threads	0
 growth.timers	0
@@ -27,7 +27,7 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	1
-missing.count	59
+missing.count	55
 peak.backings	12
 peak.compiled	1156287
 peak.guest_bytes	14602240
@@ -35,7 +35,7 @@ peak.handles	10
 peak.interpreted	97334
 peak.invalidated	0
 peak.ios	0
-peak.objects	102
+peak.objects	103
 peak.sound_starved	0
 peak.threads	1
 peak.timers	0
