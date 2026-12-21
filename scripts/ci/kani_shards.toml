@@ -112,6 +112,7 @@ proofs = [
     "sake:child_measured_arguments",
     "sake:child_quoted_end",
     "sake:child_reported_exit_code",
+    "sake:user_timer_is_new_after_the_check",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -233,5 +234,7 @@ proofs = [
     "sake:child_with_extension",
     "sake:user_cross_process_message",
     "sake:user_replies_nest",
+    "sake:user_changes_follow_the_peeks",
+    "sake:user_msgwait_masks",
   ],
 ]

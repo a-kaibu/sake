@@ -16,6 +16,9 @@ use crate::win::{Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::mutex::MutexKey;
+use crate::win::Core;
+use kome::ObjectId;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -31,7 +34,7 @@ pub static APIS: [Api; 2] = [
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
 #[flux_rs::spec(fn(&Periods, Instant, u32) -> Deadline)]
-pub(super) fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
+pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
     match millis {
         INFINITE => Deadline::Never,
         0 => Deadline::At(now),
@@ -91,25 +94,53 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
     let thread = ctx.thread();
     pseudo(api, handle)?;
     let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
-    let object = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Event(object) | Object::Semaphore(object)) => object,
-        Some(Object::Timer(timer)) => timer.object,
-        Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
-        Some(Object::ChildProcess(child)) => child.exit,
-        Some(Object::ChildThread(child)) => child.exit,
-        Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
-        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
-            return Err(unsupported(api, Kernel32Case::WaitFileOrConsole));
-        }
-        Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Process(_)) => return Err(unsupported(api, Kernel32Case::WaitProcess)),
-        None => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
+    let object = match waitable(ctx.core(), handle)? {
+        Waitable::Object(object) => object,
+        Waitable::Mutex(key) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
+        Waitable::Refused(case) => return Err(unsupported(api, case)),
+        Waitable::Invalid => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
     }
+}
+
+/// 待てるハンドルの中身。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) enum Waitable {
+    /// kome の合図で待つもの (イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド)。
+    Object(ObjectId),
+    /// mutex (持ち主を決める待ち)。
+    Mutex(MutexKey),
+    /// 待ちを扱わないハンドル。
+    Refused(Kernel32Case),
+    /// 無いハンドル。
+    Invalid,
+}
+
+/// ハンドル `handle` を待つときの中身。
+///
+/// # 契約
+/// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスは扱わない場合、無ければ `Invalid` @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
+pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
+    Ok(match core.handles.get(Handle(handle)) {
+        Some(Object::Event(object) | Object::Semaphore(object)) => Waitable::Object(object),
+        Some(Object::Timer(timer)) => Waitable::Object(timer.object),
+        Some(Object::Thread(id)) => Waitable::Object(core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?),
+        Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
+        Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
+        Some(Object::Mutex(key)) => Waitable::Mutex(key),
+        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => Waitable::Refused(Kernel32Case::WaitFileOrConsole),
+        Some(Object::Key(_)) => Waitable::Refused(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Process(_)) => Waitable::Refused(Kernel32Case::WaitProcess),
+        None => Waitable::Invalid,
+    })
 }
 
 #[cfg(kani)]

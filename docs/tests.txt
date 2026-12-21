@@ -1047,6 +1047,8 @@ sake::guests msgtime::any_working_host_matches_windows
 sake::guests msgtime::the_default_host_matches_windows
 sake::guests msgunassigned::any_working_host_matches_windows
 sake::guests msgunassigned::the_default_host_matches_windows
+sake::guests msgwait::any_working_host_matches_windows
+sake::guests msgwait::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows

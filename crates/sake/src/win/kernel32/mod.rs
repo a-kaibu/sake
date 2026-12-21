@@ -55,7 +55,7 @@ pub(super) mod thread;
 pub(super) mod threading;
 pub(super) mod version;
 pub mod vm;
-pub(super) mod wait;
+pub(in crate::win) mod wait;
 pub(in crate::win) mod waitable;
 pub mod codepage;
 pub(super) mod seh;

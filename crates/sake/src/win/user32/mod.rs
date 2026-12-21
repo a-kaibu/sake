@@ -42,6 +42,8 @@ mod printf;
 pub mod retrieve;
 pub mod seq;
 mod queue;
+mod changes;
+pub(crate) mod msgwait;
 pub use self::queue::Queue;
 pub(crate) mod sent;
 #[cfg(kani)]
@@ -434,6 +436,8 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: BTreeMap<ThreadId, Queue>,
+    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
     /// タイマ。
@@ -635,20 +639,20 @@ impl User {
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
-        if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+        if let Some(at) = queue.posted().iter().position(|message| filter.accepts(message.hwnd, message.message)) {
             if remove {
-                return queue.posted.remove(at);
+                return queue.remove_posted(at);
             }
-            return queue.posted.get(at).copied();
+            return queue.posted().get(at).copied();
         }
         // WM_QUIT は列に投函が一つも残っていないときだけ出る (選び方に合わない投函が残っても出ない。
         // Windows 実機の guest/quitqueue.golden)。
-        if !queue.posted.is_empty() {
+        if !queue.posted().is_empty() {
             return None;
         }
-        let code = queue.quit?;
+        let code = queue.quit()?;
         if remove {
-            queue.quit = None;
+            queue.clear_quit();
         }
         Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
     }
@@ -708,8 +712,7 @@ impl User {
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         for queue in self.queues.values_mut() {
-            queue.posted.retain(|message| message.hwnd != hwnd.0);
-            queue.input.retain(|queued| queued.message.hwnd != hwnd.0);
+            queue.forget_window(hwnd.0);
             if queue.focus == Some(hwnd) {
                 queue.focus = None;
             }
@@ -737,7 +740,7 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.queues, self.timers, self.windows
     /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
@@ -756,6 +759,7 @@ impl User {
             }
         }
         self.timers.retain(|timer| timer.thread != thread);
+        self.msgwaits.remove(&thread);
         (self.queues.remove(&thread), props)
     }
 }
@@ -771,9 +775,10 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 35] = [
     &accel::APIS,
     &sent::APIS,
+    &msgwait::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,

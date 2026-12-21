@@ -2104,3 +2104,8 @@ golden = true
 name = "childproc"
 about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
 golden = true
+
+[[guest]]
+name = "msgwait"
+about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c02c の起動役の待ち): 投函・覗き・取り出しの後の新しい入力、待つ種類、イベントとの順、fWaitAll、別のスレッドから送られたメッセージ、タイマ、NULL のハンドルを確かめる。"
+golden = true

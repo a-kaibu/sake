@@ -117,11 +117,11 @@ mod messages {
             for op in ops {
                 match op {
                     Op::Post { hwnd, message } => {
-                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: TickCount::from_guest(0), pt: Point::default() });
+                        user.queues.get_mut(&thread).unwrap().post(Message { hwnd, message, wparam: 0, lparam: 0, time: TickCount::from_guest(0), pt: Point::default() });
                         posted.push_back((hwnd, message));
                     }
                     Op::Quit(code) => {
-                        user.queues.get_mut(&thread).unwrap().quit = Some(code);
+                        user.queues.get_mut(&thread).unwrap().post_quit(code);
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis, proc_addr } => {

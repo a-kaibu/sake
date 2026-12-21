@@ -4409,6 +4409,13 @@ verified = ["childproc.golden: proc.0x00000000, proc.0x00000001"]
 
 [[api]]
 module = "user32"
+name = "MsgWaitForMultipleObjects"
+contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
+unsupported = ["User32Case::UnmeasuredWakeMask", "User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::DuplicateWaitObject", "User32Case::WaitAllWithoutObjects", "User32Case::WaitAllBlocking", "User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
+verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one"]
+
+[[api]]
+module = "user32"
 name = "IntersectRect"
 contract = "重なりを書く。空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]

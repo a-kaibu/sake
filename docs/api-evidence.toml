@@ -1362,3 +1362,21 @@ apis = ["kernel32!GetExitCodeProcess", "kernel32!GetExitCodeThread"]
 clauses = []
 kani = "child_reported_exit_code"
 domain = "終えたか動いているかの終了コード"
+
+[[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_changes_follow_the_peeks"
+domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_timer_is_new_after_the_check"
+domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_msgwait_masks"
+domain = "MsgWaitForMultipleObjects の新しい入力"

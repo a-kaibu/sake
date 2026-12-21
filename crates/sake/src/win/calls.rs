@@ -234,6 +234,11 @@ impl Windows {
                 let value = user32::sent::answered(&mut self.user32, env, thread)?;
                 self.resume(env, thread, frame, value)
             }
+            Pending::MsgWait => {
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Message { msg, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));

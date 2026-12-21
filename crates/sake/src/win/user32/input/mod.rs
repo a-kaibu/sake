@@ -315,20 +315,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
-    match queue.input.back_mut() {
-        Some(last) if message == WM_MOUSEMOVE && last.message.message == WM_MOUSEMOVE && last.message.hwnd == hwnd.0 => *last = entry,
-        Some(last)
-            if message == WM_KEYDOWN
-                && last.message.message == WM_KEYDOWN
-                && last.message.hwnd == hwnd.0
-                && last.message.wparam == wparam
-                && lparam & (1 << 30) != 0
-                && last.kind == entry.kind =>
-        {
-            last.message.lparam = keys::repeat(last.message.lparam);
-        }
-        Some(_) | None => queue.input.push_back(entry),
-    }
+    queue.push_input(entry);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
 }

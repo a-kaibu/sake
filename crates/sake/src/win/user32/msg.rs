@@ -77,7 +77,7 @@ pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End
 pub(crate) fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
     ensure_queue(user, env, thread)?;
     let entry = queue(user, thread)?;
-    entry.posted.push_back(message);
+    entry.post(message);
     let wake = entry.wake;
     signal_from(env, thread, wake)
 }
@@ -237,7 +237,7 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
     let at = ctx.at();
     ensure_queue_in(ctx, at.thread)?;
     let entry = queue(ctx.dll_mut(), at.thread)?;
-    entry.quit = Some(code);
+    entry.post_quit(code);
     let wake = entry.wake;
     ctx.raise_signal(wake)?;
     Ok(Reply::Return(0))

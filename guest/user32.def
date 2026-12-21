@@ -11,6 +11,7 @@ DefWindowProcA@16
 SendMessageA@16
 PostMessageA@16
 PeekMessageA@20
+MsgWaitForMultipleObjects@20
 GetMessageA@16
 DispatchMessageA@4
 PostQuitMessage@4
