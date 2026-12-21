@@ -449,3 +449,15 @@ jobs:
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
+      - name: Compare release codegen units on the same runner (diagnostic)
+        if: github.head_ref == 'dot/windows-codegen-units-paired-diagnostic'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          for units in 16 32 32 16; do
+            config="profile.release.package.sake.codegen-units=$units"
+            cargo clean --release -p sake --config "$config"
+            start=$SECONDS
+            cargo build --release --locked -p sake-cli --config "$config"
+            printf 'windows paired CLI: codegen-units=%s build=%ss\n' "$units" "$((SECONDS - start))"
+          done
