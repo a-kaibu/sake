@@ -24,7 +24,7 @@ use crate::win::{Answered, Outgoing, Pending, Reply, Whole, state};
 use std::collections::BTreeMap;
 
 /// ERROR_FILE_INVALID
-const FILE_INVALID: WinError = WinError(1006);
+const FILE_INVALID: WinError = WinError::code::<1006>();
 
 /// 読み込みの途中の写像 (kome の要求から)。
 pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
