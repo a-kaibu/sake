@@ -10,6 +10,7 @@
 #include "gdi.h"
 #include "paint.h"
 
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, CLIPPER **clipper, void *outer);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -19,7 +20,7 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 
 #define WS_FRAMED 0x00CA0000u
-#define SW_SHOW 5
+#define SW_SHOWDEFAULT 10
 
 static void zero(void *bytes, DWORD len) {
     DWORD i;
@@ -75,7 +76,9 @@ static void at(const char *name, HWND window, int x, int y) {
 static HWND framed(int x, int y) {
     HWND window = CreateWindowExA(0, "SakeClipFree", "SakeClipFree", WS_FRAMED, x, y, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
-    line("show", (DWORD)ShowWindow(window, SW_SHOW));
+    line("show", (DWORD)ShowWindow(window, SW_SHOWDEFAULT));
+    /* 開く動きの間、画面の画素は後ろの画面と混ざる (CI の Windows)。動き終わるまで待つ。 */
+    Sleep(500);
     return window;
 }
 
@@ -112,11 +115,16 @@ void entry(void) {
     /* 引数の判定と、DirectDraw の無いときのスロット。 */
     line("create", (DWORD)DirectDrawCreateClipper(0, &clipper, NULL));
     line("create.out", clipper != NULL);
+    second = (CLIPPER *)0x1234;
     line("flags", (DWORD)DirectDrawCreateClipper(1, &second, NULL));
-    line("flags.out", second != NULL);
-    second = NULL;
+    line("flags.out", (DWORD)second);
+    second = (CLIPPER *)0x1234;
     line("outer", (DWORD)DirectDrawCreateClipper(0, &second, clipper));
-    line("outer.out", second != NULL);
+    line("outer.out", (DWORD)second);
+    second = (CLIPPER *)0x1234;
+    line("both", (DWORD)DirectDrawCreateClipper(1, &second, clipper));
+    line("both.out", (DWORD)second);
+    line("null", (DWORD)DirectDrawCreateClipper(0, NULL, NULL));
     line("initialize", (DWORD)clipper->vtbl->initialize(clipper, NULL, 0));
     line("get_hwnd.none", (DWORD)clipper->vtbl->get_hwnd(clipper, &got));
     size = 0;

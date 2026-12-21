@@ -17,6 +17,7 @@
 pub(crate) mod system;
 pub(crate) mod state;
 pub(crate) mod insert;
+pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
@@ -92,6 +93,21 @@ pub enum Target {
     /// 区切り (MF_SEPARATOR) と番号。Windows 実機 (guest/menusep.golden) は名前の空の資源の項目と AppendMenuA の
     /// MF_SEPARATOR を区切りにし、番号で探すとき (MF_BYCOMMAND) は WM_COMMAND の項目と同じく番号で見つける。
     Separator(u16),
+}
+
+/// ModifyMenuA が行き先 `before` の項目を `after` に取り替えた後の行き先と、壊すサブメニュー。
+///
+/// # 契約
+/// - 後: 前がサブメニューで `after` がサブメニューでなければ、前のサブメニューのまま。別のサブメニューに替えたときだけ前のものを壊す @kani(modified_menu_targets) @test(sake::guests menuedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号とハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Target, Target) -> (Target, Option<u32>))]
+const fn replaced(before: Target, after: Target) -> (Target, Option<u32>) {
+    match (before, after) {
+        (Target::Popup(old), Target::Popup(new)) => (after, if old == new { None } else { Some(old) }),
+        (Target::Popup(_), Target::Command(_) | Target::Separator(_)) => (before, None),
+        (Target::Command(_) | Target::Separator(_), _) => (after, None),
+    }
 }
 
 /// メニューの項目。
@@ -317,6 +333,26 @@ impl Menus {
         let menu = self.menus.get_mut(&handle)?;
         let at = index.min(menu.items.len());
         menu.items.insert(at, item);
+        Some(())
+    }
+
+    /// メニュー `handle` の位置 `index` の項目を `item` に取り替える (ModifyMenuA)。サブメニューの項目を番号の項目に替えようとしてもサブメニューは残り、
+    /// 名前と印だけが替わる (Windows 実機 guest/menuedit.golden の modify.plain)。別のサブメニューに替えると前のものを (入れ子まで) 壊す。
+    ///
+    /// # 契約
+    /// - 拒む: メニューでないハンドルと範囲の外の位置は `None` で何も変えない
+    /// - 後: その位置の項目は `item` (前がサブメニューで `item` が番号か区切りなら、中身は前のサブメニューのまま)、別のサブメニューに替えたら前のものは無い @test(sake::guests menuedit::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize, Item) -> Option<()>)]
+    pub fn replace_item(&mut self, handle: u32, index: usize, item: Item) -> Option<()> {
+        let slot = self.item_mut(handle, index)?;
+        let (target, dropped) = replaced(slot.target, item.target);
+        *slot = Item { target, ..item };
+        if let Some(sub) = dropped {
+            self.destroy(sub);
+        }
         Some(())
     }
 
@@ -761,3 +797,6 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

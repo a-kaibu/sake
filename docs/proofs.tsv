@@ -280,3 +280,10 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
+modified_menu_targets	1	replaced: 全ての種類・番号・ハンドルの組
+null_names_become_separators	1	named: 全ての u32 の旗と名前の番地
+seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
+thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
+wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数
+wait_values_keep_the_place	1	at: 1 から 64 の数の全ての位置と、捨てられたかどうか

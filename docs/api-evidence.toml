@@ -1674,3 +1674,45 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["user32!InsertMenuA", "user32!AppendMenuA"]
+clauses = []
+kani = "null_names_become_separators"
+domain = "項目の旗と名前の番地が決める種類"
+
+[[check]]
+apis = ["user32!ModifyMenuA"]
+clauses = []
+kani = "modified_menu_targets"
+domain = "取り替えた項目の行き先と壊すサブメニュー"
+
+[[check]]
+apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
+clauses = []
+kani = "seek_moves_within_signed_positions"
+domain = "動かした後の位置"
+
+[[check]]
+apis = ["kernel32!GetThreadPriority", "kernel32!SetThreadPriority"]
+clauses = []
+kani = "thread_priorities_round_trip"
+domain = "優先度の語の対応"
+
+[[check]]
+apis = ["kernel32!WaitForMultipleObjects"]
+clauses = []
+kani = "wait_counts_one_to_sixty_four"
+domain = "待てる対象の数"
+
+[[check]]
+apis = ["kernel32!WaitForMultipleObjects"]
+clauses = []
+kani = "wait_values_keep_the_place"
+domain = "済んだ待ちの値と位置"
+
+[[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_algorithm_verdicts"
+domain = "DSBUFFERDESC の 3D の算法の扱い"

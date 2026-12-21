@@ -289,3 +289,13 @@
   (既定 0)。面のキーがあるとき生のテクセルが key.low と完全一致すれば画素を描かない —
   high は見ない (範囲キーは low だけが効く)。比較は形式の生のビットで、広げる前。
   線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)
+
+- **DirectDrawCreateClipper** (guest/ddclipfree.golden、808、2026-12-21、体験版 2199): 集約は出力先に触れず CLASS_E_NOAGGREGATION
+  (旗が不正でも先)。出力先 NULL は E_INVALIDARG、0 でない旗は出力先を 0 にして E_INVALIDARG。DirectDraw に属さず、
+  全ての DirectDraw を手放した後も使える
+- **一次面への Blt とウィンドウのクリッパ** (ddclipfree の inside・frame・beyond・whole・off): 枠のあるウィンドウは
+  クライアント領域だけに切り抜く。行き先が画面からはみ出してもよく、伸縮の比は切り抜く前の長方形で決まる。
+  空か逆さの長方形は DDERR_INVALIDRECT で画面は変わらない。CI の Windows はウィンドウを見せる間に
+  動きを付けて画素を混ぜるので、プローブは見せてから待つ
+- **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
+  sake では `lend` だけがこれを書く (lint `lent-objects`)

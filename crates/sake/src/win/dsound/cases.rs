@@ -3,10 +3,9 @@
 cases! {
     /// dsound の、扱わない使い方。
     DsoundCase, Dsound {
-        BufferDescNot0x14 = "0x14 でない DSBUFFERDESC の大きさ",
+        BufferDescNot0x14 = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         CooperativeLevelNotDevice = "装置でないオブジェクトの協調レベル",
-        Ctrl3dAlgorithm = "DSBCAPS_CTRL3D と 3D の算法の GUID を併せた DSBUFFERDESC",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
         DuplicateVersion8 = "IDirectSound8 の装置のバッファの複製",
         LockPrimaryBuffer = "一次バッファの Lock",
@@ -24,6 +23,7 @@ cases! {
         PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
         TooManyNotifications = "大きすぎる通知の列",
+        UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",
         UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",
         UnplayablePcmOrUnaligned = "出力できない PCM 形式またはフレームに揃わない長さ",
         UnreadableArgs = "読めない引数",

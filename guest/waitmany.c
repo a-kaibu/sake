@@ -6,8 +6,8 @@
  * - どれか: 一つ・後ろだけ・二つともシグナル (小さい位置)、自動のイベントは返した一つだけが戻る、期限 0 と 20 ms、待っている間に
  *   他のスレッドが立てる。
  * - 全て: 一つだけシグナル (期限切れで、立っていた自動のイベントは戻らない)、全てシグナル、待っている間に揃う。
- * - 数 0・65、同じハンドルの二度 (どれか・全て)、閉じたハンドルを含む、NULL のハンドルを含む、スレッドとセマフォとミューテックスと
- *   待機可能タイマ、持っている者が終わったミューテックス。
+ * - 数 0・65、同じハンドルの二度 (どれか・全て)、閉じたハンドルを含む、NULL のハンドルを含む、スレッドとセマフォとミューテックス、
+ *   持っている者が終わったミューテックス、自分が持っているミューテックス、放されるまで待つミューテックス、写像。
  * - 優先度: 始めの値、置いた値、作ったスレッド、終わったスレッド、閉じたハンドル、スレッドでないハンドル。
  */
 #include "out.h"
@@ -26,6 +26,7 @@ IMPORT HANDLE WINAPI CreateSemaphoreA(LPVOID security, LONG first, LONG most, LP
 IMPORT HANDLE WINAPI CreateMutexA(LPVOID security, BOOL owned, LPCSTR name);
 IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
 IMPORT BOOL WINAPI ReleaseMutex(HANDLE mutex);
+IMPORT HANDLE WINAPI CreateFileMappingA(HANDLE file, LPVOID security, DWORD protect, DWORD high, DWORD low, LPCSTR name);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234u
@@ -70,6 +71,15 @@ static DWORD WINAPI abandoner(LPVOID parameter) {
     return 7;
 }
 
+/* ミューテックスを 20 ms 持ってから放す。 */
+static DWORD WINAPI holder(LPVOID parameter) {
+    WaitForSingleObject(mutex, INFINITE);
+    SetEvent((HANDLE)parameter);
+    Sleep(20);
+    ReleaseMutex(mutex);
+    return 8;
+}
+
 static DWORD WINAPI prioritized(LPVOID parameter) {
     (void)parameter;
     return (DWORD)GetThreadPriority(GetCurrentThread());
@@ -78,6 +88,11 @@ static DWORD WINAPI prioritized(LPVOID parameter) {
 static HANDLE start(DWORD which) {
     DWORD id = 0;
     return CreateThread(NULL, 0, setter, (LPVOID)which, 0, &id);
+}
+
+static void thread_wait(HANDLE thread) {
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
 }
 
 void entry(void) {
@@ -180,6 +195,60 @@ void entry(void) {
     pair[1] = mutex;
     many("abandoned.any", 2, pair, FALSE, 0);
     line("abandoned.release", (DWORD)ReleaseMutex(mutex));
+    line("abandoned.release.over", (DWORD)ReleaseMutex(mutex));
+
+    /* 捨てられたミューテックスを「全て」で取る。次は捨てられていない。 */
+    CloseHandle(thread);
+    thread_wait(CreateThread(NULL, 0, abandoner, NULL, 0, &id));
+    pair[0] = manual[1];
+    many("abandoned.all", 2, pair, TRUE, 0);
+    many("abandoned.all.again", 2, pair, TRUE, 0);
+    line("abandoned.all.release", (DWORD)ReleaseMutex(mutex));
+    line("abandoned.all.release.again", (DWORD)ReleaseMutex(mutex));
+    line("abandoned.all.release.over", (DWORD)ReleaseMutex(mutex));
+
+    /* 自分が持っているミューテックスはシグナルで、持った数が増える。手前のシグナルの対象が先に選ばれる。 */
+    WaitForSingleObject(mutex, 0);
+    pair[0] = automatic[0];
+    many("owned.any", 2, pair, FALSE, 0);
+    SetEvent(automatic[0]);
+    many("owned.any.before", 2, pair, FALSE, 0);
+    many("owned.all.none", 2, pair, TRUE, 0);
+    SetEvent(automatic[0]);
+    many("owned.all", 2, pair, TRUE, 0);
+    many("owned.alone", 1, &mutex, TRUE, INFINITE);
+    line("owned.release.0", (DWORD)ReleaseMutex(mutex));
+    line("owned.release.1", (DWORD)ReleaseMutex(mutex));
+    line("owned.release.2", (DWORD)ReleaseMutex(mutex));
+    line("owned.release.3", (DWORD)ReleaseMutex(mutex));
+    line("owned.release.over", (DWORD)ReleaseMutex(mutex));
+
+    /* 他のスレッドが持っているミューテックスを、放されるまで待つ。 */
+    thread = CreateThread(NULL, 0, holder, automatic[1], 0, &id);
+    WaitForSingleObject(automatic[1], INFINITE);
+    many("held.none", 2, pair, FALSE, 0);
+    many("held.any", 2, pair, FALSE, INFINITE);
+    line("held.any.release", (DWORD)ReleaseMutex(mutex));
+    line("held.any.release.over", (DWORD)ReleaseMutex(mutex));
+    thread_wait(thread);
+    thread = CreateThread(NULL, 0, holder, automatic[1], 0, &id);
+    WaitForSingleObject(automatic[1], INFINITE);
+    pair[0] = manual[1];
+    many("held.all", 2, pair, TRUE, INFINITE);
+    line("held.all.release", (DWORD)ReleaseMutex(mutex));
+    thread_wait(thread);
+
+    /* 写像のハンドルは待てない。最初の待てないハンドルの誤りになる。 */
+    closed = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, 4 /* PAGE_READWRITE */, 0, 4096, NULL);
+    pair[0] = closed;
+    pair[1] = NULL;
+    many("section.first", 2, pair, FALSE, 0);
+    pair[0] = NULL;
+    pair[1] = closed;
+    many("section.second", 2, pair, FALSE, 0);
+    CloseHandle(closed);
+    thread = CreateThread(NULL, 0, abandoner, NULL, 0, &id);
+    WaitForSingleObject(thread, INFINITE);
 
     SetLastError(MARK);
     value("priority.first", (DWORD)GetThreadPriority(GetCurrentThread()));

@@ -166,6 +166,14 @@ int WINAPI entry(void) {
     hr = dev->vtbl->get_direct3d(dev, &got);
     line("gd3d", (DWORD)hr);
     line("gd3d-same", got == d7 ? 1 : 0);
+    {
+        /* 返されたオブジェクトは参照が一つ増えている: 一度手放した後の数は、増やして減らした後の数より一つ少ない。 */
+        DWORD(WINAPI **slot)(void *) = *(DWORD(WINAPI ***)(void *))got;
+        DWORD held;
+        slot[1](got);
+        held = slot[2](got);
+        line("gd3d-lent", held - slot[2](got));
+    }
     /* QueryInterface — 装置の IID で */
     unknown = NULL;
     hr = dev->vtbl->query_interface(dev, &IID_D3DDEV7, &unknown);

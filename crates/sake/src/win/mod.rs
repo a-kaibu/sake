@@ -211,6 +211,8 @@ pub enum Pending {
         /// 待っている mutex。
         key: kernel32::mutex::MutexKey,
     },
+    /// `WaitForMultipleObjects` の待機 (続きは [`kernel32::Kernel32::many_waits`])。
+    Many,
     /// クリティカルセクションの待機。起こされたら入り直す。
     Section {
         /// 待っているクリティカルセクション。

@@ -30,3 +30,9 @@
 - DSBUFFERDESC は 0x14 と 0x24 のどちらも受ける。0x24 で guid3DAlgorithm が 0 でないのに DSBCAPS_CTRL3D が無いと、一次・二次とも E_INVALIDARG で出力先は 0。
 - 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
 - 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。
+
+## DirectSoundCreate の DSBUFFERDESC (guest/dsoundseven.golden、808、2026-12-21、体験版 2199)
+
+- 序数 1 は DirectSoundCreate。
+- DirectSoundCreate の装置は 0x24 の DSBUFFERDESC の guid3DAlgorithm を、DS3DALG_NO_VIRTUALIZATION でなければ読まない: 知らない値でも DSBCAPS_CTRL3D の有無に依らず DS_OK。DirectSoundCreate8 の装置は知らない値を E_INVALIDARG にする (dsound8.golden)。
+- DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ一次・二次とも E_INVALIDARG (出力先は 0)、あれば DS_OK。

@@ -39,6 +39,30 @@ thread.any=0x00000001 error=0x000004d2
 thread.code=0x00000007
 abandoned.any=0x00000081 error=0x000004d2
 abandoned.release=0x00000001
+abandoned.release.over=0x00000000
+abandoned.all=0x00000080 error=0x000004d2
+abandoned.all.again=0x00000000 error=0x000004d2
+abandoned.all.release=0x00000001
+abandoned.all.release.again=0x00000001
+abandoned.all.release.over=0x00000000
+owned.any=0x00000001 error=0x000004d2
+owned.any.before=0x00000000 error=0x000004d2
+owned.all.none=0x00000102 error=0x000004d2
+owned.all=0x00000000 error=0x000004d2
+owned.alone=0x00000000 error=0x000004d2
+owned.release.0=0x00000001
+owned.release.1=0x00000001
+owned.release.2=0x00000001
+owned.release.3=0x00000001
+owned.release.over=0x00000000
+held.none=0x00000102 error=0x000004d2
+held.any=0x00000001 error=0x000004d2
+held.any.release=0x00000001
+held.any.release.over=0x00000000
+held.all=0x00000000 error=0x000004d2
+held.all.release=0x00000001
+section.first=0xffffffff error=0x00000005
+section.second=0xffffffff error=0x00000006
 priority.first=0x00000000 error=0x000004d2
 priority.set=0x00000001 error=0x000004d2
 priority.after=0x00000002 error=0x000004d2

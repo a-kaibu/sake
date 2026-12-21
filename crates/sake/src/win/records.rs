@@ -7,6 +7,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::win::kernel32::priority::Priority;
+
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
 #[derive(Debug)]
 struct Record<T, O> {
@@ -18,6 +20,8 @@ struct Record<T, O> {
     code: Option<u32>,
     /// 開いているハンドルの数。
     handles: u32,
+    /// 優先度 (終わった後もハンドルが残る間は答える)。
+    priority: Priority,
 }
 
 impl<T, O: Copy> Record<T, O> {
@@ -72,13 +76,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T, O))]
     pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0 });
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, priority: Priority::Normal });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -133,6 +137,33 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&Self, u32) -> Result<Option<u32>, NotRecorded>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
+    }
+
+    /// `id` の優先度。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 最後に [`Records::set_priority`] で置いた優先度 (置いていなければ 0) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Priority>)]
+    pub(super) fn priority(&self, id: u32) -> Option<Priority> {
+        self.by_id.get(&id).map(|record| record.priority)
+    }
+
+    /// `id` の優先度を `priority` にする (終わったスレッドでも)。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: `id` の優先度は `priority` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
+    pub(super) fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
+        self.by_id.get_mut(&id)?.priority = priority;
+        Some(())
     }
 
     /// `id` のハンドルを一つ開く。記録が無ければ `None`。
@@ -208,7 +239,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NotRecorded, Records};
+    use super::{NotRecorded, Priority, Records};
     use proptest::prelude::*;
     use std::collections::BTreeMap;
 
@@ -223,19 +254,22 @@ mod tests {
         Close(usize),
         /// 終わる。
         Finish(usize, u32),
+        /// 優先度を置く。
+        Prioritize(usize, Priority),
     }
 
-    /// 模型の一つのスレッド: 動いているか、終了コード、ハンドルの数、記録があるか。
+    /// 模型の一つのスレッド: 動いているか、終了コード、ハンドルの数、記録があるか、優先度。
     #[derive(Clone, Copy, Debug)]
     struct Model {
         running: bool,
         code: Option<u32>,
         handles: u32,
         present: bool,
+        priority: Priority,
     }
 
     fn op() -> impl Strategy<Value = Op> {
-        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)),]
+        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Prioritize(at, priority)),]
     }
 
     proptest! {
@@ -254,7 +288,7 @@ mod tests {
                         // 資源は ID と同じ値にして、返した資源がどの記録のものか分かるようにする。
                         records.open(id, id, id);
                         ids.push(id);
-                        model.insert(id, Model { running: true, code: None, handles: 0, present: true });
+                        model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal });
                         if handle {
                             prop_assert_eq!(records.open_handle(id), Some(()));
                             if let Some(entry) = model.get_mut(&id) { entry.handles = 1; }
@@ -297,8 +331,17 @@ mod tests {
                             prop_assert_eq!(got, Err(NotRecorded));
                         }
                     }
+                    Op::Prioritize(at, priority) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        if entry.present {
+                            entry.priority = priority;
+                        }
+                        prop_assert_eq!(records.set_priority(id, priority), entry.present.then_some(()));
+                    }
                 }
                 for (&id, entry) in &model {
+                    prop_assert_eq!(records.priority(id), entry.present.then_some(entry.priority));
                     prop_assert_eq!(records.exit(id), entry.present.then_some(id));
                     prop_assert_eq!(records.code(id).ok(), entry.present.then_some(entry.code));
                     prop_assert_eq!(records.thread(id), (entry.present && entry.running).then_some(id));

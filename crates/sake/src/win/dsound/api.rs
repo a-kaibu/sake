@@ -6,7 +6,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{DescShape, buffer8, desc_shape, device_answers, duplicable};
+use super::version::{Algorithm, DescShape, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, verdict};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -26,7 +26,7 @@ pub static APIS: [Api; 3] = [
 pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
@@ -634,19 +634,20 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => return Err(unsupported(API, DsoundCase::NotDevice)),
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
-    let algorithm = match desc_shape(version, size) {
-        Some(DescShape::Short) => [0; 16],
-        Some(DescShape::WithAlgorithm) => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
+    let algorithm = match desc_shape(size) {
+        Some(DescShape::Short) => Algorithm::Default,
+        Some(DescShape::WithAlgorithm) => algorithm_of(&dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?),
         None => return Err(unsupported(API, DsoundCase::BufferDescNot0x14)),
     };
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
-    if algorithm != [0; 16] {
-        if flags & DSBCAPS_CTRL3D != 0 {
-            return Err(unsupported(API, DsoundCase::Ctrl3dAlgorithm));
+    match verdict(version, flags & DSBCAPS_CTRL3D != 0, algorithm) {
+        Verdict::Accept => {}
+        Verdict::Unmeasured => return Err(unsupported(API, DsoundCase::UnmeasuredAlgorithm)),
+        Verdict::Invalid => {
+            dwrite(ctx, API, out, &0u32.to_le_bytes())?;
+            return Ok(Reply::Return(E_INVALIDARG));
         }
-        dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = u32_at(&head, 8);
     let wfx = u32_at(&head, 16);

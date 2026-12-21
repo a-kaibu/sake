@@ -366,8 +366,8 @@ impl Palette {
 /// クリッパの状態。
 #[derive(Debug)]
 pub(crate) struct Clipper {
-    /// 作った DirectDraw。
-    pub(crate) device: u32,
+    /// 作った DirectDraw。DirectDrawCreateClipper で作ったものはどの本体の子でもない (`None`)。
+    pub(crate) device: Option<u32>,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
     /// SetClipList の矩形 (決めていなければ `None`)。

@@ -71,6 +71,7 @@ mod absent_dll;
 mod block_limit;
 mod decode_once;
 mod apc_free;
+mod lent_objects;
 mod miss_links;
 mod kept_links;
 mod link_sets;
