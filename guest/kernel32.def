@@ -192,6 +192,7 @@ FlsFree@4
 GetSystemDirectoryA@8
 IsDebuggerPresent@0
 GetDriveTypeA@4
+GetLogicalDriveStringsA@8
 lstrcmpA@8
 lstrcmpiA@8
 SystemTimeToFileTime@8

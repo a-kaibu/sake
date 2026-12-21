@@ -4,7 +4,7 @@
  * 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) を続けて呼ぶ。
  *
  * 書き方は guest/movewin.c と同じ: 作る間・動かす間・SetWindowPos の間とその後に取り出すメッセージを入れ子の深さをつけて全て書く。
- * WINDOWPOS の後ろの窓は、自分なら 1、小さい値 (NULL・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST) ならその値、他のウィンドウなら
+ * WINDOWPOS の後ろの窓は、自分なら 3、小さい値 (NULL・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST) ならその値、他のウィンドウなら
  * 2 を書く。呼ぶたびに拡張の様式 (WS_EX_TOPMOST が付くか) を書く。
  */
 #include "out.h"
@@ -67,9 +67,9 @@ static void put_rect(const char *name, const RECT *rect) {
 static DWORD after_value(HWND after, HWND self) {
     DWORD value = (DWORD)after;
     if (after == self) {
-        return 1u;
+        return 3u;
     }
-    return value == 0u || value >= 0xFFFFFFFEu ? value : 2u;
+    return value <= 1u || value >= 0xFFFFFFFEu ? value : 2u;
 }
 
 static void indent(void) {

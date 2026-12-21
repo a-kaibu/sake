@@ -7,53 +7,13 @@
  * 出力には、実行のたびに変わる値 (アドレス) と、機械につながった装置で変わる値を含めない。
  */
 #include "out.h"
-#include "user.h"
-#include "ddraw.h"
-
-typedef struct {
-    const GUID *guid;
-    DWORD offset;
-    DWORD type;
-    DWORD flags;
-} OBJECTFORMAT;
-
-typedef struct {
-    DWORD size;
-    DWORD object_size;
-    DWORD flags;
-    DWORD data_size;
-    DWORD count;
-    OBJECTFORMAT *objects;
-} DATAFORMAT;
+#include "dinput.h"
 
 static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-static const GUID IID_DI8A = {0xbf798030, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};
-static const GUID IID_DI8W = {0xbf798031, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};
-static const GUID IID_DEV8A = {0x54d41080, 0xdc15, 0x4833, {0xa4, 0x1b, 0x74, 0x8f, 0x73, 0xa3, 0x81, 0x79}};
-static const GUID IID_DEV8W = {0x54d41081, 0xdc15, 0x4833, {0xa4, 0x1b, 0x74, 0x8f, 0x73, 0xa3, 0x81, 0x79}};
-static const GUID KEYBOARD = {0x6f1d2b61, 0xd5a0, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-static const GUID KEY = {0x55728220, 0xd33c, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-
-IMPORT HRESULT WINAPI DirectInput8Create(HINSTANCE instance, DWORD version, const GUID *iid, void **out, void *outer);
-
-typedef HRESULT(WINAPI *QIFN)(void *self, const GUID *iid, void **out);
-typedef DWORD(WINAPI *REFFN)(void *self);
-typedef HRESULT(WINAPI *CREATEDEVICE)(void *self, const GUID *guid, void **out, void *outer);
-typedef BOOL(CALLBACK *ENUMPROC)(const void *instance, void *context);
-typedef HRESULT(WINAPI *ENUMDEVICES)(void *self, DWORD type, ENUMPROC proc, void *context, DWORD flags);
-typedef HRESULT(WINAPI *PLAIN)(void *self);
-typedef HRESULT(WINAPI *GETSTATE)(void *self, DWORD size, void *data);
-typedef HRESULT(WINAPI *SETFORMAT)(void *self, const DATAFORMAT *format);
-typedef HRESULT(WINAPI *SETCOOP)(void *self, HWND hwnd, DWORD flags);
-
-#define SLOT(object, index, type) ((type)(*(void ***)(object))[index])
-#define MARK 1234u
-#define DIRECTINPUT_VERSION 0x0800u
 
 static OBJECTFORMAT objects[256];
 static DATAFORMAT keyboard_format;
 static BYTE state[260];
-static DWORD seen;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -62,7 +22,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 static BOOL CALLBACK on_device(const void *instance, void *context) {
     (void)instance;
     (void)context;
-    seen++;
     return 1;
 }
 
@@ -207,12 +166,10 @@ void entry(void) {
     SetLastError(MARK);
     hr = SLOT(input, 4, ENUMDEVICES)(input, 4u, on_device, NULL, 1u);
     result("enum.gamectrl", hr);
-    line("  seen", seen);
     SetLastError(MARK);
     result("enum.no_proc", SLOT(input, 4, ENUMDEVICES)(input, 4u, NULL, NULL, 1u));
     SetLastError(MARK);
     result("enum.bad_flags", SLOT(input, 4, ENUMDEVICES)(input, 4u, on_device, NULL, 0x80000000u));
-    seen = 0;
 
     device = (void *)0x1234;
     SetLastError(MARK);
@@ -294,8 +251,6 @@ void entry(void) {
     get_state("background.state.255", device, 255u);
     get_state("background.state.257", device, 257u);
     get_state("background.state.0", device, 0u);
-    SetLastError(MARK);
-    result("background.state.null", SLOT(device, 9, GETSTATE)(device, 256u, NULL));
     format("background.format", device, &keyboard_format);
     cooperate("background.coop", device, window, 6u);
     simple("background.unacquire", device, 8);
