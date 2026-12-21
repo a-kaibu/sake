@@ -162,3 +162,4 @@ ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
 WINNLSEnableIME@8
+wvsprintfA@12
