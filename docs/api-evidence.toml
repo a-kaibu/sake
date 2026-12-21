@@ -1776,3 +1776,33 @@ apis = ["ddraw!IDirectDrawSurface7::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
 domain = "転送先の矩形の中の画素の位置"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"
