@@ -2229,3 +2229,4 @@ golden = true
 [[guest]]
 name = "otherwin"
 about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
+golden = true

@@ -10,6 +10,7 @@
 IMPORT HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR path, BOOL subtree, DWORD filter);
 IMPORT BOOL WINAPI FindNextChangeNotification(HANDLE handle);
 IMPORT BOOL WINAPI FindCloseChangeNotification(HANDLE handle);
+IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT BOOL WINAPI MoveFileA(LPCSTR from, LPCSTR to);
