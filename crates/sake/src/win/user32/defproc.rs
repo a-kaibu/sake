@@ -303,10 +303,8 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_RBUTTONUP => {
             let client = point(lparam);
             let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
-            let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
-            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen)))], Done::Value(0))
         }
-        // 持ち主のあるダイアログを開くと、持ち主は WM_CANCELMODE と WM_ENABLE を受ける (Windows 実機 guest/dlgowner.golden)。
         super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(API, User32Case::CancelModeWithCapture)),
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW

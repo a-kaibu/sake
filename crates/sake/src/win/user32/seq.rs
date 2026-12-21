@@ -653,7 +653,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
-        Done::OpenDialog => super::dialog::open(ctx, thread),
+        Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }

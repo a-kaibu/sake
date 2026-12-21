@@ -19,6 +19,7 @@
 
 pub mod template;
 pub(super) mod items;
+pub(super) mod owner;
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]
@@ -36,7 +37,8 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
-use super::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::seq::{Check, Done, Param, Send, Step, WindowPos};
+use owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
 use crate::win::kernel32::muldiv::mul_div;
@@ -109,21 +111,6 @@ pub struct Modal {
     pub param: u32,
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
     pub owner: Option<Hwnd>,
-}
-
-/// 作る前のダイアログ (持ち主を止めるメッセージを先に送る)。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Opening {
-    /// インスタンス。
-    instance: u32,
-    /// テンプレート。
-    template: Template,
-    /// 持ち主 (親の無いウィンドウ)。
-    owner: Option<Hwnd>,
-    /// ダイアログの手続き。
-    dlgproc: u32,
-    /// WM_INITDIALOG の引数。
-    param: u32,
 }
 
 impl Modal {
@@ -407,7 +394,7 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 }
 
 /// # 契約
-/// - 拒む: 測っていない持ち主 ([`owner_of`])、NULL のモジュール、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
+/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、NULL のモジュール、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
 /// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -434,59 +421,9 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
     };
     let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;
-    let owner = owner_of(ctx, owner)?;
+    let owner = owner::owner_of(ctx, owner)?;
     let opening = Opening { instance, template, owner, dlgproc, param };
-    let Some(owner) = owner else {
-        return create(ctx, &opening);
-    };
-    let thread = ctx.at().thread;
-    ctx.dll_mut().openings.entry(thread).or_default().push(opening);
-    // 止める前に WM_CANCELMODE、止めた後に WM_ENABLE (偽) を持ち主へ送る (Windows 実機 guest/dlgowner.golden)。
-    let steps = vec![
-        Step::Send(Send::values(owner, super::family::WM_CANCELMODE, 0, 0)),
-        Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }),
-        Step::Send(Send::values(owner, super::family::WM_ENABLE, FALSE, 0)),
-    ];
-    super::seq::run(ctx, thread, steps, Done::OpenDialog)
-}
-
-/// DialogBoxParamA の hWndParent から決まる持ち主 (子なら一番上の親。Windows 実機 guest/dlgowner.golden の child)。
-///
-/// # 契約
-/// - 拒む: 測っていない持ち主 (無い・見える・止まっている・フォーカスを中に持つ・他のスレッド) なら `DialogOwner`
-/// - 後: 0 なら `None`、他は `owner` の一番上の親 (親が無ければそのもの) @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Option<Hwnd>, End>)]
-fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
-    if owner == 0 {
-        return Ok(None);
-    }
-    let thread = ctx.at().thread;
-    let refused = || unsupported("DialogBoxParamA", User32Case::DialogOwner);
-    let mut top = Hwnd(owner);
-    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
-        top = parent;
-    }
-    let window = ctx.dll().window(top.0).ok_or_else(refused)?;
-    let focused = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.focus.is_some());
-    if window.thread != thread || window.visible || window.style & super::family::WS_DISABLED != 0 || focused {
-        return Err(refused());
-    }
-    Ok(Some(top))
-}
-
-/// 持ち主を止め終えたダイアログを作る。
-///
-/// # 契約
-/// - 拒む: 作る途中のダイアログが無ければ内部の不変条件の違反。他は [`create`] の拒むもの
-/// - 後: スレッドの最後の作る途中のダイアログを外して [`create`] @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で [`create`] が止まる
-pub(in crate::win::user32) fn open(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
-    let opening = ctx.dll_mut().openings.get_mut(&thread).and_then(Vec::pop).ok_or(state("作る途中のダイアログが無い"))?;
-    create(ctx, &opening)
+    owner::disable_then_create(ctx, opening)
 }
 
 /// テンプレート `template` のダイアログを隠したまま作り、WM_SETFONT を送る。
@@ -636,7 +573,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 ///
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、WM_INITDIALOG の後で終わっていない (見せる) ダイアログ、WS_TABSTOP の子の無いダイアログなら `End`
-/// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え、
+/// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え (複数行の Edit なら最後のエラーを 0 にし)、
 ///   EndDialog が済んでいれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作るか壊し始める途中で止まる
@@ -662,9 +599,9 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             if result != 0 {
                 let focus = first_tab_stop(ctx.dll(), hwnd);
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
-                // フォーカスの行き先が Edit なら全ての文字を選び (EM_SETSEL)、最後のエラーが 0 になる (Windows 実機
-                // guest/dlgowner.golden: 最初の止まる子が Edit の license と line だけ WM_CHANGEUISTATE に 0 で入る)。
-                if focus.and_then(|child| ctx.dll().window(child.0)).is_some_and(|child| matches!(child.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))) {
+                // フォーカスの行き先が複数行の Edit なら最後のエラーが 0 になる (Windows 実機 guest/dlgowner.golden: 最初の止まる
+                // 子が複数行の Edit の license だけ WM_CHANGEUISTATE に 0 で入り、一行の Edit の line とボタンの small は変えない)。
+                if focus.and_then(|child| ctx.dll().window(child.0)).is_some_and(|child| matches!(child.role, Role::Control(Control { kind: Kind::Edit { multiline: true, .. }, .. }))) {
                     ctx.set_last_error(WinError::SUCCESS)?;
                 }
             }
@@ -707,11 +644,7 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
     *modal = modal.ended_with(result);
     let owner = modal.owner.take();
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
-    let mut steps = Vec::new();
-    if let Some(owner) = owner {
-        steps.push(Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }));
-        steps.push(Step::Send(Send::values(owner, super::family::WM_ENABLE, TRUE, 0)));
-    }
+    let mut steps = owner::enable_steps(owner);
     steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
     super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

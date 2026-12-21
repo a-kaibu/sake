@@ -163,6 +163,8 @@ proofs = [
     "sake:kana_extra_shape",
     "sake:trailing_weights_trim",
     "sake:ole_release_rule",
+    "sake:ole_clsid_hex_digit",
+    "sake:ole_clsid_braced",
     "sake:init_step_rule",
     "sake:directory_name_answer",
     "sake:drive_root_forms",
