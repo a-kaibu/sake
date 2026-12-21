@@ -2211,3 +2211,11 @@ about = "メニューの項目の名前・状態・サブメニューを書き�
 [[guest]]
 name = "dibdevice"
 about = "24 ビットと 8 ビットの画素を 32 ビットの DIB へ写す SetDIBitsToDevice と、大きさ 0 の CreateDIBSectionを確かめるゲスト (`guest/dibdevice.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "dsprimary"
+about = "DirectSoundCreate の一次バッファの、協調レベルごとの SetFormat・Lock・Restore・Play を確かめるゲスト (`guest/dsprimary.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "otherwin"
+about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
