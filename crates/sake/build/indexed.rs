@@ -76,7 +76,7 @@ pub fn value_error(text: &str) -> Result<(i32, u32), String> {
 
 /// 最後のエラーの書き方 (1234 は変えない)。
 fn effect(error: u32) -> String {
-    if error == MARK { "None".to_owned() } else { format!("Some(WinError({error:#x}))") }
+    if error == MARK { "None".to_owned() } else { format!("Some(WinError::code::<{error:#x}>())") }
 }
 
 /// guest/metrics.golden と guest/metricfirst.golden から `MEASURED_METRICS` (番号の続きごとの値と最後のエラー) と
@@ -377,7 +377,7 @@ pub fn device_caps(golden: &str, selected: &str) -> Result<String, String> {
     out.item("Windows 実機で測った GetDeviceCaps の番号 0x00-0x7F の値 (guest/devcaps.golden から build.rs が作る。画面とメモリと", format_args!("/// ウィンドウの DC で同じ。guest/dibcaps.golden: どのビットマップを選んだメモリ DC も同じ)。"));
     out.line(format_args!("const DEVICE_CAPS: [i32; {CAPS}] = {caps:?};"));
     out.item("測った番号の範囲 (両端を含む)。表の外の番号は 0 を返し、最後のエラーを変えない。", format_args!("const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1));
-    out.item("DC でないハンドル (NULL を含む) の最後のエラー。", format_args!("const NOT_DC_ERROR: WinError = WinError({error:#x});"));
+    out.item("DC でないハンドル (NULL を含む) の最後のエラー。", format_args!("const NOT_DC_ERROR: WinError = WinError::code::<{error:#x}>();"));
     Ok(out)
 }
 
@@ -550,7 +550,7 @@ pub fn system_icons(golden: &str) -> Result<String, String> {
             let loaded = match (hex(present)?, hex(error)?) {
                 (1, MARK) => "Loaded::Shared".to_owned(),
                 (0, MARK) => "Loaded::Null".to_owned(),
-                (0, error) => format!("Loaded::Missing(WinError({error:#x}))"),
+                (0, error) => format!("Loaded::Missing(WinError::code::<{error:#x}>())"),
                 (present, error) => return Err(format!("表に収まらない結果 {present:#x} {error:#x}: {line}")),
             };
             entries.push(format!("({}, {loaded})", hex(id)?));
