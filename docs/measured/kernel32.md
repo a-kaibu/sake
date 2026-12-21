@@ -283,6 +283,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - CopyFile の先は元の書いた時刻を持ち、在った先なら作った時刻と番号を保つ。MoveFileEx の置き換えは移した方の番号。
 - 中の名前を作る・消す・移すと、親のディレクトリの書いた時刻が動く。
 - SetFilePointerEx の失敗は位置を動かさず、位置は 2^63 - 1 まで。
+- CI の Windows (windows-2025) の作業のドライブは、空いた名前の作った時刻を引き継がない (scripts/ci/windows-2025/filetimes.diff)。作り直しは今の時刻、移したファイルは元の作った時刻になる。sake は 808 と同じく引き継ぐ。
+- 2^63 - 1 の位置からの 1 バイトの ReadFile は 0 バイト読めて成功するが、Windows の上の sake の実ホストでは同じ位置からの std の `read_to_end` が失敗した (CI の windows のジョブ、2026-12-21)。sake の実ホストは終わり以後の読みをホストへ頼まない。
 
 ## ハンドルの複製 (guest/dupself.golden、808)
 

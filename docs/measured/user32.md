@@ -126,3 +126,4 @@
   足りるときの大きさは A 版なら ANSI の大きさ。
 - EnumDisplayDevicesA の装置の名前は大文字と小文字を区別しない。外れた番号と知らない名前は、cb の他を全て 0 にして FALSE (最後のエラーは変えない)。
 - shcore の GetDpiForMonitor (MDT_EFFECTIVE_DPI): DPI を知らないプロセスは 96・96。画面でない値は 0x80070006 で何も書かない。
+- モニターの StateFlags は 808 が 2、CI の仮想機 (windows-2025) が 3 (scripts/ci/windows-2025/deskname.diff)。
