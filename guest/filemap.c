@@ -53,6 +53,7 @@ IMPORT BOOL WINAPI FlushViewOfFile(LPCVOID base, SIZE_T size);
 #define FILE_MAP_ALL_ACCESS 0xF001Fu
 #define FILE_MAP_EXECUTE 0x20u
 #define FILE_BEGIN 0u
+#define MEM_FREE 0x10000u
 
 /* 書き込みの例外の数と、最後の記録。 */
 static DWORD caught;
@@ -110,9 +111,14 @@ static void query(const char *name, DWORD base, DWORD address) {
         return;
     }
     line("  base", info.base - base);
-    line("  allocation", info.allocation - base);
+    /* 空き (MEM_FREE) の確保の先頭と大きさは、見え方が置かれた所で実行ごとに変わる。 */
+    if (info.state != MEM_FREE) {
+        line("  allocation", info.allocation - base);
+    }
     line("  allocation_protect", info.allocation_protect);
-    line("  size", info.size);
+    if (info.state != MEM_FREE) {
+        line("  size", info.size);
+    }
     line("  state", info.state);
     line("  protect", info.protect);
     line("  type", info.type);
