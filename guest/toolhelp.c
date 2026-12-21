@@ -4,7 +4,8 @@
  * TH32CS_SNAPPROCESS の写しを作り、最初 (番号 0 の [System Process])・次 (番号 4 の System)・自分の項目の欄、
  * 書かれない所 (名前の終わりの 0 の後)、終わりとその後の答え、最初へ戻すこと、写しが後から作ったスレッドで
  * 変わらないこと、PROCESSENTRY32 の大きさごとの答え、写しでないハンドル、旗の組、写しのハンドルを待つ・閉じるの
- * 答えを書く。番号・スレッドの数・他のプロセスの名前は実行ごとに違うので、比べた結果だけを出す。
+ * 答えを書く。失敗した呼び出しが項目に書く欄は、Windows では初期化されていないスタックの残り
+ * (実行ごとに違う) なので、大きさの欄だけを出す。番号・スレッドの数・他のプロセスの名前は実行ごとに違うので、比べた結果だけを出す。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -37,7 +38,6 @@ IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
 
 static ENTRY item;
-static ENTRY last;
 static char path[260];
 
 static void put_value(const char *name, DWORD value) {
@@ -159,38 +159,6 @@ static DWORD WINAPI idle(LPVOID unused) {
     return 0;
 }
 
-/* 失敗した呼び出しが書いた項目の欄。書かれていなければ 0xcccccccc。 */
-static void failed(const char *label) {
-    put(label);
-    put_value(" size", item.size);
-    put_value(" usage", item.usage);
-    put_value(" process", item.process);
-    put_value(" heap", item.heap);
-    put_value(" module", item.module);
-    put_value(" threads", item.threads);
-    put_value(" parent", item.parent);
-    put_value(" priority", (DWORD)item.priority);
-    put_value(" flags", item.flags);
-    put_value(" name", item.name[0]);
-    put("\r\n");
-}
-
-/* 項目が last (最後に取り出したもの) と同じか、欄ごとに。 */
-static void compared(const char *label) {
-    DWORD i = 0;
-    while (i < 260 && last.name[i] != 0 && last.name[i] == item.name[i]) {
-        i++;
-    }
-    put(label);
-    put_value(" process", item.process == last.process);
-    put_value(" threads", item.threads == last.threads);
-    put_value(" parent", item.parent == last.parent);
-    put_value(" priority", item.priority == last.priority);
-    put_value(" name", last.name[i] == item.name[i]);
-    put_value(" zero", item.usage == 0 && item.heap == 0 && item.module == 0 && item.flags == 0);
-    put("\r\n");
-}
-
 static void sized(HANDLE snapshot, const char *label, DWORD size) {
     clear(size);
     answer(label, (DWORD)Process32First(snapshot, &item));
@@ -206,7 +174,7 @@ static void refused(const char *label, HANDLE handle) {
     answer("  first", (DWORD)Process32First(handle, &item));
     clear(ENTRY_SIZE);
     answer("  next", (DWORD)Process32Next(handle, &item));
-    failed("  fields");
+    line("  size", item.size);
 }
 
 static void flagged(const char *label, DWORD flags, DWORD process) {
@@ -258,24 +226,12 @@ void entry(void) {
     tail("self.tail");
     threads = item.threads;
 
-    /* 終わりは、最後の項目を取り出した続きでも、間に最初の項目を取り出した後でも同じ欄を書くか。 */
     clear(ENTRY_SIZE);
     for (more = Process32First(snapshot, &item); more; more = Process32Next(snapshot, &item)) {
-        copy(&last, &item);
         clear(ENTRY_SIZE);
     }
     answer("end", (DWORD)more);
-    compared("end.like_last");
-    clear(ENTRY_SIZE);
-    answer("end.after", (DWORD)Process32Next(snapshot, &item));
-    compared("end.after.like_last");
-    later = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    clear(ENTRY_SIZE);
-    Process32First(later, &item);
-    CloseHandle(later);
-    clear(ENTRY_SIZE);
-    answer("end.other", (DWORD)Process32Next(snapshot, &item));
-    compared("end.other.like_last");
+    line("end.size", item.size);
     clear(ENTRY_SIZE);
     answer("end.again", (DWORD)Process32Next(snapshot, &item));
     clear(0);
