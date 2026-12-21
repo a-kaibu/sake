@@ -736,8 +736,7 @@ fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, Info
         AfterHeap::Done => Ok(Reply::Return(TRUE)),
         AfterHeap::TooShort => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
         AfterHeap::ReadValue => {
-            let at = ctx.at();
-            let value = match abi::read_value::<u32>(ctx.process(), ctx.env(), info).or_raise(at)? {
+            let value = match ctx.read_or_raise::<u32>(info)? {
                 Ok(value) => value,
                 Err(reply) => return Ok(reply),
             };

@@ -19,15 +19,21 @@ pub(crate) fn method_body<'a>(lines: &'a [&'a str], start: usize) -> &'a [&'a st
     body.get(..end).unwrap_or_default()
 }
 
+/// `lines` の中の `needle` を含む行で始まる関数の、始まりの行の位置と本体。無ければ `path` に違反を書く
+/// (`what` は関数の役目: 名前を変えたら規則も直す)。
+pub(crate) fn find_method<'a>(lines: &'a [&'a str], path: &str, needle: &str, what: &str, report: &mut Report) -> Option<(usize, &'a [&'a str])> {
+    let Some(start) = lines.iter().position(|line| line.contains(needle)) else {
+        report.add(path, 1, format!("{needle} が無い ({what}の名前を変えたら、この規則も直す)"));
+        return None;
+    };
+    Some((start, method_body(lines, start)))
+}
+
 /// 捨てる関数は、置いていることを確かめてからつなぎを外す。
 fn miss_keeps_links(repo: &Repo, report: &mut Report) {
     let lines: Vec<&str> = repo.text(DISPATCH).lines().collect();
     for dropper in DROPPERS {
-        let Some(start) = lines.iter().position(|line| line.contains(dropper)) else {
-            report.add(DISPATCH, 1, format!("{dropper} が無い (ブロックを捨てる関数の名前を変えたら、この規則も直す)"));
-            continue;
-        };
-        let body = method_body(&lines, start);
+        let Some((start, body)) = find_method(&lines, DISPATCH, dropper, "ブロックを捨てる関数", report) else { continue };
         let checked = body.iter().position(|line| line.contains("self.blocks.contains_key("));
         let unlinks = body.iter().position(|line| line.contains("self.unlink();"));
         if let Some(unlink) = unlinks

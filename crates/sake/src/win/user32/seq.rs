@@ -67,7 +67,7 @@ impl WindowPos {
     #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn bytes(self) -> Vec<u8> {
         let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
-        [self.hwnd.0, self.after, x, y, cx, cy, self.flags].iter().flat_map(|word| word.to_le_bytes()).collect()
+        crate::guest::le_bytes(&[self.hwnd.0, self.after, x, y, cx, cy, self.flags])
     }
 }
 
@@ -498,7 +498,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 Arg::Block(value.bytes())
             }
             Param::Style(styles) => {
-                let bytes: Vec<u8> = styles.iter().flat_map(|style| style.to_le_bytes()).collect();
+                let bytes: Vec<u8> = crate::guest::le_bytes(&styles);
                 fixed = Some((bytes.clone(), Fixed::Style));
                 Arg::Block(bytes)
             }

@@ -37,16 +37,6 @@ const _: () = assert!(FAST_MXCSR & !0x20 == sake_cpu::sse::MXCSR_INIT, "電源�
 struct Kind {
     from_bits: Instruction<'static>,
     to_bits: Instruction<'static>,
-    abs: Instruction<'static>,
-    ge: Instruction<'static>,
-    lt: Instruction<'static>,
-    eq: Instruction<'static>,
-    /// 最小の正規化数。
-    min_normal: Instruction<'static>,
-    /// 無限大。
-    infinity: Instruction<'static>,
-    /// 0。
-    zero: Instruction<'static>,
 }
 
 /// 大きさ `size` の Wasm の命令と定数。
@@ -58,24 +48,10 @@ fn kind(size: Size) -> Kind {
         Size::Single => Kind {
             from_bits: Instruction::F32ReinterpretI32,
             to_bits: Instruction::I32ReinterpretF32,
-            abs: Instruction::F32Abs,
-            ge: Instruction::F32Ge,
-            lt: Instruction::F32Lt,
-            eq: Instruction::F32Eq,
-            min_normal: Instruction::F32Const(f32::MIN_POSITIVE.into()),
-            infinity: Instruction::F32Const(f32::INFINITY.into()),
-            zero: Instruction::F32Const(0.0f32.into()),
         },
         Size::Double => Kind {
             from_bits: Instruction::F64ReinterpretI64,
             to_bits: Instruction::I64ReinterpretF64,
-            abs: Instruction::F64Abs,
-            ge: Instruction::F64Ge,
-            lt: Instruction::F64Lt,
-            eq: Instruction::F64Eq,
-            min_normal: Instruction::F64Const(f64::MIN_POSITIVE.into()),
-            infinity: Instruction::F64Const(f64::INFINITY.into()),
-            zero: Instruction::F64Const(0.0f64.into()),
         },
     }
 }
@@ -130,62 +106,6 @@ impl Tier<'_> {
         self.op(Instruction::LocalGet(self.fast_mxcsr));
         self.op(Instruction::I32Eqz);
         self.exit_if(before, step, Code::Interpret);
-    }
-
-    /// 局所変数 `local` の値が 0 か、最小の正規化数以上の大きさ (無限大を含む) かを積む: 非正規化数 (DE) と NaN
-    /// なら 0。無限大の入力は結果が無限大か NaN か 0 になり、0 は 0 の入力 (割られる数) からのときだけ正確なので、
-    /// 結果の条件が見分ける。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上か、x が 0 なら 1 を積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn not_denormal(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs);
-        self.op(k.min_normal);
-        self.op(k.ge);
-        self.zero(size, local);
-        self.op(Instruction::I32Or);
-    }
-
-    /// 局所変数 `local` の値が正規化数かを積む。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上で無限大より小さければ 1 を積む命令を足す (NaN は 0)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn normal(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs.clone());
-        self.op(k.min_normal);
-        self.op(k.ge);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs);
-        self.op(k.infinity);
-        self.op(k.lt);
-        self.op(Instruction::I32And);
-    }
-
-    /// 局所変数 `local` の値が 0 (+0 か -0) かを積む。
-    ///
-    /// # 契約
-    /// - 後: x == 0 なら 1 を積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
-    pub(super) fn zero(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.zero);
-        self.op(k.eq);
     }
 
     /// 浮動小数点の作用 `float` (作用 `k`、命令 `step` の中)。例外のフラグを変えうるなら命令の前の状態 `before` で

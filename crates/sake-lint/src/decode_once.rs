@@ -12,9 +12,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 
 /// 段は解読を一度だけ行い、解読した命令を実行する。
 fn decode_once(repo: &Repo, report: &mut Report) {
-    for (at, line) in repo.text(STAGES).lines().enumerate() {
-        let code = line.split("//").next().unwrap_or("");
-        let line_no = at.saturating_add(1);
+    for (line_no, code) in crate::code_lines(repo.text(STAGES)) {
         if code.contains("fetch_decode(") {
             report.add(STAGES, line_no, "fetch_decode で解読している (decode_at で解読し、その結果を step_decoded へ渡す)");
         }

@@ -521,7 +521,7 @@ impl Measure {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(Self) -> (Vec<u8>, Option<Vec<u8>>))]
     pub fn bytes(self) -> (Vec<u8>, Option<Vec<u8>>) {
-        let flat = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
+        let flat = |words: &[u32]| crate::guest::le_bytes(&words);
         match self {
             Self::Init { menu, dc, flags } => (flat(&[menu, dc.0, flags]), None),
             Self::Item { menu, dc, position, item, text, flags } => {
@@ -570,14 +570,14 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DefWindowProcA";
-    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
+    let mut words = match ctx.read_or_raise::<[u32; MEASURE_WORDS]>(Va::new(lparam))? {
         Ok(words) => words,
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(reply) => return Ok(reply),
     };
     let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
     measured(&mut words, text_width(&item.text)?);
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => ctx.fail(WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -716,7 +716,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, Hgdi) -> Result<Vec<u8>, End>)]
 pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
-    Ok([placed.handle, dc.0, menu.bar.flags()].iter().flat_map(|word| word.to_le_bytes()).collect())
+    Ok(crate::guest::le_bytes(&[placed.handle, dc.0, menu.bar.flags()]))
 }
 
 /// WM_UAHDRAWMENUITEM の UAHDRAWMENUITEM (29 語。Windows 実機 guest/showframed.golden): DRAWITEMSTRUCT (0: ODT_MENU、
@@ -756,7 +756,7 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     words[15] = position;
     words[18] = text_width(&item.text)?.cast_unsigned();
     words[19] = TEXT_HEIGHT.cast_unsigned();
-    Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect())
+    Ok(crate::guest::le_bytes(&words))
 }
 
 #[cfg(test)]

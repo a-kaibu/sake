@@ -8,7 +8,7 @@
 //!
 //! 表は実機の出力だけから作る。0x01 から 0x7F の行が欠けるか、三つの形のどれでもなければ、ビルドを失敗させる。
 
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// 一文字のキーを表の項目の式にする。
 fn entry(case: &[u8], nocase: &[u8]) -> Result<String, String> {
@@ -51,10 +51,9 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err(format!("0x01 から 0x7F の行が揃っていない ({} 行)", entries.len().saturating_sub(1)));
     }
     let mut out = String::new();
-    writeln!(out, "/// guest/sortkey.golden の char.0x.. の行 (ASCII の文字ごとの重み)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static SORT_WEIGHTS: [Weight; 128] = [").map_err(|error| error.to_string())?;
+    out.item("guest/sortkey.golden の char.0x.. の行 (ASCII の文字ごとの重み)。", format_args!("pub(super) static SORT_WEIGHTS: [Weight; 128] = ["));
     for item in entries {
-        writeln!(out, "    {item},").map_err(|error| error.to_string())?;
+        out.line(format_args!("    {item},"));
     }
     out.push_str("];\n");
     Ok(out)
@@ -116,10 +115,9 @@ pub fn japanese(golden: &str) -> Result<String, String> {
         return Err("同じ文字の行が二つある".to_owned());
     }
     let mut out = String::new();
-    writeln!(out, "/// guest/sortkeyja.ja-golden の 2 バイトの char.XXXX の行 (コードの昇順)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static JAPANESE_CHARS: [(u16, Weight); {}] = [", entries.len()).map_err(|error| error.to_string())?;
+    out.item("guest/sortkeyja.ja-golden の 2 バイトの char.XXXX の行 (コードの昇順)。", format_args!("pub(super) static JAPANESE_CHARS: [(u16, Weight); {}] = [", entries.len()));
     for (code, item) in entries {
-        writeln!(out, "    ({code:#06x}, {item}),").map_err(|error| error.to_string())?;
+        out.line(format_args!("    ({code:#06x}, {item}),"));
     }
     out.push_str("];\n");
     Ok(out)
@@ -198,7 +196,7 @@ pub fn generate_932(output: &str) -> Result<String, String> {
                 if count == 0 || (count > 1 && !(1..=4).contains(&prim.len())) {
                     return Err(format!("並びの形が問う書き方と違う: {line}"));
                 }
-                writeln!(runs, "    PrimaryRun {{ start: {ordinal}, count: {count}, first: &{prim:#04x?}, step: {step:#x} }},").map_err(|error| error.to_string())?;
+                runs.line(format_args!("    PrimaryRun {{ start: {ordinal}, count: {count}, first: &{prim:#04x?}, step: {step:#x} }},"));
                 run_count = run_count.checked_add(1).ok_or("run の行が多すぎる")?;
                 next = next.checked_add(usize::try_from(count).map_err(|error| error.to_string())?).ok_or("文字の数が多すぎる")?;
             }
@@ -217,12 +215,10 @@ pub fn generate_932(output: &str) -> Result<String, String> {
         return Err(format!("run の行が全ての文字を覆わない ({next} / {CODES_932})"));
     }
     let mut out = String::new();
-    writeln!(out, "/// guest/sortkey932.txt の run の行 (932 の ASCII でない文字の主の重みの並び。start は問う順の番号)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static PRIMARY_RUNS_932: [PrimaryRun; {run_count}] = [").map_err(|error| error.to_string())?;
+    out.item("guest/sortkey932.txt の run の行 (932 の ASCII でない文字の主の重みの並び。start は問う順の番号)。", format_args!("pub(super) static PRIMARY_RUNS_932: [PrimaryRun; {run_count}] = ["));
     out.push_str(&runs);
     out.push_str("];\n");
-    writeln!(out, "/// guest/sortkey932.txt の ctx の行 (前の文字で主の重みが変わる文字)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub(super) static CONTEXT_932: [u16; {}] = {context:#06x?};", context.len()).map_err(|error| error.to_string())?;
+    out.item("guest/sortkey932.txt の ctx の行 (前の文字で主の重みが変わる文字)。", format_args!("pub(super) static CONTEXT_932: [u16; {}] = {context:#06x?};", context.len()));
     let orders: Vec<&str> = pairs
         .iter()
         .map(|order| match *order {
@@ -232,7 +228,6 @@ pub fn generate_932(output: &str) -> Result<String, String> {
             other => Err(format!("知らない順: {other}")),
         })
         .collect::<Result<_, _>>()?;
-    writeln!(out, "/// guest/sortkey932.txt の pair の行 (guest/sortkey932.c の組の lstrcmpiA の答え)。").map_err(|error| error.to_string())?;
-    writeln!(out, "#[cfg(test)]\npub(super) static PAIR_ORDERS_932: [Ordering; {}] = [{}];", orders.len(), orders.join(", ")).map_err(|error| error.to_string())?;
+    out.item("guest/sortkey932.txt の pair の行 (guest/sortkey932.c の組の lstrcmpiA の答え)。", format_args!("#[cfg(test)]\npub(super) static PAIR_ORDERS_932: [Ordering; {}] = [{}];", orders.len(), orders.join(", ")));
     Ok(out)
 }

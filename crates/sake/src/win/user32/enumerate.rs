@@ -188,11 +188,7 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
         if child.life != Life::Alive {
             return Err(unsupported(FIND, User32Case::FindWithDyingWindow));
         }
-        let class_matches = match &class {
-            ClassWanted::Any => true,
-            ClassWanted::Atom(atom) => child.atom == *atom,
-            ClassWanted::Key(key) => user.classes.get(&child.atom).is_some_and(|registered| registered.key == *key),
-        };
+        let class_matches = class.matches(user, child);
         let title_matches = match &title {
             None => true,
             Some(wanted) => {
@@ -279,6 +275,24 @@ enum ClassWanted {
     Key(Vec<u8>),
 }
 
+impl ClassWanted {
+    /// ウィンドウ `window` のクラスが探すクラスか。
+    ///
+    /// # 契約
+    /// - 後: NULL なら真、アトムならウィンドウのアトムが等しいか、名前なら登録したクラスの名前が等しいか
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: アトムと名前はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, &User, &super::Window) -> bool)]
+    fn matches(&self, user: &User, window: &super::Window) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Atom(atom) => window.atom == *atom,
+            Self::Key(key) => user.classes.get(&window.atom).is_some_and(|registered| registered.key == *key),
+        }
+    }
+}
+
 /// # 契約
 /// - 拒む: 256 バイトを超える名前、HIWORD が 0 で 0 でない題、1252 で ASCII でない題、作成か破棄の途中のウィンドウ、当たる見えるウィンドウがあれば `Unsupported`。名前を読めなければ access violation
 /// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければ 0。最後のエラーは変えない @test(sake::guests findwin::the_default_host_matches_windows)
@@ -307,11 +321,7 @@ fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u
         if window.life != Life::Alive {
             return Err(unsupported(FIND, User32Case::FindWithDyingWindow));
         }
-        let class_matches = match &class {
-            ClassWanted::Any => true,
-            ClassWanted::Atom(atom) => window.atom == *atom,
-            ClassWanted::Key(key) => user.classes.get(&window.atom).is_some_and(|registered| registered.key == *key),
-        };
+        let class_matches = class.matches(user, window);
         let title_matches = match &title {
             None => true,
             Some(wanted) => folded_title(&window.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted,

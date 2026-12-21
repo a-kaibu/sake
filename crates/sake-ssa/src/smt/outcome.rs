@@ -440,10 +440,11 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
         for (xv, yv) in x.after.values().zip(y.after.values()) {
             out.push_str(&alloc::format!("\n  (and adone{i} (distinct a{} b{}))", xv.0, yv.0));
         }
-        out.push_str(&alloc::format!("\n  (and adone{i} (distinct (select am{} probe) (select bm{} probe)))", x.end, y.end));
-        out.push_str(&alloc::format!("\n  (and adone{i} (distinct (select ax{} xprobe) (select bx{} xprobe)))", x.end, y.end));
-        out.push_str(&alloc::format!("\n  (and adone{i} (distinct amx{} bmx{}))", x.end, y.end));
-        out.push_str(&alloc::format!("\n  (and adone{i} (distinct af{} bf{}))", x.end, y.end));
+        // 一歩の後のメモリ・XMM・MXCSR・浮動小数点の作用の状態 (側 `side` の名前)。
+        let after = |side: char, end: u32| [alloc::format!("(select {side}m{end} probe)"), alloc::format!("(select {side}x{end} xprobe)"), alloc::format!("{side}mx{end}"), alloc::format!("{side}f{end}")];
+        for (xv, yv) in after('a', x.end).iter().zip(&after('b', y.end)) {
+            out.push_str(&alloc::format!("\n  (and adone{i} (distinct {xv} {yv}))"));
+        }
     }
     out.push_str("\n  (distinct afault bfault)\n  (distinct aaccess baccess)");
     out.push_str("))\n");

@@ -6,7 +6,7 @@
 mod guest {
     use kome::GuestAddr;
     use proptest::prelude::*;
-    use sake::guest::{Va, align_down, align_up, host_len, len32, len64};
+    use sake::guest::{Va, align_down, align_up, host_len, le_bytes, len32, len64};
 
     proptest! {
         #[test]
@@ -47,6 +47,20 @@ mod guest {
             prop_assert_eq!(len32(host_len(len)), Some(len));
             prop_assert_eq!(len64(big), u64::try_from(big).unwrap_or(u64::MAX));
             prop_assert_eq!(len32(big), u32::try_from(big).ok());
+        }
+
+        #[test]
+        fn little_endian_lists_join_their_bytes(units in proptest::collection::vec(any::<u16>(), 0..8), words in proptest::collection::vec(any::<u32>(), 0..8)) {
+            let wide = le_bytes(&units);
+            prop_assert_eq!(wide.len(), units.len() * 2);
+            for (pair, unit) in wide.chunks_exact(2).zip(&units) {
+                prop_assert_eq!(u16::from_le_bytes([pair[0], pair[1]]), *unit);
+            }
+            let bytes = le_bytes(&words);
+            prop_assert_eq!(bytes.len(), words.len() * 4);
+            for (quad, word) in bytes.chunks_exact(4).zip(&words) {
+                prop_assert_eq!(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]), *word);
+            }
         }
     }
 }

@@ -135,6 +135,55 @@ pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32
     }
 }
 
+/// ゲストのメモリの `N` 個の 32 ビットの語 (小さい端)。読めなければ扱わない使い方。
+///
+/// # 契約
+/// - 拒む: kome の失敗か、読めない場所なら `End`
+/// - 後: `addr` からの `N` 個の語
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u32; N], End>)]
+pub(super) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<[u32; N], End> {
+    match abi::read_value::<[u32; N]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
+        Ok(words) => Ok(words),
+        Err(_) => Err(unsupported(api, DdrawCase::UnreadableArgs)),
+    }
+}
+
+/// `N` バイトの構造を零で作り、`fields` の (バイトの位置, 語) を小さい端で置く。
+///
+/// # 契約
+/// - 拒む: はみ出す位置は内部の不変条件の違反 (`End`)
+/// - 後: 各位置に語を置いた構造。他のバイトは零
+/// - 変える: なし
+///
+/// 篩型で絞らない: 位置と語は定数の表から (呼ぶ側で決まる)
+#[flux_rs::spec(fn(&[(usize, u32)]) -> Result<[u8; N], End>)]
+pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N], End> {
+    let mut out = [0u8; N];
+    for &(at, word) in fields {
+        out.get_mut(at..at.saturating_add(4)).ok_or(state("構造の欄の位置"))?.copy_from_slice(&word.to_le_bytes());
+    }
+    Ok(out)
+}
+
+/// ゲストのメモリへ 32 ビットの語 `words` を小さい端で並べて書く。書けなければ扱わない使い方。
+///
+/// # 契約
+/// - 拒む: kome の失敗か、書けない場所なら `End`
+/// - 後: `addr` へ `words` を全て書いた
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
+pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {
+    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+    write_out(ctx, api, addr, &bytes)
+}
+
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
 ///
 /// # 契約

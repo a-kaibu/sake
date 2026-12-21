@@ -29,6 +29,13 @@ fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
     Command::new(env!("CARGO_BIN_EXE_sake")).args(args).output()
 }
 
+/// `sake` を引数 `args` で動かし、終了コードが `code` であることを確かめる (違えば標準エラーを見せる)。
+fn exits(args: &[&std::ffi::OsStr], code: i32) -> std::process::Output {
+    let output = sake(args).unwrap();
+    assert_eq!(output.status.code(), Some(code), "{}", String::from_utf8_lossy(&output.stderr));
+    output
+}
+
 /// ディレクトリ `dir` に headless のゲストとそのデータを置き、実行ファイルと記録のパスを返す。
 fn headless_in(dir: &std::path::Path) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
     let exe = dir.join("headless.exe");
@@ -42,28 +49,22 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     let dir = sake_harness::Scratch::new("trace").unwrap();
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
     let small = dir.join("small.trace");
-    let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap());
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
-    assert_eq!(output.status.code(), Some(i32::try_from(HEADLESS_EXIT).unwrap()));
     // 再生は実ホストのファイルを読まない。
     std::fs::remove_file(dir.join("data.txt")).unwrap();
-    let replayed = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    assert_eq!(replayed.status.code(), Some(0), "{}", String::from_utf8_lossy(&replayed.stderr));
+    let replayed = exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 0);
     assert!(replayed.stdout.is_empty());
-    let minimized = sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()]).unwrap();
-    assert_eq!(minimized.status.code(), Some(0), "{}", String::from_utf8_lossy(&minimized.stderr));
-    let again = sake(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()]).unwrap();
-    assert_eq!(again.status.code(), Some(0), "{}", String::from_utf8_lossy(&again.stderr));
-    let keep = |text: &str| sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str(), "--keep-output".as_ref(), text.as_ref()]).unwrap();
-    let kept = keep("write.read.text=sake-wrote");
-    assert_eq!(kept.status.code(), Some(0), "{}", String::from_utf8_lossy(&kept.stderr));
-    assert_eq!(keep("not-in-the-output").status.code(), Some(1));
+    exits(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()], 0);
+    exits(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()], 0);
+    let keep = |text: &str, code| exits(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str(), "--keep-output".as_ref(), text.as_ref()], code);
+    keep("write.read.text=sake-wrote", 0);
+    keep("not-in-the-output", 1);
     let original = std::fs::read_to_string(&recorded).unwrap();
     let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
     std::fs::write(&recorded, broken).unwrap();
-    let refused = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1);
     drop(dir);
-    assert_eq!(refused.status.code(), Some(1), "{}", String::from_utf8_lossy(&refused.stderr));
 }
 
 /// `--fonts` の機械のフォントは実行するものの一部: 記録はそれを添えた実行で、再生にも同じフォントが要る。
@@ -76,18 +77,14 @@ fn machine_fonts_are_part_of_the_recorded_program() {
         std::fs::write(fonts.join(name), bytes).unwrap();
     }
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
-    let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()]).unwrap();
+    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap());
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
-    assert_eq!(output.status.code(), Some(i32::try_from(HEADLESS_EXIT).unwrap()), "{}", String::from_utf8_lossy(&output.stderr));
-    let with_fonts = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()]).unwrap();
-    assert_eq!(with_fonts.status.code(), Some(0), "{}", String::from_utf8_lossy(&with_fonts.stderr));
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0);
     // フォントを添えない再生は、記録と違う実行するもの。
-    let without = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    assert_eq!(without.status.code(), Some(1), "{}", String::from_utf8_lossy(&without.stderr));
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1);
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
-    let empty = sake(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()]).unwrap();
-    assert_eq!(empty.status.code(), Some(2));
-    assert_eq!(sake(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()]).unwrap().status.code(), Some(2));
+    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2);
+    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2);
 }
 
 #[test]
@@ -125,9 +122,7 @@ fn audio_profile() -> String {
 #[test]
 fn the_command_applies_profiles_only_to_their_target() {
     let dir = sake_harness::Scratch::new("compat").unwrap();
-    std::fs::write(dir.join("audio.exe"), AUDIO).unwrap();
-    std::fs::write(dir.join("other.exe"), [AUDIO, b"x"].concat()).unwrap();
-    std::fs::write(dir.join("audio.compat"), audio_profile()).unwrap();
+    dir.write(&[("audio.exe", AUDIO), ("other.exe", &[AUDIO, b"x"].concat()), ("audio.compat", audio_profile().as_bytes())]).unwrap();
     let sake = |exe: &str, extra: &[&str]| Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join(exe)).arg("--compat").arg(dir.join("audio.compat")).args(extra).output().unwrap();
     let applied = sake("audio.exe", &[]);
     let direct = Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join("audio.exe")).args(["--speakers", "none"]).output().unwrap();

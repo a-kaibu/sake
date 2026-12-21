@@ -6,7 +6,6 @@
 //! 0 でない変数は待つスレッドの列で、起こすことは扱わない。
 
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::Reply;
@@ -41,8 +40,7 @@ const fn idle_condition() -> [u8; 4] {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_condition_variable(ctx: &mut Ctx<'_, '_, Kernel32>, (variable,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(variable), &idle_condition()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(variable), &idle_condition())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))
@@ -59,8 +57,7 @@ fn initialize_condition_variable(ctx: &mut Ctx<'_, '_, Kernel32>, (variable,): (
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Reply, End>)]
 fn wake_idle(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, variable: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    let value = match abi::read_value::<[u8; 4]>(ctx.process(), ctx.env(), Va::new(variable)).or_raise(at)? {
+    let value = match ctx.read_or_raise::<[u8; 4]>(Va::new(variable))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };

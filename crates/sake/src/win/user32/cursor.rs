@@ -16,7 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
 
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
@@ -304,15 +304,13 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(rect)).or_fault()? {
-        Ok(words) => words.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    let area = match ctx.read_or_raise::<super::Rect>(Va::new(rect))? {
+        Ok(rect) => rect,
+        Err(reply) => return Ok(reply),
     };
-    let area = super::Rect { left, top, right, bottom };
     let point = super::Point { x: x.cast_signed(), y: y.cast_signed() };
     Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
 }

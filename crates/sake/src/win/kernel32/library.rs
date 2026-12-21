@@ -256,12 +256,11 @@ const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Op
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, address, output): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetModuleHandleExW";
     let base = ctx.core().guest_image_at(address).map(|(base, _, _)| base);
     let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, Kernel32Case::FlagsNot6OrZeroAddress))?;
-    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(output), value).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(Va::new(output), &value.to_le_bytes())? {
+        return Ok(reply);
     }
     match error {
         Some(error) => ctx.fail(error, 0),

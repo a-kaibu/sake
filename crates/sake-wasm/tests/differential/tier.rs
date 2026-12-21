@@ -360,10 +360,8 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
 /// 書き込みを越えない)。
 #[test]
 fn a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks() {
-    let [d0, d1, d2, d3] = DATA.wrapping_add(0x10).to_le_bytes();
-    let [a0, a1, a2, a3] = ALIAS.wrapping_add(0x10).to_le_bytes();
     // inc ecx、dec ebx、jnz 先頭、hlt。
-    let code = [0xA1, d0, d1, d2, d3, 0x89, 0x0D, a0, a1, a2, a3, 0x8B, 0x15, d0, d1, d2, d3, 0x41, 0x4B, 0x75, 0xEB, 0xF4];
+    let code = [sake_harness::aliased_loads(DATA.wrapping_add(0x10), ALIAS.wrapping_add(0x10)).as_slice(), &[0x41, 0x4B, 0x75, 0xEB, 0xF4]].concat();
     let (mut ram, mut cpu) = program(&code);
     ram.alias = Some(sake_harness::Alias { page: ALIAS, of: DATA });
     cpu.set_reg(Reg::Ebx, 20);

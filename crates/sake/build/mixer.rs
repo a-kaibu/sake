@@ -10,10 +10,10 @@
 //! 名前の後の `rest=` は 0 の後ろの残りのバイト。ゲストは入れ物を 0xCC で埋めてから呼ぶので、全て 0xCC (Windows は書かない) で
 //! なければビルドを失敗させる。表せない文字 (`?`) の名前もビルドを失敗させる。
 
-use std::fmt::Write as _;
 
 use crate::menu::field as words;
 use crate::oem::word;
+use crate::emit::Lines;
 
 /// `N` 語の欄。
 fn fixed<const N: usize>(line: &str, name: &str) -> Result<[u32; N], String> {
@@ -120,9 +120,7 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err("線が無い".to_owned());
     }
     let mut out = String::new();
-    writeln!(out, "/// Windows 実機の MIXERCAPSA (guest/mixer.golden の caps)。").map_err(|error| error.to_string())?;
-    writeln!(out, "static MIXER_CAPS: Caps = {caps};").map_err(|error| error.to_string())?;
-    writeln!(out, "/// Windows 実機の線とそのコントロール (guest/mixer.golden の line・control・details)。").map_err(|error| error.to_string())?;
-    writeln!(out, "static MIXER_LINES: [Line; {}] = [{}];", lines.len(), lines.join(", ")).map_err(|error| error.to_string())?;
+    out.item("Windows 実機の MIXERCAPSA (guest/mixer.golden の caps)。", format_args!("static MIXER_CAPS: Caps = {caps};"));
+    out.item("Windows 実機の線とそのコントロール (guest/mixer.golden の line・control・details)。", format_args!("static MIXER_LINES: [Line; {}] = [{}];", lines.len(), lines.join(", ")));
     Ok(out)
 }

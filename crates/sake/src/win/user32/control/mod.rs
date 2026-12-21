@@ -613,6 +613,24 @@ const PBM_GETPOS: u32 = 0x0408;
 /// コントロールの文字の長さの上限 (それを超える文字は読まない)。
 const TEXT_LIMIT: usize = 0x7FFF;
 
+/// コントロールの文字 (WM_SETTEXT の lParam、作るときの題名) をゲストの `addr` から読む。NULL は空の文字。
+///
+/// # 契約
+/// - 拒む: TEXT_LIMIT より長い文字なら `End`
+/// - 後: 終わりの 0 の前までのバイト。NULL なら空。読めなければ呼んだ位置の access violation の答え
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    if addr == 0 {
+        return Ok(Ok(Vec::new()));
+    }
+    let at = ctx.at();
+    abi::read_name(ctx.core().process, ctx.env(), Va::new(addr), TEXT_LIMIT, unsupported(api, User32Case::ControlTextTooLong)).or_raise(at)
+}
+
 /// 範囲 `low`..=`high` に収めた位置 (逆さの範囲は `low` 側を優先する)。
 ///
 /// # 契約
@@ -646,7 +664,6 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ControlProc";
-    let at = ctx.at();
     let handle = Hwnd(hwnd);
     let Some(Role::Control(control)) = ctx.dll().window(hwnd).map(|window| &window.role) else {
         return Err(unsupported(API, User32Case::ControlProcOnOtherWindow));
@@ -675,13 +692,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
-            let text = if lparam == 0 {
-                Vec::new()
-            } else {
-                match abi::read_name(ctx.core().process, ctx.env(), Va::new(lparam), TEXT_LIMIT, unsupported(API, User32Case::ControlTextTooLong)).or_raise(at)? {
-                    Ok(text) => text,
-                    Err(reply) => return Ok(reply),
-                }
+            let text = match control_text(ctx, API, lparam)? {
+                Ok(text) => text,
+                Err(reply) => return Ok(reply),
             };
             ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
             Ok(Reply::Return(TRUE))

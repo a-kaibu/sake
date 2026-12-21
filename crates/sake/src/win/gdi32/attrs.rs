@@ -5,7 +5,6 @@
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use super::api::{dc_ref_of, solid_brush};
 use super::{Attributes, Hgdi, Object};
 use crate::end::End;
@@ -319,14 +318,13 @@ fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4], Point) -> Result<Reply, End>)]
 fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u32; 4], which: Point) -> Result<Reply, End> {
-    let at = ctx.at();
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let mut attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     let previous = *point_of(&mut attributes, which);
     if old != 0
-        && let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &point_bytes(previous)).or_raise(at)?
+        && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(previous))?
     {
         return Ok(reply);
     }
@@ -350,13 +348,12 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Point) -> Result<Reply, End>)]
 fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
-    let at = ctx.at();
     let mut attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     if out == 0 {
         return Err(unsupported(api, Gdi32Case::NullOut));
     }
     let point = *point_of(&mut attributes, which);
-    Ok(abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &point_bytes(point)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(Va::new(out), &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// # 契約
@@ -427,9 +424,8 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreateBrushIndirect";
-    let [style, color, _] = match abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(brush)).or_raise(at)? {
+    let [style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush))? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };

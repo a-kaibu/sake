@@ -238,6 +238,23 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 ///   逆の位置が転送元の矩形の内側の画素だけが写る。
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
+/// 伸縮する転送 (StretchBlt・PlgBlt) が何もしないで返す答え。DC が NULL なら FALSE、幅か高さが 0 か負なら
+/// 何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
+///
+/// # 契約
+/// - 拒む: 失敗しない
+/// - 後: 何もしないならその答え、転送するなら `None`
+/// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Reply>)]
+fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
+    if dc == 0 {
+        return Some(Reply::Return(FALSE));
+    }
+    (width.cast_signed() <= 0 || height.cast_signed() <= 0).then_some(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 前: `points` に POINT の 3 つの並びがゲストのメモリにある
 /// - 拒む: DC でないハンドル、読めない points、マスクを使う転送、32 ビットでない面なら `End`
@@ -249,11 +266,8 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if swidth.cast_signed() <= 0 || sheight.cast_signed() <= 0 {
-        return Ok(Reply::Return(TRUE));
+    if let Some(reply) = nothing_to_stretch(dc, swidth, sheight) {
+        return Ok(reply);
     }
     if mask != 0 {
         return Err(unsupported(API, Gdi32Case::MaskBlt));
@@ -437,12 +451,8 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchBlt";
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    // 幅か高さが 0 か負なら何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
-        return Ok(Reply::Return(TRUE));
+    if let Some(reply) = nothing_to_stretch(dc, width, height) {
+        return Ok(reply);
     }
     let Some((code, input)) = blit_entry(ctx, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));

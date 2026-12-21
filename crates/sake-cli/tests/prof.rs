@@ -16,8 +16,7 @@ mod prof {
 
     fn scratch(name: &str) -> Scratch {
         let dir = Scratch::new(&format!("prof-{name}")).unwrap();
-        std::fs::write(dir.join("headless.exe"), HEADLESS).unwrap();
-        std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
+        dir.write(&[("headless.exe", HEADLESS), ("data.txt", HEADLESS_DATA)]).unwrap();
         dir
     }
 

@@ -131,7 +131,6 @@ pub(in crate::win::user32) fn item_state(entry: &Item, count: Option<usize>) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "SetMenuItemInfoA";
     let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
         return Err(unsupported(API, User32Case::UnreadableMenuItemInfo));

@@ -28,23 +28,17 @@ fn rounding_name(name: &str) -> bool {
 
 /// 床と天井への除算は win/division.rs だけが書く。
 fn rounding_division(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        if path == DIVISION_RS {
-            continue;
+    for (path, line, code) in repo.code_lines("crates/sake/src/", &[DIVISION_RS]) {
+        if code.contains("div_euclid(") {
+            report.add(path, line, "div_euclid で丸める (除数が負なら床でも天井でもない。win/division.rs の floor_div・ceil_div を使う)");
         }
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            if code.contains("div_euclid(") {
-                report.add(path, at.saturating_add(1), "div_euclid で丸める (除数が負なら床でも天井でもない。win/division.rs の floor_div・ceil_div を使う)");
+        let defined = code.split("fn ").skip(1).filter_map(|rest| rest.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next());
+        for name in defined {
+            if rounding_name(name) {
+                report.add(path, line, format!("丸めの除算 {name} を {DIVISION_RS} の外で定義している (floor_div・ceil_div を使う)"));
             }
-            let defined = code.split("fn ").skip(1).filter_map(|rest| rest.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next());
-            for name in defined {
-                if rounding_name(name) {
-                    report.add(path, at.saturating_add(1), format!("丸めの除算 {name} を {DIVISION_RS} の外で定義している (floor_div・ceil_div を使う)"));
-                }
-                if muldiv_name(name) && path != MULDIV_RS {
-                    report.add(path, at.saturating_add(1), format!("MulDiv の写し {name} を {MULDIV_RS} の外で定義している (kernel32::muldiv::mul_div を使う)"));
-                }
+            if muldiv_name(name) && path != MULDIV_RS {
+                report.add(path, line, format!("MulDiv の写し {name} を {MULDIV_RS} の外で定義している (kernel32::muldiv::mul_div を使う)"));
             }
         }
     }

@@ -107,8 +107,7 @@ fn sized(words: &'static [u32]) -> Answer {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<u32, End>)]
 fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
-    let at = ctx.at();
-    match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(out)).or_raise(at)? {
+    match ctx.read_or_raise::<[u8; 4]>(Va::new(out))? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
         Err(_) => Err(unsupported("SystemParametersInfoA", User32Case::UnreadableStructOut)),
     }
@@ -210,7 +209,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
-    let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
