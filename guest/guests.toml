@@ -2214,3 +2214,4 @@ measured_only = true
 [[guest]]
 name = "mcistop"
 about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。映す先のウィンドウの親は見せない。"
+golden = true

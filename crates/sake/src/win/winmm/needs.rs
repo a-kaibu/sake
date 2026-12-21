@@ -118,6 +118,9 @@ pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Resul
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (読むだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, Hwnd) -> Option<(u32, u32)>)]
 pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
     screen::client_size(&ctx.view().user32, target)
 }

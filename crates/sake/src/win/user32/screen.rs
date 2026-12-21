@@ -9,7 +9,7 @@ use kome::ThreadId;
 use sake_mpeg1::Frame;
 
 use crate::end::End;
-use crate::win::api::{At, unsupported};
+use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -29,6 +29,9 @@ const STYLE: u32 = 0x5000_0000;
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (読むだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<(u32, u32)>)]
 pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
     user.window(target.0).map(|window| window.client.size())
 }
@@ -42,13 +45,13 @@ pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
 pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
     let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client;
-    let at = At { thread: owner, eip: ctx.at().eip };
-    let (win, env) = ctx.whole();
     let shape = Shape {
         class: SystemClass::Screen, style: STYLE, ex_style: 0, window: area, client: area, text: Vec::new(),
         family: Family::Child { parent: target, id: 0 }, role: Role::Screen,
     };
-    insert(&mut Ctx::new(win, env, at), 0, shape)
+    let hwnd = insert(ctx, 0, shape)?;
+    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作ったウィンドウが無い"))?.thread = owner;
+    Ok(hwnd)
 }
 
 /// 映すウィンドウに絵 `picture` を描いてホストへ見せる。

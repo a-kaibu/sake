@@ -24,7 +24,7 @@ fn decoded() -> Result<(Vec<Vec<[u8; 4]>>, Vec<u8>), Broken> {
 #[test]
 fn spans_round_up() {
     assert_eq!((span(1, 3), span(3, 3), span(0, 3), span(5, 0)), (333_333_334, 1_000_000_000, 0, 0));
-    assert_eq!(span(u128::MAX, 1), u64::MAX);
+    assert_eq!(span(u64::MAX, 1), u64::MAX);
 }
 
 /// 言われた時刻ごとに進めると、全ての絵を順に、全ての音を途切れずに渡し、音と絵の両方が終わる時刻に終わる。
@@ -75,8 +75,8 @@ fn late_steps_show_only_the_last_picture() -> Result<(), String> {
                 last = at;
             }
             prop_assert!(whole.starts_with(&sound));
-            let elapsed = usize::try_from(now.saturating_mul(44_100) / 1_000_000_000).unwrap_or(usize::MAX).saturating_mul(4);
-            prop_assert_eq!(sound.len(), elapsed.min(whole.len()));
+            let elapsed = (now.saturating_mul(44_100) / 1_000_000_000).saturating_mul(4);
+            prop_assert_eq!(crate::guest::len64(sound.len()), elapsed.min(crate::guest::len64(whole.len())));
         }
         Ok(())
     };

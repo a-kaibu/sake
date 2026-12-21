@@ -126,7 +126,7 @@ impl Motion {
     ///
     /// # 契約
     /// - 後: 進んでいれば、進み始めた時刻からの経過を足した時刻 @test(a_motion_follows_the_clock)
-    fn position(self, now: Instant) -> Duration {
+    const fn position(self, now: Instant) -> Duration {
         match self {
             Motion::Stopped { at } => at,
             Motion::Playing { anchor, base } => Duration::from_nanos(base.nanos().saturating_add(now.nanos().saturating_sub(anchor.nanos()))),
@@ -449,6 +449,8 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId, file: File
 /// # 契約
 /// - 拒む: 装置が無ければ内部の不変条件の違反
 /// - 後: 開いている装置 @test(sake::guests mcistop::the_default_host_matches_windows)
+/// - 変える: movies.player
+/// - 失敗: 何も変えない
 fn player(movies: &mut Movies) -> Result<&mut Player, End> {
     movies.player.as_mut().ok_or(state("動画の装置が無い"))
 }
@@ -477,13 +479,12 @@ fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
     if needs::client_size(ctx, target) != Some((u32::from(size.width()), u32::from(size.height()))) {
         return Err(unsupported(API, WinmmCase::ScaledMovie));
     }
-    let (thread, _) = match ctx.dll().movies.service {
-        Some(service) => service,
-        None => {
-            let service = needs::spawn_service(ctx, Service::Movie, 0)?;
-            ctx.dll_mut().movies.service = Some(service);
-            service
-        }
+    let (thread, _) = if let Some(service) = ctx.dll().movies.service {
+        service
+    } else {
+        let service = needs::spawn_service(ctx, Service::Movie, 0)?;
+        ctx.dll_mut().movies.service = Some(service);
+        service
     };
     let screen = needs::open_screen(ctx, thread, target)?;
     self::player(&mut ctx.dll_mut().movies)?.stage = Some(Stage { target, screen });
@@ -659,4 +660,19 @@ fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 pub(in crate::win) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
     let eip = Windows::wave_service_gate();
     serve(&mut Ctx::new(win, env, At { thread, eip }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 止まっていれば時刻は動かず、進んでいれば、進み始めた時刻からの経過だけ進む (進み始める前の時刻では動かない)。
+    #[test]
+    fn a_motion_follows_the_clock() {
+        let base = Duration::from_nanos(7);
+        let anchor = Instant::from_nanos(100);
+        let playing = Motion::Playing { anchor, base };
+        let at = |motion: Motion, now| motion.position(Instant::from_nanos(now)).nanos();
+        assert_eq!((at(Motion::Stopped { at: base }, 500), at(playing, 99), at(playing, 100), at(playing, 130)), (7, 7, 7, 37));
+    }
 }

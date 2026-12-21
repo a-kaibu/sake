@@ -11,9 +11,9 @@ use sake_mpeg1::{Audio, Broken, Channels, Elementary, Frame, Rate, Size, Streams
 use super::device::Pcm;
 
 /// 一秒のナノ秒。
-const NANOS: u128 = 1_000_000_000;
+const NANOS: u64 = 1_000_000_000;
 /// 見せる時刻の一秒の数 (90 kHz)。
-const TICKS: u128 = 90_000;
+const TICKS: u32 = 90_000;
 /// 一つの標本のビット。
 const SAMPLE_BITS: u16 = 16;
 
@@ -22,12 +22,13 @@ const SAMPLE_BITS: u16 = 16;
 /// # 契約
 /// - 後: `count` / `rate` 秒以上の最も短いナノ秒 (u64 の上限で止まる)。`rate` が 0 なら 0 @test(spans_round_up)
 ///
-/// 篩型で絞らない: 数はどの値でも (128 ビットで計算し、上限で止まる)
-#[flux_rs::spec(fn(u128, u128) -> u64)]
-fn span(count: u128, rate: u128) -> u64 {
-    let whole = count.saturating_mul(NANOS);
-    let parts = whole.checked_div(rate).unwrap_or(0).saturating_add(u128::from(whole.checked_rem(rate).is_some_and(|rest| rest != 0)));
-    u64::try_from(parts).unwrap_or(u64::MAX)
+/// 篩型で絞らない: 数はどの値でも (上限で止まる)
+#[flux_rs::spec(fn(u64, u32) -> u64)]
+fn span(count: u64, rate: u32) -> u64 {
+    let Some(rate) = std::num::NonZeroU64::new(u64::from(rate)) else { return 0 };
+    // 余りは rate (32 ビット) より小さいので、ナノ秒を掛けても 64 ビットに収まる。
+    let rest = (count % rate).saturating_mul(NANOS).div_ceil(rate.get());
+    (count / rate).saturating_mul(NANOS).saturating_add(rest)
 }
 
 /// 映像の再生。
@@ -49,6 +50,9 @@ impl Pictures {
     /// # 契約
     /// - 拒む: 復号できなければ [`Broken`]
     /// - 後: まだ一枚も見せていない @test(a_movie_shows_every_picture_and_plays_every_sample)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(Elementary, u64) -> Result<Pictures, Broken>)]
     fn open(stream: Elementary, start: u64) -> Result<Pictures, Broken> {
         let mut video = Video::open(stream.data)?;
         let next = video.next_frame()?;
@@ -59,9 +63,12 @@ impl Pictures {
     ///
     /// # 契約
     /// - 後: 始まりに、見せた絵の数の間を足した時刻。全ての絵を見せた後なら映像の終わり @test(a_movie_shows_every_picture_and_plays_every_sample)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     fn due(&self) -> u64 {
-        let seconds = u128::from(self.shown).saturating_mul(u128::from(self.rate.seconds));
-        self.start.saturating_add(span(seconds, u128::from(self.rate.frames)))
+        let seconds = u64::from(self.shown).saturating_mul(u64::from(self.rate.seconds));
+        self.start.saturating_add(span(seconds, self.rate.frames))
     }
 
     /// 時刻 `at` までに替わる絵の、最後の一枚。
@@ -106,6 +113,9 @@ impl Sounds {
     /// # 契約
     /// - 拒む: 復号できないか、出力装置が受けない形式なら [`Broken`]
     /// - 後: まだ何も鳴らしていない @test(a_movie_shows_every_picture_and_plays_every_sample)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(Elementary, u64) -> Result<Sounds, Broken>)]
     fn open(stream: Elementary, start: u64) -> Result<Sounds, Broken> {
         let audio = Audio::open(stream.data)?;
         let header = audio.header();
@@ -131,14 +141,15 @@ impl Sounds {
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Vec<u8>, Broken>)]
     fn step(&mut self, at: u64) -> Result<Vec<u8>, Broken> {
         let until = self.pcm.bytes_in(at.saturating_sub(self.start));
-        let wanted = usize::try_from(until.saturating_sub(self.sent)).unwrap_or(usize::MAX);
-        while self.ready.len() < wanted && !self.ended {
+        let wanted = until.saturating_sub(self.sent);
+        while crate::guest::len64(self.ready.len()) < wanted && !self.ended {
             match self.audio.next_frame()? {
                 Some(samples) => self.ready.extend(samples.into_iter().flat_map(i16::to_le_bytes)),
                 None => self.ended = true,
             }
         }
-        let bytes: Vec<u8> = self.ready.drain(..wanted.min(self.ready.len())).collect();
+        let bytes: Vec<u8> = self.ready.iter().zip(0..wanted).map(|(byte, _)| *byte).collect();
+        self.ready.drain(..bytes.len());
         self.sent = self.sent.saturating_add(crate::guest::len64(bytes.len()));
         Ok(bytes)
     }
@@ -150,6 +161,9 @@ impl Sounds {
     /// - 後: 全ての標本を鳴らし終える時刻 @test(a_movie_shows_every_picture_and_plays_every_sample)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れたフレームの手前まで復号する
+    ///
+    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u64, Broken>)]
     fn end(&mut self) -> Result<u64, Broken> {
         while let Some(samples) = self.audio.next_frame()? {
             self.ready.extend(samples.into_iter().flat_map(i16::to_le_bytes));
@@ -194,7 +208,7 @@ impl Movie {
         let ticks = |stream: &Elementary| stream.start.map(sake_mpeg1::Ticks::count);
         let starts = (ticks(&video), streams.audio.as_ref().and_then(ticks));
         let first = starts.0.into_iter().chain(starts.1).min().unwrap_or(0);
-        let start = |ticks: Option<u64>| span(u128::from(ticks.unwrap_or(first).saturating_sub(first)), TICKS);
+        let start = |ticks: Option<u64>| span(ticks.unwrap_or(first).saturating_sub(first), TICKS);
         let pictures = Pictures::open(video, start(starts.0))?;
         let sounds = streams.audio.map(|audio| Sounds::open(audio, start(starts.1))).transpose()?;
         Ok(Movie { size: pictures.video.sequence().size, pictures, sounds })

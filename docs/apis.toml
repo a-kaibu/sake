@@ -6253,6 +6253,13 @@ verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.db
 
 [[api]]
 module = "winmm"
+name = "mciSendCommandA"
+contract = "動画の装置 (mpegvideo) を一つ扱う。MCI_OPEN (種類と名前) はファイルを読んで番号 1 を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
+unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::ChildInShownParent"]
+verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close"]
+
+[[api]]
+module = "winmm"
 name = "mciSendStringA"
 contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
 unsupported = ["WinmmCase::NotifyWindow", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "WinmmCase::NonAsciiCommand", "WinmmCase::CommandWithoutDevice", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciWord", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::ZeroAnswerBuffer", "WinmmCase::UnwritableAnswerBuffer"]

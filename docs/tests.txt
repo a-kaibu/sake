@@ -115,6 +115,10 @@ sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
+sake win::winmm::mcimovie::tests::a_motion_follows_the_clock
+sake win::winmm::movie::tests::a_movie_shows_every_picture_and_plays_every_sample
+sake win::winmm::movie::tests::late_steps_show_only_the_last_picture
+sake win::winmm::movie::tests::spans_round_up
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
 sake-bench codegen::tests::listings_are_deterministic
 sake-bench codegen::tests::measured_rows_cover_every_kind
@@ -1066,6 +1070,8 @@ sake::guests mapmode::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
 sake::guests mbcs::the_default_host_matches_windows
 sake::guests mbcs_matches_japanese_windows
+sake::guests mcistop::any_working_host_matches_windows
+sake::guests mcistop::the_default_host_matches_windows
 sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
