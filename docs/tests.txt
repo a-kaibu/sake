@@ -53,6 +53,7 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
+sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windows
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
 sake win::kernel32::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
@@ -501,6 +502,7 @@ sake-wasm::differential tier::the_fast_path_bases_are_read_once_per_block
 sake-wasm::differential tier::x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential x87::x87_carried_c1_reads_the_values_before_the_homes_change
 sake-wasm::differential x87::x87_loops_run_the_same_as_the_reference
+sake-wasm::differential x87::x87_memory_signaling_nan_keeps_the_quiet_operand_payload
 sake-wasm::differential x87::x87_modules_declare_only_used_float_locals
 sake-wasm::differential x87::x87_pushes_onto_a_full_stack_fault_like_the_reference
 sake-wasm::differential x87::x87_range_edges_stay_in_the_optimizing_tier

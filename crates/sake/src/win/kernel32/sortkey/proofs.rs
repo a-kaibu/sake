@@ -105,3 +105,47 @@ fn trailing_weights_trim() {
     assert_eq!(trailing.bytes.as_slice(), weights.get(..kept).unwrap_or_default());
     assert_eq!(trailing.pending, count - kept);
 }
+
+/// 932 の文字の問う順の番号は 0 から 11347 の重ならない番号で、932 の文字でない値は番号を持たない。
+#[kani::proof]
+#[kani::unwind(2)]
+fn kernel_sort_ordinal_932() {
+    use super::primary::ordinal;
+    let (code, other): (u16, u16) = (kani::any(), kani::any());
+    let [lead, trail] = code.to_be_bytes();
+    let single = lead == 0 && matches!(trail, 0x80 | 0xA0..=0xDF | 0xFD..=0xFF);
+    let double = matches!(lead, 0x81..=0x9F | 0xE0..=0xFC) && matches!(trail, 0x40..=0x7E | 0x80..=0xFC);
+    match ordinal(code) {
+        Some(at) => {
+            assert!(single || double);
+            assert!(at < 68 + 60 * 188);
+            assert!(single == (at < 68));
+            if code != other {
+                assert_ne!(ordinal(other), Some(at));
+            }
+        }
+        None => assert!(!single && !double),
+    }
+}
+
+/// 主の重みの列の順: 分かる範囲で違えばその順、切れていない短い方が先、他は決めない。入れ替えると逆の順。
+#[kani::proof]
+#[kani::unwind(4)]
+fn kernel_sort_primary_order() {
+    use super::primary::order;
+    let first: [u8; 2] = [kani::any(), kani::any()];
+    let second: [u8; 2] = [kani::any(), kani::any()];
+    let (first_len, second_len): (usize, usize) = (kani::any(), kani::any());
+    kani::assume(first_len <= 2 && second_len <= 2);
+    let (first_cut, second_cut): (bool, bool) = (kani::any(), kani::any());
+    let a = &first[..first_len];
+    let b = &second[..second_len];
+    let got = order(a, first_cut, b, second_cut);
+    assert_eq!(got.map(core::cmp::Ordering::reverse), order(b, second_cut, a, first_cut));
+    if !first_cut && !second_cut && a != b {
+        assert_eq!(got, Some(a.cmp(b)));
+    }
+    if a == b {
+        assert_eq!(got, None);
+    }
+}
