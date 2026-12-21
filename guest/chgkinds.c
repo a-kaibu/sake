@@ -166,6 +166,34 @@ static void whole(BOOL remove) {
     RemoveDirectoryA(DIR "\\away");
 }
 
+/* 合図される前に FindNextChangeNotification を呼んだ通知へ、変化を changes 回起こし、続けて待ち直す。 */
+static void eager(const char *name, DWORD early, DWORD changes) {
+    HANDLE handles[1];
+    DWORD i;
+    handles[0] = FindFirstChangeNotificationA(DIR, FALSE, 0x1);
+    put(name);
+    for (i = 0; i < early; i++) {
+        SetLastError(1234);
+        put(" early=");
+        put_hex((DWORD)FindNextChangeNotification(handles[0]));
+        put(" error=");
+        put_hex(GetLastError());
+    }
+    for (i = 0; i < changes; i++) {
+        open(B, GENERIC_WRITE, CREATE_ALWAYS);
+        CloseHandle(file);
+        DeleteFileA(B);
+    }
+    Sleep(200);
+    for (i = 0; i < 4; i++) {
+        put(" signaled=");
+        put_hex(WaitForSingleObject(handles[0], 0));
+        FindNextChangeNotification(handles[0]);
+    }
+    put("\r\n");
+    FindCloseChangeNotification(handles[0]);
+}
+
 void entry(void) {
     HANDLE near[KINDS];
     HANDLE deep[KINDS];
@@ -192,6 +220,11 @@ void entry(void) {
     }
     whole(FALSE);
     whole(TRUE);
+    eager("eager.none", 0, 1);
+    eager("eager.quiet", 1, 0);
+    eager("eager.once", 1, 1);
+    eager("eager.twice", 2, 1);
+    eager("eager.many", 2, 3);
     RemoveDirectoryA(SUB);
     line("cleanup", (DWORD)RemoveDirectoryA(DIR));
     put("chgkinds: exit\r\n");
