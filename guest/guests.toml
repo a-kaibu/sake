@@ -2188,6 +2188,11 @@ about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) �
 golden = true
 
 [[guest]]
+name = "fileattr"
+about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
+golden = true
+
+[[guest]]
 name = "loadusp"
 about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
 golden = true
@@ -2210,4 +2215,9 @@ golden = true
 [[guest]]
 name = "d3d9init"
 about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true

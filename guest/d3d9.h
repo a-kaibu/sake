@@ -23,12 +23,12 @@ IMPORT void *WINAPI Direct3DCreate9(UINT version);
 #define D3DFMT_A8R8G8B8 21u
 #define D3DFMT_X8R8G8B8 22u
 
-static void d3d_release(const char *name, void *object) {
+static inline void d3d_release(const char *name, void *object) {
     line(name, SLOT(CALL0, object, 2)(object));
 }
 
 /* 答えの後に `count` 個の語を書く。 */
-static void d3d_words(const char *name, DWORD hr, const DWORD *words, DWORD count) {
+static inline void d3d_words(const char *name, DWORD hr, const DWORD *words, DWORD count) {
     DWORD i;
     put(name);
     put("=");
@@ -40,7 +40,7 @@ static void d3d_words(const char *name, DWORD hr, const DWORD *words, DWORD coun
     put("\r\n");
 }
 
-static void d3d_fill(DWORD *words, DWORD count, DWORD value) {
+static inline void d3d_fill(DWORD *words, DWORD count, DWORD value) {
     DWORD i;
     for (i = 0; i < count; i++) {
         words[i] = value;
