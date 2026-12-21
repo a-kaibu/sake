@@ -147,13 +147,13 @@ const SUNKEN: Edge = [(Color::Shadow, Color::Highlight), (Color::Dark, Color::Li
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&Edge, (i32, i32), (i32, i32)) -> Option<Color>)]
-const fn edge(edge: &Edge, (width, height): (i32, i32), (x, y): (i32, i32)) -> Option<Color> {
+#[flux_rs::spec(fn(Edge, (i32, i32), (i32, i32)) -> Option<Color>)]
+const fn edge(edge: Edge, (width, height): (i32, i32), (x, y): (i32, i32)) -> Option<Color> {
     if x < 0 || y < 0 || x >= width || y >= height {
         return None;
     }
     let (from_right, from_bottom) = (width.saturating_sub(x), height.saturating_sub(y));
-    let [(outer_near, outer_far), (inner_near, inner_far)] = *edge;
+    let [(outer_near, outer_far), (inner_near, inner_far)] = edge;
     if from_right == 1 || from_bottom == 1 {
         Some(outer_far)
     } else if x == 0 || y == 0 {
@@ -268,7 +268,7 @@ impl Look {
         match self.shape {
             Shape::Text(_) => Color::Face,
             Shape::Push { default: false } => {
-                let rings = if self.pressed { &PUSHED } else { &RAISED };
+                let rings = if self.pressed { PUSHED } else { RAISED };
                 edge(rings, (self.width, self.height), (x, y)).unwrap_or(Color::Face)
             }
             Shape::Push { default: true } => {
@@ -277,14 +277,14 @@ impl Look {
                     return Color::Frame;
                 }
                 let inner = (self.width.saturating_sub(2), self.height.saturating_sub(2));
-                edge(&RAISED, inner, (x.saturating_sub(1), y.saturating_sub(1))).unwrap_or(Color::Face)
+                edge(RAISED, inner, (x.saturating_sub(1), y.saturating_sub(1))).unwrap_or(Color::Face)
             }
             Shape::Check { checked } => {
                 let y = y.saturating_sub(self.height.saturating_sub(BOX) / 2);
                 if x < 0 || y < 0 || x >= BOX || y >= BOX {
                     return Color::Face;
                 }
-                if let Some(color) = edge(&SUNKEN, (BOX, BOX), (x, y)) {
+                if let Some(color) = edge(SUNKEN, (BOX, BOX), (x, y)) {
                     return color;
                 }
                 if checked && marked(x, y) {

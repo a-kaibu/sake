@@ -732,7 +732,7 @@ verified = ["waittimer.golden: create_manual, fresh_wait0, create_auto"]
 [[api]]
 module = "user32"
 name = "CreateWindowExA"
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。 ゲストのクラスの隠れたウィンドウの子に、STATIC (文字の左・中央・右) と BUTTON (押しボタン・既定の押しボタン・チェックボックス) を作れる: 渡した様式のまま (拡張の様式 0) 親のクライアントの座標に置き、プロセスでそのクラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (WM_CREATE と番号) を送って子を返す。WS_BORDER だけの重なるウィンドウは様式に WS_CAPTION を足し、WS_EX_TOPMOST はそのまま持つ。"
 unsupported = [
     "User32Case::WideClass",
     "User32Case::FirstSharedMetricsCall",
@@ -759,8 +759,11 @@ unsupported = [
     "User32Case::UnmeasuredRichEditCreation",
     "User32Case::OtherTopStaticStyle",
     "User32Case::TopStaticAmongWindows",
+    "User32Case::ChildOfVisibleWindow",
+    "User32Case::NegativeControlSize",
+    "User32Case::UnmeasuredControlStyle",
 ]
-verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich"]
+verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make"]
 
 [[api]]
 module = "sake"
@@ -1049,9 +1052,9 @@ verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null", "r
 [[api]]
 module = "user32"
 name = "DestroyWindow"
-contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の、子の無い WS_EX_NOPARENTNOTIFY のコントロールは TRUE で最後のエラーを変えず何も送らない。"
-unsupported = ["User32Case::DestroyDyingWindow", "User32Case::DestroyActiveWithOthers"]
-verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy", "ovlstatic.golden: destroy", "richedit.golden: destroy.edit"]
+contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の、子の無い WS_EX_NOPARENTNOTIFY のコントロールは TRUE で最後のエラーを変えず何も送らない。 隠れた親の、フォーカスの無い子のコントロールは、最後のエラーを変えずに親へ WM_PARENTNOTIFY (WM_DESTROY と番号) を送ってから忘れて TRUE。"
+unsupported = ["User32Case::DestroyDyingWindow", "User32Case::DestroyActiveWithOthers", "User32Case::DestroyBusyChild"]
+verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy", "ovlstatic.golden: destroy", "richedit.golden: destroy.edit", "bootdlg.golden: click", "ctlpaint.golden: destroy"]
 
 [[api]]
 module = "ddraw"
@@ -1791,6 +1794,13 @@ name = "GetFocus"
 contract = "呼んだスレッドのフォーカスのウィンドウ。無ければ 0 (他のスレッドか他のアプリへ移った後も)。"
 unsupported = []
 verified = ["input.golden: focus.before, peer.focus, back.focus"]
+
+[[api]]
+module = "user32"
+name = "GetActiveWindow"
+contract = "呼んだスレッドが作った活性のウィンドウ、無ければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["bootdlg.golden: made, shown, ready"]
 
 [[api]]
 module = "user32"
@@ -4539,7 +4549,7 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 module = "user32"
 name = "InvalidateRect"
 contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
-unsupported = ["User32Case::AllWindows", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow"]
+unsupported = ["User32Case::AllWindows", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow", "User32Case::InvalidateParentOfChildren"]
 verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second"]
 
 [[api]]
@@ -5499,9 +5509,9 @@ verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, sen
 [[api]]
 module = "user32"
 name = "SendMessageA"
-contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::Broadcast", "User32Case::SendToOtherThreadWindow"]
-verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
+contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。 チェックボックスの BM_GETCHECK は印、BM_SETCHECK は印を替えて (変わるときだけ) 描き直す。BM_CLICK と、ボタンへの WM_LBUTTONDOWN・WM_LBUTTONUP は、フォーカスを移し、捕まえ、押した形に描き、放した形に描いて親へ WM_COMMAND (BN_CLICKED) を送る。"
+unsupported = ["User32Case::Broadcast", "User32Case::SendToOtherThreadWindow", "User32Case::IndeterminateCheck", "User32Case::HiddenButtonClick", "User32Case::ButtonReleasedOutside", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::DefaultButtonState", "User32Case::UnmeasuredControlFace"]
+verified = ["window.golden: send.result, proc.inner.result, send.destroyed", "ctlpaint.golden: check.set, check.get, check.on, check.off, check.same, click.check, click.get, click.push, down, up, down.check, up.check"]
 
 [[api]]
 module = "gdi32"
@@ -5663,9 +5673,9 @@ verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negat
 [[api]]
 module = "user32"
 name = "SetFocus"
-contract = "既にフォーカスがあれば何も送らずそのウィンドウを返す。活性のウィンドウでフォーカスが無ければ WM_IME_SETCONTEXT (1, ISC_SHOWUIALL)・WM_SETFOCUS (0) を送り、0 を返す。"
-unsupported = ["User32Case::NullFocus", "User32Case::InactiveWindow"]
-verified = ["input.golden: focus.set, focus.after"]
+contract = "既にフォーカスがあれば何も送らずそのウィンドウを返す。活性のウィンドウでフォーカスが無ければ WM_IME_SETCONTEXT (1, ISC_SHOWUIALL)・WM_SETFOCUS (0) を送り、0 を返す。 活性のウィンドウの無いときに隠れたウィンドウの子へ移すと、そのウィンドウを前面にしないまま活性にしてから子へ移す。ボタンのコントロールは、フォーカスを得ると描き直し、失うと描き直した上で更新の領域に入る。"
+unsupported = ["User32Case::NullFocus", "User32Case::InactiveWindow", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::DefaultButtonState", "User32Case::UnmeasuredControlFace"]
+verified = ["input.golden: focus.set, focus.after", "bootdlg.golden: made, ready", "ctlpaint.golden: focus.first, focus.old"]
 
 [[api]]
 module = "user32"
@@ -5870,6 +5880,7 @@ unsupported = [
     "User32Case::PosMoveDrawnClient",
     "User32Case::PosMoveInactive",
     "User32Case::PosSameEmptyClient",
+    "User32Case::PlacedChild",
 ]
 verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3"]
 
@@ -5883,7 +5894,7 @@ verified = ["sdlwindow.golden: settext"]
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。 子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
@@ -5900,8 +5911,9 @@ unsupported = [
     "User32Case::ClientMoveOrSizeOnly",
     "User32Case::NcActivateRefused",
     "User32Case::FocusFromOtherWindow",
+    "User32Case::PlacedChild",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown"]
 
 [[api]]
 module = "kernel32"
@@ -6038,9 +6050,9 @@ verified = ["window.golden: unregister"]
 [[api]]
 module = "user32"
 name = "UpdateWindow"
-contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
-verified = ["gui.golden: update, update.again, apart.update"]
+contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。 見える子孫も、親の後に Z 順で WM_PAINT を受ける。コントロールは親へ WM_CTLCOLORSTATIC か WM_CTLCOLORBTN を送って描く。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::DefaultButtonState", "User32Case::UnmeasuredControlFace"]
+verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: update", "ctlpaint.golden: update"]
 
 [[api]]
 module = "version"
@@ -6453,9 +6465,9 @@ verified = ["audio.golden: write, write.unprepared, write.again"]
 [[api]]
 module = "gdi32"
 name = "TextOutA"
-contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide"]
-verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error"]
+contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。 SHIFTJIS_CHARSET の機械のフォント (msgothic.ttc) で、縦横の画素の数に埋め込みビットマップのあるもの (7 から 22) は、932 の文字の像の点を文字の色で置く (濃淡は無い。文字の無い組は U+30FB)。"
+unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::StrikeTextState"]
+verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error", "strikes.golden: size"]
 
 
 [[api]]
@@ -8114,9 +8126,16 @@ verified = ["dialog.golden: end, end.error, end.again", "dialog.golden: (ダイ�
 [[api]]
 module = "user32"
 name = "DefDlgProcA"
-contract = "DWLP_MSGRESULT を 0 にしてダイアログの手続き (DWLP_DLGPROC) を呼ぶ。答えが 0 なら既定の処理: WM_SETFONT・WM_INITDIALOG は 0、WM_GETFONT はテンプレートのフォント、DM_GETDEFID は既定の押しボタンの番号に DC_HASDEFID を上位に付けた値、WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0、WM_NCDESTROY はテンプレートのフォントを消してから DefWindowProcA、他は DefWindowProcA。答えが 0 でなければ WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG は答えを、他は DWLP_MSGRESULT を返す。"
-unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState"]
-verified = ["dialog.golden: defid, font.present, font.object, font.height, font.weight, font.face"]
+contract = "DWLP_MSGRESULT を 0 にしてダイアログの手続き (DWLP_DLGPROC) を呼ぶ。答えが 0 なら既定の処理: WM_SETFONT・WM_INITDIALOG は 0、WM_GETFONT はテンプレートのフォント、DM_GETDEFID は既定の押しボタンの番号に DC_HASDEFID を上位に付けた値、WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0、WM_NCDESTROY はテンプレートのフォントを消してから DefWindowProcA、他は DefWindowProcA。答えが 0 でなければ WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG は答えを、他は DWLP_MSGRESULT を返す。 DLGWINDOWEXTRA の欄を持つゲストのクラスのウィンドウでは手続きを呼ばず、WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY・WM_ACTIVATE は 0、WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送って答えのブラシで塗り 1、WM_CTLCOLOR* (スクロールバーを除く) は DC に文字の色 COLOR_WINDOWTEXT と背景の色 (Edit と ListBox は COLOR_WINDOW、他は COLOR_3DFACE) を置いてその色のシステムのブラシを返し、最後のエラーを変えない。他の測ったメッセージは DefWindowProcA と同じ。"
+unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState", "User32Case::OwnClassDialogMessage", "User32Case::OwnClassDialogProc"]
+verified = ["dialog.golden: defid, font.present, font.object, font.height, font.weight, font.face", "ctlpaint.golden: default", "bootdlg.golden: made.win, ready.win"]
+
+[[api]]
+module = "user32"
+name = "IsDialogMessageA"
+contract = "メッセージの宛先がダイアログかその子孫なら、手続きへ配って TRUE。宛先が NULL (WM_QUIT) か他のウィンドウなら何もせず 0 で、最後のエラーを変えない (ダイアログを壊した後の NULL の宛先も)。"
+unsupported = ["User32Case::DialogInputMessage", "User32Case::DialogTimerProc", "User32Case::MessageToOtherThreadWindow"]
+verified = ["bootdlg.golden: isdialog"]
 
 [[api]]
 module = "user32"

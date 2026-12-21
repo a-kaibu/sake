@@ -8,8 +8,6 @@ use super::system::{self, Line, LineError, SystemFace};
 use super::strike::StrikeError;
 use super::{sysfont_of, system_error};
 use crate::end::End;
-use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
@@ -66,8 +64,7 @@ pub(super) fn strike_font(gdi: &Gdi, dc: u32) -> Option<(SystemFace, &Font)> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, at: (i32, i32), (text, len): (u32, u32)) -> Result<Reply, End> {
-    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
-    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)? };
+    let bytes = super::draw::drawn_bytes(ctx, api, text, len)?;
     let (face, logical) = strike_font(ctx.dll(), dc).ok_or(state("埋め込みビットマップのフォントが無い"))?;
     if logical.charset() != SHIFTJIS_CHARSET {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
@@ -94,7 +91,7 @@ pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, a
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&str, &Font, &[u8]) -> Result<Vec<u16>, End>)]
 pub(super) fn units_of(api: &'static str, logical: &Font, bytes: &[u8]) -> Result<Vec<u16>, End> {
-    if bytes.iter().any(|byte| byte.is_ascii_control()) {
+    if bytes.iter().any(u8::is_ascii_control) {
         return Err(unsupported(api, Gdi32Case::ControlCharacter));
     }
     if logical.charset() != SHIFTJIS_CHARSET && !bytes.is_ascii() {

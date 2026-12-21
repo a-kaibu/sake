@@ -1,5 +1,62 @@
+//! 子が親の面に描く場所と、子を連れて動くウィンドウと、Z 順の前後。
+
 use super::{Shared, run};
-use crate::win::user32::Hwnd;
+use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
+use crate::win::user32::frame::WS_EX_TOPMOST;
+use crate::win::user32::{Family, Hwnd, Life, Rect, Role, User, Window};
+
+/// 長方形 (左, 上, 幅, 高さ)。
+const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect {
+    Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) }
+}
+
+/// 試すウィンドウを作ったスレッド。
+fn thread() -> ThreadId {
+    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
+    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
+    kernel.create_thread(process, Start::Ready).unwrap().0
+}
+
+/// 長方形 `window` の、枠の無い隠れたウィンドウ。
+fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
+    Window {
+        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
+        extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
+        surface: Vec::new(), drawn: false, size_pending: false, caption_icons_asked: false, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
+        family, children, role: Role::Guest,
+    }
+}
+
+/// 動かしたウィンドウの孫まで同じだけ動き、クライアントの大きさだけを替えれば動かない。座標があふれるなら何も変えない。
+#[test]
+fn placing_a_window_carries_its_children() {
+    let mut user = User::default();
+    user.windows.insert(Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]));
+    user.windows.insert(Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]));
+    user.windows.insert(Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()));
+    let places = |user: &User| [2, 4, 6].map(|hwnd| (user.windows[&Hwnd(hwnd)].window, user.windows[&Hwnd(hwnd)].client));
+    assert_eq!(user.place(Hwnd(2), rect(7, 24, 90, 60), rect(8, 25, 80, 50)), Some(()));
+    let moved = [(rect(7, 24, 90, 60), rect(8, 25, 80, 50)), (rect(13, 35, 40, 20), rect(13, 35, 40, 20)), (rect(14, 36, 5, 5), rect(14, 36, 5, 5))];
+    assert_eq!(places(&user), moved);
+    let far = Rect { left: i32::MAX, top: 25, right: i32::MAX, bottom: 30 };
+    assert_eq!(user.place(Hwnd(2), far, far), None);
+    assert_eq!(places(&user), moved);
+}
+
+/// WS_EX_TOPMOST のウィンドウはいつも他の前にあり、同じ組の中では後から上げたものが前。
+#[test]
+fn topmost_windows_stay_in_front() {
+    let mut user = User::default();
+    for (hwnd, ex_style) in [(2, 0), (4, WS_EX_TOPMOST), (6, 0), (8, WS_EX_TOPMOST)] {
+        user.windows.insert(Hwnd(hwnd), window(rect(0, 0, 10, 10), ex_style, Family::Top, Vec::new()));
+    }
+    let mut raise = |hwnd: u32| {
+        user.raise(Hwnd(hwnd));
+        user.desktop.zorder.iter().map(|hwnd| hwnd.0).collect::<Vec<_>>()
+    };
+    assert_eq!([raise(2), raise(4), raise(6), raise(8)], [vec![2], vec![4, 2], vec![4, 6, 2], vec![8, 4, 6, 2]]);
+    assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
+}
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。
 #[test]
@@ -8,8 +65,9 @@ fn a_child_row_maps_pixel_by_pixel() {
         for size in [(1i64, 1i64), (3, 2), (7, 6)] {
             for across in -8..8i64 {
                 for down in -7..7i64 {
-                    let shared = Shared { root: Hwnd(2), offset: (across, down), size, root_size };
-                    let pixel = |value: i64| u32::try_from(value).unwrap_or(0).to_le_bytes();
+                    let narrow = |(width, height): (i64, i64)| (u32::try_from(width).unwrap(), u32::try_from(height).unwrap());
+                    let shared = Shared { root: Hwnd(2), offset: (across, down), size: narrow(size), root_size: narrow(root_size) };
+                    let pixel = |value: i64| u32::try_from(value).unwrap().to_le_bytes();
                     let inside = |x: i64, y: i64, (width, height): (i64, i64)| x >= 0 && y >= 0 && x < width && y < height;
                     let mut surface: Vec<u8> = (0..root_size.0 * root_size.1).flat_map(|at| pixel(at + 1)).collect();
                     let lifted: Vec<u8> = (0..size.1).flat_map(|y| (0..size.0).map(move |x| (x, y))).flat_map(|(x, y)| {

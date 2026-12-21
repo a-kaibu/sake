@@ -23,6 +23,16 @@ use crate::win::api::{TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation, state};
 
+/// WM_CTLCOLORMSGBOX。
+const WM_CTLCOLORMSGBOX: u32 = 0x0132;
+/// WM_CTLCOLOREDIT。
+const WM_CTLCOLOREDIT: u32 = 0x0133;
+/// WM_CTLCOLORLISTBOX。
+const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+/// WM_CTLCOLORBTN。
+pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
+/// WM_CTLCOLORSTATIC。
+pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
@@ -257,16 +267,10 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
-        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
-        WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
-            if background == 0 {
-                return Ok(Reply::Return(0));
-            }
-            let (width, height) = client_rect.size();
-            super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
-            Ok(Reply::Return(TRUE))
+        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+            super::dialog::own_class::color_brush(ctx, message, wparam).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherLowMessage))
         }
+        WM_ERASEBKGND => fill_client(ctx, atom, wparam, client_rect.size()),
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
@@ -309,12 +313,32 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
+        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | super::richedit::WM_PARENTNOTIFY | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
         | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, User32Case::OtherLowMessage)),
     }
+}
+
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` の `size` のクライアントの全体を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。
+///
+/// # 契約
+/// - 拒む: 塗れないブラシか面なら `End`
+/// - 後: 塗って 1 か、何もせず 0 @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests gui::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗る途中で止まる
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (塗るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
+fn fill_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+    let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+    if background == 0 {
+        return Ok(Reply::Return(0));
+    }
+    super::needs::erase_background(ctx, dc, background, width.cast_signed(), height.cast_signed())?;
+    Ok(Reply::Return(TRUE))
 }
 
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0

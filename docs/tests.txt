@@ -24,6 +24,7 @@ sake win::dsound::gain::tests::attenuation_matches_decibels
 sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::error::tests::codes_keep_their_number
+sake win::gdi32::control::tests::system_brushes_are_kept
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi32::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
 sake win::gdi32::draw::tests::scaled_pixels_match_pointwise_reduction
@@ -36,9 +37,13 @@ sake win::gdi32::state_tests::exhaustive_dc_bitmap_lifetimes
 sake win::gdi32::state_tests::exhaustive_rop2_truth_table
 sake win::gdi32::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi32::state_tests::saved_states_restore_bitmap_owner
+sake win::gdi32::text::strike::tests::the_strike_dots_are_read_like_the_font_tables
+sake win::gdi32::text::strike_draw::tests::the_mask_joins_the_glyph_boxes
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
+sake win::gdi32::text::sysface::tests::the_faces_share_one_copy_of_the_strikes
 sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
 sake win::gdi32::text::system::tests::faces_are_found_by_every_spelling_of_their_name
+sake win::gdi32::text::system::tests::the_binary_search_finds_what_a_scan_finds
 sake win::gdi32::text::system::tests::the_pgothic_dialog_font_has_measured_base_units
 sake win::gdi32::wide::tests::whole_pixel_translations_preserve_wide_outlines
 sake win::gdi32::wide::tests::width5_square_miter_has_the_measured_outer_points
@@ -95,6 +100,11 @@ sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
+sake win::user32::control::face::tests::the_check_box
+sake win::user32::control::face::tests::the_focus_rectangles
+sake win::user32::control::face::tests::the_push_button_edges
+sake win::user32::control::face::tests::the_text_places
+sake win::user32::control::face::tests::unmeasured_looks_are_refused
 sake win::user32::control::order::tests::control_moves_right_after_the_sibling
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
 sake win::user32::dialog::tests::the_trial_startdlg_template_parses
@@ -117,6 +127,10 @@ sake win::user32::resource::tests::checked_entries_distinguish_empty_from_trunca
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
+sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
+sake win::user32::shared::tests::placing_a_window_carries_its_children
+sake win::user32::shared::tests::rows_outside_either_surface_are_refused
+sake win::user32::shared::tests::topmost_windows_stay_in_front
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
@@ -640,6 +654,8 @@ sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
+sake::guests bootdlg::any_working_host_matches_windows
+sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
 sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
@@ -688,6 +704,8 @@ sake::guests cpufeature::any_working_host_matches_windows
 sake::guests cpufeature::the_default_host_matches_windows
 sake::guests createdc::any_working_host_matches_windows
 sake::guests createdc::the_default_host_matches_windows
+sake::guests createend::any_working_host_matches_windows
+sake::guests createend::the_default_host_matches_windows
 sake::guests createerr::any_working_host_matches_windows
 sake::guests createerr::the_default_host_matches_windows
 sake::guests createfont::any_working_host_matches_windows
@@ -702,6 +720,8 @@ sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
 sake::guests csreinit::any_working_host_matches_windows
 sake::guests csreinit::the_default_host_matches_windows
+sake::guests ctlpaint::any_working_host_matches_windows
+sake::guests ctlpaint::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
 sake::guests ctype::the_default_host_matches_windows
 sake::guests curdir::any_working_host_matches_windows
@@ -812,6 +832,8 @@ sake::guests ddver::any_working_host_matches_windows
 sake::guests ddver::the_default_host_matches_windows
 sake::guests decommitread::any_working_host_matches_windows
 sake::guests decommitread::the_default_host_matches_windows
+sake::guests defctl::any_working_host_matches_windows
+sake::guests defctl::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
 sake::guests deskdc::any_working_host_matches_windows
@@ -1292,6 +1314,7 @@ sake::guests stdio::any_working_host_matches_windows
 sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
+sake::guests strikes::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
 sake::guests swapbutton::any_working_host_matches_windows

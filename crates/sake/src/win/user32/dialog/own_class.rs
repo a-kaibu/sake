@@ -22,7 +22,7 @@ use super::{DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
 /// WM_ACTIVATE。
 const WM_ACTIVATE: u32 = 0x0006;
 /// WM_CTLCOLORDLG。
-const WM_CTLCOLORDLG: u32 = 0x0136;
+pub(in crate::win::user32) const WM_CTLCOLORDLG: u32 = 0x0136;
 /// DLGWINDOWEXTRA。
 const DLGWINDOWEXTRA: usize = 30;
 /// COLOR_WINDOW。
@@ -47,6 +47,21 @@ pub(super) const fn color_index(message: u32) -> Option<u8> {
         0x0132 | 0x0135 | 0x0136 | 0x0138 => Some(COLOR_3DFACE),
         _ => None,
     }
+}
+
+/// WM_CTLCOLOR* `message` の既定の処理: DC `dc` に色を置き、システムの色のブラシを返す (DefWindowProcA と DefDlgProcA で同じ)。
+///
+/// # 契約
+/// - 拒む: [`color_index`] の拒むメッセージなら `None` で何も変えない
+/// - 後: DC の文字の色が COLOR_WINDOWTEXT、背景の色が [`color_index`] の色で、そのブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests defctl::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番号とハンドルはどの値でも (表を引いて置くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Option<u32>)]
+pub(in crate::win::user32) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: u32, dc: u32) -> Option<u32> {
+    let index = color_index(message)?;
+    super::super::needs::set_dc_colors(ctx, Hgdi(dc), system_color(COLOR_WINDOWTEXT), system_color(index));
+    Some(super::super::needs::system_brush(ctx, index))
 }
 
 /// DefWindowProcA と同じと測ったメッセージか (guest/bootdlg.golden・guest/ctlpaint.golden の手続きが受けたもの)。
@@ -85,9 +100,8 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         return Err(unsupported(API, User32Case::OwnClassDialogProc));
     }
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
-    if let Some(index) = color_index(message) {
-        super::super::needs::set_dc_colors(ctx, Hgdi(wparam), system_color(COLOR_WINDOWTEXT), system_color(index));
-        return Ok(Reply::Return(super::super::needs::system_brush(ctx, index)));
+    if let Some(brush) = color_brush(ctx, message, wparam) {
+        return Ok(Reply::Return(brush));
     }
     match message {
         WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | WM_ACTIVATE => Ok(Reply::Return(0)),

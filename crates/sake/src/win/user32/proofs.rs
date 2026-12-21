@@ -536,3 +536,13 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_active_word() {
+    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
+    let word = crate::win::user32::input::api::active_word(Some(Hwnd(hwnd)), own);
+    assert_eq!(word, if own { hwnd } else { 0 });
+    assert_eq!(crate::win::user32::input::api::active_word(None, own), 0);
+}

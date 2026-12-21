@@ -1,17 +1,13 @@
 //! 行の文字の像の重ね方。
 
 use super::Mask;
-use crate::run::MachineFont;
 use crate::win::gdi32::text::font::Font;
-use crate::win::gdi32::text::system::{Line, SystemFace, load, strike_line};
+use crate::win::gdi32::text::system::{Line, SystemFace, strike_line, tests::msgothic};
 
 /// msgothic.ttc の面 `face` の 12 画素で並べた行。
 fn line(face: usize, text: &str) -> Line {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let machine: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    let files = load(&machine).unwrap();
     let codes: Vec<u32> = text.chars().map(u32::from).collect();
-    strike_line(&files, SystemFace { file: 0, face }, &Font::stock_font([12, 0, 0, 0, 400, 0x8000_0000, 0], [0; 32]), &codes).unwrap()
+    strike_line(&msgothic(), SystemFace { file: 0, face }, &Font::stock_font([12, 0, 0, 0, 400, 0x8000_0000, 0], [0; 32]), &codes).unwrap()
 }
 
 #[test]

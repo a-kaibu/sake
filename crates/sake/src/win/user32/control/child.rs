@@ -29,12 +29,26 @@ use super::{Control, Kind};
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> Option<ItemClass>)]
-pub(in crate::win::user32) fn class_of(key: &[u8]) -> Option<ItemClass> {
+pub(in crate::win::user32) const fn class_of(key: &[u8]) -> Option<ItemClass> {
     match key {
         b"STATIC" => Some(ItemClass::Static),
         b"BUTTON" => Some(ItemClass::Button),
         _ => None,
     }
+}
+
+/// 親のクライアントの左上 `origin` からの CreateWindowExA の位置と大きさの、画面の座標の長方形。
+///
+/// # 契約
+/// - 後: 位置と大きさを符号つきで足した長方形 (32 ビットの端で止まる) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも (飽和で足す)
+#[must_use]
+#[flux_rs::spec(fn((i32, i32), [u32; 4]) -> Rect)]
+pub(in crate::win::user32) const fn child_rect(origin: (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Rect {
+    let left = origin.0.saturating_add(x.cast_signed());
+    let top = origin.1.saturating_add(y.cast_signed());
+    Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) }
 }
 
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
@@ -67,10 +81,8 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::PushButton { .. } | Kind::CheckBox { .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
-    let left = origin.0.saturating_add(x.cast_signed());
-    let top = origin.1.saturating_add(y.cast_signed());
-    let window = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
-    if window.right < left || window.bottom < top {
+    let window = child_rect(origin, [x, y, cx, cy]);
+    if window.right < window.left || window.bottom < window.top {
         return Err(unsupported(API, User32Case::NegativeControlSize));
     }
     let first = plan.class.atom().is_some_and(|atom| !ctx.dll().classes.contains_key(&atom));

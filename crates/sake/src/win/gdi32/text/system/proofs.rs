@@ -86,6 +86,7 @@ fn gdi_system_wide_chars() {
 
 /// 任意の文字・面・大きさで、ASCII は偽、等幅の面は全角で大きさが奇数のとき、可変の幅の面は半角のカナのときだけ真になること。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_system_hinted() {
     let (code, fixed, full, ppem) = (kani::any(), kani::any(), kani::any(), kani::any());
     let odd = ppem % 2 != 0;

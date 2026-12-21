@@ -87,3 +87,15 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}

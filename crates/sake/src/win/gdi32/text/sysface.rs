@@ -161,6 +161,8 @@ fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
 /// - 拒む: EBLC か EBDT が無ければ `None`
 /// - 後: 中身の同じ表の添字。無ければ写しを終わりに足した添字 @test(the_faces_share_one_copy_of_the_strikes)
 /// - 変える: strikes
+///
+/// 篩型で絞らない: 表はどの長さでも (比べて写すだけ)
 #[flux_rs::spec(fn(&Tables, &mut Vec<Strikes>) -> Option<usize>)]
 fn shared_strikes(tables: &Tables<'_>, strikes: &mut Vec<Strikes>) -> Option<usize> {
     let places = tables.get(*b"EBLC")?.bytes;

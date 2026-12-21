@@ -69,7 +69,7 @@ impl Gdi {
 /// DC `dc` の論理の (0, 0) からの (`width`, `height`) の各画素を `pixel(x, y)` の色にする。
 ///
 /// # 契約
-/// - 拒む: 描けない面、表せない色なら `End`
+/// - 拒む: 描けない面、32 ビットに収まらない位置、表せない色なら `End`
 /// - 後: 面と切り抜きの中の (x, y) の画素が `pixel(x, y)`、他は前のまま @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
@@ -82,8 +82,8 @@ pub(crate) fn plot<F: Fn(i32, i32) -> Rgb>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'st
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette().to_vec());
     for part in target.clip.intersect(Area::at(left, top, i64::from(width), i64::from(height))).areas() {
         paint(ctx, &target.pixels, *part, |px, py, _| {
-            let local = |at: u32, origin: i64| i32::try_from(i64::from(at).wrapping_sub(origin)).unwrap_or(i32::MAX);
-            to_raw(pixel(local(px, left), local(py, top)), depth, &palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
+            let local = |at: u32, origin: i64| i32::try_from(i64::from(at).wrapping_sub(origin)).map_err(|_| unsupported(api, Gdi32Case::TooWide));
+            to_raw(pixel(local(px, left)?, local(py, top)?), depth, &palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
         })?;
     }
     Ok(())

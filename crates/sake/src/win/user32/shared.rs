@@ -6,6 +6,7 @@
 
 use super::family::Family;
 use super::{Hwnd, Rect, User};
+use crate::guest::host_len;
 use crate::win::gdi32::surface::{Area, Region};
 
 /// 32 ビットの画素のバイト数。
@@ -19,9 +20,9 @@ pub(in crate::win) struct Shared {
     /// 親のクライアントの左上から子のクライアントの左上まで (横、縦)。
     offset: (i64, i64),
     /// 子のクライアントの大きさ (幅、高さ)。
-    size: (i64, i64),
+    size: (u32, u32),
     /// 親のクライアントの大きさ (幅、高さ)。
-    root_size: (i64, i64),
+    root_size: (u32, u32),
 }
 
 /// 子の写しと親の面の、同じ画素の並ぶ行の一切れ (画素の番号)。
@@ -78,23 +79,39 @@ impl Shared {
     /// 面のバイト数 (幅 × 高さ × 4)。
     ///
     /// # 契約
-    /// - 後: 大きさ `size` の面のバイト数 (負の大きさは 0) @test(a_child_row_maps_pixel_by_pixel)
+    /// - 後: 大きさ `size` の面のバイト数 @test(a_child_row_maps_pixel_by_pixel)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (飽和で計算する)
-    #[flux_rs::spec(fn((i64, i64)) -> usize)]
-    fn len((width, height): (i64, i64)) -> usize {
-        usize::try_from(width.saturating_mul(height)).unwrap_or(0).saturating_mul(PIXEL)
+    #[flux_rs::spec(fn((u32, u32)) -> usize)]
+    fn len((width, height): (u32, u32)) -> usize {
+        host_len(width).saturating_mul(host_len(height)).saturating_mul(PIXEL)
+    }
+
+    /// 子の行 `y` のうち親の面の中にある一切れ ([`run`])。
+    ///
+    /// # 契約
+    /// - 拒む: 親の面の中に画素が無ければ `None`
+    /// - 後: 両方の中の全ての画素の並び @test(a_child_row_maps_pixel_by_pixel)
+    ///
+    /// 篩型で絞らない: 行はどの値でも (外は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Run>)]
+    fn row(&self, y: u32) -> Option<Run> {
+        let wide = |(width, height): (u32, u32)| (i64::from(width), i64::from(height));
+        run(wide(self.size), self.offset, wide(self.root_size), i64::from(y))
     }
 
     /// 親の面 `surface` から作る、子のクライアントの画素の写し (上から下への 32 ビットの行)。
     ///
     /// # 契約
     /// - 後: 子の (x, y) の画素は親の面の対応する画素、親の面の外と、まだ描いていない親の面は 0 @test(a_child_row_maps_pixel_by_pixel)
+    ///
+    /// 篩型で絞らない: 面はどの長さでも (外は 0)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
     pub(in crate::win) fn lift(&self, surface: &[u8]) -> Vec<u8> {
         let mut pixels = vec![0; Self::len(self.size)];
         for y in 0..self.size.1 {
-            let Some(run) = run(self.size, self.offset, self.root_size, y) else { continue };
+            let Some(run) = self.row(y) else { continue };
             let (Some(to), Some(from)) = (bytes_of(run.child, run.len), bytes_of(run.root, run.len)) else { continue };
             if let (Some(to), Some(from)) = (pixels.get_mut(to), surface.get(from)) {
                 to.copy_from_slice(from);
@@ -112,7 +129,7 @@ impl Shared {
     pub(in crate::win) fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
         surface.resize(Self::len(self.root_size), 0);
         for y in 0..self.size.1 {
-            let Some(run) = run(self.size, self.offset, self.root_size, y) else { continue };
+            let Some(run) = self.row(y) else { continue };
             let (Some(from), Some(to)) = (bytes_of(run.child, run.len), bytes_of(run.root, run.len)) else { continue };
             if let (Some(to), Some(from)) = (surface.get_mut(to), pixels.get(from)) {
                 to.copy_from_slice(from);
@@ -208,9 +225,8 @@ impl User {
             return None;
         }
         let (child, parent) = (self.windows.get(&hwnd)?.client, self.windows.get(&root)?.client);
-        let size = |(width, height): (u32, u32)| (i64::from(width), i64::from(height));
         let offset = (i64::from(child.left).saturating_sub(i64::from(parent.left)), i64::from(child.top).saturating_sub(i64::from(parent.top)));
-        Some(Shared { root, offset, size: size(child.size()), root_size: size(parent.size()) })
+        Some(Shared { root, offset, size: child.size(), root_size: parent.size() })
     }
 
     /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。

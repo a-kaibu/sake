@@ -392,7 +392,7 @@ pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_pa
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(kani)]
 mod proofs;

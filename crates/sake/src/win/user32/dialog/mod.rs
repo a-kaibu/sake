@@ -20,7 +20,7 @@
 pub mod template;
 pub(super) mod items;
 pub(super) mod message;
-mod own_class;
+pub(super) mod own_class;
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]

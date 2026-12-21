@@ -1,14 +1,19 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{SystemFace, find, load};
+use super::{FontFile, SystemFace, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
-/// msgothic.ttc を機械のフォントにした Gdi。
-fn gdi() -> Gdi {
+/// 機械のフォント msgothic.ttc の面。
+pub(in crate::win::gdi32::text) fn msgothic() -> Vec<FontFile> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let machine: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    Gdi { system: load(&machine).unwrap(), ..Gdi::default() }
+    load(&machine).unwrap()
+}
+
+/// msgothic.ttc を機械のフォントにした Gdi。
+fn gdi() -> Gdi {
+    Gdi { system: msgothic(), ..Gdi::default() }
 }
 
 #[test]

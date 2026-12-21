@@ -209,6 +209,24 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     Ok(())
 }
 
+/// 番地 `text` の、描く `len` バイトの文字列。
+///
+/// # 契約
+/// - 拒む: 読めない文字列か、番地に収まらない長さなら `End`
+/// - 後: そのバイト列 (長さ 0 なら番地を読まずに空) @test(sake::guests strikes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<u8>, End>)]
+pub(super) fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u32, len: u32) -> Result<Vec<u8>, End> {
+    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
+}
+
 /// # 契約
 /// - 拒む: メモリのフォントでないか、読めない文字列か ASCII 外なら End
 /// - 後: 描画する文字の番号の列
@@ -221,8 +239,7 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
     if memfont_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
-    let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)? };
+    let bytes = drawn_bytes(ctx, api, text, len)?;
     cps_of(&bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))
 }
 

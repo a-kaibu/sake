@@ -2215,6 +2215,11 @@ about = "ダイアログの上の Static・チェックボックス・押しボ�
 golden = true
 
 [[guest]]
+name = "defctl"
+about = "DefWindowProcA の WM_CTLCOLOR* と WM_PARENTNOTIFY の既定の処理を確かめるゲスト (`guest/defctl.c`)。"
+golden = true
+
+[[guest]]
 name = "createend"
 about = "CreateWindowExA が WM_CREATE の後で最後のエラーを 0 にする条件 (最初か、子かフォーカスがあるか、他のウィンドウがあるか) を確かめるゲスト (`guest/createend.c`)。"
 golden = true
@@ -2223,4 +2228,5 @@ golden = true
 name = "strikes"
 about = "機械のフォントの埋め込みビットマップの字を、10 から 22 画素の大きさで CP932 の文字の全てについて確かめるゲスト (`guest/strikes.c`)。"
 golden = true
+behaviors = false
 codepage = 1252

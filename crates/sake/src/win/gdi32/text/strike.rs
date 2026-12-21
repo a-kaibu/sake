@@ -60,8 +60,8 @@ impl Dots {
 /// 篩型で絞らない: 位置はどの値でも (255 × 255 + 255 は 32 ビットに収まる)
 #[must_use]
 #[flux_rs::spec(fn(u8, u8, u8) -> (usize, u8))]
-pub const fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
-    let [width, x, y] = [width as usize, x as usize, y as usize];
+pub fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
+    let [width, x, y] = [width, x, y].map(usize::from);
     let at = y.wrapping_mul(width).wrapping_add(x);
     (at >> 3, 0x80 >> (at & 7))
 }
@@ -103,6 +103,14 @@ struct Place {
     shared: Option<Dots>,
 }
 
+/// 索引でグリフを探した答え。
+enum Found {
+    /// 像の場所。
+    At(Place),
+    /// 索引に無いか、像の長さが 0。
+    Nothing,
+}
+
 impl Strikes {
     /// 大きさ `ppem` のグリフ `glyph` の像。
     ///
@@ -115,8 +123,10 @@ impl Strikes {
     #[flux_rs::spec(fn(&Self, u32, u16) -> Result<Dots, StrikeError>)]
     pub fn dots(&self, ppem: u32, glyph: u16) -> Result<Dots, StrikeError> {
         let size = self.size(ppem).ok_or(StrikeError::NoStrike)?;
-        let place = self.place(size, glyph).ok_or(StrikeError::Unreadable)?.ok_or(StrikeError::NoGlyph)?;
-        self.image(place).ok_or(StrikeError::Unreadable)
+        match self.place(size, glyph).ok_or(StrikeError::Unreadable)? {
+            Found::At(place) => self.image(place).ok_or(StrikeError::Unreadable),
+            Found::Nothing => Err(StrikeError::NoGlyph),
+        }
     }
 
     /// 大きさ `ppem` の像を持つか。
@@ -152,15 +162,15 @@ impl Strikes {
         None
     }
 
-    /// 見出し `size` の中のグリフ `glyph` の像の場所 (無いグリフは `Some(None)`)。
+    /// 見出し `size` の中のグリフ `glyph` の像の場所 (無いグリフは [`Found::Nothing`])。
     ///
     /// # 契約
     /// - 拒む: 表が切れているか、索引と像の形式を読めなければ `None`
-    /// - 後: グリフを含む索引の表の指す場所。どの索引にも無いか、像の長さが 0 なら `Some(None)` @test(the_strike_dots_are_read_like_the_font_tables)
+    /// - 後: グリフを含む索引の表の指す場所。どの索引にも無いか、像の長さが 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
-    #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Option<Place>>)]
-    fn place(&self, size: usize, glyph: u16) -> Option<Option<Place>> {
+    #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Found>)]
+    fn place(&self, size: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let array = usize::try_from(table.u32(size)?).ok()?;
         let count = usize::try_from(table.u32(size.checked_add(8)?)?).ok()?;
@@ -172,22 +182,22 @@ impl Strikes {
             }
             let header = array.checked_add(usize::try_from(table.u32(entry.checked_add(4)?)?).ok()?)?;
             let within = usize::from(glyph.checked_sub(first)?);
-            if let Some(place) = self.indexed(header, within, glyph)? {
-                return Some(Some(place));
+            if let Found::At(place) = self.indexed(header, within, glyph)? {
+                return Some(Found::At(place));
             }
         }
-        Some(None)
+        Some(Found::Nothing)
     }
 
     /// 索引の表 `header` の、範囲の `within` 番目のグリフ `glyph` の像の場所。
     ///
     /// # 契約
     /// - 拒む: 表が切れているか、索引の形式 (2・5 は像の形式 5、3・4 は像の形式 7) を読めなければ `None`
-    /// - 後: 形式 2 と 3 は番号の順、形式 4 と 5 は番号の並びから探した場所。並びに無いか、長さ 0 なら `Some(None)` @test(the_strike_dots_are_read_like_the_font_tables)
+    /// - 後: 形式 2 と 3 は番号の順、形式 4 と 5 は番号の並びから探した場所。並びに無いか、長さ 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
-    #[flux_rs::spec(fn(&Self, usize, usize, u16) -> Option<Option<Place>>)]
-    fn indexed(&self, header: usize, within: usize, glyph: u16) -> Option<Option<Place>> {
+    #[flux_rs::spec(fn(&Self, usize, usize, u16) -> Option<Found>)]
+    fn indexed(&self, header: usize, within: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let word = |at: usize| usize::try_from(table.u32(at)?).ok();
         let base = word(header.checked_add(4)?)?;
@@ -195,22 +205,22 @@ impl Strikes {
         match (table.u16(header)?, table.u16(header.checked_add(2)?)?) {
             (2, 5) => {
                 let offset = base.checked_add(word(body)?.checked_mul(within)?)?;
-                Some(Some(Place { offset, shared: Some(big_metrics(&self.places, body.checked_add(4)?)?) }))
+                Some(Found::At(Place { offset, shared: Some(big_metrics(&self.places, body.checked_add(4)?)?) }))
             }
             (3, 7) => {
                 let at = body.checked_add(within.checked_mul(2)?)?;
                 let (start, end) = (table.u16(at)?, table.u16(at.checked_add(2)?)?);
-                Some(if start == end { None } else { Some(Place { offset: base.checked_add(usize::from(start))?, shared: None }) })
+                Some(if start == end { Found::Nothing } else { Found::At(Place { offset: base.checked_add(usize::from(start))?, shared: None }) })
             }
             (4, 7) => {
                 for index in 0..word(body)? {
                     let at = body.checked_add(4)?.checked_add(index.checked_mul(4)?)?;
                     if table.u16(at)? == glyph {
                         let offset = base.checked_add(usize::from(table.u16(at.checked_add(2)?)?))?;
-                        return Some(Some(Place { offset, shared: None }));
+                        return Some(Found::At(Place { offset, shared: None }));
                     }
                 }
-                Some(None)
+                Some(Found::Nothing)
             }
             (5, 5) => {
                 let shared = big_metrics(&self.places, body.checked_add(4)?)?;
@@ -218,10 +228,10 @@ impl Strikes {
                 for index in 0..word(list)? {
                     if table.u16(list.checked_add(4)?.checked_add(index.checked_mul(2)?)?)? == glyph {
                         let offset = base.checked_add(word(body)?.checked_mul(index)?)?;
-                        return Some(Some(Place { offset, shared: Some(shared) }));
+                        return Some(Found::At(Place { offset, shared: Some(shared) }));
                     }
                 }
-                Some(None)
+                Some(Found::Nothing)
             }
             _ => None,
         }

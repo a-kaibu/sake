@@ -18,7 +18,10 @@ use super::OwnControl;
 /// # 契約
 /// - 拒む: トップレベルのウィンドウ、WS_EX_NOPARENTNOTIFY の子、ゲストのクラスでない親の子は `None`
 /// - 後: 親と番号 @test(sake::guests bootdlg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, u32)>)]
 pub(in crate::win::user32) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, id } = window.family else { return None };

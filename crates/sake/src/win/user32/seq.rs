@@ -393,8 +393,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
                 let area = window_bounds(ctx, hwnd)?;
-                let side = |length: i64| i32::try_from(length).unwrap_or(i32::MAX);
-                super::needs::erase_background(ctx, dc, result, side(area.right), side(area.bottom))?;
+                let side = |length: i64| i32::try_from(length).map_err(|_| state("クライアントの長さが 32 ビットに収まらない"));
+                super::needs::erase_background(ctx, dc, result, side(area.right)?, side(area.bottom)?)?;
             }
         }
         Check::Track(hwnd) => {

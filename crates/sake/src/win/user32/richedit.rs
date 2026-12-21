@@ -26,7 +26,7 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
-use super::{Hwnd, Rect, Role, class_key};
+use super::{Hwnd, Role, class_key};
 
 /// RichEdit のクラスの様式 (CS_GLOBALCLASS | CS_PARENTDC | CS_DBLCLKS、guest/richedit.golden の style)。
 pub(super) const CLASS_STYLE: u32 = 0x4000 | 0x0080 | 0x0008;
@@ -196,9 +196,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Err(reply) => return Ok(reply),
     }
     let origin = ctx.dll().window(parent).map(|window| (window.client.left, window.client.top)).ok_or(state("ダイアログが無い"))?;
-    let left = origin.0.saturating_add(x.cast_signed());
-    let top = origin.1.saturating_add(y.cast_signed());
-    let window = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
+    let window = super::control::child::child_rect(origin, [x, y, cx, cy]);
     let style = style & !WS_VSCROLL;
     let ex_style = control::WS_EX_CLIENTEDGE;
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));

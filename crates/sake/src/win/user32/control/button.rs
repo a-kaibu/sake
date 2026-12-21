@@ -57,10 +57,10 @@ fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool), End> {
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, (u32, u32)) -> bool)]
-pub(super) const fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
+pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
     let (x, y) = (u16::from_le_bytes([x0, x1]), u16::from_le_bytes([y0, y1]));
-    x < 0x8000 && y < 0x8000 && (x as u32) < width && (y as u32) < height
+    x < 0x8000 && y < 0x8000 && u32::from(x) < width && u32::from(y) < height
 }
 
 /// 押す段: フォーカスを移し、捕まえ、押した形で描く。
@@ -106,7 +106,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
     let (kind, pressed) = button(ctx.dll(), hwnd)?;
     let checked = match kind {
         Kind::CheckBox { checked, .. } => Some(checked),
-        _ => None,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => None,
     };
     let steps = match message {
         BM_GETCHECK => return Ok(Reply::Return(u32::from(checked == Some(true)))),

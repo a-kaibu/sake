@@ -15,6 +15,7 @@ use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::{Region, Rgb};
 use crate::win::user32::User;
 use crate::win::state;
+use super::super::defproc::{WM_CTLCOLORBTN, WM_CTLCOLORSTATIC};
 use super::super::family::{self, Family};
 use super::super::seq::{Check, Param, Send, Step};
 use super::super::syscolor::system_color;
@@ -22,10 +23,6 @@ use super::super::{Hwnd, Role};
 use super::face::{Align, Color, Look, Shape};
 use super::{Control, Kind, SS_CENTER, SS_RIGHT, SS_TYPEMASK};
 
-/// WM_CTLCOLORBTN。
-const WM_CTLCOLORBTN: u32 = 0x0135;
-/// WM_CTLCOLORSTATIC。
-const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// 絵を描く処理の名前 (止めたときの文)。
 const API: &str = "コントロールの描画";
 
