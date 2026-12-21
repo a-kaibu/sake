@@ -1,0 +1,89 @@
+//! ゲストのクラスのウィンドウの子に、CreateWindowExA で作る Static とボタン。
+//!
+//! Windows 実機 (guest/bootdlg.golden・guest/ctlpaint.golden): 子は渡した様式のまま (拡張の様式は 0) 親のクライアントの座標に
+//! できる。プロセスでそのクラスの最初のウィンドウを作ると最後のエラーが 0 になり、他は変わらない。できた後で親へ
+//! WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号) を送り、答えを使わずに子を返す。
+
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::callback::{Arg, Then};
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::user32::User;
+use crate::win::{Reply, state};
+use super::super::api::{WM_CREATE, send};
+use super::super::dialog::template::ItemClass;
+use super::super::dialog::{Shape, child_edge, inset, insert};
+use super::super::family::{self, Family};
+use super::super::richedit::WM_PARENTNOTIFY;
+use super::super::{Hwnd, Rect, Role};
+use super::{Control, Kind};
+
+/// 名前のキー `key` の、ゲストの作れるコントロールのクラス。
+///
+/// # 契約
+/// - 拒む: STATIC と BUTTON の他は `None`
+/// - 後: そのクラス @test(sake::guests ctlpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[u8]) -> Option<ItemClass>)]
+pub(in crate::win::user32) fn class_of(key: &[u8]) -> Option<ItemClass> {
+    match key {
+        b"STATIC" => Some(ItemClass::Static),
+        b"BUTTON" => Some(ItemClass::Button),
+        _ => None,
+    }
+}
+
+/// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
+///
+/// # 契約
+/// - 拒む: ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親、文字の Static・押しボタン・チェックボックスの他の様式、枠のある様式なら `End`
+/// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送ってからハンドルを返す @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 子を作った後で親へ送る途中で止まる
+/// - 順序: 子を作る → 最後のエラー → WM_PARENTNOTIFY
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], &ItemClass) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: &ItemClass) -> Result<Reply, End> {
+    const API: &str = "CreateWindowExA";
+    let [ex_style, _, title, style, x, y, cx, cy, parent, id, instance, _] = args;
+    let owner = ctx.dll().window(parent).ok_or(unsupported(API, User32Case::ParentOrOwner))?;
+    if owner.role != Role::Guest || owner.thread != ctx.at().thread || owner.style & super::super::frame::WS_CLIPCHILDREN != 0 {
+        return Err(unsupported(API, User32Case::ParentOrOwner));
+    }
+    let origin = (owner.client.left, owner.client.top);
+    if family::shown(ctx.dll(), Hwnd(parent)) {
+        return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
+    }
+    let text = match super::control_text(ctx, API, title)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    let plan = super::plan(class, style, ex_style, text.is_empty(), false).map_err(|case| unsupported(API, case))?;
+    if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::PushButton { .. } | Kind::CheckBox { .. }) {
+        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    let left = origin.0.saturating_add(x.cast_signed());
+    let top = origin.1.saturating_add(y.cast_signed());
+    let window = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
+    if window.right < left || window.bottom < top {
+        return Err(unsupported(API, User32Case::NegativeControlSize));
+    }
+    let first = plan.class.atom().is_some_and(|atom| !ctx.dll().classes.contains_key(&atom));
+    let shape = Shape {
+        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text,
+        family: Family::Child { parent: Hwnd(parent), id }, role: Role::Control(Control::new(plan.kind, 0)),
+    };
+    let child = insert(ctx, instance, shape)?;
+    if first {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    if !ctx.dll().windows.contains_key(&Hwnd(parent)) {
+        return Err(state("子の親が無い"));
+    }
+    send(ctx, Hwnd(parent), WM_PARENTNOTIFY, Arg::Value((id & 0xFFFF) << 16 | WM_CREATE), Arg::Value(child.0), Then::Value(child.0))
+}

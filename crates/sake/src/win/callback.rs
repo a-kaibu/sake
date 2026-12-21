@@ -224,6 +224,8 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
+    /// 子のコントロールを壊す前の、親への WM_PARENTNOTIFY (WM_DESTROY)。
+    ParentNotify,
 }
 
 /// ゲストの関数の呼び出し。

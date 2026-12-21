@@ -59,14 +59,19 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: 面の範囲のバイトの写し (面の外は 0) @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
 pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    let user = &ctx.view().user32;
+    let window = user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    if let Some(shared) = user.shared(hwnd) {
+        let root = user.window(shared.root.0).ok_or(state("子の親の面が無い"))?;
+        return Ok(shared.lift(&root.surface).get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec));
+    }
     Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
 }
 
@@ -74,7 +79,7 @@ pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いた面に描いた印を付けた @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 後: `draw` が書いた面に描いた印を付けた。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後か、`draw` が書く途中で止まる
 /// - 順序: 面を伸ばしてから書き、描いた印を付ける
@@ -83,6 +88,14 @@ pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, Layout, F) -> Result<(), End>)]
 pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, layout: Layout, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
+    if let Some(shared) = win.user32.shared(hwnd) {
+        let root = win.user32.windows.get_mut(&shared.root).ok_or(state("子の親の面が無い"))?;
+        let mut pixels = shared.lift(&root.surface);
+        draw(&mut pixels)?;
+        shared.lower(&mut root.surface, &pixels);
+        root.drawn = true;
+        return Ok(());
+    }
     let window = win.user32.windows.get_mut(&hwnd).ok_or(state("DC のウィンドウが無い"))?;
     window.surface.resize(crate::guest::host_len(layout.bytes()), 0);
     draw(&mut window.surface)?;
@@ -93,7 +106,7 @@ pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut 
 /// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
 ///
 /// # 契約
-/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::guests gdistretch::the_default_host_matches_windows)
+/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -101,6 +114,16 @@ pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut 
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> bool)]
 pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> bool {
     let (win, _) = ctx.whole();
+    if let Some(shared) = win.user32.shared(hwnd) {
+        let Some(root) = win.user32.windows.get_mut(&shared.root) else { return false };
+        let mut pixels = shared.lift(&root.surface);
+        if !draw(&mut pixels) {
+            return false;
+        }
+        shared.lower(&mut root.surface, &pixels);
+        root.drawn = true;
+        return true;
+    }
     let Some(window) = win.user32.windows.get_mut(&hwnd) else { return false };
     if !draw(&mut window.surface) {
         return false;

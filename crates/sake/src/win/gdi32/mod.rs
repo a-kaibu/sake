@@ -12,6 +12,7 @@ pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
+pub(crate) mod control;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod object;
@@ -45,6 +46,8 @@ pub struct Hgdi(pub u32);
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
 const STOCK_BASE: u32 = 0x0090_0000;
+/// システムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
+const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
 /// 作ったオブジェクトの最初のハンドル。
 const FIRST_HANDLE: u32 = 0x0100_0004;
 /// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
@@ -480,7 +483,7 @@ impl Gdi {
         self.selected(handle, |state| state.palette)
     }
 
-    /// 標準のオブジェクトか (消せない)。
+    /// 標準のオブジェクトか、システムの色のブラシか (どちらも消せない)。
     ///
     /// # 契約
     /// - 後: 標準のオブジェクトの範囲にあり登録してあるか (消せない) @test(the_gdi_scenario_matches_windows)

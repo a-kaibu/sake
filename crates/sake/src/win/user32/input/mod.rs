@@ -23,7 +23,7 @@ use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
-use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::surface::Region;
 use crate::win::{Env, state};
 use super::User;
 
@@ -191,16 +191,6 @@ impl Desktop {
         if self.last_active == Some(hwnd) {
             self.last_active = None;
         }
-    }
-
-    /// Z 順の先頭へ置く。
-    ///
-    /// # 契約
-    /// - 後: Z 順の先頭にあり、他の並びは保つ (一度だけ現れる) @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.zorder
-    pub fn raise(&mut self, hwnd: Hwnd) {
-        self.zorder.retain(|entry| *entry != hwnd);
-        self.zorder.insert(0, hwnd);
     }
 
     /// 今の MK_* の組 (非同期の状態)。
@@ -648,17 +638,6 @@ pub fn deliver(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
     Ok(())
 }
 
-/// `window` のクライアントの全体を更新の領域にして消去を求める。
-///
-/// # 契約
-/// - 後: 更新の領域はクライアントの全体、消去を求める
-/// - 変える: window
-fn invalidate_all(window: &mut super::Window) {
-    let (width, height) = window.client.size();
-    window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
-    window.erase = true;
-}
-
 /// 状態を変える段を処理する。
 ///
 /// # 契約
@@ -671,9 +650,9 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Show(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
-            invalidate_all(window);
             window.style |= super::api::WS_VISIBLE;
-            user.desktop.raise(hwnd);
+            user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
+            user.raise(hwnd);
         }
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
@@ -683,15 +662,31 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             window.style &= !super::api::WS_VISIBLE;
             user.desktop.zorder.retain(|entry| *entry != hwnd);
         }
+        Effect::Press { hwnd, pressed } => {
+            if let Some(control) = user.control_mut(hwnd) {
+                control.pressed = pressed;
+            }
+        }
+        Effect::Toggle(hwnd) => {
+            if let Some(super::control::Kind::CheckBox { checked, .. }) = user.control_mut(hwnd).map(|control| &mut control.kind) {
+                *checked = !*checked;
+            }
+        }
+        Effect::Capture(hwnd) => user.desktop.capture = Some(hwnd),
+        Effect::Release(hwnd) => {
+            if user.desktop.capture == Some(hwnd) {
+                user.desktop.capture = None;
+            }
+        }
         Effect::Activate(hwnd) => {
             user.desktop.active = Some(hwnd);
             user.desktop.behind = false;
-            user.desktop.raise(hwnd);
+            user.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.active = Some(hwnd);
             user.desktop.behind = true;
-            user.desktop.raise(hwnd);
+            user.raise(hwnd);
         }
         Effect::Foreground => user.desktop.behind = false,
         Effect::Deactivate => {
@@ -700,7 +695,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         }
         Effect::Arranged => mouse_move(user, process, env)?,
         Effect::Invalidate(hwnd) => {
-            invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
+            user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {

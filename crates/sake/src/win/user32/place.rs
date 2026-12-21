@@ -113,6 +113,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         super::control::order::reorder(ctx, parent, control, sibling)?;
         return Ok(Reply::Return(TRUE));
     }
+    if ctx.dll().window(hwnd).is_some_and(|window| window.family != super::Family::Top) {
+        return Err(unsupported(API, User32Case::PlacedChild));
+    }
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }

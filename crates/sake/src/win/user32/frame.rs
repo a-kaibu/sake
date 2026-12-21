@@ -37,7 +37,7 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
 pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
-const WS_CLIPCHILDREN: u32 = 0x0200_0000;
+pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// WS_BORDER。
 const WS_BORDER: u32 = 0x0080_0000;
 /// WS_DLGFRAME。
@@ -59,8 +59,11 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
-/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す)。
-const FRAME_NEUTRAL_EX: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す) と
+/// WS_EX_TOPMOST (guest/bootdlg.golden の made.win)。
+const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+/// WS_EX_TOPMOST。
+pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]

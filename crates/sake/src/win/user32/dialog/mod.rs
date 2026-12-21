@@ -19,6 +19,8 @@
 
 pub mod template;
 pub(super) mod items;
+pub(super) mod message;
+mod own_class;
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]
@@ -523,7 +525,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
@@ -539,7 +541,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control { kind, font: control_font }),
+            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control::new(kind, control_font)),
         };
         let child = insert(ctx, instance, shape)?;
         if combo {
@@ -553,7 +555,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: true }, font }),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true }, font)),
             };
             insert(ctx, instance, shape)?;
         }
@@ -638,8 +640,8 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
 }
 
 /// # 契約
-/// - 拒む: ダイアログでないウィンドウなら `End`
-/// - 後: DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: ダイアログの欄の無いウィンドウなら `End`
+/// - 後: ゲストのクラスのウィンドウは [`own_class::default`]。ダイアログは DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 ///
@@ -648,7 +650,7 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
 fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let handle = Hwnd(hwnd);
     if modal(ctx.dll(), handle).is_none() {
-        return Err(unsupported("DefDlgProcA", User32Case::DefDlgNonDialog));
+        return own_class::default(ctx, handle, message, wparam, lparam);
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);

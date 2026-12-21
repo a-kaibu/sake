@@ -41,6 +41,8 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 const SWP_SHOWN: u32 = 0x1000_1843;
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -139,6 +141,9 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !window.visible && command == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
+    if window.family != crate::win::user32::Family::Top {
+        return Err(unsupported(API, User32Case::PlacedChild));
+    }
     if window.window != window.client {
         return show_framed(ctx, Hwnd(hwnd), command);
     }
@@ -208,6 +213,45 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
     }
 }
 
+/// 隠れたまま活性にした (SetFocus が子へフォーカスを移した) 枠つきのウィンドウを SW_SHOW で見せる。Windows 実機
+/// (guest/bootdlg.golden の show、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
+/// (SWP_SHOWWINDOW)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、まだ送っていない WM_SIZE と WM_MOVE。もう活性なので活性化の
+/// メッセージは送らず、他のアプリが前面のまま。
+///
+/// # 契約
+/// - 前: `handle` は呼んだスレッドの、前面でない活性のウィンドウ @caller
+/// - 拒む: 見えるウィンドウ、メニューの行のあるウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
+fn show_active_behind(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    let at = ctx.at();
+    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("見せるウィンドウが無い"))?;
+    if window.visible {
+        return Err(unsupported(API, User32Case::ShowVisibleFramed));
+    }
+    if window.menu.is_some() || !window.size_pending {
+        return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove));
+    }
+    window.size_pending = false;
+    let client = window.client;
+    let (width, height) = client.size();
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN | SWP_NOZORDER }, Check::Nothing),
+        Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
+        Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
+    ];
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
 /// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
 /// (guest/showframed.golden、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
 /// (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・
@@ -229,6 +273,9 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
+    if command == SW_SHOW && ctx.dll().desktop.active == Some(handle) && ctx.dll().desktop.behind {
+        return show_active_behind(ctx, handle);
+    }
     if command != SW_SHOWDEFAULT {
         return Err(unsupported(API, User32Case::OtherShowForFramed));
     }
@@ -365,9 +412,36 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     }
 }
 
+/// フォーカスの無いスレッドで、いちばん上の親 `root` の子孫 `child` へフォーカスを移す段。
+///
+/// Windows 実機 (guest/bootdlg.golden の setfocus.null、他のアプリが前面): 隠れた `root` を、前面にしないまま活性にする
+/// (WM_WINDOWPOSCHANGING (Z 順だけ)・WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE)。最後のエラーは 0 になってから、終わりに
+/// ERROR_INVALID_HANDLE。
+///
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
+/// - 拒む: このアプリが前面でないか、活性のウィンドウがあるか、`root` が見えるか枠の無いウィンドウならその場合
+/// - 後: 上の順の段と、`child` へのフォーカスの段 @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn focus_child_steps(user: &User, root: Hwnd, child: Hwnd) -> Result<Vec<Step>, User32Case> {
+    if !user.desktop.focused || user.desktop.active.is_some() || user.window(root.0).is_none_or(|window| window.visible || window.window == window.client) {
+        return Err(User32Case::InactiveWindow);
+    }
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd: root, message, wparam, lparam, check: Check::Nothing });
+    Ok(vec![
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: root, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
+        Step::Effect(Effect::ActivateBehind(root)),
+        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD)),
+        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
+        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
+        Step::Focus(child),
+        Step::Error(crate::win::error::WinError::INVALID_HANDLE),
+    ])
+}
+
+/// # 契約
+/// - 拒む: NULL、呼んだスレッドのウィンドウでない、同じ親のコントロールの間でないフォーカスの移動、活性でないウィンドウ ([`focus_child_steps`] の移せる子の他) なら `End`
+/// - 後: もうフォーカスがあればそのハンドル。同じ親のコントロールの間なら移して前のハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 ///
@@ -383,9 +457,14 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let handle = Hwnd(hwnd);
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
+    let root = ctx.dll().root(handle).ok_or(state("フォーカスを移すウィンドウが無い"))?;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
+        Some(focus) => seq::run(ctx, at.thread, vec![Step::Refocus(handle)], Done::Value(focus.0)),
+        None if root != handle => {
+            let steps = focus_child_steps(ctx.dll(), root, handle).map_err(|case| unsupported(API, case))?;
+            seq::run(ctx, at.thread, steps, Done::Value(0))
+        }
         None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
@@ -399,6 +478,32 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+}
+
+/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_active_word)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
+pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
+    match active {
+        Some(hwnd) if own => hwnd.0,
+        Some(_) | None => 0,
+    }
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let active = ctx.dll().desktop.active;
+    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
+    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約

@@ -8,7 +8,6 @@ use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
-use super::retrieve::WM_PAINT;
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect, Window};
 use crate::end::End;
@@ -55,7 +54,7 @@ fn own_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Opt
         ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
         dc
     };
-    super::needs::set_dc_system(ctx, handle, system)?;
+    super::needs::set_dc_system(ctx, hwnd, handle, system)?;
     Ok(Some(handle))
 }
 
@@ -71,13 +70,14 @@ pub struct WindowDc {
 /// 渡したウィンドウの DC の表。
 pub type Dcs = BTreeMap<Hgdi, WindowDc>;
 
-/// 描いたウィンドウの面をホストへ見せる (前に見せてから描いていなければ何もしない)。
+/// 描いたウィンドウの面をホストへ見せる (前に見せてから描いていなければ何もしない)。子はいちばん上の親の面を見せる。
 ///
 /// # 契約
 /// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
 /// - 変える: env, user
 pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     let now = env.kernel.now();
+    let Some(hwnd) = user.root(hwnd) else { return };
     let Some(window) = user.windows.get_mut(&hwnd) else { return };
     if !window.drawn {
         return;
@@ -304,7 +304,7 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
         Some(WindowDc { hwnd: owner, kind: DcKind::Paint }) if owner.0 == hwnd => {}
         Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
             let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
-            super::needs::set_dc_system(ctx, dc, Region::rect(bounds))?;
+            super::needs::set_dc_system(ctx, Hwnd(hwnd), dc, Region::rect(bounds))?;
             let (user, _, env) = ctx.parts();
             present(user, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
@@ -323,7 +323,7 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れたウィンドウなら `End`
+/// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、隠れた、または見える子のあるウィンドウなら `End`
 /// - 後: 矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
@@ -348,9 +348,13 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         let given = Rect::from_bytes(bytes);
         Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
     };
+    let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
     if !window.visible {
         return Err(unsupported(API, User32Case::HiddenWindow));
+    }
+    if children_shown {
+        return Err(unsupported(API, User32Case::InvalidateParentOfChildren));
     }
     window.update.add(area);
     if erase != 0 && !area.is_empty() {
@@ -361,7 +365,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
-/// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
+/// - 後: ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送ってから TRUE @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
 ///
@@ -371,11 +375,11 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
     let at = ctx.at();
     const API: &str = "UpdateWindow";
     own(ctx, API, hwnd)?;
-    let window = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?;
-    if !window.visible || window.update.is_empty() {
+    // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
+    let mut family = vec![Hwnd(hwnd)];
+    family.extend(super::family::descendants(ctx.dll(), Hwnd(hwnd)));
+    if !family.iter().any(|target| seq::needs_paint(ctx.dll(), *target)) {
         return Ok(Reply::Return(TRUE));
     }
-    // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let send = Send { hwnd: Hwnd(hwnd), message: WM_PAINT, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Nothing };
-    seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(TRUE))
+    seq::run(ctx, at.thread, family.into_iter().map(Step::Paint).collect(), Done::Value(TRUE))
 }

@@ -53,6 +53,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod shared;
 mod richedit;
 pub use class::class_key;
 
@@ -343,7 +344,8 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
+    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。子は自分の面を持たず、いちばん上の親の面に描く
+    /// ([`shared::Shared`])。
     pub surface: Vec<u8>,
     /// 前にホストへ見せてから面へ描いたか。
     pub drawn: bool,
@@ -802,7 +804,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -810,6 +812,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
     &desktop::APIS,

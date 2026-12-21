@@ -179,13 +179,16 @@ static void put_dc(HANDLE dc) {
     put_value(" font", font == fonts[0] ? 0u : font == fonts[1] ? 1u : 2u);
 }
 
-/* 色のメッセージの既定の処理が DC に置く色と、返すブラシ (同じ物か、消せるか)。 */
+/* 色のメッセージ (WM_CTLCOLORSCROLLBAR の点の模様のブラシを除く) の既定の処理が DC に置く色と、返すブラシ (同じ物か、消せるか)。 */
 static void defaults(void) {
     static HANDLE first;
     HANDLE dc = CreateCompatibleDC(NULL);
     UINT msg;
     for (msg = 0x0132u; msg <= 0x0138u; msg++) {
         HANDLE brush;
+        if (msg == 0x0137u) {
+            continue;
+        }
         SetTextColor(dc, 0x00123456u);
         SetBkColor(dc, 0x00654321u);
         SetLastError(MARK);

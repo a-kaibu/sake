@@ -2215,8 +2215,8 @@ about = "ダイアログの上の Static・チェックボックス・押しボ�
 golden = true
 
 [[guest]]
-name = "ctlinput"
-about = "ダイアログの上のチェックボックスと押しボタンを SendInput のマウスとキーで動かし、窓の手続きと取り出したメッセージと IsDialogMessageA の答えを確かめるゲスト (`guest/ctlinput.c`、体験版 2037)。"
+name = "createend"
+about = "CreateWindowExA が WM_CREATE の後で最後のエラーを 0 にする条件 (最初か、子かフォーカスがあるか、他のウィンドウがあるか) を確かめるゲスト (`guest/createend.c`)。"
 golden = true
 
 [[guest]]

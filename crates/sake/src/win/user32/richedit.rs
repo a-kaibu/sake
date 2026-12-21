@@ -206,7 +206,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let created_error = kind.created_error();
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: Vec::new(),
-        family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control { kind, font: 0 }),
+        family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
     if let Some(error) = created_error {

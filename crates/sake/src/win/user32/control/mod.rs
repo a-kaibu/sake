@@ -29,6 +29,7 @@ use crate::win::user32::User;
 use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
+use super::seq::{Done, Step};
 use super::{Class, ClassEncoding, Hwnd, Role};
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
@@ -79,6 +80,10 @@ pub(super) const ETCHED_THICKNESS: i32 = 2;
 const BS_TYPEMASK: u32 = 0x0F;
 /// BS_DEFPUSHBUTTON。
 const BS_DEFPUSHBUTTON: u32 = 0x01;
+/// BS_CHECKBOX。
+const BS_CHECKBOX: u32 = 0x02;
+/// BS_AUTOCHECKBOX。
+const BS_AUTOCHECKBOX: u32 = 0x03;
 /// ES_MULTILINE。
 const ES_MULTILINE: u32 = 0x0004;
 /// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
@@ -329,6 +334,13 @@ pub enum Kind {
         /// 既定の押しボタン (BS_DEFPUSHBUTTON) か。
         default: bool,
     },
+    /// チェックボックス (BS_CHECKBOX・BS_AUTOCHECKBOX)。
+    CheckBox {
+        /// 押すと印を自分で替える (BS_AUTOCHECKBOX) か。
+        automatic: bool,
+        /// 印があるか。
+        checked: bool,
+    },
     /// Edit。
     Edit {
         /// 複数行 (ES_MULTILINE) か。
@@ -366,6 +378,22 @@ pub struct Control {
     pub kind: Kind,
     /// WM_SETFONT で覚えたフォント (0 は無い)。
     pub font: u32,
+    /// 押しているか (ボタン)。
+    pub pressed: bool,
+}
+
+impl Control {
+    /// 作ったばかりのコントロール (押していない)。
+    ///
+    /// # 契約
+    /// - 後: 種類 `kind`・フォント `font` の、押していないコントロール @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Kind, u32) -> Self)]
+    pub const fn new(kind: Kind, font: u32) -> Self {
+        Control { kind, font, pressed: false }
+    }
 }
 
 impl Kind {
@@ -391,7 +419,7 @@ impl Kind {
         match self {
             Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(crate::win::error::WinError::ACCESS_DENIED),
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
         }
     }
 
@@ -417,6 +445,7 @@ impl Kind {
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
+            Self::CheckBox { .. } => DLGC_BUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
@@ -484,10 +513,14 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })
         }
         ItemClass::Button => {
-            if upper & !COMMON != 0 || body & !BS_TYPEMASK != 0 || body > BS_DEFPUSHBUTTON {
+            if upper & !COMMON != 0 || body & !BS_TYPEMASK != 0 || body > BS_AUTOCHECKBOX {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Button, style, ex_style, kind: Kind::PushButton { default: body == BS_DEFPUSHBUTTON } })
+            let kind = match body {
+                BS_CHECKBOX | BS_AUTOCHECKBOX => Kind::CheckBox { automatic: body == BS_AUTOCHECKBOX, checked: false },
+                _ => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
+            };
+            Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
         }
         ItemClass::Edit => {
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
@@ -528,7 +561,7 @@ pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
     }
 }
 
@@ -593,7 +626,7 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 /// WM_NCDESTROY。
 const WM_NCDESTROY: u32 = 0x0082;
 /// WM_GETDLGCODE。
-const WM_GETDLGCODE: u32 = 0x0087;
+pub(super) const WM_GETDLGCODE: u32 = 0x0087;
 /// CB_ADDSTRING。
 const CB_ADDSTRING: u32 = 0x0143;
 /// CB_GETCOUNT。
@@ -682,7 +715,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 handle
             }
         }
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
     match message {
         WM_SETTEXT => {
@@ -727,6 +760,18 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             Ok(Reply::Return(0))
         }
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
+        // 更新の領域を描き、終わりに最後のエラーを 0 にする (Windows 実機 guest/bootdlg.golden の update)。
+        super::retrieve::WM_PAINT => {
+            let thread = ctx.at().thread;
+            let color = paint::color_message(ctx.dll(), handle, true)?;
+            super::seq::run(ctx, thread, vec![Step::Send(color), Step::Succeed], Done::Value(0))
+        }
+        super::seq::WM_IME_SETCONTEXT | button::WM_CAPTURECHANGED if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | button::BM_GETCHECK | button::BM_SETCHECK | button::BM_CLICK | button::WM_LBUTTONDOWN | button::WM_LBUTTONUP
+            if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) =>
+        {
+            button::message(ctx, handle, message, (wparam, lparam))
+        }
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => messages::combo_message(ctx, handle, message, lparam),
@@ -767,6 +812,19 @@ pub(super) const fn edits_text(role: &Role) -> bool {
 }
 
 impl User {
+    /// ウィンドウ `hwnd` のコントロールの変えられる状態。
+    ///
+    /// # 契約
+    /// - 拒む: コントロールでなければ `None`
+    /// - 後: その状態
+    /// - 変える: self.windows
+    pub(super) fn control_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
+        match self.windows.get_mut(&hwnd).map(|window| &mut window.role) {
+            Some(Role::Control(control)) => Some(control),
+            Some(Role::Guest | Role::Dialog(_)) | None => None,
+        }
+    }
+
     /// ウィンドウ `hwnd` がスレッド `thread` の作った生きた Edit のコントロール (ComboBox の中の Edit を含む) か。
     ///
     /// # 契約
@@ -780,8 +838,12 @@ impl User {
     }
 }
 
+mod button;
+pub(super) mod child;
+mod face;
 pub(super) mod hide;
 mod messages;
+pub(super) mod paint;
 pub(super) mod order;
 pub(super) mod remove;
 
