@@ -134,6 +134,10 @@ needless_pass_by_value = "allow"
 # 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
 large_types_passed_by_value = "allow"
 
+# `sake` のリリースビルドでコード生成をより細かく並列化する実験。
+[profile.release.package.sake]
+codegen-units = 32
+
 # cargo-mutants 用 (`cargo mutants --profile mutants`)。
 [profile.mutants]
 inherits = "dev"
