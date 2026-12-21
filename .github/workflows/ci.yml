@@ -6,7 +6,9 @@ on:
   pull_request:
     # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
     # closed では動かない (sake-lint の ci-queue)。
-    types: [opened, synchronize, reopened, closed]
+    # 下書きの PR では早い検査 (lint・test・windows) だけを走らせ、重いジョブは飛ばす。GitHub は下書きをマージできないので、
+    # マージの前には必ず ready_for_review の run が全てのジョブを走らせる。下書きのまま全てを走らせるには workflow_dispatch。
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   workflow_dispatch:
 
 permissions:
@@ -51,6 +53,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: lint
+          # clippy はワークスペースの外の検査と fuzz も見る。その依存も残す。
+          workspaces: |
+            .
+            checks/x86-oracle
+            checks/testfloat
+            fuzz
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: sake-lint
@@ -132,7 +140,7 @@ jobs:
     # 変異を拒む (scripts/ci/mutants.py pr)。超える分と main に入った全ての差分は夜間 (nightly.yml) が当てる。
     # 全体の変異は週次 (weekly.yml) が回す。
     name: mutants
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -145,10 +153,6 @@ jobs:
           key: mutants-diff
           cache-on-failure: true
           save-if: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-mutants
-          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
@@ -161,7 +165,7 @@ jobs:
         run: python3 scripts/ci/mutants.py pr "$BASE"
 
   kikizake:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -196,6 +200,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # trials のジョブと同じ、release の sake の依存 (保存は trials がする)。
+          shared-key: sake-release
+          save-if: false
       - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
         run: python3 scripts/ci/kikizake.py target/kikizake-src
@@ -203,7 +212,7 @@ jobs:
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -262,7 +271,7 @@ jobs:
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -275,7 +284,7 @@ jobs:
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: trials
+          shared-key: sake-release
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
@@ -298,7 +307,7 @@ jobs:
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
     name: oracle
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -316,7 +325,7 @@ jobs:
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
     name: testfloat
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -336,7 +345,7 @@ jobs:
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
     name: kani
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -361,7 +370,7 @@ jobs:
 
   flux:
     name: flux
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
