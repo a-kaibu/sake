@@ -71,8 +71,8 @@ pub struct Font {
 pub enum Bound {
     /// 対応づくフォントが無い。
     Nothing,
-    /// AddFontMemResourceEx で登録したメモリのフォント (Gdi の memfonts の添字)。
-    Memory(usize),
+    /// 登録したフォント (AddFontMemResourceEx・AddFontResourceEx、Gdi の memfonts の登録の番号)。
+    Memory(u32),
     /// 機械のフォントの面 (Gdi の system の添字)。
     System(super::system::SystemFace),
 }
@@ -91,18 +91,18 @@ impl Font {
         Font { header, face, bound: Bound::Nothing }
     }
 
-    /// 対応づいたメモリのフォントの Gdi の memfonts の添字。対応づいていなければ `None`。
+    /// 対応づいた登録したフォントの登録の番号。対応づいていなければ `None`。
     ///
     /// # 契約
     /// - 拒む: 作るときに名前が一致した登録が無ければ `None`
-    /// - 後: 作るときに名前が一致した登録の添字 @test(sake::guests gdifont::the_default_host_matches_windows)
+    /// - 後: 作るときに名前が一致した登録の番号 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<usize>)]
-    pub const fn bound_memfont_slot(&self) -> Option<usize> {
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
+    pub const fn bound_memfont_id(&self) -> Option<u32> {
         match self.bound {
-            Bound::Memory(slot) => Some(slot),
+            Bound::Memory(id) => Some(id),
             Bound::Nothing | Bound::System(_) => None,
         }
     }
@@ -255,10 +255,10 @@ impl Font {
 #[flux_rs::spec(fn(&Gdi, &[u8], CodePage) -> Bound)]
 fn bind(gdi: &Gdi, face: &[u8], code_page: CodePage) -> Bound {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
-    for (index, (_, ttf)) in gdi.memfonts.iter().enumerate() {
-        let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
+    for registered in &gdi.memfonts {
+        let have: Vec<u8> = registered.ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
         if !have.is_empty() && have == want {
-            return Bound::Memory(index);
+            return Bound::Memory(registered.id);
         }
     }
     super::system::find(&gdi.system, face, code_page).map_or(Bound::Nothing, Bound::System)
@@ -469,12 +469,8 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
     if count == 0 {
         return Err(unsupported(API, Gdi32Case::NullCountOut));
     }
-    let handle = ctx.dll().next_memfont;
-    ctx.dll_mut().next_memfont = ctx.dll_mut().next_memfont.wrapping_add(1);
-    // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる
-    // (charset つきの face が別に数えられる。guest/gdifont.golden)。
-    let count_value: u32 = if parsed.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 };
-    ctx.dll_mut().memfonts.push((handle, parsed));
+    let count_value = face_count(&parsed);
+    let handle = ctx.dll_mut().register(Source::Memory, parsed);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(handle))
 }
@@ -490,7 +486,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) -> Result<Reply, End> {
-    if let Some(at) = ctx.dll().memfonts.iter().position(|(h, _)| *h == handle) {
+    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle && registered.source == Source::Memory) {
         ctx.dll_mut().memfonts.remove(at);
         return Ok(Reply::Return(TRUE));
     }
@@ -548,8 +544,8 @@ impl Gdi {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
             Bound::Nothing => return Err(BaseUnitsError::Unbound),
-            Bound::Memory(index) => {
-                let (_, ttf) = self.memfonts.get(index).ok_or(BaseUnitsError::Unbound)?;
+            Bound::Memory(id) => {
+                let ttf = self.registered(id).ok_or(BaseUnitsError::Unbound)?;
                 let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
                 (super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width, height)
             }
@@ -567,6 +563,67 @@ impl Gdi {
         Ok((i32::try_from(across).map_err(|_| BaseUnitsError::Unsized)?, i32::try_from(height).map_err(|_| BaseUnitsError::Unsized)?))
     }
 
+}
+
+/// 登録したフォントの出どころ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// AddFontMemResourceEx (ハンドルで外す)。
+    Memory,
+    /// AddFontResourceEx のファイル (道筋で外す)。
+    File(crate::host::HostPath),
+}
+
+/// 登録したフォント。
+#[derive(Debug)]
+pub struct Registered {
+    /// 登録の番号 (メモリのフォントのハンドル)。
+    pub id: u32,
+    /// 出どころ。
+    pub source: Source,
+    /// 読んだフォント。
+    pub ttf: super::ttf::Ttf,
+}
+
+/// 登録の数え方: OS/2 に cp932 のカバレッジのあるフォントは文字集合つきの面が別に数えられて 2、他は 1
+/// (Windows 実機 guest/gdifont.golden の mf.count、guest/fontfilew.ja-golden の add)。
+///
+/// # 契約
+/// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+///
+/// 篩型で絞らない: フォントはどの値でも (印を見るだけ)
+#[flux_rs::spec(fn(&super::ttf::Ttf) -> u32)]
+pub(in crate::win::gdi32) fn face_count(ttf: &super::ttf::Ttf) -> u32 {
+    if ttf.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 }
+}
+
+impl Gdi {
+    /// フォント `ttf` を出どころ `source` で登録し、登録の番号を返す。
+    ///
+    /// # 契約
+    /// - 後: 次の番号で最後に足して、その番号を返す (番号は 1 始まりで減らない) @test(sake::guests gdifont::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Source, super::ttf::Ttf) -> u32)]
+    pub(in crate::win::gdi32) fn register(&mut self, source: Source, ttf: super::ttf::Ttf) -> u32 {
+        let id = self.next_memfont;
+        self.next_memfont = self.next_memfont.wrapping_add(1);
+        self.memfonts.push(Registered { id, source, ttf });
+        id
+    }
+
+    /// 登録の番号 `id` のフォント。
+    ///
+    /// # 契約
+    /// - 拒む: 外したか無い番号なら `None`
+    /// - 後: 外していない登録ならそのフォント、なければ `None` @test(sake::guests gdifont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&super::ttf::Ttf>)]
+    pub(in crate::win::gdi32) fn registered(&self, id: u32) -> Option<&super::ttf::Ttf> {
+        self.memfonts.iter().find(|registered| registered.id == id).map(|registered| &registered.ttf)
+    }
 }
 
 #[cfg(kani)]

@@ -139,6 +139,15 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 名前の前の 28 バイト (高さ -19、太さ 400、文字集合 0x80、出力の精度 7、ピッチ 1) はそのまま。
 - 日本語の名前 ＭＳ ゴシック で選ぶと GetTextFaceA はその 932 のバイト 13 バイトを返す (英語の名前で選べば英語の名前、guest/sysfont.golden)。GetTextMetricsA は 19 画素の MS Gothic (高さ 0x13・上がり 0x10・平均の幅 0x0a・文字集合 0x80)。
 
+## ファイルのフォントの登録と GetTextMetricsW (guest/fontfilew.ja-golden、808 の日本語版 Windows、2026-12-21)
+
+- AddFontResourceExW(L"kzfont.ttf", FR_PRIVATE, NULL) (今のディレクトリのファイル、OS/2 に cp932 のカバレッジ) は 2 を返し、成功しても最後のエラーを ERROR_FILE_NOT_FOUND にする。登録したフォントは族の名前で選べる (GetTextFaceA は族の名前)。
+- RemoveFontResourceExW は登録の数だけ TRUE、残りが無ければ 0。どちらも最後のエラーは ERROR_FILE_NOT_FOUND。
+- GetTextMetricsW は padding まで 60 バイトを書く。LONG は GetTextMetricsA と同じ規則。登録したフォントで太さ 0 を頼むと usWeightClass (400)。
+- 文字: ＭＳ ゴシック (OS/2 の最初 0・最後 0xFFEE) は 0・0xFFEE・0xFF65・2、kz (0x20・0xFF6B) は 0x20・0xFF6B・0xFF65・0x20 (どちらも SHIFTJIS_CHARSET を頼んだとき)。
+- 形: ＭＳ ゴシック 0x36、kz (PANOSE 2・0、post の等幅) 0x06。
+- GetGlyphOutlineW (GGO_METRICS・GGO_BITMAP・GGO_GRAY8_BITMAP) も同じ実行で測った (sake では未だ比べていない)。19 画素の ＭＳ ゴシック の GGO_BITMAP は埋め込みのビットマップの形 (A は黒箱 7×14) で、GGO_GRAY8_BITMAP は輪郭 (10×15) から。生の出力は project files の sake-gold/fontfilew-808.txt (SHA-256 3adcdb2d…)。
+
 ## 写像の形・中間調のパレット・DIB_PAL_COLORS の DIB セクション (guest/mapmode.golden・halftone.golden・dibpal.golden、808、2026-12-20)
 
 - SetMapMode(MM_TEXT) は前の形 1 を返す。形 0 と 9 は 0 で、形も最後のエラーも変えない (画面の DC と互換のメモリの DC で同じ)。NULL の DC は SetMapMode・GetMapMode とも 0 と ERROR_INVALID_PARAMETER (87。他の属性の関数の 6 と違う)。形 2 から 8 は測っていない。

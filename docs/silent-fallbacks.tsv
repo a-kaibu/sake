@@ -87,7 +87,7 @@ crates/sake/src/win/gdi32/surface.rs	1
 crates/sake/src/win/gdi32/text/draw.rs	4
 crates/sake/src/win/gdi32/text/font.rs	1
 crates/sake/src/win/gdi32/text/metrics.rs	3
-crates/sake/src/win/gdi32/text/mod.rs	21
+crates/sake/src/win/gdi32/text/mod.rs	20
 crates/sake/src/win/gdi32/text/wire.rs	6
 crates/sake/src/win/gdi32/wide.rs	4
 crates/sake/src/win/geom.rs	1

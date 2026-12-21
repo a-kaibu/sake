@@ -15,6 +15,12 @@ pub struct Os2 {
     pub win_descent: u16,
     /// ulCodePageRange1 の bit 17 (cp932) が立っているか。
     pub cp932: bool,
+    /// usWeightClass。
+    pub weight: u16,
+    /// PANOSE の bFamilyType と bSerifStyle。
+    pub panose: super::sysface::Panose,
+    /// usFirstCharIndex と usLastCharIndex。
+    pub char_range: super::sysface::CharRange,
 }
 
 /// 読んだフォント。
@@ -419,7 +425,15 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         _ => (0, Vec::new()),
     };
     let os2 = match list.get(*b"OS/2") {
-        Some(os2) => Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 }),
+        Some(os2) => Some(Os2 {
+            avg: os2.i16(2)?,
+            win_ascent: os2.u16(74)?,
+            win_descent: os2.u16(76)?,
+            cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0,
+            weight: os2.u16(4)?,
+            panose: super::sysface::Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? },
+            char_range: super::sysface::CharRange { first: os2.u16(64)?, last: os2.u16(66)? },
+        }),
         None => None,
     };
     let fixed_pitch = match list.get(*b"post") {

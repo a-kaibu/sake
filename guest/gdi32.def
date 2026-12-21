@@ -133,3 +133,7 @@ SetMapMode@8
 GetMapMode@4
 CreateHalftonePalette@4
 CreateFontIndirectW@4
+AddFontResourceExW@12
+RemoveFontResourceExW@12
+GetTextMetricsW@8
+GetGlyphOutlineW@28

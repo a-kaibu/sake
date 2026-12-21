@@ -324,10 +324,12 @@ pub struct Gdi {
     dead_dcs: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
     displays: BTreeMap<Hgdi, display::Display>,
-    /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
-    pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
-    /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
+    /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
+    pub(crate) memfonts: Vec<text::font::Registered>,
+    /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
     pub(crate) next_memfont: u32,
+    /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
+    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
 }
@@ -339,7 +341,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, system: Vec::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new() }
     }
 }
 

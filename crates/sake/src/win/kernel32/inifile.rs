@@ -28,18 +28,20 @@ use kome::IoOutcome;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
+use crate::host::HostPath;
 use crate::run::CodePage;
-use crate::svc::files::{FileKey, Share};
+use crate::svc::files::FileKey;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
+use crate::win::Answered;
 use crate::win::kernel32::codepage::{ansi, wide};
 use crate::win::kernel32::path::{PathError, resolve};
-use crate::win::{Outgoing, Pending, Reply, state};
+use crate::win::kernel32::file::{Started, Unstarted, read_whole, whole_bytes};
+use crate::win::{Pending, Reply, Whole, state};
 use sake_cpu::exec::Access;
 
 /// 関数の表。
@@ -110,15 +112,6 @@ pub struct Query {
     out: Va,
     /// ファイルと答えのコードページ。
     code_page: CodePage,
-}
-
-/// 決まった答え: 戻り値と最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Answered {
-    /// 戻り値。
-    pub value: u32,
-    /// 最後のエラー。
-    pub error: WinError,
 }
 
 /// 決まった答えと、入れ物へ書くバイト。
@@ -587,40 +580,25 @@ fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) 
 fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask, out: Va) -> Result<Reply, End> {
     let path = file_path(ctx, api, name)?;
     let query = Query { api, ask, out, code_page: ctx.core().code_page };
-    let opened = match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-        Ok(opened) => opened,
-        Err(StorageError::NotFound) => {
+    let data: &[u8] = match read_whole(ctx, &path)? {
+        Ok(Started::Reading(io, file)) => {
+            ctx.dll_mut().profile_reads.insert(io, query);
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Profile, answer: None }));
+        }
+        Ok(Started::Missing) => {
             let answered = respond(ctx, &query, None)?;
             ctx.set_last_error(answered.error)?;
             return Ok(Reply::Return(answered.value));
         }
-        Err(_) => return Err(unsupported(api, Kernel32Case::ProfileFileUnopenable)),
+        Ok(Started::Empty) => &[],
+        Err(Unstarted::Unopenable) => return Err(unsupported(api, Kernel32Case::ProfileFileUnopenable)),
+        Err(Unstarted::Shared) => return Err(unsupported(api, Kernel32Case::ProfileFileShared)),
+        Err(Unstarted::TooLarge) => return Err(unsupported(api, Kernel32Case::ProfileFileTooLarge)),
+        Err(Unstarted::NoResources) => return Err(unsupported(api, Kernel32Case::ProfileNoSystemResources)),
     };
-    // Windows が初期化ファイルを開く共有の条件は測っていないので、読み書きを許して開いているものとだけ並べる。
-    let share = Share { read: true, write: true, delete: false };
-    if ctx.core().files.conflicts(&path, true, false, share) {
-        ctx.env().host.close(opened.file);
-        return Err(unsupported(api, Kernel32Case::ProfileFileShared));
-    }
-    let Ok(len) = u32::try_from(opened.len) else {
-        ctx.env().host.close(opened.file);
-        return Err(unsupported(api, Kernel32Case::ProfileFileTooLarge));
-    };
-    if len == 0 {
-        ctx.env().host.close(opened.file);
-        let answered = respond(ctx, &query, Some(&[]))?;
-        ctx.set_last_error(answered.error)?;
-        return Ok(Reply::Return(answered.value));
-    }
-    let key = ctx.parts().1.files.insert(opened.file, path, true, false, share, opened.len);
-    let outgoing = Outgoing::Storage(Transfer::Read { file: opened.file, offset: 0, len });
-    let Some(io) = super::file::issue(ctx, outgoing, Some(key))? else {
-        let (_, core, env) = ctx.parts();
-        core.files.close(key, env.host);
-        return Err(unsupported(api, Kernel32Case::ProfileNoSystemResources));
-    };
-    ctx.dll_mut().profile_reads.insert(io, query);
-    Ok(Reply::Block(Pending::Profile { io, file: key, answer: None }))
+    let answered = respond(ctx, &query, Some(data))?;
+    ctx.set_last_error(answered.error)?;
+    Ok(Reply::Return(answered.value))
 }
 
 /// 読み込みが終端した。中身で問い合わせに答えて入れ物へ書き、ファイルを閉じて、答えを返す。
@@ -637,11 +615,11 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let query = ctx.dll_mut().profile_reads.remove(&io).ok_or(state("問い合わせの無い初期化ファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる初期化ファイルが表に無い"))?;
-    let IoOutcome::Done { transferred } = outcome else { return Err(unsupported(query.api, Kernel32Case::ProfileReadFailed)) };
-    let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
-    if transferred != expected {
-        return Err(unsupported(query.api, Kernel32Case::ProfileFileChanged));
+    if !matches!(outcome, IoOutcome::Done { .. }) {
+        return Err(unsupported(query.api, Kernel32Case::ProfileReadFailed));
     }
+    let Some(whole) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(query.api, Kernel32Case::ProfileFileChanged)) };
+    let transferred = expected;
     let answered = respond(ctx, &query, Some(whole))?;
     let (_, core, env) = ctx.parts();
     core.files.end(file, transferred, false, env.host);

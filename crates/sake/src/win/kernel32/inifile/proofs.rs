@@ -30,9 +30,9 @@ fn profile_fit_rules() {
             assert_eq!(answer.bytes.len() as u32, answer.answered.value + 1);
             assert_eq!(answer.bytes.last(), Some(&0));
             if size >= 4 {
-                assert_eq!(answer.answered, super::Answered { value: 3, error: WinError::SUCCESS });
+                assert_eq!(answer.answered, crate::win::Answered { value: 3, error: WinError::SUCCESS });
             } else {
-                assert_eq!(answer.answered, super::Answered { value: size - 1, error: WinError::MORE_DATA });
+                assert_eq!(answer.answered, crate::win::Answered { value: size - 1, error: WinError::MORE_DATA });
             }
             assert_eq!(&answer.bytes[..answer.answered.value as usize], &text[..answer.answered.value as usize]);
         }
@@ -43,10 +43,10 @@ fn profile_fit_rules() {
         Ok(answer) => {
             // 並べた列は 名前 0 名前 名前 0 の 5 バイト。
             if size >= 6 {
-                assert_eq!(answer.answered, super::Answered { value: 5, error: WinError::SUCCESS });
+                assert_eq!(answer.answered, crate::win::Answered { value: 5, error: WinError::SUCCESS });
                 assert_eq!(answer.bytes.len(), 6);
             } else {
-                assert_eq!(answer.answered, super::Answered { value: size - 2, error: WinError::MORE_DATA });
+                assert_eq!(answer.answered, crate::win::Answered { value: size - 2, error: WinError::MORE_DATA });
                 assert_eq!(answer.bytes.len() as u32, size);
                 assert_eq!(&answer.bytes[answer.bytes.len() - 2..], &[0, 0]);
             }

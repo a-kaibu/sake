@@ -50,6 +50,8 @@ fn gdi_system_pitch_and_family() {
     let got = super::pitch_and_family(panose, fixed);
     if panose.family == 2 && panose.serif == 11 {
         assert_eq!(got, Some(if fixed { 0x36 } else { 0x27 }));
+    } else if panose.family == 2 && panose.serif == 0 && fixed {
+        assert_eq!(got, Some(0x06));
     } else {
         assert_eq!(got, None);
     }
@@ -65,5 +67,19 @@ fn gdi_system_chars() {
         assert_eq!(got, Some([0, 0xFF, 1, 2]));
     } else {
         assert_eq!(got, None);
+    }
+}
+
+/// 任意の文字の範囲と文字集合で、SHIFTJIS_CHARSET と最初が 0 か 0x20 のときだけ (最初, 最後, 0xFF65, 区切り) を答えること。
+#[kani::proof]
+#[kani::unwind(9)]
+fn gdi_system_wide_chars() {
+    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let charset: u8 = kani::any();
+    let got = super::wide_chars(range, charset);
+    match (charset, range.first) {
+        (0x80, 0) => assert_eq!(got, Some([0, range.last, 0xFF65, 2])),
+        (0x80, 0x20) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
+        _ => assert_eq!(got, None),
     }
 }

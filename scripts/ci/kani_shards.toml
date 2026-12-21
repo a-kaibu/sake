@@ -226,5 +226,6 @@ proofs = [
     "sake:user_changing_sizes",
     "sake:gdi_halftone_flags",
     "sake:event_mark_counts",
+    "sake:gdi_system_wide_chars",
   ],
 ]

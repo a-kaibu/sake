@@ -244,15 +244,35 @@ pub enum Pending {
         /// 終端したか。
         settled: bool,
     },
-    /// 初期化ファイルの読み込み (GetPrivateProfileStringA・GetPrivateProfileIntA)。終端したら問い合わせに答える。
-    Profile {
+    /// ファイル全体の読み込み ([`Whole`] の関数)。終端したら中身で答える。
+    Whole {
         /// kome の要求。
         io: IoId,
         /// 読んでいるファイル (答えたら閉じる)。
         file: FileKey,
+        /// 読み終えたら答える関数の種類。
+        reader: Whole,
         /// 終端したときに決まった答え。
-        answer: Option<kernel32::inifile::Answered>,
+        answer: Option<Answered>,
     },
+}
+
+/// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whole {
+    /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
+    Profile,
+    /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
+    FontFile,
+}
+
+/// 決まった答え: 戻り値と最後のエラー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Answered {
+    /// 戻り値。
+    pub value: u32,
+    /// 最後のエラー。
+    pub error: WinError,
 }
 
 /// 生きているスレッドの状態。
