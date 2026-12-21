@@ -1324,3 +1324,21 @@ apis = ["gdi32!GetTextMetricsW"]
 clauses = []
 kani = "gdi_system_wide_chars"
 domain = "gdi32 の GetTextMetricsW"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_overlapped_style"
+domain = "CreateWindowExA の重なるウィンドウの様式"
+
+[[check]]
+apis = ["user32!CallWindowProcA"]
+clauses = []
+kani = "user_window_proc_target"
+domain = "CallWindowProcA の呼ぶ番地"
+
+[[check]]
+apis = ["user32!DestroyWindow"]
+clauses = []
+kani = "user_nc_destroy_target"
+domain = "DestroyWindow の WM_NCDESTROY の送り先"

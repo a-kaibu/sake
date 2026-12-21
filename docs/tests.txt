@@ -1075,6 +1075,8 @@ sake::guests onceadjust::any_working_host_matches_windows
 sake::guests onceadjust::the_default_host_matches_windows
 sake::guests onceadjustex::any_working_host_matches_windows
 sake::guests onceadjustex::the_default_host_matches_windows
+sake::guests oncecharprev::any_working_host_matches_windows
+sake::guests oncecharprev::the_default_host_matches_windows
 sake::guests oncecharupper::any_working_host_matches_windows
 sake::guests oncecharupper::the_default_host_matches_windows
 sake::guests onceclassex::any_working_host_matches_windows
@@ -1109,6 +1111,10 @@ sake::guests oncesetcursor::any_working_host_matches_windows
 sake::guests oncesetcursor::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
+sake::guests ovlstatic::any_working_host_matches_windows
+sake::guests ovlstatic::the_default_host_matches_windows
+sake::guests ovlzero::any_working_host_matches_windows
+sake::guests ovlzero::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows

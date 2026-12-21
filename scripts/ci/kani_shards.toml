@@ -111,6 +111,8 @@ proofs = [
     "sake:user_move_window_case",
     "sake:lstrcpy_unit_ends",
     "sake:gdi_font_padded",
+    "sake:user_overlapped_style",
+    "sake:user_nc_destroy_target",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -227,5 +229,6 @@ proofs = [
     "sake:gdi_halftone_flags",
     "sake:event_mark_counts",
     "sake:gdi_system_wide_chars",
+    "sake:user_window_proc_target",
   ],
 ]

@@ -9,7 +9,7 @@ use super::richedit::get_class_info_ex_a;
 use super::defproc::def_window_proc_a;
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -22,7 +22,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 41] = [
+pub static APIS: [Api; 42] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -34,6 +34,7 @@ pub static APIS: [Api; 41] = [
     api!(User32, "GetWindowLongA", get_window_long_a),
     api!(User32, "SetWindowLongA", set_window_long_a),
     api!(User32, "SendMessageA", send_message_a),
+    api!(User32, "CallWindowProcA", call_window_proc_a),
     api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
     api!(User32, "GetMessageA", get_message_a),
@@ -293,7 +294,7 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateWindowExA";
-    let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
+    let [ex_style, class_name, title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
     if parent != 0 {
         // ダイアログの子に作る RichEdit (riched32 を読み込んだ後の、ゲストのクラスに無い RichEdit の名前)。
         let rich = match name(ctx, API, class_name)? {
@@ -321,6 +322,9 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     let atom = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(&text);
+            if key.as_slice() == b"STATIC" && parent == 0 && menu == 0 {
+                return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
+            }
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Err(unsupported(API, User32Case::SystemClass));
             }
@@ -497,7 +501,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
 /// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウを生かした後で投函の途中で止まる
-fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.life = Life::Alive;

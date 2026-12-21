@@ -122,6 +122,40 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
+/// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
+///
+/// # 契約
+/// - 拒む: NULL は `NullWindowProc`、W のクラスの手続きは `WideClass` (どちらも Windows で測っていない) @kani(user_window_proc_target)
+/// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_window_proc_target)
+///
+/// 篩型で絞らない: 番地はどの値でも (比べて写すだけ)
+#[flux_rs::spec(fn(u32, bool) -> Result<u32, User32Case>)]
+pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
+    if proc == 0 {
+        return Err(User32Case::NullWindowProc);
+    }
+    if wide {
+        return Err(User32Case::WideClass);
+    }
+    Ok(proc)
+}
+
+/// # 契約
+/// - 拒む: NULL の手続き、W で登録したクラスの手続き (文字の変換を測っていない) なら `End`
+/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。ウィンドウを確かめず、最後のエラーを変えない (Windows 実機 guest/ovlstatic.golden の after) @test(sake::guests ovlstatic::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    const API: &str = "CallWindowProcA";
+    let wide = ctx.dll().classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::ClassEncoding::Wide));
+    let target = window_proc_target(proc, wide).map_err(|case| unsupported(API, case))?;
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)], then: Then::Result }))
+}
+
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウなら `End`
 /// - 後: WM_SETTEXT (0、文字列) を送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE

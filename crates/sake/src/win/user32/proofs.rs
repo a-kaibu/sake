@@ -187,6 +187,23 @@ fn user_popup_frame() {
     }
 }
 
+/// 重なるウィンドウの様式は、様式 0 なら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_overlapped_style() {
+    let style: u32 = kani::any();
+    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000;
+    match crate::win::user32::frame::overlapped_style(style) {
+        Some(0x00C0_0000) if style == 0 => {}
+        Some(kept) => {
+            assert_eq!(kept, style);
+            assert_eq!(style & !measured, 0);
+            assert_eq!(style & 0x00C0_0000, 0x00C0_0000);
+        }
+        None => assert!(style != 0 && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
+    }
+}
+
 /// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN はあってもなくても) と、WS_OVERLAPPEDWINDOW に
 /// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
 #[kani::proof]
@@ -424,5 +441,36 @@ fn user_move_window_case() {
     assert_eq!(result.is_ok(), measured);
     if visible {
         assert_eq!(result, Err(User32Case::MoveVisibleWindow));
+    }
+}
+
+/// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_window_proc_target() {
+    let proc: u32 = kani::any();
+    let wide: bool = kani::any();
+    match crate::win::user32::msg::window_proc_target(proc, wide) {
+        Ok(target) => {
+            assert_eq!(target, proc);
+            assert!(proc != 0 && !wide);
+        }
+        Err(crate::win::cases::User32Case::NullWindowProc) => assert_eq!(proc, 0),
+        Err(crate::win::cases::User32Case::WideClass) => assert!(proc != 0 && wide),
+        Err(_) => panic!("測っていない理由"),
+    }
+}
+
+/// DestroyWindow の WM_NCDESTROY は、子孫があれば子を持たない最初の子孫へ最後のエラーをそのままに、無ければ壊すウィンドウへ
+/// 最後のエラーを 0 にして送る。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_nc_destroy_target() {
+    let hwnd = crate::win::user32::Hwnd(kani::any());
+    let leaf: Option<crate::win::user32::Hwnd> = if kani::any() { Some(crate::win::user32::Hwnd(kani::any())) } else { None };
+    let (target, step, clears) = crate::win::user32::destroy::nc_destroy_target(hwnd, leaf);
+    match leaf {
+        Some(leaf) => assert!(target == leaf && step == crate::win::callback::DestroyStep::ChildNcDestroy && !clears),
+        None => assert!(target == hwnd && step == crate::win::callback::DestroyStep::NcDestroy && clears),
     }
 }
