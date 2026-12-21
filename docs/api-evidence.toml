@@ -1754,3 +1754,33 @@ clauses = []
 kani = "gdiplus_tokens_differ"
 test = "sake::guests gdipstart::the_default_host_matches_windows"
 domain = "渡した数の全ての組について、印が 0 でなく違うこと"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"

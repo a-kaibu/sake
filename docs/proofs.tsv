@@ -292,3 +292,14 @@ policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 
 cursor_image_layout	1	カーソルの像の色の深さと色の数の全ての値 (Depth::of・Depth::layout) と、読む上限 (IMAGE_LIMIT) との関係。画素の写しを除く
 address_module_reply_is_bounded_to_no_refcount	1	GetModuleHandleExW の旗 6 と全てのアドレス (ex_request)。NULL の他はアドレスから引き、読み込んだ数を変えないこと
 release_counts_down	1	表の DLL を放した後の読み込んだ数 (after_release)。全ての数と、import の有無
+gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
+gdi_scan_corner	1	全ての辺の向きの符号の組
+gdi_emboldening	1	65535 までの全ての em の画素の数
+gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
+gdi_six_windows	7	全ての三つの画素の標本
+gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
+gdi_six_raised	1	全ての二つの標本の組
+gdi_coverage_level	1	全ての 32 ビットの重みつきの数
+gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
