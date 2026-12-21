@@ -19,6 +19,9 @@ use crate::win::callback::{Arg, Then};
 use crate::win::kernel32::codepage::{self, cp932::Invalid};
 use crate::win::{Reply, state};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 題名を読み書きする関数。
 pub static APIS: [Api; 6] = [
     api!(User32, "GetWindowTextA", get_window_text_a),
@@ -208,7 +211,7 @@ fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window_unicode(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let encoding = ctx.dll().encoding(Hwnd(hwnd)).ok_or(unsupported("IsWindowUnicode", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(encoding == Encoding::Wide)))
+    Ok(Reply::Return(encoding.unicode()))
 }
 
 /// 題名の引数 `addr` (文字種 `encoding`。NULL なら空) を読む。
@@ -287,6 +290,9 @@ impl Held {
     ///
     /// # 契約
     /// - 後: 並びの長さ @test(titles_copy_a_prefix_and_a_terminator)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     const fn len(&self) -> usize {
         match self {
             Held::Ansi(bytes) => bytes.len(),
@@ -370,6 +376,8 @@ pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, si
 /// - 拒む: [`held`] の拒む題名なら `Unsupported`
 /// - 後: 題名の単位の数 (無いウィンドウは 0) @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 長さはどの値でも (数えるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Encoding, Hwnd) -> Result<u32, End>)]
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<u32, End> {
     Ok(u32::try_from(held(ctx, encoding, handle)?.len()).unwrap_or(u32::MAX))

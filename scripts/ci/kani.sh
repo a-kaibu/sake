@@ -140,6 +140,7 @@ register_batch class-kernel-1 \
     win::kernel32::slots::proofs::tls_expansion_cells \
     win::kernel32::sync::proofs::section_wait_and_wake \
     win::kernel32::sync::proofs::section_init_and_delete \
+    win::user32::class::proofs::user_ansi_class_ex_words \
     win::user32::class::proofs::user_ordinary_wide_class_layout \
     win::user32::class::proofs::user_ansi_class_gate \
     win::user32::class::proofs::user_wide_class_descriptor_words \
@@ -178,6 +179,16 @@ register_batch ui-window-1 \
     win::user32::proofs::user_insert_menu_item_shape \
     win::user32::proofs::user_char_prev_offset \
     win::user32::proofs::user_frame_request
+
+register_batch ui-wide-1 \
+    win::user32::paint::proofs::user_kept_dc_kind \
+    win::user32::paint::proofs::user_drawn_window \
+    win::user32::encoding::proofs::user_encoding_words \
+    win::user32::place::proofs::user_hidden_place_case \
+    win::user32::place::proofs::user_kept_style \
+    win::user32::input::api::proofs::user_show_activates \
+    win::user32::wintext::proofs::user_title_count \
+    win::user32::wintext::proofs::user_text_messages
 
 register_batch gdi-device-0 \
     win::gdi32::proofs::gdi_deleted_font_object \

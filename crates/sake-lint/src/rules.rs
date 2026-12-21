@@ -102,6 +102,18 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::user::unhandled_destroy, crate::user::unhandled_activation],
     },
     Rule {
+        id: "shared-api-names", kind: crate::Kind::Structure,
+        about: "A 版と W 版が共にする user32 の関数は、関数の名前を文字種から選ぶ",
+        check: crate::user::shared_names,
+        breaks: &[crate::user::one_sided_name],
+    },
+    Rule {
+        id: "window-dc-live", kind: crate::Kind::Structure,
+        about: "ウィンドウの DC の描ける範囲に、作ったときのクライアントの長方形を写さない",
+        check: crate::user::live_window_dcs,
+        breaks: &[crate::user::snapshot_dc],
+    },
+    Rule {
         id: "own-procedures", kind: crate::Kind::Ledger,
         about: "sake の手続きのままのコントロールとダイアログへ送るメッセージは、ControlProc と DefDlgProcA の既定の処理が扱う",
         check: crate::user::own_procedures_handle_sent,

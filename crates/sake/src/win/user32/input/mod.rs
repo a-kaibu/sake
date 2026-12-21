@@ -664,6 +664,9 @@ fn invalidate_all(window: &mut super::Window) {
 ///
 /// # 契約
 /// - 後: 上の順の段。後ろの窓は他のアプリのウィンドウ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> [Step; 6])]
 pub(super) fn activate_behind_steps(hwnd: Hwnd) -> [Step; 6] {
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam, check: Check::Nothing });
     [

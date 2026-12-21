@@ -33,6 +33,7 @@ sake win::gdi32::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi32::regions::scanline::tests::scanline_combination_matches_point_sets
 sake win::gdi32::state_tests::exhaustive_dc_bitmap_lifetimes
 sake win::gdi32::state_tests::exhaustive_rop2_truth_table
+sake win::gdi32::state_tests::only_window_dcs_are_aimed
 sake win::gdi32::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi32::state_tests::saved_states_restore_bitmap_owner
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
@@ -88,7 +89,7 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::path::rules::tests::the_guest_spelling_is_one_to_one
 sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
-sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
+sake win::user32::class::tests::unmeasured_first_calls_stop_window_creation
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
 sake win::user32::control::order::tests::control_moves_right_after_the_sibling
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
@@ -112,6 +113,7 @@ sake win::user32::resource::tests::checked_entries_distinguish_empty_from_trunca
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
+sake win::user32::wintext::tests::titles_copy_a_prefix_and_a_terminator
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
@@ -657,6 +659,8 @@ sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
+sake::guests classdc::any_working_host_matches_windows
+sake::guests classdc::the_default_host_matches_windows
 sake::guests classexa::any_working_host_matches_windows
 sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
@@ -1018,6 +1022,8 @@ sake::guests loadexw::any_working_host_matches_windows
 sake::guests loadexw::the_default_host_matches_windows
 sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
+sake::guests loadiconw::any_working_host_matches_windows
+sake::guests loadiconw::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
 sake::guests loadstr_matches_japanese_windows
@@ -1347,6 +1353,8 @@ sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
 sake::guests widefiles::the_default_host_matches_windows
+sake::guests widewin::any_working_host_matches_windows
+sake::guests widewin::the_default_host_matches_windows
 sake::guests windir::any_working_host_matches_windows
 sake::guests windir::the_default_host_matches_windows
 sake::guests window::any_working_host_matches_windows

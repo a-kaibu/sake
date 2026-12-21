@@ -20,6 +20,9 @@ use crate::win::gdi32::display::Release;
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Reply, access_violation, state};
 
+#[cfg(kani)]
+mod proofs;
+
 /// ウィンドウの DC の出どころ (返す関数が違う)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DcKind {
@@ -226,26 +229,70 @@ fn present_kept(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd) -> Reply {
     Reply::Return(TRUE)
 }
 
+/// DC `dc` の描く先のウィンドウの値 (WindowFromDC の答え)。
+///
 /// # 契約
-/// - 拒む: 表示の装置の DC (CreateDCA)、NULL の他の DC でないハンドルなら `End` (Windows で測っていない)
-/// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0。最後のエラーは変えない @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 拒む: 表示の装置の DC (CreateDCA)、NULL の他の DC でないハンドルなら `None` (Windows で測っていない)
+/// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<u32>)]
+fn shown_window(ctx: &Ctx<'_, '_, User>, dc: u32) -> Option<u32> {
+    let handle = Hgdi(dc);
+    let aim = if let Some(shown) = ctx.dll().dcs.get(&handle) {
+        DcAim::Window(shown.hwnd)
+    } else if dc == 0 || super::needs::is_memory_dc(ctx, handle) {
+        DcAim::Nothing
+    } else if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
+        DcAim::Screen
+    } else {
+        DcAim::Other
+    };
+    aim.shown()
+}
+
+/// DC の描く先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DcAim {
+    /// ウィンドウの DC。
+    Window(Hwnd),
+    /// メモリの DC と NULL。
+    Nothing,
+    /// GetDC の画面の DC。
+    Screen,
+    /// 表示の装置の DC と、DC でないハンドル。
+    Other,
+}
+
+impl DcAim {
+    /// WindowFromDC の答え。
+    ///
+    /// # 契約
+    /// - 拒む: `Other` なら `None` (Windows で測っていない)
+    /// - 後: ウィンドウの DC はそのウィンドウ、画面の DC はデスクトップのウィンドウ、描く先の無い DC は 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_drawn_window)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self) -> Option<u32>)]
+    const fn shown(self) -> Option<u32> {
+        match self {
+            DcAim::Window(hwnd) => Some(hwnd.0),
+            DcAim::Nothing => Some(0),
+            DcAim::Screen => Some(super::desktop::DESKTOP),
+            DcAim::Other => None,
+        }
+    }
+}
+
+/// # 契約
+/// - 拒む: [`shown_window`] の答えの無い DC なら `End`
+/// - 後: [`shown_window`] の答え。最後のエラーは変えない @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn window_from_dc(ctx: &mut Ctx<'_, '_, User>, (dc,): (u32,)) -> Result<Reply, End> {
-    let handle = Hgdi(dc);
-    if let Some(shown) = ctx.dll().dcs.get(&handle) {
-        return Ok(Reply::Return(shown.hwnd.0));
-    }
-    if dc == 0 || super::needs::is_memory_dc(ctx, handle) {
-        return Ok(Reply::Return(0));
-    }
-    if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
-        return Ok(Reply::Return(super::desktop::DESKTOP));
-    }
-    Err(unsupported("WindowFromDC", User32Case::NotWindowDc))
+    shown_window(ctx, dc).map(Reply::Return).ok_or(unsupported("WindowFromDC", User32Case::NotWindowDc))
 }
 
 /// PAINTSTRUCT の、sake が書く部分の長さ (hdc・fErase・rcPaint・fRestore・fIncUpdate)。

@@ -223,14 +223,10 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     };
     let handle = Hwnd(hwnd);
     match message {
-        WM_NCCREATE => {
-            let fields = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
-                Ok(fields) => fields,
-                Err(reply) => return Ok(reply),
-            };
-            let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
-            set_title(ctx, encoding, handle, title)
-        }
+        WM_NCCREATE => match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
+            Ok([_, _, _, _, _, _, _, _, _, title, _, _]) => set_title(ctx, encoding, handle, title),
+            Err(reply) => Ok(reply),
+        },
         // 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_SETTEXT => {
             let reply = set_title(ctx, encoding, handle, lparam)?;

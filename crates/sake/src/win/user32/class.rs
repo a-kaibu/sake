@@ -110,7 +110,7 @@ fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 ///
 /// # 契約
 /// - 拒む: W 版で、cbSize が 44 と 48 のどちらでもないか、cbSize が 48 でモジュールが NULL なら、その場合 (Windows で測っていない)
-/// - 後: cbSize が 48 なら cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べたものと hIconSm、他は `None` @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows) @kani(user_class_ex_words)
+/// - 後: cbSize が 48 なら cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べたものと hIconSm、他は `None` @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows) @kani(user_ansi_class_ex_words) @kani(user_ordinary_wide_class_layout)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -319,7 +319,7 @@ fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class) -> Res
 /// 文字種 `encoding` の関数 `api` が使うクラスの文字種を確かめる。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラスなら、W で登録したクラスは `WideClass`、A で登録したクラスは `OtherEncodingClass` (手続きの引数の変換を測っていない) @kani(user_class_encoding_gate)
+/// - 拒む: 関数と文字種の違うクラスなら、W で登録したクラスは `WideClass`、A で登録したクラスは `OtherEncodingClass` (手続きの引数の変換を測っていない) @kani(user_ansi_class_gate)
 /// - 後: 文字種の同じクラスだけを通す @test(sake::classexw unsupported_crossings_stop_by_name_and_atom)
 pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Encoding) -> Result<(), End> {
     match (encoding, class) {

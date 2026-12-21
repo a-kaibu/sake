@@ -44,8 +44,11 @@ tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミ�
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
-user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
-user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
+user_ansi_class_ex_words	1	A 版の全ての 12 語。cbSize の判定と、WNDCLASSA の順の並びと hIconSm の分け方。文字列とクラスの登録は試験。
+user_ordinary_wide_class_layout	1	W 版の全ての 12 語。cbSize とモジュールの判定と、WNDCLASSA の順の並びと hIconSm の分け方。文字列とクラスの登録は試験。
+user_encoding_words	3	二つの文字種。関数の名前・終わりの 0 の長さ・IsWindowUnicode の値。文字列の読み書きは試験。
+user_drawn_window	1	任意のウィンドウの値と、ハンドルの種類の全ての組
+user_ansi_class_gate	1	関数とクラスの文字種の 4 通り。照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
 user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
@@ -123,7 +126,6 @@ valid_code_page_table	40	u32 の全てのコードページの番号
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 create_file_hint_flags	1	u32 の全ての旗
 locale_id_names	6	u32 の全ての地域の番号
-user_ansi_class_ex_words	1	全ての 12 語
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 valid_locale_table	16	u32 の全ての地域の番号と旗
 locale_default_lookup	1	表の行の有無と全ての欄と旗
@@ -280,3 +282,9 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+user_kept_dc_kind	1	任意の 32 ビットの様式とアトム
+user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさの全ての組
+user_kept_style	1	任意の 32 ビットの様式と親の有無
+user_show_activates	1	任意の 32 ビットの命令と、活性と形の全ての組
+user_title_count	1	任意の 32 ビットの題名の長さと入れ物の大きさ、二つの文字種
+user_text_messages	1	任意の 32 ビットのメッセージの番号

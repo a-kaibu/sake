@@ -118,3 +118,14 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## W 版のウィンドウ・CS_CLASSDC の DC・WindowFromDC・隠れたウィンドウの SetWindowPos (guest/widewin・classdc・loadiconw.golden、CI の Windows と 808、2026-12-21、体験版 9e38)
+
+- LoadIconW・LoadCursorW は名前の読み方だけが LoadIconA・LoadCursorA と違う。番号・無い番号・無い名前の答えと最後のエラーは同じ。
+- W で登録したクラスのウィンドウは IsWindowUnicode が 1。題名は UTF-16 のまま覚える。GetWindowTextW の負の大きさは符号の無い数として全て写し、GetWindowTextA の負の大きさは終わりの 0 だけを書く。
+- 親の無いウィンドウの様式は、作るときも SetWindowLong(GWL_STYLE) でも WS_CLIPSIBLINGS が付く。
+- CS_CLASSDC の DC はクラスに一つで、GetDC の度に描く先がそのウィンドウへ変わる。ReleaseDC は 1 を返すが DC も選んだ物も残る。描く先のウィンドウを壊しても DC は残り、描ける範囲は空になる。
+- ウィンドウの DC の描ける範囲は、呼ぶ時のクライアントの範囲。隠れたウィンドウと大きさ 0 のウィンドウは空。
+- WindowFromDC はウィンドウの DC なら描く先のウィンドウ、GetDC(NULL) の DC ならデスクトップのウィンドウ、メモリの DC と NULL なら 0。最後のエラーは変えない。
+- 隠れた、クライアントの空の、題名のある重なるウィンドウへの SetWindowPos (SWP_FRAMECHANGED|SWP_NOZORDER) は、WM_WINDOWPOSCHANGING 0x24、WM_NCCALCSIZE 0x182C、WM_WINDOWPOSCHANGED 0x2C を送る。
+- 他のプロセスが前面にあるときの ShowWindow は WM_NCACTIVATE が 0 で、前面のウィンドウは変わらない (CI の Windows)。808 では 1 になり、前面になる。

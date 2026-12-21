@@ -1674,3 +1674,75 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["user32!CreateWindowExW"]
+clauses = []
+kani = "user_ansi_class_gate"
+domain = "A と W の作成とクラスの文字種の 4 通りの組"
+
+[[check]]
+apis = ["user32!DefWindowProcW", "user32!SendMessageA", "user32!SetWindowTextA", "user32!SetWindowTextW"]
+clauses = []
+kani = "user_text_messages"
+domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!GetWindowTextA", "user32!GetWindowTextW"]
+clauses = []
+kani = "user_title_count"
+domain = "全ての題名の長さと入れ物の大きさ"
+
+[[check]]
+apis = ["user32!GetWindowTextLengthA"]
+clauses = []
+kani = "user_text_messages"
+domain = "WM_GETTEXTLENGTH を含む、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!GetClassNameW"]
+clauses = []
+kani = "user_class_name_clipped"
+domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
+apis = ["user32!IsWindowUnicode", "user32!LoadIconW", "user32!LoadCursorW"]
+clauses = []
+kani = "user_encoding_words"
+domain = "二つの文字種の答えと、関数の名前の選び方"
+
+[[check]]
+apis = ["user32!GetWindowLongW", "user32!SetWindowLongW"]
+clauses = []
+kani = "user_control_extra_bytes"
+domain = "コントロールの追加のバイトの全ての位置"
+
+[[check]]
+apis = ["user32!SetWindowLongA", "user32!SetWindowLongW"]
+clauses = []
+kani = "user_kept_style"
+domain = "GWL_STYLE で覚える様式。全ての様式と親の有無"
+
+[[check]]
+apis = ["user32!WindowFromDC"]
+clauses = []
+kani = "user_drawn_window"
+domain = "全てのウィンドウの値と DC の種類"
+
+[[check]]
+apis = ["user32!GetDC", "user32!ReleaseDC"]
+clauses = []
+kani = "user_kept_dc_kind"
+domain = "使い続ける DC の種類。全てのクラスの様式とアトム"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_hidden_place_case"
+domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさの組"
+
+[[check]]
+apis = ["user32!ShowWindow"]
+clauses = []
+kani = "user_show_activates"
+domain = "活性のウィンドウと形ごとの、全ての命令"

@@ -569,7 +569,7 @@ impl Gdi {
     /// - 拒む: `handle` がウィンドウの DC でなければ `None` で何も変えない
     /// - 後: 描く先がウィンドウ `hwnd`、描ける範囲が `system` (`None` ならそのときどきのクライアントの全体)。選んだものと属性は変えない @test(sake::guests classdc::the_default_host_matches_windows)
     /// - 変える: self.objects
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(only_window_dcs_are_aimed)
     pub fn aim(&mut self, handle: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Option<()> {
         let state = self.dc_state_mut(handle)?;
         if !matches!(state.surface, Surface::Window(_)) {

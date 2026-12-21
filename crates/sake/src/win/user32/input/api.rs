@@ -223,7 +223,7 @@ pub enum ActiveNow {
 ///
 /// # 契約
 /// - 拒む: 測った組 (SW_SHOWDEFAULT で活性のウィンドウが無い、SW_SHOW でそのウィンドウがもう活性でメニューの行が無く WM_SIZE と WM_MOVE をまだ送っていない) でなければ、その場合 @kani(user_show_activates)
-/// - 後: 活性のウィンドウが無ければ真、もう活性なら偽 (Windows 実機 guest/widewin.golden の show: 活性化のメッセージは来ない)
+/// - 後: 活性のウィンドウが無ければ真、もう活性なら偽 (Windows 実機 guest/widewin.golden の show: 活性化のメッセージは来ない) @kani(user_show_activates) @test(sake::guests widewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, ActiveNow, FramedShow) -> Result<bool, User32Case>)]

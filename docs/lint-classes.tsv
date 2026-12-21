@@ -101,6 +101,7 @@ run-layers	番人	区切りの型は run が持つ。規則は run が session �
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
+shared-api-names	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
 ssa-ledger	意味	
@@ -124,4 +125,5 @@ user-queue-writes	番人	列への書き込みは msg::queue。規則はその�
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 weekly-checks	方針	週次の検査
+window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める

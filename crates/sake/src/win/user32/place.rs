@@ -31,6 +31,9 @@ use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 
+#[cfg(kani)]
+mod proofs;
+
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 5] = [
     api!(User32, "SetWindowPos", set_window_pos),
