@@ -184,6 +184,10 @@ const UNWRITTEN: u32 = 0xCC;
 /// 誤り: 版に無い命令。
 const BAD_OPCODE: u32 = 0xBE;
 
+/// 誤り: vs_1_1 の oFog・oPts に、一つの成分を並べたのでない元を mov で書いた (guest/d3d9perf.golden の last_constant_vs)。
+const MIXED_SCALAR: u32 = 0x1AE;
+const MIXED_SCALAR_TEXT: &str = "When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)";
+
 /// 検査している一つのシェーダー。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Program {
@@ -309,7 +313,7 @@ impl Program {
     ///
     /// # 契約
     /// - 拒む: 決まりに合わないか、規則を持たない命令なら `None`
-    /// - 後: 書いた成分と使った枠を覚え、oFog・oPts に全ての成分を書かなければその誤り、他は合う @test(sake::guests d3d9perf::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
+    /// - 後: 書いた成分と使った枠を覚え、oFog・oPts に全ての成分を書かなければその誤り、vs_1_1 の mov で一つの成分を並べたのでない元を書けばその誤り、他は合う @test(sake::guests d3d9perf::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
     /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は検査をやめる)
     ///
@@ -393,11 +397,18 @@ impl Program {
         if !rest.is_empty() || !place || !macro_place {
             return None;
         }
-        Some(if kind == RASTER && index != 0 && mask != 15 {
-            Verdict::Wrong { id: self.model.partial_scalar(), text: "Scalar output registers (oFog, oPts) must have full write mask.".to_owned() }
-        } else {
-            Verdict::Valid
-        })
+        if kind != RASTER || index == 0 {
+            return Some(Verdict::Valid);
+        }
+        if mask != 15 {
+            return Some(Verdict::Wrong { id: self.model.partial_scalar(), text: "Scalar output registers (oFog, oPts) must have full write mask.".to_owned() });
+        }
+        // 一つの成分だけの出力へ書く命令の元は、一つの成分を並べたもの。
+        match (opcode, self.model, operands) {
+            (0x01, _, [_, source]) if matches!(source >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF) => Some(Verdict::Valid),
+            (0x01, Model::Vertex11, _) => Some(Verdict::Wrong { id: MIXED_SCALAR, text: MIXED_SCALAR_TEXT.to_owned() }),
+            _ => None,
+        }
     }
 
     /// ps_2_0 の、宣言と定義でない命令。

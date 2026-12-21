@@ -221,10 +221,12 @@ last_constant_vs
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000001ae context=0x00000001 When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ instruction=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000001ae context=0x00000001 When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
  instruction=0x00000000
  instruction=0x00000000
- instruction=0x00000000
- end=0x00000000
+ end=0x80004005
 comment_ps
  begin=0x00000000
  instruction=0x00000000

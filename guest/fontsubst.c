@@ -124,10 +124,10 @@ static LRESULT WINAPI proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpar
 }
 
 int entry(void) {
-    static const char *const FACES[] = {"MS Shell Dlg", "MS UI Gothic", "ms shell dlg"};
+    static const char *const FACES[] = {"MS Shell Dlg", "MS UI Gothic", "ms shell dlg", "MS PGothic", "SakeMissing"};
     static const DWORD CHARSETS[] = {0, 1, 0x80};
     static const int HEIGHTS[] = {-11, -24};
-    static const char *const DIALOGS[] = {"ANSI", "DEFAULT", "SHIFTJIS"};
+    static const char *const DIALOGS[] = {"ANSI", "DEFAULT", "SHIFTJIS", "NOSHELL", "NOSHELLANSI", "NAMED", "NAMEDANSI", "MISSING", "OLDFORM"};
     int face;
     int set;
     int height;
@@ -139,7 +139,7 @@ int entry(void) {
     }
     SetTextColor(paper.dc, RGB(255, 255, 255));
     SetBkMode(paper.dc, TRANSPARENT);
-    for (face = 0; face < 3; face++) {
+    for (face = 0; face < 5; face++) {
         for (set = 0; set < 3; set++) {
             for (height = 0; height < 2; height++) {
                 HGDIOBJ font = CreateFontA(HEIGHTS[height], 0, 0, 0, 400, 0, 0, 0, CHARSETS[set], 0, 0, 0, 0, FACES[face]);
@@ -149,10 +149,9 @@ int entry(void) {
             }
         }
     }
-    for (set = 0; set < 3; set++) {
-        put("ended=");
-        put_hex((DWORD)DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[set], NULL, proc, (LPARAM)DIALOGS[set]));
-        put("\r\n");
+    for (set = 0; set < 9; set++) {
+        DWORD ended = (DWORD)DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[set], NULL, proc, (LPARAM)DIALOGS[set]);
+        line("ended", ended);
     }
     put("fontsubst: end\r\n");
     return 42;

@@ -1,4 +1,5 @@
-// guest/fontsubst.c の資源: 書体 MS Shell Dlg の文字集合だけが違う、見せないダイアログ。
+// guest/fontsubst.c の資源: 書体 MS Shell Dlg の文字集合・DS_FIXEDSYS (DS_SETFONT と一緒に DS_SHELLFONT) の有る無し・書体の名前・テンプレートの形の違う、見せない
+// ダイアログ。
 #pragma code_page(65001)
 
 LANGUAGE 0, 0
@@ -20,5 +21,47 @@ SHIFTJIS DIALOGEX 0, 0, 100, 50
 STYLE 0x80c800c8
 CAPTION "shiftjis"
 FONT 8, "MS Shell Dlg", 400, 0, 128
+BEGIN
+END
+
+NOSHELL DIALOGEX 0, 0, 100, 50
+STYLE 0x80c80880
+CAPTION "noshell"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+END
+
+NOSHELLANSI DIALOGEX 0, 0, 100, 50
+STYLE 0x80c80880
+CAPTION "noshellansi"
+FONT 8, "MS Shell Dlg", 400, 0, 0
+BEGIN
+END
+
+NAMED DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "named"
+FONT 8, "MS UI Gothic", 400, 0, 1
+BEGIN
+END
+
+NAMEDANSI DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "namedansi"
+FONT 8, "MS UI Gothic", 400, 0, 0
+BEGIN
+END
+
+MISSING DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "missing"
+FONT 8, "SakeMissing", 400, 0, 1
+BEGIN
+END
+
+OLDFORM DIALOG 0, 0, 100, 50
+STYLE 0x80c80880
+CAPTION "oldform"
+FONT 8, "MS Shell Dlg"
 BEGIN
 END
