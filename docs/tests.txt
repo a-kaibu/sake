@@ -254,6 +254,7 @@ sake-host-native::native_host native_host::listings_agree_between_the_native_and
 sake-host-native::native_host native_host::lone_surrogate_names_survive_the_native_host
 sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table
 sake-host-native::native_host native_host::opening_follows_the_create_rules
+sake-host-native::native_host native_host::relocations_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
@@ -315,6 +316,7 @@ sake-node::node node::the_folders_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
+sake-node::node node::the_movecopy_scenario_on_node_matches_windows
 sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
@@ -1078,6 +1080,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests movecopy::any_working_host_matches_windows
+sake::guests movecopy::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
@@ -1474,6 +1478,7 @@ sake::trace a_listing_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
 sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_record_replays_on_the_other_executors
+sake::trace a_relocation_is_recorded_and_replayed
 sake::trace a_removed_event_is_found
 sake::trace a_run_that_reads_the_wall_clock_is_recorded_and_replayed
 sake::trace a_shape_that_changes_the_end_is_not_taken
