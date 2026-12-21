@@ -140,6 +140,11 @@
 - 作った後は見え、入力の焦点を持つが前面のウィンドウではない (前面のアプリの後ろに出る)。WM_DWMNCRENDERINGCHANGED (1) が一つ投函されている。
 - 808 (日本語の IME) は WM_IME_SETCONTEXT の中で WM_IME_NOTIFY を送らず、WM_SETFOCUS に入るときの最後のエラーが 2。golden は CI の形 (WM_IME_NOTIFY があり、エラー 0)、windows-2025 は WM_IME_NOTIFY が無い (scripts/ci/windows-2025/createvis.diff)。
 
+## 見えるポップアップへの SW_RESTORE (guest/showrestore.golden、808、2026-12-21、体験版 c02c)
+
+- WS_VISIBLE で作った題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップ (様式 0x94CA0000) への ShowWindow(SW_RESTORE) は、2 回とも手続きへメッセージを 1 つも送らず 0x18 を返し、最後のエラーを変えない (1234 のまま)。後に投函されるメッセージも無い。見える・前面でない・フォーカスはそのウィンドウのまま、長方形も変わらない。
+- 3 回とも同じ (sha256 108A43CF…、3947 バイト)。golden は createvis と同じく CI の形で、808 の出力は golden から WM_IME_NOTIFY の 4 行を除き WM_SETFOCUS のエラーを 2 にしたものとバイトまで一致する。
+
 ## SPI_GETANIMATION の uiParam と cbSize (guest/spianim.golden、808、2026-12-21、体験版 c02c)
 
 - cbSize 8 と uiParam 8 だけ ANIMATIONINFO を書いて TRUE (iMinAnimate は PC の視覚効果の設定で違う: 808 は 1、CI は 0。ゲストは書いたかだけを書く)。

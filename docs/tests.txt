@@ -1228,6 +1228,8 @@ sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
 sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
+sake::guests showrestore::any_working_host_matches_windows
+sake::guests showrestore::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows

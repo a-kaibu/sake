@@ -17,6 +17,7 @@ use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
+use crate::win::user32::accel::WS_MINIMIZE;
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
 use crate::win::user32::msg::{post, read_msg};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
@@ -32,6 +33,7 @@ const SW_HIDE: u32 = 0;
 const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
 const SW_SHOWDEFAULT: u32 = 10;
+const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
@@ -230,10 +232,13 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
+    let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
+    if command == SW_RESTORE {
+        return restore_framed(window);
+    }
     if command != SW_SHOWDEFAULT && command != SW_SHOW {
         return Err(unsupported(API, User32Case::OtherShowForFramed));
     }
-    let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
     if window.visible {
         return Err(unsupported(API, User32Case::ShowVisibleFramed));
     }
@@ -284,6 +289,33 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
     steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
     seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
+/// 見える枠つきのウィンドウへの SW_RESTORE。最小化も最大化もしていない大きさの無いメニューの無いポップアップには、Windows
+/// 実機 (guest/showrestore.golden の restore、2 回とも) でメッセージを 1 つも送らず、最後のエラーを変えず、前から見えていたと
+/// 0x18 を返す。
+///
+/// # 契約
+/// - 拒む: 隠れたウィンドウ、最小化したウィンドウ、メニューの行があるか大きさがあるか WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
+/// - 後: 何も送らず 0x18 を返す @test(sake::guests showrestore::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ウィンドウの状態を読むだけ
+#[flux_rs::spec(fn(&crate::win::user32::Window) -> Result<Reply, End>)]
+fn restore_framed(window: &crate::win::user32::Window) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    if !window.visible {
+        return Err(unsupported(API, User32Case::RestoreHiddenFramed));
+    }
+    if window.style & WS_MINIMIZE != 0 {
+        return Err(unsupported(API, User32Case::RestoreMinimized));
+    }
+    let (width, height) = window.window.size();
+    match framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0) {
+        FramedShow::EmptyPopup => Ok(Reply::Return(WAS_VISIBLE)),
+        FramedShow::MenuBar | FramedShow::AfterSizeMove | FramedShow::WithoutMenuBar | FramedShow::PopupWithArea => {
+            Err(unsupported(API, User32Case::RestoreOtherFramed))
+        }
+    }
 }
 
 /// 大きさの無いメニューの無い隠れたポップアップ `handle` を見せる段 (他のアプリが前面で活性のウィンドウが無いとき)。描く所が
