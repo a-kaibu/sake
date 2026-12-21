@@ -54,6 +54,7 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
 pub(in crate::win) mod screen;
+mod usage;
 mod richedit;
 pub use class::class_key;
 
@@ -288,8 +289,8 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
 pub use family::{Family, Role};
@@ -303,6 +304,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 
@@ -758,7 +761,7 @@ impl User {
             self.menus.destroy(menu);
         }
         if let Some(class) = self.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+            class.windows = class.windows.closed();
         }
         Some(window)
     }

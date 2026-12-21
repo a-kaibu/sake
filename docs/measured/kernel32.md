@@ -274,3 +274,12 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## SetThreadIdealProcessor (guest/idealproc.golden・idealmove.golden、808、2026-12-21、体験版 113f)
+
+- 前の望みの CPU を返し、最後のエラーを変えない。始めの値は Windows が割り当て、実行ごとに変わる。
+- 割り当てのマスクの中の番号だけを覚える。マスクの外・CPU の数以上 64 以下の番号は問うだけ。65 以上は 0xFFFFFFFF と
+  ERROR_INVALID_PARAMETER。
+- ハンドルを番号より先に調べる: NULL・現在のプロセスの疑似ハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。終わったスレッドも生きているスレッドと同じに答える。
+- SetThreadAffinityMask が望みの CPU を外すと、マスクの中の CPU へ移る。初めの 4 つの CPU では、0 からは 2・1・3、1 からは 3・0・2、
+  2 からは 1・3・0、3 からは 0・2・1 の順で初めにマスクに入るもの。マスクを広げても戻らない。

@@ -36,7 +36,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     }
     match window.life {
         Life::Alive => {}
-        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+        Life::Creating | Life::Destroying | Life::DestroyingWithOwner => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
@@ -48,14 +48,12 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;
     }
-    // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
-    ctx.set_last_error(WinError::SUCCESS)?;
-    send(ctx, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
+    start_destroy(ctx, Hwnd(hwnd), done)
 }
 
 /// # 契約
 /// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
+/// - 後: WM_UAHDESTROYWINDOW の後、持ち主にしたウィンドウがあれば先に壊し ([`destroy_owned`])、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れ、持ち主の破棄の途中なら持ち主の破棄に戻り、他は `done` を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
 /// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
@@ -65,6 +63,9 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
 pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
         DestroyStep::UahDestroy => {
+            if let Some((owned, more)) = super::family::owned(ctx.dll(), hwnd) {
+                return destroy_owned(ctx, owned, more, done);
+            }
             if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
                 let steps = hide_steps(ctx, hwnd)?;
                 return super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done });
@@ -82,9 +83,53 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
         DestroyStep::NcDestroy => {
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
-            Ok(Reply::Return(done))
+            match (window.life, super::family::owner(window.family)) {
+                // 持ち主の破棄の途中なら、持ち主の WM_UAHDESTROYWINDOW の後から続ける。
+                (Life::DestroyingWithOwner, Some(owner)) => destroy_step(ctx, thread, owner, DestroyStep::UahDestroy, done),
+                (Life::Creating | Life::Alive | Life::Destroying | Life::DestroyingWithOwner, _) => Ok(Reply::Return(done)),
+            }
         }
     }
+}
+
+/// 壊す持ち主の、持ち主にしたウィンドウ `owned` を壊し始める (Windows 実機 guest/ownedpop.golden の destroy.owner・
+/// guest/ownedtool.golden: 持ち主の WM_UAHDESTROYWINDOW の後、隠す段と WM_DESTROY の前に、持ち主にしたウィンドウを DestroyWindow と
+/// 同じ順に壊し終える)。壊し終えたら持ち主の破棄に戻る。
+///
+/// # 契約
+/// - 拒む: 持ち主にしたウィンドウが他にもある (`more`。壊す順を測っていない) か、`owned` が作成か破棄の途中なら `End`
+/// - 後: `owned` を持ち主と壊している途中にし、最後のエラーを 0 にして WM_UAHDESTROYWINDOW を送る @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `owned` を破棄の途中にした後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool, u32) -> Result<Reply, End>)]
+fn destroy_owned(ctx: &mut Ctx<'_, '_, User>, owned: Hwnd, more: bool, done: u32) -> Result<Reply, End> {
+    const API: &str = "DestroyWindow";
+    if more {
+        return Err(unsupported(API, User32Case::DestroyManyOwned));
+    }
+    let window = ctx.dll_mut().windows.get_mut(&owned).ok_or(state("持ち主にしたウィンドウが無い"))?;
+    match window.life {
+        Life::Alive => window.life = Life::DestroyingWithOwner,
+        Life::Creating | Life::Destroying | Life::DestroyingWithOwner => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+    }
+    start_destroy(ctx, owned, done)
+}
+
+/// 破棄の途中にしたウィンドウ `hwnd` の、最初のメッセージを送る。
+///
+/// # 契約
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
+/// - 後: 最後のエラーを 0 にして WM_UAHDESTROYWINDOW を送る (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden: 壊し始めると、WM_UAHDESTROYWINDOW の前に 0 になる) @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+fn start_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    ctx.set_last_error(WinError::SUCCESS)?;
+    send(ctx, hwnd, WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::UahDestroy, done })
 }
 
 /// 子孫の WM_DESTROY を親が先の順に送る (`index` 番目から)。送り終えたら子孫の WM_NCDESTROY へ移る (Windows: 親の WM_DESTROY の後で
@@ -165,7 +210,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
     ];
     if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
+        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && super::family::listed(entry.family) && entry.visible);
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }

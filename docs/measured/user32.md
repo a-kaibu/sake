@@ -125,3 +125,20 @@
 - WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
 - CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
+
+## 持ち主のあるウィンドウ・IsIconic・空のクラス名 (guest/ownedpop.golden、808、2026-12-21、体験版 113f)
+
+- 親に渡した親の無いウィンドウは持ち主になる。持ち主のある WS_POPUP は GetParent・GW_OWNER・GWL_HWNDPARENT が全て持ち主。
+  作る間のメッセージは持ち主の無いポップアップと同じで、持ち主には何も届かない。
+- IDI_APPLICATION のアイコンのクラスで最後のエラーを ERROR_INVALID_HANDLE にするのは、クラスで初めて作るウィンドウだけ
+  (二つ目のポップアップは最後のエラーを変えない)。
+- 持ち主を壊すと、持ち主の 0x0090 → 持ち主にしたウィンドウを丸ごと (0x0090・WM_DESTROY・WM_NCDESTROY) → 持ち主の WM_DESTROY・
+  WM_NCDESTROY の順。最後のエラーは 0。
+- 隠れたポップアップへの SetWindowPos(HWND_TOP, 0x233) は HWND_NOTOPMOST の 0x233 と同じ列。題名の欄の無いウィンドウは
+  WM_GETICON を送らず、最後のエラーも変えない。
+- IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と壊したウィンドウで 0 と ERROR_INVALID_WINDOW_HANDLE。
+- 名前が空の文字列のクラスの登録は 0 と ERROR_INVALID_NAME (0x7b)。
+
+## SetKeyboardState (guest/kbstate.golden、808、2026-12-21、体験版 113f)
+
+- 各バイトの 0x80 と 0x01 だけが残り、GetKeyboardState と GetKeyState の両方が答える。スレッドごと。最後のエラーは変えない。

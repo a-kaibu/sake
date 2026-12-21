@@ -64,6 +64,18 @@ fn pair(generic: Vk) -> Option<(Vk, Vk)> {
     [VK_SHIFT, VK_CONTROL, VK_MENU].into_iter().zip(SIDES).find(|(candidate, _)| *candidate == generic).map(|(_, pair)| pair)
 }
 
+/// SetKeyboardState に渡した 1 つのキーのバイトのうち、状態に残るもの。
+///
+/// # 契約
+/// - 後: 押した印 (0x80) と切り替えの印 (0x01) だけを残した値 @kani(user_set_keyboard_state_bits)
+///
+/// 篩型で絞らない: 語はどの値でも (ビットを落とすだけ)
+#[must_use]
+#[flux_rs::spec(fn(u8) -> u8)]
+pub(in crate::win::user32) const fn set_byte(byte: u8) -> u8 {
+    byte & (DOWN | LOW)
+}
+
 /// 256 個のキーの状態。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keys([u8; 256]);
@@ -85,6 +97,18 @@ impl Keys {
     #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
+    }
+
+    /// SetKeyboardState に渡した 256 バイトの状態。押した印と切り替えの印だけを残す (Windows 実機 guest/kbstate.golden)。
+    ///
+    /// # 契約
+    /// - 後: 仮想キーごとのバイトが `bytes` の 0x80 と 0x01 のビットだけの状態 @kani(user_set_keyboard_state_bits) @test(sake::guests kbstate::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
+    pub fn set_from(bytes: [u8; 256]) -> Self {
+        Keys(bytes.map(set_byte))
     }
 
     /// 256 バイトの状態 (GetKeyboardState の形)。

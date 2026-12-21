@@ -39,3 +39,7 @@
 - 7 の装置も 0x24 の DSBUFFERDESC (guid3DAlgorithm が 0) を受ける。
 - DuplicateSoundBuffer の NULL のバッファは E_INVALIDARG で、出力先に触れない。
 - GetSpeakerConfig は毎回最後のエラーを 0x36B7 にする (DirectSoundCreate の装置でも、COM を初期化していなくても)。DirectSoundCreate の成功は最後のエラーを 0 にする。
+
+## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
+
+- 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。

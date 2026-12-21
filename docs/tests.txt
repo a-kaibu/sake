@@ -858,6 +858,8 @@ sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
 sake::guests dsound::the_default_host_matches_windows
+sake::guests dsoundord::any_working_host_matches_windows
+sake::guests dsoundord::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows
@@ -1003,6 +1005,10 @@ sake::guests iconfirst::any_working_host_matches_windows
 sake::guests iconfirst::the_default_host_matches_windows
 sake::guests icons::any_working_host_matches_windows
 sake::guests icons::the_default_host_matches_windows
+sake::guests idealmove::any_working_host_matches_windows
+sake::guests idealmove::the_default_host_matches_windows
+sake::guests idealproc::any_working_host_matches_windows
+sake::guests idealproc::the_default_host_matches_windows
 sake::guests image::any_working_host_matches_windows
 sake::guests image::the_default_host_matches_windows
 sake::guests imgiat::any_working_host_matches_windows
@@ -1019,6 +1025,8 @@ sake::guests joystick::any_working_host_matches_windows
 sake::guests joystick::the_default_host_matches_windows
 sake::guests jump::any_working_host_matches_windows
 sake::guests jump::the_default_host_matches_windows
+sake::guests kbstate::any_working_host_matches_windows
+sake::guests kbstate::the_default_host_matches_windows
 sake::guests keyboard::any_working_host_matches_windows
 sake::guests keyboard::the_default_host_matches_windows
 sake::guests killmenu::any_working_host_matches_windows
@@ -1102,6 +1110,12 @@ sake::guests mfzero::any_working_host_matches_windows
 sake::guests mfzero::the_default_host_matches_windows
 sake::guests mixer::any_working_host_matches_windows
 sake::guests mixer::the_default_host_matches_windows
+sake::guests mmiofirst::any_working_host_matches_windows
+sake::guests mmiofirst::the_default_host_matches_windows
+sake::guests mmiolate::any_working_host_matches_windows
+sake::guests mmiolate::the_default_host_matches_windows
+sake::guests mmiomem::any_working_host_matches_windows
+sake::guests mmiomem::the_default_host_matches_windows
 sake::guests mmtimer::any_working_host_matches_windows
 sake::guests mmtimer::the_default_host_matches_windows
 sake::guests mmx::any_working_host_matches_windows
@@ -1188,6 +1202,8 @@ sake::guests ovlzero::any_working_host_matches_windows
 sake::guests ovlzero::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
+sake::guests ownedpop::any_working_host_matches_windows
+sake::guests ownedpop::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows

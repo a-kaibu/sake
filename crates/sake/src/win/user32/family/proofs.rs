@@ -55,6 +55,27 @@ fn user_family_long_words() {
     assert_eq!(super::parent_word(top), 0);
     assert_eq!(super::id_word(top), 0);
     assert!(super::listed(top));
+    let owned = super::super::Family::Owned { owner: parent };
+    assert_eq!(super::parent_word(owned), parent.0);
+    assert_eq!(super::id_word(owned), 0);
+    assert!(super::listed(owned));
+}
+
+/// GetParent と GW_OWNER: 子は親だけ、持ち主のあるポップアップは持ち主を両方で、重なるウィンドウは GW_OWNER だけで答える。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_family_get_parent() {
+    use super::super::Family;
+    use super::{owner, parent_answer};
+    let (other, style) = (Hwnd(kani::any()), kani::any::<u32>());
+    let child = Family::Child { parent: other, id: kani::any() };
+    assert_eq!(parent_answer(child, style), other.0);
+    assert_eq!(owner(child), None);
+    assert_eq!(parent_answer(Family::Top, style), 0);
+    assert_eq!(owner(Family::Top), None);
+    let owned = Family::Owned { owner: other };
+    assert_eq!(parent_answer(owned, style), if style & 0x8000_0000 != 0 { other.0 } else { 0 });
+    assert_eq!(owner(owned), Some(other));
 }
 
 /// WS_DISABLED: 止めると足し、動かすと外し、他のビットは変えない。IsWindowEnabled はその逆。
@@ -85,15 +106,19 @@ fn user_class_name_clipped() {
     assert_eq!(got[kept], 0);
 }
 
-/// IsWindowVisible の一段: 無いか隠れたウィンドウは見えず、見える親の無いウィンドウは見え、見える子は親で決まる。
+/// IsWindowVisible の一段: 無いか隠れたウィンドウは見えず、見える親の無いウィンドウ (持ち主があってもよい) は見え、見える子は親で決まる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_family_shown_step() {
     use super::{Shown, shown_step};
     use super::super::Family;
     let parent = Hwnd(kani::any());
-    let family = if kani::any() { Family::Top } else { Family::Child { parent, id: kani::any() } };
+    let family = match kani::any::<u8>() {
+        0 => Family::Top,
+        1 => Family::Owned { owner: parent },
+        _ => Family::Child { parent, id: kani::any() },
+    };
     assert_eq!(shown_step(None), Shown::No);
     assert_eq!(shown_step(Some((false, family))), Shown::No);
-    assert_eq!(shown_step(Some((true, family))), if family == Family::Top { Shown::Yes } else { Shown::Up(parent) });
+    assert_eq!(shown_step(Some((true, family))), if super::listed(family) { Shown::Yes } else { Shown::Up(parent) });
 }

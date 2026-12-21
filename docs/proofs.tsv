@@ -162,6 +162,7 @@ gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフ
 user_family_long_words	1	任意の親の番号と子の番号の子、親の無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_window_disabled_style	1	任意の u32 の様式と止めるか否か。WS_DISABLED だけが替わり、IsWindowEnabled の答えがその逆であること。メッセージの送り方を除く
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
+user_class_usage	1	任意の数
 user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い、任意の親と番号の子) と任意の親と番号。並びの順で最初の当たる子。ウィンドウの表から並びを作る所を除く
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウと任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
@@ -288,3 +289,16 @@ peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、
 levels_are_odd	1	全ての係数・倍率・重み
 high_products_are_floors	1	全ての 16 ビットの二つの値
 averages_round_half_up	1	全ての四つの画素
+affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
+user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
+user_captioned_style	1	全ての 32 ビットの様式
+user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
+winmm_chunk_words	6	任意の 5 語
+winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
+winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
+winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊
+winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+user_iconic_style	1	全ての 32 ビットの様式
+winmm_mmio_handles	1	全ての 32 ビットの次の番号
+winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
+winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数

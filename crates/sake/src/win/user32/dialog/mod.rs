@@ -322,7 +322,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(class) = ctx.dll_mut().classes.get_mut(&atom) {
-        class.windows = class.windows.saturating_add(1);
+        class.windows = class.windows.created();
     }
     let window = Window {
         atom,
@@ -337,7 +337,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         user_data: 0,
         extra: vec![0; crate::guest::host_len(shape.class.window_extra())],
         life: Life::Alive,
-        visible: shape.style & WS_VISIBLE != 0 && shape.family != Family::Top,
+        visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
         update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,

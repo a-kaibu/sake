@@ -286,16 +286,46 @@ fn user_frame_request() {
             assert_eq!(request.requested, flags);
             assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
-            if after == (-2i32).cast_unsigned() {
-                assert_eq!(flags, 0x233);
+            if flags == 0x233 {
+                assert!(after == (-2i32).cast_unsigned() || after == 0);
                 assert_eq!((request.placed, request.cleared), (0x23F, false));
             } else {
                 assert_eq!((after, flags), (0, 0x33));
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33))),
+        None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && flags == 0x33))),
     }
+}
+
+/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_captioned_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
+}
+
+/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_iconic_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::place::iconic_answer(style), (style >> 29) & 1);
+}
+
+/// SetKeyboardState: 任意の番号の任意のバイトは、押した印と切り替えの印だけが残る。
+#[kani::proof]
+#[kani::unwind(258)]
+fn user_set_keyboard_state_bits() {
+    let mut bytes = [0u8; 256];
+    let (at, byte): (u8, u8) = (kani::any(), kani::any());
+    bytes[usize::from(at)] = byte;
+    let kept = super::input::keys::Keys::set_from(bytes).bytes();
+    let seen: u8 = kani::any();
+    let expected = if seen == at { byte & 0x81 } else { 0 };
+    assert_eq!(kept[usize::from(seen)], expected);
+    assert_eq!(super::input::keys::set_byte(byte), byte & 0x81);
 }
 
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
