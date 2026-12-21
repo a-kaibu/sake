@@ -192,7 +192,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32, number: bool, text: &[u8],
     }
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
     if clears {
-        ctx.set_last_error(WinError(0))?;
+        ctx.set_last_error(WinError::code::<0>())?;
     }
     Ok(Reply::Return(need))
 }
