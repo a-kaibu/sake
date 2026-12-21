@@ -43,7 +43,7 @@ fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<
     if size != OSVERSIONINFOA_LEN {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let mut bytes: Vec<u8> = crate::guest::le_bytes(&VERSION);
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;

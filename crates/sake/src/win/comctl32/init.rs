@@ -9,7 +9,6 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::Comctl32;
@@ -83,8 +82,7 @@ const fn init_common_controls(_: &mut Ctx<'_, '_, Comctl32>, (): ()) -> Result<R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn init_common_controls_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (init,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let [size, classes] = match abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), init).or_raise(at)? {
+    let [size, classes] = match ctx.read_or_raise::<[u32; 2]>(init)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };

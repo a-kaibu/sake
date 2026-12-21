@@ -169,20 +169,26 @@ fn guest_frames_are_named_by_module_and_symbol() {
 
 #[test]
 fn a_broken_profile_names_its_line() {
-    assert_eq!(Profile::read("pprof\n").unwrap_err().line, 1);
-    assert_eq!(Profile::read("sake-prof 1\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0\n").unwrap_err().line, 1);
-    assert_eq!(Profile::read("sake-prof 2\n").unwrap_err().line, 2);
-    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0\n").unwrap_err().line, 2);
     let good = "sake-prof 2\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0\n";
     assert!(Profile::read(good).is_ok());
-    assert_eq!(Profile::read(&format!("{good}meta unbalanced=0\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read(&format!("{good}row 1 2 3 4\tA\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5 6\tA\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5\tA;;B\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5 A\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0 unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0\n").unwrap_err().line, 2);
-    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0 extra=1\n").unwrap_err().line, 2);
+    let whole = [
+        ("pprof\n", 1),
+        ("sake-prof 1\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0\n", 1),
+        ("sake-prof 2\n", 2),
+        ("sake-prof 2\nmeta unbalanced=0\n", 2),
+        ("sake-prof 2\nmeta unbalanced=0 unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0\n", 2),
+        ("sake-prof 2\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0 extra=1\n", 2),
+    ];
+    for (text, line) in whole {
+        assert_eq!(Profile::read(text).unwrap_err().line, line, "{text}");
+    }
+    // 正しい見出しの次の 3 行目が壊れている。
     let broken = [
+        "meta unbalanced=0",
+        "row 1 2 3 4\tA",
+        "row 1 2 3 4 5 6\tA",
+        "row 1 2 3 4 5\tA;;B",
+        "row 1 2 3 4 5 A",
         "row",
         "block 0x401000 x 1 2 0,0,0,0,0,0\tA",
         "block 0x401000 o 1 2 0,0,0,0,0\tA",

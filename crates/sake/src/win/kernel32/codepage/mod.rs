@@ -125,6 +125,22 @@ enum Conversion {
     Missing,
 }
 
+/// 変換の関数 (MultiByteToWideChar・WideCharToMultiByte) の引数で変換できるか。入力が NULL か長さ 0、
+/// 出力の大きさが負、出力が NULL なのに大きさが正、実機に無いコードページなら ERROR_INVALID_PARAMETER の側。
+///
+/// # 契約
+/// - 拒む: `conversion` の拒むもの
+/// - 後: 変換できるならその変換、ERROR_INVALID_PARAMETER なら `None` @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, [u32; 4]) -> Result<Option<Conversion>, End>)]
+fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, [source, source_len, out, out_len]: [u32; 4]) -> Result<Option<Conversion>, End> {
+    let room = out_len.cast_signed();
+    let invalid_parameter = source == 0 || source_len == 0 || room < 0 || (out == 0 && room > 0);
+    let conversion = conversion(api, code_page, ctx.core().code_page.number())?;
+    Ok((conversion != Conversion::Missing && !invalid_parameter).then_some(conversion))
+}
+
 /// 変換の関数の扱うコードページを引く。
 ///
 /// # 契約
@@ -330,14 +346,11 @@ fn multi_byte_to_wide_char(
     [code_page, flags, text, text_len, wide, wide_len]: [u32; 6],
 ) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
-    let wide_room = wide_len.cast_signed();
-    let invalid_parameter = text == 0 || text_len == 0 || wide_room < 0 || (wide == 0 && wide_room > 0);
-    let conversion = conversion(API, code_page, ctx.core().code_page.number())?;
-    if conversion == Conversion::Missing || invalid_parameter {
+    let Some(conversion) = usable(ctx, API, code_page, [text, text_len, wide, wide_len])? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
+    };
     if conversion == Conversion::Utf8 {
-        return utf8_to_wide(ctx, [flags, text, text_len, wide, wide_room.cast_unsigned()]);
+        return utf8_to_wide(ctx, [flags, text, text_len, wide, wide_len]);
     }
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 のどの 1・2 バイトの列も変えなかった。
     let how = match flags {
@@ -348,11 +361,7 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
-    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
-    let capacity = room(API, wide_room.cast_unsigned())?;
-    if let Some(room) = capacity {
-        overlap(API, text, bytes.len(), wide, room.saturating_mul(2))?;
-    }
+    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide, wide_len])?;
     let Some(written) = decode_into(&bytes, how, capacity) else {
         return Err(unsupported(API, Kernel32Case::CompositeAcrossBuffer));
     };
@@ -362,7 +371,7 @@ fn multi_byte_to_wide_char(
         Written::Short(units) => (units, Some(WinError::INSUFFICIENT_BUFFER)),
     };
     if capacity.is_some() {
-        write_out(ctx, API, wide, &units.iter().flat_map(|unit| unit.to_le_bytes()).collect::<Vec<u8>>())?;
+        write_out(ctx, API, wide, &crate::guest::le_bytes(&units))?;
     }
     match error {
         Some(error) => ctx.fail(error, 0),
@@ -383,25 +392,18 @@ fn wide_char_to_multi_byte(
     [code_page, flags, wide, wide_len, text, text_len, default_char, used_default]: [u32; 8],
 ) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
-    let text_room = text_len.cast_signed();
-    let invalid_parameter = wide == 0 || wide_len == 0 || text_room < 0 || (text == 0 && text_room > 0);
-    let conversion = conversion(API, code_page, ctx.core().code_page.number())?;
-    if conversion == Conversion::Missing || invalid_parameter {
+    let Some(conversion) = usable(ctx, API, code_page, [wide, wide_len, text, text_len])? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
+    };
     if conversion == Conversion::Utf8 {
         return wide_to_utf8(ctx, [flags, wide, wide_len, text, text_len, used_default]);
     }
     let Some(flags) = flags::read(API, flags)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
+    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text, text_len])?;
     let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, ctx, default_char)?;
-    let capacity = room(API, text_room.cast_unsigned())?;
-    if let Some(room) = capacity {
-        overlap(API, wide, units.len().saturating_mul(2), text, room)?;
-    }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() {
@@ -431,17 +433,13 @@ fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, text, text_len, wide, w
     if flags & !UTF8_MB_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
-    let capacity = room(API, wide_room)?;
-    if let Some(room) = capacity {
-        overlap(API, text, bytes.len(), wide, room.saturating_mul(2))?;
-    }
+    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide, wide_room])?;
     let decoded = utf8::decode(&bytes, capacity);
     if decoded.invalid && flags & MB_ERR_INVALID_CHARS != 0 {
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_out(ctx, API, wide, &decoded.units.iter().flat_map(|unit| unit.to_le_bytes()).collect::<Vec<u8>>())?;
+        write_out(ctx, API, wide, &crate::guest::le_bytes(&decoded.units))?;
     }
     if decoded.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
@@ -465,11 +463,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, wide, wide_len, text, t
     if flags & !UTF8_WC_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
-    let capacity = room(API, text_room)?;
-    if let Some(room) = capacity {
-        overlap(API, wide, units.len().saturating_mul(2), text, room)?;
-    }
+    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text, text_room])?;
     let filled = utf8::encode(&units, capacity);
     if used != 0 {
         write_out(ctx, API, used, &(if filled.invalid { TRUE } else { FALSE }).to_le_bytes())?;
@@ -499,6 +493,44 @@ fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
         return Ok(None);
     }
     usize::try_from(value).map(Some).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))
+}
+
+/// MultiByteToWideChar の入力のバイト列と、出力の入れ物の UTF-16 の単位の数 (0 で大きさを問うなら `None`)。
+///
+/// # 契約
+/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 後: 入力のバイト (-1 なら終わりの 0 を含む) と入れ物の単位の数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 4]) -> Result<(Vec<u8>, Option<usize>), End>)]
+fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, text_len, wide, wide_len]: [u32; 4]) -> Result<(Vec<u8>, Option<usize>), End> {
+    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(api, text_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
+    let capacity = room(api, wide_len)?;
+    if let Some(room) = capacity {
+        overlap(api, text, bytes.len(), wide, room.saturating_mul(2))?;
+    }
+    Ok((bytes, capacity))
+}
+
+/// WideCharToMultiByte の入力の UTF-16 の単位と、出力の入れ物のバイトの数 (0 で大きさを問うなら `None`)。
+///
+/// # 契約
+/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 後: 入力の単位 (-1 なら終わりの 0 を含む) と入れ物のバイトの数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 4]) -> Result<(Vec<u16>, Option<usize>), End>)]
+fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [wide, wide_len, text, text_len]: [u32; 4]) -> Result<(Vec<u16>, Option<usize>), End> {
+    let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(api, wide_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
+    let capacity = room(api, text_len)?;
+    if let Some(room) = capacity {
+        overlap(api, wide, units.len().saturating_mul(2), text, room)?;
+    }
+    Ok((units, capacity))
 }
 
 /// 変換の出力をゲストのメモリへ書く。

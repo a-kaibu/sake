@@ -8,14 +8,7 @@ use crate::{Repo, Report, Rule};
 
 /// 記録と再生は実行器を決め打ちしない。
 pub fn trace_executor(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/trace/", ".rs") {
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            if code.contains("Reference") {
-                report.add(path, at.saturating_add(1), "記録と再生が実行器を決め打ちしている (呼び出し側の実行器で実行し、その識別を見出しに持つ)");
-            }
-        }
-    }
+    repo.forbid(report, "crates/sake/src/trace/", &[], "Reference", "記録と再生が実行器を決め打ちしている (呼び出し側の実行器で実行し、その識別を見出しに持つ)");
 }
 
 /// 自己試験: 記録が参照実行器で実行する。

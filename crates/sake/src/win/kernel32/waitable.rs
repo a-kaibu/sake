@@ -6,7 +6,6 @@
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
 use crate::win::cases::Kernel32Case;
-use crate::win::abi::{self, Guest};
 use kome::{Instant, SignalMode, SignalOp, SignalSpec, TimerId};
 
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
@@ -173,8 +172,7 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
         return Err(unsupported(API, Kernel32Case::WaitableTimerResume));
     }
     let Some(timer) = timer_of(ctx, API, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    let at = ctx.at();
-    let raw = match abi::read_value::<[u8; 8]>(ctx.process(), ctx.env(), due).or_raise(at)? {
+    let raw = match ctx.read_or_raise::<[u8; 8]>(due)? {
         Ok(raw) => i64::from_le_bytes(raw),
         Err(reply) => return Ok(reply),
     };

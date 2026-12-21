@@ -6,13 +6,12 @@
 //! (guest/semaphore.golden)。
 
 use crate::win::cases::Kernel32Case;
-use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec};
 
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -103,7 +102,6 @@ fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (u32, u32, u32)) -> Result<Reply, End> {
     let process = ctx.process();
-    let at = ctx.at();
     pseudo("ReleaseSemaphore", handle)?;
     let Some(Object::Semaphore(object)) = ctx.core().handles.get(Handle(handle)) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
@@ -118,8 +116,8 @@ fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous):
     };
     if previous != 0 {
         let before = u32::try_from(before).unwrap_or(u32::MAX);
-        if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(previous), before).or_fault()? {
-            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        if let Err(reply) = ctx.write_or_raise(Va::new(previous), &before.to_le_bytes())? {
+            return Ok(reply);
         }
     }
     Ok(Reply::Return(TRUE))

@@ -12,7 +12,7 @@
 //! - lower.AAAA=BBBB・upper.AAAA=BBBB: LCMapStringW の LCMAP_LOWERCASE・LCMAP_UPPERCASE で変わる単位 (単位の順)。
 //! - lcm.*: 関数の約束 (表には使わない)。
 
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// 16 進の 16 ビット (前置き無し)。
 fn unit(text: &str) -> Result<u16, String> {
@@ -70,19 +70,19 @@ pub fn generate(golden: &str, casemap: &str) -> Result<String, String> {
     let mut out = String::new();
     for (name, prefix) in [("CTYPE1", "c1."), ("CTYPE2", "c2."), ("CTYPE3", "c3.")] {
         let found = runs(golden, prefix)?;
-        writeln!(out, "/// guest/ctype.golden の {prefix} (始め, 終わり, 値)。").map_err(|error| error.to_string())?;
-        write!(out, "pub(super) static {name}: [(u16, u16, u16); {}] = [", found.len()).map_err(|error| error.to_string())?;
+        out.line(format_args!("/// guest/ctype.golden の {prefix} (始め, 終わり, 値)。"));
+        out.put(format_args!("pub(super) static {name}: [(u16, u16, u16); {}] = [", found.len()));
         for (start, end, value) in found {
-            write!(out, "({start:#06x}, {end:#06x}, {value:#06x}),").map_err(|error| error.to_string())?;
+            out.put(format_args!("({start:#06x}, {end:#06x}, {value:#06x}),"));
         }
         out.push_str("];\n");
     }
     for (name, prefix) in [("LOWER", "lower."), ("UPPER", "upper.")] {
         let found = changes(casemap, prefix)?;
-        writeln!(out, "/// guest/casemap.golden の {prefix} (元, 写し)。").map_err(|error| error.to_string())?;
-        write!(out, "pub(super) static {name}: [(u16, u16); {}] = [", found.len()).map_err(|error| error.to_string())?;
+        out.line(format_args!("/// guest/casemap.golden の {prefix} (元, 写し)。"));
+        out.put(format_args!("pub(super) static {name}: [(u16, u16); {}] = [", found.len()));
         for (from, to) in found {
-            write!(out, "({from:#06x}, {to:#06x}),").map_err(|error| error.to_string())?;
+            out.put(format_args!("({from:#06x}, {to:#06x}),"));
         }
         out.push_str("];\n");
     }

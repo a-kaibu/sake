@@ -2,7 +2,6 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -85,12 +84,11 @@ fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (u32, u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     match item(ctx, hwnd, id, 0)? {
         Ok(child) => super::super::wintext::get_window_text_a(ctx, (child.0, buffer, size)),
         Err(reply) => {
             if size != 0
-                && let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)?
+                && let Err(fault) = ctx.write_or_raise(Va::new(buffer), &[0])?
             {
                 return Ok(fault);
             }
@@ -123,19 +121,17 @@ fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, FALSE)? {
         return Ok(reply);
     }
     let units = modal(ctx.dll(), Hwnd(hwnd)).map(|modal| modal.units).ok_or(unsupported("MapDialogRect", User32Case::MapNonDialog))?;
-    let bytes = match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(rect)).or_raise(at)? {
-        Ok(bytes) => bytes,
+    let given = match ctx.read_or_raise::<Rect>(Va::new(rect))? {
+        Ok(given) => given,
         Err(reply) => return Ok(reply),
     };
-    let given = Rect::from_bytes(bytes);
     let [left, top, right, bottom] = to_pixels([given.left, given.top, given.right, given.bottom], units);
     let mapped = Rect { left, top, right, bottom };
-    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &mapped.bytes()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(rect), &mapped.bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

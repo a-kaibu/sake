@@ -3,7 +3,7 @@
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
 use crate::win::division::floor_div;
 
-use super::draw::bezier_flatten_hfd;
+use super::draw::{bezier_flatten_hfd, flatten_polybezier};
 use crate::end::End;
 use crate::win::state;
 
@@ -694,16 +694,6 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
         }
         append_partial(&mut controls, &arcbox, q1.axis(), q1.start_angle(), v1, a1);
     }
-    let mut flattened = Vec::new();
-    if let Some(&first) = controls.first() {
-        flattened.push(first);
-        let mut at = 0usize;
-        while at.saturating_add(3) < controls.len() {
-            let point = |index: usize| controls.get(index).copied().ok_or(state("弧のベジェ"));
-            let q = [point(at)?, point(at.saturating_add(1))?, point(at.saturating_add(2))?, point(at.saturating_add(3))?];
-            flattened.extend(bezier_flatten_hfd(api, q)?);
-            at = at.saturating_add(3);
-        }
-    }
+    let flattened = flatten_polybezier(api, &controls)?;
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
 }

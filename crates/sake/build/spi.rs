@@ -22,7 +22,7 @@
 
 use crate::indexed::hex;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use crate::emit::table;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 const MARK: u32 = 1234;
@@ -74,9 +74,9 @@ fn effect(error: u32) -> String {
 }
 
 /// # 契約
-/// - 後: 語の並びの Rust の配列の中身
-fn words(words: &[u32]) -> String {
-    words.iter().map(|word| format!("{word:#x}")).collect::<Vec<String>>().join(", ")
+/// - 後: 語の並びの Rust の配列の要素 (16 進)
+fn hexes(words: &[u32]) -> Vec<String> {
+    words.iter().map(|word| format!("{word:#x}")).collect()
 }
 
 /// guest/spi.golden から表を作る。
@@ -105,7 +105,7 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
         if line.error == 0 {
             return Err(format!("最後のエラーを 0 にする get の行 (プロセスで最初の呼び出しは first の行に): {text}"));
         }
-        simple.push(format!("Simple {{ action: {:#x}, ok: {}, error: {}, words: &[{}] }}", line.action, line.result != 0, effect(line.error), words(&line.words)));
+        simple.push(format!("Simple {{ action: {:#x}, ok: {}, error: {}, words: &[{}] }}", line.action, line.result != 0, effect(line.error), hexes(&line.words).join(", ")));
         by_action.insert(line.action, line);
     }
     let same = |name: &str, line: &Line| -> Result<(), String> {
@@ -154,29 +154,22 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
     if line("iconfont.0")?.words != font.words || font.words.len() != 15 {
         return Err("ICONTITLELOGFONT が uiParam で変わるか LOGFONTA の大きさでない".to_owned());
     }
-    let mut out = String::new();
-    let mut put = |text: String| writeln!(out, "{text}").map_err(|error| error.to_string());
-    put("/// Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。".to_owned())?;
-    put(format!("const SPI_SIMPLE: [Simple; {}] = [{}];", simple.len(), simple.join(", ")))?;
-    put("/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。".to_owned())?;
-    put(format!("const SPI_FIRST: [u32; {}] = [{}];", first.len(), first.join(", ")))?;
-    put("/// 0 でない uiParam で測った (操作, uiParam)。".to_owned())?;
-    put(format!("const SPI_PARAMS: [(u32, u32); {}] = [{}];", params.len(), params.join(", ")))?;
-    put("/// 0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。".to_owned())?;
-    put(format!("const SPI_FLAGS: [(u32, u32, bool); {}] = [{}];", flags.len(), flags.join(", ")))?;
-    put("/// NULL の出力先で測った (操作, 最後のエラー)。".to_owned())?;
-    put(format!("const SPI_NULLS: [(u32, WinError); {}] = [{}];", nulls.len(), nulls.join(", ")))?;
-    put("/// NONCLIENTMETRICSA (344 バイト、cbSize を含む)。".to_owned())?;
-    put(format!("const NONCLIENT_METRICS: [u32; 86] = [{}];", words(&full.words)))?;
-    put("/// SPI_GETICONTITLELOGFONT の LOGFONTA。".to_owned())?;
-    put(format!("const ICON_TITLE_FONT: [u32; 15] = [{}];", words(&font.words)))?;
+    let mut out = [
+        table("Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。", "const SPI_SIMPLE", "Simple", &simple),
+        table("プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。", "const SPI_FIRST", "u32", &first),
+        table("0 でない uiParam で測った (操作, uiParam)。", "const SPI_PARAMS", "(u32, u32)", &params),
+        table("0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。", "const SPI_FLAGS", "(u32, u32, bool)", &flags),
+        table("NULL の出力先で測った (操作, 最後のエラー)。", "const SPI_NULLS", "(u32, WinError)", &nulls),
+        table("NONCLIENTMETRICSA (344 バイト、cbSize を含む)。", "const NONCLIENT_METRICS", "u32", &hexes(&full.words)),
+        table("SPI_GETICONTITLELOGFONT の LOGFONTA。", "const ICON_TITLE_FONT", "u32", &hexes(&font.words)),
+    ]
+    .concat();
     for (name, constant, size) in [("iconmetrics", "ICON_METRICS", 19), ("minimized", "MINIMIZED_METRICS", 5), ("animation", "ANIMATION_INFO", 2)] {
         let measured = line(name)?;
         if measured.result != 1 || measured.error != MARK || measured.words.len() != size {
             return Err(format!("{name}: 構造の大きさの中身でない"));
         }
-        put(format!("/// guest/spi.golden の {name} の行の構造 (cbSize を含む)。"))?;
-        put(format!("const {constant}: [u32; {size}] = [{}];", words(&measured.words)))?;
+        out.push_str(&table(&format!("guest/spi.golden の {name} の行の構造 (cbSize を含む)。"), &format!("const {constant}"), "u32", &hexes(&measured.words)));
     }
     Ok(out)
 }

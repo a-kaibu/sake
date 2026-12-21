@@ -18,7 +18,6 @@
 //! LOCALE_RETURN_NUMBER の数。無い組は ERROR_INVALID_FLAGS)。
 
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::callback::Arg;
 use crate::win::cases::Kernel32Case;
@@ -136,9 +135,8 @@ fn get_user_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size): (
         // 収まらなければ size - 1 単位と終わりの 0 (guest/lcdump.golden の user_name.short)。
         units.truncate(room.saturating_sub(1).min(units.len().saturating_sub(1)));
         units.push(0);
-        let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        let at = ctx.at();
-        if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(name), &bytes).or_raise(at)? {
+        let bytes: Vec<u8> = crate::guest::le_bytes(&units);
+        if let Err(reply) = ctx.write_or_raise(Va::new(name), &bytes)? {
             return Ok(reply);
         }
     }
@@ -349,9 +347,8 @@ fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &tab
     if room < units.len() {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    let at = ctx.at();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_raise(at)? {
+    let bytes: Vec<u8> = crate::guest::le_bytes(&units);
+    if let Err(reply) = ctx.write_or_raise(Va::new(data), &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(count))

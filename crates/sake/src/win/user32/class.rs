@@ -48,11 +48,10 @@ const EXTRA_LIMIT: u32 = 1024;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "RegisterClassA";
-    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()? {
+    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_LEN / 4]>(Va::new(wc))? {
         Ok(fields) => fields,
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(reply) => return Ok(reply),
     };
     register_ansi(ctx, API, fields, 0)
 }
@@ -280,7 +279,6 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "GetClassInfoExW";
     if instance == 0 || instance != ctx.core().image_base || class_name >> 16 == 0 {
         return Err(unsupported(API, User32Case::OtherClassQuery));

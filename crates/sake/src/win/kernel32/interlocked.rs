@@ -6,7 +6,6 @@
 //! InitializeSListHead は頭の 8 バイトを 0 にする (guest/sysmisc.golden の slist.*)。
 
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api};
 use crate::win::Reply;
 use crate::end::End;
@@ -41,13 +40,12 @@ enum Answer {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn<F>(&mut Ctx<Kernel32>, u32, F, Answer) -> Result<Reply, End>)]
 fn exchange<F: FnOnce(u32) -> u32>(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: F, answer: Answer) -> Result<Reply, End> {
-    let at = ctx.at();
-    let old = match abi::read_value::<[u8; 4]>(ctx.process(), ctx.env(), Va::new(target)).or_raise(at)? {
+    let old = match ctx.read_or_raise::<[u8; 4]>(Va::new(target))? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let new = change(old);
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(target), &new.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(target), &new.to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(match answer {
@@ -119,8 +117,7 @@ const fn empty_slist_header() -> [u8; SLIST_HEADER] {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_slist_head(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(head), &empty_slist_header()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(head), &empty_slist_header())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

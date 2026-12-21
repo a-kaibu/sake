@@ -724,16 +724,18 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     Ok(Reply::Return(copy(ctx, API, this, source, Transfer { from, to, key })?))
 }
 
-/// 色表の範囲 `first..first+count` の、PALETTEENTRY の位置。色数を超えるなら DDERR_INVALIDPARAMS を返す側に回す (実機の応答)。
+/// 色表 `this` の範囲 `first..first+count` の、PALETTEENTRY の位置。色数を超えるなら DDERR_INVALIDPARAMS を返す側に回す (実機の応答)。
 ///
 /// # 契約
-/// - 拒む: 0 以外のフラグか、空の範囲なら `End`
+/// - 拒む: 色表でない、0 以外のフラグか、空の範囲なら `End`
 /// - 後: 色数に収まる範囲ならその範囲の位置、超えるなら DDERR_INVALIDPARAMS
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, u32, u32, u32) -> Result<Result<core::ops::Range<usize>, u32>, End>)]
-fn entry_range(api: &'static str, flags: u32, first: u32, count: u32, colors: u32) -> Result<Result<core::ops::Range<usize>, u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, u32) -> Result<Result<core::ops::Range<usize>, u32>, End>)]
+fn entry_range(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32, first: u32, count: u32) -> Result<Result<core::ops::Range<usize>, u32>, End> {
+    let colors = Palette::colors(palette_mut(ctx.dll_mut(), api, this)?.caps);
     if flags != 0 || count == 0 {
         return Err(unsupported(api, DdrawCase::OtherFlagsOrEmptyRange));
     }
@@ -769,8 +771,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) ->
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, base, count, entries): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetEntries";
-    let count_colors = Palette::colors(palette_mut(ctx.dll_mut(), API, this)?.caps);
-    let range = match entry_range(API, flags, base, count, count_colors)? {
+    let range = match entry_range(ctx, API, this, flags, base, count)? {
         Ok(range) => range,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
@@ -789,12 +790,10 @@ pub(super) fn get_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, base, coun
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, count, entries): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
-    let count_colors = Palette::colors(palette_mut(ctx.dll_mut(), API, this)?.caps);
-    let range = match entry_range(API, flags, start, count, count_colors)? {
+    let range = match entry_range(ctx, API, this, flags, start, count)? {
         Ok(range) => range,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
-    palette_mut(ctx.dll_mut(), API, this)?;
     let bytes = read_in(ctx, API, entries, count.checked_mul(4).ok_or(state("色表の長さ"))?)?;
     let colors = bytes.as_chunks::<4>().0;
     palette_mut(ctx.dll_mut(), API, this)?.entries.get_mut(range).ok_or(state("色表の範囲"))?.copy_from_slice(colors);
@@ -1332,14 +1331,8 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
     let surface = surface(ctx.dll(), API, this)?;
     let format = surface.plane.format();
     let (bits, [red, green, blue]) = (format.bits(), format.mask_words());
-    let mut pf = [0u8; 0x20];
-    pf[0..4].copy_from_slice(&0x20u32.to_le_bytes());
     // 実機: 32 ビットの面でも flags は 0x40 (DDPF_RGB) だけ (ddsurfq.golden)。
-    pf[4..8].copy_from_slice(&0x40u32.to_le_bytes());
-    pf[0xc..0x10].copy_from_slice(&bits.to_le_bytes());
-    pf[0x10..0x14].copy_from_slice(&red.to_le_bytes());
-    pf[0x14..0x18].copy_from_slice(&green.to_le_bytes());
-    pf[0x18..0x1c].copy_from_slice(&blue.to_le_bytes());
+    let pf: [u8; 0x20] = super::api::laid_out(&[(0, 0x20), (4, 0x40), (0xc, bits), (0x10, red), (0x14, green), (0x18, blue)])?;
     write_out(ctx, API, out, &pf)?;
     Ok(Reply::Return(DD_OK))
 }

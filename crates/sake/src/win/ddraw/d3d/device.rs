@@ -1,7 +1,7 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, new_object, read_in, read_rect, retain, surface, write_out};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
 use super::super::blit::Transfer;
 use super::super::surface::copy as copy_surface;
 use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS};
@@ -248,11 +248,7 @@ const E_INVALIDARG_VP: u32 = 0x8007_0057;
 pub(in crate::win::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetViewport";
     let viewport = device7(ctx.dll(), API, this)?.viewport;
-    let mut bytes = Vec::with_capacity(24);
-    for value in viewport {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    write_out(ctx, API, out, &bytes)?;
+    write_words(ctx, API, out, &viewport)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -272,11 +268,7 @@ pub(in crate::win::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, v
     if viewport == 0 {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
-    let bytes = read_in(ctx, API, viewport, 24)?;
-    let mut values = [0u32; 6];
-    for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
-        *slot = u32::from_le_bytes(*chunk);
-    }
+    let values: [u32; 6] = read_words(ctx, API, viewport)?;
     let target = device7(ctx.dll(), API, this)?.surface;
     let plane = surface(ctx.dll(), API, target)?.plane;
     let fits = u64::from(values[0]).wrapping_add(u64::from(values[2])) <= u64::from(plane.width())
@@ -301,11 +293,7 @@ pub(in crate::win::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, v
 pub(in crate::win::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTransform";
     let _ = device7(ctx.dll(), API, this)?;
-    let bytes = read_in(ctx, API, matrix, 64)?;
-    let mut values = [0u32; 16];
-    for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
-        *slot = u32::from_le_bytes(*chunk);
-    }
+    let values: [u32; 16] = read_words(ctx, API, matrix)?;
     if (1..=6).contains(&st)
         && let Some(slot) = device7_mut(ctx.dll_mut(), API, this)?.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX))
     {
@@ -330,11 +318,7 @@ pub(in crate::win::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
     let values = *device7(ctx.dll(), API, this)?.transforms.get(usize::try_from(st).unwrap_or(usize::MAX)).ok_or(state("変換の種類の番号"))?;
-    let mut bytes = Vec::with_capacity(64);
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    write_out(ctx, API, matrix, &bytes)?;
+    write_words(ctx, API, matrix, &values)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -359,11 +343,7 @@ pub(in crate::win::ddraw) fn multiply_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (t
     if !(1..=6).contains(&st) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = read_in(ctx, API, matrix, 64)?;
-    let mut arg = [0u32; 16];
-    for (slot, chunk) in arg.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
-        *slot = u32::from_le_bytes(*chunk);
-    }
+    let arg: [u32; 16] = read_words(ctx, API, matrix)?;
     let dev = device7_mut(ctx.dll_mut(), API, this)?;
     let Some(cur) = dev.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX)) else {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -495,11 +475,7 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     let (x, y) = if point == 0 {
         (0, 0)
     } else {
-        let bytes = read_in(ctx, API, point, 8)?;
-        let mut words = [0u32; 2];
-        for (word, part) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*part);
-        }
+        let words: [u32; 2] = read_words(ctx, API, point)?;
         (i32::from_le_bytes(words[0].to_le_bytes()), i32::from_le_bytes(words[1].to_le_bytes()))
     };
     let Ok(width) = i32::try_from(from.width().unwrap_or(0)) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
@@ -528,13 +504,8 @@ pub(in crate::win::ddraw) fn get_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     const API: &str = "IDirect3DDevice7::GetClipStatus";
     let dev = device7(ctx.dll(), API, this)?;
     let (status, extents) = dev.clip_status;
-    let mut bytes = Vec::with_capacity(24);
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(&status.to_le_bytes());
-    for value in extents {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    write_out(ctx, API, out, &bytes)?;
+    let [x1, x2, y1, y2] = extents;
+    write_words(ctx, API, out, &[2, status, x1, x2, y1, y2])?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -646,10 +617,6 @@ pub(in crate::win::ddraw) fn get_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
     const API: &str = "IDirect3DDevice7::GetClipPlane";
     let dev = device7(ctx.dll(), API, this)?;
     let plane = dev.clip_planes.iter().find(|(at, _)| *at == index).map_or([0u32; 4], |(_, plane)| *plane);
-    let mut bytes = Vec::with_capacity(16);
-    for value in plane {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    write_out(ctx, API, out, &bytes)?;
+    write_words(ctx, API, out, &plane)?;
     Ok(Reply::Return(DD_OK))
 }

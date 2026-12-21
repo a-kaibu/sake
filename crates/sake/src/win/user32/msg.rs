@@ -6,7 +6,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
 
-use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
+use super::api::{WM_CLOSE, WM_NULL, WM_USER, own_window_or_fail, send, window_or_fail};
 use super::input::{WM_KEYDOWN, WM_KEYUP};
 use super::retrieve::{How, Retrieve, retrieve_with};
 use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_QUIT, WM_TIMER};
@@ -149,7 +149,6 @@ pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, Use
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "CallWindowProcA";
     let wide = ctx.dll().classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::ClassEncoding::Wide));
     let target = window_proc_target(proc, wide).map_err(|case| unsupported(API, case))?;
@@ -165,13 +164,8 @@ pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    if window.thread != at.thread {
-        return Err(unsupported("SetWindowTextA", User32Case::OtherThreadsWindow));
+    if let Err(reply) = own_window_or_fail(ctx, "SetWindowTextA", hwnd)? {
+        return Ok(reply);
     }
     send(ctx, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
 }

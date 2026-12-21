@@ -257,6 +257,18 @@ impl DcState {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
         (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
     }
+
+    /// ゲストの語の組 (論理の x, y) の列をそれぞれ装置の座標にする ([`DcState::device`])。
+    ///
+    /// # 契約
+    /// - 後: i 番目は `points[i]` を符号つきにして写した装置の座標 @test(the_gdi_scenario_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, [(u32, u32); N]) -> [(i64, i64); N])]
+    pub fn devices<const N: usize>(&self, points: [(u32, u32); N]) -> [(i64, i64); N] {
+        points.map(|(x, y)| self.device(x.cast_signed(), y.cast_signed()))
+    }
 }
 
 /// DC。現在の状態に加えて、SaveDC で積んだ状態をその DC 自身が持つ。

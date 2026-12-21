@@ -303,7 +303,7 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     dc_ref_of(ctx.dll(), API, dc)?;
-    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(ctx.core().process, ctx.env(), Va::new(font)).or_raise(at)? else {
+    let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONT_LEN]>(Va::new(font))? else {
         return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();

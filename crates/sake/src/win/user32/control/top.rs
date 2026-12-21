@@ -1,8 +1,6 @@
 //! CreateWindowExA で作る親の無い Static。
 
 use crate::end::End;
-use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -10,7 +8,7 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::Role;
 use super::super::frame::Placement;
-use super::{Control, Kind, SystemClass, TEXT_LIMIT};
+use super::{Control, Kind, SystemClass};
 
 /// CreateWindowExA で作る親の無い Static (クラス名 STATIC) を、作成のメッセージを送らずに作る。手続きは ControlProc の入口で、
 /// 作る間のメッセージは Static の手続きが受けるのでゲストには届かない。`placement` は [`super::super::frame::placement`] が決めた形、
@@ -36,13 +34,9 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
     if style != 0 || ex_style != 0 || !placement.overlapped {
         return Err(unsupported(API, User32Case::OtherTopStaticStyle));
     }
-    let text = if title == 0 {
-        Vec::new()
-    } else {
-        match abi::read_name(ctx.core().process, ctx.env(), Va::new(title), TEXT_LIMIT, unsupported(API, User32Case::ControlTextTooLong)).or_raise(at)? {
-            Ok(text) => text,
-            Err(reply) => return Ok(reply),
-        }
+    let text = match super::control_text(ctx, API, title)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
     };
     let alone = !ctx.dll().windows.values().any(|window| window.thread == at.thread);
     if !ctx.dll_mut().metrics.first(API)? && !alone {

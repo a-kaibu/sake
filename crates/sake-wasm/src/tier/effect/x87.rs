@@ -136,6 +136,21 @@ impl Tier<'_> {
         track.value.get(slot).copied().flatten().unwrap_or(home)
     }
 
+    /// 相手 `operand` の値の f64 の局所変数: レジスタは `track` の位置の ST(i)、メモリは読んだ値 `src` ([`Tier::x87_memory`])。
+    ///
+    /// # 契約
+    /// - 後: レジスタは x87_st の局所変数、メモリは x87_memory の命令を足してその局所変数
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &Track, Operand, [Value; 2], Option<Step>, u32) -> u32)]
+    fn x87_operand(&mut self, track: &Track, operand: Operand, src: [Value; 2], before: Option<Step>, step: u32) -> u32 {
+        match operand {
+            Operand::St(i) => self.x87_st(track, i),
+            Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => self.x87_memory(operand, src, before, step),
+        }
+    }
+
     /// 速い経路の条件 `mode` を、周の中で (最後の FLDCW の後に) 初めてなら確かめる。
     ///
     /// # 契約
@@ -199,10 +214,7 @@ impl Tier<'_> {
         };
         match op {
             X87::Load(src) => {
-                let value = match src {
-                    Operand::St(i) => self.x87_st(&old, i),
-                    Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => self.x87_memory(src, x.src, before, step),
-                };
+                let value = self.x87_operand(&old, src, x.src, before, step);
                 put(&mut next, 0, value);
             }
             X87::Constant(which) => {
@@ -233,19 +245,13 @@ impl Tier<'_> {
             }
             X87::Arith { op, src } => {
                 let a = self.x87_st(&old, 0);
-                let b = match src {
-                    Operand::St(i) => self.x87_st(&old, i),
-                    Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => self.x87_memory(src, x.src, before, step),
-                };
+                let b = self.x87_operand(&old, src, x.src, before, step);
                 let value = self.x87_arith(op, a, b, &mut next, before, step);
                 put(&mut next, 0, value);
             }
             X87::Compare { src, pops: _, unordered: _ } => {
                 let a = self.x87_st(&old, 0);
-                let b = match src {
-                    Operand::St(i) => Some(self.x87_st(&old, i)),
-                    Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => Some(self.x87_memory(src, x.src, before, step)),
-                };
+                let b = Some(self.x87_operand(&old, src, x.src, before, step));
                 self.x87_condition(a, b);
             }
             X87::Test => {

@@ -177,3 +177,45 @@ const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビ�
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
 }
+
+/// ゲストのメモリに小さい端のバイトで並べる整数。
+pub trait Little: Copy {
+    /// 小さい端のバイトを `out` の後ろに足す。
+    ///
+    /// # 契約
+    /// - 後: `out` の後ろに `self` の `to_le_bytes` が足された @test(little_endian_lists_join_their_bytes)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 値はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
+    fn extend_le(self, out: &mut Vec<u8>);
+}
+
+/// 整数の型ごとの [`Little`]。
+macro_rules! little {
+    ($($int:ty),*) => {$(
+        impl Little for $int {
+            fn extend_le(self, out: &mut Vec<u8>) {
+                out.extend_from_slice(&self.to_le_bytes());
+            }
+        }
+    )*};
+}
+
+little!(u16, u32, i32, i64);
+
+/// 整数の列を、ゲストのメモリに置く小さい端のバイト列にする (構造の欄、UTF-16 の文字列など)。
+///
+/// # 契約
+/// - 後: 各値の小さい端のバイトを順につないだ列 @test(little_endian_lists_join_their_bytes)
+#[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn<T>(&[T]) -> Vec<u8>)]
+pub fn le_bytes<T: Little>(values: &[T]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(core::mem::size_of_val(values));
+    for &value in values {
+        value.extend_le(&mut out);
+    }
+    out
+}

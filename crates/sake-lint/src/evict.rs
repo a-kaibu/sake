@@ -12,13 +12,9 @@ const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 空きを作る関数は、使っていないブロックを選んで追い出し、全てを捨てない。
 fn cache_evicts_unused(repo: &Repo, report: &mut Report) {
     let lines: Vec<&str> = repo.text(DISPATCH).lines().collect();
-    let Some(start) = lines.iter().position(|line| line.contains("fn make_room<")) else {
-        report.add(DISPATCH, 1, "fn make_room が無い (空きを作る関数の名前を変えたら、この規則も直す)");
-        return;
-    };
-    let body = crate::miss_links::method_body(&lines, start);
+    let Some((start, body)) = crate::miss_links::find_method(&lines, DISPATCH, "fn make_room<", "空きを作る関数", report) else { return };
     let line_of = |at: usize| start.saturating_add(at).saturating_add(1);
-    if let Some(at) = body.iter().position(|line| line.split("//").next().unwrap_or("").contains("self.forget")) {
+    if let Some(at) = body.iter().position(|line| crate::code(line).contains("self.forget")) {
         report.add(DISPATCH, line_of(at), "make_room が置き場を全て捨てる (使っていないブロックから self.evict_one() で選んで追い出す)");
     }
     if !body.iter().any(|line| line.contains("self.evict_one()")) {

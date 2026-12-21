@@ -153,17 +153,18 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
     // 終点は含まない。
     let mut spots = Vec::new();
     for i in 0..steps {
+        // 主軸の始点 major・増分 d_major、従軸の始点 minor・増分 d_minor、主軸の長さ length の i 番目の (主, 従)。
+        let step = |major: i64, d_major: i64, minor: i64, d_minor: i64, length| -> Result<(i64, i64), End> {
+            let along = major.checked_add(d_major.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
+            let den = i64::try_from(length).map_err(|_| state("線の長さ"))?;
+            let num = minor.checked_mul(den).and_then(|v| v.checked_add(d_minor.checked_mul(i)?)).ok_or(state("線の画素"))?;
+            let across = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
+            Ok((along, across))
+        };
         let (x, y) = if adx >= ady {
-            let x = x0.checked_add(dx.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
-            let num = y0.checked_mul(i64::try_from(adx).map_err(|_| state("線の長さ"))?).and_then(|v| v.checked_add(dy.checked_mul(i)?)).ok_or(state("線の画素"))?;
-            let den = i64::try_from(adx).map_err(|_| state("線の長さ"))?;
-            let y = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
-            (x, y)
+            step(x0, dx, y0, dy, adx)?
         } else {
-            let y = y0.checked_add(dy.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
-            let num = x0.checked_mul(i64::try_from(ady).map_err(|_| state("線の長さ"))?).and_then(|v| v.checked_add(dx.checked_mul(i)?)).ok_or(state("線の画素"))?;
-            let den = i64::try_from(ady).map_err(|_| state("線の長さ"))?;
-            let x = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
+            let (y, x) = step(y0, dy, x0, dx, ady)?;
             (x, y)
         };
         spots.push((x, y));
@@ -362,22 +363,21 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     let width_px = r.saturating_sub(l);
     let height_px = b.saturating_sub(t);
     let half = width.checked_div(2).ok_or(state("ペンの幅"))?;
-    let fixed = |value: i64| value.checked_mul(16).ok_or(state("矩形の座標"));
-    let mut figures = None;
-    if width_px == pen_width && height_px == pen_width {
-        let center = (fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?, fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?);
-        figures = Some(wide::widen_open_fixed(&[center], width, wide::Cap::Round, wide::Join::Round).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
+    // ペンの中心線の 28.4 の位置: 始まりの辺から半分だけ内へ (after) か、終わりの辺から半分だけ内へ。
+    let after = |value: i64| value.checked_mul(16).and_then(|v| v.checked_add(half)).ok_or(state("矩形の中心線"));
+    let before = |value: i64| value.checked_mul(16).and_then(|v| v.checked_sub(half)).ok_or(state("矩形の中心線"));
+    let widen = |points: &[(i64, i64)], cap, join| wide::widen_open_fixed(points, width, cap, join).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5));
+    let figures = if width_px == pen_width && height_px == pen_width {
+        Some(widen(&[(after(l)?, after(t)?)], wide::Cap::Round, wide::Join::Round)?)
     } else if width_px == pen_width && height_px > pen_width {
-        let x = fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?;
-        let y0 = fixed(t)?.checked_add(half).ok_or(state("矩形の中心線"))?;
-        let y1 = fixed(b)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x, y0), (x, y1)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
+        let x = after(l)?;
+        Some(widen(&[(x, after(t)?), (x, before(b)?)], wide::Cap::Flat, wide::Join::Miter)?)
     } else if height_px == pen_width && width_px > pen_width {
-        let y = fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?;
-        let x0 = fixed(l)?.checked_add(half).ok_or(state("矩形の中心線"))?;
-        let x1 = fixed(r)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
-    }
+        let y = after(t)?;
+        Some(widen(&[(after(l)?, y), (before(r)?, y)], wide::Cap::Flat, wide::Join::Miter)?)
+    } else {
+        None
+    };
     if let Some(figures) = figures {
         fill_wide_figures(ctx, target, &figures, pen)?;
     } else {

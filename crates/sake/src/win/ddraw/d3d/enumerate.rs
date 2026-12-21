@@ -163,7 +163,7 @@ const ZFORMAT: [u32; 8] = [32, 0x400, 0, 16, 0, 0xffff, 0, 0];
 pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid, target, context): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::EnumZBufferFormats";
     require_d3d7(ctx.dll(), API, this)?;
-    let bytes: Vec<u8> = ZFORMAT.iter().flat_map(|dword| dword.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&ZFORMAT);
     let args = vec![Arg::Block(bytes), Arg::Value(context)];
     Ok(Reply::Call(Callback { target, args, then: Then::Value(DD_OK) }))
 }

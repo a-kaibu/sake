@@ -158,6 +158,31 @@ impl BezierBasis {
     }
 }
 
+/// つながった 3 次のベジェの列 (最初の点のあとに制御点 2 つと終点の組が続く) を折れ線にする。
+///
+/// # 契約
+/// - 前: 点は 28.4 固定小数点
+/// - 拒む: `bezier_flatten_hfd` の拒むものは `End`
+/// - 後: 最初の点と、各ベジェの最初の点の次から終点までの点をつないだ列。組にならない残りの点は使わない。
+///   空の列なら空
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End>)]
+pub(in crate::win::gdi32) fn flatten_polybezier(api: &'static str, controls: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
+    let Some((&first, rest)) = controls.split_first() else {
+        return Ok(Vec::new());
+    };
+    let mut out = vec![first];
+    let mut start = first;
+    for &[c1, c2, end] in rest.as_chunks::<3>().0 {
+        out.extend(bezier_flatten_hfd(api, [start, c1, c2, end])?);
+        start = end;
+    }
+    Ok(out)
+}
+
 /// 3 次のベジェを GDI の 32 ビットの hybrid forward differencing で 28.4 固定小数点の折れ線にする。
 ///
 /// # 契約
@@ -234,10 +259,13 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
         return Ok(Vec::new());
     }
     let px = |v: i128| floor_div(v, 16);
-    let x0 = i64::try_from(px(ax.min(bx)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let x1 = i64::try_from(px(ax.max(bx)).checked_add(2).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let y0 = i64::try_from(px(ay.min(by)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let y1 = i64::try_from(px(ay.max(by)).checked_add(2).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
+    // 端点の間の画素に前後の余白 (1 と 2) をつけた範囲。
+    let span = |a: i128, b: i128| -> Result<(i64, i64), End> {
+        let low = px(a.min(b)).checked_sub(1).ok_or(state("線の範囲"))?;
+        let high = px(a.max(b)).checked_add(2).ok_or(state("線の範囲"))?;
+        Ok((i64::try_from(low).map_err(|_| state("線の範囲"))?, i64::try_from(high).map_err(|_| state("線の範囲"))?))
+    };
+    let ((x0, x1), (y0, y1)) = (span(ax, bx)?, span(ay, by)?);
     if dx.abs() == dy.abs() && (if dx == dy { ax.saturating_sub(ay) } else { ax.saturating_add(ay) }).rem_euclid(16) == 8 {
         let (lo, hi) = (ax.min(bx), ax.max(bx));
         let mut out = Vec::new();

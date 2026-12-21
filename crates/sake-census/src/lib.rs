@@ -47,27 +47,32 @@ impl Kind {
     /// 全ての種類 (表の順)。
     pub const ALL: [Kind; 13] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Float, Kind::Simd, Kind::Other];
 
+    /// 表の位置と名前 (種類ごとに一か所で決める)。
+    const fn row(self) -> (usize, &'static str) {
+        match self {
+            Kind::State => (0, "state"),
+            Kind::Abi => (1, "abi"),
+            Kind::Guest => (2, "guest"),
+            Kind::Helper => (3, "helper"),
+            Kind::Flags => (4, "flags"),
+            Kind::Chain => (5, "chain"),
+            Kind::Local => (6, "local"),
+            Kind::Const => (7, "const"),
+            Kind::Control => (8, "control"),
+            Kind::Alu => (9, "alu"),
+            Kind::Float => (10, "float"),
+            Kind::Simd => (11, "simd"),
+            Kind::Other => (12, "other"),
+        }
+    }
+
     /// 表の名前。
     ///
     /// # 契約
     /// - 後: 種類の表の名前 (全て違う) @test(every_kind_has_a_distinct_name)
     #[must_use]
     pub const fn name(self) -> &'static str {
-        match self {
-            Kind::State => "state",
-            Kind::Abi => "abi",
-            Kind::Guest => "guest",
-            Kind::Helper => "helper",
-            Kind::Flags => "flags",
-            Kind::Chain => "chain",
-            Kind::Local => "local",
-            Kind::Const => "const",
-            Kind::Control => "control",
-            Kind::Alu => "alu",
-            Kind::Float => "float",
-            Kind::Simd => "simd",
-            Kind::Other => "other",
-        }
+        self.row().1
     }
 
     /// 表の位置。
@@ -76,21 +81,7 @@ impl Kind {
     /// - 後: ALL の中の位置
     #[must_use]
     pub const fn slot(self) -> usize {
-        match self {
-            Kind::State => 0,
-            Kind::Abi => 1,
-            Kind::Guest => 2,
-            Kind::Helper => 3,
-            Kind::Flags => 4,
-            Kind::Chain => 5,
-            Kind::Local => 6,
-            Kind::Const => 7,
-            Kind::Control => 8,
-            Kind::Alu => 9,
-            Kind::Float => 10,
-            Kind::Simd => 11,
-            Kind::Other => 12,
-        }
+        self.row().0
     }
 }
 

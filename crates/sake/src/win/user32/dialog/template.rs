@@ -182,9 +182,8 @@ impl Reader<'_> {
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, TemplateError>)]
     fn dword(&mut self) -> Result<u32, TemplateError> {
-        let end = self.at.checked_add(4).ok_or(TemplateError::Truncated { at: self.at })?;
-        let Some(quad) = self.bytes.get(self.at..end).and_then(|bytes| <[u8; 4]>::try_from(bytes).ok()) else { return Err(TemplateError::Truncated { at: self.at }) };
-        self.at = end;
+        let quad = self.ahead::<4>()?;
+        self.at = self.at.saturating_add(4);
         Ok(u32::from_le_bytes(quad))
     }
 
@@ -271,9 +270,21 @@ impl Reader<'_> {
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&Self) -> Result<u16, TemplateError>)]
     fn peek(&self) -> Result<u16, TemplateError> {
-        let end = self.at.checked_add(2).ok_or(TemplateError::Truncated { at: self.at })?;
-        let Some(pair) = self.bytes.get(self.at..end).and_then(|bytes| <[u8; 2]>::try_from(bytes).ok()) else { return Err(TemplateError::Truncated { at: self.at }) };
-        Ok(u16::from_le_bytes(pair))
+        Ok(u16::from_le_bytes(self.ahead::<2>()?))
+    }
+
+    /// 次の `N` バイトを、進まずに読む。
+    ///
+    /// # 契約
+    /// - 拒む: `N` バイトが残っていなければ `Truncated`
+    /// - 後: 位置からの `N` バイト @test(templates_round_trip_through_the_encoder)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
+    #[flux_rs::spec(fn(&Self) -> Result<[u8; N], TemplateError>)]
+    fn ahead<const N: usize>(&self) -> Result<[u8; N], TemplateError> {
+        let truncated = TemplateError::Truncated { at: self.at };
+        let end = self.at.checked_add(N).ok_or(truncated)?;
+        self.bytes.get(self.at..end).and_then(|bytes| <[u8; N]>::try_from(bytes).ok()).ok_or(truncated)
     }
 
     /// 位置を 4 バイトの境へ進める (テンプレートの初めから数える)。

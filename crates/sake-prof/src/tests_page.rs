@@ -83,18 +83,22 @@ fn the_summary_names_every_measure_once() {
     let names: BTreeSet<&String> = all.iter().map(|(name, _)| name).collect();
     assert_eq!(names.len(), all.len(), "名前が重なる");
     let value = |name: &str| all.iter().find(|(key, _)| key == name).map(|(_, value)| *value);
-    assert_eq!(value("frames"), Some(2));
-    assert_eq!(value("frame_gap.max"), Some(16));
-    assert_eq!(value("input_to_frame.p50"), Some(6));
-    assert_eq!(value("sound.starved"), Some(1));
-    assert_eq!(value("peak.handles"), Some(7));
-    assert_eq!(value("growth.handles"), Some(4));
-    assert_eq!(value("missing.count"), Some(2));
-    assert_eq!(value("missing.called"), Some(1));
-    assert_eq!(value("calls.captured"), Some(1));
-    assert_eq!(value("blocks.count"), Some(1));
-    assert_eq!(value("stat.jit.compiled"), Some(9));
-    assert_eq!(value("steps.total"), Some(112));
+    for (name, wanted) in [
+        ("frames", 2),
+        ("frame_gap.max", 16),
+        ("input_to_frame.p50", 6),
+        ("sound.starved", 1),
+        ("peak.handles", 7),
+        ("growth.handles", 4),
+        ("missing.count", 2),
+        ("missing.called", 1),
+        ("calls.captured", 1),
+        ("blocks.count", 1),
+        ("stat.jit.compiled", 9),
+        ("steps.total", 112),
+    ] {
+        assert_eq!(value(name), Some(wanted), "{name}");
+    }
     let text = summary(&profile);
     assert!(text.starts_with("end import が無い "), "{text}");
     assert_eq!(text.lines().count(), all.len().saturating_add(1));
@@ -107,11 +111,15 @@ fn the_summary_names_every_measure_once() {
 
 #[test]
 fn guest_time_is_summed_per_module() {
-    assert_eq!(module_of("[ゲスト] game.exe+0x10").as_deref(), Some("game.exe"));
-    assert_eq!(module_of("[ゲスト] 頁 game.exe+0x1000").as_deref(), Some("game.exe"));
-    assert_eq!(module_of("[ゲスト] msvcrt.dll!memcpy").as_deref(), Some("msvcrt.dll"));
-    assert_eq!(module_of("[ゲスト] ?(game.exe+0x20 から間接)").as_deref(), Some("game.exe"));
-    assert_eq!(module_of("[ゲスト] 0x00500000").as_deref(), Some("(イメージの外)"));
+    for (line, module) in [
+        ("[ゲスト] game.exe+0x10", "game.exe"),
+        ("[ゲスト] 頁 game.exe+0x1000", "game.exe"),
+        ("[ゲスト] msvcrt.dll!memcpy", "msvcrt.dll"),
+        ("[ゲスト] ?(game.exe+0x20 から間接)", "game.exe"),
+        ("[ゲスト] 0x00500000", "(イメージの外)"),
+    ] {
+        assert_eq!(module_of(line).as_deref(), Some(module), "{line}");
+    }
     assert_eq!(module_of("[API] kernel32!Sleep"), None);
     // API の下の行は数えず、参照実行の行はそのイメージに数える。
     assert_eq!(modules(&rich()), vec![("game.exe".to_owned(), 67, 570), ("msvcrt.dll".to_owned(), 40, 300), ("(イメージの外)".to_owned(), 5, 10)]);
@@ -169,12 +177,9 @@ fn archives_are_chosen_by_extension() {
 #[test]
 fn entries_are_found_by_name_or_hash() {
     let entries = index(Cursor::new(MANIFEST)).unwrap();
-    assert_eq!(find(&entries, "dd44deadbe").len(), 1);
-    assert_eq!(find(&entries, "ブランド").len(), 1);
-    assert_eq!(find(&entries, "C.lzh").len(), 1);
-    assert_eq!(find(&entries, "a").len(), 1);
-    assert_eq!(find(&entries, "  ").len(), 0);
-    assert_eq!(find(&entries, "ffffffff").len(), 0);
+    for (wanted, found) in [("dd44deadbe", 1), ("ブランド", 1), ("C.lzh", 1), ("a", 1), ("  ", 0), ("ffffffff", 0)] {
+        assert_eq!(find(&entries, wanted).len(), found, "{wanted}");
+    }
     let shown = line(entries.first().unwrap());
     assert!(shown.contains("aa11") && shown.contains("1.0 MiB") && shown.contains("trial") && shown.contains("a_trial.zip"), "{shown}");
 }
@@ -210,13 +215,17 @@ fn the_triage_names_the_stop_and_what_to_do_next() {
     assert!(text.starts_with("{\"end\":\"import が無い "), "{text}");
     assert!(text.contains("\"stop\":{\"eip\":\"0x402000\"") && text.contains("\"stack\":[\"game.exe+0x10\","), "{text}");
     assert!(text.contains("\"missing\":{\"count\":2,\"called\":[\"gdi32.dll!GetPixel\"],\"by_module\":{\"gdi32.dll\":[\"GetPixel\"],\"user32.dll\":["), "{text}");
-    assert!(text.contains("\"user32.dll\":[\"</script><b>@DATA@\"]"), "{text}");
     // 参照実行の理由・段・API・イメージ・ブロック (返った理由は 0 でないものだけ)・数。
-    assert!(text.contains("\"fallbacks\":[{\"name\":\"冷たい入口\""), "{text}");
-    assert!(text.contains("\"apis\":[{\"name\":\"kernel32!Sleep\""), "{text}");
-    assert!(text.contains("\"modules\":[{\"name\":\"game.exe\",\"steps\":67"), "{text}");
-    assert!(text.contains("\"blocks\":[{\"at\":\"game.exe+0x1000\",\"tier\":\"o\",\"calls\":4,\"steps\":80,\"exits\":{\"budget\":1,\"next\":3}}]"), "{text}");
-    assert!(text.contains("\"stats\":{\"jit.compiled\":9}"), "{text}");
+    for part in [
+        "\"fallbacks\":[{\"name\":\"冷たい入口\"",
+        "\"apis\":[{\"name\":\"kernel32!Sleep\"",
+        "\"modules\":[{\"name\":\"game.exe\",\"steps\":67",
+        "\"blocks\":[{\"at\":\"game.exe+0x1000\",\"tier\":\"o\",\"calls\":4,\"steps\":80,\"exits\":{\"budget\":1,\"next\":3}}]",
+        "\"stats\":{\"jit.compiled\":9}",
+        "\"user32.dll\":[\"</script><b>@DATA@\"]",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
     assert!(text.contains("\"experience\":{\"frames\":2,") && text.contains("\"growth\":{\"handles\":4}"), "{text}");
     // 空の欄は書かない。
     assert!(!text.contains("\"notes\"") && !text.contains(":0,") && !text.contains(":0}") && !text.contains("[]") && !text.contains("{}"), "{text}");

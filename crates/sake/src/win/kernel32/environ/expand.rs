@@ -168,11 +168,16 @@ mod tests {
         let mut environment = Environment::default();
         environment.vars.insert(b"SAKEGUEST_VALUE".to_vec(), (b"SAKEGUEST_VALUE".to_vec(), b"xyz".to_vec()));
         environment.vars.insert(b"PCT".to_vec(), (b"PCT".to_vec(), b"1%".to_vec()));
-        assert_eq!(expanded(&environment, b"a%sakeguest_value%b"), Ok(b"axyzb".to_vec()));
-        assert_eq!(expanded(&environment, b"a%NONE%b"), Ok(b"a%NONE%b".to_vec()));
-        assert_eq!(expanded(&environment, b"a%%b"), Ok(b"a%%b".to_vec()));
-        assert_eq!(expanded(&environment, b"a%SAKEGUEST_VALUE"), Ok(b"a%SAKEGUEST_VALUE".to_vec()));
-        assert_eq!(expanded(&environment, b"%PCT%"), Err(Kernel32Case::ExpandPercentInValue));
-        assert_eq!(expanded(&environment, b"%NONE%x%SAKEGUEST_VALUE%"), Err(Kernel32Case::ExpandAfterKeptName));
+        let cases: [(&[u8], Result<&[u8], Kernel32Case>); 6] = [
+            (b"a%sakeguest_value%b", Ok(b"axyzb")),
+            (b"a%NONE%b", Ok(b"a%NONE%b")),
+            (b"a%%b", Ok(b"a%%b")),
+            (b"a%SAKEGUEST_VALUE", Ok(b"a%SAKEGUEST_VALUE")),
+            (b"%PCT%", Err(Kernel32Case::ExpandPercentInValue)),
+            (b"%NONE%x%SAKEGUEST_VALUE%", Err(Kernel32Case::ExpandAfterKeptName)),
+        ];
+        for (text, want) in cases {
+            assert_eq!(expanded(&environment, text), want.map(<[u8]>::to_vec), "{}", String::from_utf8_lossy(text));
+        }
     }
 }
