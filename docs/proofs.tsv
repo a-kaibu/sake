@@ -69,7 +69,7 @@ object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の�
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
-load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
+load_ex_routes	9	measured_flags の全 u32 の旗と、first_load の 7 バイトまでの全ての名前。
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。

@@ -5193,21 +5193,21 @@ verified = ["registry.golden: close.again, close, close.closed"]
 module = "advapi32"
 name = "RegCreateKeyExA"
 contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::NonzeroReservedOrOptions", "Advapi32Case::ClassName", "Advapi32Case::SecurityAttributes", "Advapi32Case::Wow64KeyView", "Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+unsupported = ["Advapi32Case::NonzeroReservedOrOptions", "Advapi32Case::ClassName", "Advapi32Case::SecurityAttributes", "Advapi32Case::Wow64KeyView", "Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
 module = "advapi32"
 name = "RegDeleteKeyA"
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
+unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
 module = "advapi32"
 name = "RegDeleteValueA"
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder"]
+unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
@@ -5228,7 +5228,7 @@ verified = ["registry.golden: flush"]
 module = "advapi32"
 name = "RegOpenKeyA"
 contract = "RegOpenKeyExA と同じく名前の先のキーを開いて *result にハンドルを書き 0、無ければ *result を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは *result を NULL にして ERROR_INVALID_HANDLE。空か NULL の名前は予め決まったキーのハンドルをそのまま書いて 0。HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Direct3D は値が無く、子のキーは Drivers・DX6TextureEnumInclusionList・MostRecentApplication。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::OpenedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+unsupported = ["Advapi32Case::OpenedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["regopen.golden: open.software, open.microsoft, open.missing, open.null_name, open.empty_name, open.user_null, open.bad_handle, open.d3d"]
 
 [[api]]
@@ -5242,21 +5242,21 @@ verified = ["regopen.golden: d3d.values_end"]
 module = "advapi32"
 name = "RegOpenKeyExA"
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0 (終わりの `\\` と続いた `\\\\` は飛ばす)。先頭が `\\` の名前は *result を NULL にして ERROR_BAD_PATHNAME (161)。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::NonzeroOptions", "Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+unsupported = ["Advapi32Case::NonzeroOptions", "Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order", "regslash.golden: open.user.lead_software, open.user.lead_system, open.user.trail_software, open.user.double, open.user.slash_only, open.user.two_slashes, open.machine.lead_deep, open.machine.trail_deep, open.machine.double"]
 
 [[api]]
 module = "advapi32"
 name = "RegQueryValueExA"
 contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
 
 [[api]]
 module = "advapi32"
 name = "RegSetValueExA"
 contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs"]
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
@@ -5297,14 +5297,14 @@ verified = ["classexw.golden: wide_register, folded_register, short_register, cr
 module = "user32"
 name = "RegisterClipboardFormatA"
 contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255OrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
 verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
 
 [[api]]
 module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
-unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255OrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
 verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty", "oncereg.golden: register"]
 
 [[api]]

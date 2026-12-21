@@ -152,6 +152,8 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
             match ctx.env().host.open(&file, OpenHow { read: false, write: true, create: Create::New, truncate: false }) {
                 Ok(opened) => {
                     ctx.env().host.close(opened.file);
+                    let now = ctx.env().host.wall().utc;
+                    ctx.parts().1.files.stamps().born(file.folded(), now);
                     found = Some((number, name));
                     break;
                 }

@@ -128,6 +128,20 @@ pub(super) enum FirstCall {
     Done,
 }
 
+impl FirstCall {
+    /// W の関数を呼んだ (最後のエラーは変えない)。
+    ///
+    /// # 契約
+    /// - 後: まだ呼んでいなければ `WideOnly`、他はそのまま @kani(path_first_call)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(super) const fn wide_called(&mut self) {
+        if matches!(self, FirstCall::Fresh) {
+            *self = FirstCall::WideOnly;
+        }
+    }
+}
+
 /// 規則の答え (返り値の形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {

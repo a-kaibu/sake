@@ -22,6 +22,8 @@ pub(super) mod file;
 pub(super) mod find;
 pub(super) mod findres;
 pub(super) mod folders;
+pub mod fullpath;
+mod duplicate;
 pub(super) mod global;
 pub(super) mod heap;
 pub(super) mod interlocked;
@@ -49,6 +51,7 @@ pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
+mod stat;
 pub(super) mod tempname;
 pub(super) mod semaphore;
 pub(in crate::win) mod slots;
@@ -168,7 +171,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 58] = [
     &tempname::APIS,
     &affinity::APIS,
     &atoms::APIS,
@@ -182,6 +185,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &console::APIS,
     &ctype::APIS,
     &dostime::APIS,
+    &duplicate::APIS,
     &dynamic::APIS,
     &environ::APIS,
     &environ::expand::APIS,
@@ -191,6 +195,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &find::APIS,
     &findres::APIS,
     &folders::APIS,
+    &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
     &interlocked::APIS,
@@ -217,6 +222,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
+    &stat::APIS,
     &fls::APIS,
     &sync::APIS,
     &thread::APIS,

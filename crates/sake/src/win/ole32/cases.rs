@@ -12,9 +12,12 @@ cases! {
         NullOrUnwritableOut = "NULL か書けない出力先",
         OleReservedArg = "OleInitialize の NULL でない予約の引数",
         OleUninitializeWithoutOle = "OLE を初期化していないで COM を初期化しているスレッドの OleUninitialize",
+        OtherInitFlags = "測っていない CoInitializeEx の旗",
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
         ReallocToZero = "ブロックの大きさ 0 への Realloc",
+        ReservedGivenToEx = "CoInitializeEx の NULL でない予約の引数",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
+        SingleOnMultiThread = "複数のスレッドのアパートメントのスレッドの CoInitialize か OleInitialize",
         UnwritableOut = "書けない出力先",
     }
 }

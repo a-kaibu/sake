@@ -70,7 +70,7 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }

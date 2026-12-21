@@ -49,6 +49,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalizeW の長すぎるパス、guest/pathcanon.golden)
+    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)

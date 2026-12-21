@@ -9,13 +9,16 @@ use kome::{Deadline, Instant, Interruptible, WaitMode, WaitStart};
 
 use crate::win::winmm::timer::Periods;
 
-use crate::win::error::{INFINITE, WAIT_FAILED, WinError};
+use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, api, pseudo, unsupported};
 use crate::win::{Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+
+/// SYNCHRONIZE (待つ権利)。
+const SYNCHRONIZE: u32 = 0x0010_0000;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -80,8 +83,8 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 /// 一つのハンドルを `millis` ミリ秒まで、割り込みの受け方 `interruptible` で待つ (`api` は拒むときの名前)。
 ///
 /// # 契約
-/// - 拒む: 疑似ハンドル、ファイルとコンソールとプロセスとレジストリのキーのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。写像のハンドルは ERROR_ACCESS_DENIED で WAIT_FAILED。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 拒む: 疑似ハンドル、ファイルとコンソールとレジストリのキーのハンドルの待機、自分のプロセスのハンドルを 0 ミリ秒の他で待つことなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。自分のプロセスは WAIT_TIMEOUT @test(sake::guests dupself::the_default_host_matches_windows)。写像のハンドルは ERROR_ACCESS_DENIED で WAIT_FAILED。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
@@ -99,8 +102,10 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(api, Kernel32Case::WaitFileOrConsole));
         }
-        Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Section(..)) => return ctx.fail(unwaitable(Unwaitable::Section), WAIT_FAILED),
+        // 自分のプロセスは動いている間は合図されない。
+        Some(Object::Process(access)) if access & SYNCHRONIZE != 0 && millis == 0 => return Ok(Reply::Return(WAIT_TIMEOUT)),
         Some(Object::Process(_)) => return Err(unsupported(api, Kernel32Case::WaitProcess)),
         None => return ctx.fail(unwaitable(Unwaitable::Missing), WAIT_FAILED),
     };

@@ -3,6 +3,8 @@
 
 use kome::ThreadId;
 
+use crate::end::End;
+use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::user32::Hwnd;
 
@@ -31,4 +33,20 @@ pub(super) fn com_initialized(ctx: &Ctx<'_, '_, Shlwapi>, thread: ThreadId) -> b
 #[flux_rs::spec(fn(&Ctx<Shlwapi>, Hwnd, ThreadId) -> bool)]
 pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId) -> bool {
     ctx.view().user32.edit_control(hwnd, thread)
+}
+
+/// UTF-16 の名前 `path` のファイルかディレクトリが有るか (kernel32 の GetFileAttributesW と同じ調べ方)。
+///
+/// # 契約
+/// - 拒む: GetFileAttributesW の拒む名前は `api` の `Unsupported`
+/// - 後: 有れば TRUE (最後のエラーは変えない)、無ければ GetFileAttributesW と同じ最後のエラーで FALSE @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::sig(fn(&mut Ctx<Shlwapi>, &str, u32) -> Result<Reply, End>)]
+pub(super) fn file_exists(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, path: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::folders::file_exists(&mut Ctx::new(win, env, at), api, path)
 }

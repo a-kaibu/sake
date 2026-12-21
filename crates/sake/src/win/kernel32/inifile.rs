@@ -622,7 +622,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
     let transferred = expected;
     let answered = respond(ctx, &query, Some(whole))?;
     let (_, core, env) = ctx.parts();
-    core.files.end(file, transferred, false, env.host);
+    core.files.end(file, transferred, None, env.host);
     core.files.close(file, env.host);
     Ok(answered)
 }

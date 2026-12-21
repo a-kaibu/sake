@@ -115,7 +115,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKe
     let count = face_count(&ttf);
     ctx.dll_mut().register(Source::File(read.path), ttf);
     let (_, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
+    core.files.end(file, expected, None, env.host);
     core.files.close(file, env.host);
     Ok(Answered { value: count, error: WinError::FILE_NOT_FOUND })
 }

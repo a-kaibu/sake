@@ -23,7 +23,7 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     malloc::the_malloc(&mut Ctx::new(win, env, at))
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST。IMalloc::Free で返せる
+/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST と CommandLineToArgvW の答え。IMalloc::Free で返せる
 /// ブロック、guest/shfolder.golden の did)。
 ///
 /// # 契約
@@ -38,6 +38,15 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// 実行ファイルのパス (kernel32 の GetModuleFileNameW と同じ、UTF-16、終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 後: 実行ファイルの完全なパス @test(sake::guests cmdargv::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn exe_path(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
+    ctx.view().exe_path_wide()
 }
 
 /// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。

@@ -11,8 +11,8 @@
 //! `LoadLibraryExA` の LOAD_LIBRARY_AS_DATAFILE は、無いファイル (Delphi・C++Builder の実行時が探す
 //! 言語の資源の DLL「<実行ファイル>.JPN」) を ERROR_FILE_NOT_FOUND で断る (guest/loadex.golden)。
 //! `LoadLibraryExW` は、Windows で測った名前 (API の集まりの名前 api-ms-win-*・ext-ms-win-* と、その行き先の DLL) を
-//! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、最後のエラーも測ったとおりにする
-//! (guest/loadexw.golden)。
+//! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
+//! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -310,9 +310,9 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (u32,
 /// DLL を UTF-16 の名前と旗で読み込む。
 ///
 /// # 契約
-/// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_SEARCH_SYSTEM32 以外の旗、NULL とパスを含む名前、測っていない API の集まりの名前 (その旗で測っていないものも) と
-///   KnownDLLs の名前、読み込んでいないゲストの DLL は `Unsupported`
-/// - 後: 測った名前は、行き先が読み込んだゲストの DLL ならその基底、他はその行き先の DLL を読み込んだ数を一つ増やしてハンドルを返し、最後のエラーを測ったとおりにする。読み込んだゲストの
+/// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_SEARCH_SYSTEM32 以外の旗、NULL とパスを含む名前、測っていない API の集まりの名前と
+///   KnownDLLs の名前、Windows で読み込んであったかを測っていない行き先 (combase・user32)、読み込んでいないゲストの DLL は `Unsupported`
+/// - 後: 測った名前は、行き先が読み込んだゲストの DLL ならその基底、他はその行き先の DLL を読み込んだ数を一つ増やしてハンドルを返し、行き先が Windows で初めて読み込まれたなら最後のエラーを測った値にする (他は変えない)。読み込んだゲストの
 ///   DLL と実行ファイルはその基底。どれでもなければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
@@ -324,7 +324,9 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     if file != 0 {
         return Err(unsupported(API, Kernel32Case::NonzeroReservedArg));
     }
-    let Some(system32) = search_system32(flags) else { return Err(unsupported(API, Kernel32Case::OtherLoadFlags)) };
+    if !measured_flags(flags) {
+        return Err(unsupported(API, Kernel32Case::OtherLoadFlags));
+    }
     if name.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullName));
     }
@@ -338,21 +340,19 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     let wanted = compared(&text);
     let stem = module_stem(&wanted).to_owned();
     if let Some(route) = route_of(&stem) {
-        if route.after(system32) == After::Unmeasured {
-            return Err(unsupported(API, Kernel32Case::ApisetUnmeasured));
-        }
         // 行き先が sake のゲストの DLL (kernelbase.dll) なら、その DLL (GetModuleHandleA と同じハンドル)。
         let guest = [route.target, ".dll"].concat();
         if let Some(base) = ctx.core().modules.iter().find(|loaded| loaded.name == guest).map(|loaded| loaded.base) {
-            if let After::Set(error) = route.after(system32) {
-                ctx.set_last_error(error)?;
-            }
             return Ok(Reply::Return(base));
         }
+        let error = match first_load(route.target) {
+            First::Keep => None,
+            First::Set(error) => ctx.dll().first_load_in_windows(route.target).ok_or(unsupported(API, Kernel32Case::ApisetHostMaybeLoaded))?.then_some(error),
+        };
         let path = if route.name == route.target { Some(named_path(&text)) } else { APISET_PATHS.iter().find(|(host, _)| *host == route.target).map(|(_, path)| (*path).to_owned()) };
         count_load(ctx.dll_mut(), API, route.target, path)?;
         let handle = needs::table_handle(ctx, route.target)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
-        if let After::Set(error) = route.after(system32) {
+        if let Some(error) = error {
             ctx.set_last_error(error)?;
         }
         return Ok(Reply::Return(handle));
@@ -431,8 +431,8 @@ fn guest_module(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) ->
 /// 名前の DLL を読み込み、そのハンドルを返す (`LoadLibraryA` と旗 0 の `LoadLibraryExA`)。
 ///
 /// # 契約
-/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先 (combase) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
+/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先か combase は `Unsupported`
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先と combase は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -455,9 +455,9 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
     }
     let stem = module_stem(&wanted).to_owned();
     if let Some(&(_, path)) = APISET_PATHS.iter().find(|(host, _)| *host == stem)
-        && !served(&stem)
+        && (!served(&stem) || first_load(&stem) != First::Keep)
     {
-        // 表の無い API の集まりの行き先 (combase) は、API の集まりの名前で読み込んだ後なら同じハンドル (guest/apisetcom.golden の
+        // API の集まりの行き先のうち、表の無い DLL と初めての読み込みが最後のエラーを変える DLL (combase) は、API の集まりの名前で読み込んだ後なら同じハンドル (guest/apisetcom.golden の
         // same_combase)。初めて名前で読み込むことは測っていない。
         if load_state(&ctx.dll().table_modules, &stem).0 {
             return Err(unsupported(api, Kernel32Case::UnloadedApisetHost));
@@ -727,7 +727,7 @@ use paths::Release;
 use fullname::load_full_name;
 mod absent;
 mod routes;
-use routes::{After, route_of, search_system32};
+use routes::{First, first_load, measured_flags, route_of};
 mod fullname;
 
 #[cfg(kani)]

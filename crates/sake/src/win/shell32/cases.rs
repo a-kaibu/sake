@@ -9,6 +9,7 @@ cases! {
         HeapExhausted = "ITEMIDLIST のブロックを取れないヒープ",
         UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
+        UnreadableCommandLine = "NULL か読めないコマンド行",
         UnreadableItemList = "読めない ITEMIDLIST",
         UnwritableBuffer = "書けない入れ物",
         UnwritableOut = "書けない出力先",

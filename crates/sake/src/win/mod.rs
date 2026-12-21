@@ -28,7 +28,8 @@ mod imm32;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
-pub mod comctl32;
+pub mod combase;
+mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
@@ -340,6 +341,8 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// combase の状態 (無い)。
+    combase: combase::Combase,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// ws2_32 の状態 (始めた数)。
@@ -551,6 +554,7 @@ impl Windows {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            combase: combase::Combase,
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),

@@ -340,9 +340,10 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                self.core.files.resize(key, len);
+                self.core.files.resize(key, len, env.host.wall().utc);
             }
-            self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
+            let wrote = matches!(direction, Direction::Write).then(|| env.host.wall().utc);
+            self.core.files.end(key, u64::from(done), wrote, env.host);
         }
         Ok(())
     }
@@ -367,7 +368,7 @@ impl Windows {
             if let Some(key) = file
                 && !settled
             {
-                self.core.files.end(key, 0, false, env.host);
+                self.core.files.end(key, 0, None, env.host);
             }
         }
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
@@ -378,7 +379,7 @@ impl Windows {
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
             }
             if answer.is_none() {
-                self.core.files.end(file, 0, false, env.host);
+                self.core.files.end(file, 0, None, env.host);
                 self.core.files.close(file, env.host);
             }
         }

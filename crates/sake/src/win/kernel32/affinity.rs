@@ -29,19 +29,19 @@ pub static APIS: [Api; 3] = [
 pub(in crate::win) const PROCESSORS: u32 = 0xF;
 
 /// プロセスの権利のすべて (PROCESS_ALL_ACCESS)。
-const ALL_ACCESS: u32 = 0x001F_FFFF;
+pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
 /// PROCESS_QUERY_INFORMATION。
 const QUERY_INFORMATION: u32 = 0x400;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの ID なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 自分のプロセスの ID なら 権利と継承の印を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
+fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
     if access & !ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
@@ -53,6 +53,7 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let handle = ctx.parts().1.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.parts().1.handles.set_inherited(handle, inherit != 0);
     Ok(Reply::Return(handle.0))
 }
 
@@ -70,7 +71,7 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
         match ctx.core().handles.get(Handle(handle)) {
             Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
             Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryInformation)),
-            Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+            Some(Object::Key(..)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
             Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
                 return ctx.fail(WinError::INVALID_HANDLE, FALSE);
             }

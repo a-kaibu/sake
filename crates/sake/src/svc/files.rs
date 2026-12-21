@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::host::{FileToken, HostPath, Namespace};
 use crate::svc::attributes::Marks;
+use crate::svc::stamps::Stamps;
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -32,8 +33,8 @@ pub struct OpenFile {
     write: bool,
     share: Share,
     position: u64,
-    /// ゲストがまだ閉じていないか。
-    held: bool,
+    /// ゲストがまだ閉じていないハンドルの数。
+    handles: u32,
     /// 終端していない要求の数。
     in_flight: u32,
     /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
@@ -80,6 +81,14 @@ impl OpenFile {
         self.position
     }
 
+    /// ゲストがまだ閉じていないか。
+    ///
+    /// # 契約
+    /// - 後: 閉じていないハンドルが一つ以上あるか @test(open_files_follow_the_model)
+    const fn held(&self) -> bool {
+        self.handles > 0
+    }
+
     /// 終端していない要求があるか。
     ///
     /// # 契約
@@ -111,9 +120,30 @@ pub struct Files {
     lengths: BTreeMap<HostPath, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
     marks: BTreeMap<HostPath, Marks>,
+    /// 名前の時刻と番号 (同じく実行の間だけ覚える)。
+    stamps: Stamps,
 }
 
 impl Files {
+    /// 名前の時刻と番号の表。
+    ///
+    /// # 契約
+    /// - 後: この表の時刻と番号 @test(open_files_follow_the_model)
+    #[must_use]
+    pub const fn stamps(&mut self) -> &mut Stamps {
+        &mut self.stamps
+    }
+
+    /// ゲストが閉じていないファイルの道筋。
+    ///
+    /// # 契約
+    /// - 拒む: ゲストが閉じたか無い鍵なら `None`
+    /// - 後: そのファイルの道筋 (大文字と小文字の違いを除いた形) @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn path(&self, key: FileKey) -> Option<&HostPath> {
+        self.get(key).map(|file| &file.path)
+    }
+
     /// 道筋 `path` の名前の属性を `marks` にする (作ったとき、属性を変えたとき、写した先)。
     ///
     /// # 契約
@@ -127,13 +157,14 @@ impl Files {
         }
     }
 
-    /// 道筋 `path` の名前の属性を忘れる (消したとき)。
+    /// 道筋 `path` の名前の属性と時刻と番号を忘れる (消したとき)。
     ///
     /// # 契約
-    /// - 後: `path` の印は覚えていない @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.marks
+    /// - 後: `path` の印と時刻と番号は覚えていない @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self.marks, self.stamps
     pub fn unmark(&mut self, path: &HostPath) {
         self.marks.remove(path);
+        self.stamps.forget(path);
     }
 
     /// 道筋 `path` の名前の覚えている属性。
@@ -153,7 +184,7 @@ impl Files {
     #[must_use]
     pub fn conflicts(&self, path: &HostPath, read: bool, write: bool, share: Share) -> bool {
         self.open.values().any(|file| {
-            file.held && file.path == *path && ((read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write))
+            file.held() && file.path == *path && ((read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write))
         })
     }
 
@@ -165,7 +196,7 @@ impl Files {
     pub fn shares(&self, path: &HostPath) -> Vec<Share> {
         let mut shares = Vec::new();
         for file in self.open.values() {
-            if file.held && file.path == *path {
+            if file.held() && file.path == *path {
                 shares.push(file.share);
             }
         }
@@ -178,7 +209,7 @@ impl Files {
     /// - 後: ゲストが閉じていないどれかの道筋が `path` より長く `path` で始まるか @test(open_files_follow_the_model)
     #[must_use]
     pub fn held_below(&self, path: &HostPath) -> bool {
-        self.open.values().any(|file| file.held && file.path.parts().len() > path.parts().len() && file.path.parts().starts_with(path.parts()))
+        self.open.values().any(|file| file.held() && file.path.parts().len() > path.parts().len() && file.path.parts().starts_with(path.parts()))
     }
 
     /// `path` を開いたものが表に残っているか (ゲストが閉じて要求の終端を待つものも含める)。
@@ -190,15 +221,16 @@ impl Files {
         self.open.values().any(|file| file.path == *path)
     }
 
-    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・属性を `to` の下へ付け替え、移す前の `to` の長さと属性を忘れる。
+    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・属性・時刻と番号を `to` の下へ付け替え、移す前の `to` のものを忘れる。
     ///
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
-    /// - 後: `from` で始まる道筋の開いたもの・長さ・属性は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと属性は消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.marks
+    /// - 後: `from` で始まる道筋の開いたもの・長さ・属性・時刻と番号は、同じ残りを `to` に付けた道筋のものになる。`to` の前のものは消える @test(open_files_follow_the_model)
+    /// - 変える: self.open, self.lengths, self.marks, self.stamps
     pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
         self.lengths.remove(to);
         self.marks.remove(to);
+        self.stamps.renamed(from, to);
         for file in self.open.values_mut() {
             if let Some(path) = rebased(&file.path, from, to) {
                 file.path = path;
@@ -234,7 +266,7 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false });
         key
     }
 
@@ -251,6 +283,19 @@ impl Files {
         self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
     }
 
+    /// 表にある (ゲストが閉じて要求の終端を待つものも含む) 道筋 `path` の今の長さ。
+    ///
+    /// # 契約
+    /// - 拒む: `path` を開いたものが表に無ければ `None`
+    /// - 後: その道筋の今の長さ @test(open_files_follow_the_model)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, &HostPath) -> Option<u64>)]
+    pub fn known_length(&self, path: &HostPath) -> Option<u64> {
+        self.lengths.get(path).copied()
+    }
+
     /// 次に読み書きする位置を変える。
     ///
     /// # 契約
@@ -260,7 +305,7 @@ impl Files {
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
     pub fn seek(&mut self, key: FileKey, position: u64) {
-        if let Some(file) = self.open.get_mut(&key).filter(|file| file.held) {
+        if let Some(file) = self.open.get_mut(&key).filter(|file| file.held()) {
             file.position = position;
         }
     }
@@ -272,7 +317,7 @@ impl Files {
     /// - 後: そのファイル @test(open_files_follow_the_model)
     #[must_use]
     pub fn get(&self, key: FileKey) -> Option<&OpenFile> {
-        self.open.get(&key).filter(|file| file.held)
+        self.open.get(&key).filter(|file| file.held())
     }
 
     /// 未完了の要求を一つ数える。
@@ -286,42 +331,46 @@ impl Files {
         }
     }
 
-    /// 要求が終端した。`advance` だけ位置を進め (書き込みなら長さを位置まで伸ばし)、閉じられていて
-    /// 他に要求が無ければホストでも閉じる。
+    /// 要求が終端した。`advance` だけ位置を進め (`wrote` が時刻なら、その時刻に書いたものとして長さを位置まで伸ばし)、
+    /// 閉じられていて他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら書いた印を付けて道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
-    /// - 変える: self.lengths, self.open, storage
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、書いた時刻を `wrote` にする。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 変える: self.lengths, self.open, self.stamps, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
-    #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, bool, &mut N))]
-    pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut N) {
+    #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, Option<u64>, &mut N))]
+    pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: Option<u64>, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
-        file.wrote |= wrote;
-        if wrote && let Some(len) = self.lengths.get_mut(&file.path) {
-            *len = (*len).max(file.position);
+        if let Some(now) = wrote {
+            file.wrote = true;
+            if let Some(len) = self.lengths.get_mut(&file.path) {
+                *len = (*len).max(file.position);
+            }
+            self.stamps.wrote(&file.path, now);
         }
         self.sweep(key, storage);
     }
 
-    /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
+    /// ファイルの長さを変える要求 (SetEndOfFile) が時刻 `now` に済んだ。位置は変えない。
     ///
     /// # 契約
-    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足す @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.marks
+    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、書いた時刻を `now` にする @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.marks, self.stamps
     ///
-    /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
-    pub fn resize(&mut self, key: FileKey, len: u64) {
+    /// 篩型で絞らない: 長さと時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, u64, u64))]
+    pub fn resize(&mut self, key: FileKey, len: u64, now: u64) {
         let Some(file) = self.open.get(&key) else { return };
         if let Some(known) = self.lengths.get_mut(&file.path) {
             *known = len;
         }
         // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
         let path = file.path.clone();
+        self.stamps.wrote(&path, now);
         self.archive(&path);
     }
 
@@ -336,16 +385,27 @@ impl Files {
         }
     }
 
-    /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
+    /// 開いたファイルのハンドルを一つ写した (DuplicateHandle)。位置も共有の条件も同じものを共にする。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 後: ゲストが閉じていなければハンドルの数を一つ増やす。他は何もしない @test(open_files_follow_the_model)
+    /// - 変える: self.open
+    pub fn duplicated(&mut self, key: FileKey) {
+        if let Some(file) = self.open.get_mut(&key).filter(|file| file.held()) {
+            file.handles = file.handles.saturating_add(1);
+        }
+    }
+
+    /// ゲストがファイルのハンドルを一つ閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
+    ///
+    /// # 契約
+    /// - 後: ハンドルの数を一つ減らし、残っていれば他は変えない。最後のハンドルなら、書いていれば道筋の印に ARCHIVE を足し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.open, self.marks, storage
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
         let mut written = None;
         if let Some(file) = self.open.get_mut(&key) {
-            file.held = false;
-            written = file.wrote.then(|| file.path.clone());
+            file.handles = file.handles.saturating_sub(1);
+            written = (!file.held() && file.wrote).then(|| file.path.clone());
         }
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(path) = written {
@@ -391,7 +451,7 @@ impl Files {
     /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
     /// - 変える: self.lengths, self.open, storage
     fn sweep<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
-        if self.open.get(&key).is_some_and(|file| !file.held && file.in_flight == 0)
+        if self.open.get(&key).is_some_and(|file| !file.held() && file.in_flight == 0)
             && let Some(file) = self.open.remove(&key)
         {
             storage.close(file.token);
@@ -407,7 +467,7 @@ impl Files {
 /// # 契約
 /// - 拒む: `path` が `from` で始まらなければ `None`
 /// - 後: `to` に `path` の `from` の後の残りを足した道筋 @test(open_files_follow_the_model)
-fn rebased(path: &HostPath, from: &HostPath, to: &HostPath) -> Option<HostPath> {
+pub(super) fn rebased(path: &HostPath, from: &HostPath, to: &HostPath) -> Option<HostPath> {
     let rest = path.parts().strip_prefix(from.parts())?;
     Some(HostPath::new(to.parts().iter().chain(rest).cloned().collect()))
 }

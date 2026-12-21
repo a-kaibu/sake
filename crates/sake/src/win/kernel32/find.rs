@@ -6,8 +6,8 @@
 //! - 見つかれば WIN32_FIND_DATAA を書いて検索のハンドルを返し、最後のエラーは変えない。属性はファイルが
 //!   FILE_ATTRIBUTE_ARCHIVE (FILE_ATTRIBUTE_TEMPORARY で作ったものはそれも)、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
 //!   GetFileAttributesA と同じ)。8.3 の別名は空 (CI の実機は 8.3 の名前を作らない)。dwReserved0 は実機が決まった値を
-//!   書かないので 0。三つの時刻は、sake の記憶域が時刻を持たないので今の時刻 (実機で作ったばかりのファイルの時刻は
-//!   今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
+//!   書かないので 0。三つの時刻は [`crate::svc::stamps`] が
+//!   実行の間だけ覚えるもの (実機で作ったばかりのファイルの時刻は今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
 //! - 失敗は INVALID_HANDLE_VALUE で何も書かない: 無いファイル・合うものが無い型紙は ERROR_FILE_NOT_FOUND、無い
 //!   ディレクトリは ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER。
 //! - FindNextFileA は次を書いて TRUE (最後のエラーは変えない)、終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。
@@ -61,6 +61,7 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{HostPath, ListedKind, StorageError};
+use crate::svc::stamps::Stamp;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -88,6 +89,8 @@ struct Found {
     attributes: u32,
     /// 長さ。
     len: u64,
+    /// 時刻。
+    stamp: Stamp,
 }
 
 /// 検索のハンドルの表。
@@ -122,21 +125,21 @@ impl Finds {
 ///
 /// # 契約
 /// - 拒む: 長すぎる名前、書けない出力先は `api` の `Unsupported`
-/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::guests findfile::the_default_host_matches_windows)
+/// - 後: 属性、作った・触れた・書いた時刻、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, &Found, u64) -> Result<(), End>)]
-fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, &Found) -> Result<(), End>)]
+fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, found: &Found) -> Result<(), End> {
     if found.name.len() >= NAME_LEN {
         return Err(unsupported(api, Kernel32Case::NameTooLong));
     }
     let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(|half| u32::try_from(half).unwrap_or(u32::MAX));
     let mut bytes = Vec::with_capacity(4 + 24 + 16 + NAME_LEN + ALTERNATE_LEN);
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
-    for _ in 0..3 {
-        bytes.extend_from_slice(&now.to_le_bytes());
+    for time in [found.stamp.created, found.stamp.accessed(), found.stamp.written] {
+        bytes.extend_from_slice(&time.to_le_bytes());
     }
     for word in [high, low, 0, 0] {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -193,6 +196,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
     let dots = [".", ".."].map(|dot| (Wtf8::from(dot), ListedKind::Directory));
     // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
     // のどれも、C:\Windows\*.* と違って一つも返さない)。
+    let now = ctx.env().host.wall().utc;
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
     all.extend(dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty())));
@@ -202,12 +206,14 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
             continue;
         }
         let name = encode_name(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
-        let marks = ctx.core().files.marks(&marked_path(&wanted.dir, &entry));
+        let path = marked_path(&wanted.dir, &entry);
+        let marks = ctx.core().files.marks(&path);
+        let stamp = ctx.parts().1.files.stamps().of(&path, now);
         let (attributes, len) = match kind {
             ListedKind::File { len } => (file_bits(marks), len),
             ListedKind::Directory => (directory_bits(marks), 0),
         };
-        found.push(Found { name, attributes, len });
+        found.push(Found { name, attributes, len, stamp });
     }
     Ok(Ok(found))
 }
@@ -232,8 +238,7 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
     };
     let handle = ctx.dll().finds.next;
     let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, Kernel32Case::ExhaustedFindHandle))?;
-    let now = ctx.env().host.wall().utc;
-    write_found(ctx, API, data, &first, now)?;
+    write_found(ctx, API, data, &first)?;
     ctx.dll_mut().finds.next = next;
     ctx.dll_mut().finds.open.insert(handle, found);
     Ok(Reply::Return(handle))
@@ -255,8 +260,7 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
     let Some(next) = rest.pop_front() else {
         return ctx.fail(WinError::NO_MORE_FILES, FALSE);
     };
-    let now = ctx.env().host.wall().utc;
-    write_found(ctx, API, data, &next, now)?;
+    write_found(ctx, API, data, &next)?;
     Ok(Reply::Return(TRUE))
 }
 

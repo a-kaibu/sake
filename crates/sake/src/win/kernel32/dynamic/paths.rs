@@ -114,6 +114,18 @@ impl Kernel32 {
         })
     }
 
+    /// これから読み込む表の DLL `target` が、Windows で初めて読み込まれるか。
+    ///
+    /// # 契約
+    /// - 拒む: 読み込んだ測っていない DLL が `target` を読み込んでいるかを測っていなければ `None`
+    /// - 後: 読み込んだままなら偽。combase は、それを使う ole32 が読み込んであれば偽 (guest/winrtinit.golden)。どこからも読み込まれていないと測った組なら真 (guest/loadexw.golden) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+    pub(super) fn first_load_in_windows(&self, target: &str) -> Option<bool> {
+        if self.loaded(target) || (target == "combase" && self.loaded("ole32")) {
+            return Some(false);
+        }
+        self.unloaded_is_absent(target).then_some(true)
+    }
+
     /// 読み込んだクラスだけの DLL ([`CLASS_DLLS`]) に、使った組で `stem` が読み込まれていなかったと測っていないものがあるか。
     ///
     /// # 契約

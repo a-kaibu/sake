@@ -39,11 +39,11 @@ const fn forbidden(unit: u16) -> bool {
 }
 
 /// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
-const BACKSLASH: u16 = 0x5C;
+pub(super) const BACKSLASH: u16 = 0x5C;
 const SLASH: u16 = 0x2F;
-const COLON: u16 = 0x3A;
-const DOT: u16 = 0x2E;
-const SPACE: u16 = 0x20;
+pub(super) const COLON: u16 = 0x3A;
+pub(super) const DOT: u16 = 0x2E;
+pub(super) const SPACE: u16 = 0x20;
 const LESS: u16 = 0x3C;
 const GREATER: u16 = 0x3E;
 const QUOTE: u16 = 0x22;
@@ -58,7 +58,7 @@ const STAR: u16 = 0x2A;
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::sig(fn(u16) -> bool)]
-const fn separator(unit: u16) -> bool {
+pub(super) const fn separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH
 }
 
@@ -80,7 +80,7 @@ fn ascii_units(text: &[u8]) -> Vec<u16> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16], &[u8]) -> bool)]
-fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
+pub(super) fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
 
@@ -92,7 +92,7 @@ fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, PathError>)]
-fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
+pub(super) fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
     match code_page {
         CodePage::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
         CodePage::Japanese => {
@@ -124,7 +124,7 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
-fn is_device(part: &[u16]) -> bool {
+pub(super) fn is_device(part: &[u16]) -> bool {
     let mut stem = part.split(|unit| *unit == DOT).next().unwrap_or(part);
     while let Some((&SPACE, rest)) = stem.split_last() {
         stem = rest;
@@ -281,15 +281,6 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
     Ok(HostPath::new(parts))
 }
 
-/// 完全な名前 (`GetFullPathNameA` の答え)。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FullName {
-    /// `C:\` から始まる名前のバイト (終わりの 0 を含めない)。
-    pub bytes: Vec<u8>,
-    /// 最後の部分の始まりのバイトの位置。名前が区切りで終わるときは無い。
-    pub part: Option<usize>,
-}
-
 /// UTF-16 の単位の並び `text` を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
@@ -330,44 +321,11 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
     encode_units(&name.to_units(), code_page)
 }
 
-/// `name` の、現在のディレクトリ `current` での完全な名前。
+/// 現在のディレクトリ `current` の名前の UTF-16 の単位。
 ///
 /// # 契約
-/// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
-/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
-pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
-    let path = resolve(name, code_page, current)?;
-    let Some((last, parents)) = path.parts().split_last() else {
-        return Err(PathError::Unsupported(Kernel32Case::RootFullName));
-    };
-    let decoded = decode(name, code_page)?;
-    let trailing = decoded.last().copied().is_some_and(separator);
-    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
-    let mut text = ascii_units(if decoded.starts_with(&ascii_units(b"c:")) { b"c:\\" } else { b"C:\\" });
-    for parent in parents {
-        text.extend(parent.to_units());
-        text.push(BACKSLASH);
-    }
-    let before = encode_units(&text, code_page)?.len();
-    text.extend(last.to_units());
-    if trailing {
-        text.push(BACKSLASH);
-    }
-    Ok(FullName { bytes: encode_units(&text, code_page)?, part: (!trailing).then_some(before) })
-}
-
-/// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
-///
-/// # 契約
-/// - 拒む: `code_page` に無い文字は扱わない
-/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
-pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests fullpathw::the_default_host_matches_windows)
+pub(super) fn current_units(current: &HostPath) -> Vec<u16> {
     let mut text = ascii_units(b"C:\\");
     for (at, part) in current.parts().iter().enumerate() {
         if at > 0 {
@@ -375,7 +333,19 @@ pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, 
         }
         text.extend(part.to_units());
     }
-    encode_units(&text, code_page)
+    text
+}
+
+/// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
+///
+/// # 契約
+/// - 拒む: `code_page` に無い文字は扱わない
+/// - 後: [`current_units`] のバイト @test(sake::guests curdir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
+pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    encode_units(&current_units(current), code_page)
 }
 
 /// FindFirstFileA の名前を分けた結果: 探すディレクトリと、最後の部分の型紙。

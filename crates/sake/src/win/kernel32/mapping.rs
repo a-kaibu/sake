@@ -448,7 +448,7 @@ fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, prote
     if high != 0 {
         return Err(unsupported(API, Kernel32Case::MappingOver4GiB));
     }
-    let name = objects::read_name(ctx, API, name)?.given();
+    let name = objects::read_name(ctx, API, name)?.given(API)?;
     let existing = name.as_ref().and_then(|name| ctx.dll().objects.find(name));
     let spec = match (section_spec(protect), low) {
         (SectionSpec::Unsupported(case), _) => return Err(unsupported(API, case)),
@@ -509,6 +509,7 @@ fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name):
     match objects::read_name(ctx, API, name)? {
         Name::Null => ctx.fail(WinError::INVALID_PARAMETER, 0),
         Name::Empty => Err(unsupported(API, Kernel32Case::EmptyMappingName)),
+        Name::MissingDirectory => Err(unsupported(API, Kernel32Case::NameWithBackslash)),
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
             Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),
@@ -558,7 +559,7 @@ fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access
     }
     let (key, rights) = match ctx.core().handles.get(Handle(mapping)) {
         Some(Object::Section(key, rights)) => (key, rights),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_)) | None => {
             return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
         }
     };
