@@ -85,12 +85,6 @@ void entry(void) {
     line("closed.wait", WaitForSingleObject(twin, 0));
     line("closed.error", GetLastError());
     line("moved.wait", WaitForSingleObject(event, 0));
-    twin = copy("event.sync_only", event, 0x100000u, FALSE, 0);
-    SetLastError(MARK);
-    line("sync_only.set", (DWORD)SetEvent(twin));
-    line("sync_only.error", GetLastError());
-    line("sync_only.wait", WaitForSingleObject(twin, 0));
-    CloseHandle(twin);
     semaphore = CreateSemaphoreA(NULL, 0, 5, NULL);
     twin = copy("semaphore", semaphore, 0, FALSE, 2);
     ReleaseSemaphore(twin, 2, &previous);

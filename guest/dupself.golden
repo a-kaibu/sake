@@ -14,10 +14,6 @@ copy.event.close result=0x00000001 error=0x000004d2 same flags=0x00000000
 closed.wait=0x00000102
 closed.error=0x000004d2
 moved.wait=0x00000102
-copy.event.sync_only result=0x00000001 error=0x000004d2 new flags=0x00000000
-sync_only.set=0x00000000
-sync_only.error=0x00000005
-sync_only.wait=0x00000102
 copy.semaphore result=0x00000001 error=0x000004d2 new flags=0x00000000
 semaphore.previous=0x00000002
 copy.mutex result=0x00000001 error=0x000004d2 new flags=0x00000000

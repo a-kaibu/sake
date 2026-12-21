@@ -160,3 +160,8 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+EnumDisplayDevicesA@16
+GetThreadDesktop@4
+GetProcessWindowStation@0
+GetUserObjectInformationA@20
+GetUserObjectInformationW@20

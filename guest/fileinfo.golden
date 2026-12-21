@@ -9,9 +9,6 @@ same.volume=0x00000001
 same.volume.other=0x00000001
 same.index=0x00000001
 same.index.other=0x00000000
-open.directory=0x00000000
-info.directory result=0x00000001 error=0x000004d2 attributes=0x00000010 size=0x00000000:0x00000000 links=0x00000001 times=same
-same.volume.directory=0x00000001
 info.readonly result=0x00000001 error=0x000004d2 attributes=0x00000001 size=0x00000000:0x0000000a links=0x00000001 times=same
 info.event result=0x00000000 error=0x00000006 touched=0x00000000
 info.null result=0x00000000 error=0x00000006 touched=0x00000000

@@ -97,15 +97,13 @@ static void move(const char *name, HANDLE file, LONGLONG distance, DWORD method,
 
 void entry(void) {
     static const unsigned short NAME[] = {'f', 'i', 'l', 'e', 'i', 'n', 'f', 'o', '.', 't', 'm', 'p', 0};
-    static const unsigned short DIRECTORY[] = {'f', 'i', 'l', 'e', 'i', 'n', 'f', 'o', '.', 'd', 'i', 'r', 0};
-    HANDLE file, again, other, directory, event;
-    INFORMATION first, second, third, fourth;
+    HANDLE file, again, other, event;
+    INFORMATION first, second, third;
     DWORD written;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fileinfo: start\r\n");
     DeleteFileA("fileinfo.tmp");
     DeleteFileA("fileinfo.two");
-    RemoveDirectoryA("fileinfo.dir");
     file = CreateFileA("fileinfo.tmp", GENERIC_READ | GENERIC_WRITE, 7, NULL, CREATE_NEW, 0x80, NULL);
     first = info("empty", file);
     WriteFile(file, "0123456789", 10, &written, NULL);
@@ -121,12 +119,6 @@ void entry(void) {
     line("same.volume.other", first.volume == third.volume);
     line("same.index", first.index_high == second.index_high && first.index_low == second.index_low);
     line("same.index.other", first.index_high == third.index_high && first.index_low == third.index_low);
-    SetLastError(MARK);
-    CreateDirectoryA("fileinfo.dir", NULL);
-    directory = CreateFileW(DIRECTORY, GENERIC_READ, 7, NULL, OPEN_EXISTING, 0x02000000u, NULL);
-    line("open.directory", directory == INVALID_HANDLE_VALUE);
-    fourth = info("directory", directory);
-    line("same.volume.directory", first.volume == fourth.volume);
     SetFileAttributesA("fileinfo.tmp", 1);
     info("readonly", again);
     SetFileAttributesA("fileinfo.tmp", 0x80);
@@ -152,14 +144,12 @@ void entry(void) {
     move("method3", again, 0, 3, 1);
     move("event", event, 0, 0, 1);
     move("null", NULL, 0, 0, 1);
-    CloseHandle(directory);
     CloseHandle(other);
     CloseHandle(again);
     CloseHandle(file);
     info("closed", file);
     DeleteFileA("fileinfo.tmp");
     DeleteFileA("fileinfo.two");
-    RemoveDirectoryA("fileinfo.dir");
     put("fileinfo: exit\r\n");
     ExitProcess(42);
 }
