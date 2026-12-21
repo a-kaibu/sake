@@ -1,21 +1,11 @@
 //! ローダの錠: DLL の初期化の関数を呼ぶ間と、ゲストの DLL の読み込みと解放の間、一つのスレッドだけが持つ (guest/loaderlock.golden)。
 //!
-//! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、待つ前の所をやり直す ([`Retry`])。
+//! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、呼ばれた入口からやり直す。
 
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use crate::end::{End, or_limit};
-use crate::win::callback::Ending;
 use crate::win::{Env, Pending, Reply, Windows, state};
-
-/// 錠を待ち終えたスレッドが続ける所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Retry {
-    /// 呼ばれた入口。レジスタは待つ前のままなので、入口からやり直す。
-    Gate,
-    /// 終わりの知らせ ([`Windows::detach`])。
-    Detach(Ending),
-}
 
 /// 錠の状態。
 #[derive(Debug, Default)]
@@ -48,15 +38,15 @@ pub(super) const fn entered(depth: u32, mine: bool) -> Option<u32> {
 }
 
 impl Windows {
-    /// スレッド `thread` がローダの錠に入る。他のスレッドが持っていれば、空くまで待つ答えを返し、空いたら `retry` から続ける。
+    /// スレッド `thread` がローダの錠に入る。他のスレッドが持っていれば、空くまで待つ答えを返し、空いたら呼ばれた入口からやり直す。
     ///
     /// # 契約
     /// - 拒む: 深さか待つ数があふれれば内部の不変条件の違反、合図を作れなければ `Limit`、kome の失敗は `End`
     /// - 後: 空いているか自分が持っていれば一つ深く入って `None`。他のスレッドが持っていれば待つ数を足して、スレッドを止める答え @test(sake::guests loaderlock::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Retry) -> Result<Option<Reply>, End>)]
-    pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, retry: Retry) -> Result<Option<Reply>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<Reply>, End>)]
+    pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<Reply>, End> {
         let process = self.core.process;
         let lock = &mut self.kernel32.loader.lock;
         let (depth, mine) = lock.owner.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
@@ -66,20 +56,19 @@ impl Windows {
             return Ok(None);
         }
         let waiting = lock.waiting.checked_add(1).ok_or(state("ローダの錠を待つスレッドの数があふれた"))?;
-        let wake = match lock.wake {
-            Some(wake) => wake,
-            None => {
-                let wake = or_limit(env.kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-                lock.wake = Some(wake);
-                wake
-            }
+        let wake = if let Some(wake) = lock.wake {
+            wake
+        } else {
+            let wake = or_limit(env.kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+            lock.wake = Some(wake);
+            wake
         };
         // 残った合図 (起こしたスレッドが待たずに終わった) は受け取ってから待ち直す。
         for _ in 0..2 {
             match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))?.map_err(End::Limit)? {
                 WaitStart::Blocked => {
                     lock.waiting = waiting;
-                    return Ok(Some(Reply::Block(Pending::Loader(retry))));
+                    return Ok(Some(Reply::Block(Pending::Loader)));
                 }
                 WaitStart::Done(_) => {}
             }

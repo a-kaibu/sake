@@ -91,7 +91,11 @@ impl Windows {
     /// 完全な名前 `path` の、読み込んだモジュールの基底。
     ///
     /// # 契約
-    /// - 後: 大文字と小文字を区別せずにパスが等しい実行ファイルか読み込んだゲストの DLL の基底。無ければ `None` @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 拒む: 読み込んでいなければ `None`
+    /// - 後: 大文字と小文字を区別せずにパスが等しい実行ファイルか読み込んだゲストの DLL の基底 @test(sake::guests loadplug::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &str) -> Option<u32>)]
     fn module_at(&self, path: &str) -> Option<u32> {
         if self.exe_path().eq_ignore_ascii_case(path) {
             return Some(self.core.image_base);

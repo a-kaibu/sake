@@ -7,8 +7,8 @@
 //!    DLL_PROCESS_ATTACH (三つ目の引数は NULL) で呼ぶ。
 //! 3. 呼び終えたら基底を返す。DllMain が FALSE を返したら、終わりの知らせをして外し、断る。
 //!
-//! `FreeLibrary` は読み込んだ数を減らし、どの読み込みからも import を辿って着かなくなった DLL ([`unreached`]) に、放した DLL から import を
-//! 深さ優先に辿る順 ([`detach_order`]) で DLL_PROCESS_DETACH を知らせてから外す。
+//! `FreeLibrary` は読み込んだ数を減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を
+//! 深さ優先に辿る順 ([`super::leave`]) で DLL_PROCESS_DETACH を知らせてから外す。
 //!
 //! Windows のローダは一つの錠の中で動く。他のスレッドが DllMain の途中の読み込み・解放は、錠が空くまで待つ ([`super::lock`])。
 
@@ -32,7 +32,8 @@ use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::library::{module_stem, served, with_extension};
 use crate::win::kernel32::needs;
 use crate::win::kernel32::path::{PathError, resolve};
-use crate::win::modules::{Plug, breadth_first, runtime};
+use crate::win::modules::{Plug, runtime};
+use super::leave::{Leaving, leaving};
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
 /// 依存の DLL を探す所。
@@ -70,7 +71,7 @@ enum Phase {
     /// 外す DLL の DllMain を DLL_PROCESS_DETACH で呼んでいる。
     Detach {
         /// 外す DLL の名前 (知らせる順)。
-        dying: Vec<String>,
+        dying: Leaving,
         /// 次に知らせる DLL の番号。
         next: usize,
         /// 外し終えたときの答え。
@@ -126,6 +127,8 @@ impl Loader {
     /// # 契約
     /// - 拒む: 無ければ内部の不変条件の違反
     /// - 後: `thread` の最後に積んだ仕事
+    /// - 変える: self
+    /// - 失敗: 何も変えない
     fn top(&mut self, thread: ThreadId) -> Result<&mut Work, End> {
         self.works.get_mut(&thread).and_then(|works| works.last_mut()).ok_or(state("途中の読み込みが無い"))
     }
@@ -178,73 +181,10 @@ fn inside(dir: &HostPath, file: &str) -> HostPath {
     HostPath::new(parts)
 }
 
-/// 今読み込んでいる DLL のうち、どの根からも import を辿って着かないもの。`edges` は DLL ごとに、根か (実行ファイルが import したか、
-/// 読み込んだ数が 0 でない) と、import する DLL の番号。
-///
-/// # 契約
-/// - 後: 根から `edges` を辿って着くものを除いた番号 (小さい順) @test(only_modules_reached_from_a_root_stay)
-///
-/// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
-#[flux_rs::spec(fn(&[(bool, Vec<usize>)]) -> Vec<usize>)]
-pub(super) fn unreached(edges: &[(bool, Vec<usize>)]) -> Vec<usize> {
-    let roots: Vec<usize> = edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index).collect();
-    let targets: Vec<Vec<usize>> = edges.iter().map(|(_, targets)| targets.clone()).collect();
-    let reached = breadth_first(&roots, &targets);
-    (0..edges.len()).filter(|index| !reached.contains(index)).collect()
-}
-
-/// `first` を放したときに終わりの知らせを送る順。`edges` は [`unreached`] と同じ。
-///
-/// `first` から import を並びの順に深さ優先で辿り、import する DLL が全て順に入ったものを入れる (guest/loadplug.golden の four.free:
-/// plugwide、plugtop、plugbase、plugside)。
-///
-/// # 契約
-/// - 拒む: `first` が根か `first` を import する DLL があるか、着かなくなる DLL が互いに import し合うなら `None` (その順は測っていない)
-/// - 後: [`unreached`] の番号を一度ずつ、import する DLL が import される DLL より先に並ぶ順 @test(modules_leave_depth_first_after_their_importers)
-///
-/// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
-#[flux_rs::spec(fn(&[(bool, Vec<usize>)], usize) -> Option<Vec<usize>>)]
-pub(super) fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>> {
-    let mut order: Vec<usize> = Vec::new();
-    let mut open = vec![first];
-    while let Some(at) = open.pop() {
-        let held = edges.iter().enumerate().any(|(index, (_, targets))| targets.contains(&at) && !order.contains(&index));
-        if held || order.contains(&at) || edges.get(at).is_none_or(|(root, _)| *root) {
-            continue;
-        }
-        order.push(at);
-        open.extend(edges.get(at).into_iter().flat_map(|(_, targets)| targets.iter().rev()).copied());
-    }
-    (order.len() == unreached(edges).len()).then_some(order)
-}
-
-/// 読み込んだ DLL の [`unreached`] と [`detach_order`] の見る形。
-///
-/// # 契約
-/// - 後: 並びの順に、根か (起動のときからあるか、読み込んだ数が 0 でない) と、import する読み込んだ DLL の番号
-fn edges(modules: &[crate::win::modules::Module]) -> Vec<(bool, Vec<usize>)> {
-    let index = |name: &String| modules.iter().position(|other| other.name == *name);
-    modules.iter().map(|loaded| (loaded.pinned || loaded.loads != 0, loaded.needs.iter().filter_map(index).collect())).collect()
-}
-
-/// 読み込んだ数を減らした DLL `first` を放したときに、終わりの知らせを送る DLL の名前 (送る順)。
-///
-/// # 契約
-/// - 拒む: 並びに無ければ内部の不変条件の違反、着かなくなる DLL が互いに import し合うなら `Unsupported`
-/// - 後: まだ着くなら空。他は [`detach_order`] の順
-fn dying(modules: &[crate::win::modules::Module], api: &'static str, first: usize) -> Result<Vec<String>, End> {
-    let edges = edges(modules);
-    if !unreached(&edges).contains(&first) {
-        return Ok(Vec::new());
-    }
-    let order = detach_order(&edges, first).ok_or(unsupported(api, Kernel32Case::ImportCycle))?;
-    Ok(order.into_iter().filter_map(|index| modules.get(index)).map(|loaded| loaded.name.clone()).collect())
-}
-
 /// パスを含む名前 `name` (`chars` の文字) のゲストの DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
 ///
 /// # 契約
-/// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、他のスレッドの DllMain の途中、同じ名前で別のファイルの DLL が読み込んで
+/// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
 ///   あるとき、[`advance`] の拒むものなら `End`
 /// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -275,10 +215,10 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 /// 読み込んだゲストの DLL `wanted` の数を一つ増やし、その基底を返す。
 ///
 /// # 契約
-/// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれるか他のスレッドの DllMain の途中なら `Unsupported`
+/// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれれば `Unsupported`
 /// - 後: 数を一つ増やして基底 (最後のエラーは変えない) @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 錠に入った後で数があふれて止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
     if let Some(reply) = needs::loader_enter(ctx)? {
@@ -294,7 +234,7 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 /// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
 ///
 /// # 契約
-/// - 拒む: 他のスレッドの DllMain の途中か [`advance`] の拒むものなら `End`
+/// - 拒む: [`advance`] の拒むものなら `End`
 /// - 後: [`advance`] の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みの途中で止まる
@@ -344,6 +284,8 @@ fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &H
 /// # 契約
 /// - 拒む: ファイルを読む段でなければ内部の不変条件の違反
 /// - 後: その段の状態
+/// - 変える: ctx
+/// - 失敗: 何も変えない
 fn fetching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<&'a mut Fetch, End> {
     match &mut ctx.dll_mut().loader.top(thread)?.phase {
         Phase::Fetch(fetch) => Ok(fetch),
@@ -403,8 +345,8 @@ enum Place {
 /// - 拒む: `PATH` のディレクトリの名前を扱えなければ `Unsupported`
 /// - 後: 読み込んだ DLL・KnownDLLs・C のランタイムは探さない。他は、`search` のディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。
 ///   OS にある DLL は OS のディレクトリの番でそれになる @test(sake::guests loadplug::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str, &Search) -> Result<Place, End>)]
-fn place(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Search) -> Result<Place, End> {
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &str, &Search) -> Result<Place, End>)]
+fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Search) -> Result<Place, End> {
     if ctx.core().modules.iter().any(|loaded| loaded.name == name) || Windows::known_dll(name) || runtime(name).is_some() {
         return Ok(Place::Known);
     }
@@ -428,7 +370,10 @@ fn place(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search:
     }
     tries.push(inside(&ctx.dll().current_dir, name));
     let code_page = ctx.core().code_page;
-    for dir in ctx.dll().environment.value(b"PATH").unwrap_or_default().split(|byte| *byte == b';').filter(|dir| !dir.is_empty()) {
+    for dir in ctx.dll().environment.value(b"PATH").unwrap_or_default().split(|byte| *byte == b';') {
+        if dir.is_empty() {
+            continue;
+        }
         match resolve(dir, code_page, &root) {
             Ok(dir) => tries.push(inside(&dir, name)),
             Err(PathError::Guest(_)) => {}
@@ -559,11 +504,11 @@ fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let Phase::Detach { dying, next, done } = &ctx.dll_mut().loader.top(thread)?.phase else { return Err(state("外す段でない解放")) };
     let (dying, next, done) = (dying.clone(), *next, *done);
-    if let Some((index, entry, base)) = next_entry(ctx, &dying, next) {
+    if let Some((index, entry, base)) = next_entry(ctx, dying.names(), next) {
         ctx.dll_mut().loader.top(thread)?.phase = Phase::Detach { dying, next: index.saturating_add(1), done };
         return Ok(call(entry, base, TlsReason::ProcessDetach));
     }
-    for name in &dying {
+    for name in dying.names() {
         needs::remove_plug(ctx, name)?;
     }
     ctx.dll_mut().loader.pop(thread)?;
@@ -578,7 +523,7 @@ fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: DllMain を呼ぶ段でなければ内部の不変条件の違反。[`attach`]・[`detach`] の拒むもの
-/// - 後: 初めの知らせに FALSE を返したら、読み込みで増やした数を戻し、着かなくなった DLL のうち知らせたものに [`detach_order`] の順に終わりを知らせ、全て外して NULL と ERROR_DLL_INIT_FAILED。他は次の知らせ @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 後: 初めの知らせに FALSE を返したら、読み込みで増やした数を戻し、着かなくなった DLL のうち知らせたものに [`leaving`] の順に終わりを知らせ、全て外して NULL と ERROR_DLL_INIT_FAILED。他は次の知らせ @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせる途中で止まる
 ///
@@ -598,7 +543,7 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
             if let Some(module) = modules.get_mut(first) {
                 module.loads = module.loads.saturating_sub(1);
             }
-            let (dying, unseen): (Vec<String>, Vec<String>) = dying(modules, api, first)?.into_iter().partition(|name| told.contains(name));
+            let (dying, unseen) = leaving(modules, api, first)?.told(&told);
             ctx.dll_mut().loader.top(thread)?.phase = Phase::Detach { dying, next: 0, done: Done { value: 0, error: Some(WinError::DLL_INIT_FAILED) } };
             for name in &unseen {
                 needs::remove_plug(ctx, name)?;
@@ -613,8 +558,8 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
 /// 基底 `base` の読み込んだゲストの DLL を一つ放す。
 ///
 /// # 契約
-/// - 拒む: 他のスレッドの DllMain の途中なら `Unsupported`。[`detach`] の拒むもの
-/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`detach_order`] の順に外して TRUE @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 拒む: [`leaving`]・[`detach`] の拒むもの
+/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
 ///
@@ -634,44 +579,12 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
     }
     module.loads = module.loads.saturating_sub(1);
     let first = modules.iter().position(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    let dying = dying(modules, API, first)?;
-    if dying.is_empty() {
+    let dying = leaving(modules, API, first)?;
+    if dying.names().is_empty() {
         needs::loader_leave(ctx)?;
         return Ok(Reply::Return(TRUE));
     }
     let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error: None } };
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: API, phase });
     detach(ctx)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{detach_order, unreached};
-
-    #[test]
-    fn only_modules_reached_from_a_root_stay() {
-        assert_eq!(unreached(&[]), Vec::<usize>::new());
-        // 0 は根、1 は 0 の依存、2 と 3 は互いに import するが根から着かない。
-        let edges = [(true, vec![1]), (false, vec![]), (false, vec![3]), (false, vec![2, 1])];
-        assert_eq!(unreached(&edges), vec![2, 3]);
-        // 根が無ければ全て。
-        assert_eq!(unreached(&[(false, vec![1]), (false, vec![0])]), vec![0, 1]);
-        // 並びの外の番号は辿らない。
-        assert_eq!(unreached(&[(true, vec![7])]), Vec::<usize>::new());
-    }
-
-    #[test]
-    fn modules_leave_depth_first_after_their_importers() {
-        // guest/loadplug.c の four: 0 plugbase、1 plugtop (0)、2 plugside、3 plugwide (1, 2)。
-        let four = [(false, vec![]), (false, vec![0]), (false, vec![]), (false, vec![1, 2])];
-        assert_eq!(detach_order(&four, 3), Some(vec![3, 1, 0, 2]));
-        // 0 が 1 と 2 を、1 が 2 を import する: 2 は、import する 0 と 1 の後に一度だけ。
-        assert_eq!(detach_order(&[(false, vec![2, 1]), (false, vec![2]), (false, vec![])], 0), Some(vec![0, 1, 2]));
-        // 根が import する DLL は残る。
-        assert_eq!(detach_order(&[(true, vec![2]), (false, vec![2]), (false, vec![])], 1), Some(vec![1]));
-        // 互いに import し合う DLL。
-        assert_eq!(detach_order(&[(false, vec![1]), (false, vec![0])], 0), None);
-        assert_eq!(detach_order(&[(false, vec![1]), (false, vec![2]), (false, vec![1])], 0), None);
-        assert_eq!(detach_order(&[], 0), Some(Vec::new()));
-    }
 }

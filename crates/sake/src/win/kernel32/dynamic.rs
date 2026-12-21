@@ -431,9 +431,10 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// 読み込んだゲストの DLL か実行ファイルの名前なら、その基底。
 ///
 /// # 契約
-/// - 拒む: 読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `api` の `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、どちらでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 拒む: [`plug::again`]・[`plug::begin`] の拒むもの
+/// - 後: 読み込んだゲストの DLL は数を増やしてその基底、実行ファイルはその基底、実行ファイルと同じ所の読み込んでいない DLL は読み込みを始めた答え、どれでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
 ///
 /// 篩型で絞らない: 基底はゲストの番地で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<Reply>, End>)]
@@ -751,8 +752,8 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
     if !module.null && module.loaded_table { ThreadCalls::Done } else { ThreadCalls::NotFound }
 }
 
+mod leave;
 mod lock;
-pub(in crate::win) use lock::Retry;
 mod plug;
 pub(in crate::win) use plug::{Loader, resumed, returned, settled};
 mod paths;

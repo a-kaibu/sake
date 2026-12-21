@@ -196,6 +196,7 @@ register_batch gdi-device-1 \
 register_batch kernel-lookup-1 \
     win::kernel32::dynamic::proofs::proc_lookup_decision \
     win::kernel32::dynamic::proofs::module_lookup_decisions \
+    win::kernel32::dynamic::proofs::loader_lock_depth \
     win::kernel32::event::proofs::event_mark_counts \
     win::kernel32::find::proofs::find_dot_entries \
     win::kernel32::fls::proofs::fls_index_rules \

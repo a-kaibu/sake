@@ -259,13 +259,16 @@ impl Windows {
     }
 
     /// 新しく読み込んだ (並びの `first` 番目から後の) DLL に、置いた順の番号をつける。Windows は `roots` を順に置き、その後、置いた順に
-    /// それぞれの import する DLL を置く (幅優先、guest/loadplug.golden の four.thread)。
+    /// それぞれの import する DLL を置く (幅優先。Windows は import する DLL のファイルを並べて読み、並べた DLL どうしの順は動かすたびに変わる)。
     ///
     /// # 契約
     /// - 拒む: 番号があふれれば内部の不変条件の違反
-    /// - 後: 新しい DLL の番号は前からの DLL の番号より大きく、`roots` から幅優先の順 @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests dll::the_default_host_matches_windows)
+    /// - 後: 新しい DLL の番号は前からの DLL の番号より大きく、`roots` から幅優先の順 @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests tls::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 番号をつける途中で止まる
+    ///
+    /// 篩型で絞らない: 並びの数はどの値でも (それより前を飛ばすだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, &[String]) -> Result<(), End>)]
     pub(super) fn number_placed(&mut self, first: usize, roots: &[String]) -> Result<(), End> {
         let index = |name: &String| self.core.modules.iter().position(|loaded| loaded.name == *name);
         let roots: Vec<usize> = roots.iter().filter_map(index).collect();

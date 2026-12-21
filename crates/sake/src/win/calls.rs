@@ -106,7 +106,7 @@ impl Windows {
             GateTarget::Attach => {
                 // スレッドの初め: 知らせる関数を順に呼び、呼び終えたら開始関数へ移る (ESP は開始関数の
                 // 戻り先と引数を指したまま)。
-                if let Some(reply) = self.loader_enter(env, thread, kernel32::dynamic::Retry::Gate)? {
+                if let Some(reply) = self.loader_enter(env, thread)? {
                     return self.reply(env, thread, Frame { ret: addr, esp: cpu.reg(Reg::Esp) }, reply);
                 }
                 let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
@@ -225,15 +225,10 @@ impl Windows {
                 let reply = super::kernel32::sync::woken(outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Loader(retry) => {
+            Pending::Loader => {
+                // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
                 self.loader_waited()?;
-                match retry {
-                    kernel32::dynamic::Retry::Gate => Ok(env.kernel.continue_thread(thread)?),
-                    kernel32::dynamic::Retry::Detach(ending) => {
-                        let reply = self.detach(env, thread, ending)?;
-                        self.reply(env, thread, frame, reply)
-                    }
-                }
+                Ok(env.kernel.continue_thread(thread)?)
             }
             Pending::Wave => {
                 let reply = self.wave_service(env, thread)?;
@@ -411,7 +406,7 @@ impl Windows {
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
         self.kernel32.loader.forget(thread);
-        if matches!(entry.pending, Some((Pending::Loader(_), _))) {
+        if matches!(entry.pending, Some((Pending::Loader, _))) {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;

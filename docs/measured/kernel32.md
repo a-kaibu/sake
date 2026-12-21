@@ -75,6 +75,26 @@
   ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
 - usp10.dll も読み込める。sake の表に無い DLL は、下の一覧にあれば Unsupported で止める (無いとは答えない)。
 
+## 実行中のゲストの DLL の読み込み (guest/loadplug.golden)
+
+- 完全な名前・相対の名前・`/` の区切りはどれも同じファイル。拡張子の無い名前は `.DLL` を補い、GetModuleFileNameA も `.DLL` を返す。
+- import する DLL を先に初期化する (DLL_PROCESS_ATTACH、三つ目の引数 NULL)。成功した読み込みは最後のエラーを変えず、最後の DllMain の
+  残した値が見える。読み込み済みなら DllMain は呼ばず、最後のエラーも変えない。
+- 旗 0 は読み込む DLL のディレクトリを探さないので、隣の DLL を import していれば ERROR_MOD_NOT_FOUND。LOAD_WITH_ALTERED_SEARCH_PATH は探す。
+- DLL_THREAD_ATTACH は置いた順 (読み込んだ DLL から import を辿る順。並べて読む DLL どうし、four の plugbase と plugside の順は
+  動かすたびに変わったので、sake は幅優先にし、plugside の知らせは書かない)、DLL_THREAD_DETACH は初期化と逆の順。
+- FreeLibrary で外す順は初期化の逆ではなく、放した DLL から import を並びの順に深さ優先に辿る順 (plugwide、plugtop、plugbase、plugside)。
+  import された DLL は、読み込んだ数が残っていれば外れない。
+- DllMain が FALSE なら、その DLL にも DLL_PROCESS_DETACH を送って外し、ERROR_DLL_INIT_FAILED。
+- 無いファイル・無いディレクトリは ERROR_MOD_NOT_FOUND、イメージでないファイルと空のファイルは ERROR_BAD_EXE_FORMAT。
+
+## ローダの錠 (guest/loaderlock.golden)
+
+- 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
+  FreeLibrary は待たない。
+- ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
+  FLS の後始末の関数も錠に入ってから呼ばれる。
+
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 
 - 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が

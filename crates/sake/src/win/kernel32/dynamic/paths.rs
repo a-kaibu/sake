@@ -86,6 +86,7 @@ impl Kernel32 {
     ///
     /// # 契約
     /// - 後: 放さない表の DLL の名前 (名前の順)
+    #[flux_rs::spec(fn(&Self) -> Vec<String>)]
     pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
         self.table_modules.iter().filter(|(_, module)| module.imported).map(|(stem, _)| stem.clone()).collect()
     }
@@ -96,6 +97,7 @@ impl Kernel32 {
     /// - 後: 数に変えた表の DLL の名前 (それぞれ読み込んだ数が一つ増える) @test(sake::guests loadplug::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]) -> Vec<String>)]
     pub(in crate::win) fn release_imports(&mut self, before: &[String]) -> Vec<String> {
         let mut out = Vec::new();
         for (stem, module) in &mut self.table_modules {
@@ -115,6 +117,7 @@ impl Kernel32 {
     /// - 後: `stems` の表の DLL の読み込んだ数が一つ減る
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]))]
     pub(in crate::win) fn drop_tables(&mut self, stems: &[String]) {
         for stem in stems {
             if let Some(module) = self.table_modules.get_mut(stem) {

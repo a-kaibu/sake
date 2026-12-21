@@ -588,6 +588,12 @@ kani = "module_lookup_decisions"
 domain = "GetModuleFileNameA のパスの出どころと、GetModuleHandle の読み込んでいない DLL の答え"
 
 [[check]]
+apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA", "kernel32!LoadLibraryExW", "kernel32!FreeLibrary", "kernel32!ExitThread"]
+clauses = []
+kani = "loader_lock_depth"
+domain = "ローダの錠に入れるか (全 u32 の深さ)。ファイルを読む順・DllMain の順・待ちは guest/loadplug.c と guest/loaderlock.c の縦断試験、外す順は単体試験 modules_leave_depth_first_after_their_importers。"
+
+[[check]]
 apis = ["kernel32!EnumCalendarInfoA"]
 clauses = []
 kani = "calendar_request_rules"

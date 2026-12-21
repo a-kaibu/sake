@@ -1,7 +1,6 @@
 /*
  * 実行中に読み込む DLL の一番上の DLL (plugwide.dll)。plugtop.dll、plugside.dll の順に import する (plugtop.dll は
- * plugbase.dll を import するので、ファイルを置く順が幅優先か深さ優先かが、スレッドの初めの知らせの順に出る)。
- * guest/loadplug.c が資源から書き出して読み込む。
+ * plugbase.dll を import するので、放したときの終わりの知らせが初期化の逆か、import を辿る順かが出る)。guest/loadplug.c が資源から書き出して読み込む。
  */
 #include "plug.h"
 

@@ -2,9 +2,10 @@
  * ローダの錠の縦断シナリオ: 一つのスレッドが DLL の初期化の関数 (DllMain) の途中にいる間、他のスレッドの呼び出しが待つか
  * (kernel32 の LoadLibraryA・FreeLibrary・GetModuleHandleA・GetModuleFileNameA・GetProcAddress・CreateThread・スレッドの終わりと FLS の後始末)。
  *
- * 前もって一つの仕事に一つのスレッドを起こして合図を待たせておく。DLL の初めの知らせの中 (loaderlock_held) で、仕事を一つずつ
- * 始めさせ、終わりの合図を 200 ミリ秒待つ。held.<仕事> はその答え (0 は終わった、0x102 は待ったまま)。読み込みが戻った後で
- * after.<仕事> に全ての終わりを待った答えと、仕事の結果を書く。待った順は決まらないので、仕事のスレッドは何も書かない。
+ * 前もって一つの仕事に一つのスレッドを起こして合図を待たせておく。仕事ごとに DLL を読み込み、初めの知らせの中 (loaderlock_held) で
+ * その仕事だけを始めさせて、終わりの合図を 200 ミリ秒待つ。held.<仕事> はその答え (0 は終わった、0x102 は待ったまま)。読み込みが
+ * 戻った後で after.<仕事> に終わりを待った答えと、仕事の結果を書き、DLL を放してから次の仕事に移る (待っている仕事は一つだけなので、
+ * 待つ仕事どうしの順は関わらない)。仕事のスレッドは何も書かない。
  */
 #include "out.h"
 
@@ -38,6 +39,7 @@ static HANDLE created_ran;
 static HINSTANCE extra;
 static HANDLE fls_ran;
 static DWORD fls_index;
+static DWORD stage;
 
 static DWORD WINAPI created(LPVOID parameter) {
     (void)parameter;
@@ -101,13 +103,14 @@ static void answer(const char *when, const char *name, DWORD value) {
 }
 
 void loaderlock_held(void) {
-    DWORD i;
-    for (i = 0; i < JOBS; i++) {
-        SetEvent(go[i]);
-        answer("held.", names[i], WaitForSingleObject(i >= JOBS - 2 ? threads[i] : done[i], 200));
+    SetEvent(go[stage]);
+    answer("held.", names[stage], WaitForSingleObject(stage >= JOBS - 2 ? threads[stage] : done[stage], 200));
+    if (stage == 7) {
+        answer("held.", "created", WaitForSingleObject(created_ran, 200));
     }
-    answer("held.", "created", WaitForSingleObject(created_ran, 200));
-    answer("held.", "fls_cleaned", WaitForSingleObject(fls_ran, 200));
+    if (stage == 8) {
+        answer("held.", "fls_cleaned", WaitForSingleObject(fls_ran, 200));
+    }
 }
 
 static void write_resource(DWORD id, const char *name) {
@@ -146,14 +149,16 @@ void entry(void) {
         done[i] = CreateEventA(NULL, TRUE, FALSE, NULL);
         threads[i] = CreateThread(NULL, 0, job, (LPVOID)i, 0, NULL);
     }
-    hold = LoadLibraryA("lock\\plughold.dll");
-    answer("hold", "", hold != NULL);
     for (i = 0; i < JOBS; i++) {
+        stage = i;
+        hold = LoadLibraryA("lock\\plughold.dll");
         answer("after.", names[i], WaitForSingleObject(threads[i], INFINITE));
         answer("result.", names[i], results[i]);
+        if (i == 7) {
+            answer("after.", "created", WaitForSingleObject(created_ran, INFINITE));
+        }
+        answer("free.", names[i], (DWORD)FreeLibrary(hold));
     }
-    answer("after.", "created", WaitForSingleObject(created_ran, INFINITE));
-    answer("free.hold", "", (DWORD)FreeLibrary(hold));
     put("loaderlock: exit\r\n");
     ExitProcess(42);
 }

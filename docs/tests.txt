@@ -45,6 +45,8 @@ sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::kernel32::dynamic::leave::tests::modules_leave_depth_first_after_their_importers
+sake win::kernel32::dynamic::leave::tests::only_modules_reached_from_a_root_stay
 sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
 sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
@@ -53,6 +55,7 @@ sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_erro
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
+sake win::kernel32::library::tests::settled_paths_name_one_file
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
 sake win::kernel32::mapping::tests::view_spans_match_the_golden
@@ -73,6 +76,7 @@ sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
 sake win::kernel32::vm::tests::spans_count_both_ends
 sake win::kernel32::vm::view::tests::view_reprotects_match_the_golden
 sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden
+sake win::modules::tests::breadth_first_visits_each_level_in_order
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
@@ -1012,12 +1016,16 @@ sake::guests lcdump::the_default_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
+sake::guests loaderlock::any_working_host_matches_windows
+sake::guests loaderlock::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
 sake::guests loadex::the_default_host_matches_windows
 sake::guests loadexw::any_working_host_matches_windows
 sake::guests loadexw::the_default_host_matches_windows
 sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
+sake::guests loadplug::any_working_host_matches_windows
+sake::guests loadplug::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
 sake::guests loadstr_matches_japanese_windows

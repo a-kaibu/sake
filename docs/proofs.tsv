@@ -93,6 +93,7 @@ message_language_rules	1	全ての u32 の言語の指定と二つのコード�
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
 module_lookup_decisions	1	全ての真偽と三つのパスの種類
+loader_lock_depth	1	全ての u32 の深さと、自分が持つか
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_encoding	3	全ての文字
 packed_header_rules	1	52 バイトの全ての見出し

@@ -106,7 +106,6 @@ call.wide=0xba5e52df
 four.thread:
   plugwide reason=0x00000002 reserved=0x00000000
   plugtop reason=0x00000002 reserved=0x00000000
-  plugside reason=0x00000002 reserved=0x00000000
   plugbase reason=0x00000002 reserved=0x00000000
   plugwide reason=0x00000003 reserved=0x00000000
   plugside reason=0x00000003 reserved=0x00000000

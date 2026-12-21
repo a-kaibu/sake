@@ -219,7 +219,7 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
 pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
-    win.loader_enter(env, thread, crate::win::kernel32::dynamic::Retry::Gate)
+    win.loader_enter(env, thread)
 }
 
 /// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
