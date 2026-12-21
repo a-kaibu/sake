@@ -1152,6 +1152,156 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["shlwapi!PathRemoveFileSpecA", "shlwapi!PathRemoveFileSpecW"]
+clauses = []
+kani = "path_remove_file_spec_never_panics"
+domain = "PathRemoveFileSpec の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathFindFileNameA", "shlwapi!PathFindFileNameW"]
+clauses = []
+kani = "path_find_file_name_never_panics"
+domain = "PathFindFileName の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW"]
+clauses = []
+kani = "path_find_extension_never_panics"
+domain = "PathFindExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRemoveBackslashA", "shlwapi!PathRemoveBackslashW"]
+clauses = []
+kani = "path_remove_backslash_never_panics"
+domain = "PathRemoveBackslash の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW"]
+clauses = []
+kani = "path_add_backslash_never_panics"
+domain = "PathAddBackslash の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathStripPathA", "shlwapi!PathStripPathW"]
+clauses = []
+kani = "path_strip_path_never_panics"
+domain = "PathStripPath の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsRelativeA", "shlwapi!PathIsRelativeW"]
+clauses = []
+kani = "path_is_relative_never_panics"
+domain = "PathIsRelative の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsUNCA", "shlwapi!PathIsUNCW"]
+clauses = []
+kani = "path_is_unc_never_panics"
+domain = "PathIsUNC の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsRootA", "shlwapi!PathIsRootW"]
+clauses = []
+kani = "path_is_root_never_panics"
+domain = "PathIsRoot の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathStripToRootA", "shlwapi!PathStripToRootW"]
+clauses = []
+kani = "path_strip_to_root_never_panics"
+domain = "PathStripToRoot の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathSkipRootA", "shlwapi!PathSkipRootW"]
+clauses = []
+kani = "path_skip_root_never_panics"
+domain = "PathSkipRoot の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathFindNextComponentA", "shlwapi!PathFindNextComponentW"]
+clauses = []
+kani = "path_find_next_component_never_panics"
+domain = "PathFindNextComponent の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW"]
+clauses = []
+kani = "path_get_drive_number_never_panics"
+domain = "PathGetDriveNumber の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRemoveExtensionA", "shlwapi!PathRemoveExtensionW"]
+clauses = []
+kani = "path_remove_extension_never_panics"
+domain = "PathRemoveExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathUnquoteSpacesA", "shlwapi!PathUnquoteSpacesW"]
+clauses = []
+kani = "path_unquote_spaces_never_panics"
+domain = "PathUnquoteSpaces の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRemoveBlanksA", "shlwapi!PathRemoveBlanksW"]
+clauses = []
+kani = "path_remove_blanks_never_panics"
+domain = "PathRemoveBlanks の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW"]
+clauses = []
+kani = "path_is_file_spec_never_panics"
+domain = "PathIsFileSpec の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRemoveArgsA", "shlwapi!PathRemoveArgsW"]
+clauses = []
+kani = "path_remove_args_never_panics"
+domain = "PathRemoveArgs の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathGetArgsA", "shlwapi!PathGetArgsW"]
+clauses = []
+kani = "path_get_args_never_panics"
+domain = "PathGetArgs の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsUNCServerA", "shlwapi!PathIsUNCServerW"]
+clauses = []
+kani = "path_is_unc_server_never_panics"
+domain = "PathIsUNCServer の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsUNCServerShareA", "shlwapi!PathIsUNCServerShareW"]
+clauses = []
+kani = "path_is_unc_server_share_never_panics"
+domain = "PathIsUNCServerShare の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathQuoteSpacesA", "shlwapi!PathQuoteSpacesW"]
+clauses = []
+kani = "path_quote_spaces_never_panics"
+domain = "PathQuoteSpaces の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathAddExtensionA", "shlwapi!PathAddExtensionW"]
+clauses = []
+kani = "path_add_extension_never_panics"
+domain = "PathAddExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRenameExtensionA", "shlwapi!PathRenameExtensionW"]
+clauses = []
+kani = "path_rename_extension_never_panics"
+domain = "PathRenameExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathRemoveFileSpecA", "shlwapi!PathRemoveFileSpecW", "shlwapi!PathFindFileNameA", "shlwapi!PathFindFileNameW", "shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW", "shlwapi!PathRemoveBackslashA", "shlwapi!PathRemoveBackslashW", "shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW", "shlwapi!PathStripPathA", "shlwapi!PathStripPathW", "shlwapi!PathIsRelativeA", "shlwapi!PathIsRelativeW", "shlwapi!PathIsUNCA", "shlwapi!PathIsUNCW", "shlwapi!PathIsRootA", "shlwapi!PathIsRootW", "shlwapi!PathStripToRootA", "shlwapi!PathStripToRootW", "shlwapi!PathSkipRootA", "shlwapi!PathSkipRootW", "shlwapi!PathFindNextComponentA", "shlwapi!PathFindNextComponentW", "shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW", "shlwapi!PathRemoveExtensionA", "shlwapi!PathRemoveExtensionW", "shlwapi!PathUnquoteSpacesA", "shlwapi!PathUnquoteSpacesW", "shlwapi!PathRemoveBlanksA", "shlwapi!PathRemoveBlanksW", "shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW", "shlwapi!PathRemoveArgsA", "shlwapi!PathRemoveArgsW", "shlwapi!PathGetArgsA", "shlwapi!PathGetArgsW", "shlwapi!PathIsUNCServerA", "shlwapi!PathIsUNCServerW", "shlwapi!PathIsUNCServerShareA", "shlwapi!PathIsUNCServerShareW", "shlwapi!PathQuoteSpacesA", "shlwapi!PathQuoteSpacesW", "shlwapi!PathAddExtensionA", "shlwapi!PathAddExtensionW", "shlwapi!PathRenameExtensionA", "shlwapi!PathRenameExtensionW"]
+clauses = []
+kani = "path_first_call"
+domain = "パスの関数の初めの呼び出しの最後のエラーと状態"
+
+[[check]]
 apis = ["user32!DestroyWindow"]
 clauses = []
 kani = "control_removal_rule"

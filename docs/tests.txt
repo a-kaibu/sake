@@ -85,6 +85,8 @@ sake win::pixels::tests::masks_from_words_take_contiguous_fields
 sake win::pixels::tests::masks_pack_and_unpack_each_channel
 sake win::pixels::tests::pixels_read_and_write_their_bytes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
+sake win::shlwapi::path::rules::tests::the_guest_spelling_is_one_to_one
+sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
@@ -1160,6 +1162,9 @@ sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
+sake::guests pathgrid::the_default_host_matches_windows
+sake::guests pathgrid_matches_japanese_windows
+sake::guests pathgridw::the_default_host_matches_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
