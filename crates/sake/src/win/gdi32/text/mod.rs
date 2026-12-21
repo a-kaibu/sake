@@ -8,6 +8,7 @@
 pub mod font;
 pub mod fontlist;
 pub mod fontfile;
+pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) mod truetype;
 pub mod ttf;
@@ -206,7 +207,7 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         return written_true(ctx, API, out, &bytes);
     }
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
+        let m = system::metrics(&ctx.dll().system, face, logical, ctx.core().code_page).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
         let [first, last, default, brk] = m.chars;
         let bytes = wire::textmetrica_bytes(longs, [first, last, default, brk, 0, 0, 0, m.pitch_and_family, m.charset]);
@@ -269,12 +270,12 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
             longs[7] = i64::from(os2.weight);
         }
         let chars = system::wide_chars(os2.char_range, logical.charset()).ok_or_else(unmeasured)?;
-        let pitch = system::pitch_and_family(os2.panose, ttf.fixed_pitch).ok_or_else(unmeasured)?;
+        let pitch = system::pitch_and_family(os2.panose, ttf.fixed_pitch, ctx.core().code_page).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [italic, 0, 0, pitch, logical.charset()]);
         return written_true(ctx, API, out, &bytes);
     }
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
+        let m = system::metrics(&ctx.dll().system, face, logical, ctx.core().code_page).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
         let chars = system::wide_chars(m.char_range, m.charset).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [0, 0, 0, m.pitch_and_family, m.charset]);

@@ -64,6 +64,7 @@ fn the_pgothic_outline_units_are_read() {
     let units_of = |panose: [u8; 10]| OutlineUnits {
         panose,
         embedding: 8,
+        selection: 0x40,
         slope: [1, 0],
         italic_angle: 0,
         typo: [220, -36, 0],

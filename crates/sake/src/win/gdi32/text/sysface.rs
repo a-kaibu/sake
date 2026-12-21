@@ -31,6 +31,8 @@ pub struct OutlineUnits {
     pub panose: [u8; 10],
     /// OS/2 の fsType。
     pub embedding: u16,
+    /// OS/2 の fsSelection。
+    pub selection: u16,
     /// hhea の caretSlopeRise・caretSlopeRun。
     pub slope: [i16; 2],
     /// post の italicAngle (16.16 の度)。
@@ -209,6 +211,7 @@ fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Read
     Some(OutlineUnits {
         panose: *os2.bytes.get(32..42)?.first_chunk::<10>()?,
         embedding: os2.u16(8)?,
+        selection: os2.u16(62)?,
         slope: [hhea.i16(18)?, hhea.i16(20)?],
         italic_angle: post.u32(4)?,
         typo: [os2.i16(68)?, os2.i16(70)?, os2.i16(72)?],
