@@ -8237,3 +8237,10 @@ name = "ChangeWindowMessageFilter"
 contract = "プロセスの濾過の表に、16 ビットのメッセージを足す (MSGFLT_ADD、何度でも TRUE) か、足したものを除く (MSGFLT_REMOVE、TRUE)。TRUE の時は最後のエラーを変えない。除いた後にもう一度除く・0x10000 以上を足す・指定 0 か 3 は FALSE と ERROR_INVALID_PARAMETER。sake のプロセスはどれも同じ整合性なので、表はメッセージの届き方を変えない。"
 unsupported = ["User32Case::MessageFilterFlagUnmeasured", "User32Case::MessageFilterWideNotAdd", "User32Case::MessageFilterNeverAdded"]
 verified = ["msgfilter.golden: registered.nonzero, copydata.add, copydata.add.again, copydata.remove, copydata.remove.again, registered.add, registered.remove, user.add, zero.add, big.add, copydata.flag0, copydata.flag3"]
+
+[[api]]
+module = "user32"
+name = "DisableProcessWindowsGhosting"
+contract = "応答しない窓を幽霊の窓に替える働きをプロセスで止める。sake は幽霊の窓を作らないので何も変えない。最後のエラーを変えない。"
+unsupported = []
+verified = ["noghost.golden: first.error, again.error"]

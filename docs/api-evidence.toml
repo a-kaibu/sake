@@ -1494,7 +1494,7 @@ kani = "version_ex_tail"
 domain = "OSVERSIONINFOEXA の後ろの欄"
 
 [[check]]
-apis = ["user32!ChangeWindowMessageFilter"]
+apis = ["user32!ChangeWindowMessageFilter", "user32!DisableProcessWindowsGhosting"]
 clauses = []
 kani = "user_message_filter_outcome"
-domain = "ChangeWindowMessageFilter の答え"
+domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"

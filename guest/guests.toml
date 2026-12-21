@@ -2222,3 +2222,9 @@ name = "msgfilter"
 about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "noghost"
+about = "DisableProcessWindowsGhosting の後の最後のエラーを書くゲスト (`guest/noghost.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
