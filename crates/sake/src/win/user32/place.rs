@@ -158,29 +158,40 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 }
 
 /// SetWindowPos の SWP_NOZORDER で動かせると測ったウィンドウか: 見えて活性の (`presence`)、題名の欄がありメニューの
-/// 無い (`menu` が偽) ポップアップを、クライアントの大きさが 0 の (`client_empty`) まま初めて置く形 (体験版 f5b8。Windows 実機
-/// guest/swpmove.golden)。
+/// 無い (`menu` が偽) ポップアップを、クライアントの大きさが 0 の (`client_empty`) まま初めて置く形と、置いた後に今の
+/// 長方形と同じ長方形 (`unchanged`) へもう一度置く形 (体験版 f5b8。Windows 実機 guest/swpmove.golden の pos・pos2・pos3)。
 ///
 /// # 契約
-/// - 拒む: 隠れた、題名の欄の無いかポップアップでないかメニューのある、クライアントの大きさが 0 でない、活性でないなら、その場合 @kani(user_shown_move_case)
-/// - 後: 測った形なら `Ok(())`
+/// - 拒む: 隠れた、題名の欄の無いかポップアップでないかメニューのある、長方形を変えるのにクライアントの大きさが 0 でない、同じ長方形なのにクライアントの大きさが 0、活性でないなら、その場合 @kani(user_shown_move_case)
+/// - 後: 測った形なら同じ長方形か新しく置くか
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(Presence, u32, bool, bool) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool) -> Result<(), User32Case> {
+#[flux_rs::spec(fn(Presence, u32, bool, bool, bool) -> Result<ShownMove, User32Case>)]
+pub(in crate::win::user32) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool, unchanged: bool) -> Result<ShownMove, User32Case> {
     if matches!(presence, Presence::Hidden) {
         return Err(User32Case::PosMoveHidden);
     }
     if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | WS_CHILD) != super::frame::WS_POPUP || menu {
         return Err(User32Case::PosMoveOtherStyle);
     }
-    if !client_empty {
-        return Err(User32Case::PosMoveDrawnClient);
+    match (unchanged, client_empty) {
+        (false, false) => return Err(User32Case::PosMoveDrawnClient),
+        (true, true) => return Err(User32Case::PosSameEmptyClient),
+        (false, true) | (true, false) => {}
     }
     if matches!(presence, Presence::Inactive) {
         return Err(User32Case::PosMoveInactive);
     }
-    Ok(())
+    Ok(if unchanged { ShownMove::Same } else { ShownMove::Placed })
+}
+
+/// SetWindowPos の SWP_NOZORDER で見えるポップアップを動かす形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum ShownMove {
+    /// 今の長方形と同じ: WM_WINDOWPOSCHANGING だけを送り、最後のエラーは変えない。
+    Same,
+    /// 新しい長方形に置く。
+    Placed,
 }
 
 /// ウィンドウが見えるか、見えて活性か。
@@ -199,10 +210,11 @@ pub(in crate::win::user32) enum Presence {
 /// Windows 実機 (guest/swpmove.golden): WM_WINDOWPOSCHANGING (渡した値、旗 SWP_NOZORDER、後ろの窓 NULL)、WM_NCCALCSIZE
 /// (wParam 1、最初の長方形は新しい長方形)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と
 /// WM_SIZE を送る) の順に送り、クライアントの全体が更新の領域に残って (WM_PAINT が来る) TRUE、最後のエラーは送り終えてから 0。
+/// 今の長方形と同じ長方形なら WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない (pos2・pos3)。
 ///
 /// # 契約
 /// - 拒む: [`shown_move_case`] の拒む形、ポップアップでも長方形を変える WM_GETMINMAXINFO の範囲の形なら `End`
-/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests swpmove::the_default_host_matches_windows)
+/// - 後: 移す先を覚えて上の列を始め、TRUE。同じ長方形なら WM_WINDOWPOSCHANGING の後に移す先を忘れる @test(sake::guests swpmove::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -220,13 +232,17 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
     };
-    shown_move_case(presence, window.style, window.menu.is_some(), width == 0 || height == 0).map_err(|case| unsupported(API, case))?;
     let [left, top, cx, cy] = rect;
     let target = Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) };
+    let shape = shown_move_case(presence, window.style, window.menu.is_some(), width == 0 || height == 0, target == window.window).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let changing = send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: SWP_NOZORDER }), Check::Nothing);
+    if matches!(shape, ShownMove::Same) {
+        return seq::run(ctx, at.thread, vec![changing, Step::Effect(Effect::Unplace(handle))], Done::Value(TRUE));
+    }
     let steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: SWP_NOZORDER }), Check::Nothing),
+        changing,
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER }, Check::CalcSize(handle)),
         Step::Effect(Effect::Invalidate(handle)),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),

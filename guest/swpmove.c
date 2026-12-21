@@ -2,7 +2,7 @@
  * 見せた題名の欄のあるポップアップを SetWindowPos で動かして大きさを変える縦断シナリオ (user32)。体験版 f5b8 (Crowd) は
  * guest/showpopcap.c と同じ作り方 (CS_OWNDC | CS_BYTEALIGNCLIENT、黒い背景、様式 0x82CA0000、CW_USEDEFAULT) で作って
  * ShowWindow(SW_SHOWDEFAULT)・UpdateWindow の後、SetWindowPos(ウィンドウ, HWND_TOP, 0x6d, 0x3a, 0x326, 0x275, SWP_NOZORDER)
- * で画面の中に 800x600 のクライアントの大きさに置き直す。
+ * で画面の中に 800x600 のクライアントの大きさに置き直し、メッセージを取り出した後に同じ引数でもう 2 回呼ぶ (同じ長方形への SetWindowPos)。
  *
  * 作る間・見せる間・SetWindowPos の間とその後に取り出すメッセージを guest/showpopcap.c と同じ書き方で全て書き、
  * SetWindowPos の答えと最後のエラー、後のウィンドウとクライアントの長方形を書いて壊す。
@@ -144,13 +144,40 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return result;
 }
 
+static void pump(HWND window) {
+    MSG msg;
+    int i;
+    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+        if (msg.message < 0xC000u) {
+            put_value("peek", msg.message);
+            put_value(" same", msg.hwnd == window);
+            put("\r\n");
+        }
+        depth++;
+        DispatchMessageA(&msg);
+        depth--;
+    }
+}
+
+static void pos_call(const char *name, HWND window) {
+    BOOL done;
+    put(name);
+    put(".call\r\n");
+    SetLastError(MARK);
+    depth++;
+    done = SetWindowPos(window, NULL, 0x6d, 0x3a, 0x326, 0x275, 0x0004u);
+    depth--;
+    put_value(name, (DWORD)done);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    pump(window);
+}
+
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc;
     RECT got;
     HWND window;
-    MSG msg;
-    int i;
     BOOL done;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("swpmove: start\r\n");
@@ -197,34 +224,10 @@ void entry(void) {
     put_value("update", (DWORD)done);
     put_value(" error", GetLastError());
     put("\r\n");
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
-            put_value("peek", msg.message);
-            put_value(" same", msg.hwnd == window);
-            put("\r\n");
-        }
-        depth++;
-        DispatchMessageA(&msg);
-        depth--;
-    }
-    put("pos.call\r\n");
-    SetLastError(MARK);
-    depth++;
-    done = SetWindowPos(window, NULL, 0x6d, 0x3a, 0x326, 0x275, 0x0004u);
-    depth--;
-    put_value("pos", (DWORD)done);
-    put_value(" error", GetLastError());
-    put("\r\n");
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
-            put_value("peek", msg.message);
-            put_value(" same", msg.hwnd == window);
-            put("\r\n");
-        }
-        depth++;
-        DispatchMessageA(&msg);
-        depth--;
-    }
+    pump(window);
+    pos_call("pos", window);
+    pos_call("pos2", window);
+    pos_call("pos3", window);
     SetLastError(MARK);
     GetWindowRect(window, &got);
     put_rect("rects window", &got);
