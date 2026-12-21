@@ -160,6 +160,56 @@ impl Files {
         shares
     }
 
+    /// `path` の下 (`path` 自身を含めない) に、ゲストが閉じていないファイルがあるか。
+    ///
+    /// # 契約
+    /// - 後: ゲストが閉じていないどれかの道筋が `path` より長く `path` で始まるか @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn held_below(&self, path: &HostPath) -> bool {
+        self.open.values().any(|file| file.held && file.path.parts().len() > path.parts().len() && file.path.parts().starts_with(path.parts()))
+    }
+
+    /// `path` を開いたものが表に残っているか (ゲストが閉じて要求の終端を待つものも含める)。
+    ///
+    /// # 契約
+    /// - 後: 道筋が `path` のものが表にあるか @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn in_table(&self, path: &HostPath) -> bool {
+        self.open.values().any(|file| file.path == *path)
+    }
+
+    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・一時の印を `to` の下へ付け替え、移す前の `to` の長さと一時の印を忘れる。
+    ///
+    /// # 契約
+    /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
+    /// - 後: `from` で始まる道筋の開いたもの・長さ・一時の印は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと一時の印は消える @test(open_files_follow_the_model)
+    /// - 変える: self.open, self.lengths, self.temporary
+    pub fn moved(&mut self, from: &HostPath, to: &HostPath) {
+        self.lengths.remove(to);
+        self.temporary.remove(to);
+        for file in self.open.values_mut() {
+            if let Some(path) = rebased(&file.path, from, to) {
+                file.path = path;
+            }
+        }
+        self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(path, len)| (rebased(&path, from, to).unwrap_or(path), len)).collect();
+        self.temporary = std::mem::take(&mut self.temporary).into_iter().map(|path| rebased(&path, from, to).unwrap_or(path)).collect();
+    }
+
+    /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
+    ///
+    /// # 契約
+    /// - 後: `path` を開いたものがあれば、その長さを `len` にする @test(open_files_follow_the_model)
+    /// - 変える: self.lengths
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, u64))]
+    pub fn replaced(&mut self, path: &HostPath, len: u64) {
+        if let Some(known) = self.lengths.get_mut(path) {
+            *known = len;
+        }
+    }
+
     /// 開いたファイルを登録する。`len` は開いた後のホストでの長さ。
     ///
     /// # 契約
@@ -317,4 +367,14 @@ impl Files {
             }
         }
     }
+}
+
+/// `path` が `from` か、その下なら、同じ残りを `to` の下へ付けた道筋。
+///
+/// # 契約
+/// - 拒む: `path` が `from` で始まらなければ `None`
+/// - 後: `to` に `path` の `from` の後の残りを足した道筋 @test(open_files_follow_the_model)
+fn rebased(path: &HostPath, from: &HostPath, to: &HostPath) -> Option<HostPath> {
+    let rest = path.parts().strip_prefix(from.parts())?;
+    Some(HostPath::new(to.parts().iter().chain(rest).cloned().collect()))
 }

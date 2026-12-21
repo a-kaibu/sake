@@ -52,7 +52,7 @@ mod outputs;
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Relocate, Relocation, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Speakers};
 use crate::text::Wtf8;
 
@@ -137,6 +137,16 @@ const fn change(change: Change) -> &'static str {
 }
 
 /// # 契約
+/// - 後: 移すか写すかの名前 (move, copy) と、置き換えるかの名前 (replace, keep)
+const fn relocation(how: Relocation) -> (&'static str, &'static str) {
+    let kind = match how.how {
+        Relocate::Move => "move",
+        Relocate::Copy => "copy",
+    };
+    (kind, if how.replace { "replace" } else { "keep" })
+}
+
+/// # 契約
 /// - 後: 読む・書く・切り詰めるの印 (r/w/t、無ければ -) 3 文字と作り方の名前
 fn how(how: OpenHow) -> String {
     let flag = |on: bool, name: char| if on { name } else { '-' };
@@ -208,6 +218,13 @@ pub fn line(event: &Event) -> String {
             Ok(()) => format!("change {} {} ok", path(p), change(*c)),
             Err(e) => format!("change {} {} err {}", path(p), change(*c), error(*e)),
         },
+        Event::Relocate { from, to, how, result } => {
+            let (kind, replace) = relocation(*how);
+            match result {
+                Ok(len) => format!("relocate {} {} {kind} {replace} ok {len}", path(from), path(to)),
+                Err(e) => format!("relocate {} {} {kind} {replace} err {}", path(from), path(to), error(*e)),
+            }
+        }
         Event::List { path: p, result } => listing::line(&path(p), result),
         Event::Close { file } => format!("close {}", file.0),
         Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
@@ -602,6 +619,26 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 _ => return Err(words.bad("ok か err")),
             };
             Event::Change { path, change, result }
+        }
+        "relocate" => {
+            let from = words.path()?;
+            let to = words.path()?;
+            let how = match words.word()? {
+                "move" => Relocate::Move,
+                "copy" => Relocate::Copy,
+                _ => return Err(words.bad("move か copy")),
+            };
+            let replace = match words.word()? {
+                "replace" => true,
+                "keep" => false,
+                _ => return Err(words.bad("replace か keep")),
+            };
+            let result = match words.word()? {
+                "ok" => Ok(words.u64()?),
+                "err" => Err(words.error()?),
+                _ => return Err(words.bad("ok か err")),
+            };
+            Event::Relocate { from, to, how: Relocation { how, replace }, result }
         }
         "list" => listing::read(&mut words)?,
         "begin" => Event::Begin { instance: words.u64()? },

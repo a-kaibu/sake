@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
 
@@ -288,6 +288,68 @@ impl Namespace for NativeHost {
             (Change::RemoveDirectory, true) => fs::remove_dir(&target),
         };
         result.map_err(|error| storage_error(&error))
+    }
+
+    /// # 契約
+    /// - 拒む: [`Namespace::relocate`] の順と失敗。ホストの失敗はその失敗 @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 後: 移すなら OS の名前の付け替え (同じ道筋なら最後の名前の綴りを `to` のものに、在るファイルを置き換えるなら置き換えて)、写すなら OS の写し (在る先は同じファイルのまま中身を置き換える)。`to` のファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 変える: 外のファイル
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (rename・copy) か、その後の長さの読み出しが返すもの @test(relocations_agree_between_the_native_and_fake_hosts)
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        let named = |found: Result<(PathBuf, bool), StorageError>| match found {
+            Err(StorageError::IsDirectory) => Err(StorageError::AccessDenied),
+            other => other,
+        };
+        if from.parts().is_empty() || to.parts().is_empty() {
+            return Err(StorageError::AccessDenied);
+        }
+        let (source, found) = named(self.resolve(from))?;
+        if !found {
+            return Err(StorageError::NotFound);
+        }
+        let directory = source.is_dir();
+        if directory && how.how == Relocate::Copy {
+            return Err(StorageError::IsDirectory);
+        }
+        let (target, exists) = named(self.resolve(to))?;
+        let length = |path: &std::path::Path| -> Result<u64, StorageError> {
+            let metadata = fs::metadata(path).map_err(|error| storage_error(&error))?;
+            Ok(if metadata.is_dir() { 0 } else { metadata.len() })
+        };
+        let (folded_from, folded_to) = (from.folded(), to.folded());
+        if folded_from == folded_to {
+            return match how.how {
+                Relocate::Move => {
+                    let respelled = match (source.parent(), to.parts().last()) {
+                        (Some(dir), Some(last)) => dir.join(os_name(last)),
+                        (None, _) | (_, None) => source.clone(),
+                    };
+                    fs::rename(&source, &respelled).map_err(|error| storage_error(&error))?;
+                    length(&respelled)
+                }
+                Relocate::Copy if how.replace => length(&source),
+                Relocate::Copy => Err(StorageError::AlreadyExists),
+            };
+        }
+        if directory && exists {
+            return Err(StorageError::NotDirectory);
+        }
+        if directory && folded_to.parts().starts_with(folded_from.parts()) {
+            return Err(StorageError::AccessDenied);
+        }
+        if exists && target.is_dir() {
+            return Err(if how.replace { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+        }
+        if exists && !how.replace {
+            return Err(StorageError::AlreadyExists);
+        }
+        match how.how {
+            Relocate::Move => fs::rename(&source, &target).map_err(|error| storage_error(&error))?,
+            Relocate::Copy => {
+                fs::copy(&source, &target).map_err(|error| storage_error(&error))?;
+            }
+        }
+        length(&target)
     }
 
     /// # 契約

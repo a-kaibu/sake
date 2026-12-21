@@ -425,6 +425,17 @@ process.stdout.write(`${seen.size}
         assert!(!dir.join("fold_a").exists() && !dir.join("fold_b").exists(), "作ったディレクトリは消えている");
     }
 
+    /// Node のホストの記憶域 (node:fs) でファイルを移す・写す MoveFileA・MoveFileExA・CopyFileA の答えも Windows 実機と同じ。
+    #[test]
+    fn the_movecopy_scenario_on_node_matches_windows() {
+        let dir = guests("movecopy");
+        let translated = run(&dir, "movecopy.exe", false);
+        let exit = i32::try_from(sake_testkit::MOVECOPY_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::MOVECOPY_GOLDEN));
+        assert!(!dir.join("e.dir").exists() && !dir.join("b.tmp").exists(), "作ったものは消えている");
+    }
+
     /// Node のホストの記憶域 (node:fs) でディレクトリの中を並べる FindFirstFileA・FindNextFileA も Windows 実機と同じ。
     #[test]
     fn the_findfile_scenario_on_node_matches_windows() {

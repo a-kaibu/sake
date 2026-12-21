@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -110,6 +110,10 @@ impl Namespace for JsHost {
             Change::RemoveFile => 2,
         };
         imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
+    }
+
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(|code| storage_error(i64::from(code)))
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
@@ -239,6 +243,18 @@ impl Control for JsHost {
 ///
 /// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
 #[flux_rs::spec(fn(&HostPath) -> Vec<u8>)]
+/// 移し方の番号 (node/sake.mjs の relocate): 1 写す、2 先に在るファイルを置き換える。
+///
+/// # 契約
+/// - 後: 写すなら 1、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)
+const fn relocation_bits(how: Relocation) -> u32 {
+    let copy = match how.how {
+        Relocate::Move => 0,
+        Relocate::Copy => 1,
+    };
+    copy | if how.replace { 2 } else { 0 }
+}
+
 fn joined(path: &HostPath) -> Vec<u8> {
     let mut bytes = Vec::new();
     for (at, part) in path.parts().iter().enumerate() {

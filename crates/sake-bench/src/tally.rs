@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub struct Crossings {
     pub open: u64,
     /// `Namespace::change`
     pub change: u64,
+    /// `Namespace::relocate`
+    pub relocate: u64,
     /// `Namespace::list`
     pub list: u64,
     /// `Namespace::close`
@@ -70,11 +72,12 @@ impl Crossings {
     /// # 契約
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub const fn rows(self) -> [(&'static str, u64); 26] {
-        let Crossings { open, change, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
+    pub const fn rows(self) -> [(&'static str, u64); 27] {
+        let Crossings { open, change, relocate, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
         [
             ("host.open", open),
             ("host.change", change),
+            ("host.relocate", relocate),
             ("host.list", list),
             ("host.close", close),
             ("host.submit", submit),
@@ -149,6 +152,11 @@ impl<H: Namespace> Namespace for Tally<H> {
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         bump(&mut self.crossings.change);
         self.inner.change(path, change)
+    }
+
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        bump(&mut self.crossings.relocate);
+        self.inner.relocate(from, to, how)
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {

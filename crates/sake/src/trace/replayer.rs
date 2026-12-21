@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -127,6 +127,17 @@ impl Namespace for Replayer {
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let event = self.take(|| format!("change {path:?} {change:?}"), |event| matches!(event, Event::Change { path: p, change: c, .. } if p == path && *c == change));
         let Some(Event::Change { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+
+    /// # 契約
+    /// - 拒む: 次の記録が同じ道筋と移し方の `Relocate` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_relocation_is_recorded_and_replayed)
+    /// - 後: 次の記録が同じ道筋と移し方の `Relocate` なら位置を進め、記録した答えを返す @test(a_relocation_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗なら位置を進める。食い違えばそれを覚える
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        let event = self.take(|| format!("relocate {from:?} {to:?} {how:?}"), |event| matches!(event, Event::Relocate { from: f, to: t, how: h, .. } if f == from && t == to && *h == how));
+        let Some(Event::Relocate { result, .. }) = event else { return Err(StorageError::Failed) };
         result
     }
 
