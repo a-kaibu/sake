@@ -14,6 +14,9 @@ IMPORT HINSTANCE WINAPI GetModuleHandleW(LPCWSTR name);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT HWND WINAPI WindowFromDC(HANDLE dc);
+IMPORT int WINAPI GetClipBox(HANDLE dc, RECT *rect);
+IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
@@ -103,6 +106,32 @@ static void texts(HWND window) {
     put("\r\n");
 }
 
+/* ウィンドウの DC の、今の描ける範囲。DC は大きさが 0 のうちに得て、大きさを変えた後も見せた後も使い続ける。 */
+static void clip_box(const char *name, HANDLE dc) {
+    RECT box;
+    SetLastError(MARK);
+    put_value(name, (DWORD)GetClipBox(dc, &box));
+    put_rect(" box", &box);
+    put("\r\n");
+}
+
+/* DC の描く先のウィンドウ: ウィンドウの DC、NULL、画面の DC、メモリの DC。 */
+static void owners(HWND window, HANDLE dc) {
+    SetLastError(MARK);
+    put_value("owner", WindowFromDC(dc) == window);
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" null", WindowFromDC(NULL) != NULL);
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" screen", WindowFromDC(GetDC(NULL)) != NULL);
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" memory", WindowFromDC(CreateCompatibleDC(dc)) != NULL);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
 void entry(void) {
     WNDCLASSEXW wc;
     HWND window;
@@ -146,11 +175,15 @@ void entry(void) {
     put_value(" error", GetLastError());
     put_value(" again", dc == GetDC(window));
     put("\r\n");
+    owners(window, dc);
+    clip_box("clip_empty", dc);
     step("move.call");
     done("move", (DWORD)SetWindowPos(window, NULL, 100, 50, 646, 509, 0x24));
     rects(window);
+    clip_box("clip_hidden", dc);
     step("show.call");
     done("show", (DWORD)ShowWindow(window, 5));
+    clip_box("clip_shown", dc);
     step("update.call");
     done("update", (DWORD)UpdateWindow(window));
     step("foreground.call");
