@@ -13,6 +13,24 @@ pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
 /// 記録・再生されるホストの契約。
 const TRAITS: [&str; 5] = ["pub trait Namespace", "pub trait Transfers", "pub trait Clock", "pub trait Console", "pub trait Control"];
 
+/// kome の取り元。
+const KOME_SOURCE: &str = "source = \"git+https://github.com/komodaru/kome?rev=";
+/// 別のワークスペース (fuzz/ など) の Cargo.lock。
+pub(crate) const FUZZ_LOCK: &str = "fuzz/Cargo.lock";
+
+/// どの Cargo.lock の kome も根の Cargo.toml が固定した revision を指す (一か所だけ上げると、
+/// `--locked` の CI が別のワークスペースで初めて落ちる)。
+fn locks_agree(repo: &Repo, rev: &str, report: &mut Report) {
+    let pinned = format!("{KOME_SOURCE}{rev}#");
+    for (path, text) in repo.under("", "Cargo.lock") {
+        for (number, line) in (1..).zip(text.lines()) {
+            if line.starts_with(KOME_SOURCE) && (rev.is_empty() || !line.starts_with(&pinned)) {
+                report.add(path, number, format!("Cargo.lock の kome を根の Cargo.toml の revision {rev} に合わせる (cargo update -p kome)"));
+            }
+        }
+    }
+}
+
 /// 記録の revision がワークスペースの kome と同じで、ホストの契約に既定の実装が無い
 /// (記録・再生のホストが全ての要求を自分で実装し、記録を通らない要求が無い)。
 pub fn replay_complete(repo: &Repo, report: &mut Report) {
@@ -31,6 +49,7 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
         }
         Some(_) => {}
     }
+    locks_agree(repo, rev, report);
     let trace = repo.text(TRACE_RS);
     for (path, text, needle, why) in [
         (TRACE_RS, trace, "pub const BUILD: &str = env!(\"SAKE_BUILD\");", "記録が名乗るビルドの識別 (BUILD) を build.rs の SAKE_BUILD から取っていない"),
@@ -126,4 +145,9 @@ pub(crate) fn replace_rev(text: &str, with: &str) -> String {
             }
         })
         .collect()
+}
+
+/// 自己試験: fuzz/ の Cargo.lock だけ古い kome を指す。
+pub(crate) fn stale_lock(repo: &mut Repo) {
+    repo.edit(FUZZ_LOCK, |text| text.replacen(KOME_SOURCE, &format!("{KOME_SOURCE}0"), 1));
 }

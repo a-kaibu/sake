@@ -26,6 +26,10 @@ mod through;
 use through::wanted;
 mod strings;
 mod tlbs;
+mod pieces;
+mod privatize;
+mod copied;
+use pieces::pieces_of;
 use tlbs::Tlbs;
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
@@ -59,6 +63,8 @@ pub struct Backings {
     fetch_walks: u64,
     /// 領域の中の、どの実体も置いたことの無い後ろの部分 (置くときに 0 で埋め直さない)。
     untouched: untouched::Untouched,
+    /// 書き込み時の複製の権限で見せたことのあるプロセス (関数のアクセスが、写す前の書き込みを戻せるように記録する)。
+    copying: std::collections::BTreeSet<ProcessId>,
 }
 
 use sake_guestmem::{PAGE_BITS, Page};
@@ -111,7 +117,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default() })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default(), copying: std::collections::BTreeSet::new() })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -216,10 +222,12 @@ impl Backings {
     /// # 契約
     /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    /// - 変える: kernel, self.tlbs
+    /// - 変える: kernel, self.copying, self.tlbs
     /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn map(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
-        kome::map_observed(kernel, &mut self.tlbs, process, range, source, prot)
+        let generation = kome::map_observed(kernel, &mut self.tlbs, process, range, source, prot)?;
+        self.note_copying(process, prot);
+        Ok(generation)
     }
 
     /// `process` の `range` の対応を外す (速い経路の表へ知らせる)。外したバイト数。
@@ -241,43 +249,24 @@ impl Backings {
     /// # 契約
     /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     /// - 後: kome の `protect` の後と同じで、変われば速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    /// - 変える: kernel, self.tlbs
+    /// - 変える: kernel, self.copying, self.tlbs
     /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn protect(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
-        kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)
-    }
-
-    /// 写しのページの表 (`VirtualQuery` が読む)。
-    ///
-    /// # 契約
-    /// - 後: 写しのページの表 @test(sake::guests imgwrite::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn copies(&self) -> &Copies {
-        &self.copies
-    }
-
-    /// `process` の、基底 `base`・内容の実体 `backing` のイメージの書くまでの写しのページ (立ったビット) を覚える。
-    ///
-    /// # 契約
-    /// - 前: 立ったビットのページはイメージの置いたページ @caller
-    /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 変える: self.copies
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
-    #[flux_rs::spec(fn(&mut Self, ProcessId, BackingId, u32, Vec<u64>))]
-    pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
-        self.copies.defer(process, backing, base, unwritten);
+        let generation = kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)?;
+        self.note_copying(process, prot);
+        Ok(generation)
     }
 
     /// `process` のアドレス空間が無くなった ([`kome::Effect::ProcessExited`]。kome が対応を外した)。
     ///
     /// # 契約
     /// - 後: `process` の速い経路の表を空にしてから捨て、写しのページを忘れる @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.copies, self.tlbs
+    /// - 変える: self.copies, self.copying, self.tlbs
         pub fn exited(&mut self, process: ProcessId) {
         self.tlbs.cleared(process);
         self.tlbs.0.remove(&process);
         self.copies.forget(process);
+        self.copying.remove(&process);
     }
 
     /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
@@ -440,34 +429,6 @@ pub enum MemoryBroken {
     TableOutsideRegion,
 }
 
-/// `process` の頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す
-/// ([`Memory`] の借りと別に呼べるように、kome とプロセスだけを借りる)。
-///
-/// # 契約
-/// - 拒む: kome がこのプロセスを知らなければそれ
-/// - 後: 頁に見えている実体の部分を、アドレスの順に (実体、実体の中の位置、バイト数) で `each` へ渡した
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 頁はどの値でも (表を辿るだけ)
-#[flux_rs::spec(fn<F>(&Kernel, ProcessId, u32, F) -> Result<(), kome::Error>)]
-fn pieces_of<F: FnMut(BackingId, u64, u64)>(kernel: &Kernel, process: ProcessId, page: u32, mut each: F) -> Result<(), kome::Error> {
-    let first = u64::from(page) << PAGE_BITS;
-    let last = first.saturating_add(PAGE_LAST);
-    let mut at = first;
-    while at <= last {
-        let next = kernel.next_mapping(process, kome::GuestAddr::new(at))?;
-        let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
-        let start = mapping.range().start().get().max(at);
-        let end = mapping.range().last().get().min(last);
-        if let kome::MapSource::Backing { backing, offset } = mapping.source() {
-            let skipped = start.saturating_sub(mapping.range().start().get());
-            each(backing, offset.get().saturating_add(skipped), end.saturating_sub(start).saturating_add(1));
-        }
-        at = end.saturating_add(1);
-    }
-    Ok(())
-}
-
 /// 一つのプロセスのメモリへのアクセス。
 pub struct Memory<'a> {
     kernel: &'a Kernel,
@@ -481,6 +442,11 @@ pub struct Memory<'a> {
     broken: Option<MemoryBroken>,
     /// 最後に失敗したゲストのアクセスの、kome から見た理由 (実行器の止まった理由として返す)。
     fault: Option<kome::MemFault>,
+    /// 最初に触れた見張りのページのアドレス。Windows は見張りに一度触れると外すので、借りを返した後で
+    /// 外す ([`crate::win::Env`] と実行の終わりの扱い)。
+    guarded: Option<kome::GuestAddr>,
+    /// 書き込み時の複製を見せたことのあるプロセスでの、書いた所と書く前の内容 (写してやり直す前に戻す)。
+    journal: Option<Vec<privatize::Undo>>,
 }
 
 /// アクセスの向き。
@@ -502,7 +468,8 @@ impl<'a> Memory<'a> {
         if let Some(tlb) = tlbs.table(process) {
             tlb.sync(kernel, code);
         }
-        Memory { kernel, process, backings, region, blocks: None, by: kome::Translator::Idle, fault: None, broken: None }
+        let journal = backings.copying.contains(&process).then(Vec::new);
+        Memory { kernel, process, backings, region, blocks: None, by: kome::Translator::Idle, fault: None, broken: None, guarded: None, journal }
     }
 
     /// 翻訳したブロックに速い経路を開く: 領域の先頭の、ブロックの記憶の中の番地 `base` を覚える
@@ -552,6 +519,16 @@ impl<'a> Memory<'a> {
     #[must_use]
     pub const fn fault(&self) -> Option<kome::MemFault> {
         self.fault
+    }
+
+    /// このアクセスの間に最初に触れた見張りのページのアドレス (見張りはまだ外していない)。
+    ///
+    /// # 契約
+    /// - 拒む: 見張りのページに触れていなければ `None` @test(sake::guests guard::the_default_host_matches_windows)
+    /// - 後: 最初に見張りで止まったアクセスのアドレス @test(sake::guests guard::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn guarded(&self) -> Option<kome::GuestAddr> {
+        self.guarded
     }
 
     /// 頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す。
@@ -614,8 +591,8 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 32 ビットを越えるか、kome が見えない・許さないと答えれば、その理由を覚えて fault。kome の失敗か実体の内容が無ければ障害を覚えて fault
     /// - 後: マッピングの境ごとに区切って、範囲の全てを確かめるか読むか書いた
-    /// - 変える: self.backings, self.broken, self.fault, self.region
-    /// - 失敗: 変えうる self.backings, self.broken, self.fault, self.region — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
+    /// - 失敗: 変えうる self.backings, self.broken, self.fault, self.guarded, self.region — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, usize, exec::Access, Transfer) -> Result<(), MemFault>)]
@@ -637,7 +614,12 @@ impl<'a> Memory<'a> {
                     self.fault = Some(fault);
                     let cause = match fault.kind() {
                         MemFaultKind::Unmapped | MemFaultKind::Reserved => Cause::NotPresent,
-                        MemFaultKind::Denied => Cause::Protection,
+                        // 書き込み時の複製のページは、実行器の止まった理由 (self.fault) を見て、互換層がページを写してから同じアクセスをやり直す。
+                        MemFaultKind::Denied | MemFaultKind::CopyOnWrite => Cause::Protection,
+                        MemFaultKind::Guarded => {
+                            self.guarded.get_or_insert(fault.addr());
+                            Cause::Guard
+                        }
                     };
                     return Err(MemFault { addr: fault_addr, access, cause });
                 }
@@ -650,7 +632,7 @@ impl<'a> Memory<'a> {
             let moved = match &mut transfer {
                 Transfer::Probe => self.backings.position(backing, offset, piece).is_some(),
                 Transfer::Load(out) => out.get_mut(done..until).is_some_and(|target| self.backings.read(&*self.region, backing, offset, target)),
-                Transfer::Store(data) => data.get(done..until).is_some_and(|source| self.backings.write(&mut *self.region, backing, offset, source)),
+                Transfer::Store(data) => data.get(done..until).is_some_and(|source| self.keep_before(backing, offset, source.len()) && self.backings.write(&mut *self.region, backing, offset, source)),
             };
             if !moved {
                 return Err(self.fail(missing, fault_addr, access));
@@ -668,7 +650,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか `access` を許さなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 範囲の全てへ `access` できる (内容は読まない) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -686,7 +668,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか読めなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ読んだ (同じ実体の別名の頁も同じ内容) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.region
+    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む @test(accesses_are_whole_or_change_nothing)
     ///
@@ -707,7 +689,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか書けなければ fault (何も書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `data` を全て書き、頁の書き込みを数えた @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから書く @test(accesses_are_whole_or_change_nothing)
     ///
@@ -728,7 +710,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: `read` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 4 バイトを小さい端から読んだ値 @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -744,7 +726,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: `write` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 値を小さい端から 4 バイト書いた @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -758,7 +740,7 @@ impl Bus for Memory<'_> {
     /// # 契約
     /// - 拒む: `read` と同じ
     /// - 後: `read` と同じ
-    /// - 変える: out, self.backings, self.broken, self.fault, self.region
+    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — `read` と同じ
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -770,7 +752,7 @@ impl Bus for Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない)
     /// - 後: `out` の長さだけ命令のバイトを読んだ
-    /// - 変える: out, self.backings, self.broken, self.fault, self.region
+    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない
     /// - 順序: 全てを確かめてから読む
     ///
@@ -783,7 +765,7 @@ impl Bus for Memory<'_> {
     /// # 契約
     /// - 拒む: `write` と同じ
     /// - 後: `write` と同じ
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — `write` と同じ
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)

@@ -243,12 +243,12 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b#a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b"
+source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
 
 [[package]]
 name = "kome-contract"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b#a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b"
+source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
 dependencies = [
  "proc-macro2",
  "quote",

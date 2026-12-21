@@ -114,7 +114,7 @@ fn create_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u3
             ctx.set_last_error(WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
-        Some(Shared::Event(_) | Shared::Semaphore(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
     let owner = if owned != 0 { Some(caller(ctx, ctx.thread())?) } else { None };
@@ -166,7 +166,7 @@ fn open_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, access: u32, i
         Name::Empty => WinError::INVALID_HANDLE,
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,
-            Some(Shared::Event(_) | Shared::Semaphore(_)) => WinError::INVALID_HANDLE,
+            Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_)) => WinError::INVALID_HANDLE,
             Some(Shared::Mutex(_)) if access == 0 => WinError::ACCESS_DENIED,
             Some(Shared::Mutex(key)) => return Ok(Reply::Return(another_handle(ctx, key)?.0)),
         },

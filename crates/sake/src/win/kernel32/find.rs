@@ -256,7 +256,7 @@ fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Repl
         return Ok(Reply::Return(TRUE));
     }
     if ctx.dll().finds.closed(handle) {
-        return ctx.fail(WinError::NOACCESS, FALSE);
+        return ctx.fail(WinError::CLOSED_FIND, FALSE);
     }
     Err(unsupported("FindClose", Kernel32Case::UnknownValue))
 }

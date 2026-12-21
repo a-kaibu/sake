@@ -296,8 +296,8 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u3
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
-pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
+pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
 }
@@ -421,3 +421,33 @@ pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code
     win.end_thread(env, thread, code)
 }
 
+
+/// 見え方 `view` を置く ([`crate::win::Windows::map_view`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::map_view`] の拒むもの
+/// - 後: [`crate::win::Windows::map_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+///
+/// 篩型で絞らない: 番地と位置はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, super::vm::View, u32, u32) -> Result<Result<u32, WinError>, End>)]
+pub(super) fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: super::vm::View, len: u32, base: u32) -> Result<Result<u32, WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.map_view(env, api, view, len, base)
+}
+
+/// `addr` を含む見え方を外す ([`crate::win::Windows::unmap_view`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::unmap_view`] の拒むもの
+/// - 後: [`crate::win::Windows::unmap_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<(), WinError>, End>)]
+pub(super) fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.unmap_view(env, addr)
+}

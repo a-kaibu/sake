@@ -2,7 +2,8 @@
 
 use kome::Interruptible;
 
-use super::alerts;
+use super::{Unwaitable, alerts, unwaitable};
+use crate::win::error::WinError;
 
 /// APC を積む API が無いので、警告可能かによらず待ちは割り込みを受けない。
 #[kani::proof]
@@ -10,4 +11,14 @@ use super::alerts;
 fn wait_alertable_without_apcs() {
     let alertable: u32 = kani::any();
     assert!(matches!(alerts(alertable), Interruptible::No));
+}
+
+/// 無いハンドルと写像のハンドルは、別の最後のエラーで待ちに失敗する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn unwaitable_handles_fail_apart() {
+    let handle = if kani::any() { Unwaitable::Missing } else { Unwaitable::Section };
+    let error = unwaitable(handle);
+    assert_eq!(error == WinError::ACCESS_DENIED, handle == Unwaitable::Section);
+    assert_eq!(error == WinError::INVALID_HANDLE, handle == Unwaitable::Missing);
 }

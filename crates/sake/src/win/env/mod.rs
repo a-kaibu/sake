@@ -40,6 +40,9 @@ pub struct Env<'a> {
     pub outputs: &'a mut Vec<crate::host::Output>,
 }
 
+/// 書き込み時の複製のページを写してアクセスをやり直す回数の上限 (32 ビットの空間のページの数)。
+const COPY_RETRIES: u32 = 1 << 20;
+
 impl<'a> Env<'a> {
     /// 実行統括が持つ部分を互換層へ貸す。
     ///
@@ -68,16 +71,79 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 後: `access` をそのプロセスのメモリで行った結果。見張りのページに触れていれば、そのページの見張りを外した (Windows は関数がゲストのバッファで見張りに触れても外す。guest/guard.golden の api_out) @test(sake::headless the_default_host_matches_windows) @test(sake::guests guard::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
-    fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
-        let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
-        let result = access(&mut memory);
-        match memory.broken() {
-            Some(broken) => Err(End::Broken(Broken::Memory(broken))),
-            None => Ok(result),
+    fn mem<R>(&mut self, process: ProcessId, mut access: impl FnMut(&mut Memory<'_>) -> R) -> Result<R, End> {
+        // 書き込み時の複製のページに当たるたびに一つのページを写すので、やり直しは利用者の範囲のページの数で尽きる。
+        for _ in 0..COPY_RETRIES {
+            let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
+            let result = access(&mut memory);
+            let guarded = memory.guarded();
+            let copying = memory.fault().filter(|fault| fault.kind() == kome::MemFaultKind::CopyOnWrite);
+            if let Some(broken) = memory.broken() {
+                return Err(End::Broken(Broken::Memory(broken)));
+            }
+            if copying.is_some() && !memory.roll_back() {
+                return Err(End::Broken(Broken::State("書き込み時の複製の前に書いた内容を戻せない")));
+            }
+            if let Some(addr) = guarded {
+                self.unguard(process, addr)?;
+            }
+            match copying {
+                // 書いた所を戻したので、写したページへ同じアクセスをはじめからやり直す。
+                Some(fault) => self.privatize(process, fault.addr())?,
+                None => return Ok(result),
+            }
         }
+        Err(End::Broken(Broken::State("書き込み時の複製のページを写しても同じアクセスが止まり続ける")))
+    }
+
+    /// `addr` を含む書き込み時の複製のページを、このプロセスだけの新しい実体へ写して書ける権限にする
+    /// (FILE_MAP_COPY の見え方へ初めて書いた。guest/filemap.golden の view.copy.query_written)。
+    ///
+    /// # 契約
+    /// - 拒む: そのページが書き込み時の複製でないか、実体を作れない・置けない・kome が差し替えを拒めば `End`
+    /// - 後: そのページだけが新しい実体を、元の内容のまま書ける権限で見せる (隣のページは共有のまま。guest/filemap.golden の view.copy.query_second) @test(sake::guests filemap::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel, self.region
+    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で差し替える途中で止まる (実体は参照を放して kome が回収する)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
+    pub(crate) fn privatize(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+        let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
+        let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("写すページの範囲")))?;
+        let backing = or_limit(self.kernel.create_backing(process, u64::from(sake_guestmem::PAGE)))?.map_err(End::Limit)?;
+        if self.backings.insert(self.region, backing, u64::from(sake_guestmem::PAGE)).is_err() {
+            self.kernel.release_backing(process, backing)?;
+            return Err(End::Limit(Resource::HostMemory));
+        }
+        let privatized = self.backings.privatize(self.kernel, self.region, process, range, backing);
+        // 以後はマッピングだけが実体を生かす (差し替えを拒まれたなら、放せば kome が回収する)。
+        self.kernel.release_backing(process, backing)?;
+        match privatized {
+            Ok(_) => Ok(()),
+            Err(kome::PrivatizeError::Kernel(error)) => Err(End::from(error)),
+            Err(kome::PrivatizeError::Host(_)) => Err(End::Broken(Broken::State("写すページの内容が領域に無い"))),
+        }
+    }
+
+    /// `addr` を含むページの見張りを外す (Windows の PAGE_GUARD は一度触れると外れる)。
+    ///
+    /// # 契約
+    /// - 拒む: そのページにマッピングが無いか、kome が権限の変更を断れば `End`
+    /// - 後: そのページだけの権限を、見張りを外した同じ権限にした (隣のページの見張りは残る。guest/guard.golden の query.page1_after_read) @test(sake::guests guard::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
+    pub(crate) fn unguard(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+        let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
+        let mapping = self.kernel.mapping_at(process, kome::GuestAddr::new(page))?.ok_or(End::Broken(Broken::State("見張りのページにマッピングが無い")))?;
+        let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("見張りのページの範囲")))?;
+        self.protect(process, range, mapping.prot().unguarded())?;
+        Ok(())
     }
 
     /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
@@ -106,6 +172,29 @@ impl<'a> Env<'a> {
         // 以後はマッピングだけが実体を生かす。外したときに kome が解放を知らせる。
         self.kernel.release_backing(process, backing)?;
         Ok(mapped.map(|_| ()))
+    }
+
+    /// 写像 (CreateFileMappingA) の内容の、0 で埋めた `len` バイトの実体を作って置く。実体の参照は `process` が持ち続ける
+    /// (写像を使わなくなったときに放す)。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 0 で埋めた実体を作って置き、その実体を返す。作れなければその資源。置けなければ参照を放して `HostMemory` (kome の回収で台帳から消える) @test(sake::guests filemap::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel, self.region
+    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (kome が拒む)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, u64) -> Result<Result<BackingId, Resource>, End>)]
+    pub(crate) fn create_shared(&mut self, process: ProcessId, len: u64) -> Result<Result<BackingId, Resource>, End> {
+        let backing = match or_limit(self.kernel.create_backing(process, len))? {
+            Ok(backing) => backing,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        if self.backings.insert(self.region, backing, len).is_err() {
+            self.kernel.release_backing(process, backing)?;
+            return Ok(Err(Resource::HostMemory));
+        }
+        Ok(Ok(backing))
     }
 
     /// 空いている範囲を、内容の無い予約にする。
