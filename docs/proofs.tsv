@@ -270,3 +270,13 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
+local_and_utc_round_trip	1	任意の u64 の FILETIME と i32 のずれ (分)
+file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
+attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
+attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
+read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
+create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方・旗と書くかどうか
+copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
+set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
+drive_names	5	3 バイトまでの全ての名前

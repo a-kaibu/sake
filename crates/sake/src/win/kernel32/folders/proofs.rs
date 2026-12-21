@@ -4,6 +4,7 @@
 
 use super::{Change, Root, directory_answer, drive_root, drive_strings_answer, guest_error, wide_directory_error};
 use crate::host::StorageError;
+use crate::svc::attributes::{Attributes, Marks};
 use crate::win::error::WinError;
 
 #[kani::proof]
@@ -106,12 +107,35 @@ fn folders_wide_errors() {
     assert_eq!(guest_error(Change::RemoveDirectory, error), expected);
 }
 
-/// ファイルの属性はいつも ARCHIVE (0x20) で、FILE_ATTRIBUTE_TEMPORARY で作ったものだけが 0x100 も持つ。
+/// 覚えていない名前のファイルは ARCHIVE (0x20)、ディレクトリは DIRECTORY (0x10) だけで、覚えた印はその種類のときだけ答えに出る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn file_attribute_bits_of_files() {
-    let temporary: bool = kani::any();
-    assert_eq!(super::file_attribute_bits(temporary), if temporary { 0x120 } else { 0x20 });
+    let bits: u32 = kani::any();
+    let marks = Attributes::set(bits);
+    assert_eq!(super::file_bits(None), 0x20);
+    assert_eq!(super::directory_bits(None), 0x10);
+    assert_eq!(super::file_bits(Some(Marks::Directory(marks))), 0x20);
+    assert_eq!(super::directory_bits(Some(Marks::File(marks))), 0x10);
+    assert_eq!(super::file_bits(Some(Marks::File(marks))), marks.file_bits());
+    assert_eq!(super::directory_bits(Some(Marks::Directory(marks))), marks.directory_bits());
+    assert_eq!(super::file_bits(Some(Marks::File(Attributes::created(0x100)))), 0x120);
+}
+
+/// 読み取り専用で消すのを拒むのは、消す種類と印の種類が合い、READONLY を持つときだけ。作るのは拒まない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn read_only_refuses_removal() {
+    let bits: u32 = kani::any();
+    let marks = Attributes::set(bits);
+    let readonly = bits & 1 != 0;
+    assert_eq!(super::read_only(Some(Marks::File(marks)), Change::RemoveFile), readonly);
+    assert_eq!(super::read_only(Some(Marks::Directory(marks)), Change::RemoveDirectory), readonly);
+    assert!(!super::read_only(Some(Marks::File(marks)), Change::RemoveDirectory));
+    assert!(!super::read_only(Some(Marks::Directory(marks)), Change::RemoveFile));
+    assert!(!super::read_only(Some(Marks::File(marks)), Change::CreateDirectory));
+    assert!(!super::read_only(None, Change::RemoveFile));
+    assert!(!super::read_only(None, Change::RemoveDirectory));
 }
 
 /// DeleteFileW は A 版と同じ写し: 無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、拒まれるかディレクトリなら

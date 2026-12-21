@@ -2216,3 +2216,8 @@ name = "dinputscan"
 about = "DirectInput 8 のキーボードの、全ての走査コードから番号 (DIK_*) への対応のゲスト (`guest/dinputscan.c`、体験版 e155)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fileattr"
+about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
+golden = true
