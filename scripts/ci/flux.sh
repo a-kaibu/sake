@@ -15,13 +15,18 @@ if [ -z "$rev" ]; then
     exit 1
 fi
 
-installed="$(sed -n 's/^sha_full = "\([0-9a-f]*\)"$/\1/p' "${FLUX_HOME:-$HOME/.flux}/sysroot/sysroot.toml" 2>/dev/null || true)"
-if [ "$installed" != "$rev" ]; then
+sysroot="${FLUX_HOME:-$HOME/.flux}/sysroot"
+installed="$(sed -n 's/^sha_full = "\([0-9a-f]*\)"$/\1/p' "$sysroot/sysroot.toml" 2>/dev/null || true)"
+# ソルバー (z3・fixpoint) は Flux に同梱したものだけを使う。無いまま残ったキャッシュは PATH の別の版を使い、同じ検査が
+# 何十倍も遅くなりうる。
+if [ "$installed" != "$rev" ] || [ ! -x "$sysroot/bin/z3" ] || [ ! -x "$sysroot/bin/fixpoint" ]; then
     src="$(mktemp -d)"
     git clone --quiet https://github.com/flux-rs/flux "$src/flux"
     git -C "$src/flux" checkout --quiet "$rev"
     (cd "$src/flux" && cargo xtask install --bundle-solvers)
 fi
+
+echo "Flux ${rev:0:12}、$("$sysroot/bin/z3" --version)"
 
 crates=()
 for manifest in crates/*/Cargo.toml; do
@@ -34,7 +39,7 @@ if [ "${#crates[@]}" -eq 0 ]; then
     exit 1
 fi
 # kome は `cfg(flux)` のときだけ Flux の標準ライブラリの篩型 (flux_core) を読む。その置き場を渡す。
-lib="${FLUX_HOME:-$HOME/.flux}/sysroot/lib"
+lib="$sysroot/lib"
 # 全ての crate を一度の cargo flux で検査する。crate ごとに `-p` で分けて呼ぶと、選んだ crate ごとに依存の features の
 # 組が変わり、共通の依存 (sake-wasm など) を何度も検査し直す (sake-wasm 一つで約 5 分、CI で 10 分のうち半分)。
 packages=()
