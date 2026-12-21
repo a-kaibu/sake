@@ -20,7 +20,7 @@ block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定�
 buffer-errors	番人	ERROR_NOACCESS・STATUS_GUARD_PAGE_VIOLATION を error.rs の外で数から作り、見張りのページの区別 (WinError::of_buffer) を抜けない
 cache-evicts-unused	意味	
 child-uses	体裁	同じファイルで宣言した子の module からの use は self:: から書く
-ci-queue	方針	CI の待ち行列 (取り消し・PR の変異試験は一つのジョブで残りは夜間・増分ビルド)
+ci-queue	方針	CI の待ち行列 (取り消し・下書きの PR は早い検査だけ・PR の変異試験は一つのジョブで残りは夜間・増分ビルド・Kani は crate ごとに一度のコンパイル)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
 com-vtables	意味	
@@ -59,7 +59,6 @@ ja-goldens	意味
 jit-shadow	意味	
 jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を通らない書き込みを止める
 jit-tier	意味	
-kani-batch-paths	意味	
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)

@@ -15,6 +15,13 @@
 //! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
 //!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
 //!   一から作り直し、一件 260 秒かかっていた)。
+//! - Kani の証明は crate ごとに一度の `cargo kani` で全て解く (scripts/ci/kani.py)。証明ごとに `--harness` で呼ぶと、その
+//!   たびに crate 全体をコンパイルし直す (2026-12-21、証明 190 本で 1 本 10 秒、二つのジョブで 23 分ずつかかっていた)。
+//! - 下書きの PR では早い検査 ([`LIGHT`]) だけを走らせ、重いジョブは飛ばす (2026-12-21、100 回の run のうち 52 回が次の
+//!   push で取り消され、動いている PR の半分は下書きだった)。GitHub は下書きをマージできず、下書きを外すと
+//!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
+//! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
+//!   PR の run が自分の ref にだけ残し、他の PR からは見えず、毎回 1 分作っていた)。
 
 use crate::{Repo, Report, Rule};
 
@@ -22,13 +29,27 @@ const CI: &str = ".github/workflows/ci.yml";
 const WEEKLY: &str = ".github/workflows/weekly.yml";
 const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
+const KANI_PY: &str = "scripts/ci/kani.py";
+/// リンターは最適化した試験のビルドで動かす (既定の dev では構文木の走査が 8 倍遅い)。
+const LINTER: &str = "        run: cargo run -q --locked --profile test -p sake-lint\n";
+/// CI が全ての証明を解く段と、その照合の自己試験の段。
+const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
+/// crate ごとに一度の `cargo kani` の呼び方。
+const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// PR の CI に置かない、shard に分ける変異試験の段。
 const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
 
 /// closed の run でジョブを動かさない条件。
 const OPEN: &str = "github.event.action != 'closed'";
 /// PR の受ける種類。
-const TYPES: &str = "    types: [opened, synchronize, reopened, closed]\n";
+const TYPES: &str = "    types: [opened, synchronize, reopened, ready_for_review, closed]\n";
+/// 下書きの PR でジョブを動かさない条件。
+const READY: &str = "!github.event.pull_request.draft";
+/// 下書きの PR でも走らせる早いジョブ。
+const LIGHT: [&str; 4] = ["lint", "test_shards", "test", "windows"];
+/// 配布の実行ファイルを入れる台本と、その呼び方。
+const TOOLS: [&str; 2] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh"];
+const PREBUILT: &str = "\ninstall_prebuilt ";
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
 /// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。push の run は
@@ -70,7 +91,7 @@ fn jobs(text: &str) -> Vec<(&str, usize, Vec<&str>)> {
 pub fn ci_queue(repo: &Repo, report: &mut Report) {
     let ci = repo.text(CI).replace("\r\n", "\n");
     if !ci.contains(TYPES) {
-        report.add(CI, 1, "pull_request が closed を受けない (閉じた・マージした PR の run が最後まで走り続ける)");
+        report.add(CI, 1, "pull_request が closed か ready_for_review を受けない (閉じた PR の run が最後まで走り続けるか、下書きを外したときに重いジョブが走らない)");
     }
     if !ci.contains(CANCEL) {
         report.add(CI, 1, "PR の concurrency が実行中の run を取り消さない (古い push の run が枠を塞ぐ)");
@@ -92,9 +113,20 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
             report.add(CI, *line, format!("ジョブ {name} が always() で取り消された run でも始まる (`!cancelled()` を使う)"));
         }
     }
+    drafts(&found, report);
+    if !ci.contains(LINTER) {
+        report.add(CI, 1, format!("CI が `{}` を走らせていない", LINTER.trim()));
+    }
     for step in SHARDED {
         if let Some(at) = ci.lines().position(|row| row.contains(step)) {
             report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
+        }
+    }
+    kani_once(repo, &ci, report);
+    for tool in TOOLS {
+        let script = repo.text(tool);
+        if !script.contains(PREBUILT) || script.contains("cargo install") {
+            report.add(tool, 1, "配布の実行ファイル (install_prebuilt) を使わず、ソースから作る");
         }
     }
     if !repo.text(NIGHTLY).contains(PLANNED) {
@@ -117,9 +149,62 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 下書きの PR で走るのは早いジョブだけ。早いジョブは下書きでも走る。
+fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
+    for (name, line, body) in found {
+        let skipped = body.iter().find_map(|row| row.strip_prefix("    if: ")).is_some_and(|text| text.contains(READY));
+        match (LIGHT.contains(name), skipped) {
+            (false, false) => report.add(CI, *line, format!("重いジョブ {name} が下書きの PR でも走る (`{READY}`)")),
+            (true, true) => report.add(CI, *line, format!("早いジョブ {name} が下書きの PR で走らない")),
+            (false, true) | (true, false) => {}
+        }
+    }
+}
+
+/// Kani の証明を crate ごとに一度のコンパイルで解く約束。
+fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
+    for step in KANI_STEPS {
+        if !ci.contains(step) {
+            report.add(CI, 1, format!("CI が `{}` を走らせていない", step.trim()));
+        }
+    }
+    if ci.contains("--harness") {
+        report.add(CI, 1, "CI が証明を選んで cargo kani を呼ぶ (呼ぶたびに crate 全体をコンパイルし直す。scripts/ci/kani.py が一度で全て解く)");
+    }
+    let driver = repo.text(KANI_PY);
+    if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.contains("\"--harness\"") {
+        report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、証明を選ばずに呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
+    }
+}
+
 /// 自己試験: closed を受けない。
 fn no_closed(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(TYPES, ""));
+}
+
+/// 自己試験: 下書きを外したときの run を受けない。
+fn no_ready(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("ready_for_review, closed]", "closed]"));
+}
+
+/// 自己試験: 重いジョブの一つが下書きの PR でも走る。
+fn heavy_on_draft(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(&format!(" && {READY}"), "", 1));
+}
+
+/// 自己試験: 早いジョブが下書きの PR で走らない。
+fn light_skipped(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: {OPEN} && {READY}\n"), 1));
+}
+
+/// 自己試験: リンターを最適化せずに動かす。
+fn slow_linter(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(LINTER, "        run: cargo run -q --locked -p sake-lint\n"));
+}
+
+/// 自己試験: 変異試験の道具をソースから作る。
+fn tool_from_source(repo: &mut Repo) {
+    repo.edit(TOOLS[1], |text| text.replace(PREBUILT, "\ncargo install --locked "));
 }
 
 /// 自己試験: PR でも実行中の run を取り消さない。
@@ -172,11 +257,31 @@ fn script_incremental(repo: &mut Repo) {
     repo.edit(MUTANTS_PY, |text| text.replace(INCREMENTAL, "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"0\""));
 }
 
+/// 自己試験: 証明ごとに cargo kani を呼ぶ (毎回コンパイルし直す)。
+fn kani_per_proof(repo: &mut Repo) {
+    repo.edit(KANI_PY, |text| text.replace("\"-Z\", \"stubbing\",", "\"-Z\", \"stubbing\", \"--harness\", name,"));
+}
+
+/// 自己試験: 証明を解く段が CI から消える。
+fn kani_unrun(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[0], "        run: true\n"));
+}
+
+/// 自己試験: 証明の照合の自己試験が CI から消える。
+fn kani_unchecked(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[1], "        run: true\n"));
+}
+
+/// 自己試験: CI が証明を選んで直に呼ぶ。
+fn kani_picked(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[0], &format!("{}      - run: cargo kani -p sake --harness user_rect_geometry\n", KANI_STEPS[0])));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置く",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
     check: ci_queue,
-    breaks: &[no_closed, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
+    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };

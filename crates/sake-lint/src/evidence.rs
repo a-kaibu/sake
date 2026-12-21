@@ -56,7 +56,7 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    // ゲストの C の証明 (CBMC、scripts/ci/kani.sh が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
+    // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
     for (path, text) in repo.under("guest/crt/proofs/", ".c") {
         let mut marked = false;
         for line in text.lines() {
@@ -104,41 +104,6 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     }
     for name in listed.difference(&proofs) {
         report.add(PROOFS_TSV, 1, format!("{name} という証明は無い"));
-    }
-}
-
-/// Kani の証明を一回の翻訳でまとめて走らせる組 (`register_batch`) を書く台本。
-pub(crate) const KANI_SH: &str = "scripts/ci/kani.sh";
-
-/// 組の証明の道筋の自己試験。
-pub(crate) const KANI_BATCH_RULE: Rule = Rule {
-    id: "kani-batch-paths",
-    kind: crate::Kind::Ledger,
-    about: "scripts/ci/kani.sh の register_batch に書いた証明の道筋 (win::…::proofs::名前) が、crates/sake/src の本当のモジュールの proofs.rs にある証明を指す (モジュールを動かすと cargo kani が Failed to match harness で落ちる)",
-    check: kani_batch_paths,
-    breaks: &[
-        |repo| repo.edit(KANI_SH, |text| text.replacen("win::user32::frame::styles::proofs::user_popup_frame", "win::user32::proofs::user_popup_frame", 1)),
-        |repo| repo.edit(KANI_SH, |text| text.replacen("win::winmm::proofs::tick_clock_grid_boundaries", "win::winmm::proofs::tick_clock_grid_edges", 1)),
-    ],
-};
-
-/// register_batch の各々の証明の道筋が、そのモジュールのファイルの `fn 名前(` を指す。
-pub(crate) fn kani_batch_paths(repo: &Repo, report: &mut Report) {
-    let mut seen = 0_usize;
-    for (at, line) in repo.text(KANI_SH).lines().enumerate() {
-        for exact in line.split_whitespace().filter(|word| word.contains("::proofs::")) {
-            seen = seen.saturating_add(1);
-            let Some((module, name)) = exact.rsplit_once("::") else { continue };
-            let base = format!("crates/sake/src/{}", module.replace("::", "/"));
-            let file = [format!("{base}.rs"), format!("{base}/mod.rs")].into_iter().find(|file| repo.has(file));
-            let found = file.as_deref().is_some_and(|file| repo.text(file).contains(&format!("fn {name}(")));
-            if !found {
-                report.add(KANI_SH, at.saturating_add(1), format!("{exact} という証明は無い (モジュールの道筋か名前が違う)"));
-            }
-        }
-    }
-    if seen == 0 {
-        report.add(KANI_SH, 1, "register_batch に証明の道筋が一つも無い");
     }
 }
 

@@ -1871,3 +1871,9 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["advapi32!RegQueryValueExA"]
+clauses = []
+kani = "registry_query_delivery"
+domain = "受け取り先の有無と入れ物の大きさの全ての組で書くもの。文字の写しは guest/registry.c の縦断試験。"

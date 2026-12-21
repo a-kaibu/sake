@@ -28,9 +28,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
 use crate::svc::files::FileKey;
-use crate::win::kernel32::file::{Started, Unstarted};
+use crate::win::kernel32::file::{Started, Unstarted, read_whole};
 use crate::text::Wtf8;
-use crate::pe::Key;
 
 /// 何も書かずに失敗すると Windows で測った入れ物の大きさ (GetFileVersionInfoA、guest/krkrpaths.golden の small)。
 const MEASURED_SMALL: u32 = 64;
@@ -83,7 +82,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
     if path.folded() != HostPath::new(vec![Wtf8::from(super::needs::exe_file_name(ctx))]).folded() {
-        return match super::needs::read_file(ctx, &path)? {
+        return match read_whole(ctx, &path)? {
             Ok(Started::Missing) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
             Ok(Started::Reading(io, file)) => Ok(Target::Reading(io, file)),
             Ok(Started::Empty) => Ok(Target::Fail(super::otherfile::EMPTY)),
@@ -93,16 +92,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
     let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
         return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
     };
-    let mut found = Vec::new();
-    for ((kind, _), data) in resources.all() {
-        if *kind == Key::Id(RT_VERSION) {
-            found.extend_from_slice(data);
-        }
-    }
-    let [data] = found.as_slice() else {
-        return Err(unsupported(api, VersionCase::NotOneLanguage));
-    };
-    let data = *data;
+    let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }

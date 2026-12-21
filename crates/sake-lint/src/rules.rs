@@ -139,7 +139,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,
-        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す",
+        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す。ジョブの時間のため、Cachegrind は CPU の数だけ同時に動かし、変更前の成果物は main の bench が残したキャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない",
         check: node::bench_gate,
         breaks: &[
             node::no_bench_job,
@@ -153,6 +153,10 @@ pub const RULES: &[Rule] = &[
             node::no_counts_gate,
             node::committed_counts,
             node::counts_not_from_before,
+            node::serial_counts,
+            node::remeasured_gate_check,
+            node::every_ab_slowed,
+            node::unsaved_built,
         ],
     },
     Rule { id: "private-records", kind: crate::Kind::Structure, about: crate::records::ABOUT, check: crate::records::private_records, breaks: &[crate::records::public_field, crate::records::id_in_windows, crate::records::record_outside] },
@@ -418,7 +422,6 @@ pub const RULES: &[Rule] = &[
         ],
     },
     evidence::PROOFS_RULE,
-    evidence::KANI_BATCH_RULE,
     Rule {
         id: "golden-on-windows", kind: crate::Kind::Ledger,
         about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",

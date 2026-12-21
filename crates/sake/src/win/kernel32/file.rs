@@ -19,7 +19,7 @@ use crate::guest::{Va, host_len};
 use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
 use crate::svc::files::{FileKey, Share};
 use sake_cpu::exec::Access;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
@@ -217,8 +217,8 @@ fn transfer(
 /// - 順序: 待機を登録してから要求を出す @test(short_transfers_are_continued_until_the_request_is_whole)
 ///
 /// 篩型で絞らない: 要求はどの値でも (kome へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
-pub(in crate::win) fn issue(ctx: &mut Ctx<'_, '_, Kernel32>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<D>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
+pub(in crate::win) fn issue<D: DllState>(ctx: &mut Ctx<'_, '_, D>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
     let (process, thread) = (ctx.process(), ctx.thread());
     let io_done = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.io_done;
     let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return Ok(None) };
@@ -278,8 +278,8 @@ pub(in crate::win) enum Unstarted {
 /// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+#[flux_rs::spec(fn(&mut Ctx<D>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
     let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => opened,
         Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),

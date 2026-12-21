@@ -4,7 +4,7 @@
 use kome::{IoId, IoOutcome};
 
 use crate::end::End;
-use crate::pe::{self, Key};
+use crate::pe;
 use crate::svc::files::FileKey;
 use crate::win::api::unsupported;
 use crate::win::cases::VersionCase;
@@ -36,7 +36,7 @@ const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Version>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let read = ctx.dll_mut().reads.remove(&io).ok_or(state("登録の無い版の情報の読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("版の情報を読んでいるファイルが表に無い"))?;
-    let Some(bytes) = super::needs::whole_file(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };
+    let Some(bytes) = crate::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };
     let info = info_of(read.api, bytes)?;
     let answered = answer(ctx, read.api, info, read.query)?;
     let (_, core, env) = ctx.parts();
@@ -60,13 +60,7 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
     // DLL の印のあるファイルと無いファイルは別の入口で読む。
     let Ok(image) = pe::parse(file).or_else(|_| pe::parse_dll(file)) else { return Err(unsupported(api, VersionCase::NotExecutable)) };
     let Some(resources) = image.resources else { return Ok(Err(NO_RESOURCES)) };
-    let mut found = Vec::new();
-    for ((kind, _), data) in resources.all() {
-        if *kind == Key::Id(RT_VERSION) {
-            found.extend_from_slice(data);
-        }
-    }
-    let [data] = found.as_slice() else { return Err(unsupported(api, VersionCase::NotOneLanguage)) };
+    let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
     let from = crate::guest::host_len(data.rva);
     let bytes = image.contents.get(from..from.saturating_add(crate::guest::host_len(data.size))).ok_or(unsupported(api, VersionCase::UnreadableVersionInfo))?;
     checked(api, bytes.to_vec()).map(Ok)

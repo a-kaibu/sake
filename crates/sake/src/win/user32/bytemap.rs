@@ -522,14 +522,14 @@ pub(super) fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
-#[flux_rs::spec(fn(u8, u8))]
-pub(super) fn japanese_byte_maps_hold(first: u8, second: u8) {
-    assert_eq!(map(CodePage::Japanese, Mapping::ToChar, first), Some(first));
-    assert_eq!(map(CodePage::Japanese, Mapping::ToOem, first), Some(first));
-    let lowered = if first.is_ascii() { u8::try_from(lower(u16::from(first))).ok() } else { Some(first) };
-    assert_eq!(letter_byte(CodePage::Japanese, Letter::Lower, first), lowered);
-    let raised = if first.is_ascii() { u8::try_from(upper(u16::from(first))).ok() } else { Some(first) };
-    assert_eq!(letter_byte(CodePage::Japanese, Letter::Upper, first), raised);
+#[flux_rs::spec(fn(Mapping, u8, u8))]
+pub(super) fn japanese_byte_maps_hold(mapping: Mapping, first: u8, second: u8) {
+    // 写し方ごとに表を引くと、証明の式に同じ表が何度も載る (Kani が 6.9 GB 使った)。写し方も引数にして一度だけ引く。
+    let wanted = match mapping {
+        Mapping::Letter(letter) if first.is_ascii() => u8::try_from(letter.apply(u16::from(first))).ok(),
+        Mapping::ToChar | Mapping::ToOem | Mapping::Letter(_) => Some(first),
+    };
+    assert_eq!(map(CodePage::Japanese, mapping, first), wanted);
     let step = match first {
         0 => 0,
         _ if cp932::is_lead(first) && second != 0 => 2,
@@ -540,14 +540,17 @@ pub(super) fn japanese_byte_maps_hold(first: u8, second: u8) {
 
 #[cfg(test)]
 mod tests {
+    use super::{Letter, Mapping};
 
     /// 日本語の設定の一バイトの写しは、日本語版 Windows 実機 (guest/oemchar.ja-golden・guest/charlower.ja-golden) と同じ
     /// (Kani の `user_japanese_byte_maps` と同じ性質を、全てのバイトで確かめる)。
     #[test]
     fn japanese_oem_and_ansi_bytes_stay() {
         for first in 0..=u8::MAX {
-            for second in [0, 0x40, first] {
-                super::japanese_byte_maps_hold(first, second);
+            for mapping in [Mapping::ToChar, Mapping::ToOem, Mapping::Letter(Letter::Lower), Mapping::Letter(Letter::Upper)] {
+                for second in [0, 0x40, first] {
+                    super::japanese_byte_maps_hold(mapping, first, second);
+                }
             }
         }
     }

@@ -1,10 +1,10 @@
 //! RegOpenKeyA の空の名前で書くハンドル (`empty_name_handle`) と RegEnumValueA の答え (`value_listing`) の性質。
 //! Windows 実機との照合は guest/regopen.c の縦断試験。
 
-use super::answers::{View, empty_name_handle, value_listing, view_of};
+use super::answers::{Delivery, Listing, View, delivery, empty_name_handle, value_listing, view_of};
 use super::names::{Spelling, segment};
 
-/// 空の名前は予め決まったキーだけがそのハンドルを返し、値の無いキーの列挙は ERROR_NO_MORE_ITEMS (259)。
+/// 空の名前は予め決まったキーだけがそのハンドルを返し、値の無いキーの列挙は 終わり。
 #[kani::proof]
 #[kani::unwind(1)]
 fn registry_open_answers() {
@@ -24,10 +24,25 @@ fn registry_open_answers() {
     let index: u32 = kani::any();
     let ordered: bool = kani::any();
     match value_listing(values, index, ordered) {
-        Some(Some(status)) => assert!(status == 259 && (values == 0 || (ordered && index >= values))),
-        Some(None) => assert!(values > 0 && !ordered),
-        None => assert!(ordered && index < values),
+        Listing::End => assert!(values == 0 || (ordered && index >= values)),
+        Listing::Unordered => assert!(values > 0 && !ordered),
+        Listing::Value => assert!(ordered && index < values),
     }
+}
+
+/// 中身を書くのは二つの受け取り先があって入れ物が足りるときだけで、足りないときだけ ERROR_MORE_DATA。
+#[kani::proof]
+#[kani::unwind(1)]
+fn registry_query_delivery() {
+    let size: u32 = kani::any();
+    let data: u32 = kani::any();
+    let capacity: u32 = kani::any();
+    let needed: u32 = kani::any();
+    let got = delivery(size, data, capacity, needed);
+    assert!((got == Delivery::Kind) == (size == 0));
+    assert!((got == Delivery::Size) == (size != 0 && data == 0));
+    assert!((got == Delivery::More) == (size != 0 && data != 0 && capacity < needed));
+    assert!((got == Delivery::Contents) == (size != 0 && data != 0 && capacity >= needed));
 }
 
 /// 空でない区切りはどちらの読み方も残し、空の区切りは `Open` が飛ばして `Strict` が断る。

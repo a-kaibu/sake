@@ -3,8 +3,6 @@
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::host::HostPath;
-use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::kernel32::folders::{Chars, Named};
 
 use super::Version;
@@ -34,35 +32,4 @@ pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name:
 /// - 失敗: 何も変えない
 pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
     ctx.view().exe_file_name().to_owned()
-}
-
-/// 道筋 `path` のファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
-/// - 後: kernel32 の `read_whole` の答え @test(sake::guests verother::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(super) fn read_file(ctx: &mut Ctx<'_, '_, Version>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path)
-}
-
-/// 全体を読んだ要求の終端 `outcome` と中身 `data` から読んだバイト (kernel32 の
-/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
-/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests verother::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(kome::IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
-pub(super) fn whole_file(outcome: kome::IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
-    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

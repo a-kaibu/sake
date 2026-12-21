@@ -45,6 +45,9 @@ const NO_OWNER: [&str; 2] = ["RegisteredOwner", "RegisteredOrganization"];
 /// - 前: `key` は `registry` にあるキー @caller
 /// - 後: `values` を番号の順に足す
 /// - 変える: registry
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
     if let Some(node) = registry.node_mut(key) {
         for (name, kind, text) in values {
@@ -59,6 +62,9 @@ fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
 /// - 前: `microsoft` に Windows の子は無い @caller
 /// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
 /// - 変える: registry
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let windows = registry.add(microsoft, "Windows", Known::Partial);
     let current = registry.add(windows, "CurrentVersion", Known::Values);
