@@ -233,11 +233,14 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
 /// # 契約
 /// - 前: `entry` はスレッドの入力の列にある @caller
 /// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーと WM_MOUSELEAVE と捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 後: キーと WM_MOUSELEAVE と (取り出す今か届いた時に) 捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
+    // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
+    let holds = ctx.dll().desktop.capture == Some(Hwnd(entry.message.hwnd));
     match entry.kind {
+        Kind::Mouse { .. } if holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Mouse { captured: false, .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),

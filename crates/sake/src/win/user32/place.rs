@@ -213,8 +213,9 @@ fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End>
 
 /// 隠れたダイアログ `handle` を `rect` の左上へ動かして活性にする (SetWindowPos の旗 `flags`: SWP_NOSIZE | SWP_NOZORDER か、HWND_TOP と SWP_NOSIZE。WM_INITDIALOG の中)。
 ///
-/// Windows 実機 (guest/dxmenu.golden と guest/dxmenuja.golden の move): WM_WINDOWPOSCHANGING (渡した値) と、Z 順の WM_WINDOWPOSCHANGING・
-/// WM_WINDOWPOSCHANGED (もう動いた後の位置)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス) の後、
+/// Windows 実機 (guest/dxmenu.golden と guest/dxmenuja.golden の move): WM_WINDOWPOSCHANGING (渡した値) と、Z 順の WM_WINDOWPOSCHANGING、
+/// SWP_NOZORDER なら Z 順の WM_WINDOWPOSCHANGED (もう動いた後の位置。Z 順も変える HWND_TOP では送らず、代わりに初めと終わりの
+/// 後ろの窓が NULL ではなく他のアプリのウィンドウ)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス) の後、
 /// WM_WINDOWPOSCHANGED (既定の処理が WM_MOVE を送る) を送る。最後のエラーは 0 になる。
 ///
 /// # 契約
@@ -241,20 +242,23 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags:
     ctx.set_last_error(WinError::SUCCESS)?;
     ctx.dll_mut().placing.insert(handle, Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) });
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
-    let changing = |rect, flags| send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags }));
-    let changed = |flags| send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: 0, flags });
-    let steps = vec![
-        changing(rect, flags),
+    let keeps_order = flags & SWP_NOZORDER != 0;
+    let after = if keeps_order { HWND_TOP } else { OTHER_APP_WINDOW };
+    let ordered = keeps_order.then(|| send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_HIDDEN }));
+    let mut steps = vec![
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after, rect, flags })),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER })),
         Step::Effect(Effect::ActivateBehind(handle)),
         Step::Effect(Effect::Move(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_HIDDEN }),
+    ];
+    steps.extend(ordered);
+    steps.extend([
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD)),
         send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(handle),
-        changed(flags | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE),
-    ];
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after, flags: flags | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE }),
+    ]);
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 

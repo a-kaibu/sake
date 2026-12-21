@@ -14,14 +14,14 @@ fn gdi() -> Gdi {
 #[test]
 fn faces_are_found_by_every_spelling_of_their_name() {
     let gdi = gdi();
-    let pgothic = Some(SystemFace { file: 0, face: 2 });
+    let pgothic = Some(SystemFace { file: 0, face: 2, code_page: CodePage::Western });
     assert_eq!(find(&gdi.system, b"MS PGothic", CodePage::Western), pgothic);
     assert_eq!(find(&gdi.system, b"ms pgothic\0junk", CodePage::Western), pgothic);
     // ＭＳ Ｐゴシック の CP932 のバイト。
     let japanese = [0x82, 0x6c, 0x82, 0x72, 0x20, 0x82, 0x6f, 0x83, 0x53, 0x83, 0x56, 0x83, 0x62, 0x83, 0x4e];
-    assert_eq!(find(&gdi.system, &japanese, CodePage::Japanese), pgothic);
-    assert_eq!(find(&gdi.system, b"MS UI Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 1 }));
-    assert_eq!(find(&gdi.system, b"MS Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 0 }));
+    assert_eq!(find(&gdi.system, &japanese, CodePage::Japanese), Some(SystemFace { file: 0, face: 2, code_page: CodePage::Japanese }));
+    assert_eq!(find(&gdi.system, b"MS UI Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 1, code_page: CodePage::Western }));
+    assert_eq!(find(&gdi.system, b"MS Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 0, code_page: CodePage::Western }));
     assert_eq!(find(&gdi.system, b"", CodePage::Western), None);
     assert_eq!(find(&gdi.system, b"MS PGothi", CodePage::Western), None);
 }

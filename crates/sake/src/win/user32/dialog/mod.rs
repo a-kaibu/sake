@@ -57,7 +57,7 @@ pub static APIS: [Api; 3] = [
 const RT_DIALOG: u16 = 5;
 /// DS_3DLOOK。
 const DS_3DLOOK: u32 = 0x0004;
-/// DS_FIXEDSYS (DS_SETFONT と一緒に DS_SHELLFONT。書体の名前 MS Shell Dlg の結びつきは変わらない)。
+/// DS_FIXEDSYS (DS_SETFONT と一緒に DS_SHELLFONT。[`shell_face`])。
 const DS_FIXEDSYS: u32 = 0x0008;
 /// DS_MODALFRAME。
 const DS_MODALFRAME: u32 = 0x0080;
@@ -440,6 +440,24 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
     owner::disable_then_create(ctx, opening)
 }
 
+/// 様式 `style`・既定の ANSI コードページ `code_page` のダイアログの、テンプレートの書体の名前 `face` で作るフォントの名前。
+///
+/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の logical): 932 の DS_SHELLFONT (DS_SETFONT と DS_FIXEDSYS) のダイアログは
+/// MS Shell Dlg を MS Shell Dlg 2 に代える。
+///
+/// # 契約
+/// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(u32, &[u8], CodePage) -> &[u8])]
+fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
+    const SHELL_FONT: u32 = template::DS_SETFONT | DS_FIXEDSYS;
+    match code_page {
+        CodePage::Japanese if style & SHELL_FONT == SHELL_FONT && face == b"MS Shell Dlg" => b"MS Shell Dlg 2",
+        CodePage::Japanese | CodePage::Western => face,
+    }
+}
+
 /// テンプレート `template` のダイアログを隠したまま作り、WM_SETFONT を送る。
 ///
 /// テンプレートの書体の基準の単位を決められない理由の、扱わない使い方。
@@ -485,7 +503,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let code_page = ctx.core().code_page;
     let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
-    let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), &face)?;
+    let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), shell_face(style, &face, code_page))?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;

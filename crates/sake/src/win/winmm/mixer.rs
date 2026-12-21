@@ -64,6 +64,8 @@ const LIST_LEN: u32 = 24;
 const DETAILS_LEN: u32 = 24;
 /// MIXERCONTROLDETAILS の値の大きさ (MIXERCONTROLDETAILS_UNSIGNED)。
 const VALUE_LEN: u32 = 4;
+/// 初めの引数が装置の番号ではなく HMIXER だと言う旗 (MIXER_OBJECTF_HMIXER)。
+const OBJECT_HANDLE: u32 = 0x8000_0000;
 /// mixerOpen の、値が変わったことをウィンドウへ知らせる旗。
 const CALLBACK_WINDOW: u32 = 0x0001_0000;
 /// 最初の HMIXER と、その次への増え方。
@@ -482,7 +484,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 /// MIXERCONTROLDETAILS (値を一つ、1 チャンネル) を読み、コントロールの番号と値の在りかを返す。
 ///
 /// # 契約
-/// - 拒む: 開いていない HMIXER、MIXER_GETCONTROLDETAILSF_VALUE 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
+/// - 拒む: 開いていない HMIXER、MIXER_GETCONTROLDETAILSF_VALUE と MIXER_OBJECTF_HMIXER 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
 /// - 後: (dwControlID, paDetails)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
@@ -491,7 +493,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 #[flux_rs::spec(fn(&Winmm, ProcessId, &mut Env, &str, u32, u32, u32) -> Result<(u32, u32), End>)]
 fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
     opened(winmm, api, mixer)?;
-    if flags != 0 {
+    if flags & !OBJECT_HANDLE != 0 {
         return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
     }
     let [size, id, channels, multiple, value_size, values] = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;

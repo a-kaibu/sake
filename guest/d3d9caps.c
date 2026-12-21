@@ -159,7 +159,7 @@ static void depth_match(DWORD device, DWORD adapter) {
 }
 
 static void samples(DWORD device) {
-    static const DWORD targets[] = {21, 22, 23, 35, 113, 80, 77, 75, 73};
+    static const DWORD targets[] = {21, 22, 23, 35, 113, 80, 77, 75, 73, 20, 24, 25, 26, 31, 34, 36, 70, 71, 79, 82, 83, 111, 112, 114, 115, 116};
     DWORD i, k, windowed;
     for (i = 0; i < sizeof targets / sizeof targets[0]; i++) {
         for (windowed = 0; windowed < 2; windowed++) {

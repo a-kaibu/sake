@@ -548,7 +548,7 @@ pub enum BaseUnitsError {
 
 impl Gdi {
     /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight`、
-    /// 他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*) の LOGFONTA は高さと太さと名前の他が 0。
+    /// 文字集合 [`super::system::dialog_charset`]、他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*・guest/fontsubst.ja-golden の dialog.*)。
     ///
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
@@ -563,7 +563,7 @@ impl Gdi {
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, 0, 0], face: kept, bound: Bound::Nothing };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
         font.bound = bind(self, &font.face, code_page);
         self.insert(Object::Font(font, Life::Live))
     }

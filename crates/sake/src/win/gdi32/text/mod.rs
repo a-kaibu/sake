@@ -150,18 +150,18 @@ fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logica
 /// 機械のフォントで測るか描く文字列 `text` の符号位置。
 ///
 /// # 契約
-/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、SHIFTJIS_CHARSET で 932 として読めなければ UnmeasuredCharacter、他の文字集合の 0x80 以上は NonAsciiCharacter
-/// - 後: SHIFTJIS_CHARSET なら 932 のバイトの文字、他は ASCII の文字 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、[`system::charset`] が SHIFTJIS_CHARSET で 932 として読めなければ UnmeasuredCharacter、他の文字集合の 0x80 以上は NonAsciiCharacter
+/// - 後: [`system::charset`] が SHIFTJIS_CHARSET なら 932 のバイトの文字、他は ASCII の文字 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&str, &font::Font, &[u8]) -> Result<Vec<u32>, End>)]
-fn system_codes(api: &'static str, logical: &font::Font, text: &[u8]) -> Result<Vec<u32>, End> {
+#[flux_rs::spec(fn(&str, system::SystemFace, &font::Font, &[u8]) -> Result<Vec<u32>, End>)]
+fn system_codes(api: &'static str, face: system::SystemFace, logical: &font::Font, text: &[u8]) -> Result<Vec<u32>, End> {
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(api, Gdi32Case::ControlCharacter));
     }
-    if logical.charset() == system::SHIFTJIS_CHARSET {
+    if system::charset(logical.charset(), face.code_page) == Some(system::SHIFTJIS_CHARSET) {
         let units = wide(text, CodePage::Japanese).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
         return Ok(units.into_iter().map(u32::from).collect());
     }
@@ -393,7 +393,7 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         let len = usize::try_from(len).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
         let bytes = if len == 0 { Vec::new() } else { abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)? };
         let mut width = 0i32;
-        for code in system_codes(API, logical, &bytes)? {
+        for code in system_codes(API, face, logical, &bytes)? {
             let step = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(API, error))?;
             width = width.checked_add(step).ok_or(unsupported(API, Gdi32Case::TooWide))?;
         }

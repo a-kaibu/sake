@@ -284,7 +284,7 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &O
         return memory_line(api, ttf, logical, &cps_of(text).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))?, i64::from(extra), opts);
     }
     let Some((face, logical)) = sysfont_of(gdi, dc).filter(|_| opts.plain) else { return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont)) };
-    system_text(gdi, api, face, logical, &system_codes(api, logical, text)?, extra)
+    system_text(gdi, api, face, logical, &system_codes(api, face, logical, text)?, extra)
 }
 
 /// 三色の濃さで混ぜた画素の値。

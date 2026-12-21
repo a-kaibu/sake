@@ -20,6 +20,8 @@ pub struct SystemFace {
     pub file: usize,
     /// ファイルの中の面の添字。
     pub face: usize,
+    /// 面を選んだ機械の既定の ANSI コードページ (文字集合と TEXTMETRIC の文字と形を決める)。
+    pub code_page: CodePage,
 }
 
 /// システムのフォントの寸法を引けない理由。
@@ -81,7 +83,7 @@ pub(super) fn find(files: &[FontFile], face: &[u8], code_page: CodePage) -> Opti
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(&want).all(|(have, want)| upper(*have) == *want)) {
-                return Some(SystemFace { file, face: index });
+                return Some(SystemFace { file, face: index, code_page });
             }
         }
     }
@@ -127,7 +129,7 @@ pub struct Metrics {
     pub chars: [u8; 4],
     /// tmPitchAndFamily。
     pub pitch_and_family: u8,
-    /// tmCharSet (頼んだ lfCharSet)。
+    /// tmCharSet ([`charset`])。
     pub charset: u8,
     /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
     pub char_range: CharRange,
@@ -137,8 +139,41 @@ pub struct Metrics {
 const BOLD_WEIGHT: u16 = 700;
 /// ANSI_CHARSET。
 const ANSI_CHARSET: u8 = 0;
+/// DEFAULT_CHARSET。
+const DEFAULT_CHARSET: u8 = 1;
 /// SHIFTJIS_CHARSET。
 pub(super) const SHIFTJIS_CHARSET: u8 = 0x80;
+
+/// ダイアログのテンプレートの書体のフォントの lfCharSet: テンプレートの文字集合ではなく、既定の ANSI コードページ `code_page` で決まる。
+///
+/// # 契約
+/// - 後: 932 は SHIFTJIS_CHARSET、1252 は ANSI_CHARSET @kani(gdi_dialog_charset) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: コードページは二つだけ (分けるだけ)
+#[flux_rs::spec(fn(CodePage) -> u8)]
+pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
+    match code_page {
+        CodePage::Japanese => SHIFTJIS_CHARSET,
+        CodePage::Western => ANSI_CHARSET,
+    }
+}
+
+/// 機械のフォントに結んだ論理フォントの文字集合 (tmCharSet、文字列の読み方): 頼んだ lfCharSet `asked`。DEFAULT_CHARSET は既定の
+/// ANSI コードページ `code_page` の文字集合。
+///
+/// # 契約
+/// - 拒む: ANSI_CHARSET・SHIFTJIS_CHARSET・932 の DEFAULT_CHARSET の他は測っていないので `None`
+/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、932 の DEFAULT_CHARSET は SHIFTJIS_CHARSET @kani(gdi_system_charset) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 整数は比べるだけ
+#[flux_rs::spec(fn(u8, CodePage) -> Option<u8>)]
+pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
+    match (asked, code_page) {
+        (ANSI_CHARSET | SHIFTJIS_CHARSET, CodePage::Japanese | CodePage::Western) => Some(asked),
+        (DEFAULT_CHARSET, CodePage::Japanese) => Some(SHIFTJIS_CHARSET),
+        _ => None,
+    }
+}
 
 /// em の単位の値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は切り上げ)。
 ///
@@ -187,16 +222,37 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool)
     }
 }
 
-/// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) から。
+/// 機械のフォントの tmPitchAndFamily: 既定の ANSI コードページ `code_page` の機械での [`pitch_and_family`] の値 `shape`。
+///
+/// Windows 実機 (guest/fontsubst.ja-golden の pitch): 932 の MS UI Gothic は、1252 (guest/sysfont.golden) の 0x27 ではなく 0x37
+/// (族が FF_SWISS ではなく FF_MODERN)。
+///
+/// # 契約
+/// - 後: 932 は FF_SWISS を FF_MODERN にした値、1252 は同じ値 @kani(gdi_system_pitch_on) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 整数は比べるだけ
+#[flux_rs::spec(fn(u8, CodePage) -> u8)]
+pub(super) const fn pitch_on(shape: u8, code_page: CodePage) -> u8 {
+    match code_page {
+        CodePage::Japanese if shape & 0xF0 == 0x20 => shape | 0x10,
+        CodePage::Japanese | CodePage::Western => shape,
+    }
+}
+
+/// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
 ///
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 0・0xFF・1・2 (Windows 実機 guest/sysfont.golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange) -> Option<[u8; 4]>)]
-pub(super) const fn chars(range: CharRange) -> Option<[u8; 4]> {
-    if range.first == 0 && range.last >= 0xFF { Some([0, 0xFF, 1, 2]) } else { None }
+#[flux_rs::spec(fn(CharRange, CodePage) -> Option<[u8; 4]>)]
+pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
+    let default = match code_page {
+        CodePage::Japanese => 0xA5,
+        CodePage::Western => 1,
+    };
+    if range.first == 0 && range.last >= 0xFF { Some([0, 0xFF, default, 2]) } else { None }
 }
 
 /// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と頼んだ文字集合から。
@@ -432,18 +488,19 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// 太字の合成 (guest/textsys.golden の metrics) は二つの幅が 1 広く、tmWeight は 700。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合か、PANOSE か文字の範囲が測っていない形なら
+/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`charset`] の拒む文字集合か、PANOSE か文字の範囲が測っていない形なら
 ///   `Unmeasured`、32 ビットに収まらなければ `Unsized`
-/// - 後: 上の寸法と、tmCharSet は頼んだ文字集合 @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: 上の寸法と、tmCharSet は [`charset`] @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Metrics, SystemError>)]
 pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Metrics, SystemError> {
     let sized = sized(files, face, logical)?;
     let found = sized.face;
-    if logical.is_decorated() || !matches!(logical.charset(), ANSI_CHARSET | SHIFTJIS_CHARSET) {
+    if logical.is_decorated() {
         return Err(SystemError::Unmeasured);
     }
+    let charset = charset(logical.charset(), face.code_page).ok_or(SystemError::Unmeasured)?;
     let units = |value: i32| u32::try_from(value).map_err(|_| SystemError::Unmeasured);
     let ppem = i32::try_from(sized.ppem).map_err(|_| SystemError::Unsized)?;
     let (ascent, descent) = sized.rows()?;
@@ -458,9 +515,9 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
-        chars: chars(found.char_range).ok_or(SystemError::Unmeasured)?,
-        pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch).ok_or(SystemError::Unmeasured)?,
-        charset: logical.charset(),
+        chars: chars(found.char_range, face.code_page).ok_or(SystemError::Unmeasured)?,
+        pitch_and_family: pitch_on(pitch_and_family(found.panose, found.fixed_pitch).ok_or(SystemError::Unmeasured)?, face.code_page),
+        charset,
         char_range: found.char_range,
     })
 }
