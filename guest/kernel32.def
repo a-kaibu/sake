@@ -212,3 +212,6 @@ GetTempFileNameA@16
 OpenSemaphoreA@12
 CreateMutexW@12
 OpenMutexW@12
+CreateProcessA@40
+GetExitCodeProcess@8
+OpenEventA@12
