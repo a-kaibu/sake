@@ -3,8 +3,10 @@
 
 体験版は仮想の時計 (`sake prof run --virtual-clock`) で動かすので、同じビルドからは同じ数になる。届いた命令の数・
 終わり方 (止まった API)・画面の数・翻訳と参照実行の数・資源の最大は全て照らし、違えば落ちる (増えても減っても。
-互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より手前の別の API で止まるなら後退なので、
-`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) は照らさず、表に出すだけ。
+互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より
+手前の別の API で止まるなら後退なので、`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) と、取り込み表のうちまだ無い関数の
+数 (missing.count) は照らさず、表に出すだけ。missing.count は動きによらず API の一覧だけで決まり、関数を一つ足す度に全ての
+体験版の基準が変わって、開いている全ての PR と衝突していた。
 
   trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
@@ -17,9 +19,9 @@
 import os
 import sys
 
-def timed(key):
-    """照らさない数 (実時間は機械で変わる)。"""
-    return key.startswith("time.") or "_wall" in key
+def shown_only(key):
+    """照らさない数 (実時間は機械で変わり、まだ無い関数の数は API の一覧だけで決まる)。"""
+    return key.startswith("time.") or "_wall" in key or key == "missing.count"
 
 
 def parse_summary(text):
@@ -34,7 +36,7 @@ def parse_summary(text):
 
 
 def gated(values):
-    return {key: value for key, value in values.items() if not timed(key)}
+    return {key: value for key, value in values.items() if not shown_only(key)}
 
 
 def read_table(path):
@@ -111,7 +113,7 @@ def cross_rows(trials, only):
 
 def check(trials, baselines, outputs, update):
     failed = False
-    lines = ["| 体験版 | エンジン | 年 | 終わり方 | 命令 | 画面 | 秒 |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    lines = ["| 体験版 | エンジン | 年 | 終わり方 | 命令 | 画面 | まだ無い関数 | 秒 |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for trial in trials:
         sha = trial["sha"]
         summary_path = os.path.join(outputs, f"{sha}.summary")
@@ -123,7 +125,7 @@ def check(trials, baselines, outputs, update):
             values = parse_summary(file.read())
         seconds_path = os.path.join(outputs, f"{sha}.seconds")
         seconds = open(seconds_path, encoding="utf-8").read().strip() if os.path.exists(seconds_path) else "?"
-        lines.append(f"| {sha} {trial['about']} | {trial['engine']} | {trial['year']} | {values.get('end', '?')} | {values.get('steps.total', '?')} | {values.get('frames', '?')} | {seconds} |")
+        lines.append(f"| {sha} {trial['about']} | {trial['engine']} | {trial['year']} | {values.get('end', '?')} | {values.get('steps.total', '?')} | {values.get('frames', '?')} | {values.get('missing.count', '?')} | {seconds} |")
         baseline = os.path.join(baselines, f"{sha}.tsv")
         got = gated(values)
         before = read_table(baseline) if os.path.exists(baseline) else {}
