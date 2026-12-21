@@ -143,6 +143,23 @@ static void whole(BOOL remove) {
         CreateDirectoryA(DIR "\\away\\deeper", NULL);
         Sleep(200);
     }
+    if (remove) {
+        line("own.signaled", signaled(handles));
+        SetLastError(1234);
+        line("own.next", (DWORD)FindNextChangeNotification(handles[0]));
+        line("own.next.error", GetLastError());
+        line("own.next.signaled", signaled(handles));
+        SetLastError(1234);
+        line("own.next.again", (DWORD)FindNextChangeNotification(handles[0]));
+        line("own.next.again.error", GetLastError());
+        SetLastError(1234);
+        line("own.next.closed", (DWORD)FindCloseChangeNotification(handles[0]));
+        line("own.next.closed.error", GetLastError());
+        for (i = 1; i < KINDS; i++) {
+            FindCloseChangeNotification(handles[i]);
+        }
+        return;
+    }
     report("own.after=", handles);
     put("\r\n");
     RemoveDirectoryA(DIR "\\away\\deeper");
