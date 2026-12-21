@@ -71,6 +71,7 @@ impl Clone for Ttf {
 }
 
 /// ビッグエンディアンの読み出し。
+#[derive(Clone, Copy)]
 pub(super) struct Reader<'a> {
     /// 読むバイト列。
     pub(super) bytes: &'a [u8],

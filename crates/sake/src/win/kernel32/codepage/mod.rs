@@ -188,7 +188,7 @@ pub(in crate::win) enum Length {
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
-fn length(api: &'static str, value: u32) -> Result<Length, End> {
+pub(in crate::win::kernel32) fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
         count if count > 0 => Ok(Length::Counted(value)),

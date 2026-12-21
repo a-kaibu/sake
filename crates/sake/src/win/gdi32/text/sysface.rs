@@ -24,6 +24,46 @@ pub struct CharRange {
     pub last: u16,
 }
 
+/// GetOutlineTextMetricsA の寸法の欄 (em の単位のまま)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OutlineUnits {
+    /// OS/2 の PANOSE の 10 バイト。
+    pub panose: [u8; 10],
+    /// OS/2 の fsType。
+    pub embedding: u16,
+    /// hhea の caretSlopeRise・caretSlopeRun。
+    pub slope: [i16; 2],
+    /// post の italicAngle (16.16 の度)。
+    pub italic_angle: u32,
+    /// OS/2 の sTypoAscender・sTypoDescender・sTypoLineGap。
+    pub typo: [i16; 3],
+    /// head の xMin・yMin・xMax・yMax。
+    pub bounds: [i16; 4],
+    /// hhea の ascender・descender・lineGap。
+    pub mac: [i16; 3],
+    /// head の lowestRecPPEM。
+    pub lowest_ppem: u16,
+    /// OS/2 の下付き (大きさの x・y、ずれの x・y)。
+    pub subscript: [i16; 4],
+    /// OS/2 の上付き (大きさの x・y、ずれの x・y)。
+    pub superscript: [i16; 4],
+    /// OS/2 の取り消し線の太さと位置。
+    pub strikeout: [i16; 2],
+    /// post の下線の位置と太さ。
+    pub underline: [i16; 2],
+}
+
+/// 名前表の (3, 1) の綴り一つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spelling {
+    /// 言語。
+    pub language: u16,
+    /// 名前の番号 (1 はファミリ、2 は形、3 は識別、4 は全体)。
+    pub id: u16,
+    /// 綴り。
+    pub units: Vec<u16>,
+}
+
 /// 一つの面。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Face {
@@ -53,6 +93,10 @@ pub struct Face {
     pub char_range: CharRange,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
+    /// GetOutlineTextMetricsA の寸法の欄。
+    pub outline: OutlineUnits,
+    /// 名前表の (3, 1) の番号 1 から 4 の綴り。
+    pub spellings: Vec<Spelling>,
 }
 
 impl Face {
@@ -98,23 +142,22 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     Some(dirs)
 }
 
-/// 名前表の名前 1 の (3, 1) の綴り: 全ての言語と英語 (0x409)。
+/// 名前表の (3, 1) の番号 1 から 4 の綴り。
 ///
 /// # 契約
 /// - 拒む: レコードか綴りを読めなければ `None`
-/// - 後: (全ての言語の綴りを名前表の順に重なりを除いて, 最後の英語の綴り) @test(the_collection_faces_are_named_in_every_language)
+/// - 後: 名前表の順の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<(Vec<Vec<u16>>, Vec<u16>)>)]
-pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)> {
+#[flux_rs::spec(fn(Reader) -> Option<Vec<Spelling>>)]
+fn spellings(name: Reader<'_>) -> Option<Vec<Spelling>> {
     let count = usize::from(name.u16(2)?);
     let storage = usize::from(name.u16(4)?);
-    let mut names: Vec<Vec<u16>> = Vec::new();
-    let mut english = Vec::new();
+    let mut found = Vec::new();
     for index in 0..count {
         let at = index.checked_mul(12)?.checked_add(6)?;
-        let key = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
-        if key != (3, 1, 1) {
+        let (platform, encoding, id) = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
+        if (platform, encoding) != (3, 1) || !matches!(id, 1..=4) {
             continue;
         }
         let language = name.u16(at.checked_add(4)?)?;
@@ -124,6 +167,26 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)
         for k in 0..length.checked_div(2)? {
             units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
         }
+        found.push(Spelling { language, id, units });
+    }
+    Some(found)
+}
+
+/// 名前表の名前 1 の (3, 1) の綴り: 全ての言語と英語 (0x409)。
+///
+/// # 契約
+/// - 拒む: レコードか綴りを読めなければ `None`
+/// - 後: (全ての言語の綴りを名前表の順に重なりを除いて, 最後の英語の綴り) @test(the_collection_faces_are_named_in_every_language)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<(Vec<Vec<u16>>, Vec<u16>)>)]
+pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)> {
+    let mut names: Vec<Vec<u16>> = Vec::new();
+    let mut english = Vec::new();
+    for Spelling { language, id, units } in spellings(name)? {
+        if id != 1 {
+            continue;
+        }
         if language == 0x409 {
             english.clone_from(&units);
         }
@@ -132,6 +195,31 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)
         }
     }
     Some((names, english))
+}
+
+/// GetOutlineTextMetricsA の寸法の欄を、OS/2・head・hhea・post の表から読む。
+///
+/// # 契約
+/// - 拒む: 欄が表に収まらなければ `None`
+/// - 後: 表の値のまま @test(the_pgothic_outline_units_are_read)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader, Reader, Reader, Reader) -> Option<OutlineUnits>)]
+fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Reader<'_>) -> Option<OutlineUnits> {
+    Some(OutlineUnits {
+        panose: *os2.bytes.get(32..42)?.first_chunk::<10>()?,
+        embedding: os2.u16(8)?,
+        slope: [hhea.i16(18)?, hhea.i16(20)?],
+        italic_angle: post.u32(4)?,
+        typo: [os2.i16(68)?, os2.i16(70)?, os2.i16(72)?],
+        bounds: [head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?],
+        mac: [hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?],
+        lowest_ppem: head.u16(46)?,
+        subscript: [os2.i16(10)?, os2.i16(12)?, os2.i16(14)?, os2.i16(16)?],
+        superscript: [os2.i16(18)?, os2.i16(20)?, os2.i16(22)?, os2.i16(24)?],
+        strikeout: [os2.i16(26)?, os2.i16(28)?],
+        underline: [post.i16(8)?, post.i16(10)?],
+    })
 }
 
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
@@ -173,8 +261,10 @@ impl FontFile {
             let panose = Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? };
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
+            let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
+            let spellings = spellings(tables.get(*b"name")?)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances });
+            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings });
         }
         Some(FontFile { faces })
     }

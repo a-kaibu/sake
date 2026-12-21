@@ -3,7 +3,7 @@
  * SHIFTJIS_CHARSET、太さ 400 と 700) を選び、バッファ NULL で大きさを尋ねてから同じ大きさで受け取る。
  *
  * バッファは 0xEE で埋める。OUTLINETEXTMETRICA の 212 バイトを 4 バイトずつ、続きの文字列をバイトで書き、
- * 大きさの足りない・多い・NULL のバッファの答えと最後のエラー (先に 1234)、書かれた終わりも書く。
+ * (詰め物の 4 バイトは「..」)、大きさの足りない・多い・NULL のバッファの答えと最後のエラー (先に 1234)、書かれた終わりも書く。
  */
 #include "out.h"
 #include "gdi.h"
@@ -63,7 +63,12 @@ static void dump(UINT bytes) {
         } else if (i % 4 == 0) {
             put(" ");
         }
-        put_byte(buffer[i]);
+        /* 詰め物の 57 から 59 と 71 には、Windows が決まった値を書かない。 */
+        if ((i >= 57 && i <= 59) || i == 71) {
+            put("..");
+        } else {
+            put_byte(buffer[i]);
+        }
     }
     put("\r\n");
 }
@@ -78,6 +83,7 @@ static void font(HDC dc, const char *name, int height, int weight, DWORD italic,
     ask(dc, " exact", need, 0);
     dump(need);
     ask(dc, " short", need - 1, 0);
+    dump(FIXED_BYTES);
     ask(dc, " fixed", FIXED_BYTES, 0);
     dump(FIXED_BYTES);
     ask(dc, " small", 60, 0);
