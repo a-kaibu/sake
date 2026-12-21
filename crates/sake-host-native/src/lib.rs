@@ -295,6 +295,7 @@ impl Namespace for NativeHost {
     /// - 後: 移すなら OS の名前の付け替え (同じ道筋なら最後の名前の綴りを `to` のものに、在るファイルを置き換えるなら置き換えて)、写すなら OS の写し (在る先は同じファイルのまま中身を置き換える)。`to` のファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
     /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (rename・copy) か、その後の長さの読み出しが返すもの @test(relocations_agree_between_the_native_and_fake_hosts)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let named = |found: Result<(PathBuf, bool), StorageError>| match found {
             Err(StorageError::IsDirectory) => Err(StorageError::AccessDenied),

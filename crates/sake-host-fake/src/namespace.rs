@@ -89,6 +89,7 @@ impl Namespace for FakeHost {
     /// - 後: 移すなら `from` とその下のもの (内容・ディレクトリ・綴り・開いている識別) を `to` の下へ付け替え、`from` の親のディレクトリは残し、置き換えた先のファイルの開いている識別は閉じたものとし、その名前の綴りは残す。写すなら `to` の内容を `from` の内容にする (在れば綴りはそのまま)。`to` のファイルの長さを返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: self.files, self.directories, self.spelled, self.open
     /// - 失敗: 何も変えない @test(relocations_agree_between_the_native_and_fake_hosts)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let (spelled_to, from, to) = (to, from.folded(), to.folded());
         let (Some((_, from_parent)), Some((_, to_parent))) = (from.parts().split_last(), to.parts().split_last()) else { return Err(StorageError::AccessDenied) };

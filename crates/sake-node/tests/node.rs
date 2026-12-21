@@ -37,7 +37,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("movecopy.exe", sake_testkit::MOVECOPY), ("findfile.exe", sake_testkit::FINDFILE), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir

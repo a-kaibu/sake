@@ -419,6 +419,9 @@ pub trait Namespace {
     /// - 後: 移したか写した (同じ道筋を移すなら名前の綴りを `to` のものにする)。`to` に在るファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError>;
     /// ディレクトリの中のものを並べる。
     ///

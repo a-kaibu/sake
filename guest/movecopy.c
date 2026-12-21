@@ -200,12 +200,11 @@ static void extras(void) {
     show("copy.open_source_reader.to", "o.tmp");
 
     move("move.dir_onto_file", "e.dir", "f.tmp");
-    move_ex("ex.dir_onto_file_replace", "e.dir", "f.tmp", MOVEFILE_REPLACE_EXISTING);
-    show("ex.dir_onto_file_replace.to", "f.tmp");
     CreateDirectoryA("o.dir", NULL);
     move("move.dir_onto_dir", "e.dir", "o.dir");
     move_ex("ex.dir_onto_dir_replace", "e.dir", "o.dir", MOVEFILE_REPLACE_EXISTING);
     show("ex.dir_onto_dir_replace.from", "e.dir");
+    show("ex.dir_onto_dir_replace.to", "o.dir");
     RemoveDirectoryA("o.dir");
     move("move.dir_into_itself", "e.dir", "e.dir\\sub");
     show("move.dir_into_itself.from", "e.dir");
@@ -221,6 +220,13 @@ static void extras(void) {
     show("move.dir_open_inside_shared_delete.to", "q.dir\\in.tmp");
     CloseHandle(held);
     move("move.dir_open_back", "q.dir", "e.dir");
+    CreateDirectoryA("z.dir", NULL);
+    make("z.dir\\in.tmp", "ZZ", 2);
+    make("y.tmp", "YYY", 3);
+    move_ex("ex.dir_onto_file_replace", "z.dir", "y.tmp", MOVEFILE_REPLACE_EXISTING);
+    show("ex.dir_onto_file_replace.from", "z.dir");
+    show("ex.dir_onto_file_replace.to", "y.tmp");
+    show("ex.dir_onto_file_replace.inside", "y.tmp\\in.tmp");
 
     make("r.tmp", "RRR", 3);
     held = CreateFileA("b.tmp", GENERIC_READ, 1u | 2u | 4u, NULL, OPEN_EXISTING, 0x80u, NULL);
@@ -281,6 +287,9 @@ void entry(void) {
     tidy("v.tmp");
     tidy("w.tmp");
     tidy("p.dir\\in.tmp");
+    tidy("y.tmp\\in.tmp");
+    tidy("z.dir\\in.tmp");
+    tidy("y.tmp");
     tidy("q.dir\\in.tmp");
     tidy("e.dir\\in.tmp");
     tidy("e.dir\\c.tmp");
@@ -290,5 +299,7 @@ void entry(void) {
     RemoveDirectoryA("o.dir");
     RemoveDirectoryA("p.dir");
     RemoveDirectoryA("q.dir");
+    RemoveDirectoryA("y.tmp");
+    RemoveDirectoryA("z.dir");
     ExitProcess(42);
 }

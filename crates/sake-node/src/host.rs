@@ -112,6 +112,7 @@ impl Namespace for JsHost {
         imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
     }
 
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(|code| storage_error(i64::from(code)))
     }
@@ -235,18 +236,11 @@ impl Control for JsHost {
     }
 }
 
-/// 道筋の名前 (WTF-8) を 0 で区切って繋いだバイト (JavaScript の `names` が分ける)。名前は 0 を含まない
-/// (ゲストの文字列の終わりの 0 は名前に入らず、`resolve` は制御文字の名前を拒む)。
-///
-/// # 契約
-/// - 後: 各々の名前の WTF-8 のバイトを 0 で繋いだ並び @test(the_findfile_scenario_on_node_matches_windows)
-///
-/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
-#[flux_rs::spec(fn(&HostPath) -> Vec<u8>)]
 /// 移し方の番号 (node/sake.mjs の relocate): 1 写す、2 先に在るファイルを置き換える。
 ///
 /// # 契約
 /// - 後: 写すなら 1、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)
+#[flux_rs::sig(fn(Relocation) -> u32)]
 const fn relocation_bits(how: Relocation) -> u32 {
     let copy = match how.how {
         Relocate::Move => 0,
@@ -255,6 +249,14 @@ const fn relocation_bits(how: Relocation) -> u32 {
     copy | if how.replace { 2 } else { 0 }
 }
 
+/// 道筋の名前 (WTF-8) を 0 で区切って繋いだバイト (JavaScript の `names` が分ける)。名前は 0 を含まない
+/// (ゲストの文字列の終わりの 0 は名前に入らず、`resolve` は制御文字の名前を拒む)。
+///
+/// # 契約
+/// - 後: 各々の名前の WTF-8 のバイトを 0 で繋いだ並び @test(the_findfile_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
+#[flux_rs::spec(fn(&HostPath) -> Vec<u8>)]
 fn joined(path: &HostPath) -> Vec<u8> {
     let mut bytes = Vec::new();
     for (at, part) in path.parts().iter().enumerate() {

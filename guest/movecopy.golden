@@ -63,3 +63,46 @@ copy.open_source_exclusive result=0x00000000 error=0x00000020
 copy.open_source_exclusive.to m.tmp attributes=0xffffffff error=0x00000002
 copy.empty result=0x00000001 error=0x00000000
 copy.empty.to n.tmp attributes=0x00000020 error=0x000004d2 bytes=
+copy.onto_dir_fail result=0x00000000 error=0x00000005
+copy.self_case result=0x00000000 error=0x00000020
+copy.self_case_fail result=0x00000000 error=0x00000050
+copy.open_target_writer result=0x00000001 error=0x00000000
+copy.open_target_writer.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=
+copy.open_source_reader result=0x00000001 error=0x00000000
+copy.open_source_reader.to o.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.dir_onto_file result=0x00000000 error=0x000000b7
+move.dir_onto_dir result=0x00000000 error=0x000000b7
+ex.dir_onto_dir_replace result=0x00000000 error=0x00000005
+ex.dir_onto_dir_replace.from e.dir attributes=0x00000010 error=0x000004d2
+ex.dir_onto_dir_replace.to o.dir attributes=0x00000010 error=0x000004d2
+move.dir_into_itself result=0x00000000 error=0x00000020
+move.dir_into_itself.from e.dir attributes=0x00000010 error=0x000004d2
+ex.dir_replace_missing result=0x00000001 error=0x000004d2
+ex.dir_replace_missing.to p.dir\in.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000049,0x0000004e
+move.dir_back result=0x00000001 error=0x000004d2
+move.dir_open_inside result=0x00000000 error=0x00000005
+move.dir_open_inside.from e.dir attributes=0x00000010 error=0x000004d2
+move.dir_open_inside_shared_delete result=0x00000000 error=0x00000005
+move.dir_open_inside_shared_delete.to q.dir\in.tmp attributes=0xffffffff error=0x00000003
+move.dir_open_back result=0x00000000 error=0x00000002
+ex.dir_onto_file_replace result=0x00000001 error=0x000004d2
+ex.dir_onto_file_replace.from z.dir attributes=0xffffffff error=0x00000002
+ex.dir_onto_file_replace.to y.tmp attributes=0x00000010 error=0x000004d2
+ex.dir_onto_file_replace.inside y.tmp\in.tmp attributes=0x00000020 error=0x000004d2 bytes=0x0000005a,0x0000005a
+ex.replace_open_target_shared_delete result=0x00000000 error=0x00000005
+ex.replace_open_target_shared_delete.from r.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000052,0x00000052,0x00000052
+ex.replace_open_target_shared_delete.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+ex.flags_three result=0x00000001 error=0x000004d2
+ex.flags_three.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000052,0x00000052,0x00000052
+ex.copy_allowed_ok result=0x00000001 error=0x000004d2
+ex.copy_allowed_ok.to s.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000052,0x00000052,0x00000052
+ex.write_through result=0x00000001 error=0x000004d2
+ex.write_through.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000052,0x00000052,0x00000052
+copy.temporary_source result=0x00000001 error=0x00000000
+copy.temporary_source.to u.tmp attributes=0x00000120 error=0x000004d2 bytes=0x00000054,0x00000054
+copy.onto_temporary result=0x00000001 error=0x00000000
+copy.onto_temporary.to t.tmp attributes=0x00000120 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.temporary result=0x00000001 error=0x000004d2
+move.temporary.to w.tmp attributes=0x00000120 error=0x000004d2 bytes=0x00000054,0x00000054
+ex.replace_temporary result=0x00000001 error=0x000004d2
+ex.replace_temporary.to w.tmp attributes=0x00000120 error=0x000004d2 bytes=0x00000054,0x00000054

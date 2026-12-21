@@ -14,6 +14,7 @@ impl<T: Namespace + ?Sized> Namespace for &mut T {
         (**self).change(path, change)
     }
 
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         (**self).relocate(from, to, how)
     }

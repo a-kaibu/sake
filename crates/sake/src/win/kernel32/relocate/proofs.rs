@@ -1,0 +1,59 @@
+//! MoveFileExA の旗の読み方 (`move_flags`) と、移す・写すときの記憶域の失敗の写し方 (`move_error`・`copy_error`) の、
+//! 全ての入力についての性質。名前の読み・開いているファイルとの共有・記憶域の操作と Windows 実機との照合は
+//! guest/movecopy.c の縦断試験。
+
+use super::{copy_error, move_error, move_flags};
+use crate::host::StorageError;
+use crate::win::error::WinError;
+
+/// 測った旗だけを受け、REPLACE_EXISTING (1) を含むときだけ置き換える。他の全ての 32 ビットの値は扱わない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn move_flags_replace() {
+    let flags: u32 = kani::any();
+    let measured = matches!(flags, 0 | 1 | 2 | 3 | 8 | 0x100);
+    match move_flags(flags) {
+        Some(replace) => {
+            assert!(measured);
+            assert_eq!(replace, flags & 1 != 0);
+        }
+        None => assert!(!measured),
+    }
+}
+
+/// 任意の記憶域の失敗。
+fn any_storage_error() -> StorageError {
+    let at: usize = kani::any();
+    kani::assume(at < StorageError::ALL.len());
+    StorageError::ALL[at]
+}
+
+/// 移す: 無い 2、途中が無い 3、在る 183、ディレクトリへ置き換えるか拒まれる 5。他は止める (guest/movecopy.golden)。
+#[kani::proof]
+#[kani::unwind(9)]
+fn move_errors() {
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AlreadyExists => Some(WinError::ALREADY_EXISTS),
+        StorageError::IsDirectory | StorageError::AccessDenied => Some(WinError::ACCESS_DENIED),
+        StorageError::NotDirectory | StorageError::NotEmpty | StorageError::Failed => None,
+    };
+    assert_eq!(move_error(error), expected);
+}
+
+/// 写す: 無い 2、途中が無い 3、在る 80、元か先がディレクトリか拒まれる 5。他は止める (guest/movecopy.golden)。
+#[kani::proof]
+#[kani::unwind(9)]
+fn copy_errors() {
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AlreadyExists => Some(WinError::FILE_EXISTS),
+        StorageError::IsDirectory | StorageError::AccessDenied => Some(WinError::ACCESS_DENIED),
+        StorageError::NotDirectory | StorageError::NotEmpty | StorageError::Failed => None,
+    };
+    assert_eq!(copy_error(error), expected);
+}

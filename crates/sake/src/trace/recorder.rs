@@ -66,6 +66,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 後: 包んだホストで移すか写し、その答え (失敗も) を道筋と移し方と共に記録して返す @test(a_relocation_is_recorded_and_replayed)
     /// - 変える: self.events, self.host
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let result = self.host.relocate(from, to, how);
         self.events.push(Event::Relocate { from: from.clone(), to: to.clone(), how, result });
