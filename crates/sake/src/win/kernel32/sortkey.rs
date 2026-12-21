@@ -345,8 +345,8 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> O
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
 pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
-    if let (Some(a), Some(b)) = (sort_key(first, ignore_case, code_page), sort_key(second, ignore_case, code_page)) {
-        return Some(a.cmp(&b));
+    if let Some(order) = compare_full_keys(first, second, ignore_case, code_page) {
+        return Some(order);
     }
     match code_page {
         CodePage::Western => None,
@@ -355,6 +355,18 @@ pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool, code_
             primary::order(&a.known, a.cut, &b.known, b.cut)
         }
     }
+}
+
+/// 二つの列を完全なキー (`sort_key`) のバイトの辞書順に比べる (ASCII と guest/sortkeyja.ja-golden の文字の列の順)。
+///
+/// # 契約
+/// - 拒む: どちらかのキーが作れなければ (0x00、英語 (米国) の地域の ASCII でないバイト、日本語の地域のキーの表に無い文字) `None`
+/// - 後: 二つのキーのバイトの列の辞書順 @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
+#[flux_rs::sig(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
+fn compare_full_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
+    Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?))
 }
 
 mod primary;
