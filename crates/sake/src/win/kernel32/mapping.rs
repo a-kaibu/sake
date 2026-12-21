@@ -553,9 +553,11 @@ fn map_view_of_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access, high, low, size, base): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     pseudo(api, mapping)?;
+    if mapping == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    }
     let (key, rights) = match ctx.core().handles.get(Handle(mapping)) {
         Some(Object::Section(key, rights)) => (key, rights),
-        None if mapping == 0 => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_)) | None => {
             return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
         }
