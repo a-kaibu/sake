@@ -12,7 +12,7 @@ use crate::win::kernel32::library::{Unloaded, unloaded};
 fn any_after() -> After {
     match kani::any::<u8>() % 3 {
         0 => After::Keep,
-        1 => After::Set(WinError(kani::any())),
+        1 => After::Set(WinError::any(kani::any())),
         _ => After::Unmeasured,
     }
 }

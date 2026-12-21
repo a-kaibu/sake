@@ -1,10 +1,65 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
 /// Win32 のエラーコード (`GetLastError` の値)。
+///
+/// 数から作るのは [`WinError::code`] だけで、ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない:
+/// 触れられなかったバッファの値は、見張りのページかどうかで変わる ([`WinError::of_buffer`]、guest/guard.golden の
+/// api_out.error)。
+///
+/// ```
+/// use sake::win::error::WinError;
+/// assert_eq!(WinError::code::<87>(), WinError::INVALID_PARAMETER);
+/// ```
+///
+/// ```compile_fail,E0080
+/// let _ = sake::win::error::WinError::code::<998>();
+/// ```
+///
+/// ```compile_fail,E0080
+/// let _ = sake::win::error::WinError::code::<0x8000_0001>();
+/// ```
+///
+/// ```compile_fail,E0423
+/// let _ = sake::win::error::WinError(998);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WinError(pub u32);
+pub struct WinError(u32);
 
 impl WinError {
+    /// 番号 `CODE` のエラー。
+    ///
+    /// # 契約
+    /// - 後: 番号が `CODE`。ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
+    ///
+    /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
+    #[flux_rs::sig(fn() -> WinError)]
+    #[must_use]
+    pub const fn code<const CODE: u32>() -> WinError {
+        const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
+        WinError(CODE)
+    }
+
+    /// 任意の番号 (証明が全ての番号を渡すときだけ)。
+    ///
+    /// # 契約
+    /// - 後: 番号が `code`
+    #[cfg(kani)]
+    pub(crate) const fn any(code: u32) -> WinError {
+        WinError(code)
+    }
+
+    /// 番号 (`GetLastError` がゲストへ返す値)。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの番号 @test(codes_keep_their_number)
+    ///
+    /// 篩型で絞らない: どの番号もありうる
+    #[flux_rs::sig(fn(self: WinError) -> u32)]
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        self.0
+    }
+
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
@@ -78,6 +133,9 @@ impl WinError {
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
+    /// 見張りのページにならない。
+    pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
@@ -195,3 +253,16 @@ pub const INFINITE: u32 = 0xFFFF_FFFF;
 pub const STILL_ACTIVE: u32 = 259;
 /// INVALID_HANDLE_VALUE
 pub const INVALID_HANDLE_VALUE: u32 = 0xFFFF_FFFF;
+
+#[cfg(test)]
+mod tests {
+    use super::WinError;
+
+    /// 数から作ったエラーは、その番号と名前の付いた値に一致する。
+    #[test]
+    fn codes_keep_their_number() {
+        assert_eq!(WinError::code::<87>(), WinError::INVALID_PARAMETER);
+        assert_eq!(WinError::code::<0x8000_0002>().number(), 0x8000_0002);
+        assert_eq!(WinError::NULL_OUTPUT.number(), 998);
+    }
+}

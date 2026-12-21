@@ -362,7 +362,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.0).or_fault()?
+        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.number()).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
