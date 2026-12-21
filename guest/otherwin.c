@@ -6,7 +6,8 @@
  *
  * 窓のスレッドは GetMessageA で待ち、手続きへ来たメッセージを自分のバッファへ書く。呼ぶ側は答えを書いた後で、窓のスレッドが
  * 置かれたメッセージまで済ませるのを待ってから、そのバッファを書き出す。二つのスレッドの行は混ざらず、手続きの済むのを待つ
- * 呼び出しか (sent=1) は InSendMessage で分かる。IME と、ほかのプロセスが窓を見るためのメッセージは書かない。
+ * 呼び出しか (sent=1) は InSendMessage で分かる。IME と、ほかのプロセスが窓を見るためのメッセージは書かない。WM_PAINT は、
+ * 置かれたメッセージが尽きてから届くので、呼ぶ側の次の送信と前後する。それも書かない。
  */
 #include "out.h"
 #include "gdi.h"
@@ -30,7 +31,7 @@ static char heard[4096];
 static DWORD heard_len;
 
 static BOOL noise(UINT msg) {
-    return msg == 0x7F || msg == 0x3D || msg == 0xD || msg == 0xE || msg == 0x31F || (msg >= 0x281 && msg <= 0x291) || msg >= 0xC000;
+    return msg == 0xF || msg == 0x7F || msg == 0x3D || msg == 0xD || msg == 0xE || msg == 0x31F || (msg >= 0x281 && msg <= 0x291) || msg >= 0xC000;
 }
 
 static void note(const char *text) {
