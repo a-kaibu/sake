@@ -2,10 +2,12 @@
  * shlwapi のパスの関数の格子 (guest/pathgrid.c は A、guest/pathgridw.c は W)。`PG_WIDE` を 0 か 1 にしてから読む。
  *
  * 6 つの字 (`a` `\` `/` `:` `.` と、A では 0x83 (932 の先頭のバイト)、W では U+30BD) を長さ 0 から 4 まで並べた全ての
- * 文字列 (1555 個) と、手で選んだ長い文字列 (`EXTRA`) について、一つの文字列ごとに一行 `p<番号>=<文字列> <関数>:<結果> ...`
+ * 文字列 (1555 個) と、手で選んだ文字列 (`EXTRA`) について、一つの文字列ごとに一行 `p<番号>=<文字列> <関数>:<結果> ...`
  * を書く。各関数は 'x' で埋めた 300 単位のバッファへ写した文字列に呼び、返り値 (ポインタは初めからの単位の数、NULL は N)
  * と、書き換えたバッファ (変わらなければ `=`、変われば文字列の長さ + 2 単位まで) を書く。各呼び出しの前に最後のエラーを
  * 1234 にし、変わっていれば `!<16 進>` を足す。
+ *
+ * 格子の前に、一度だけの準備の後の最後のエラーを `warm=` の行に書く (下の entry)。
  *
  * 字の書き方: 0x21-0x7e は (`_` `~` `%` を除き) そのまま、空白は `_`、0 は `~`、A の 0x83 と W の U+30BD は `L`、他は
  * `%<16 進>`。
@@ -61,7 +63,9 @@ IMPORT BOOL WINAPI PG(PathRenameExtension)(PTCH path, const TCH *ext);
 static const TCH ALPHABET[SYMBOLS] = {'a', '\\', '/', ':', '.', LEAD};
 static const TCH DOT_T[3] = {'.', 't', 0};
 
-/* 手で選んだ文字列 (A では 0x83 0x5C が 932 のソ。W では L を U+30BD にする)。ASCII だけで書く。 */
+/* 手で選んだ文字列 (A では 0x83 0x5C が 932 のソ。W では L を U+30BD にする)。ASCII だけで書く。`L` は先頭の字 (A 0x83、
+ * W U+30BD)、`` ` `` は é (A 0xE9、W U+00E9)、`^` は全角の Ａ (A は 932 の 0x82 0x60、W U+FF21)。`#<数>` は `a` をその数だけ
+ * 並べた文字列。 */
 static const char *const EXTRA[] = {
     "C:\\dir\\file.txt",
     "C:\\dir\\file.txt\\",
@@ -115,6 +119,51 @@ static const char *const EXTRA[] = {
     "C:\\dir\\long.extension",
     "C:\\dir\\file.",
     "C:\\dir\\.hidden",
+    "a  b",
+    "a ",
+    " a",
+    " ",
+    "   ",
+    "a b ",
+    "\"a b\" c",
+    "\"a b c",
+    "a.b c",
+    "a .b",
+    ".a.b",
+    "\\\\?",
+    "\\\\?\\",
+    "\\\\?\\a",
+    "\\\\?\\a\\b",
+    "\\\\?\\C:a",
+    "\\\\?\\c:\\a",
+    "\\\\?\\UNC",
+    "\\\\?\\UNC\\",
+    "\\\\?\\UNC\\a",
+    "\\\\?\\unc\\a\\b\\c",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}\\dir",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}",
+    "\\\\.",
+    "\\\\.\\",
+    "\\\\.\\a",
+    "\\\\.\\a\\b",
+    "\\\\.\\a\\b\\c",
+    "\\\\a\\b\\c\\d",
+    "\\\\a\\b\\c\\",
+    "\\\\a\\\\b",
+    "\\\\\\\\a\\b",
+    "\\\\server\\share\\dir\\",
+    "C:\\a\\..\\b",
+    "`:\\a",
+    "`:",
+    "^:\\a",
+    "a:b:c",
+    "a:\\b:c",
+    "C:\\a:b",
+    "C:\\a:b\\c",
+    "#257",
+    "#258",
+    "#259",
+    "#260",
 };
 #define EXTRAS (sizeof EXTRA / sizeof EXTRA[0])
 
@@ -403,6 +452,20 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("pathgrid: start\r\n");
+    /* 一度だけの準備: 空でない文字列の初めの呼び出しが最後のエラーを変えることがある (A の関数。どの関数で変わるかは
+     * Windows の版で違う)。二つ続けて呼んでから一度だけ書き、格子は準備の後に測る。 */
+    text[0] = 'a';
+    text[1] = 0;
+    text_len = 1;
+    reset();
+    PG(PathRemoveFileSpec)(buf);
+    for (i = 0; i <= text_len; i++) {
+        buf[i] = text[i];
+    }
+    PG(PathFindFileName)(buf);
+    put("warm=");
+    put_hex(GetLastError());
+    put("\r\n");
     for (length = 0; length <= LONGEST; length++) {
         DWORD count = 1;
         DWORD k;
@@ -424,9 +487,33 @@ void entry(void) {
     for (i = 0; i < EXTRAS; i++) {
         const char *s = EXTRA[i];
         DWORD n = 0;
-        while (s[n] != 0) {
-            text[n] = s[n] == 'L' ? (TCH)LEAD : (TCH)(unsigned char)s[n];
-            n++;
+        if (s[0] == '#') {
+            DWORD count = 0;
+            DWORD k;
+            for (k = 1; s[k] != 0; k++) {
+                count = count * 10u + (DWORD)(s[k] - '0');
+            }
+            for (n = 0; n < count; n++) {
+                text[n] = 'a';
+            }
+        } else {
+            DWORD k;
+            for (k = 0; s[k] != 0; k++) {
+                if (s[k] == 'L') {
+                    text[n++] = (TCH)LEAD;
+                } else if (s[k] == '`') {
+                    text[n++] = (TCH)0xE9u;
+                } else if (s[k] == '^') {
+#if PG_WIDE
+                    text[n++] = (TCH)0xFF21u;
+#else
+                    text[n++] = (TCH)0x82u;
+                    text[n++] = (TCH)0x60u;
+#endif
+                } else {
+                    text[n++] = (TCH)(unsigned char)s[k];
+                }
+            }
         }
         text[n] = 0;
         text_len = n;
