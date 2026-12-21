@@ -65,7 +65,7 @@ impl Class {
     ///
     /// 篩型で絞らない: CLSID はどのバイト列でも (表を引くだけ)
     #[flux_rs::spec(fn(&[u8; 16]) -> Option<Class>)]
-    fn of(clsid: &[u8; 16]) -> Option<Class> {
+    const fn of(clsid: &[u8; 16]) -> Option<Class> {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
@@ -152,7 +152,7 @@ const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bo
         (true, false, Context::NoServer, false) => Ok(Some(Refusal::NotRegistered(WinError::SXS_KEY_NOT_FOUND))),
         (true, false, Context::InProcess, true) => Ok(Some(Refusal::NoAggregation)),
         (true, false, Context::InProcess, false) => Ok(None),
-        (false, true, _, _) | (true, true, _, _) | (true, false, Context::LocalServer | Context::NoServer, true) => Err(Ole32Case::UnmeasuredActivation),
+        (false | true, true, _, _) | (true, false, Context::LocalServer | Context::NoServer, true) => Err(Ole32Case::UnmeasuredActivation),
     }
 }
 

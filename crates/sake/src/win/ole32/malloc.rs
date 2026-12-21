@@ -175,10 +175,21 @@ fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (u32,)) -> Result<Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
 fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
-    if block != 0 && !super::needs::heap_free(ctx, block) {
-        return Err(unsupported(api, Ole32Case::NotHeapBlock));
-    }
+    let freed = block != 0 && super::needs::heap_free(ctx, block);
+    freed_or_null(block, freed).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(0))
+}
+
+/// 番地 `block` の解放を受けるか (`freed` はヒープのブロックとして解放できたか)。
+///
+/// # 契約
+/// - 拒む: NULL でなく、ブロックとして解放できなかった番地は `NotHeapBlock`
+/// - 後: NULL か、解放できたブロックなら `Ok` @kani(ole32_task_free)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, bool) -> Result<(), Ole32Case>)]
+const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
+    if block == 0 || freed { Ok(()) } else { Err(Ole32Case::NotHeapBlock) }
 }
 
 /// `this` がこのプロセスの IMalloc かを確かめる。
