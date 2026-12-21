@@ -4,7 +4,9 @@
  * 作業ディレクトリに a.tmp ("AAAA") と b.tmp ("BBBBBB") を作り、移す先が無い・在る・同じ名前・大文字と小文字だけ違う・
  * 無いディレクトリの中・ディレクトリそのもの・開いている元、置き換える旗・未知の旗、写す先が無い・在る (上書きの有無)・
  * 元が無い・元がディレクトリ・自分自身・開いている先・開いている元のそれぞれの戻り値と最後のエラー、後に残った名前と
- * 中身を書く。各呼び出しの前に最後のエラーを 1234 にする。終わりに作ったものを消す。
+ * 中身を書く。続けて、ディレクトリを在る名前・自分の下・開いているファイルごと移す、FILE_SHARE_DELETE で開いている
+ * 先を置き換える、旗の組、FILE_ATTRIBUTE_TEMPORARY のファイルを写す・移す、大文字と小文字だけ違う自分自身へ写す、
+ * 書くために開いている先へ写すの答えを書く。各呼び出しの前に最後のエラーを 1234 にする。終わりに作ったものを消す。
  */
 #include "out.h"
 
@@ -176,6 +178,76 @@ static void copies(void) {
     show("copy.empty.to", "n.tmp");
 }
 
+static void make_temporary(const char *name) {
+    DWORD done = 0;
+    HANDLE file = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x100u, NULL);
+    WriteFile(file, "TT", 2, &done, NULL);
+    CloseHandle(file);
+}
+
+static void extras(void) {
+    HANDLE held;
+    copy("copy.onto_dir_fail", "f.tmp", "e.dir", TRUE);
+    copy("copy.self_case", "f.tmp", "F.TMP", FALSE);
+    copy("copy.self_case_fail", "f.tmp", "F.TMP", TRUE);
+    held = CreateFileA("f.tmp", GENERIC_WRITE, 1u | 2u, NULL, OPEN_EXISTING, 0x80u, NULL);
+    copy("copy.open_target_writer", "empty.tmp", "f.tmp", FALSE);
+    CloseHandle(held);
+    show("copy.open_target_writer.to", "f.tmp");
+    held = CreateFileA("i.tmp", GENERIC_READ, 1u, NULL, OPEN_EXISTING, 0x80u, NULL);
+    copy("copy.open_source_reader", "i.tmp", "o.tmp", FALSE);
+    CloseHandle(held);
+    show("copy.open_source_reader.to", "o.tmp");
+
+    move("move.dir_onto_file", "e.dir", "f.tmp");
+    move_ex("ex.dir_onto_file_replace", "e.dir", "f.tmp", MOVEFILE_REPLACE_EXISTING);
+    show("ex.dir_onto_file_replace.to", "f.tmp");
+    CreateDirectoryA("o.dir", NULL);
+    move("move.dir_onto_dir", "e.dir", "o.dir");
+    move_ex("ex.dir_onto_dir_replace", "e.dir", "o.dir", MOVEFILE_REPLACE_EXISTING);
+    show("ex.dir_onto_dir_replace.from", "e.dir");
+    RemoveDirectoryA("o.dir");
+    move("move.dir_into_itself", "e.dir", "e.dir\\sub");
+    show("move.dir_into_itself.from", "e.dir");
+    move_ex("ex.dir_replace_missing", "e.dir", "p.dir", MOVEFILE_REPLACE_EXISTING);
+    show("ex.dir_replace_missing.to", "p.dir\\in.tmp");
+    move("move.dir_back", "p.dir", "e.dir");
+    held = CreateFileA("e.dir\\in.tmp", GENERIC_READ, 1u | 2u, NULL, OPEN_EXISTING, 0x80u, NULL);
+    move("move.dir_open_inside", "e.dir", "q.dir");
+    show("move.dir_open_inside.from", "e.dir");
+    CloseHandle(held);
+    held = CreateFileA("e.dir\\in.tmp", GENERIC_READ, 1u | 2u | 4u, NULL, OPEN_EXISTING, 0x80u, NULL);
+    move("move.dir_open_inside_shared_delete", "e.dir", "q.dir");
+    show("move.dir_open_inside_shared_delete.to", "q.dir\\in.tmp");
+    CloseHandle(held);
+    move("move.dir_open_back", "q.dir", "e.dir");
+
+    make("r.tmp", "RRR", 3);
+    held = CreateFileA("b.tmp", GENERIC_READ, 1u | 2u | 4u, NULL, OPEN_EXISTING, 0x80u, NULL);
+    move_ex("ex.replace_open_target_shared_delete", "r.tmp", "b.tmp", MOVEFILE_REPLACE_EXISTING);
+    show("ex.replace_open_target_shared_delete.from", "r.tmp");
+    show("ex.replace_open_target_shared_delete.to", "b.tmp");
+    CloseHandle(held);
+    make("r.tmp", "RRR", 3);
+    move_ex("ex.flags_three", "r.tmp", "b.tmp", MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
+    show("ex.flags_three.to", "b.tmp");
+    move_ex("ex.copy_allowed_ok", "b.tmp", "s.tmp", MOVEFILE_COPY_ALLOWED);
+    show("ex.copy_allowed_ok.to", "s.tmp");
+    move_ex("ex.write_through", "s.tmp", "b.tmp", 8u);
+    show("ex.write_through.to", "b.tmp");
+
+    make_temporary("t.tmp");
+    copy("copy.temporary_source", "t.tmp", "u.tmp", FALSE);
+    show("copy.temporary_source.to", "u.tmp");
+    copy("copy.onto_temporary", "i.tmp", "t.tmp", FALSE);
+    show("copy.onto_temporary.to", "t.tmp");
+    make_temporary("v.tmp");
+    move("move.temporary", "v.tmp", "w.tmp");
+    show("move.temporary.to", "w.tmp");
+    move_ex("ex.replace_temporary", "u.tmp", "w.tmp", MOVEFILE_REPLACE_EXISTING);
+    show("ex.replace_temporary.to", "w.tmp");
+}
+
 static void tidy(const char *name) {
     SetLastError(MARK);
     DeleteFileA(name);
@@ -186,6 +258,7 @@ void entry(void) {
     put("movecopy: start\r\n");
     moves();
     copies();
+    extras();
     tidy("a.tmp");
     tidy("b.tmp");
     tidy("c.tmp");
@@ -200,10 +273,22 @@ void entry(void) {
     tidy("n.tmp");
     tidy("x.tmp");
     tidy("empty.tmp");
+    tidy("o.tmp");
+    tidy("r.tmp");
+    tidy("s.tmp");
+    tidy("t.tmp");
+    tidy("u.tmp");
+    tidy("v.tmp");
+    tidy("w.tmp");
+    tidy("p.dir\\in.tmp");
+    tidy("q.dir\\in.tmp");
     tidy("e.dir\\in.tmp");
     tidy("e.dir\\c.tmp");
     tidy("e.dir\\k.tmp");
     RemoveDirectoryA("e.dir");
     RemoveDirectoryA("d.dir");
+    RemoveDirectoryA("o.dir");
+    RemoveDirectoryA("p.dir");
+    RemoveDirectoryA("q.dir");
     ExitProcess(42);
 }
