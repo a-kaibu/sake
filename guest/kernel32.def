@@ -232,3 +232,7 @@ DuplicateHandle@28
 CreateEventW@16
 CreateSemaphoreW@16
 GetHandleInformation@8
+CompareFileTime@8
+LocalFileTimeToFileTime@8
+GetDiskFreeSpaceA@20
+GetDiskFreeSpaceExA@16
