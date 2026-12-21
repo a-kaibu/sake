@@ -263,6 +263,59 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !sh.contains(BEFORE_COUNTS) || !sh.contains(AGAINST_BEFORE) {
         report.add(BENCH_SH, 1, "数のゲートが変更前の作業木で測った表と照らしていない (--update --table \"$before_counts\" と --table \"$before_counts\")");
     }
+    bench_time(repo, &ci, sh, report);
+}
+
+/// sake-bench が Cachegrind の下の実行を CPU の数だけ同時に動かす式 (一つずつ動かすと bench のジョブの大半が待ちになった)。
+const PARALLEL_COUNTS: [&str; 2] = ["fn instructions(names: &[&str]) -> Result<Vec<u64>, String>", "std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)"];
+/// sake-bench のコマンド。
+const BENCH_COMMAND: &str = "crates/sake-bench/src/command.rs";
+/// ゲートの効き目を確かめる実行が、測り直さずに上で測った値を使う引数。
+const MEASURED: &str = "--measured \"$result\"";
+/// 変更前の成果物を main の bench が残したキャッシュから使う行と、CI のキャッシュの読み書き。
+const BUILT_REUSE: &str = "cp \"$built/$base/sake\" \"$before_sake\"";
+const BUILT_RESTORE: &str = "key: sake-bench-built-${{ steps.base.outputs.sha }}";
+const BUILT_SAVE: &str = "key: sake-bench-built-${{ github.sha }}";
+
+/// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、変更前の成果物を main の
+/// キャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない。
+fn bench_time(repo: &Repo, ci: &str, sh: &str, report: &mut Report) {
+    let command = repo.text(BENCH_COMMAND);
+    if PARALLEL_COUNTS.iter().any(|needle| !command.contains(needle)) || command.contains("fn instructions(name: &str)") {
+        report.add(BENCH_COMMAND, 1, "sake-bench が Cachegrind の下の実行を CPU の数だけ同時に動かしていない (fn instructions(names) と available_parallelism)");
+    }
+    for (at, line) in sh.lines().enumerate() {
+        let checks_gate = ["SAKE_BENCH=", "SAKE_BUDGET=", "SAKE_BENCH_SLOWDOWN="].iter().any(|word| line.contains(word));
+        if checks_gate && line.contains("node node/bench.mjs") && !line.contains("--update") && !line.contains(MEASURED) {
+            report.add(BENCH_SH, at.saturating_add(1), "ゲートの効き目の確認がシナリオを動かし直している。上で測った値を --measured \"$result\" で渡す");
+        }
+        if line.contains("SAKE_BENCH_SLOWDOWN=") && !line.contains("--ab-only ") {
+            report.add(BENCH_SH, at.saturating_add(1), "前後の比較の効き目の確認が全てのシナリオを測り直している。--ab-only で一つにする");
+        }
+    }
+    if !sh.contains(BUILT_REUSE) || !ci.contains(BUILT_RESTORE) || !ci.contains(BUILT_SAVE) {
+        report.add(BENCH_SH, 1, "変更前の sake_node.wasm と sake を main の bench が残したキャッシュ (sake-bench-built-<sha>) から使っていない");
+    }
+}
+
+/// 自己試験: Cachegrind の下の実行を一つずつ動かす。
+pub(crate) fn serial_counts(repo: &mut Repo) {
+    repo.edit(BENCH_COMMAND, |text| text.replace(PARALLEL_COUNTS[1], "1"));
+}
+
+/// 自己試験: ゲートの効き目の確認が測り直す。
+pub(crate) fn remeasured_gate_check(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replacen(&format!("node node/bench.mjs \"$wasm\" \"$guests\" {MEASURED}; then"), "node node/bench.mjs \"$wasm\" \"$guests\"; then", 1));
+}
+
+/// 自己試験: 前後の比較の効き目の確認が全てのシナリオを測る。
+pub(crate) fn every_ab_slowed(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replace(" --ab-only headless_v8", ""));
+}
+
+/// 自己試験: main の bench が成果物を残さない。
+pub(crate) fn unsaved_built(repo: &mut Repo) {
+    repo.edit(crate::rules::CI, |text| text.replace(BUILT_SAVE, "key: sake-bench-built-none"));
 }
 
 /// リポジトリに置かない数の表 (以前の置き場所)。
