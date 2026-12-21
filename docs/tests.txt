@@ -847,6 +847,7 @@ sake::guests fontfile::the_default_host_matches_windows
 sake::guests fontfilew_matches_japanese_windows
 sake::guests fonts::any_working_host_matches_windows
 sake::guests fonts::the_default_host_matches_windows
+sake::guests fontsa_matches_japanese_windows
 sake::guests fontselect::any_working_host_matches_windows
 sake::guests fontselect::the_default_host_matches_windows
 sake::guests fontw_matches_japanese_windows

@@ -198,8 +198,9 @@ impl Windows {
         if process == self.procs.root {
             return Err(state("最初のプロセスの状態は捨てない"));
         }
+        let root = self.procs.root;
         if self.core.process == process {
-            self.switch_to(self.procs.root)?;
+            self.switch_to(root)?;
         }
         if let Some(parked) = self.procs.parked.remove(&process) {
             self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));

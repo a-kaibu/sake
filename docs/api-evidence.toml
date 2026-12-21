@@ -1292,7 +1292,7 @@ kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
 [[check]]
-apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA"]
+apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
 clauses = []
 kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"

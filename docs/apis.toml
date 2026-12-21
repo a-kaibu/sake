@@ -1040,6 +1040,18 @@ unsupported = [
 verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, shiftjis.pitch, answer.five"]
 
 [[api]]
+module = "gdi32"
+name = "EnumFontsA"
+contract = "どの名前と DC でも、同じ引数の EnumFontFamiliesA と同じ書体を同じ順に同じ引数 (FontType、LOGFONTA、TEXTMETRICA と NEWTEXTMETRICA の残り、lParam) で呼び戻しへ渡し、答え (0 で止めて 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1) も同じ。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/fontsa.ja-golden)。 @test(sake::guests fontsa_matches_japanese_windows)"
+unsupported = [
+    "Gdi32Case::NotDc",
+    "Gdi32Case::UnreadableName",
+    "Gdi32Case::NameWithoutNul",
+    "Gdi32Case::UnmeasuredCharsetAndName",
+]
+verified = ["fontsa.ja-golden: all, screen, empty, arial, upper, missing, stop.first, stop.third, answer.five"]
+
+[[api]]
 module = "user32"
 name = "LoadBitmapA"
 contract = "RT_BITMAP の番号か名前 (大文字と小文字を区別しない) の詰めた DIB (BITMAPINFOHEADER か BITMAPCOREHEADER の 1・4・8 ビットの色表、RLE8・RLE4、16 ビットの 5-5-5 と BI_BITFIELDS、24、32 の BI_RGB と BI_BITFIELDS) を画面と同じ 32 ビットの装置のビットマップにして返し、最後のエラーは変えない。色表は biClrUsed (0 なら 2^ビット数) の項目で、画素は色表の後から読む。5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットは上の 8 ビット。32 ビットの BI_RGB の上の 8 ビットは残す。RLE の書かれない画素は黒。上から下の DIB は NULL で最後のエラーは変えない。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"

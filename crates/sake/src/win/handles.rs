@@ -115,8 +115,13 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 空いていない欄の中身を添字の順に @test(handles_follow_the_map_model)
-    pub fn objects(&self) -> impl Iterator<Item = Object> + '_ {
-        self.slots.iter().flatten().copied()
+    #[must_use]
+    pub fn objects(&self) -> Vec<Object> {
+        let mut open = Vec::with_capacity(self.slots.len());
+        for object in self.slots.iter().flatten() {
+            open.push(*object);
+        }
+        open
     }
 
     /// 全てのハンドルを閉じる。

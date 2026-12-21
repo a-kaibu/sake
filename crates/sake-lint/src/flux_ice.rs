@@ -65,6 +65,10 @@
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
+//! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
+//!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
+//! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
+//!   place_ty.rs が止まった (プロセスを捨てる、win/procs/mod.rs)。先に `let root = self.procs.root;` で写す。
 
 mod guards;
 
@@ -253,6 +257,21 @@ fn dyn_integer_iterator(line: &str) -> bool {
     })
 }
 
+/// self のメソッドに self の欄の欄を渡して `?` で抜ける行 (`self.switch_to(self.procs.root)?;`)。
+///
+/// # 契約
+/// - 後: 行が `self.名前(self.名前.名前)?;` の形なら真
+#[must_use]
+fn self_field_argument(line: &str) -> bool {
+    let Some(rest) = line.trim().strip_prefix("self.") else { return false };
+    let Some(open) = rest.find("(self.") else { return false };
+    let Some(inner) = rest.get(open.saturating_add(6)..) else { return false };
+    let Some(close) = inner.strip_suffix(")?;") else { return false };
+    let name = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    let fields: Vec<&str> = close.split('.').collect();
+    rest.get(..open).is_some_and(name) && fields.len() == 2 && fields.iter().all(|part| name(part))
+}
+
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -295,6 +314,12 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
             if line.contains(".split(|") && line.contains(".peekable()") {
                 report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
+            }
+            if line.contains(".flatten().copied()") {
+                report.add(path, at.saturating_add(1), "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)");
+            }
+            if self_field_argument(line) {
+                report.add(path, at.saturating_add(1), "self のメソッドに self の欄の欄をそのまま渡して ? で抜けると Flux が ICE で止まる (place_ty.rs。先に let で写してから渡す)");
             }
             if line.contains(".rev().copied()") {
                 report.add(path, at.saturating_add(1), "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)");
@@ -491,12 +516,22 @@ fn take_while_double_ref(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/gdi32/text/mod.rs", |text| format!("{text}\nfn broken(units: &[u16]) -> usize {{ units.iter(){}unit| unit != 0).count() }}\n", ".take_while(|&&"));
 }
 
+/// 自己試験: 開いているハンドルの指すものを、flatten して写して返す。
+fn flattened_copy(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/handles.rs", |text| format!("{text}\nfn broken(slots: &[Option<u32>]) -> Vec<u32> {{ slots.iter(){}.collect() }}\n", ".flatten().copied()"));
+}
+
+/// 自己試験: プロセスを入れ替える self のメソッドに、self の欄の欄を渡して ? で抜ける。
+fn self_field_call(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/procs/mod.rs", |text| text.replacen("            self.switch_to(root)?;", "            self.switch_to(self.procs.root)?;", 1));
+}
+
 /// 自己試験: 子孫をたどる山に、逆にした子の並びを写して積む。
 fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 35] = [split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 37] = [flattened_copy, self_field_call, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
