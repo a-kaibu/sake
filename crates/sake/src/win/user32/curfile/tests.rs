@@ -10,11 +10,15 @@ const IMAGE: u32 = 22;
 
 /// 色表の `index` 番の BGR と予約。
 const fn quad(index: u8) -> [u8; 4] {
-    [index, 0x40 + index, 0x80 + index, 0]
+    [index, 0x40 | index, 0x80 | index, 0]
 }
 
-/// 種類 `kind`、熱点 (3, 5) の、32x32 の 16 色の像が一つのファイル。上から `y` 行、左から `x` 桁の画素は色 `(x + 2y) % 16`、
-/// AND のビットは `(x + y) % 3 == 0`。
+/// 上から `y` 行、左から `x` 桁の画素の色の番号 (行と桁を入れ替えても、逆さにしても違う模様になる)。
+fn pixel(x: u32, y: u32) -> u8 {
+    u8::try_from((x ^ y.rotate_left(1)) & 15).unwrap()
+}
+
+/// 種類 `kind`、熱点 (3, 5) の、32x32 の 16 色の像が一つのファイル。画素は [`pixel`]、AND の面は [`mask_row`]。
 fn sixteen_colors(kind: u16) -> Vec<u8> {
     let mut dib = Vec::new();
     for field in [40u32, 32, 64, 1 | 4 << 16, 0, 0, 0, 0, 0, 0] {
@@ -25,8 +29,7 @@ fn sixteen_colors(kind: u16) -> Vec<u8> {
     }
     for y in (0..32u32).rev() {
         for x in (0..32u32).step_by(2) {
-            let pixel = |x: u32| u8::try_from((x + 2 * y) % 16).unwrap();
-            dib.push(pixel(x) << 4 | pixel(x + 1));
+            dib.push(pixel(x, y).wrapping_shl(4) | pixel(x | 1, y));
         }
     }
     for y in (0..32u32).rev() {
@@ -46,7 +49,7 @@ fn sixteen_colors(kind: u16) -> Vec<u8> {
 
 /// 上から `y` 行の AND の面の 4 バイト。
 fn mask_row(y: u32) -> [u8; 4] {
-    (0..32u32).filter(|x| (x + y).is_multiple_of(3)).fold(0u32, |row, x| row | 0x8000_0000 >> x).to_be_bytes()
+    (0..32u32).filter(|x| (x ^ y.rotate_left(2)) & 7 < 3).fold(0u32, |row, x| row | 0x8000_0000u32.wrapping_shr(x)).to_be_bytes()
 }
 
 /// 16 色の像は、上の行から色表の色と AND の面になる。熱点はカーソルなら項目の欄、アイコンなら中央。
@@ -56,9 +59,9 @@ fn sixteen_color_cursor_files_keep_their_pixels() {
         let cursor = parse(&sixteen_colors(kind)).unwrap().unwrap();
         assert_eq!((cursor.hot, cursor.size), (hot, (32, 32)));
         let expected: Vec<u32> = (0..32u32)
-            .flat_map(|y| (0..32u32).map(move |x| (x + 2 * y) % 16))
+            .flat_map(|y| (0..32u32).map(move |x| pixel(x, y)))
             .map(|index| {
-                let [blue, green, red, _] = quad(u8::try_from(index).unwrap());
+                let [blue, green, red, _] = quad(index);
                 u32::from_be_bytes([0, red, green, blue])
             })
             .collect();
