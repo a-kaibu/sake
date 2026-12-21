@@ -222,3 +222,13 @@ FlushViewOfFile@8
 MoveFileA@8
 MoveFileExA@12
 CopyFileA@12
+GetFileAttributesExW@12
+GetFileTime@16
+SetFileAttributesA@8
+GetFullPathNameW@16
+GetFileInformationByHandle@8
+SetFilePointerEx@20
+DuplicateHandle@28
+CreateEventW@16
+CreateSemaphoreW@16
+GetHandleInformation@8

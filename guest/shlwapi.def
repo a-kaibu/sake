@@ -49,3 +49,5 @@ PathIsUNCServerShareW@4
 PathQuoteSpacesW@4
 PathAddExtensionW@8
 PathRenameExtensionW@8
+PathFileExistsW@4
+PathCanonicalizeW@8
