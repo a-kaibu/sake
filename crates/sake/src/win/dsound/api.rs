@@ -5,7 +5,7 @@ use crate::win::cases::DsoundCase;
 use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
-use super::{Buffer, Device, Kind, Object, Version};
+use super::{Buffer, Device, Kind, Object, Stage, Version};
 use super::version::{DescShape, buffer8, desc_shape, device_answers, duplicable};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -13,6 +13,7 @@ use super::Dsound;
 use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
+use crate::win::error::WinError;
 use crate::win::ole32::com::Interface;
 use crate::win::{Reply, state};
 
@@ -29,6 +30,7 @@ pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
+pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -169,8 +171,52 @@ pub(super) fn dobject_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static st
 #[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 pub(super) fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(ctx, api, this)? {
-        Kind::DeviceUnknown { device } => Ok(*device),
+        Kind::DeviceUnknown { device, .. } => Ok(*device),
         Kind::Device(_) | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => Ok(this),
+    }
+}
+
+/// Initialize を済ませた装置の番地。IDirectSound の方法は、IUnknown の三つと Initialize の他はこれで装置を引く
+/// (規則 dsound-ready)。
+///
+/// # 契約
+/// - 拒む: DirectSound のオブジェクトでないか、装置でなければ `End`
+/// - 後: 済ませた装置 (IUnknown の facade なら本体) の番地。済ませていなければ `Err(DSERR_UNINITIALIZED)` を方法の答えとして返す @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<Result<u32, u32>, End>)]
+fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<Result<u32, u32>, End> {
+    let target = resolve_device(ctx, api, this)?;
+    let Kind::Device(device) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotDevice)) };
+    Ok(before_initialize(device.stage).map_or(Ok(target), Err))
+}
+
+/// 段 `stage` の装置の、Initialize を要る方法の答え (要ることをしてよければ `None`)。
+///
+/// # 契約
+/// - 後: 作ったままなら DSERR_UNINITIALIZED、済ませていれば `None` @kani(dsound_stage)
+///
+/// 篩型で絞らない: 段はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(Stage) -> Option<u32>)]
+pub(super) const fn before_initialize(stage: Stage) -> Option<u32> {
+    match stage {
+        Stage::Fresh => Some(DSERR_UNINITIALIZED),
+        Stage::Ready => None,
+    }
+}
+
+/// 段 `stage` の装置の Initialize(NULL) の次の段と答え。
+///
+/// # 契約
+/// - 後: 作ったままなら済ませて DS_OK、済ませていればそのままで DSERR_ALREADYINITIALIZED @kani(dsound_stage)
+///
+/// 篩型で絞らない: 段はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(Stage) -> (Stage, u32))]
+pub(super) const fn initialized(stage: Stage) -> (Stage, u32) {
+    match stage {
+        Stage::Fresh => (Stage::Ready, DS_OK),
+        Stage::Ready => (Stage::Ready, DSERR_ALREADYINITIALIZED),
     }
 }
 
@@ -275,11 +321,37 @@ pub(super) fn ddrop(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32)
             }
         }
     }
+    let held = match dobject(ctx, api, this)? {
+        Kind::DeviceUnknown { device, holds: true } => Some(*device),
+        Kind::DeviceUnknown { .. } | Kind::Device(_) | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => None,
+    };
     remove_object(ctx, this)?;
     if let Some(owner) = destroy_owner {
         remove_object(ctx, owner)?;
     }
+    if let Some(device) = held {
+        release_device(ctx, api, device)?;
+    }
     Ok(refs)
+}
+
+/// facade が持つ装置の参照を一つ手放し、最後なら装置を外す。
+///
+/// # 契約
+/// - 拒む: DirectSound のオブジェクトでなければ `End`
+/// - 後: 装置の参照を一つ減らし、0 になれば装置と区画が無い @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 装置を外した後で区画を空ける途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<(), End>)]
+fn release_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, device: u32) -> Result<(), End> {
+    let object = ctx.dll_mut().objects.get_mut(&device).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))?;
+    object.refs = object.refs.saturating_sub(1);
+    if object.refs == 0 {
+        remove_object(ctx, device)?;
+    }
+    Ok(())
 }
 
 /// DirectSoundCreate — 規定の装置の IDirectSound を作る。
@@ -320,7 +392,7 @@ fn direct_sound_create8(ctx: &mut Ctx<'_, '_, Dsound>, (guid, out, outer): (u32,
 ///
 /// # 契約
 /// - 拒む: 規定でない装置の GUID、作れない COM の区画、書けない出力先なら `End`
-/// - 後: 集約なら CLASS_E_NOAGGREGATION、出力先 NULL なら E_INVALIDARG。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
+/// - 後: 集約なら CLASS_E_NOAGGREGATION、出力先 NULL なら E_INVALIDARG。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK と最後のエラー 0 @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -336,13 +408,49 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, version: Vers
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    let addr = new_device(ctx, version, Stage::Ready)?;
+    dwrite(ctx, api, out, &addr.to_le_bytes())?;
+    ctx.set_last_error(WinError::SUCCESS)?;
+    Ok(Reply::Return(DS_OK))
+}
+
+/// CoCreateInstance の作り手: 作ったままの装置を作り、`iid` のポインタを引く。
+///
+/// # 契約
+/// - 拒む: 装置が答えない IID なら `None` で、装置は作らない。作れない COM の区画なら `End`
+/// - 後: IID_IDirectSound (版 8 は IID_IDirectSound8 も) は装置、IID_IUnknown は装置の参照を持つ facade の番地で、参照は 1 @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 装置を作った後で facade を作れずに止まる
+///
+/// 篩型で絞らない: 版と IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, Version, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    if device_answers(version, iid == IID_IDIRECTSOUND, iid == IID_IDIRECTSOUND8) {
+        return new_device(ctx, version, Stage::Fresh).map(Some);
+    }
+    if iid != IID_IUNKNOWN {
+        return Ok(None);
+    }
+    let device = new_device(ctx, version, Stage::Fresh)?;
+    dnew_object(ctx, &super::vtables::IDIRECTSOUND_UNKNOWN, Kind::DeviceUnknown { device, holds: true }).map(Some)
+}
+
+/// 版 `version` の新しい装置 (協調レベルは据えていない)。
+///
+/// # 契約
+/// - 拒む: 作れない COM の区画なら `End`
+/// - 後: 版の仮想関数の表と段 `stage` の、参照 1 の装置の番地 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: 版と段はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, Version, Stage) -> Result<u32, End>)]
+fn new_device(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, stage: Stage) -> Result<u32, End> {
     let table = match version {
         Version::Seven => &super::vtables::IDIRECTSOUND,
         Version::Eight => &super::vtables::IDIRECTSOUND8,
     };
-    let addr = dnew_object(ctx, table, Kind::Device(Device { version, coop_level: 0, coop_hwnd: 0 }))?;
-    dwrite(ctx, api, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DS_OK))
+    dnew_object(ctx, table, Kind::Device(Device { version, stage, coop_level: 0, coop_hwnd: 0 }))
 }
 
 /// DirectSoundEnumerateA — 規定の装置一つだけを知らせる。
@@ -458,7 +566,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dsound>, (this, iid, out): (
                 dwrite(ctx, API, out, &this.to_le_bytes())?;
                 Ok(Reply::Return(DS_OK))
             } else if wanted == IID_IUNKNOWN {
-                let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUND_UNKNOWN, Kind::DeviceUnknown { device: this })?;
+                let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUND_UNKNOWN, Kind::DeviceUnknown { device: this, holds: false })?;
                 dwrite(ctx, API, out, &addr.to_le_bytes())?;
                 Ok(Reply::Return(DS_OK))
             } else {
@@ -466,7 +574,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dsound>, (this, iid, out): (
                 Ok(Reply::Return(E_NOINTERFACE))
             }
         }
-        Kind::DeviceUnknown { device } => {
+        Kind::DeviceUnknown { device, .. } => {
             let device = *device;
             if wanted == IID_IDIRECTSOUND8 {
                 return Err(unsupported(API, DsoundCase::UnmeasuredFacadeQuery));
@@ -530,14 +638,17 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, level): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::SetCooperativeLevel";
+    let target = match ready_device(ctx, API, this)? {
+        Ok(target) => target,
+        Err(answer) => return Ok(Reply::Return(answer)),
+    };
     if hwnd == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if !(1..=4).contains(&level) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let target = resolve_device(ctx, API, this)?;
-    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::CooperativeLevelNotDevice)) };
+    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
     device.coop_level = level;
     device.coop_hwnd = hwnd;
     Ok(Reply::Return(DS_OK))
@@ -555,7 +666,9 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, 
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetCaps";
-    resolve_device(ctx, API, this)?;
+    if let Err(answer) = ready_device(ctx, API, this)? {
+        return Ok(Reply::Return(answer));
+    }
     let size_bytes = dread(ctx, API, caps, 4)?;
     let size = u32_at(&size_bytes, 0);
     if usize::try_from(size).map_or(true, |s| s < 0x60) {
@@ -621,20 +734,22 @@ const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16,
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::CreateSoundBuffer";
-    resolve_device(ctx, API, this)?;
+    let device = match ready_device(ctx, API, this)? {
+        Ok(device) => device,
+        Err(answer) => return Ok(Reply::Return(answer)),
+    };
     if outer != 0 {
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let device = resolve_device(ctx, API, this)?;
     let version = match dobject(ctx, API, device)? {
         Kind::Device(device) => device.version,
         Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => return Err(unsupported(API, DsoundCase::NotDevice)),
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
-    let algorithm = match desc_shape(version, size) {
+    let algorithm = match desc_shape(size) {
         Some(DescShape::Short) => [0; 16],
         Some(DescShape::WithAlgorithm) => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
         None => return Err(unsupported(API, DsoundCase::BufferDescNot0x14)),
@@ -642,6 +757,9 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
     if algorithm != [0; 16] {
+        if version == Version::Seven {
+            return Err(unsupported(API, DsoundCase::AlgorithmOnVersion7));
+        }
         if flags & DSBCAPS_CTRL3D != 0 {
             return Err(unsupported(API, DsoundCase::Ctrl3dAlgorithm));
         }
@@ -714,8 +832,8 @@ const DSBCAPS_CTRL3D: u32 = 0x10;
 pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound8::VerifyCertification";
     const DS_UNCERTIFIED: u32 = 1;
-    if !matches!(dobject(ctx, API, this)?, Kind::Device(_)) {
-        return Err(unsupported(API, DsoundCase::NotDevice));
+    if let Err(answer) = ready_device(ctx, API, this)? {
+        return Ok(Reply::Return(answer));
     }
     if out == 0 {
         return Err(unsupported(API, DsoundCase::NullCertificationOut));
@@ -735,23 +853,35 @@ pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
-    resolve_device(ctx, "IDirectSound::Compact", this)?;
+    if let Err(answer) = ready_device(ctx, "IDirectSound::Compact", this)? {
+        return Ok(Reply::Return(answer));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
-/// Initialize — 既に初期化された装置では DSERR_ALREADYINITIALIZED。
+/// Initialize — 作ったままの装置を使えるようにする。DirectSoundCreate の装置は済ませてある。
 ///
 /// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: 作成済みの装置なので DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: 装置でない、作ったままの装置への規定でない装置の GUID なら `End`
+/// - 後: 作ったままの装置は済ませて DS_OK と最後のエラー 0、済ませた装置は DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 済ませた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, _guid): (u32, u32)) -> Result<Reply, End> {
-    resolve_device(ctx, "IDirectSound::Initialize", this)?;
-    Ok(Reply::Return(DSERR_ALREADYINITIALIZED))
+pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, guid): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirectSound::Initialize";
+    let target = resolve_device(ctx, API, this)?;
+    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
+    if guid != 0 && device.stage == Stage::Fresh {
+        return Err(unsupported(API, DsoundCase::OtherDeviceGuid));
+    }
+    let (stage, answer) = initialized(device.stage);
+    device.stage = stage;
+    if answer == DS_OK {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    Ok(Reply::Return(answer))
 }
 
 /// GetSpeakerConfig — 実機のこの環境の値 0x00140004。SetSpeakerConfig で変わらない。
@@ -766,11 +896,14 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, _guid): (u32, u32
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetSpeakerConfig";
-    resolve_device(ctx, API, this)?;
+    if let Err(answer) = ready_device(ctx, API, this)? {
+        return Ok(Reply::Return(answer));
+    }
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     dwrite(ctx, API, out, &SPEAKER_CONFIG.to_le_bytes())?;
+    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -785,7 +918,9 @@ pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    resolve_device(ctx, "IDirectSound::SetSpeakerConfig", this)?;
+    if let Err(answer) = ready_device(ctx, "IDirectSound::SetSpeakerConfig", this)? {
+        return Ok(Reply::Return(answer));
+    }
     Ok(Reply::Return(if value == 0 { DS_OK } else { E_INVALIDARG }))
 }
 
@@ -801,8 +936,8 @@ pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::DuplicateSoundBuffer";
-    if !matches!(dobject(ctx, API, this)?, Kind::Device(_)) {
-        return Err(unsupported(API, DsoundCase::NotDevice));
+    if let Err(answer) = ready_device(ctx, API, this)? {
+        return Ok(Reply::Return(answer));
     }
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));

@@ -44,6 +44,8 @@ pub(crate) enum Kind {
     DeviceUnknown {
         /// IDirectSound のオブジェクト。
         device: u32,
+        /// 装置の参照を一つ持つか (CoCreateInstance が IID_IUnknown で作った装置は、この facade だけが支える)。
+        holds: bool,
     },
     /// IDirectSoundBuffer。
     Buffer(Buffer),
@@ -75,11 +77,22 @@ pub(crate) enum Version {
     Eight,
 }
 
+/// 装置が Initialize を済ませたか (Windows 実機 guest/comdsound.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Stage {
+    /// CoCreateInstance で作ったまま: IUnknown の方法と Initialize だけが働き、他は DSERR_UNINITIALIZED。
+    Fresh,
+    /// DirectSoundCreate・DirectSoundCreate8 で作ったか、Initialize が成功した。
+    Ready,
+}
+
 /// IDirectSound の状態。
 #[derive(Debug)]
 pub(crate) struct Device {
     /// 作った関数の版。
     pub(crate) version: Version,
+    /// Initialize を済ませたか。
+    pub(crate) stage: Stage,
     /// 協調レベル (0 はまだ据えていない)。
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。

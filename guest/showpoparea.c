@@ -168,7 +168,7 @@ void entry(void) {
     put("\r\n");
     put("create.call\r\n");
     depth++;
-    window = CreateWindowExA(0, "SakeShowPopArea", "SakeShowPopArea", WS_TRIAL, 100, 80, 416, 339, NULL, NULL, module, NULL);
+    window = CreateWindowExA(0, "SakeShowPopArea", "SakeShowPopArea", WS_TRIAL, 60, 20, 416, 339, NULL, NULL, module, NULL);
     depth--;
     put_value("window", window != NULL);
     put("\r\n");
