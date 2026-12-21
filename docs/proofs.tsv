@@ -287,3 +287,8 @@ seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と�
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
 wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数
 wait_values_keep_the_place	1	at: 1 から 64 の数の全ての位置と、捨てられたかどうか
+menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
+ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
+ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
+mci_error_codes_stay_in_the_table	1	mci_code: 全ての 32 ビットの番号。文の表とゲストへの書き込みを除く

@@ -214,6 +214,22 @@ pub struct Menus {
     next: u32,
 }
 
+/// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
+///
+/// # 契約
+/// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
+/// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
+///
+/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
+#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
+const fn minted(next: u32) -> Option<(u32, u32)> {
+    let handle = if next == 0 { FIRST_MENU } else { next };
+    match handle.checked_add(STEP) {
+        Some(next) => Some((handle, next)),
+        None => None,
+    }
+}
+
 impl Menus {
     /// メニューを新しいハンドルで覚える。
     ///
@@ -225,8 +241,8 @@ impl Menus {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
     pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
-        let handle = if self.next == 0 { FIRST_MENU } else { self.next };
-        self.next = handle.checked_add(STEP)?;
+        let (handle, next) = minted(self.next)?;
+        self.next = next;
         self.menus.insert(handle, menu);
         Some(handle)
     }

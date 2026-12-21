@@ -109,6 +109,17 @@ fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): 
 /// 番号の装置の駆動の側は文を答えない (guest/mcierror.golden の device)。
 const DRIVER_CLOSED: u32 = 0x116;
 
+/// 番号 `error` の文を引く番号。
+///
+/// # 契約
+/// - 後: 上の 16 ビットが 0 なら番号そのもの、他は [`DRIVER_CLOSED`] @kani(mci_error_codes_stay_in_the_table)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn mci_code(error: u32) -> u32 {
+    if error >> 16 == 0 { error } else { DRIVER_CLOSED }
+}
+
 /// mciGetErrorStringA の番号 `error` の文。
 ///
 /// # 契約
@@ -118,7 +129,7 @@ const DRIVER_CLOSED: u32 = 0x116;
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Option<&str>)]
 fn mci_text_of(error: u32) -> Option<&'static str> {
-    let code = if error >> 16 == 0 { error } else { DRIVER_CLOSED };
+    let code = mci_code(error);
     text_of(code).or_else(|| MCI_TEXTS.iter().find(|(known, _)| *known == code).map(|(_, text)| *text))
 }
 

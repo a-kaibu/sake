@@ -872,10 +872,10 @@ clauses = []
 kani = "crt_setmbcp_unsupported_matches_the_pair"
 
 [[check]]
-apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW"]
+apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW", "kernel32!CreateThread"]
 clauses = []
 kani = "directory_security_fields"
-domain = "CreateDirectory のセキュリティ属性の記述子の欄"
+domain = "CreateDirectory と CreateThread のセキュリティ属性の記述子の欄"
 
 [[check]]
 apis = ["user32!DialogBoxParamA"]
@@ -1716,3 +1716,33 @@ apis = ["dsound!IDirectSound::CreateSoundBuffer"]
 clauses = []
 kani = "dsound_algorithm_verdicts"
 domain = "DSBUFFERDESC の 3D の算法の扱い"
+
+[[check]]
+apis = ["user32!CreateMenu", "user32!CreatePopupMenu"]
+clauses = []
+kani = "menu_handles_never_repeat"
+domain = "新しいメニューのハンドル"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt"]
+clauses = []
+kani = "ddraw_empty_rects_hold_no_pixel"
+domain = "一次面へ転送できる矩形"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
+clauses = []
+kani = "ddraw_lending_adds_one_reference"
+domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!DirectDrawCreateClipper"]
+clauses = []
+kani = "ddraw_clipper_refusals"
+domain = "受けない引数の答えと出力先を書くかどうか"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringA"]
+clauses = []
+kani = "mci_error_codes_stay_in_the_table"
+domain = "文を引く番号"

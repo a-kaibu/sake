@@ -467,14 +467,6 @@ fn pair<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32, source: u32) -> Resu
     Ok((target, from))
 }
 
-/// 幅と高さが 1 以上の矩形か。
-///
-/// # 契約
-/// - 後: 左が右より、上が下より小さければ真 (幅や高さが 32 ビットに収まらない矩形は偽) @test(sake::guests ddclipfree::the_default_host_matches_windows)
-fn filled(rect: Rect) -> bool {
-    rect.width().is_some_and(|width| width > 0) && rect.height().is_some_and(|height| height > 0)
-}
-
 /// # 契約
 /// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、主面でない面の空か面の外の転送先の矩形、空か面の外の転送元の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL、主面への空の矩形は DDERR_INVALIDRECT。塗りつぶしは `color_fill` に従う
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を `scale_index` の規則で写して DD_OK
@@ -520,7 +512,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     let primary = matches!(target.role, Role::Primary);
     // 実機: 主面への転送はクリッパのウィンドウで切るので、画面の外へ出る矩形も受ける。空か逆さの矩形は DDERR_INVALIDRECT
     // (guest/ddclipfree.golden の beyond・outside・empty・reversed)。
-    if primary && !filled(to) {
+    if primary && to.is_empty() {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     if !primary && !target.plane.contains(to) {

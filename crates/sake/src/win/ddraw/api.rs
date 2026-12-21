@@ -478,7 +478,19 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, ob
 #[flux_rs::sig(fn(&Ddraw, &str, u32) -> Result<u32, End>)]
 pub(super) fn retained(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<u32, End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))
+    lent(object.refs).ok_or(End::Limit(Resource::Objects))
+}
+
+/// 参照の数 `refs` のオブジェクトを一度渡した後の参照の数。
+///
+/// # 契約
+/// - 拒む: 数があふれるなら `None`
+/// - 後: 一つ多い数 @kani(ddraw_lending_adds_one_reference)
+///
+/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは拒む)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+pub(super) const fn lent(refs: u32) -> Option<u32> {
+    refs.checked_add(1)
 }
 
 /// [`retained`] で確かめた参照の数を書く (確かめた後なので失敗しない)。
@@ -802,6 +814,32 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
     Ok(Reply::Return(DD_OK))
 }
 
+/// DirectDrawCreateClipper が作らずに返す答え。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum ClipperRefusal {
+    /// 出力先を書かない。
+    Untouched(u32),
+    /// 出力先へ NULL を書く。
+    Cleared(u32),
+}
+
+/// DirectDrawCreateClipper の引数が受けられないときの答え。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 集約 (`outer`) が先で、次に NULL の出力先、最後に旗。受けられれば `None` @test(sake::guests ddclipfree::the_default_host_matches_windows) @kani(ddraw_clipper_refusals)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<ClipperRefusal>)]
+pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<ClipperRefusal> {
+    match (outer, out, flags) {
+        (1.., _, _) => Some(ClipperRefusal::Untouched(CLASS_E_NOAGGREGATION)),
+        (0, 0, _) => Some(ClipperRefusal::Untouched(DDERR_INVALIDPARAMS)),
+        (0, 1.., 1..) => Some(ClipperRefusal::Cleared(DDERR_INVALIDPARAMS)),
+        (0, 1.., 0) => None,
+    }
+}
+
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: 集約なら (出力先を書かずに) CLASS_E_NOAGGREGATION、NULL の出力先は DDERR_INVALIDPARAMS、0 でないフラグは NULL を書いて DDERR_INVALIDPARAMS。他はどの DirectDraw の子でもないクリッパを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddclipfree::the_default_host_matches_windows)
@@ -813,15 +851,13 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateClipper";
-    if outer != 0 {
-        return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
-    }
-    if out == 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    if flags != 0 {
-        write_out(ctx, API, out, &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    match clipper_refusal(flags, out, outer) {
+        Some(ClipperRefusal::Untouched(result)) => return Ok(Reply::Return(result)),
+        Some(ClipperRefusal::Cleared(result)) => {
+            write_out(ctx, API, out, &0u32.to_le_bytes())?;
+            return Ok(Reply::Return(result));
+        }
+        None => {}
     }
     let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: None, hwnd: None, rects: None }))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
