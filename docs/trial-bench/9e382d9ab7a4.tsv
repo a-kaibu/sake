@@ -1,7 +1,7 @@
 # 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	1521
 calls.captured	0
-end	Unsupported(Import { module: "KERNEL32.dll", symbol: "lstrcpyW" })
+end	Unsupported(Import { module: "GDI32.dll", symbol: "CreateFontIndirectW" })
 frame_gap.count	0
 frame_gap.max	0
 frame_gap.p50	0
@@ -11,7 +11,7 @@ growth.backings	30
 growth.compiled	6057539
 growth.guest_bytes	1171456
 growth.handles	1
-growth.interpreted	73618
+growth.interpreted	73621
 growth.invalidated	0
 growth.ios	0
 growth.objects	68
@@ -27,12 +27,12 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	1
-missing.count	67
+missing.count	65
 peak.backings	39
 peak.compiled	6057539
 peak.guest_bytes	4513792
 peak.handles	4
-peak.interpreted	73618
+peak.interpreted	73621
 peak.invalidated	0
 peak.ios	0
 peak.objects	71
@@ -45,7 +45,7 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	16003
+stat.fallback.cold	16004
 stat.fallback.inside	0
 stat.fallback.short	1
 stat.fallback.unplaced	0
@@ -53,11 +53,11 @@ stat.jit.calls	46305
 stat.jit.compiled	6057539
 stat.jit.deduped	1
 stat.jit.flushes	0
-stat.jit.interpreted	73618
+stat.jit.interpreted	73621
 stat.jit.invalidated	0
 stat.jit.optimized	1675
 stat.jit.optimized_steps	6049713
 stat.jit.translated	1680
 stat.run.peak_guest_bytes	4513792
-stat.run.steps	6131157
-steps.total	6131157
+stat.run.steps	6131160
+steps.total	6131160
