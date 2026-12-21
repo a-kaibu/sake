@@ -20,3 +20,8 @@
 - GetTokenInformation の大きさが 3、NULL で 0 は値を書かずに書いた大きさ 4 と FALSE・ERROR_INSUFFICIENT_BUFFER (0x7A)。大きさ 8 は成功して書いた大きさ 4。閉じたハンドルは値も書いた大きさも書かずに ERROR_INVALID_HANDLE。
 - OpenProcessToken(NULL) は受け取り先に 0 を書いて FALSE と ERROR_INVALID_HANDLE。CloseHandle(トークン) は TRUE で最後のエラーを変えない。
 - CI の Windows は管理者に上げたトークンで動くので値が違いうる (scripts/ci/windows-2025/token.diff)。
+
+## 管理者に上げたプロセスのトークン (guest/runas.golden、808、2026-12-21)
+
+- ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
+- 同じ実行ファイルを動詞 NULL で起こした子は普段のトークン (3・0・0)。

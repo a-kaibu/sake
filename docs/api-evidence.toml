@@ -1607,3 +1607,33 @@ apis = ["kernel32!ExitProcess"]
 clauses = []
 kani = "procs_exit_count"
 domain = "終わる子のプロセスのハンドルの数え方"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_shape"
+domain = "SHELLEXECUTEINFOA の全ての欄"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_verb"
+domain = "動詞 NULL と 5 バイトまでの動詞"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_file"
+domain = "8 バイトまでの名前"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_command"
+domain = "2 バイトの名前と引数"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_answer"
+domain = "全てのハンドル"

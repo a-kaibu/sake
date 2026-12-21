@@ -2144,6 +2144,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncecharlower"
+about = "プロセスで最初の GetSystemMetrics の準備を CharLowerA が済ませないか (CharLowerA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharlower.c`)。"
+golden = true
+
+[[guest]]
+name = "onceoemtochar"
+about = "プロセスで最初の GetSystemMetrics の準備を OemToCharA が済ませないか (OemToCharA・AdjustWindowRectEx)を確かめるゲスト (`guest/onceoemtochar.c`)。"
+golden = true
+
+[[guest]]
 name = "oncecharprev"
 about = "プロセスで最初の GetSystemMetrics の準備を CharPrevA が済ませないか (CharPrevA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharprev.c`)。"
 golden = true
@@ -2257,6 +2267,16 @@ golden = true
 [[guest]]
 name = "childproc"
 about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
+golden = true
+
+[[guest]]
+name = "runas"
+about = "管理者に上げて起こし直すゲスト (`guest/runas.c`、体験版 c02c の Inno Setup の trial.tmp): ShellExecuteExA の動詞 runas (UAC は「はい」) と動詞 NULL で自分を起こし、hInstApp・hProcess・最後のエラー、子のコマンド行・今のディレクトリ・トークンの昇格、無いファイルを確かめる。"
+golden = true
+
+[[guest]]
+name = "childclass"
+about = "クラスはプロセスごとのゲスト (`guest/childclass.c`、体験版 c02c の起こし直した起動役): 親が登録したクラスを子の GetClassInfoA が見つけないこと、子が作る親の無い STATIC の手続きの差し替えと WM_SETTEXT・WM_GETTEXTLENGTH を確かめる。"
 golden = true
 
 [[guest]]

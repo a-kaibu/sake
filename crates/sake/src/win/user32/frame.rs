@@ -440,13 +440,13 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
     let value = metric.value.cast_unsigned();
-    let (called, sized) = metric_preparation(ctx.dll().metrics, index, role(index))?;
+    let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
         (true, Some(_)) => return Err(unsupported(API, User32Case::LastErrorSetupIndex)),
         (false, error) => error,
     };
-    ctx.dll_mut().metrics.finish_metric(index, sized);
+    ctx.dll_mut().local.metrics.finish_metric(index, sized);
     match error {
         Some(error) => ctx.fail(error, value),
         None => Ok(Reply::Return(value)),
@@ -556,7 +556,7 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u3
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
     let insets = insets(api, style, ex_style, menu != 0)?;
-    if ctx.dll_mut().metrics.first(api)? {
+    if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     grow(ctx, rect, insets)

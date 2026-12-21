@@ -289,7 +289,7 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: Hit) -> Option<Message> {
     let Kind::Mouse { button: Some((button, true)), .. } = entry.kind else { return None };
     let window = ctx.dll().window(entry.message.hwnd)?;
-    let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
+    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
     let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;

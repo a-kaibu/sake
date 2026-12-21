@@ -189,7 +189,7 @@ pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, Use
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CallWindowProcA";
-    let wide = ctx.dll().classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::ClassEncoding::Wide));
+    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::ClassEncoding::Wide));
     let target = window_proc_target(proc, wide).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)], then: Then::Result }))
 }

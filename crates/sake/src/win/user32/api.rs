@@ -204,16 +204,16 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let found = match name(ctx, "UnregisterClassA", class_name)? {
         Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
-        Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
-    let class = ctx.dll().classes.get(&atom).ok_or(state("消すクラスが無い"))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
     require_ansi("UnregisterClassA", class.encoding)?;
     if class.windows > 0 {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
     }
-    ctx.dll_mut().classes.remove(&atom);
+    ctx.dll_mut().local.classes.remove(&atom);
     Ok(Reply::Return(TRUE))
 }
 
@@ -253,10 +253,10 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
             let key = class_key(&text);
             module_class(ctx, API, &key, instance)?
         }
-        Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
-    let Some(class) = found.and_then(|atom| ctx.dll().classes.get(&atom)) else {
+    let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     };
     require_ansi(API, class.encoding)?;
@@ -349,10 +349,10 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             module_class(ctx, API, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
-        Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
-    let Some(class) = atom.and_then(|atom| ctx.dll().classes.get(&atom)) else {
+    let Some(class) = atom.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
     require_ansi(API, class.encoding)?;
@@ -371,7 +371,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         },
         None => menu,
     };
-    let Some(class) = atom.and_then(|atom| ctx.dll_mut().classes.get_mut(&atom)) else {
+    let Some(class) = atom.and_then(|atom| ctx.dll_mut().local.classes.get_mut(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
     class.windows = class.windows.saturating_add(1);
@@ -440,7 +440,7 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, overla
     if !known {
         return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
     }
-    if ctx.dll_mut().metrics.first(api)? {
+    if ctx.dll_mut().local.metrics.first(api)? {
         return Ok(Some(WinError::SUCCESS));
     }
     Ok((overlapped && system.is_some()).then_some(WinError::INVALID_HANDLE))

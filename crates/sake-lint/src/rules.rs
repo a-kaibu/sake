@@ -383,6 +383,7 @@ pub const RULES: &[Rule] = &[
     crate::dll_layout::RULE,
     crate::doc_paths::RULE,
     crate::agents::RULE,
+    crate::parked_swapped::RULE,
     crate::windows_fields::RULE,
     crate::ctx_needs::RULE,
     com::VTABLES_RULE,

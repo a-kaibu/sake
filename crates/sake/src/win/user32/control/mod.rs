@@ -199,11 +199,11 @@ impl SystemClass {
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
     let key = super::class_key(class.name());
     let found = match class.atom() {
-        Some(atom) => ctx.dll().classes.contains_key(&atom).then_some(atom),
+        Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
     };
     if let Some(atom) = found {
-        let entry = ctx.dll().classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
+        let entry = ctx.dll().local.classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
         return Ok((atom, entry.proc_addr));
     }
     let proc_addr = match class {
@@ -224,7 +224,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
     };
-    ctx.dll_mut().classes.insert(atom, entry);
+    ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
 }
 

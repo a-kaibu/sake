@@ -91,6 +91,7 @@ mod agents;
 mod dll_layout;
 mod doc_paths;
 mod ctx_needs;
+mod parked_swapped;
 mod windows_fields;
 mod crt;
 mod testfloat;

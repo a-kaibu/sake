@@ -45,7 +45,7 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// - 失敗: 変えうる ctx — DC を作った後で、その状態が無いと分かる
 fn own_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
     let window = ctx.dll().windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
-    let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
+    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     if style & CS_OWNDC == 0 {
         return Ok(None);
     }

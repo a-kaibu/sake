@@ -426,14 +426,25 @@ impl Timer {
 }
 
 
-/// user32 の状態。
+/// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
+/// ([`crate::win::Windows::exchange`])。
 #[derive(Debug, Default)]
-pub struct User {
+pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
-    /// 登録したクラス。アトムから。
+    /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
+    /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
+    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    pub metrics: frame::MetricsOnce,
+}
+
+/// user32 の状態。
+#[derive(Debug, Default)]
+pub struct User {
+    /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
+    pub local: Local,
     /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
     pub messages: BTreeMap<Vec<u8>, u16>,
     /// ウィンドウ。
@@ -456,8 +467,6 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-    pub metrics: frame::MetricsOnce,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
@@ -512,7 +521,7 @@ impl User {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -694,7 +703,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.local, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -712,7 +721,7 @@ impl User {
         if let Some(menu) = window.system_menu {
             self.menus.destroy(menu);
         }
-        if let Some(class) = self.classes.get_mut(&window.atom) {
+        if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);
         }
         Some(window)
@@ -724,8 +733,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();

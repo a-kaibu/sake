@@ -25,7 +25,7 @@ fn advapi_sid_layout() {
     }
 }
 
-/// Users に入り、Administrators と Power Users に入らず、他は断る。
+/// 上げていなければ Users に入り、Administrators と Power Users に入らず、他は断る。上げていれば Administrators に入り、他は断る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn advapi_token_member() {
@@ -34,9 +34,13 @@ fn advapi_token_member() {
     let second: u32 = kani::any();
     let [revision, count, a0, a1, a2, a3, a4, a5] = head;
     let builtin = revision == 1 && count == 2 && a0 == 0 && a1 == 0 && a2 == 0 && a3 == 0 && a4 == 0 && a5 == 5 && first == 32;
-    match token_member(head, first, second) {
-        Some(true) => assert!(builtin && second == 545),
-        Some(false) => assert!(builtin && (second == 544 || second == 547)),
-        None => assert!(!builtin || !matches!(second, 544 | 545 | 547)),
+    let elevated: bool = kani::any();
+    match (token_member(head, first, second, elevated), elevated) {
+        (Some(true), false) => assert!(builtin && second == 545),
+        (Some(false), false) => assert!(builtin && (second == 544 || second == 547)),
+        (None, false) => assert!(!builtin || !matches!(second, 544 | 545 | 547)),
+        (Some(true), true) => assert!(builtin && second == 544),
+        (Some(false), true) => unreachable!(),
+        (None, true) => assert!(!builtin || second != 544),
     }
 }

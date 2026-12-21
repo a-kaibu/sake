@@ -167,7 +167,7 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
         return Err(unsupported(API, User32Case::UnmeasuredNullIcon));
     }
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
     let old = core::mem::replace(&mut class.icon, value);
     class.icon_replaced = true;
     ctx.fail(WinError::INVALID_HANDLE, old)
@@ -187,6 +187,6 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
         return Err(unsupported(API, User32Case::OtherClassIndex));
     }
     let atom = class_of(ctx, API, hwnd)?;
-    let icon = ctx.dll().classes.get(&atom).map(|class| class.icon).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
+    let icon = ctx.dll().local.classes.get(&atom).map(|class| class.icon).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
     Ok(Reply::Return(icon))
 }

@@ -259,7 +259,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
             if background == 0 {
                 return Ok(Reply::Return(0));
             }
@@ -294,7 +294,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
         WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(API, User32Case::ClassCursorSetCursor));
             }

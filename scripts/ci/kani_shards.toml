@@ -128,6 +128,11 @@ proofs = [
     "sake:version_verify_answer",
     "sake:user_hide_case",
     "sake:procs_exit_count",
+    "sake:shell_execute_shape",
+    "sake:shell_execute_verb",
+    "sake:shell_execute_file",
+    "sake:shell_execute_command",
+    "sake:shell_execute_answer",
   ],
   [
     "sake:user_metric_wide_history_scope",

@@ -268,3 +268,8 @@ unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保�
 view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 procs_exit_count	1	任意の番号の自分のプロセス・トークン・スレッド・写像、コンソール
+shell_execute_shape	2	15 欄の全ての値
+shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
+shell_execute_file	9	8 バイトまでの全ての名前
+shell_execute_command	8	2 バイトの名前と引数の全て
+shell_execute_answer	2	全てのハンドル

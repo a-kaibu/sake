@@ -321,7 +321,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(class) = ctx.dll_mut().classes.get_mut(&atom) {
+    if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
         class.windows = class.windows.saturating_add(1);
     }
     let window = Window {
@@ -491,7 +491,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
     // ダイアログを作ると、プロセスで最初の GetSystemMetrics と SM_CXSIZE の準備が済み (後の GetSystemMetrics は最後のエラーを
     // 変えない)、WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。
-    ctx.dll_mut().metrics.done(true);
+    ctx.dll_mut().local.metrics.done(true);
     ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }

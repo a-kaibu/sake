@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, ddraw, dsound, kernel32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, comctl32, user32, ddraw, dsound, kernel32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -60,6 +60,8 @@ pub(super) struct Parked {
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
     pub(super) uxtheme: uxtheme::Uxtheme,
+    /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
+    pub(super) user32: user32::Local,
 }
 
 impl Parked {
@@ -79,12 +81,13 @@ impl Parked {
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
+            user32: user32::Local::default(),
         }
     }
 }
 
 impl Windows {
-    /// 動いているプロセスの状態と `parked` を入れ替える。名前空間と mutex と写像は動いている側に残す。
+    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像は動いている側に残す。
     ///
     /// # 契約
     /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像は元のまま
@@ -103,6 +106,7 @@ impl Windows {
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
+        core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 
     /// `process` を動いているプロセスにする。

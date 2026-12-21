@@ -69,24 +69,25 @@ fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]>
     Some(bytes)
 }
 
-/// 頭が `head`、初めの二つの部分が `first`・`second` の SID に、sake のトークンが入るか。
+/// 頭が `head`、初めの二つの部分が `first`・`second` の SID に、sake のトークンが入るか (`elevated` は管理者に上げたプロセスか)。
 ///
 /// # 契約
-/// - 拒む: 組み込みの Administrators・Users・Power Users の他は (測っていない) `None`
-/// - 後: Users は `true`、Administrators (拒むためだけの組) と Power Users は `false` (guest/sidcheck.golden の check) @kani(advapi_token_member) @test(sake::guests sidcheck::the_default_host_matches_windows)
+/// - 拒む: 組み込みの Administrators・Users・Power Users の他は (測っていない) `None`。上げたプロセスは Administrators の他は `None`
+/// - 後: 上げていなければ Users は `true`、Administrators (拒むためだけの組) と Power Users は `false` (guest/sidcheck.golden の check)。
+///   上げていれば Administrators は `true` (guest/runas.golden の child admins) @kani(advapi_token_member) @test(sake::guests sidcheck::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 8], u32, u32) -> Option<bool>)]
-const fn token_member(head: [u8; 8], first: u32, second: u32) -> Option<bool> {
+#[flux_rs::spec(fn([u8; 8], u32, u32, bool) -> Option<bool>)]
+const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) -> Option<bool> {
     let [revision, count, a0, a1, a2, a3, a4, a5] = head;
     let [n0, n1, n2, n3, n4, n5] = NT_AUTHORITY;
     let builtin = revision == REVISION && count == 2 && a0 == n0 && a1 == n1 && a2 == n2 && a3 == n3 && a4 == n4 && a5 == n5 && first == BUILTIN;
     if !builtin {
         return None;
     }
-    match second {
-        544 | 547 => Some(false),
-        545 => Some(true),
+    match (second, elevated) {
+        (544, true) | (545, false) => Some(true),
+        (544 | 547, false) => Some(false),
         _ => None,
     }
 }
@@ -140,7 +141,7 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
     let mut bytes = [0u8; 16];
     abi::read_into(ctx.process(), ctx.env(), Va::new(sid), &mut bytes).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
     let [h0, h1, h2, h3, h4, h5, h6, h7, f0, f1, f2, f3, t0, t1, t2, t3] = bytes;
-    let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]))
+    let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]), ctx.core().elevated)
         .ok_or(unsupported(API, Advapi32Case::UnmeasuredMembership))?;
     abi::write_u32(ctx.process(), ctx.env(), Va::new(member_out), u32::from(member)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))

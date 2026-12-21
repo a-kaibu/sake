@@ -236,7 +236,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
         }
         answer.ok = ok;
     }
-    let once = ctx.dll().metrics;
+    let once = ctx.dll().local.metrics;
     let called = match once.called() {
         Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
@@ -252,7 +252,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
-    ctx.dll_mut().metrics.done(nonclient);
+    ctx.dll_mut().local.metrics.done(nonclient);
     let value = u32::from(answer.ok);
     match (called || nonclient, answer.error) {
         (true, _) => ctx.fail(WinError::SUCCESS, value),

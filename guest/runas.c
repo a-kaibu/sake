@@ -132,7 +132,8 @@ static void child(DWORD dir) {
     put("]\r\n");
     n = GetCurrentDirectoryA(sizeof cwd, cwd);
     put("child cwd.exe_dir=");
-    put_hex(n + 1 == dir && same_text(cwd, exe, n));
+    /* 今のディレクトリは、ドライブの根 (C:\ 、終わりの \ を含む) の他は終わりの \ を含まない。 */
+    put_hex((dir == 3 ? n == 3 : n + 1 == dir) && same_text(cwd, exe, n));
     put(" cwd.system32=");
     put_hex(n == 19 && same_text(cwd, "C:\\Windows\\system32", 19));
     put("\r\n");

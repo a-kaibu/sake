@@ -654,6 +654,8 @@ sake::guests charprev_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
+sake::guests childclass::any_working_host_matches_windows
+sake::guests childclass::the_default_host_matches_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
 sake::guests childproc::any_working_host_matches_windows
@@ -1130,6 +1132,8 @@ sake::guests onceadjust::any_working_host_matches_windows
 sake::guests onceadjust::the_default_host_matches_windows
 sake::guests onceadjustex::any_working_host_matches_windows
 sake::guests onceadjustex::the_default_host_matches_windows
+sake::guests oncecharlower::any_working_host_matches_windows
+sake::guests oncecharlower::the_default_host_matches_windows
 sake::guests oncecharprev::any_working_host_matches_windows
 sake::guests oncecharprev::the_default_host_matches_windows
 sake::guests oncecharupper::any_working_host_matches_windows
@@ -1154,6 +1158,8 @@ sake::guests oncemisc::any_working_host_matches_windows
 sake::guests oncemisc::the_default_host_matches_windows
 sake::guests oncemouse::any_working_host_matches_windows
 sake::guests oncemouse::the_default_host_matches_windows
+sake::guests onceoemtochar::any_working_host_matches_windows
+sake::guests onceoemtochar::the_default_host_matches_windows
 sake::guests oncepeek::any_working_host_matches_windows
 sake::guests oncepeek::the_default_host_matches_windows
 sake::guests oncepopup::any_working_host_matches_windows
@@ -1214,6 +1220,8 @@ sake::guests richedit::any_working_host_matches_windows
 sake::guests richedit::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows
 sake::guests rootfind::the_default_host_matches_windows
+sake::guests runas::any_working_host_matches_windows
+sake::guests runas::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows

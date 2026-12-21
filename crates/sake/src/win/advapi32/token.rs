@@ -2,7 +2,9 @@
 //!
 //! sake のプロセスのトークンは、Windows 実機 808 の管理者に上げていない普段の利用者 (UAC の分けたトークン) と同じものを
 //! 見せる (guest/token.golden、[`super::sid`] の所属と同じ利用者): 昇格の種類 (TokenElevationType) は
-//! TokenElevationTypeLimited (3)、昇格したか (TokenElevation) は 0。
+//! TokenElevationTypeLimited (3)、昇格したか (TokenElevation) は 0。管理者に上げて起こしたプロセス (shell32 の ShellExecuteExA の
+//! runas、UAC の確認は「はい」) は、808 で「はい」を押して起こした子と同じ TokenElevationTypeFull (2)・昇格した (1)
+//! (guest/runas.golden の child type・elevation)。
 //!
 //! Windows 実機で測った規則:
 //!
@@ -41,6 +43,8 @@ const ELEVATION_TYPE: u32 = 18;
 const ELEVATION: u32 = 20;
 /// TokenElevationTypeLimited (UAC の分けたトークンの、昇格していない側)。
 const ELEVATION_TYPE_LIMITED: u32 = 3;
+/// TokenElevationTypeFull (UAC の分けたトークンの、昇格した側)。
+const ELEVATION_TYPE_FULL: u32 = 2;
 /// 昇格の種類と昇格したかの大きさ (DWORD)。
 const DWORD_LEN: u32 = 4;
 
@@ -53,21 +57,25 @@ pub(super) enum Answer {
     Short,
 }
 
-/// 権利 `access` で開いたトークンへの、種類 `class`・大きさ `length` の問いの答え。どちらも書いた大きさは 4。
+/// 権利 `access` で開いたトークンへの、種類 `class`・大きさ `length` の問いの答え (`elevated` は管理者に上げたプロセスか)。
+/// どちらも書いた大きさは 4。
 ///
 /// # 契約
 /// - 拒む: TOKEN_QUERY の無い権利、昇格の種類と昇格したかの他の種類は (測っていない) `None`
-/// - 後: 大きさが 4 未満なら [`Answer::Short`]、他は昇格の種類 3・昇格したか 0 (guest/token.golden) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows)
+/// - 後: 大きさが 4 未満なら [`Answer::Short`]、他は上げていなければ昇格の種類 3・昇格したか 0 (guest/token.golden)、上げていれば
+///   2・1 (guest/runas.golden の child) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Answer>)]
-pub(super) const fn token_answer(access: u32, class: u32, length: u32) -> Option<Answer> {
+#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<Answer>)]
+pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated: bool) -> Option<Answer> {
     if access & TOKEN_QUERY == 0 {
         return None;
     }
-    let value = match class {
-        ELEVATION_TYPE => ELEVATION_TYPE_LIMITED,
-        ELEVATION => 0,
+    let value = match (class, elevated) {
+        (ELEVATION_TYPE, false) => ELEVATION_TYPE_LIMITED,
+        (ELEVATION_TYPE, true) => ELEVATION_TYPE_FULL,
+        (ELEVATION, false) => 0,
+        (ELEVATION, true) => 1,
         _ => return None,
     };
     Some(if length < DWORD_LEN { Answer::Short } else { Answer::Value(value) })
@@ -134,7 +142,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    let answer = token_answer(access, class, length).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
+    let answer = token_answer(access, class, length, ctx.core().elevated).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
     match answer {
         Answer::Value(value) => abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?,
         Answer::Short => {}

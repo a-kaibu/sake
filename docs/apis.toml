@@ -8260,16 +8260,16 @@ verified = ["sidcheck.golden: admins, users, power, count0, count9"]
 [[api]]
 module = "advapi32"
 name = "CheckTokenMembership"
-contract = "今のスレッドのトークン (NULL) は、管理者に上げていない普段の利用者と同じに、組み込みの Users に入り、Administrators (拒むためだけの組) と Power Users に入らない。入るかを書いて TRUE で、最後のエラーは変えない。"
+contract = "今のスレッドのトークン (NULL) は、管理者に上げていない普段の利用者と同じに、組み込みの Users に入り、Administrators (拒むためだけの組) と Power Users に入らない (ShellExecuteExA の runas で管理者に上げて起こしたプロセスは Administrators に入る)。入るかを書いて TRUE で、最後のエラーは変えない。"
 unsupported = ["Advapi32Case::OtherToken", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredMembership", "Advapi32Case::UnwritableReceiver"]
-verified = ["sidcheck.golden: admins, users, power"]
+verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
 name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
-verified = ["sidcheck.golden: admins, users, power"]
+verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
@@ -8281,9 +8281,9 @@ verified = ["token.golden: open, open.null, close"]
 [[api]]
 module = "advapi32"
 name = "GetTokenInformation"
-contract = "TOKEN_QUERY で開いたトークンの昇格の種類 (TokenElevationType) は 3 (Limited、管理者に上げていない普段の利用者)、昇格したか (TokenElevation) は 0 を書き、書いた大きさ 4 と TRUE で最後のエラーを変えない。大きさが 4 未満 (NULL で 0 も) は値を書かずに書いた大きさ 4 と FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE。"
+contract = "TOKEN_QUERY で開いたトークンの昇格の種類 (TokenElevationType) は 3 (Limited、管理者に上げていない普段の利用者)、昇格したか (TokenElevation) は 0 を書き (ShellExecuteExA の runas で管理者に上げて起こしたプロセスは 2 (Full) と 1)、書いた大きさ 4 と TRUE で最後のエラーを変えない。大きさが 4 未満 (NULL で 0 も) は値を書かずに書いた大きさ 4 と FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Advapi32Case::NotToken", "Advapi32Case::UnmeasuredTokenInformation", "Advapi32Case::UnwritableReceiver"]
-verified = ["token.golden: type, type.again, type.short, type.size, type.long, elevation, closed"]
+verified = ["token.golden: type, type.again, type.short, type.size, type.long, elevation, closed", "runas.golden: child type"]
 
 [[api]]
 module = "user32"
@@ -8333,3 +8333,10 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "shell32"
+name = "ShellExecuteExA"
+contract = "SHELLEXECUTEINFOA (cbSize 60、fMask 0x800540、hwnd・lpDirectory・クラス・ITEMIDLIST が無く nShow 1) の、ドライブから書いた .exe を起こす。動詞 NULL は管理者に上げず、runas は UAC の確認を「はい」として管理者に上げた子 (昇格の種類 Full・昇格した・Administrators に入る) を起こす。子のコマンド行は引用符つきの名前・空白・引数、今のディレクトリと環境は親のもの。起こせば hInstApp 0x2A と hProcess (子のプロセスのハンドル) を書いて TRUE、最後のエラー 0。無いファイルの runas は hInstApp 2 と hProcess NULL を書いて FALSE と ERROR_FILE_NOT_FOUND。"
+unsupported = ["Shell32Case::UnreadableExecuteInfo", "Shell32Case::UnmeasuredExecute", "Shell32Case::UnmeasuredVerb", "Shell32Case::UnmeasuredFile", "Shell32Case::UnreadableExecuteText", "Shell32Case::MissingWithoutVerb", "Shell32Case::UnwritableExecuteInfo", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::EmptyExecutable", "Kernel32Case::UnopenableExecutable", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::ChildProcessImage"]
+verified = ["runas.golden: runas returned, runas waited, child quoted, child cwd.exe_dir, child type, plain returned, plain waited, missing returned"]

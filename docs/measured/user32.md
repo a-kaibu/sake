@@ -183,3 +183,10 @@
 - showagain と同じに見せた前面でない活性のポップアップへ SetWindowPos(NULL, 0, 0, 0, 0, 0x97): WM_WINDOWPOSCHANGING (旗 0x97、after NULL)・WM_WINDOWPOSCHANGED (今の位置、大きさ 0、旗 0x20001897) だけ。TRUE、最後のエラーは変えない (手続きに入るときも 1234)。隠れた後もフォーカスはそのまま、前面にはならない。
 - 隠れた後の 2 度目は WM_WINDOWPOSCHANGING だけで TRUE。隠れた活性のウィンドウを壊すと WM_UAHDESTROYWINDOW・WM_IME_SETCONTEXT(0)・WM_DESTROY・WM_NCDESTROY だけ (隠す段は無い)。
 - 808 の出力 (sha256 E95D48C9…、4411 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showagain と同じ形。
+
+## クラスはプロセスごと・OemToCharA と CharLowerA の最初の準備 (guest/childclass・oncecharlower・onceoemtochar.golden、808、2026-12-21)
+
+- 親が RegisterClassA で登録したクラスを、子のプロセスの GetClassInfoA (同じ実行ファイル、同じ hInstance 0x400000) は見つけず、FALSE と ERROR_CLASS_DOES_NOT_EXIST (1411)。sake はクラスの表 (システムのクラスの手続きの入口も) をプロセスごとに持つ (体験版 c02c の起こし直した trial.exe が親の無い STATIC の手続きを差し替える)。
+- 子が作る親の無い STATIC の手続きを SetWindowLongA(GWL_WNDPROC) で差し替えると前の手続きは 0 でなく、WM_SETTEXT は差し替えた手続きを通って TRUE、WM_GETTEXTLENGTH は 3。
+- GetClassInfoA の答えはクラスのアトムで、登録のたびに違う (golden は 0 でないかだけ)。
+- OemToCharA と CharLowerA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。

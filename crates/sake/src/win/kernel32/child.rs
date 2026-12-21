@@ -68,8 +68,68 @@ pub(in crate::win) struct Launch {
     pub(in crate::win) exe_path: String,
     /// 子のコマンド行 (既定の ANSI コードページから UTF-16 にしたもの)。
     pub(in crate::win) command: Vec<u16>,
-    /// PROCESS_INFORMATION を書く所。
-    pub(in crate::win) information: Va,
+    /// 起こし終えたときの答え方。
+    pub(in crate::win) answer: Answer,
+    /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
+    pub(in crate::win) elevated: bool,
+}
+
+/// 子を起こし終えたときの、親への答え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Answer {
+    /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
+    Process(Va),
+    /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
+    Shell(Va),
+}
+
+impl Answer {
+    /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
+    ///
+    /// # 契約
+    /// - 後: [`Answer::Process`] は `CreateProcessA`、[`Answer::Shell`] は `ShellExecuteExA`
+    ///
+    /// 篩型で絞らない: どの答え方でも (名前を返すだけ)
+    #[flux_rs::spec(fn(Answer) -> &str)]
+    pub(in crate::win) const fn api(self) -> &'static str {
+        match self {
+            Self::Process(_) => "CreateProcessA",
+            Self::Shell(_) => "ShellExecuteExA",
+        }
+    }
+}
+
+/// 見つけた実行ファイル `path` の読み込みを出す。読み終えたら子を起こして `answer` の形で答える
+/// ([`crate::win::Windows::launch_settled`])。
+///
+/// # 契約
+/// - 拒む: 空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない、対にならないサロゲートの
+///   ある道筋、有るファイルなのにコマンド行が無い (`None`、ShellExecuteExA の引数の無い呼び出し) (どれも測っていない) なら `api` の
+///   `Unsupported`。kome の失敗は `End`
+/// - 後: 無いファイルか無いディレクトリなら `None` (何もしない)。他は読み込みを出して起動の内容を覚え、スレッドを止める答え
+///   @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, bool) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, elevated: bool) -> Result<Option<Reply>, End> {
+    match read_whole(ctx, path)? {
+        // 無いファイルと無いディレクトリは次の候補を探す。
+        Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
+        Ok(Started::Reading(io, file)) => {
+            let Some(command) = command else {
+                return Err(unsupported(api, crate::win::cases::Shell32Case::UnmeasuredFile));
+            };
+            // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
+            let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
+            let exe_path = format!("C:\\{}", parts.ok_or(unsupported(api, Kernel32Case::UnpairedSurrogate))?.join("\\"));
+            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated });
+            Ok(Some(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None })))
+        }
+        Ok(Started::Empty) => Err(unsupported(api, Kernel32Case::EmptyExecutable)),
+        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Kernel32Case::UnopenableExecutable)),
+    }
 }
 
 /// STARTUPINFOA の大きさ (cb の値)。
@@ -250,24 +310,39 @@ fn create_process_a(
                 Err(PathError::Guest(_)) => continue,
                 Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
             };
-            match read_whole(ctx, &path)? {
-                // 無いファイルと無いディレクトリは次の候補を探す。
-                Ok(Started::Missing) | Err(Unstarted::NoDirectory) => {}
-                Ok(Started::Reading(io, file)) => {
-                    // CreateProcessA の名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
-                    let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
-                    let exe_path = format!("C:\\{}", parts.ok_or(unsupported(API, Kernel32Case::UnpairedSurrogate))?.join("\\"));
-                    ctx.dll_mut().launches.insert(io, Launch { exe_path, command: units, information: Va::new(information) });
-                    return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None }));
-                }
-                Ok(Started::Empty) => return Err(unsupported(API, Kernel32Case::EmptyExecutable)),
-                Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => {
-                    return Err(unsupported(API, Kernel32Case::UnopenableExecutable));
-                }
+            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(Va::new(information)), false)? {
+                return Ok(reply);
             }
         }
     }
     ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
+}
+
+/// ShellExecuteExA の起動: ドライブから書いた実行ファイル `file` を、コマンド行 `command` (既定の ANSI コードページ。引数の無い呼び出しは `None`) で起こす読み込みを出す。
+///
+/// # 契約
+/// - 拒む: 道筋にできない名前、既定の ANSI コードページで読めないコマンド行は `ShellExecuteExA` の `Unsupported`。[`start_launch`] の拒むもの
+/// - 後: 無ければ `None` (何もしない)。有れば [`start_launch`] の答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える。`elevated` は
+///   管理者に上げるか) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (道筋にして渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
+    const API: &str = "ShellExecuteExA";
+    let code_page = ctx.core().code_page;
+    let current = ctx.dll().current_dir.clone();
+    let path = match resolve(file, code_page, &current) {
+        Ok(path) => path,
+        Err(PathError::Guest(_)) => return Err(unsupported(API, crate::win::cases::Shell32Case::UnmeasuredFile)),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    let units = match command {
+        Some(command) => Some(super::codepage::wide(command, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?),
+        None => None,
+    };
+    start_launch(ctx, API, &path, units.as_deref(), Answer::Shell(info), elevated)
 }
 
 /// 子のプロセスの PROCESS_INFORMATION を書く。

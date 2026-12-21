@@ -23,11 +23,11 @@ impl Core {
     ///
     /// # 契約
     /// - 後: kome のプロセス `process`、ゲストに見せるプロセス ID `pid` の、スレッドもハンドルも
-    ///   モジュールも無い核。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///   モジュールも無い核 (管理者に上げたかは `elevated`)。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, u32, u32, crate::run::CodePage, modules::Libraries) -> Core)]
-    pub(super) fn fresh(process: ProcessId, pid: u32, stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries) -> Core {
+    #[flux_rs::spec(fn(ProcessId, u32, u32, crate::run::CodePage, modules::Libraries, bool) -> Core)]
+    pub(super) fn fresh(process: ProcessId, pid: u32, stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries, elevated: bool) -> Core {
         Core {
             process,
             pid,
@@ -53,6 +53,7 @@ impl Core {
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
             message_filter: user32::filter::MessageFilter::default(),
+            elevated,
         }
     }
 }
@@ -118,14 +119,16 @@ impl Windows {
 
 impl Windows {
     /// 子の実行ファイルの読み込みが終端した。子のプロセスを作ってイメージを置き、最初のスレッドを実行待ちにして、
-    /// 親に子のプロセスとスレッドのハンドルを渡す。
+    /// 親に子のプロセス (CreateProcessA はスレッドも) のハンドルを渡す。
     ///
     /// # 契約
-    /// - 前: 動いているプロセスは `CreateProcessA` を呼んだ親 @caller
+    /// - 前: 動いているプロセスは `CreateProcessA` か `ShellExecuteExA` を呼んだ親 @caller
     /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、読めないイメージ (Windows で
-    ///   測っていない) は `CreateProcessA` の `Unsupported`。[`Windows::load_process`] の拒むもの、資源が尽きるか kome の失敗なら `End`
+    ///   測っていない) は呼んだ関数の `Unsupported`。[`Windows::load_process`] の拒むもの、資源が尽きるか kome の失敗なら `End`
     /// - 後: 親の現在のディレクトリと環境を受け継ぐ子のプロセスを作り、親の新しいプロセスとスレッドのハンドル (終了の知らせをそれぞれ保持する) と
-    ///   二つの ID を PROCESS_INFORMATION へ書いて、TRUE と最後のエラー 0 (guest/childproc.golden の create.*) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///   二つの ID を PROCESS_INFORMATION へ書いて、TRUE と最後のエラー 0 (guest/childproc.golden の create.*)。ShellExecuteExA は
+    ///   プロセスのハンドルと hInstApp 0x2A を SHELLEXECUTEINFOA へ書いて TRUE と最後のエラー 0 (guest/runas.golden の plain)。
+    ///   管理者に上げる起動 (runas) の子は昇格したプロセス @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 子を作った後で止まる (後片付けは実行統括がプロセスごと行う)
     /// - 順序: 子のイメージを置き終えてから親のハンドルを作る
@@ -133,11 +136,11 @@ impl Windows {
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, kome::IoId, crate::svc::files::FileKey, kome::IoOutcome, &[u8]) -> Result<super::Answered, End>)]
     pub(super) fn launch_settled(&mut self, env: &mut Env<'_>, io: kome::IoId, file: crate::svc::files::FileKey, outcome: kome::IoOutcome, data: &[u8]) -> Result<super::Answered, End> {
-        const API: &str = "CreateProcessA";
         let launch = super::kernel32::child::take_launch(&mut self.kernel32, io)?;
+        let api = launch.answer.api();
         let expected = self.core.files.length(file).ok_or(state("読んでいる実行ファイルが表に無い"))?;
-        let bytes = super::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(API, Kernel32Case::UnopenableExecutable))?;
-        let image = crate::pe::parse(bytes).map_err(|_| unsupported(API, Kernel32Case::ChildProcessImage))?;
+        let bytes = super::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableExecutable))?;
+        let image = crate::pe::parse(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?;
         self.core.files.end(file, expected, false, env.host);
         self.core.files.close(file, env.host);
 
@@ -147,7 +150,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]));
+        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]), launch.elevated);
         let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);
@@ -163,12 +166,17 @@ impl Windows {
         let thread_exit = thread_exit.ok_or(state("子の最初のスレッドの記録が無い"))?;
 
         env.kernel.retain_object(parent, exit_signal)?;
-        env.kernel.retain_object(parent, thread_exit)?;
         let child = super::kernel32::child::ChildProcess { process, exit: exit_signal };
-        let thread = super::kernel32::child::ChildThread { process, exit: thread_exit };
         let process_handle = self.core.handles.insert(Object::ChildProcess(child)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        super::kernel32::child::write_information(parent, env, launch.information, [process_handle.0, thread_handle.0, pid, thread_id])?;
+        match launch.answer {
+            super::kernel32::child::Answer::Process(information) => {
+                env.kernel.retain_object(parent, thread_exit)?;
+                let thread = super::kernel32::child::ChildThread { process, exit: thread_exit };
+                let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
+                super::kernel32::child::write_information(parent, env, information, [process_handle.0, thread_handle.0, pid, thread_id])?;
+            }
+            super::kernel32::child::Answer::Shell(info) => super::shell32::execute::write_answer(parent, env, info, super::shell32::execute::Answer::Started(process_handle.0))?,
+        }
         Ok(super::Answered { value: TRUE, error: WinError::SUCCESS })
     }
 }

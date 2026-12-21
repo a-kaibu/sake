@@ -411,6 +411,8 @@ pub struct Core {
     pub(in crate::win) periods: winmm::timer::Periods,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
+    /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
+    pub(in crate::win) elevated: bool,
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
@@ -545,7 +547,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, PROCESS_ID, image.stack_reserve, code_page, libraries),
+            core: Core::fresh(process, PROCESS_ID, image.stack_reserve, code_page, libraries, false),
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
