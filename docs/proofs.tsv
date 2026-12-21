@@ -284,3 +284,5 @@ alloc_kinds_keep_every_bit	1	MEM_* の全ての 32 ビットの値 (alloc_kind)�
 top_of_gap_is_the_highest_fit	1	空きの全ての先頭と終わり、全ての長さ (top_of_gap)。答えが 64 KiB の倍数で収まり、それより高い先頭が収まらないこと。マッピングの走査を除く
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
 cursor_image_layout	1	カーソルの像の色の深さと色の数の全ての値 (Depth::of・Depth::layout) と、読む上限 (IMAGE_LIMIT) との関係。画素の写しを除く
+address_module_reply_is_bounded_to_no_refcount	1	GetModuleHandleExW の旗 6 と全てのアドレス (ex_request)。NULL の他はアドレスから引き、読み込んだ数を変えないこと
+release_counts_down	1	表の DLL を放した後の読み込んだ数 (after_release)。全ての数と、import の有無

@@ -1702,3 +1702,17 @@ clauses = []
 kani = "cursor_image_layout"
 test = "sake::guests cursor8::the_default_host_matches_windows"
 domain = "受ける像の色の深さと、色の表・画素・AND の面の並びの大きさ"
+
+[[check]]
+apis = ["kernel32!GetModuleHandleExW"]
+clauses = []
+kani = "address_module_reply_is_bounded_to_no_refcount"
+test = "sake::moduleowner measured_owner_results_match_windows"
+domain = "旗 6 (アドレスから引き、数えない) の全てのアドレス"
+
+[[check]]
+apis = ["kernel32!FreeLibrary", "kernel32!FreeLibraryAndExitThread"]
+clauses = []
+kani = "release_counts_down"
+test = "sake::guests crtthread::the_default_host_matches_windows"
+domain = "放した後の読み込んだ数。全ての数と import の有無"

@@ -145,3 +145,14 @@ fn class_dll_release_rule() {
         assert!(refused);
     }
 }
+
+/// 放せるのは、数が残るか import に書かれた DLL だけ。数は一つ減り、0 より下がらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn release_counts_down() {
+    let (loads, imported): (u32, bool) = (kani::any(), kani::any());
+    match super::after_release(loads, imported) {
+        None => assert!(loads == 0 && !imported),
+        Some(left) => assert!((loads != 0 || imported) && left == if loads == 0 { 0 } else { loads - 1 }),
+    }
+}

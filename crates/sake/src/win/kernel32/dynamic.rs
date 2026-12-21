@@ -513,11 +513,23 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle
         return Err(unsupported(api, Kernel32Case::ClassDllRelease));
     }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
-    if module.loads == 0 && !module.imported {
+    let Some(loads) = after_release(module.loads, module.imported) else {
         return Ok(false);
-    }
-    module.loads = module.loads.saturating_sub(1);
+    };
+    module.loads = loads;
     Ok(true)
+}
+
+/// 読み込んだ数 `loads` の表の DLL を一つ放した後の数。
+///
+/// # 契約
+/// - 拒む: 読み込んでいない (数が 0 で import にも無い) なら `None`
+/// - 後: 数を一つ減らす。import に書かれた DLL の数は 0 より下がらない @kani(release_counts_down) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (一つ減らすだけ)
+#[flux_rs::spec(fn(u32, bool) -> Option<u32>)]
+const fn after_release(loads: u32, imported: bool) -> Option<u32> {
+    if loads == 0 && !imported { None } else { Some(loads.saturating_sub(1)) }
 }
 
 /// 見つけたモジュール `base` を GetModuleHandleExW が数える。

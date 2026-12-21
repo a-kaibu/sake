@@ -285,6 +285,8 @@ proofs = [
     "sake:set_attributes_by_kind",
     "sake:volume_values_are_consistent",
     "sake:drive_names",
+    "sake:address_module_reply_is_bounded_to_no_refcount",
+    "sake:release_counts_down",
     "sake:alloc_kinds_keep_every_bit",
     "sake:top_of_gap_is_the_highest_fit",
     "sake:policy_answers_by_token",

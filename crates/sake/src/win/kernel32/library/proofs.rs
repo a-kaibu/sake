@@ -23,3 +23,12 @@ fn module_ex_request_rules() {
         assert_eq!(counting == Counting::Unchanged, flags % 4 == 2);
     }
 }
+
+/// アドレスから引いて数えない旗 (6) は、NULL の他の全てのアドレスを引き、読み込んだ数を変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn address_module_reply_is_bounded_to_no_refcount() {
+    let address: u32 = kani::any();
+    let expected = if address == 0 { ExRequest::Invalid } else { ExRequest::Find(Sought::Address, Counting::Unchanged) };
+    assert_eq!(ex_request(6, address), expected);
+}
