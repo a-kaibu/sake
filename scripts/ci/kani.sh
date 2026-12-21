@@ -150,6 +150,11 @@ register_batch io-clock-1 \
     win::dsound::proofs::dsound_notification_distance \
     win::kernel32::clock::proofs::performance_count_is_monotonic_and_never_zero
 
+# These two shard 0 proofs use the same sake build and keep exact harness receipts.
+register_batch japanese-0 \
+    win::user32::proofs::user_load_string_japanese_bytes \
+    win::kernel32::nls::proofs::kernel32_japanese_screen_names
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
