@@ -36,6 +36,8 @@ pub struct OpenFile {
     held: bool,
     /// 終端していない要求の数。
     in_flight: u32,
+    /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
+    wrote: bool,
 }
 
 impl OpenFile {
@@ -228,7 +230,7 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0 });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false });
         key
     }
 
@@ -284,7 +286,7 @@ impl Files {
     /// 他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら書いた印を付けて道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
@@ -294,6 +296,7 @@ impl Files {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
+        file.wrote |= wrote;
         if wrote && let Some(len) = self.lengths.get_mut(&file.path) {
             *len = (*len).max(file.position);
         }
@@ -303,8 +306,8 @@ impl Files {
     /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
     ///
     /// # 契約
-    /// - 後: 表にあれば、その道筋の長さを `len` にする (位置はそのまま) @test(sake::guests setend::the_default_host_matches_windows)
-    /// - 変える: self.lengths
+    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足す @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.marks
     ///
     /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
@@ -313,16 +316,36 @@ impl Files {
         if let Some(known) = self.lengths.get_mut(&file.path) {
             *known = len;
         }
+        // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
+        let path = file.path.clone();
+        self.archive(&path);
+    }
+
+    /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
+    ///
+    /// # 契約
+    /// - 後: `path` の印がファイルの印なら ARCHIVE を足す。ディレクトリの印と覚えていない名前は変えない @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    fn archive(&mut self, path: &HostPath) {
+        if let Some(Marks::File(marks)) = self.marks.get_mut(path) {
+            *marks = marks.archived();
+        }
     }
 
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じた印を付け、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model)
-    /// - 変える: self.lengths, self.open, storage
+    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.open, self.marks, storage
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
+        let mut written = None;
         if let Some(file) = self.open.get_mut(&key) {
             file.held = false;
+            written = file.wrote.then(|| file.path.clone());
+        }
+        // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
+        if let Some(path) = written {
+            self.archive(&path);
         }
         self.sweep(key, storage);
     }

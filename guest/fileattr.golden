@@ -256,3 +256,16 @@ disk.missing_deeper result=0x00000000 error=0x00000003
 disk.missing_deeper.ex result=0x00000000 error=0x00000003
 disk.missing_relative result=0x00000000 error=0x00000002
 disk.missing_relative.ex result=0x00000000 error=0x00000003
+  open.no_write result=0x00000002 error=0x000004d2
+  open.no_write result=0x00000002 error=0x000004d2
+  open.write result=0x00000002 error=0x000004d2
+  open.write result=0x00000022 error=0x000004d2
+  open.set_end result=0x00000022 error=0x000004d2
+  open.set_end result=0x00000022 error=0x000004d2
+find.. attributes=0x00000013
+find.i.tmp attributes=0x00000004
+find.s.dir attributes=0x00000012
+hidden_target.copy_fail result=0x00000000 error=0x00000050
+hidden_target.move result=0x00000000 error=0x000000b7
+readonly_target.copy_fail result=0x00000000 error=0x00000050
+readonly_target.move result=0x00000000 error=0x000000b7
