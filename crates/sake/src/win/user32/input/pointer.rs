@@ -113,8 +113,9 @@ impl Pointer {
     /// - 後: 前の位置からの差を合計に足し、`to` を覚える @kani(user_pointer_travel)
     /// - 変える: self
     pub const fn host_moved(&mut self, to: Point) {
-        self.moved(Travel { x: to.x.wrapping_sub(self.at.x), y: to.y.wrapping_sub(self.at.y), wheel: 0 });
+        let from = self.at;
         self.at = to;
+        self.moved(Travel { x: to.x.wrapping_sub(from.x), y: to.y.wrapping_sub(from.y), wheel: 0 });
     }
 
     /// ボタンの出来事を一つ覚える。
