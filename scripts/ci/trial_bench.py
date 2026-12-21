@@ -3,7 +3,8 @@
 
 体験版は仮想の時計 (`sake prof run --virtual-clock`) で動かすので、同じビルドからは同じ数になる。届いた命令の数・
 終わり方 (止まった API)・画面の数・翻訳と参照実行の数・資源の最大は全て照らし、違えば落ちる (増えても減っても。
-互換が進んだら `--update` で基準を書き直し、差分を PR に残す)。実時間 (time.*・*_wall*) は照らさず、表に出すだけ。
+互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より手前の別の API で止まるなら後退なので、
+`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) は照らさず、表に出すだけ。
 
   trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
@@ -68,6 +69,15 @@ def compare(expected, got):
     return problems
 
 
+def went_back(expected, got):
+    """基準より少ない命令で、基準と違う扱わない使い方に当たって止まるようになったか。"""
+    ends = expected.get("end"), got.get("end", "")
+    steps = [values.get("steps.total", "") for values in (expected, got)]
+    if not all(text.isdigit() for text in steps):
+        return False
+    return ends[1].startswith("Unsupported(") and ends[0] != ends[1] and int(steps[1]) < int(steps[0])
+
+
 def read_trials(path):
     """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・about)。"""
     rows = []
@@ -116,6 +126,11 @@ def check(trials, baselines, outputs, update):
         lines.append(f"| {sha} {trial['about']} | {trial['engine']} | {trial['year']} | {values.get('end', '?')} | {values.get('steps.total', '?')} | {values.get('frames', '?')} | {seconds} |")
         baseline = os.path.join(baselines, f"{sha}.tsv")
         got = gated(values)
+        before = read_table(baseline) if os.path.exists(baseline) else {}
+        if update and went_back(before, got):
+            print(f"FAIL      {sha}: 前より手前で止まる ({before['steps.total']} → {got['steps.total']} 命令、{got['end']})。前に通っていた使い方を断っているので直す (前の数が誤りなら {baseline} を消してから書き直す)", file=sys.stderr)
+            failed = True
+            continue
         if update:
             write_table(baseline, got)
             print(f"updated   {baseline}")

@@ -395,7 +395,7 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。
 ///
 /// # 契約
-/// - 拒む: 32x32 の白黒か 16 色の圧縮の無い DIB (色の数の欄は 0) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
+/// - 拒む: 32x32 の白黒か 16 色の圧縮の無い DIB (色の数の欄は 0 か、ビット数の全ての色の数) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
 /// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (16 色は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -411,7 +411,7 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8]) -> Result<Cursor, User32Cas
         && dword(dib, 8) == MEASURED_SIDE.saturating_mul(2)
         && word(dib, 12) == 1
         && dword(dib, 16) == 0
-        && dword(dib, 32) == 0;
+        && [0, 1 << depth.bits()].contains(&dword(dib, 32));
     let side = MEASURED_SIDE.cast_signed();
     let (Some(xor), Some(mask), true) = (Layout::new(side, side, depth), Layout::new(side, side, Depth::Indexed1), fits) else {
         return Err(User32Case::CursorNot32x32Mono);

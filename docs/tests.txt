@@ -91,6 +91,7 @@ sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
 sake win::user32::control::order::tests::control_moves_right_after_the_sibling
+sake win::user32::curfile::tests::a_full_color_count_means_the_same_as_zero
 sake win::user32::curfile::tests::cut_cursor_files_make_no_cursor
 sake win::user32::curfile::tests::sixteen_color_cursor_files_keep_their_pixels
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder

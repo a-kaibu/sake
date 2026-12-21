@@ -70,6 +70,20 @@ fn sixteen_color_cursor_files_keep_their_pixels() {
     }
 }
 
+/// 色の数の欄が全ての色の数でも 0 と同じカーソルで、足りない数の色表は扱わない。
+#[test]
+fn a_full_color_count_means_the_same_as_zero() {
+    let plain = sixteen_colors(2);
+    // 項目の像の位置から、BITMAPINFOHEADER の biClrUsed まで。
+    let with_used = |used: u8| {
+        let mut file = plain.clone();
+        *file.get_mut(usize::try_from(IMAGE).unwrap().checked_add(32).unwrap()).unwrap() = used;
+        parse(&file)
+    };
+    assert_eq!(with_used(16).unwrap(), parse(&plain).unwrap());
+    assert_eq!(with_used(15), Err(User32Case::CursorNot32x32Mono));
+}
+
 /// どの長さで切っても、NULL になるか扱わない使い方になり、カーソルにはならない。
 #[test]
 fn cut_cursor_files_make_no_cursor() {
