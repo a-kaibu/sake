@@ -89,10 +89,13 @@ impl Kernel32 {
     pub(in crate::win) fn unmeasured_loads(&self) -> Vec<&str> {
         // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
         let sake = crate::win::api::Dll::Sake.name();
-        self.table_modules.iter()
-            .filter(|(loaded, module)| (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded))
-            .map(|(loaded, _)| loaded.as_str())
-            .collect()
+        let mut out = Vec::new();
+        for (loaded, module) in &self.table_modules {
+            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) {
+                out.push(loaded.as_str());
+            }
+        }
+        out
     }
 
     /// 読み込んでいない名前の DLL `stem` が Windows でも無いと言えるか: 測っていない読み込んだ表の DLL が無いか、読み込んだ
