@@ -218,10 +218,6 @@ sake-cpu::exec contract::cmpxchg8b_swaps_or_reads_the_pair_and_changes_only_zf
 sake-cpu::exec contract::cpuid_reports_only_the_implemented_features
 sake-cpu::exec contract::division_errors_say_why_and_leave_the_state
 sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute
-sake-cpu::exec contract::mmx_instructions_enter_the_mmx_state
-sake-cpu::exec contract::mmx_registers_overlap_the_x87_registers
-sake-cpu::exec contract::mmx_store_faults_keep_the_measured_transition
-sake-cpu::exec contract::mmx_waits_raise_the_pending_float_error
 sake-cpu::exec contract::ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not
 sake-cpu::exec contract::pop_into_memory_addressed_by_esp_uses_the_incremented_esp
 sake-cpu::exec contract::push_and_pop_move_the_stack_by_four
@@ -230,6 +226,10 @@ sake-cpu::exec contract::the_budget_counts_instructions_and_rep_iterations
 sake-cpu::exec contract::unmasked_exceptions_record_the_opcode_after_prefixes
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
 sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
+sake-cpu::exec mmx::mmx_instructions_enter_the_mmx_state
+sake-cpu::exec mmx::mmx_registers_overlap_the_x87_registers
+sake-cpu::exec mmx::mmx_store_faults_keep_the_measured_transition
+sake-cpu::exec mmx::mmx_waits_raise_the_pending_float_error
 sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
