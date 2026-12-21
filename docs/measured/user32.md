@@ -94,4 +94,5 @@
 
 - ShowWindow(SW_SHOWDEFAULT) で見せた大きさ 0 の題名の欄のあるポップアップ (0x82CA0000) に SetWindowPos(NULL, 0x6d, 0x3a, 0x326, 0x275, SWP_NOZORDER): WM_WINDOWPOSCHANGING (渡した値、旗 4、後ろの窓 NULL。既定の処理はポップアップなので WM_GETMINMAXINFO を送らない)、WM_NCCALCSIZE (wParam 1、最初の長方形は新しい長方形)、WM_NCPAINT (wParam 1、lParam 0)、WM_ERASEBKGND (黒いブラシで 1)、WM_WINDOWPOSCHANGED (同じ値・旗 4。既定の処理が WM_MOVE (クライアントの左上) と WM_SIZE を送る) の順。
 - 送る間の最後のエラーは呼ぶ前の値のまま。返すのは TRUE で、返った後の最後のエラーは 0。後に WM_PAINT が一つ来る (消去は済んでいるので WM_ERASEBKGND は来ない)。
+- WM_PAINT を取り出した後に同じ引数でもう一度 (pos2・pos3。今の長方形と同じ) 呼ぶと WM_WINDOWPOSCHANGING (同じ値、旗 4) だけを送って TRUE。最後のエラーは呼ぶ前の値のまま (0 にしない)。
 - 808 では WM_SETFOCUS の入口のエラーが 2 (IME の違い)。golden は CI の形 (6) に置き換えた。

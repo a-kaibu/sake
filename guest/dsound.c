@@ -185,33 +185,24 @@ static void put_cstr_hex(const char *text) {
 }
 
 /* GUID の 16 バイトをそのまま 16 進で書く。 */
-static void put_guid_hex(void *guid) {
-    DWORD i;
-    for (i = 0; i < 16; i++) {
-        put_hex8(((unsigned char *)guid)[i]);
-    }
-}
-
 /* 列挙の呼び返し。文字列は実機の装置名なので、内容も確かめる。 */
 static DWORD enum_seen;
 static DWORD enum_cancel;
 
+/* 装置の数・名前・GUID は機械と言語で変わる (808 は 5 個で日本語、CI のランナーは 2 個で英語) ので、
+ * 必ずある最初の一次の装置 (GUID が NULL) の形だけを書く。 */
 static BOOL WINAPI enum_callback(void *guid, const char *desc, const char *module, void *ctx) {
-    put("enumcb=");
-    put_hex(enum_seen);
-    put(",guidnull");
-    put_hex((DWORD)(guid == NULL));
-    if (guid != NULL) {
-        put(",guid");
-        put_guid_hex(guid);
+    if (enum_seen == 0) {
+        put("enumcb=first,guidnull");
+        put_hex((DWORD)(guid == NULL));
+        put(",descnonempty");
+        put_hex((DWORD)(desc != NULL && desc[0] != 0));
+        put(",modulehex=");
+        put_cstr_hex(module);
+        put(",ctx");
+        put_hex((DWORD)(ctx == (void *)0x12345678));
+        put("\r\n");
     }
-    put(",deschex=");
-    put_cstr_hex(desc);
-    put(",modulehex=");
-    put_cstr_hex(module);
-    put(",ctx");
-    put_hex((DWORD)(ctx == (void *)0x12345678));
-    put("\r\n");
     enum_seen++;
     return enum_cancel ? FALSE : TRUE;
 }
@@ -241,7 +232,7 @@ void entry(void) {
         enum_seen = 0;
         enum_cancel = 0;
         line("enum-all-hr", enumerate != NULL ? (DWORD)enumerate(enum_callback, (void *)0x12345678) : 0xffffffff);
-        line("enum-all-count", enum_seen);
+        line("enum-all-some", enum_seen >= 1);
         enum_seen = 0;
         enum_cancel = 1;
         line("enum-stop-hr", enumerate != NULL ? (DWORD)enumerate(enum_callback, (void *)0x12345678) : 0xffffffff);
