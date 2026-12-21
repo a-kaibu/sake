@@ -233,8 +233,8 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let at = ctx.at();
     const API: &str = "ShowWindow";
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
-    if command == SW_RESTORE {
-        return restore_framed(window);
+    if command == SW_RESTORE || (command == SW_SHOW && window.visible) {
+        return shown_again(window, command);
     }
     if command != SW_SHOWDEFAULT && command != SW_SHOW {
         return Err(unsupported(API, User32Case::OtherShowForFramed));
@@ -291,29 +291,31 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
-/// 見える枠つきのウィンドウへの SW_RESTORE。最小化も最大化もしていない大きさの無いメニューの無いポップアップには、Windows
-/// 実機 (guest/showrestore.golden の restore、2 回とも) でメッセージを 1 つも送らず、最後のエラーを変えず、前から見えていたと
-/// 0x18 を返す。
+/// 見える枠つきのウィンドウへの SW_RESTORE と SW_SHOW。最小化も最大化もしていない大きさの無いメニューの無いポップアップには、
+/// Windows 実機 (guest/showrestore.golden の restore、2 回とも。guest/showagain.golden の SW_RESTORE の後の show、2 回とも) で
+/// メッセージを 1 つも送らず、最後のエラーを変えず、前から見えていたと 0x18 を返す。
 ///
 /// # 契約
-/// - 拒む: 隠れたウィンドウ、最小化したウィンドウ、メニューの行があるか大きさがあるか WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
-/// - 後: 何も送らず 0x18 を返す @test(sake::guests showrestore::the_default_host_matches_windows)
+/// - 前: `command` は SW_RESTORE か SW_SHOW、SW_SHOW なら `window` は見える @caller
+/// - 拒む: SW_RESTORE の隠れたウィンドウ、最小化したウィンドウ、メニューの行があるか大きさがあるか WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
+/// - 後: 何も送らず 0x18 を返す @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ウィンドウの状態を読むだけ
-#[flux_rs::spec(fn(&crate::win::user32::Window) -> Result<Reply, End>)]
-fn restore_framed(window: &crate::win::user32::Window) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&crate::win::user32::Window, u32) -> Result<Reply, End>)]
+fn shown_again(window: &crate::win::user32::Window, command: u32) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
+    let restore = command == SW_RESTORE;
     if !window.visible {
         return Err(unsupported(API, User32Case::RestoreHiddenFramed));
     }
     if window.style & WS_MINIMIZE != 0 {
-        return Err(unsupported(API, User32Case::RestoreMinimized));
+        return Err(unsupported(API, if restore { User32Case::RestoreMinimized } else { User32Case::ShowVisibleFramed }));
     }
     let (width, height) = window.window.size();
     match framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0) {
         FramedShow::EmptyPopup => Ok(Reply::Return(WAS_VISIBLE)),
         FramedShow::MenuBar | FramedShow::AfterSizeMove | FramedShow::WithoutMenuBar | FramedShow::PopupWithArea => {
-            Err(unsupported(API, User32Case::RestoreOtherFramed))
+            Err(unsupported(API, if restore { User32Case::RestoreOtherFramed } else { User32Case::ShowVisibleFramed }))
         }
     }
 }

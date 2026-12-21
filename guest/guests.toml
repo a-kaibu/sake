@@ -2150,6 +2150,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showagain"
+about = "SW_RESTORE の後の、WS_VISIBLE で作った見える大きさ 0 のポップアップへの ShowWindow(SW_SHOW) を確かめるゲスト (`guest/showagain.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sysmenuvis"
 about = "WS_VISIBLE で作った見える大きさ 0 のポップアップのシステムメニュー (GetSystemMenu・DeleteMenu) を確かめるゲスト (`guest/sysmenuvis.c`、体験版 c02c の Delphi の TApplication)。"
 golden = true

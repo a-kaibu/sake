@@ -1227,6 +1227,8 @@ sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shmalloc::any_working_host_matches_windows
 sake::guests shmalloc::the_default_host_matches_windows
+sake::guests showagain::any_working_host_matches_windows
+sake::guests showagain::the_default_host_matches_windows
 sake::guests showcursor::any_working_host_matches_windows
 sake::guests showcursor::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
