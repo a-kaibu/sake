@@ -171,6 +171,8 @@ static const DWORD last_constant_vs[] = {
     1, 0xFFFE0101u,
     3, 0x0000001Fu, 0x80000000u, 0x900F0000u,
     4, 0x00000002u, 0xC00F0000u, 0x90E40000u, 0xA0E400FFu,
+    3, 0x00000001u, 0xC00F0001u, 0x90E40000u,
+    3, 0x00000001u, 0xC00F0002u, 0x90E40000u,
     1, 0x0000FFFFu, 0,
 };
 

@@ -161,6 +161,9 @@ wide_vs11
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
+  report file=shader.txt line=0x0000001e flags=0x00000002 id=0x000001e1 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+  report file=shader.txt line=0x0000001f flags=0x00000002 id=0x000001e1 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
@@ -168,8 +171,7 @@ wide_vs11
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
- instruction=0x00000000
- end=0x00000000
+ end=0x80004005
 wide_vs20
  begin=0x00000000
  instruction=0x00000000
@@ -203,6 +205,9 @@ wide_vs20
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
+  report file=shader.txt line=0x00000020 flags=0x00000002 id=0x000001e3 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+  report file=shader.txt line=0x00000021 flags=0x00000002 id=0x000001e3 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
@@ -210,10 +215,11 @@ wide_vs20
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
- instruction=0x00000000
- end=0x00000000
+ end=0x80004005
 last_constant_vs
  begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000
  instruction=0x00000000

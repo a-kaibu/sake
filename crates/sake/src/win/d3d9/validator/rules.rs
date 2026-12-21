@@ -14,6 +14,20 @@ pub(super) enum Model {
     Pixel20,
 }
 
+impl Model {
+    /// 頂点シェーダーが oFog・oPts に一部の成分だけを書いた誤りの番号。
+    ///
+    /// # 契約
+    /// - 後: vs_1_1 は 0x1E1、vs_2_0 は 0x1E3 (Windows 実機 guest/d3d9perf.golden の wide_vs11・wide_vs20)。ps_2_0 は頂点の出力を書かないので使わない @test(sake::guests d3d9perf::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn partial_scalar(self) -> u32 {
+        match self {
+            Model::Vertex11 => 0x1E1,
+            Model::Vertex20 | Model::Pixel20 => 0x1E3,
+        }
+    }
+}
+
 /// 版の語の分け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Version {
@@ -251,7 +265,7 @@ impl Program {
             _ => {
                 self.body = true;
                 match self.model {
-                    Model::Vertex11 | Model::Vertex20 => valid(self.vertex(opcode, operands).is_some()),
+                    Model::Vertex11 | Model::Vertex20 => self.vertex(opcode, operands).unwrap_or(Verdict::Unmeasured),
                     Model::Pixel20 => self.pixel(opcode, operands),
                 }
             }
@@ -295,13 +309,13 @@ impl Program {
     ///
     /// # 契約
     /// - 拒む: 決まりに合わないか、規則を持たない命令なら `None`
-    /// - 後: 書いた成分と使った枠を覚える @test(sake::guests d3d9perf::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
+    /// - 後: 書いた成分と使った枠を覚え、oFog・oPts に全ての成分を書かなければその誤り、他は合う @test(sake::guests d3d9perf::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
     /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は検査をやめる)
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<()>)]
-    fn vertex(&mut self, opcode: u32, operands: &[u32]) -> Option<()> {
+    #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Verdict>)]
+    fn vertex(&mut self, opcode: u32, operands: &[u32]) -> Option<Verdict> {
         let operation = operation(opcode)?;
         let (slots, most) = match self.model {
             Model::Vertex11 => (operation.slots11, 128),
@@ -369,14 +383,21 @@ impl Program {
             }
             RASTER => {
                 self.output |= index == 0;
-                opcode != 0x2E && (index == 0 || (index < 3 && mask == 1))
+                opcode != 0x2E && index < 3
             }
             COLOR => opcode != 0x2E && index < 2,
             TEXCOORD => opcode != 0x2E && index < 8,
             _ => false,
         };
         let macro_place = opcode != 0x24 || (kind == TEMP && matches!(mask, 7 | 15));
-        (rest.is_empty() && place && macro_place).then_some(())
+        if !rest.is_empty() || !place || !macro_place {
+            return None;
+        }
+        Some(if kind == RASTER && index != 0 && mask != 15 {
+            Verdict::Wrong { id: self.model.partial_scalar(), text: "Scalar output registers (oFog, oPts) must have full write mask.".to_owned() }
+        } else {
+            Verdict::Valid
+        })
     }
 
     /// ps_2_0 の、宣言と定義でない命令。
