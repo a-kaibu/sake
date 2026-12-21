@@ -104,7 +104,7 @@ for name in "${guests[@]}"; do
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
-build_timed sake-release-build cargo build -q --locked --release -p sake-cli
+build_timed sake-release-build cargo build -q --locked --release -p sake-cli --timings
 # rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。
 build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 for name in "${guests[@]}"; do

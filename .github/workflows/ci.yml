@@ -449,3 +449,10 @@ jobs:
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
+      - name: Save release CLI build timings (diagnostic)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-release-cli-cargo-timings
+          path: target/cargo-timings/cargo-timing.html
+          if-no-files-found: error
+          retention-days: 3
