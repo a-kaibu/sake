@@ -5,3 +5,4 @@ SHGetMalloc@4
 SHGetSpecialFolderLocation@12
 SHGetPathFromIDListA@8
 DragAcceptFiles@8
+ExtractIconA@12
