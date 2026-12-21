@@ -2186,3 +2186,20 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "loadiconw"
+about = "LoadIconW・LoadCursorW が A の版と同じハンドルと最後のエラーを返すことを確かめるゲスト (`guest/loadiconw.c`、資源は `guest/loadiconw.rc`)。"
+golden = true
+
+[[guest]]
+name = "widewin"
+about = "W のクラスとウィンドウを体験版 9e38 と同じ順に作って見せるゲスト (`guest/widewin.c`、資源は `guest/widewin.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classdc"
+about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
+golden = true
+codepage = 1252

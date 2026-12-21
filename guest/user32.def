@@ -160,3 +160,14 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+CreateWindowExW@48
+DefWindowProcW@16
+LoadIconW@8
+LoadCursorW@8
+SetWindowLongW@12
+GetWindowLongW@8
+SetWindowTextW@8
+GetWindowTextW@12
+GetClassNameW@12
+IsWindowUnicode@4
+WindowFromDC@4
