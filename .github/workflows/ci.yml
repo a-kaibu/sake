@@ -160,6 +160,22 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/mutants.py pr "$BASE"
 
+      - name: Cross-package weekly guard smoke (temporary)
+        if: github.head_ref == 'dot/weekly-cross-package-baseline'
+        run: |
+          python3 -B - <<'PY'
+          import sys
+          sys.path.insert(0, "scripts/ci")
+          import mutants
+          guard = next(row for row in mutants.guard_list() if row["replaces"] == "x87-state")
+          function = "crates/sake-cpu/src/exec/x87.rs Raised::rounded"
+          assert function in guard["functions"]
+          assert mutants.test_filter(guard["tests"])[1] == ["sake", "sake-wasm"]
+          assert mutants.mutation_package(function) == "sake-cpu"
+          mutants.guard_list = lambda: [dict(guard, functions=[function])]
+          sys.exit(0 if mutants.run_guards(0, 1) else 1)
+          PY
+
   kikizake:
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
