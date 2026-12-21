@@ -2,6 +2,7 @@
 
 pub mod cases;
 mod autocomplete;
+mod path;
 mod needs;
 
 /// shlwapi の状態 (プロセスの [`crate::win::Windows`] の一部)。今の関数は他の DLL の状態だけを読むので中身は無い。

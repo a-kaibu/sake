@@ -164,8 +164,26 @@ static const char *const EXTRA[] = {
     "#258",
     "#259",
     "#260",
+    "`:\\",
+    "\\\\?\\volume{12345678-1234-1234-1234-123456789abc}\\dir",
+    "\\\\?\\VOLUME{12345678-1234-1234-1234-123456789ABC}",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abg}\\dir",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}\\",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}a",
+    "\\\\?\\Volume{12345678-1234-1234-1234-123456789abc}\\a\\b",
+    "\\\\?\\Volume{1234567-81234-1234-1234-123456789abc}",
 };
 #define EXTRAS (sizeof EXTRA / sizeof EXTRA[0])
+
+#if PG_WIDE
+/* W だけで、ドライブの文字になりうる字を確かめる: 各単位 u について `u:\a` と `u:\` の 2 行 (ASCII でない字。A の関数は
+ * ASCII の英字だけをドライブの文字とする)。 */
+static const unsigned short DRIVE_UNITS[] = {
+    0x00AA, 0x00B5, 0x00BA, 0x00C0, 0x00D7, 0x00DF, 0x00E9, 0x00F7, 0x00FF, 0x0100, 0x0131, 0x017F, 0x03B1, 0x0410,
+    0x2160, 0x212A, 0x24B6, 0x30A2, 0x4E00, 0xFF21, 0xFF41,
+};
+#define DRIVE_UNIT_COUNT (sizeof DRIVE_UNITS / sizeof DRIVE_UNITS[0])
+#endif
 
 static TCH text[SIZE];
 static TCH buf[SIZE];
@@ -520,6 +538,18 @@ void entry(void) {
         row(index);
         index++;
     }
+#if PG_WIDE
+    for (i = 0; i < DRIVE_UNIT_COUNT * 2u; i++) {
+        text[0] = DRIVE_UNITS[i / 2u];
+        text[1] = ':';
+        text[2] = '\\';
+        text[3] = 'a';
+        text_len = (i % 2u == 0) ? 4u : 3u;
+        text[text_len] = 0;
+        row(index);
+        index++;
+    }
+#endif
     put("pathgrid: end\r\n");
     ExitProcess(42);
 }
