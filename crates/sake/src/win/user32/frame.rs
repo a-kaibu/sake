@@ -696,25 +696,8 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
     match window_or_fail(ctx, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
         Err(reply) => Ok(reply),
-    }
-}
-
-/// GetMenu の答え: 家族の中の位置 `family` と付けたメニュー `menu` から。
-///
-/// 子のウィンドウはメニューの欄が子の番号 (Windows 実機 guest/childmenu.golden の getmenu)。
-///
-/// # 契約
-/// - 後: 子のウィンドウは子の番号、他は付けたメニュー (無ければ 0) @kani(user_get_menu_field) @test(sake::guests childmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[must_use]
-#[flux_rs::spec(fn(super::family::Family, Option<u32>) -> u32)]
-pub(super) fn menu_field(family: super::family::Family, menu: Option<u32>) -> u32 {
-    match family {
-        super::family::Family::Child { id, .. } => id,
-        super::family::Family::Top => menu.unwrap_or(0),
     }
 }
 
@@ -840,6 +823,22 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 #[flux_rs::spec(fn(u32) -> bool)]
 pub const fn is_captioned_popup(style: u32) -> bool {
     style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
+}
+
+/// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
+const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
+
+/// システムメニューを Windows 実機で測った様式か: 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
+/// 重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。guest/sysmenuthick.golden)。どちらも項目は同じ 7 つ。
+///
+/// # 契約
+/// - 後: [`is_captioned_popup`] か、WS_POPUP が無く WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+#[must_use]
+pub const fn has_measured_system_menu(style: u32) -> bool {
+    is_captioned_popup(style) || (style & WS_POPUP == 0 && style & !WS_CLIPCHILDREN == OVERLAPPED_WINDOW)
 }
 
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。

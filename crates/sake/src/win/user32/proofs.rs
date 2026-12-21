@@ -187,6 +187,100 @@ fn user_popup_frame() {
     }
 }
 
+/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN はあってもなくても) と、WS_OVERLAPPEDWINDOW に
+/// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_measured_system_menu_style() {
+    let style: u32 = kani::any();
+    let rest = style & !0x0200_0000;
+    let popup = rest == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
+    let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
+    assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
+}
+
+/// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
+/// ついた項目、他は印の無い番号の項目。任意の番号。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_system_menu_items() {
+    use crate::win::user32::menu::Target;
+    let id: u16 = kani::any();
+    let item = crate::win::user32::menu::system::system_item(id);
+    assert!(!item.checked && !item.measured && item.text.is_empty());
+    assert_eq!((item.grayed, item.disabled), (id == 0, id == 0));
+    assert_eq!(item.target, if id == 0 { Target::Separator(0) } else { Target::Command(id) });
+    assert_eq!(item.picture, matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060));
+}
+
+/// InsertMenuItemA の MENUITEMINFOA は、MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING を名前の項目 (データは MIIM_DATA
+/// のときだけ)、MIIM_TYPE の MFT_SEPARATOR を区切りにし、他の欄・種類は拒む。任意の欄・種類・データ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_insert_menu_item_shape() {
+    use crate::win::user32::menu::insert::{Shape, info_shape};
+    let (mask, kind, data): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let text = kind == 0 && (mask == 0x12 || mask == 0x32);
+    let separator = mask == 0x10 && kind == 0x800;
+    match info_shape(mask, kind, data) {
+        Ok(Shape::Text { data: kept }) => {
+            assert!(text);
+            assert_eq!(kept, if mask == 0x32 { data } else { 0 });
+        }
+        Ok(Shape::Separator) => assert!(separator),
+        Err(_) => assert!(!text && !separator),
+    }
+}
+
+/// CharPrevA の戻る位置: 長さ 4 までの任意のバイトと両方の設定で、返す位置は初めから文字ごとに進んだ頭で、今より前
+/// (空なら 0) で、その文字の次の頭は今以上。
+#[kani::proof]
+#[kani::unwind(6)]
+fn user_char_prev_offset() {
+    use crate::win::user32::charprev::{char_width, prev_offset};
+    let bytes: [u8; 4] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 4);
+    let pages = if kani::any() { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western };
+    let span = bytes.get(..len).unwrap_or_default();
+    let got = prev_offset(pages, span);
+    if len == 0 {
+        assert_eq!(got, 0);
+        return;
+    }
+    assert!(got < len);
+    let mut at = 0usize;
+    while at < got {
+        at += char_width(pages, span[at]);
+    }
+    assert_eq!(at, got);
+    assert!(got + char_width(pages, span[got]) >= len);
+}
+
+/// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33 だけが列になり、どちらも後ろの窓は他のアプリの
+/// ウィンドウ、WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもの、HWND_TOP だけが最後のエラーを 0 に
+/// する。任意の後ろの窓と旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_request() {
+    let (after, flags): (u32, u32) = (kani::any(), kani::any());
+    match crate::win::user32::place::frame_request(after, flags) {
+        Some(request) => {
+            assert_eq!(request.requested, flags);
+            assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
+            assert_eq!(request.calc, request.placed | 0x1800);
+            if after == (-2i32).cast_unsigned() {
+                assert_eq!(flags, 0x233);
+                assert_eq!((request.placed, request.cleared), (0x23F, false));
+            } else {
+                assert_eq!((after, flags), (0, 0x33));
+                assert_eq!((request.placed, request.cleared), (0x3B, true));
+            }
+        }
+        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33))),
+    }
+}
+
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
 /// 規則と同じ。任意の先頭と次のバイト。
 #[kani::proof]
@@ -249,6 +343,86 @@ fn user_get_menu_field() {
     let id: u32 = kani::any();
     let menu: Option<u32> = if kani::any() { Some(kani::any()) } else { None };
     let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
-    assert_eq!(super::frame::menu_field(child, menu), id);
-    assert_eq!(super::frame::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+    assert_eq!(super::family::menu_field(child, menu), id);
+    assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+}
+
+/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
+/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_style_change_asks() {
+    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
+    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
+    match answer {
+        Ok(true) => assert!(old != new && measured && !asked),
+        Ok(false) => assert!(old == new || (measured && asked)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Err(_) => panic!("他の拒む形は無い"),
+    }
+}
+
+/// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_accept_files_style() {
+    let (old, accept): (u32, bool) = (kani::any(), kani::any());
+    let new = crate::win::user32::caption::accept_files_style(old, accept);
+    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
+    assert_eq!(new & !bit, old & !bit);
+    assert_eq!(new & bit != 0, accept);
+}
+
+/// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_screen_window() {
+    let hwnd: u32 = kani::any();
+    assert_eq!(crate::win::user32::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
+}
+
+/// ShowCursor の表示の数は見せれば 1 増え、隠せば 1 減る (32 ビットで回る)。任意の数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cursor_shown_after() {
+    let count: i32 = kani::any();
+    let show: bool = kani::any();
+    let after = crate::win::user32::cursor::shown_after(count, show);
+    assert_eq!(after, if show { count.wrapping_add(1) } else { count.wrapping_sub(1) });
+    assert_eq!(crate::win::user32::cursor::shown_after(after, !show), count);
+}
+
+/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、他は拒む。任意の旗と様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_changing_sizes() {
+    let flags: u32 = kani::any();
+    let style: u32 = kani::any();
+    let expected = if flags & 1 != 0 {
+        Ok(false)
+    } else if style & 0xC000_0000 == 0 {
+        Ok(true)
+    } else {
+        Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
+    };
+    assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
+}
+
+/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_move_window_case() {
+    use crate::win::cases::User32Case;
+    let visible: bool = kani::any();
+    let style: u32 = kani::any();
+    let repaint: bool = kani::any();
+    let result = crate::win::user32::place::move_window_case(visible, style, repaint);
+    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    assert_eq!(result.is_ok(), measured);
+    if visible {
+        assert_eq!(result, Err(User32Case::MoveVisibleWindow));
+    }
 }

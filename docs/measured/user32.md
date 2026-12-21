@@ -70,3 +70,31 @@
 - FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
 - 中の Edit は番号 0x3E9、クラス Edit、様式 0x50000380、拡張の様式 0、題は空、ComboBox の中の (3, 3) から右に SM_CXVSCROLL と 3、下に 3 を残す。
 - ダイアログを開くと msctf.dll と uxtheme.dll が読み込まれる (開く前は読み込まれていない)。
+
+## 太い枠の重なるウィンドウのシステムメニューと枠を変える SetWindowPos (guest/sysmenuthick.golden、808、2026-12-20)
+
+- WS_OVERLAPPEDWINDOW (WS_CLIPCHILDREN つき) の隠れた重なるウィンドウの GetSystemMenu(FALSE) は、題名の欄のあるポップアップと同じ 7 つの項目 (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE) で、何度呼んでも同じハンドル。最後のエラーは変えない。
+- GetMenuState: 区切りは 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は 0x20000000、SC_MOVE・SC_SIZE は 0 (最大化していない隠れたウィンドウでも SC_RESTORE は灰色にならない)。項目の名前は Windows の言語で変わる (808 は日本語)。
+- InsertMenuItemA(位置 0): MIIM_TYPE と MFT_SEPARATOR は番号 0 の区切り (0x803)、MIIM_ID | MIIM_TYPE | MIIM_DATA (データ 0) は名前の項目を先頭に足して TRUE。最後のエラーは変えず、メッセージは送らない。
+- 枠を変える SetWindowPos (0, 0, 0, 0): HWND_NOTOPMOST と 0x233 (SWP_NOOWNERZORDER つき) は WM_WINDOWPOSCHANGING (渡した旗)・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED を送り、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗は 0x1a3f (SWP_NOZORDER・SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足す)。最後のエラーは変えない。HWND_TOP と 0x33 は列の初めに最後のエラーを 0 にし、旗は 0x183b (SWP_NOZORDER は足さない)。どちらも WINDOWPOS の後ろの窓は渡した値 (-2・0) でも自分でもない別のウィンドウ。
+- ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
+- ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
+
+## 題名の欄のアイコンを尋ねる一度 (guest/dragaccept.golden、808、2026-12-20)
+
+- 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
+- 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
+- DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
+
+- GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
+
+## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)
+
+- ShowCursor の表示の数は -1 から始まる (808: 最初の ShowCursor(FALSE) は -2)。bShow で 1 ずつ増減し、新しい数を返す。最後のエラーは変えない。
+- 題名の欄のある親の無いウィンドウは、隠れたままでも CreateWindowExA の直後に WM_DWMNCRENDERINGCHANGED (wParam 1) を取り出せる (見せたときや動かしたときではない)。
+- 隠れた重なるウィンドウ (0x02CA0000) の MoveWindow(TRUE): WM_WINDOWPOSCHANGING (旗 0x14、後ろの窓 NULL) の既定の処理が WM_GETMINMAXINFO を送る。長方形が今と同じなら、それで終えて TRUE (最後のエラーは変えない)。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C、後ろの窓 NULL)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE をこの順に送る) を送る。最初の MoveWindow はその後で WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送り、プロセスで最初ならその前に最後のエラーを 0 にする。2 度目に違う長方形へ動かすときは WM_GETICON を送らず、最後のエラーも変えない。
+- メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの ShowWindow(SW_SHOWDEFAULT) は、メニューの行のあるウィンドウ (guest/showframed.golden) と同じ列から WM_UAHINITMENU を除いたもの。WM_NCACTIVATE の既定の処理が WM_GETICON を三つ送る (ウィンドウで最初の尋ね)。答えは 0、最後のエラーは 0。
+- 808 の IME の振る舞い (WM_IME_SETCONTEXT が WM_IME_NOTIFY を送らず、WM_SETFOCUS・WM_NCPAINT・WM_ERASEBKGND で最後のエラーが 2) は CI の Windows と違うので、golden は CI の振る舞い (他の golden と同じ) に合わせた。
+- MoveWindow(0x1234, ..) は 808 の他のプロセスのウィンドウを指したかもしれない (Windows は HWND の下の 16 ビットで引く) ので golden に入れていない。

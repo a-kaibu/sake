@@ -188,3 +188,8 @@
 - 他に読み込まれる DLL は実行ファイルの import の組で変わる (kernel32 と user32 だけの実行ファイルと、体験版 206195984562 と同じ advapi32・comctl32・comdlg32・gdi32・shell32・ole32 を import する実行ファイルでは、shlwapi・combase・shcore などの有無が違う)。
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
+
+## SetEndOfFile (guest/setend.golden、808、2026-12-20)
+
+- 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
+- GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。

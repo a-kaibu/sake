@@ -10,6 +10,8 @@ use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
+use super::surface::Depth;
+use crate::win::pixels::Masks;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -27,6 +29,11 @@ pub static APIS: [Api; 4] = [
 
 /// BITMAP の大きさ。
 const BITMAP_LEN: u32 = 24;
+/// DIBSECTION の大きさ (BITMAP、BITMAPINFOHEADER、dsBitfields、dshSection、dsOffset)。
+const DIBSECTION_LEN: u32 = 84;
+/// BI_RGB・BI_BITFIELDS。
+const BI_RGB: u32 = 0;
+const BI_BITFIELDS: u32 = 3;
 /// LOGBRUSH の大きさ。
 const LOGBRUSH_LEN: u32 = 12;
 /// ブラシの GetObjectA で測った最も小さい大きさ。
@@ -175,8 +182,9 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
         Shape::ColorSpace => return Err(unsupported(API, Gdi32Case::ColorSpaceOtherSize)),
         Shape::DefaultBitmap => return default_bitmap_object(ctx, size, out),
         Shape::Device(words) => return device_bitmap_object(ctx, &words, size, out),
-        Shape::Bitmap(words) => words,
+        Shape::Bitmap(words, rest) => (words, rest),
     };
+    let (words, rest) = words;
     if out == 0 {
         if size == 0 {
             // 出力先が NULL で大きさ 0 なら、何も書かずに BITMAP の大きさを返す (gdi.golden の dib565.getobject)。
@@ -184,11 +192,19 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
         }
         return Err(unsupported(API, Gdi32Case::NullOutNonzeroSize));
     }
-    if size != BITMAP_LEN {
-        return Err(unsupported(API, Gdi32Case::DibOtherObjectSize));
+    match (size, rest) {
+        (BITMAP_LEN, _) => {
+            write_words(ctx, &words, out)?;
+            Ok(Reply::Return(BITMAP_LEN))
+        }
+        (DIBSECTION_LEN, Some(rest)) => {
+            let mut all = words.to_vec();
+            all.extend_from_slice(&rest);
+            write_words(ctx, &all, out)?;
+            Ok(Reply::Return(DIBSECTION_LEN))
+        }
+        _ => Err(unsupported(API, Gdi32Case::DibOtherObjectSize)),
     }
-    write_words(ctx, &words, out)?;
-    Ok(Reply::Return(BITMAP_LEN))
 }
 
 /// GetObjectA が書くものの形 (オブジェクトから写した値)。
@@ -213,10 +229,33 @@ enum Shape {
     Region,
     /// 既定のビットマップ。
     DefaultBitmap,
-    /// DIB の BITMAP の 6 語。
-    Bitmap([u32; 6]),
+    /// DIB の BITMAP の 6 語と、色表の無い DIB なら DIBSECTION の残りの 15 語 ([`dib_section_rest`])。
+    Bitmap([u32; 6], Option<[u32; 15]>),
     /// 装置のビットマップの BITMAP の 6 語。
     Device([u32; 6]),
+}
+
+/// 色表の無い DIB の DIBSECTION の BITMAP より後の 15 語: BITMAPINFOHEADER (大きさ 40、幅、正の高さ、planes 1 とビット数、
+/// 圧縮、行の幅と高さの積、解像度 0、色の数 0、重要な色の数 0)、dsBitfields、dshSection (NULL)、dsOffset (0)。16 ビットは
+/// BI_RGB で作っても BI_BITFIELDS とそのマスクで答える (Windows 実機 guest/dibpal.golden: 作るときの解像度と重要な色の数は
+/// 写さない)。
+///
+/// # 契約
+/// - 拒む: 色表のあるビット数 (1・4・8。色の数の答えを測っていない) なら `None` @kani(gdi_dib_section_rest)
+/// - 後: 上の 15 語 @test(sake::guests dibpal::the_default_host_matches_windows) @kani(gdi_dib_section_rest)
+///
+/// 篩型で絞らない: 幅・高さ・行の幅はどの値でも (行の幅と高さの積は 32 ビットで回る)
+#[flux_rs::spec(fn(Depth, u32, u32, u32) -> Option<[u32; 15]>)]
+#[must_use]
+pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u32) -> Option<[u32; 15]> {
+    let (compression, fields) = match depth {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => return None,
+        Depth::Rgb555 => (BI_BITFIELDS, Masks::RGB555.words()),
+        Depth::Rgb565 => (BI_BITFIELDS, Masks::RGB565.words()),
+        Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0]),
+    };
+    let [red, green, blue] = fields;
+    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, 0, 0, red, green, blue, 0, 0])
 }
 
 /// オブジェクトの GetObjectA の形。
@@ -237,7 +276,7 @@ fn shape_of(object: &Object) -> Shape {
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {
             let layout = dib.layout;
-            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
+            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), layout.width(), layout.height(), layout.stride()))
         }
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
         Object::Region(_) => Shape::Region,

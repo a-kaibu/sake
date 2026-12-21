@@ -244,6 +244,21 @@ impl Files {
         self.sweep(key, storage);
     }
 
+    /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば、その道筋の長さを `len` にする (位置はそのまま) @test(sake::guests setend::the_default_host_matches_windows)
+    /// - 変える: self.lengths
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
+    pub fn resize(&mut self, key: FileKey, len: u64) {
+        let Some(file) = self.open.get(&key) else { return };
+        if let Some(known) = self.lengths.get_mut(&file.path) {
+            *known = len;
+        }
+    }
+
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約

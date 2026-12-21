@@ -6,6 +6,8 @@
 pub mod bench;
 mod borrow;
 pub mod input;
+#[cfg(kani)]
+mod proofs;
 
 pub use input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
@@ -245,6 +247,13 @@ pub enum Transfer {
         /// 内容。
         data: Payload,
     },
+    /// ファイルの長さを `len` にする (切り詰めるか、0 で伸ばす。SetEndOfFile)。転送量は 0。
+    Resize {
+        /// ファイル。
+        file: FileToken,
+        /// 新しい長さ。
+        len: u64,
+    },
 }
 
 /// 書き込みの内容: 要求を出した時点のゲストのメモリの写し (一つの不変のバッファ) と、まだ書いていない
@@ -313,7 +322,7 @@ impl Transfer {
     ///
     /// # 契約
     /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
-    /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
+    /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。長さを変える要求は `done` が 0 のときだけ同じ要求 (運ぶバイトが無い)。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
     ///
     /// 篩型で絞らない: 済んだ量はどの値でも (残りを返すだけ)
@@ -330,6 +339,7 @@ impl Transfer {
                 offset: offset.checked_add(done)?,
                 data: data.skip(usize::try_from(done).ok()?)?,
             }),
+            Transfer::Resize { file, len } => (done == 0).then_some(Transfer::Resize { file: *file, len: *len }),
         }
     }
 }

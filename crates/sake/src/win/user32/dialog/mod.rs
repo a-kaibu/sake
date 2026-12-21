@@ -349,7 +349,6 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         menu: None,
         big_icon: 0,
         system_menu: None,
-        frame_changed: false,
         family: shape.family,
         children: Vec::new(),
         role: shape.role,

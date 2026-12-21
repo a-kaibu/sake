@@ -68,7 +68,7 @@ impl JsHost {
 
     /// # 契約
     /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
-    /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)
+    /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)、長さを変える要求なら (0, 空)
     ///
     /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
     #[flux_rs::spec(fn(&Transfer) -> Result<(u64, Vec<u8>), StorageError>)]
@@ -85,6 +85,10 @@ impl JsHost {
                 let put = imports::write(file.0, *offset, data.bytes());
                 let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
                 Ok((put, Vec::new()))
+            }
+            Transfer::Resize { file, len } => {
+                imports::resize(file.0, *len).map_err(|code| storage_error(i64::from(code)))?;
+                Ok((0, Vec::new()))
             }
         }
     }

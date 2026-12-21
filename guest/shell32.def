@@ -4,3 +4,4 @@ SHGetSpecialFolderPathA@16
 SHGetMalloc@4
 SHGetSpecialFolderLocation@12
 SHGetPathFromIDListA@8
+DragAcceptFiles@8

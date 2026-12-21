@@ -1,0 +1,8 @@
+showcursor: start
+hide=0xfffffffe error=0x000004d2
+hide.again=0xfffffffd error=0x000004d2
+show=0xfffffffe error=0x000004d2
+show.again=0xffffffff error=0x000004d2
+show.more=0x00000000 error=0x000004d2
+hide.last=0xffffffff error=0x000004d2
+showcursor: end

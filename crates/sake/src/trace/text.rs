@@ -215,6 +215,9 @@ pub fn line(event: &Event) -> String {
         Event::Submit { ticket, transfer: Transfer::Write { file, offset, data }, now } => {
             format!("submit {} {} {} write {} {offset} {}", io(ticket.io), ticket.part, now.nanos(), file.0, hex(data.bytes()))
         }
+        Event::Submit { ticket, transfer: Transfer::Resize { file, len }, now } => {
+            format!("submit {} {} {} resize {} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
+        }
         Event::Cancel { io: key, now } => format!("cancel {} {}", io(*key), now.nanos()),
         Event::Poll { now, finished: None } => format!("poll {} none", now.nanos()),
         Event::Poll { now, finished: Some(polled) } => format!(
@@ -612,7 +615,9 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             let transfer = match kind {
                 "read" => Transfer::Read { file, offset, len: words.u32()? },
                 "write" => Transfer::Write { file, offset, data: crate::host::Payload::new(words.hex()?) },
-                _ => return Err(words.bad("read か write")),
+                // 長さを変える要求は位置の欄に新しい長さを書く。
+                "resize" => Transfer::Resize { file, len: offset },
+                _ => return Err(words.bad("read か write か resize")),
             };
             Event::Submit { ticket, transfer, now }
         }

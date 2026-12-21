@@ -126,6 +126,8 @@ pub enum Param {
         hwnd: Hwnd,
         /// 枠を変える前のクライアントの長方形 (画面の座標)。
         client: super::Rect,
+        /// 後ろの窓 (WINDOWPOS の hwndInsertAfter)。
+        after: u32,
         /// SWP_* の組。
         flags: u32,
     },
@@ -229,6 +231,15 @@ pub enum Effect {
         menu: u32,
         /// 非活性の色で描くか。
         inactive: bool,
+    },
+    /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
+    Unplace(Hwnd),
+    /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
+    ExStyle {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい拡張様式。
+        value: u32,
     },
 }
 
@@ -518,7 +529,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 dc = Some(handle);
                 Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
-            Param::Framed { hwnd, client, flags } => {
+            Param::Framed { hwnd, client, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let moved = (window.client.left, window.client.top) != (client.left, client.top);
                 let sized = window.client.size() != client.size();
@@ -527,7 +538,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                     (true, true) => flags,
                     (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
-                let value = WindowPos { hwnd, after: 0, rect: position(window.window), flags };
+                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }

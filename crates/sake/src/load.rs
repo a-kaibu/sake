@@ -8,6 +8,9 @@ use kome::{Access, BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 use crate::end::{Broken, End, Unsupported};
 use crate::guest::{GRANULE, PAGE, Va, host_len};
+
+#[cfg(kani)]
+mod proofs;
 use crate::pe::{Image, Import};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
@@ -161,7 +164,7 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
 /// 書ける) のページなら `patched` に足す (基底 `base` でのページの先頭)。
 ///
 /// # 契約
-/// - 後: `at` と `at + 3` のページは写しでなく、写しだった書き込める節のページは `patched` に一度だけある
+/// - 後: `at` と `at + 3` のページは写しでなく、写しだった書き込める節のページは `patched` に一度だけある @kani(load_touch_marks_writable_pages)
 /// - 変える: copies, patched
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)

@@ -1,4 +1,8 @@
-//! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile)。
+//! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile・SetEndOfFile)。
+//!
+//! SetEndOfFile (Windows 実機 guest/setend.golden): ファイルの長さを今の位置にする (縮めるか、0 で伸ばす)。位置は動かさず、
+//! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
+//! FALSE。
 
 use crate::win::cases::Kernel32Case;
 use kome::{
@@ -19,10 +23,11 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetStdHandle", get_std_handle),
     api!(Kernel32, "ReadFile", read_file),
     api!(Kernel32, "WriteFile", write_file),
+    api!(Kernel32, "SetEndOfFile", set_end_of_file),
 ];
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
@@ -46,6 +51,43 @@ fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<R
         _ => return ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
     };
     Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
+/// - 拒む: 疑似ハンドル、ファイルでないカーネルのオブジェクトかコンソールかレジストリのハンドル (Windows で測っていない)、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED で FALSE。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置を変えず最後のエラーも変えずに TRUE @test(sake::guests setend::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "SetEndOfFile";
+    pseudo(API, handle)?;
+    let Some(object) = ctx.core().handles.get(Handle(handle)) else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    };
+    let key = match object {
+        Object::File(key) => key,
+        Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
+        Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => {
+            return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
+        }
+    };
+    let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+    if !open.writable() {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if open.busy() {
+        return Err(unsupported(API, Kernel32Case::ConcurrentSyncReadWrite));
+    }
+    let (token, len) = (open.token(), open.position());
+    let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Resize { file: token, len }), Some(key))? else {
+        return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
+    };
+    let direction = Direction::Resize { len };
+    Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), count: Va::new(0), error: None, fault: None, settled: false }))
 }
 
 /// 同期の読み書きの、向きごとに違う部分。

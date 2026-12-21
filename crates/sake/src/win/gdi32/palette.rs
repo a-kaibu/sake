@@ -1,4 +1,4 @@
-//! 論理パレット: CreatePalette・GetPaletteEntries・SelectPalette・RealizePalette と、GetObjectA のパレット。
+//! 論理パレット: CreatePalette・CreateHalftonePalette・GetPaletteEntries・SelectPalette・RealizePalette と、GetObjectA のパレット。
 //!
 //! 全て Windows 実機 (guest/palette.golden、32 ビットの画面) で測った。項目は PALETTEENTRY の 4 バイトをそのまま
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
@@ -18,15 +18,17 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// 論理パレットの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "CreatePalette", create_palette),
     api!(Gdi32, "GetPaletteEntries", get_palette_entries),
     api!(Gdi32, "SelectPalette", select_palette),
     api!(Gdi32, "RealizePalette", realize_palette),
     api!(Gdi32, "SetPaletteEntries", set_palette_entries),
+    api!(Gdi32, "CreateHalftonePalette", create_halftone_palette),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/halftone_table.rs"));
 /// LOGPALETTE の版。
 const VERSION: u16 = 0x300;
 /// 作れると測った項目の数の上限。
@@ -62,6 +64,23 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = ctx.dll_mut().insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
+/// - 拒む: 画面の DC でも NULL でもない DC なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 測った 256 項目 [`HALFTONE_ENTRIES`] の論理パレットを作ってハンドルを返す。画面の DC と NULL で同じで、最後のエラーは変えない (Windows 実機 guest/halftone.golden) @test(sake::guests halftone::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
+fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "CreateHalftonePalette";
+    if dc != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc)?.surface, Surface::Screen) {
+        return Err(unsupported(API, Gdi32Case::HalftoneOtherDc));
+    }
+    let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec())).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

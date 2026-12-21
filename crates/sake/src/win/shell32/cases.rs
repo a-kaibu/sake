@@ -5,6 +5,7 @@ cases! {
     Shell32Case, Shell32 {
         CreateFlag = "作る指定",
         ForeignItemList = "sake が作っていない ITEMIDLIST",
+        DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",
         HeapExhausted = "ITEMIDLIST のブロックを取れないヒープ",
         UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",

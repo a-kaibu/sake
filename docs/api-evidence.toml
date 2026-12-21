@@ -1198,3 +1198,105 @@ apis = ["ole32!OleInitialize", "ole32!CoInitialize"]
 clauses = []
 kani = "init_step_rule"
 domain = "COM の初期化の回数の全ての値での次の回数と答え。最後のエラーと OLE の回数は guest/oleinit.c と guest/coinit.c の縦断試験。"
+
+[[check]]
+apis = ["user32!GetSystemMenu"]
+clauses = []
+kani = "user_measured_system_menu_style"
+domain = "GetSystemMenu の測った様式"
+
+[[check]]
+apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
+clauses = []
+kani = "user_system_menu_items"
+domain = "GetSystemMenu の項目"
+
+[[check]]
+apis = ["user32!InsertMenuItemA"]
+clauses = []
+kani = "user_insert_menu_item_shape"
+domain = "InsertMenuItemA の MENUITEMINFOA の形"
+
+[[check]]
+apis = ["user32!CharPrevA"]
+clauses = []
+kani = "user_char_prev_offset"
+domain = "CharPrevA の戻る位置"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_frame_request"
+domain = "SetWindowPos の枠を変える形"
+
+[[check]]
+apis = ["kernel32!VirtualQuery"]
+clauses = []
+kani = "load_touch_marks_writable_pages"
+domain = "VirtualQuery が断る再配置で書き換えたページ"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_style_change_asks"
+domain = "WM_STYLECHANGED の既定の処理がアイコンを尋ねるか"
+
+[[check]]
+apis = ["shell32!DragAcceptFiles"]
+clauses = []
+kani = "user_accept_files_style"
+domain = "DragAcceptFiles の拡張様式"
+
+[[check]]
+apis = ["user32!GetDC", "user32!ReleaseDC"]
+clauses = []
+kani = "user_screen_window"
+domain = "GetDC・ReleaseDC の画面の DC のウィンドウ"
+
+[[check]]
+apis = ["kernel32!SetEndOfFile"]
+clauses = []
+kani = "host_resize_has_no_continuation"
+domain = "SetEndOfFile の長さを変える要求"
+
+[[check]]
+apis = ["user32!ShowCursor"]
+clauses = []
+kani = "user_cursor_shown_after"
+domain = "全ての数"
+
+[[check]]
+apis = ["gdi32!SetMapMode", "gdi32!GetMapMode"]
+clauses = []
+kani = "gdi_map_mode_step"
+domain = "全ての形"
+
+[[check]]
+apis = ["gdi32!CreateDIBSection"]
+clauses = []
+kani = "gdi_dib_usage"
+domain = "全ての使い方"
+
+[[check]]
+apis = ["gdi32!GetObjectA"]
+clauses = []
+kani = "gdi_dib_section_rest"
+domain = "全ての DIB"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_changing_sizes"
+domain = "全ての旗と様式"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_move_window_case"
+domain = "全ての様式"
+
+[[check]]
+apis = ["gdi32!CreateHalftonePalette"]
+clauses = []
+kani = "gdi_halftone_flags"
+domain = "全ての番号"
