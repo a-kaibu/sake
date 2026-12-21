@@ -5,6 +5,7 @@
  *   無い字、0 で終わらない中身、途中の 0、CF_LOCALE を置いたとき、二つの文字の形式を置いたとき、遅い描画のとき。
  * - 通し番号の進み方と、WM_CLIPBOARDUPDATE の wParam。
  * - 置いた手と取った手: 閉じた後、もう一度開いた後、空にした後。
+ * - 持ち主を壊すとき: 描いた形式だけ、描いていない形式、開いたまま。
  * - 見る窓の鎖: 二つ目の窓、鎖の途中を外す、窓を壊す、無い窓。
  * - 小さい引数: 形式 0、名前の大きさ 0 と 1、空の優先順位。
  *
@@ -19,6 +20,8 @@ static HWND second;
 static HWND dead;
 static UINT custom;
 static DWORD sequence;
+/* 壊すときの順を書くか。 */
+static BOOL watched;
 
 static DWORD window_name(HWND hwnd) {
     return hwnd == NULL ? 0u : hwnd == first ? 1u : hwnd == second ? 2u : hwnd == dead ? 3u : 9u;
@@ -29,7 +32,7 @@ static UINT format_name(UINT format) {
 }
 
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if ((msg >= 0x0305u && msg <= 0x030Du) || msg == WM_CLIPBOARDUPDATE) {
+    if ((msg >= 0x0305u && msg <= 0x030Du) || msg == WM_CLIPBOARDUPDATE || (watched && (msg == WM_DESTROY || msg == WM_NCDESTROY))) {
         BOOL windows = msg == WM_DRAWCLIPBOARD || msg == WM_CHANGECBCHAIN;
         put("  message window=");
         put_hex(window_name(hwnd));
@@ -275,6 +278,53 @@ static void handles(void) {
     CloseClipboard();
 }
 
+/* 持ち主を壊す。 */
+static void dying(void) {
+    watched = TRUE;
+    dead = window();
+    SetLastError(MARK);
+    put("dying.plain:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    SetClipboardData(CF_TEXT, text("kept"));
+    CloseClipboard();
+    sequence = GetClipboardSequenceNumber();
+    DestroyWindow(dead);
+    steps("  sequence");
+    line("  owner", window_name(GetClipboardOwner()));
+    OpenClipboard(first);
+    formats();
+    CloseClipboard();
+    /* 描いていない形式を、手続きが描かない (WM_RENDERALLFORMATS で開かない)。 */
+    dead = window();
+    put("dying.delayed:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    SetClipboardData(custom, text("kept"));
+    SetClipboardData(CF_TEXT, NULL);
+    CloseClipboard();
+    sequence = GetClipboardSequenceNumber();
+    DestroyWindow(dead);
+    steps("  sequence");
+    OpenClipboard(first);
+    formats();
+    CloseClipboard();
+    /* 開いたままの持ち主。 */
+    dead = window();
+    put("dying.open:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    SetClipboardData(CF_TEXT, text("kept"));
+    SetClipboardData(custom, NULL);
+    sequence = GetClipboardSequenceNumber();
+    DestroyWindow(dead);
+    steps("  sequence");
+    line("  opened", (DWORD)OpenClipboard(first));
+    formats();
+    CloseClipboard();
+    watched = FALSE;
+}
+
 /* 見る窓の鎖と知らせ。 */
 static void chains(void) {
     HWND third;
@@ -387,6 +437,7 @@ void entry(void) {
     line("layout", (DWORD)GetKeyboardLayout(0));
     synthesized();
     handles();
+    dying();
     chains();
     small();
     OpenClipboard(first);
