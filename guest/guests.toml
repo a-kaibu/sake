@@ -2139,3 +2139,14 @@ about = "932 の ASCII でない文字の並べ方の主の重みを書くゲス
 name = "timerzero"
 about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
 golden = true
+
+[[guest]]
+name = "pathgrid"
+about = "shlwapi のパスの関数 (A) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgrid.c`、中身は `guest/pathgrid.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pathgridw"
+about = "shlwapi のパスの関数 (W) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgridw.c`、中身は `guest/pathgrid.h`)。"
+golden = true

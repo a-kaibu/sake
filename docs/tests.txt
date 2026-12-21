@@ -1129,6 +1129,10 @@ sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
+sake::guests pathgrid::any_working_host_matches_windows
+sake::guests pathgrid::the_default_host_matches_windows
+sake::guests pathgridw::any_working_host_matches_windows
+sake::guests pathgridw::the_default_host_matches_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
