@@ -185,6 +185,7 @@ static void reserved(void) {
     line("copy.written.protect_writecopy.ret", (DWORD)ret);
     line("copy.written.protect_writecopy.error", GetLastError());
     line("copy.written.protect_writecopy.old", old);
+    query("copy.written.protect_writecopy.query", c, c + 0x3000);
     old = 0xEEEEEEEEu;
     SetLastError(MARK);
     ret = VirtualProtect((LPVOID)c, 0x1000, PAGE_READWRITE, &old);

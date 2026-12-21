@@ -205,6 +205,11 @@ static void views(void) {
     line("  ret", (DWORD)ret);
     line("  error", GetLastError());
     line("  old", old);
+    query("view.protect_writecopy.query", v1, v1);
+    *(volatile DWORD *)(v1 + 0x18) = 0x42424242u;
+    line("view.protect_writecopy.written", *(volatile DWORD *)(v1 + 0x18));
+    line("view.protect_writecopy.shared", *(volatile DWORD *)(v2 + 0x18));
+    query("view.protect_writecopy.query_written", v1, v1);
     SetLastError(MARK);
     ret = VirtualFree((LPVOID)v1, 0, MEM_RELEASE);
     put("view.virtualfree:\r\n");
