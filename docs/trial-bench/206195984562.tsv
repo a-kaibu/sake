@@ -1,17 +1,17 @@
 # 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	306
 calls.captured	0
-end	Unsupported(Api { api: "RegisterClassExA", case: User32(User32Case::OtherClassStyle「CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式」) })
+end	Unsupported(Import { module: "OLE32.DLL", symbol: "CLSIDFromString" })
 frame_gap.count	0
 frame_gap.max	0
 frame_gap.p50	0
 frame_gap.p95	0
 frames	0
 growth.backings	7
-growth.compiled	5244959
+growth.compiled	5245040
 growth.guest_bytes	5324800
 growth.handles	0
-growth.interpreted	18566
+growth.interpreted	18802
 growth.invalidated	0
 growth.ios	0
 growth.objects	0
@@ -26,12 +26,12 @@ input_to_frame.p50	0
 input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
-missing.called	0
+missing.called	1
 peak.backings	13
-peak.compiled	5244959
+peak.compiled	5245040
 peak.guest_bytes	6680576
 peak.handles	3
-peak.interpreted	18566
+peak.interpreted	18802
 peak.invalidated	0
 peak.ios	0
 peak.objects	3
@@ -44,20 +44,20 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	3930
+stat.fallback.cold	3985
 stat.fallback.inside	0
 stat.fallback.short	16
 stat.fallback.unplaced	0
-stat.jit.calls	1251
-stat.jit.compiled	5244959
+stat.jit.calls	1255
+stat.jit.compiled	5245040
 stat.jit.deduped	10
 stat.jit.flushes	0
-stat.jit.interpreted	18566
+stat.jit.interpreted	18802
 stat.jit.invalidated	0
 stat.jit.links	306
 stat.jit.optimized	363
-stat.jit.optimized_steps	5244959
+stat.jit.optimized_steps	5245040
 stat.jit.translated	363
 stat.run.peak_guest_bytes	6680576
-stat.run.steps	5263525
-steps.total	5263525
+stat.run.steps	5263842
+steps.total	5263842
