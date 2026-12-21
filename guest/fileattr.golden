@@ -1,1 +1,95 @@
-pending
+fileattr: start
+compare.equal result=0x00000000 error=0x000004d2
+compare.low_less result=0xffffffff error=0x000004d2
+compare.low_greater result=0x00000001 error=0x000004d2
+compare.high_less result=0xffffffff error=0x000004d2
+compare.high_greater result=0x00000001 error=0x000004d2
+compare.top_bit result=0x00000001 error=0x000004d2
+compare.low_top_bit result=0x00000001 error=0x000004d2
+compare.zero result=0x00000000 error=0x000004d2
+compare.max result=0x00000001 error=0x000004d2
+local.fixed result=0x00000001 error=0x000004d2
+local.fixed.matches_bias=0x00000001 round_trip=0x00000001
+local.zero_high result=0x00000001 error=0x000004d2
+local.zero_high.matches_bias=0x00000001 round_trip=0x00000001
+local.large result=0x00000001 error=0x000004d2
+local.large.matches_bias=0x00000001 round_trip=0x00000001
+local.same_buffer result=0x00000001 error=0x000004d2
+disk.null result=0x00000001 error=0x000004d2
+disk.null.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.null.ex result=0x00000001 error=0x000004d2
+disk.null.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.root result=0x00000001 error=0x000004d2
+disk.root.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.root.ex result=0x00000001 error=0x000004d2
+disk.root.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.lower result=0x00000001 error=0x000004d2
+disk.lower.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.lower.ex result=0x00000001 error=0x000004d2
+disk.lower.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.no_slash result=0x00000001 error=0x000004d2
+disk.no_slash.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.no_slash.ex result=0x00000001 error=0x000004d2
+disk.no_slash.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.dot result=0x00000001 error=0x000004d2
+disk.dot.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.dot.ex result=0x00000001 error=0x000004d2
+disk.dot.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.subdir result=0x00000001 error=0x000004d2
+disk.subdir.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
+disk.subdir.ex result=0x00000001 error=0x000004d2
+disk.subdir.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+disk.missing_drive result=0x00000000 error=0x00000003
+disk.missing_drive.ex result=0x00000000 error=0x00000003
+disk.missing_dir result=0x00000000 error=0x00000002
+disk.missing_dir.ex result=0x00000000 error=0x00000003
+disk.ex_only_total result=0x00000001 error=0x000004d2
+disk.ex_all_null result=0x00000001 error=0x000004d2
+disk.only_sectors result=0x00000001 error=0x000004d2
+disk.only_clusters result=0x00000001 error=0x000004d2
+attr.created result=0x00000020 error=0x000004d2
+attr.readonly result=0x00000001 error=0x000004d2
+  attr.readonly result=0x00000001 error=0x000004d2
+attr.readonly.open_write result=0x00000000 error=0x00000005
+attr.readonly.open_read result=0x00000001 error=0x00000000
+attr.readonly.create_always result=0x00000000 error=0x00000005
+attr.readonly.delete result=0x00000000 error=0x00000005
+attr.readonly.copy result=0x00000001 error=0x00000000
+attr.readonly.copy.to result=0x00000021 error=0x000004d2
+attr.readonly.copy_onto result=0x00000000 error=0x00000005
+attr.readonly.move result=0x00000001 error=0x000004d2
+attr.readonly.move.to result=0x00000021 error=0x000004d2
+attr.normal result=0x00000001 error=0x000004d2
+  attr.normal result=0x00000080 error=0x000004d2
+attr.zero result=0x00000001 error=0x000004d2
+  attr.zero result=0x00000080 error=0x000004d2
+attr.hidden_system result=0x00000001 error=0x000004d2
+  attr.hidden_system result=0x00000006 error=0x000004d2
+attr.archive result=0x00000001 error=0x000004d2
+  attr.archive result=0x00000020 error=0x000004d2
+attr.temporary result=0x00000001 error=0x000004d2
+  attr.temporary result=0x00000100 error=0x000004d2
+attr.normal_with_others result=0x00000001 error=0x000004d2
+  attr.normal_with_others result=0x00000001 error=0x000004d2
+attr.directory_bit result=0x00000001 error=0x000004d2
+  attr.directory_bit result=0x00000080 error=0x000004d2
+attr.compressed_bit result=0x00000001 error=0x000004d2
+  attr.compressed_bit result=0x00000080 error=0x000004d2
+attr.not_indexed result=0x00000001 error=0x000004d2
+  attr.not_indexed result=0x00002000 error=0x000004d2
+attr.offline result=0x00000001 error=0x000004d2
+  attr.offline result=0x00001000 error=0x000004d2
+attr.unknown_bit result=0x00000001 error=0x000004d2
+  attr.unknown_bit result=0x00000080 error=0x000004d2
+attr.missing result=0x00000000 error=0x00000002
+  attr.missing result=0xffffffff error=0x00000002
+attr.missing_dir result=0x00000000 error=0x00000003
+  attr.missing_dir result=0xffffffff error=0x00000003
+attr.dir_readonly result=0x00000001 error=0x000004d2
+  attr.dir_readonly result=0x00000011 error=0x000004d2
+attr.dir_normal result=0x00000001 error=0x000004d2
+  attr.dir_normal result=0x00000010 error=0x000004d2
+attr.dir_hidden result=0x00000001 error=0x000004d2
+  attr.dir_hidden result=0x00000012 error=0x000004d2
+attr.dir_zero result=0x00000001 error=0x000004d2
+  attr.dir_zero result=0x00000010 error=0x000004d2

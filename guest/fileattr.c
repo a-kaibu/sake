@@ -21,7 +21,7 @@ IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT BOOL WINAPI MoveFileA(LPCSTR from, LPCSTR to);
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail_if_exists);
-IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);
+IMPORT BOOL WINAPI MoveFileExA(LPCSTR from, LPCSTR to, DWORD flags);
 
 #define MARK 1234u
 
@@ -233,6 +233,189 @@ static void attribute_changes(void) {
     SetFileAttributesA("c.tmp", 0x80u);
 }
 
+/* 属性の一つの立つ所ずつを、ふつうに戻したファイルとディレクトリへ立てて、残る属性を書く。 */
+static void each_bit(void) {
+    DWORD bit;
+    char label[32];
+    make("e.tmp");
+    CreateDirectoryA("e.dir", NULL);
+    for (bit = 0; bit < 32; bit++) {
+        DWORD file_done;
+        DWORD dir_done;
+        DWORD file_attributes;
+        DWORD dir_attributes;
+        DWORD file_error;
+        DWORD dir_error;
+        SetFileAttributesA("e.tmp", 0x80u);
+        SetFileAttributesA("e.dir", 0x80u);
+        SetLastError(MARK);
+        file_done = (DWORD)SetFileAttributesA("e.tmp", 1u << bit);
+        file_error = GetLastError();
+        file_attributes = GetFileAttributesA("e.tmp");
+        SetLastError(MARK);
+        dir_done = (DWORD)SetFileAttributesA("e.dir", 1u << bit);
+        dir_error = GetLastError();
+        dir_attributes = GetFileAttributesA("e.dir");
+        label[0] = 'b';
+        label[1] = (char)('0' + bit / 10);
+        label[2] = (char)('0' + bit % 10);
+        label[3] = 0;
+        put("bit.");
+        put(label);
+        put_value(" file", file_done);
+        put_value(" error", file_error);
+        put_value(" now", file_attributes);
+        put_value(" dir", dir_done);
+        put_value(" error", dir_error);
+        put_value(" now", dir_attributes);
+        put("\r\n");
+    }
+    SetFileAttributesA("e.tmp", 0x80u);
+    SetFileAttributesA("e.dir", 0x80u);
+    DeleteFileA("e.tmp");
+    RemoveDirectoryA("e.dir");
+}
+
+/* CreateFileA で作るときの属性の引数が、作ったファイルに残るか。 */
+static void created_with(const char *label, DWORD disposition, DWORD attributes) {
+    HANDLE file;
+    SetLastError(MARK);
+    file = CreateFileA("f.tmp", GENERIC_READ | GENERIC_WRITE, 0, NULL, disposition, attributes, NULL);
+    answer(label, file != INVALID_HANDLE_VALUE);
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    put("  ");
+    attributes_of(label, "f.tmp");
+}
+
+static void creations(void) {
+    static const DWORD values[] = {0x1u, 0x2u, 0x4u, 0x6u, 0x20u, 0x80u, 0x100u, 0x1000u, 0x2000u, 0x10u, 0x800u, 0x40u, 0x4000u, 0};
+    static const char *const names[] = {"create.readonly", "create.hidden", "create.system", "create.hidden_system",
+        "create.archive", "create.normal", "create.temporary", "create.offline", "create.not_indexed", "create.directory_bit",
+        "create.compressed_bit", "create.device_bit", "create.encrypted_bit", "create.zero"};
+    DWORD i;
+    for (i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
+        created_with(names[i], CREATE_NEW, values[i]);
+        SetFileAttributesA("f.tmp", 0x80u);
+        DeleteFileA("f.tmp");
+    }
+    /* 隠しのファイルへ隠しを付けずに CREATE_ALWAYS、付けて CREATE_ALWAYS、OPEN_EXISTING の属性は変えない。 */
+    created_with("over.hidden.first", CREATE_NEW, 0x2u);
+    created_with("over.hidden.create_always_plain", 2u, 0x80u);
+    created_with("over.hidden.create_always_hidden", 2u, 0x2u);
+    created_with("over.hidden.create_always_hidden_readonly", 2u, 0x3u);
+    SetFileAttributesA("f.tmp", 0x2u);
+    created_with("over.hidden.truncate_plain", 5u, 0x80u);
+    created_with("over.hidden.open_always_plain", 4u, 0x1u);
+    created_with("over.hidden.open_existing_readonly", 3u, 0x1u);
+    SetFileAttributesA("f.tmp", 0x4u);
+    created_with("over.system.create_always_plain", 2u, 0x80u);
+    created_with("over.system.create_always_system", 2u, 0x4u);
+    SetFileAttributesA("f.tmp", 0x80u);
+    created_with("over.normal.create_always_hidden", 2u, 0x2u);
+    SetFileAttributesA("f.tmp", 0x1u);
+    created_with("over.readonly.truncate", 5u, 0x80u);
+    created_with("over.readonly.open_always_rw", 4u, 0x80u);
+    SetFileAttributesA("f.tmp", 0x100u);
+    created_with("over.temporary.create_always_plain", 2u, 0x80u);
+    SetFileAttributesA("f.tmp", 0x80u);
+    DeleteFileA("f.tmp");
+}
+
+/* 読み取り専用・隠しの先への写しと置き換え、開いたままのファイルの属性、読み取り専用のディレクトリ。 */
+static void targets(void) {
+    HANDLE file;
+    DWORD done = 0;
+    make("g.tmp");
+    make("h.tmp");
+    SetFileAttributesA("h.tmp", 0x1u);
+    SetLastError(MARK);
+    answer("target.replace_readonly", (DWORD)MoveFileExA("g.tmp", "h.tmp", 1u));
+    attributes_of("target.replace_readonly.from", "g.tmp");
+    attributes_of("target.replace_readonly.to", "h.tmp");
+    SetFileAttributesA("h.tmp", 0x2u);
+    SetLastError(MARK);
+    answer("target.copy_onto_hidden", (DWORD)CopyFileA("g.tmp", "h.tmp", FALSE));
+    attributes_of("target.copy_onto_hidden.to", "h.tmp");
+    SetFileAttributesA("h.tmp", 0x4u);
+    SetLastError(MARK);
+    answer("target.copy_onto_system", (DWORD)CopyFileA("g.tmp", "h.tmp", FALSE));
+    attributes_of("target.copy_onto_system.to", "h.tmp");
+    SetFileAttributesA("h.tmp", 0x2u);
+    SetLastError(MARK);
+    answer("target.replace_hidden", (DWORD)MoveFileExA("g.tmp", "h.tmp", 1u));
+    attributes_of("target.replace_hidden.from", "g.tmp");
+    attributes_of("target.replace_hidden.to", "h.tmp");
+    SetFileAttributesA("g.tmp", 0x80u);
+    SetFileAttributesA("h.tmp", 0x80u);
+    DeleteFileA("g.tmp");
+    make("g.tmp");
+    SetFileAttributesA("g.tmp", 0x2u | 0x100u);
+    SetLastError(MARK);
+    answer("target.copy_hidden_source", (DWORD)CopyFileA("g.tmp", "i.tmp", FALSE));
+    attributes_of("target.copy_hidden_source.to", "i.tmp");
+    SetLastError(MARK);
+    answer("target.move_hidden_source", (DWORD)MoveFileA("g.tmp", "j.tmp"));
+    attributes_of("target.move_hidden_source.to", "j.tmp");
+    SetFileAttributesA("i.tmp", 0x80u);
+    SetFileAttributesA("j.tmp", 0x80u);
+    DeleteFileA("h.tmp");
+    DeleteFileA("i.tmp");
+    DeleteFileA("j.tmp");
+
+    make("k.tmp");
+    file = CreateFileA("k.tmp", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0x80u, NULL);
+    set("open.exclusive.readonly", "k.tmp", 0x1u);
+    SetLastError(MARK);
+    answer("open.exclusive.write_after", (DWORD)WriteFile(file, "CD", 2, &done, NULL));
+    CloseHandle(file);
+    SetFileAttributesA("k.tmp", 0x80u);
+    DeleteFileA("k.tmp");
+
+    CreateDirectoryA("r.dir", NULL);
+    SetFileAttributesA("r.dir", 0x1u);
+    SetLastError(MARK);
+    file = CreateFileA("r.dir\\in.tmp", GENERIC_WRITE, 0, NULL, CREATE_NEW, 0x80u, NULL);
+    answer("rodir.create_inside", file != INVALID_HANDLE_VALUE);
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    SetLastError(MARK);
+    answer("rodir.delete_inside", (DWORD)DeleteFileA("r.dir\\in.tmp"));
+    SetLastError(MARK);
+    answer("rodir.mkdir_inside", (DWORD)CreateDirectoryA("r.dir\\sub", NULL));
+    RemoveDirectoryA("r.dir\\sub");
+    SetLastError(MARK);
+    answer("rodir.rename", (DWORD)MoveFileA("r.dir", "s.dir"));
+    attributes_of("rodir.rename.to", "s.dir");
+    SetLastError(MARK);
+    answer("rodir.remove", (DWORD)RemoveDirectoryA("s.dir"));
+    attributes_of("rodir.remove.after", "s.dir");
+    SetFileAttributesA("s.dir", 0x80u);
+    RemoveDirectoryA("s.dir");
+    RemoveDirectoryA("r.dir");
+
+    make("t.tmp");
+    set("name.trailing_slash", "t.tmp\\", 0x1u);
+    set("name.empty", "", 0x1u);
+    set("name.dot_dir", ".\\t.tmp", 0x2u);
+    SetFileAttributesA("t.tmp", 0x80u);
+    DeleteFileA("t.tmp");
+}
+
+/* ディスクの空きを問う名前の形。 */
+static void more_disks(void) {
+    make("u.tmp");
+    CreateDirectoryA("v.dir", NULL);
+    free_space("disk.file", "u.tmp");
+    free_space("disk.rel_dir_no_slash", "v.dir");
+    free_space("disk.rel_dir_slash", "v.dir\\");
+    free_space("disk.windows_no_slash", "C:\\Windows");
+    free_space("disk.empty", "");
+    free_space("disk.forward_slash", "C:/");
+    free_space("disk.backslash_only", "\\");
+    free_space("disk.long_prefix", "\\\\?\\C:\\");
+    DeleteFileA("u.tmp");
+    RemoveDirectoryA("v.dir");
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fileattr: start\r\n");
@@ -240,6 +423,10 @@ void entry(void) {
     local_times();
     free_spaces();
     attribute_changes();
+    each_bit();
+    creations();
+    targets();
+    more_disks();
     DeleteFileA("a.tmp");
     DeleteFileA("b.tmp");
     DeleteFileA("c.tmp");
