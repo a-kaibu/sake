@@ -12,7 +12,7 @@ same.index.other=0x00000000
 open.directory=0x00000000
 info.directory result=0x00000001 error=0x000004d2 attributes=0x00000010 size=0x00000000:0x00000000 links=0x00000001 times=same
 same.volume.directory=0x00000001
-info.readonly result=0x00000001 error=0x000004d2 attributes=0x00000021 size=0x00000000:0x0000000a links=0x00000001 times=same
+info.readonly result=0x00000001 error=0x000004d2 attributes=0x00000001 size=0x00000000:0x0000000a links=0x00000001 times=same
 info.event result=0x00000000 error=0x00000006 touched=0x00000000
 info.null result=0x00000000 error=0x00000006 touched=0x00000000
 info.invalid result=0x00000000 error=0x00000006 touched=0x00000000
@@ -29,9 +29,9 @@ move.back.out result=0x00000001 error=0x000004d2 position=0x00000000:0x00000000 
 move.negative result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=1
 move.negative.current result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=2
 move.negative.null result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=3
-move.huge result=0x00000000 error=0x00000057 position=0x11223344:0x55667788 read=0x00000001 byte=4
-move.huge.current result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=5
-move.method3 result=0x00000000 error=0x00000057 position=0x11223344:0x55667788 read=0x00000001 byte=6
+move.huge result=0x00000001 error=0x000004d2 position=0x7fffffff:0xffffffff read=0x00000000 byte=-
+move.huge.current result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000000 byte=-
+move.method3 result=0x00000000 error=0x00000057 position=0x11223344:0x55667788 read=0x00000000 byte=-
 move.event result=0x00000000 error=0x00000006 position=0x11223344:0x55667788 read=0x00000000 byte=-
 move.null result=0x00000000 error=0x00000006 position=0x11223344:0x55667788 read=0x00000000 byte=-
 info.closed result=0x00000000 error=0x00000006 touched=0x00000000

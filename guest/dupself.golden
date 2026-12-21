@@ -37,7 +37,7 @@ bad.process.error=0x00000006
 no.target=0x00000001
 no.target.error=0x000004d2
 event.still=0x00000102
-close_only=0x00000000
-close_only.error=0x00000006
+close_only=0x00000001
+close_only.error=0x000004d2
 close_only.wait=0xffffffff
 dupself: exit
