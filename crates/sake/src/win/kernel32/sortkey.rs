@@ -69,6 +69,37 @@ const SEPARATOR: u8 = 0x01;
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (測っていない値は None)
 #[flux_rs::sig(fn(&[u8], bool, CodePage) -> Option<Vec<u8>>)]
 pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
+    if let [byte] = text {
+        return single_byte_key(*byte, ignore_case, code_page);
+    }
+    sort_key_general(text, ignore_case, code_page)
+}
+
+/// 一バイトのキーは途中のバッファを作らず、一度だけ確保する。
+///
+/// # 契約
+/// - 拒む: 重みが未測定なら None
+/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える
+///
+/// 篩型で絞らない: 全ての u8 が入力になり、未測定の値は None で返す
+#[flux_rs::sig(fn(u8, bool, CodePage) -> Option<Vec<u8>>)]
+fn single_byte_key(byte: u8, ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
+    const S: u8 = SEPARATOR;
+    match weight(byte, code_page) {
+        Weight::Unmeasured => None,
+        Weight::Primary([a, b]) => Some(vec![a, b, S, S, S, S, 0]),
+        Weight::Upper([a, b]) => Some(if ignore_case { vec![a, b, S, S, S, S, 0] } else { vec![a, b, S, S, UPPER, S, S, 0] }),
+        Weight::Special([a, b]) => Some(vec![S, S, S, S, 0xFF, 0xFF, a, b, 0]),
+    }
+}
+
+/// 任意の長さのバイト列から従来の手順でキーを作る。
+///
+/// # 契約
+/// - 拒む: 未測定のバイトを含めば None
+/// - 後: 測定済みの各重みを 01 で区切り、00 で終えたキー
+#[flux_rs::sig(fn(&[u8], bool, CodePage) -> Option<Vec<u8>>)]
+fn sort_key_general(text: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
     let mut primary = Vec::new();
     let mut cases = Vec::new();
     let mut special = Vec::new();
@@ -148,8 +179,19 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::sort_key;
+    use super::{sort_key, sort_key_general};
     use crate::run::CodePage;
+
+    #[test]
+    fn single_byte_keys_match_the_general_encoder() {
+        for code_page in [CodePage::Western, CodePage::Japanese] {
+            for ignore_case in [false, true] {
+                for byte in 0..=u8::MAX {
+                    assert_eq!(sort_key(&[byte], ignore_case, code_page), sort_key_general(&[byte], ignore_case, code_page));
+                }
+            }
+        }
+    }
 
     /// 0x5C のキー: 英語 (米国) は 07 41、日本語 (日本) は 07 9A (guest/sortkey.golden と 808 の日本語の環境の測定)。
     /// 他の文字は同じ表。
