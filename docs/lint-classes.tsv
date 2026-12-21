@@ -68,8 +68,8 @@ miss-keeps-links	意味
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
+no-artifacts	意味	
 no-bulk-copies	番人	Window と Image は Clone を持たない。規則は Clone を足すことと矩形の外を写すことを止める
-no-executables	意味	
 no-local-allow	方針	lint を黙らせない
 no-pie-bins	意味	
 no-skipped-tests	方針	試験を外さない
