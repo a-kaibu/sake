@@ -457,6 +457,7 @@ sake-wasm::differential lazy::x87_state_round_trips_through_the_state_memory
 sake-wasm::differential lazy::xmm_crosses_the_state_only_when_simd_is_synced
 sake-wasm::differential limit::every_block_limit_holds_in_every_tier
 sake-wasm::differential limit::random_programs_match_the_reference_under_every_block_limit
+sake-wasm::differential link::a_block_that_stopped_running_gives_its_slot_up
 sake-wasm::differential link::a_chained_block_that_rewrites_itself_runs_the_new_instruction
 sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it
 sake-wasm::differential link::a_chained_store_through_an_alias_unlinks_the_block_it_rewrites
@@ -464,6 +465,8 @@ sake-wasm::differential link::a_gate_stops_chained_blocks
 sake-wasm::differential link::a_miss_at_a_new_address_keeps_the_links
 sake-wasm::differential link::chained_calls_returns_and_jumps_match_at_every_budget
 sake-wasm::differential link::only_the_chain_module_imports_the_link_table
+sake-wasm::differential link::three_blocks_on_one_set_swap_once_in_a_while
+sake-wasm::differential link::two_blocks_on_one_slot_both_stay_linked
 sake-wasm::differential metered::a_metered_run_matches_the_unmetered_run_and_reports_every_step
 sake-wasm::differential metered::any_metered_run_matches_and_counts_every_step
 sake-wasm::differential metered::every_code_has_its_own_block_exit
