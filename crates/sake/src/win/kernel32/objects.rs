@@ -6,7 +6,7 @@
 //!
 //! 名前の表とハンドルの数はここだけが持ち、最後のハンドルが閉じると名前が消える規則もここで一度だけ書く。
 //! 名前のバイトは [`ObjectName`] の中にあって外からは取り出せないので、種類ごとに名前の表を作り直すことは
-//! できない (規則 kernel-names も見る)。
+//! できない。
 
 use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
