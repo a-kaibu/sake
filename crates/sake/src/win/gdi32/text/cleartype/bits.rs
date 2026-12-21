@@ -99,26 +99,34 @@ impl Six {
         [red, now.0.count_ones(), blue]
     }
 
-    /// 片側だけに寄っているか。
+    /// 左から 2 標本ずつの灯りの数を並べた、三進の 3 桁の番号。色の窓は 2 標本ずつずれるので、濃さはこの番号だけで決まる。
     ///
     /// # 契約
-    /// - 後: 左端が灯り右端が灯らなければ `Some(true)`、右端が灯り左端が灯らなければ `Some(false)`、他は `None` @kani(gdi_six_side)
+    /// - 後: 左の組の数 × 9 + 中の組の数 × 3 + 右の組の数 (0 から 26) @kani(gdi_six_pairs)
     ///
-    /// 篩型で絞らない: 標本はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(Six) -> Option<bool>)]
-    pub(super) const fn side(self) -> Option<bool> {
-        match (self.0 & 1 != 0, self.0 & 0b10_0000 != 0) {
-            (true, false) => Some(true),
-            (false, true) => Some(false),
-            (true, true) | (false, false) => None,
-        }
+    /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(Six) -> u32)]
+    pub(super) const fn pairs(self) -> u32 {
+        let middle = (self.0 & 0b1100).count_ones().wrapping_mul(3);
+        (self.0 & 0b11).count_ones().wrapping_mul(9).wrapping_add(middle).wrapping_add((self.0 >> 4).count_ones())
+    }
+
+    /// 太字の縦の合成: この画素の標本と、下の行の標本 `under` のうち、番号 ([`Six::pairs`]) の大きい方。
+    ///
+    /// # 契約
+    /// - 後: 番号の大きい方。片方がもう片方の標本を全て含めば、含む方と同じ番号になる @kani(gdi_six_raised)
+    ///
+    /// 篩型で絞らない: 標本はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Six, Six) -> Six)]
+    pub(super) const fn raised(self, under: Six) -> Six {
+        if self.pairs() < under.pairs() { under } else { self }
     }
 }
 
 /// 重みを付けた灯りの数 (0 から 216) の濃さ。
 ///
 /// # 契約
-/// - 後: (`sum` × 6 + 108) / 216 の切り捨て。216 以下なら 0 から 6 @kani(gdi_coverage_level)
+/// - 後: (`sum` × 6 + 108) / 216 の切り捨て。6 を超えれば 6 @kani(gdi_coverage_level)
 ///
 /// 篩型で絞らない: 数はどの値でも (割るだけ)
 #[flux_rs::spec(fn(u32) -> u8)]
@@ -134,10 +142,10 @@ pub(super) const fn level(sum: u32) -> u8 {
     }
 }
 
-/// 三色の濃さの組の写し: 測った 123 組のうち二つだけが別の組になる。
+/// 三色の濃さの組の写し: 灯りの数え方で生じる 123 組のうち、四つだけが近い組になる。
 ///
 /// # 契約
-/// - 後: (0, 1, 0) は (0, 0, 0)、(6, 5, 6) は (5, 5, 6)、他はそのまま @kani(gdi_folded_levels)
+/// - 後: (0, 1, 0) は (0, 0, 0)、(6, 5, 6) は (5, 5, 6)、(5, 4, 6) は (4, 4, 6)、(6, 4, 5) は (5, 4, 5)、他はそのまま @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さは比べるだけ
 #[flux_rs::spec(fn([u8; 3]) -> [u8; 3])]
@@ -145,6 +153,8 @@ pub(super) const fn folded(levels: Levels) -> Levels {
     match levels {
         [0, 1, 0] => [0, 0, 0],
         [6, 5, 6] => [5, 5, 6],
+        [5, 4, 6] => [4, 4, 6],
+        [6, 4, 5] => [5, 4, 5],
         [red, green, blue] => [red, green, blue],
     }
 }
@@ -199,8 +209,8 @@ impl Samples {
     ///
     /// # 契約
     /// - 前: 像は右に `right` 画素、上に `up` 標本の余白を持つ
-    /// - 後: 画素ごとに左の `right` 個の画素の標本を重ねた ([`Six::smeared`]) 後、`up` 回、行ごとに下の行を重ねた。下の行の画素と
-    ///   逆の側に寄った画素 ([`Six::side`]) は重ねない @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_rise_unless_the_sides_oppose)
+    /// - 後: 画素ごとに左の `right` 個の画素の標本を重ねた ([`Six::smeared`]) 後、`up` 回、行ごとに下の行を重ねた
+    ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_rise_unless_the_sides_oppose)
     ///
     /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
     #[flux_rs::spec(fn(Samples, usize, usize) -> Samples)]
@@ -215,9 +225,7 @@ impl Samples {
         for _ in 0..up {
             let below = cells.get(self.width..).unwrap_or_default().to_vec();
             for (cell, under) in cells.iter_mut().zip(below) {
-                if !matches!((cell.side(), under.side()), (Some(here), Some(there)) if here != there) {
-                    *cell = cell.or(under);
-                }
+                *cell = cell.raised(under);
             }
         }
         self.cells = cells;
