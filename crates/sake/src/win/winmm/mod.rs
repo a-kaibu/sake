@@ -13,6 +13,7 @@ pub mod errortext;
 pub mod joystick;
 pub mod mci;
 pub mod mixer;
+mod movie;
 mod needs;
 pub mod timer;
 
