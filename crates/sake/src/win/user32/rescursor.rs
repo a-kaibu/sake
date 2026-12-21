@@ -134,20 +134,12 @@ pub(crate) fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 fn wide_text_key(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    let mut text = Vec::new();
-    let mut addr = Va::new(name);
-    loop {
-        let mut unit = [0u8; 2];
-        if let Err(reply) = abi::read_into(process, env, addr, &mut unit).or_raise(at)? {
-            return Ok(Err(reply));
-        }
-        match u16::from_le_bytes(unit) {
-            0 => break,
-            _ if text.len() >= WIDE_NAME_LIMIT => return Err(unsupported(api, User32Case::NameOver256Bytes)),
-            unit => text.push(ascii_unit(unit).ok_or(unsupported(api, User32Case::NonAsciiResourceName))?),
-        }
-        addr = addr.wrapping_add(2);
-    }
+    let text = match abi::read_wide(process, env, Va::new(name), WIDE_NAME_LIMIT.saturating_add(1)).or_raise(at)? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, User32Case::NameOver256Bytes)),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let text: Vec<u8> = text.units().iter().map(|unit| ascii_unit(*unit)).collect::<Option<_>>().ok_or(unsupported(api, User32Case::NonAsciiResourceName))?;
     ascii_key(api, &text, hash).map(Ok)
 }
 

@@ -210,14 +210,15 @@ mod pe_object {
     fn key(key: &Key) -> String {
         match key {
             Key::Id(id) => format!("#{id}"),
-            Key::Name(units) => String::from_utf16_lossy(units),
+            // 名前は単位の並びのまま比べる (対になっていないサロゲートを U+FFFD に潰すと別の名前が同じに見える)。
+            Key::Name(units) => format!("{:?}", sake::text::Wtf8::from_units(units)),
         }
     }
 
     fn object_key(entry: object::pe::ImageResourceDirectoryEntry, directory: ResourceDirectory<'_>) -> Option<String> {
         match entry.name_or_id() {
             ResourceNameOrId::Id(id) => Some(format!("#{id}")),
-            ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| String::from_utf16_lossy(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>())),
+            ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| format!("{:?}", sake::text::Wtf8::from_units(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>()))),
         }
     }
 

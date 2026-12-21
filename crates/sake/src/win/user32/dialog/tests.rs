@@ -200,14 +200,14 @@ fn the_trial_startdlg_template_parses() {
     assert_eq!(template.units, DlgRect { x: 27, y: 47, cx: 347, cy: 224 });
     assert_eq!(template.menu, None);
     assert_eq!(template.class, None);
-    assert_eq!(String::from_utf16(&template.title).unwrap(), "WinRAR 自己解凍書庫");
+    assert_eq!(crate::text::Wtf8::from_units(&template.title).as_str(), Some("WinRAR 自己解凍書庫"));
     assert_eq!(template.font, Some(Font { points: 9, weight: None, italic: None, charset: None, face: wide("ＭＳ Ｐゴシック") }));
     let summary: Vec<(ItemClass, u32, u32, String)> = template
         .items
         .iter()
         .map(|item| {
             let text = match &item.text {
-                Name::Text(text) => String::from_utf16(text).unwrap(),
+                Name::Text(text) => crate::text::Wtf8::from_units(text).as_str().unwrap().to_owned(),
                 Name::Id(id) => format!("#{id}"),
             };
             (item.class.clone(), item.style, item.id, text)

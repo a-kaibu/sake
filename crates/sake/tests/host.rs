@@ -9,6 +9,7 @@ mod host {
     use kome::{HostError, InstanceId};
     use proptest::prelude::*;
     use sake::host::{fold_unit, FileToken, HostPath, Payload, Runs, StorageError, Transfer};
+    use sake::text::Wtf8;
 
     #[test]
     fn storage_errors_round_trip_their_codes() {
@@ -45,7 +46,7 @@ mod host {
         assert_ne!(fold_unit(0x00DF), fold_unit(0x1E9E), "ß と ẞ は別の名前");
     }
 
-    /// 表はサロゲートの単位を写さず、他の単位をサロゲートへ写さない (`fold_char` が補助面の文字をそのまま返し、
+    /// 表はサロゲートの単位を写さず、他の単位をサロゲートへ写さない (`fold_code_point` が補助面の文字をそのまま返し、
     /// 基本面の文字を一文字に写すことの前提)。
     #[test]
     fn the_upper_table_keeps_surrogates_apart() {
@@ -98,15 +99,15 @@ mod host {
 
         #[test]
         fn folding_ignores_case_like_windows(parts in prop::collection::vec(part(), 0..5)) {
-            let path = HostPath::new(parts.clone());
+            let path = HostPath::new(parts.iter().map(|part| Wtf8::from(part.as_str())).collect());
             let folded = path.folded();
             prop_assert_eq!(folded.folded(), folded.clone(), "冪等");
             prop_assert_eq!(folded.parts().len(), parts.len());
-            let upper = HostPath::new(parts.iter().map(|part| part.to_ascii_uppercase()).collect());
+            let upper = HostPath::new(parts.iter().map(|part| Wtf8::from(part.to_ascii_uppercase())).collect());
             prop_assert_eq!(upper.folded(), folded.clone(), "ASCII の大文字と小文字は同じ");
-            let lower = HostPath::new(parts.iter().map(|part| part.to_ascii_lowercase()).collect());
+            let lower = HostPath::new(parts.iter().map(|part| Wtf8::from(part.to_ascii_lowercase())).collect());
             prop_assert_eq!(lower.folded(), folded.clone(), "ASCII の大文字と小文字は同じ");
-            prop_assert_eq!(path.parts(), parts.as_slice());
+            prop_assert_eq!(path.parts().iter().map(|part| part.as_str()).collect::<Vec<_>>(), parts.iter().map(|part| Some(part.as_str())).collect::<Vec<_>>());
         }
 
         #[test]
