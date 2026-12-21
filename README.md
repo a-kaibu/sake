@@ -10,7 +10,7 @@
 - プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh
-cargo run -q -p sake-lint      # 規則
+cargo run -q --profile test -p sake-lint  # 規則
 cargo test --workspace         # 試験 (clang・lld-link・llvm-dlltool が要る)
 cargo run --release -p sake-cli -- run <実行ファイル> [--root <C:\ にするディレクトリ>]
 cargo run --release -p sake-cli -- prof run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
