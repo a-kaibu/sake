@@ -10,6 +10,7 @@ CreateDirectoryW@8
 RemoveDirectoryA@4
 RemoveDirectoryW@4
 DeleteFileA@4
+DeleteFileW@4
 VirtualAlloc@16
 lstrcpyA@8
 lstrcpyW@8

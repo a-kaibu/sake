@@ -225,5 +225,6 @@ proofs = [
     "sake:dsound_device_query",
     "sake:gdi_font_name_matches",
     "sake:kernel_sort_primary_order",
+    "sake:folders_delete_file_errors",
   ],
 ]

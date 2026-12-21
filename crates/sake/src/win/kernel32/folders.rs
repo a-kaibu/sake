@@ -20,12 +20,13 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 15] = [
+pub static APIS: [Api; 16] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
     api!(Kernel32, "DeleteFileA", delete_file_a),
+    api!(Kernel32, "DeleteFileW", delete_file_w),
     api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
     api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
     api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
@@ -378,6 +379,18 @@ fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     change(ctx, "DeleteFileA", name, Chars::Ansi, Change::RemoveFile)
+}
+
+/// # 契約
+/// - 拒む: `change` の拒むもの
+/// - 後: DeleteFileA と同じ (名前は UTF-16) @test(sake::guests namecase::the_default_host_matches_windows) @kani(folders_delete_file_errors)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `change` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+    change(ctx, "DeleteFileW", name, Chars::Wide, Change::RemoveFile)
 }
 
 /// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
