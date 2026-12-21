@@ -14,6 +14,8 @@ pub mod ttf;
 pub mod sysface;
 pub mod system;
 mod cleartype;
+mod hint;
+pub(crate) mod outline;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -207,8 +209,7 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
         return written_true(ctx, API, out, &bytes);
     }
-    if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
+    if let Some(m) = chosen_metrics(ctx.dll(), API, dc)? {
         let longs = system_longs(&m);
         let [first, last, default, brk] = m.chars;
         let bytes = wire::textmetrica_bytes(longs, [first, last, default, brk, 0, 0, 0, m.pitch_and_family, m.charset]);
@@ -247,6 +248,20 @@ fn system_longs(m: &system::Metrics) -> [i64; 11] {
     [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
 
+/// DC に選んだ機械のフォントの、頼んだ文字集合の寸法。
+///
+/// # 契約
+/// - 拒む: [`system::metrics`] の拒むものなら `End`
+/// - 後: 機械のフォントを選んでいなければ `None` @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<Option<system::Metrics>, End>)]
+fn chosen_metrics(gdi: &Gdi, api: &'static str, dc: u32) -> Result<Option<system::Metrics>, End> {
+    let Some((face, logical)) = sysfont_of(gdi, dc) else { return Ok(None) };
+    system::metrics(&gdi.system, face, logical, logical.charset()).map(Some).map_err(|error| system_error(api, error))
+}
+
 /// GetTextMetricsW: TEXTMETRICW (Windows 実機 guest/fontfilew.ja-golden の metrics)。
 ///
 /// # 契約
@@ -275,8 +290,7 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         let bytes = wire::textmetricw_bytes(longs, chars, [italic, 0, 0, pitch, logical.charset()]);
         return written_true(ctx, API, out, &bytes);
     }
-    if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
+    if let Some(m) = chosen_metrics(ctx.dll(), API, dc)? {
         let longs = system_longs(&m);
         let chars = system::wide_chars(m.char_range, m.charset).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [0, 0, 0, m.pitch_and_family, m.charset]);

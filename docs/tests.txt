@@ -49,6 +49,15 @@ sake win::gdi32::text::cleartype::scan::tests::straight_edges_light_the_centers_
 sake win::gdi32::text::cleartype::scan::tests::the_worked_pieces_cross_the_measured_columns
 sake win::gdi32::text::cleartype::tests::the_coordinates_round_halves_up
 sake win::gdi32::text::cleartype::tests::the_letters_match_the_measured_pixels
+sake win::gdi32::text::hint::tests::a_contour_follows_its_reference
+sake win::gdi32::text::hint::tests::the_branches_nest
+sake win::gdi32::text::hint::tests::the_calls_repeat_the_body
+sake win::gdi32::text::hint::tests::the_endless_programs_are_refused
+sake win::gdi32::text::hint::tests::the_interpolation_keeps_the_ratio
+sake win::gdi32::text::hint::tests::the_prep_program_can_stop_the_glyph_programs
+sake win::gdi32::text::hint::tests::the_pushes_are_skipped_whole
+sake win::gdi32::text::hint::tests::the_relative_moves_keep_the_outline_distance
+sake win::gdi32::text::hint::tests::the_unknown_programs_are_refused
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
 sake win::gdi32::text::sysface::tests::the_outlines_keep_their_control_points
 sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
@@ -1370,6 +1379,7 @@ sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
 sake::guests widefiles::the_default_host_matches_windows
+sake::guests widefont_matches_japanese_windows
 sake::guests windir::any_working_host_matches_windows
 sake::guests windir::the_default_host_matches_windows
 sake::guests window::any_working_host_matches_windows

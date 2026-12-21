@@ -117,7 +117,7 @@ pub struct Metrics {
     pub chars: [u8; 4],
     /// tmPitchAndFamily。
     pub pitch_and_family: u8,
-    /// tmCharSet (頼んだ lfCharSet)。
+    /// tmCharSet。
     pub charset: u8,
     /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
     pub char_range: CharRange,
@@ -231,7 +231,7 @@ pub(super) const fn bold(weight: u32) -> Option<bool> {
 }
 
 /// 面と大きさと太字。
-struct Sized<'a> {
+pub(super) struct Sized<'a> {
     /// ファイル。
     file: &'a FontFile,
     /// 面。
@@ -266,7 +266,34 @@ fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Si
     Ok(Sized { file, face, ppem, bold })
 }
 
-impl Sized<'_> {
+impl<'a> Sized<'a> {
+    /// ファイル。
+    ///
+    /// # 契約
+    /// - 後: 面のあるファイル
+    pub(super) const fn file(&self) -> &'a FontFile {
+        self.file
+    }
+
+    /// 面。
+    ///
+    /// # 契約
+    /// - 後: 選んだ面
+    pub(super) const fn face(&self) -> &'a Face {
+        self.face
+    }
+
+    /// em の画素の数。
+    ///
+    /// # 契約
+    /// - 後: 選んだ大きさ
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn ppem(&self) -> u32 {
+        self.ppem
+    }
+
     /// 文字 `code` (Unicode の符号位置) のグリフの番号。
     ///
     /// # 契約
@@ -346,9 +373,9 @@ const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 /// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
-pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line, SystemError> {
-    let metrics = metrics(files, face, logical)?;
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line<Image>, SystemError>)]
+pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line<Image>, SystemError> {
+    let metrics = metrics(files, face, logical, logical.charset())?;
     let found = sized(files, face, logical)?;
     let largest = if found.bold { LARGEST_BOLD } else { LARGEST };
     if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || !found.face.draws_plain_outlines(found.ppem) || found.ppem > largest {
@@ -364,14 +391,14 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
 }
 
-/// 描く文字の並び ([`line`])。
-pub(super) struct Line {
+/// 描く文字の並び ([`line`] の濃さの像か、[`bilevel::line`] の画素)。
+pub(super) struct Line<Shape> {
     /// tmAscent。
     pub(super) ascent: i32,
     /// tmHeight。
     pub(super) height: i32,
-    /// 文字ごとの (送り幅, 濃さの像)。
-    pub(super) glyphs: Vec<(i32, Image)>,
+    /// 文字ごとの (送り幅, 形)。
+    pub(super) glyphs: Vec<(i32, Shape)>,
 }
 
 /// tmHeight (ダイアログの基準の単位の高さ)。
@@ -396,14 +423,14 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合か、PANOSE か文字の範囲が測っていない形なら
 ///   `Unmeasured`、32 ビットに収まらなければ `Unsized`
-/// - 後: 上の寸法と、tmCharSet は頼んだ文字集合 @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: 上の寸法と、tmCharSet は `charset` @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Metrics, SystemError>)]
-pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Metrics, SystemError> {
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u8) -> Result<Metrics, SystemError>)]
+pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font, charset: u8) -> Result<Metrics, SystemError> {
     let sized = sized(files, face, logical)?;
     let found = sized.face;
-    if logical.is_decorated() || !matches!(logical.charset(), ANSI_CHARSET | SHIFTJIS_CHARSET) {
+    if logical.is_decorated() || !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return Err(SystemError::Unmeasured);
     }
     let units = |value: i32| u32::try_from(value).map_err(|_| SystemError::Unmeasured);
@@ -422,7 +449,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
         chars: chars(found.char_range).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch).ok_or(SystemError::Unmeasured)?,
-        charset: logical.charset(),
+        charset,
         char_range: found.char_range,
     })
 }
@@ -444,6 +471,8 @@ pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_pa
     let name = name.split(|&byte| byte == 0).next().unwrap_or_default();
     Ok(wide(name, code_page).is_some_and(|units| found.names.contains(&units)))
 }
+
+pub(super) mod bilevel;
 
 #[cfg(test)]
 mod tests;

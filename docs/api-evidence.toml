@@ -1728,3 +1728,59 @@ kani = "gdi_scan_corner"
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_bold"
+
+[[check]]
+apis = ["gdi32!CreateFontA", "gdi32!CreateFontW"]
+clauses = []
+kani = "gdi_font_header"
+test = "sake::guests createfont::the_default_host_matches_windows"
+domain = "引数の全ての値の並べ方"
+
+[[check]]
+apis = ["gdi32!GetOutlineTextMetricsW"]
+clauses = []
+kani = "gdi_resolved_charset"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "文字集合の全ての番号とコードページ"
+
+[[check]]
+apis = ["gdi32!GetCharABCWidthsFloatW"]
+clauses = []
+kani = "gdi_pixels_as_float"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "32 ビットの全ての画素の数"
+
+[[check]]
+apis = ["gdi32!GetCharABCWidthsFloatW"]
+clauses = []
+kani = "gdi_glyph_edges"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "32 ビットの全ての輪郭の端"
+
+[[check]]
+apis = ["gdi32!TextOutW"]
+clauses = []
+kani = "gdi_scan_nearest"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "走査変換の割り算の丸め"
+
+[[check]]
+apis = ["gdi32!TextOutW"]
+clauses = []
+kani = "gdi_text_aligned"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
+
+[[check]]
+apis = ["gdi32!GetTextExtentPoint32W"]
+clauses = []
+kani = "gdi_system_scaled"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "送り幅の拡大"
+
+[[check]]
+apis = ["gdi32!EnumFontFamiliesExW"]
+clauses = []
+kani = "gdi_wide_name_field"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "名前の欄の埋め方"

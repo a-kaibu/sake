@@ -19,8 +19,8 @@ use super::sysface::Face;
 use super::ttf::OutlinePoint;
 use crate::win::division::floor_div;
 use bits::{ACROSS, DOWN, Samples};
-pub(super) use scan::Dropout;
-use scan::{Point, Scan};
+pub(super) use scan::{Dropout, Point, nearest};
+use scan::Scan;
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///
@@ -42,7 +42,7 @@ pub(super) const fn emboldening(ppem: u32) -> (u32, u32) {
 ///
 /// 篩型で絞らない: 座標はどの値でも (掛けて割るだけ)
 #[flux_rs::spec(fn(i16, u32, u16) -> i64)]
-fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
+pub(super) fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
     let upm = i64::from(upm);
     let doubled = i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(128);
     floor_div(doubled.saturating_add(upm), upm.saturating_mul(2))
@@ -71,6 +71,27 @@ pub(super) fn image(contours: &[Vec<OutlinePoint>], face: &Face, ppem: u32, bold
     let Some(samples) = Samples::of(&scan.spans(face.dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
     let samples = if bold { samples.bold(usize::try_from(right).ok()?, usize::try_from(up).ok()?) } else { samples };
     samples.levels()
+}
+
+/// 1/64 画素の点の輪郭 `contours` を、平滑化せずに描く画素の (列, 行)。行は基線のすぐ下を 0 として下向き。
+///
+/// # 契約
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 後: 画素の真ん中が輪郭の中にある画素と、`dropout` の補う画素。重なりは一度とは限らない @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 点はどの値でも (溢れは断る)
+#[flux_rs::spec(fn(&[Vec<Point>], Dropout) -> Option<Vec<(i64, i64)>>)]
+pub(super) fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
+    let mut scan = Scan::default();
+    for contour in contours {
+        scan.contour(contour)?;
+    }
+    let mut lit = Vec::new();
+    for (row, spans) in scan.spans(dropout)? {
+        let down = row.checked_neg()?.checked_sub(1)?;
+        lit.extend(spans.into_iter().flat_map(|(start, end)| start..end).map(|column| (column, down)));
+    }
+    Some(lit)
 }
 
 #[cfg(test)]

@@ -47,10 +47,16 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang", "widefont"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
+}
+
+/// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn widefont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("widefont"), Ok(()));
 }
 
 /// `guest/fontfam.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。

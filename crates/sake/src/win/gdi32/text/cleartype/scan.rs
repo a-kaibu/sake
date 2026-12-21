@@ -125,7 +125,7 @@ impl Lines {
 ///
 /// 篩型で絞らない: 整数は割るだけ
 #[flux_rs::spec(fn(i64, i64) -> i64)]
-pub(super) const fn nearest(n: i64, d: i64) -> i64 {
+pub(in crate::win::gdi32::text) const fn nearest(n: i64, d: i64) -> i64 {
     let (Some(half), whole) = (d.unsigned_abs().checked_div(2), n.unsigned_abs()) else { return 0 };
     let Some(size) = whole.wrapping_add(half).checked_div(d.unsigned_abs()) else { return 0 };
     if (n < 0) == (d < 0) { size.cast_signed() } else { size.cast_signed().wrapping_neg() }
