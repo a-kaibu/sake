@@ -340,3 +340,4 @@ gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 later_library_counts	1	読み込んだ数の全域
 later_library_headed	1	65 バイトまでの全ての中身
+user_iconic_answer	1	任意の様式。ウィンドウの表の探索を除く

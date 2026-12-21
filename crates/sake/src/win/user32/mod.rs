@@ -62,6 +62,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod owned;
 mod richedit;
 pub use self::class::class_key;
 
@@ -311,6 +312,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が、持ち主の WM_DESTROY の前に壊している途中。
+    DestroyedByOwner,
 }
 
 

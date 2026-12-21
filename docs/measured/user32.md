@@ -228,3 +228,11 @@
 - WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
 - CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
+
+## 持ち主のある重なるウィンドウ・IsIconic (guest/ownedwin.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- 見える大きさ 0 のポップアップ (0x94CA0000) を持ち主に、隠れた重なるウィンドウ (0x06CF0000) を作る列と壊す列は、持ち主の無いときと同じ (最後のエラーも)。CREATESTRUCTA の hwndParent は持ち主。
+- GetParent は NULL、GetWindow(GW_OWNER) と GetWindowLongA(GWL_HWNDPARENT) は持ち主。どれも最後のエラーを変えない。
+- 持ち主を壊すと、持ち主の WM_UAHDESTROYWINDOW・隠す段の後で、持たれるウィンドウの WM_UAHDESTROYWINDOW・WM_DESTROY・WM_NCDESTROY、最後に持ち主の WM_DESTROY・WM_NCDESTROY。
+- IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と無いハンドルは 0 と 1400。
+- sha256 FFAA16CC…、4278 バイト、終了コード 42。

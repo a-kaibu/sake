@@ -301,7 +301,7 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主 (ダイアログの子の RichEdit は [`super::richedit::create_child`] が作る)、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親 (ダイアログの子の RichEdit は [`super::richedit::create_child`] が作る)、[`super::owned::owned_family`] の拒む持ち主、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
@@ -323,12 +323,15 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             Ok(Err(_)) => None,
             Err(reply) => return Ok(reply),
         };
-        return match rich {
-            Some(class) => super::richedit::create_child(ctx, args, class),
-            None => Err(unsupported(API, User32Case::ParentOrOwner)),
-        };
+        if let Some(class) = rich {
+            return super::richedit::create_child(ctx, args, class);
+        }
+        if style & super::family::WS_CHILD != 0 {
+            return Err(unsupported(API, User32Case::ParentOrOwner));
+        }
     }
     let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
+    let family = if parent == 0 { super::Family::Top } else { super::owned::owned_family(ctx, Hwnd(parent), &placement)? };
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(API, User32Case::NotMenuMenuHandle));
@@ -404,7 +407,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         big_icon: 0,
         system_menu: None,
-        family: super::Family::Top,
+        family,
         children: Vec::new(),
         role: super::Role::Guest,
     };
@@ -530,7 +533,7 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
     let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.life = Life::Alive;
-        rendered = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION && super::family::parent_word(window.family) == 0;
+        rendered = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION && super::family::listed(window.family);
     }
     ctx.dll_mut().creating.remove(&hwnd);
     if rendered {

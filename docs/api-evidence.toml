@@ -1997,3 +1997,9 @@ apis = ["kernel32!LoadLibraryA"]
 clauses = []
 kani = "later_library_headed"
 domain = "LoadLibraryA が DLL として読むファイルの頭"
+
+[[check]]
+apis = ["user32!IsIconic"]
+clauses = []
+kani = "user_iconic_answer"
+domain = "IsIconic の答え"

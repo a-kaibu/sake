@@ -1227,6 +1227,8 @@ sake::guests ovlzero::any_working_host_matches_windows
 sake::guests ovlzero::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
+sake::guests ownedwin::any_working_host_matches_windows
+sake::guests ownedwin::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows

@@ -19,3 +19,11 @@ fn user_hide_case() {
         assert!(got == Ok(Hiding::Hidden));
     }
 }
+
+/// IsIconic: 任意の様式で、WS_MINIMIZE (0x20000000) のあるときだけ TRUE。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_iconic_answer() {
+    let style: u32 = kani::any();
+    assert_eq!(super::iconic_answer(style), (style >> 29) & 1);
+}

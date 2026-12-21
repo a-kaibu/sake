@@ -36,7 +36,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     }
     match window.life {
         Life::Alive => {}
-        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+        Life::Creating | Life::Destroying | Life::DestroyedByOwner => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
@@ -45,20 +45,35 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         super::control::remove::remove(ctx, control)?;
         return Ok(Reply::Return(done));
     }
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
-        window.life = Life::Destroying;
+    start_destroy(ctx, Hwnd(hwnd), Life::Destroying, done)
+}
+
+/// ウィンドウ `hwnd` を破棄の段 `life` にして、WM_UAHDESTROYWINDOW を送る。
+///
+/// # 契約
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
+/// - 後: `hwnd` の寿命を `life` に、最後のエラーを 0 にして、WM_UAHDESTROYWINDOW を送る答え @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 寿命を変えた後で最後のエラーを書く途中で止まるか、送り先が無いと分かる
+/// - 順序: 寿命を変え、最後のエラーを 0 にしてから送る
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Life, u32) -> Result<Reply, End>)]
+fn start_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, life: Life, done: u32) -> Result<Reply, End> {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+        window.life = life;
     }
     // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
     ctx.set_last_error(WinError::SUCCESS)?;
-    send(ctx, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
+    send(ctx, hwnd, WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::UahDestroy, done })
 }
 
 /// # 契約
 /// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、見えるか活性なら隠す列を始め、他は WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
+/// - 後: WM_UAHDESTROYWINDOW の後、見えるか活性なら隠す列を始め、他は [`destroy_hidden`] へ進む。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返すか、持ち主が壊したウィンドウなら持ち主の破棄へ戻る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
-/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
+/// - 順序: 隠す → 持たれるウィンドウの破棄 → WM_DESTROY → WM_NCDESTROY → 忘れる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
@@ -82,7 +97,10 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
         DestroyStep::NcDestroy => {
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
-            Ok(Reply::Return(done))
+            match (window.life, super::family::owner_of(window.family)) {
+                (Life::DestroyedByOwner, Some(owner)) => destroy_hidden(ctx, owner, done),
+                _ => Ok(Reply::Return(done)),
+            }
         }
     }
 }
@@ -213,16 +231,24 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
     Ok(steps)
 }
 
-/// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
+/// 隠したウィンドウの破棄を続ける: 持たれるウィンドウがあれば先に壊し (壊し終えるとここへ戻る)、無ければ WM_DESTROY を送る。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: 持たれるウィンドウが二つ以上か、見えるか、作成か破棄の途中なら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 持たれるウィンドウがあれば `DestroyedByOwner` にして WM_UAHDESTROYWINDOW を送る答え、無ければ WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え (Windows 実機 guest/ownedwin.golden の owner.first) @test(sake::guests ownedwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 持たれるウィンドウを壊し始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn destroy_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    if let Some(owned) = super::owned::owned_by(ctx.dll(), hwnd) {
+        let count = ctx.dll().windows.values().filter(|window| super::family::owner_of(window.family) == Some(hwnd)).count();
+        let window = ctx.dll().window(owned.0).ok_or(state("持たれるウィンドウが無い"))?;
+        if count != 1 || window.visible || window.life != Life::Alive {
+            return Err(unsupported("DestroyWindow", User32Case::DestroyOwnerOfOthers));
+        }
+        return start_destroy(ctx, owned, Life::DestroyedByOwner, done);
+    }
     send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
