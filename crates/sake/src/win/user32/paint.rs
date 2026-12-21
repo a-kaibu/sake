@@ -8,6 +8,7 @@ use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
+use super::retrieve::WM_PAINT;
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect, Window};
 use crate::end::End;
@@ -376,10 +377,12 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
     const API: &str = "UpdateWindow";
     own(ctx, API, hwnd)?;
     // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
-    let mut family = vec![Hwnd(hwnd)];
-    family.extend(super::family::descendants(ctx.dll(), Hwnd(hwnd)));
-    if !family.iter().any(|target| seq::needs_paint(ctx.dll(), *target)) {
+    let children = super::family::descendants(ctx.dll(), Hwnd(hwnd));
+    let own = seq::needs_paint(ctx.dll(), Hwnd(hwnd));
+    if !own && !children.iter().any(|child| seq::needs_paint(ctx.dll(), *child)) {
         return Ok(Reply::Return(TRUE));
     }
-    seq::run(ctx, at.thread, family.into_iter().map(Step::Paint).collect(), Done::Value(TRUE))
+    let first = own.then(|| Step::Send(Send::values(Hwnd(hwnd), WM_PAINT, 0, 0)));
+    let steps = first.into_iter().chain(children.into_iter().map(Step::Paint)).collect();
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

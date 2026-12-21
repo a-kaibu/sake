@@ -584,18 +584,18 @@ impl Windows {
         win.core.image_size = image.size();
         win.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
-        win.load_library(env, userland::USERLAND, &mut Vec::new())?;
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {
                 needed.push(import.module.clone());
             }
         }
+        win.core.modules.reserve_exact(needed.len().saturating_add(1));
+        win.load_library(env, userland::USERLAND, &mut Vec::new())?;
         for module in &needed {
             win.load_library(env, module, &mut Vec::new())?;
         }
-        let roots: Vec<String> = std::iter::once(userland::USERLAND.to_owned()).chain(needed).collect();
-        win.number_placed(0, &roots)?;
+        win.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
         let placed = win.place_image(env, image)?;
         let base = placed.base;
         win.core.image_base = base.get();

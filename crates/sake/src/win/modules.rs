@@ -50,7 +50,7 @@ pub(super) struct Module {
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
     pub(super) thread_calls: bool,
-    /// 置いた順の番号 (スレッドの初めの知らせは、初期化の順でなくこの順)。
+    /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
     placed: u32,
     /// 起動のときに読み込んだか、C のランタイムで、プロセスの終わりまで放さない。
     pub(super) pinned: bool,
@@ -258,31 +258,56 @@ impl Windows {
         Ok(())
     }
 
-    /// 新しく読み込んだ (並びの `first` 番目から後の) DLL に、置いた順の番号をつける。Windows は `roots` を順に置き、その後、置いた順に
+    /// 新しく読み込んだ (番号のまだ無い) DLL に、置いた順の番号をつける。Windows は `roots` を順に置き、その後、置いた順に
     /// それぞれの import する DLL を置く (幅優先。Windows は import する DLL のファイルを並べて読み、並べた DLL どうしの順は動かすたびに変わる)。
+    /// つけた番号がそのまま辿る順の列になる。
     ///
     /// # 契約
     /// - 拒む: 番号があふれれば内部の不変条件の違反
     /// - 後: 新しい DLL の番号は前からの DLL の番号より大きく、`roots` から幅優先の順 @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests tls::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 番号をつける途中で止まる
-    ///
-    /// 篩型で絞らない: 並びの数はどの値でも (それより前を飛ばすだけ)
-    #[flux_rs::spec(fn(&mut Self, usize, &[String]) -> Result<(), End>)]
-    pub(super) fn number_placed(&mut self, first: usize, roots: &[String]) -> Result<(), End> {
-        let index = |name: &String| self.core.modules.iter().position(|loaded| loaded.name == *name);
-        let roots: Vec<usize> = roots.iter().filter_map(index).collect();
-        let edges: Vec<Vec<usize>> = self.core.modules.iter().map(|loaded| loaded.needs.iter().filter_map(index).collect()).collect();
-        let mut next = self.core.modules.iter().take(first).map(|loaded| loaded.placed).max().unwrap_or(0);
-        for at in breadth_first(&roots, &edges) {
-            if at >= first
-                && let Some(module) = self.core.modules.get_mut(at)
-            {
-                next = next.checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
-                module.placed = next;
+    pub(super) fn number_placed<'a>(&mut self, roots: impl Iterator<Item = &'a str>) -> Result<(), End> {
+        let mut last = self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0);
+        let mut open = last;
+        for root in roots {
+            if let Some(at) = self.core.modules.iter().position(|loaded| loaded.name == root) {
+                last = self.number_after(at, last)?;
+            }
+        }
+        while open < last {
+            open = open.saturating_add(1);
+            let Some(at) = self.core.modules.iter().position(|loaded| loaded.placed == open) else { continue };
+            let mut import = 0_usize;
+            while let Some(name) = self.core.modules.get(at).and_then(|loaded| loaded.needs.get(import)) {
+                if let Some(needed) = self.core.modules.iter().position(|loaded| loaded.name == *name) {
+                    last = self.number_after(needed, last)?;
+                }
+                import = import.saturating_add(1);
             }
         }
         Ok(())
+    }
+
+    /// 並びの `at` 番目の DLL に番号が無ければ、`last` の次の番号をつける。
+    ///
+    /// # 契約
+    /// - 拒む: 番号があふれれば内部の不変条件の違反
+    /// - 後: 最後につけた番号を返す (つけなければ `last` のまま)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 並びの外の番号は何もしない
+    #[flux_rs::spec(fn(&mut Self, usize, u32) -> Result<u32, End>)]
+    fn number_after(&mut self, at: usize, last: u32) -> Result<u32, End> {
+        match self.core.modules.get_mut(at) {
+            Some(module) if module.placed == 0 => {
+                let next = last.checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
+                module.placed = next;
+                Ok(next)
+            }
+            _ => Ok(last),
+        }
     }
 
     /// 実行中に読んだゲストの DLL `found` と、`root` が import する読み込んでいないゲストの DLL を、依存の先から置く。`altered` なら実行ファイルと同じ所の DLL は使わない。
@@ -306,7 +331,7 @@ impl Windows {
         self.core.libraries = usable;
         let before: Vec<String> = self.kernel32.imported_tables();
         self.load_library(env, root, &mut Vec::new())?;
-        self.number_placed(first, &[root.to_owned()])?;
+        self.number_placed(std::iter::once(root))?;
         for name in &brought {
             self.core.libraries.remove(name);
         }
@@ -469,16 +494,15 @@ impl Windows {
         };
         let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
         let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
-        let mut modules: Vec<&Module> = self.core.modules.iter().collect();
-        if reason == TlsReason::ThreadAttach {
-            modules.sort_by_key(|loaded| loaded.placed);
-        }
-        for loaded in modules {
+        for loaded in &self.core.modules {
             if let Some(entry) = loaded.entry
                 && (!thread || loaded.thread_calls)
             {
                 dlls.push((entry, loaded.base, reserved));
             }
+        }
+        if reason == TlsReason::ThreadAttach {
+            dlls.sort_by_key(|(_, base, _)| self.core.modules.iter().find(|loaded| loaded.base == *base).map(|loaded| loaded.placed));
         }
         let tls: Vec<(u32, u32, u32)> = match self.core.tls {
             Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),

@@ -169,15 +169,14 @@ impl User {
     /// - 後: ウィンドウと見える子孫の全てが描き直しを待つ @test(sake::guests bootdlg::the_default_host_matches_windows)
     /// - 変える: self.windows
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
-        let (width, height) = self.windows.get(&hwnd)?.client.size();
-        let mut areas = vec![(hwnd, Area::at(0, 0, i64::from(width), i64::from(height)))];
+        let window = self.windows.get_mut(&hwnd)?;
+        let (width, height) = window.client.size();
+        window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+        window.erase = true;
         for child in super::family::descendants(self, hwnd) {
-            if let Some(area) = self.child_area(child).filter(|area| !area.is_empty()) {
-                areas.push((child, area));
-            }
-        }
-        for (target, area) in areas {
-            if let Some(entry) = self.windows.get_mut(&target) {
+            if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
+                && let Some(entry) = self.windows.get_mut(&child)
+            {
                 entry.update = Region::rect(area);
                 entry.erase = true;
             }
