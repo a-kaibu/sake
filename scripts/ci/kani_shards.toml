@@ -256,6 +256,7 @@ proofs = [
     "sake:gdi_system_wide_chars",
     "sake:user_window_proc_target",
     "sake:dsound_desc_shape",
+    "sake:dsound_primary_flags",
     "sake:dsound_device_query",
     "sake:gdi_font_name_matches",
     "sake:kernel_sort_primary_order",

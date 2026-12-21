@@ -3,8 +3,8 @@
  * 体験版 4907 は acmDriverEnum で駆動部を順に開いて形式の番号 0x11 (IMA ADPCM) を探し、無ければ終わる。続けて
  * mixerOpen(CALLBACK_WINDOW) で開く。
  *
- * 駆動部ごとに ACMDRIVERDETAILSA と形式の ACMFORMATTAGDETAILSA を書く。ハンドルの数値は書かない。ミキサーは音量を変えて届く
- * メッセージを書き、元に戻す。
+ * 駆動部ごとに ACMDRIVERDETAILSA と形式の ACMFORMATTAGDETAILSA を書く。ハンドルの数値は書かない。ミキサーは問うだけなら
+ * メッセージが届かないことを確かめる (音量を変えたときの知らせは、音の装置の側の都合で数と順が変わるので測らない)。
  */
 #include "out.h"
 #include "user.h"
@@ -22,7 +22,6 @@ IMPORT UINT WINAPI mixerClose(HANDLE mixer);
 IMPORT UINT WINAPI mixerGetLineInfoA(HANDLE mixer, void *line, DWORD flags);
 IMPORT UINT WINAPI mixerGetLineControlsA(HANDLE mixer, void *controls, DWORD flags);
 IMPORT UINT WINAPI mixerGetControlDetailsA(HANDLE mixer, void *details, DWORD flags);
-IMPORT UINT WINAPI mixerSetControlDetails(HANDLE mixer, void *details, DWORD flags);
 
 IMPORT void WINAPI Sleep(DWORD ms);
 
@@ -47,6 +46,26 @@ static void clear(void *at, DWORD bytes) {
     DWORD i;
     for (i = 0; i < bytes; i++) {
         ((unsigned char *)at)[i] = 0;
+    }
+}
+
+/* ASCII でないバイトは \xNN と書く。 */
+static void text(const char *bytes) {
+    static const char digits[] = "0123456789abcdef";
+    for (; *bytes != 0; bytes++) {
+        unsigned char byte = (unsigned char)*bytes;
+        char piece[5];
+        if (byte < 0x80) {
+            piece[0] = (char)byte;
+            piece[1] = 0;
+        } else {
+            piece[0] = '\\';
+            piece[1] = 'x';
+            piece[2] = digits[byte >> 4];
+            piece[3] = digits[byte & 15];
+            piece[4] = 0;
+        }
+        put(piece);
     }
 }
 
@@ -78,15 +97,15 @@ static BOOL CALLBACK driver(HANDLE id, DWORD instance, DWORD support) {
         put_hex(i == 9 ? (DWORD)(details[i] != 0) : details[i]);
     }
     put("\r\n  short=");
-    put((const char *)&details[10]);
+    text((const char *)&details[10]);
     put("\r\n  long=");
-    put((const char *)&details[18]);
+    text((const char *)&details[18]);
     put("\r\n  copyright=");
-    put((const char *)&details[50]);
+    text((const char *)&details[50]);
     put("\r\n  licensing=");
-    put((const char *)&details[70]);
+    text((const char *)&details[70]);
     put("\r\n  features=");
-    put((const char *)&details[102]);
+    text((const char *)&details[102]);
     put("\r\n");
     SetLastError(MARK);
     answer(" open", acmDriverOpen(&opened, id, 0));
@@ -185,7 +204,6 @@ static void mixer(void) {
     DWORD control[37];
     DWORD details[6];
     DWORD value = 0;
-    DWORD other;
     clear(&wc, sizeof wc);
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
@@ -222,12 +240,6 @@ static void mixer(void) {
     details[4] = 4;
     details[5] = (DWORD)&value;
     answer("get", mixerGetControlDetailsA(opened, details, 0));
-    other = value;
-    value = other == 0x4000u ? 0x8000u : 0x4000u;
-    answer("set", mixerSetControlDetails(opened, details, 0));
-    messages(window, opened);
-    value = other;
-    answer("restore", mixerSetControlDetails(opened, details, 0));
     messages(window, opened);
     answer("close", mixerClose(opened));
     messages(window, opened);

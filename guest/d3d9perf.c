@@ -7,6 +7,8 @@
 #include "out.h"
 #include "d3d9.h"
 
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 typedef int(WINAPI *BEGINEVENT)(DWORD color, const WORD *name);
@@ -108,8 +110,8 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d9perf: start\r\n");
-    line("import", (DWORD)(&Direct3DCreate9 != NULL));
-    d3d9 = GetModuleHandleA("d3d9.dll");
+    d3d9 = LoadLibraryA("d3d9.dll");
+    line("d3d9", (DWORD)(d3d9 != NULL));
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         SetLastError(1234);
         put(names[i]);

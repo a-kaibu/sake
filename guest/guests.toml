@@ -2237,3 +2237,8 @@ codepage = 1252
 name = "dxsound"
 about = "音の圧縮の駆動部の列挙 (msacm32) と、ウィンドウへ知らせるミキサー (mixerOpen の CALLBACK_WINDOW) のゲスト (`guest/dxsound.c`、体験版 4907)。"
 golden = true
+
+[[guest]]
+name = "spikeys"
+about = "補助の鍵の設定 (SPI_GETSTICKYKEYS・SPI_GETTOGGLEKEYS・SPI_GETFILTERKEYS とその SET) を読んで変えるゲスト (`guest/spikeys.c`、体験版 4907)。"
+golden = true

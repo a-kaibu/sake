@@ -1497,7 +1497,13 @@ domain = "DestroyWindow の WM_NCDESTROY の送り先"
 apis = ["dsound!DirectSoundCreate8", "dsound!IDirectSound::CreateSoundBuffer"]
 clauses = []
 kani = "dsound_desc_shape"
-domain = "DirectSoundCreate8 の装置の DSBUFFERDESC の形"
+domain = "DSBUFFERDESC の形"
+
+[[check]]
+apis = ["dsound!DirectSoundCreate", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_primary_flags"
+domain = "一次バッファの旗の組ごとの答え"
 
 [[check]]
 apis = ["dsound!IDirectSoundBuffer::QueryInterface", "dsound!IDirectSound8::VerifyCertification"]

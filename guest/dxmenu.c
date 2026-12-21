@@ -4,7 +4,7 @@
  * 利用者がボタン 1 を押すのを待つ。guest/dxmenu.rc の STARTMENU はその並び (書体だけ試験の書体)。
  *
  * ダイアログの手続きの受けたメッセージを順に書く (ポインタの動きと当たりの問いは数が決まらないので書かない)。メッセージの列が
- * 空になる度 (WM_ENTERIDLE) に次の一つを行う: 描いた画素を読む、印のボタンを押す、ボタン 1 を押す (SetCursorPos と SendInput)。
+ * 空になる度 (WM_TIMER) に次の一つを行う: 描いた画素を読む、印のボタンを押す、ボタン 1 を押す (SetCursorPos と SendInput)。
  * 画素は同じ色の続きと同じ行の続きをまとめて書く。
  */
 #include "out.h"
@@ -39,7 +39,6 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 
 #define WM_INITDIALOG 0x0110u
 #define WM_COMMAND 0x0111u
-#define WM_ENTERIDLE 0x0121u
 #define WM_GETDLGCODE 0x0087u
 #define DM_GETDEFID 0x0400u
 #define CB_ADDSTRING 0x0143u
@@ -343,13 +342,13 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (first) {
         put("first\r\n");
     }
-    if (msg == WM_ENTERIDLE) {
+    if (msg == WM_TIMER) {
         idle();
         return 0;
     }
     /* ポインタの動きと当たりの問い、道具が外から送る問い (WM_GETICON・WM_GETOBJECT) は数が決まらない。 */
     if (msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_MOUSEMOVE || msg == 0x00A0u || msg == 0x02A2u || msg == WM_GETICON ||
-        msg == 0x003Du || msg == 0x0060u || msg == WM_TIMER || msg >= 0xC000u) {
+        msg == 0x003Du || msg == 0x0060u || msg >= 0xC000u) {
         return 0;
     }
     put("msg ");
@@ -363,6 +362,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put("\r\n");
     if (msg == WM_INITDIALOG) {
         prepare();
+        SetTimer(hwnd, 1, 200, NULL);
         put("init.end\r\n");
         return 1;
     }

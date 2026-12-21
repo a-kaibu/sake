@@ -20,6 +20,17 @@ static DWORD count_of(void *object) {
     return SLOT(CALL0, object, 2)(object);
 }
 
+/* x87 の制御語と MXCSR (下の状態の旗を除く)。 */
+static void float_controls(const char *name) {
+    unsigned short control = 0;
+    DWORD words[2];
+    __asm__ volatile("fnstcw %0" : "=m"(control));
+    __asm__ volatile("stmxcsr %0" : "=m"(words[1]));
+    words[0] = control;
+    words[1] &= 0xFFC0u;
+    d3d_words(name, 0, words, 2);
+}
+
 static void surface_desc(const char *name, void *surface) {
     DWORD words[8];
     DWORD hr;
@@ -183,7 +194,9 @@ void entry(void) {
     line("class", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeD3d9init", "d3d9init", 0x00CA0000u, 26, 26, 656, 519, NULL, NULL, instance, NULL);
     line("window", window != NULL);
+    SetLastError(1234);
     d3d = Direct3DCreate9(32);
+    line("create.error", GetLastError());
     if (d3d == NULL) {
         ExitProcess(1);
     }
@@ -200,6 +213,7 @@ void entry(void) {
     words[10] = 80;
     words[11] = 2;
     words[13] = 0x80000000u;
+    float_controls("float.before");
     SetLastError(1234);
     hr = SLOT(CALL6, d3d, 16)(d3d, 0, 1, (DWORD)window, 0x20, (DWORD)words, (DWORD)&dev);
     words[7] = (HWND)words[7] == window;
@@ -207,6 +221,7 @@ void entry(void) {
     if (hr != 0) {
         ExitProcess(1);
     }
+    float_controls("float.device");
     line("window.style", (DWORD)GetWindowLongA(window, -16));
     line("d3d.refs", count_of(d3d));
     line("dev.refs", count_of(dev));
@@ -356,6 +371,40 @@ void entry(void) {
     d3d_release("target.release", target);
     d3d_release("block.release", block);
     d3d_release("dev.release", dev);
+    float_controls("float.released");
+    for (i = 0; i < 4; i++) {
+        static const DWORD behaviors[] = {0x40, 0x42, 0x24, 0x44};
+        DWORD k;
+        d3d_fill(words, 14, 0);
+        words[6] = 3;
+        words[7] = (DWORD)window;
+        words[8] = 1;
+        words[10] = 80;
+        dev = NULL;
+        hr = SLOT(CALL6, d3d, 16)(d3d, 0, 1, (DWORD)window, behaviors[i], (DWORD)words, (DWORD)&dev);
+        words[7] = (HWND)words[7] == window;
+        put("behavior.");
+        put_hex(behaviors[i]);
+        d3d_words("", hr, words, 14);
+        float_controls(" float");
+        if (hr != 0) {
+            continue;
+        }
+        d3d_fill(words, 76, 0);
+        SLOT(CALL1, dev, 7)(dev, (DWORD)words);
+        for (k = 0; k < 76; k++) {
+            if (caps[k] != words[k]) {
+                d3d_words(" caps.differ", k, &words[k], 1);
+            }
+        }
+        hr = SLOT(CALL1, dev, 9)(dev, (DWORD)words);
+        words[2] = (HWND)words[2] == window;
+        d3d_words(" creation", hr, words, 4);
+        line(" depth", SLOT(CALL1, dev, 40)(dev, (DWORD)&depth));
+        line(" depth.null", depth == NULL);
+        d3d_release(" release", dev);
+        float_controls(" float");
+    }
     d3d_release("d3d.release", d3d);
     put("d3d9init: end\r\n");
     ExitProcess(42);

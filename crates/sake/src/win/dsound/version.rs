@@ -53,18 +53,56 @@ pub(super) enum DescShape {
     WithAlgorithm,
 }
 
-/// 版 `version` の装置の CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。DirectSoundCreate の装置も DirectSoundCreate8 の装置も同じ。
 ///
 /// # 契約
-/// - 拒む: 0x14 でも 0x24 でもない大きさ、7 の装置の 0x24 (Windows で測っていない) なら `None` @kani(dsound_desc_shape)
-/// - 後: 0x14 は `Short`、8 の装置の 0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 拒む: 0x14 でも 0x24 でもない大きさなら `None` @kani(dsound_desc_shape)
+/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_desc_shape)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Version, u32) -> Option<DescShape>)]
-pub(super) const fn desc_shape(version: Version, size: u32) -> Option<DescShape> {
-    match (version, size) {
-        (Version::Seven | Version::Eight, 0x14) => Some(DescShape::Short),
-        (Version::Eight, 0x24) => Some(DescShape::WithAlgorithm),
-        (Version::Seven | Version::Eight, _) => None,
+#[flux_rs::spec(fn(u32) -> Option<DescShape>)]
+pub(super) const fn desc_shape(size: u32) -> Option<DescShape> {
+    match size {
+        0x14 => Some(DescShape::Short),
+        0x24 => Some(DescShape::WithAlgorithm),
+        _ => None,
     }
+}
+
+/// 一次バッファの旗の組への答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PrimaryFlags {
+    /// 作れる。
+    Made,
+    /// E_INVALIDARG。
+    Refused,
+    /// Windows で測っていない旗。
+    Unmeasured,
+}
+
+/// 一次バッファで拒む旗: DSBCAPS_STATIC 0x2・CTRLFREQUENCY 0x20・CTRLPOSITIONNOTIFY 0x100・CTRLFX 0x200・GLOBALFOCUS 0x8000。
+const PRIMARY_REFUSED: u32 = 0x8322;
+/// 一次バッファで受ける旗: PRIMARYBUFFER 0x1・LOCHARDWARE 0x4・LOCSOFTWARE 0x8・CTRL3D 0x10・CTRLPAN 0x40・CTRLVOLUME 0x80・
+/// STICKYFOCUS 0x4000・GETCURRENTPOSITION2 0x10000。
+const PRIMARY_TAKEN: u32 = 0x1_40DD;
+/// 0x24 バイトの形のときだけ受ける旗: LOCDEFER 0x40000。
+const PRIMARY_WITH_ALGORITHM: u32 = 0x4_0000;
+
+/// 一次バッファ (DSBCAPS_PRIMARYBUFFER) の旗 `flags` を形 `shape` で渡したときの答え。
+///
+/// # 契約
+/// - 拒む: 測っていない旗があれば [`PrimaryFlags::Unmeasured`]
+/// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(DescShape, u32) -> PrimaryFlags)]
+pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags {
+    if flags & !(PRIMARY_REFUSED | PRIMARY_TAKEN | PRIMARY_WITH_ALGORITHM) != 0 {
+        return PrimaryFlags::Unmeasured;
+    }
+    let deferred = match shape {
+        DescShape::Short => flags & PRIMARY_WITH_ALGORITHM != 0,
+        DescShape::WithAlgorithm => false,
+    };
+    if flags & PRIMARY_REFUSED != 0 || deferred { PrimaryFlags::Refused } else { PrimaryFlags::Made }
 }

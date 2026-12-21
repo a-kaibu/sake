@@ -189,6 +189,30 @@ void entry(void) {
     }
     release(buffer);
     line("ds-release", ((RELF)(*(void ***)ds)[2])(ds));
+    /* DirectSoundCreate8 の装置も同じ GUID と旗を受けるか。 */
+    create = (DSCREATE)GetProcAddress(dsound, "DirectSoundCreate8");
+    good = 1;
+    for (i = 0; i < count; i++) {
+        void *each = NULL;
+        good = good && create(guids[i], &each, NULL) == 0 && each != NULL;
+        release(each);
+    }
+    line("eight.guids_all_good", good);
+    {
+        DWORD unknown[4] = {0x12345678, 0x11111111, 0x22222222, 0x33333333};
+        void *each = (void *)1;
+        put("eight.guid.unknown=");
+        put_hex((DWORD)create(unknown, &each, NULL));
+        put(" out=");
+        put_hex((DWORD)each);
+        put("\r\n");
+    }
+    ds = NULL;
+    line("eight.create", (DWORD)create(NULL, &ds, NULL));
+    if (ds != NULL) {
+        primaries(ds, "eight.primary", 0x24);
+        line("eight.release", ((RELF)(*(void ***)ds)[2])(ds));
+    }
     put("dsdesc: end\r\n");
     ExitProcess(42);
 }

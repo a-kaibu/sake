@@ -6,7 +6,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{DescShape, buffer8, desc_shape, device_answers, duplicable};
+use super::version::{DescShape, PrimaryFlags, buffer8, desc_shape, device_answers, duplicable, primary_flags};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -28,6 +28,7 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
+pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
@@ -319,8 +320,8 @@ fn direct_sound_create8(ctx: &mut Ctx<'_, '_, Dsound>, (guid, out, outer): (u32,
 /// DirectSoundCreate と DirectSoundCreate8 の共通: 版 `version` の装置を作る。
 ///
 /// # 契約
-/// - 拒む: 規定でない装置の GUID、作れない COM の区画、書けない出力先なら `End`
-/// - 後: 集約なら CLASS_E_NOAGGREGATION、出力先 NULL なら E_INVALIDARG。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
+/// - 拒む: 系の既定の装置を指す GUID ([`SYSTEM_DEVICES`])、読めない GUID、作れない COM の区画、書けない出力先なら `End`
+/// - 後: 列挙しない装置の GUID なら出力先に触れず DSERR_NODRIVER。NULL か列挙する装置の GUID ([`ENUM_DEVICES`]) で、集約なら CLASS_E_NOAGGREGATION、出力先 NULL なら E_INVALIDARG。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK (どの装置も同じ能力、Windows 実機 guest/dsdesc.golden の guids_all_good・guid.unknown) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -328,7 +329,13 @@ fn direct_sound_create8(ctx: &mut Ctx<'_, '_, Dsound>, (guid, out, outer): (u32,
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, Version, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, version: Version, (guid, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     if guid != 0 {
-        return Err(unsupported(api, DsoundCase::OtherDeviceGuid));
+        let wanted: [u8; 16] = dread(ctx, api, guid, 16)?.try_into().map_err(|_| state("装置の GUID の 16 バイト"))?;
+        if SYSTEM_DEVICES.contains(&wanted) {
+            return Err(unsupported(api, DsoundCase::OtherDeviceGuid));
+        }
+        if !ENUM_DEVICES.iter().any(|device| device.guid == Some(wanted)) {
+            return Ok(Reply::Return(DSERR_NODRIVER));
+        }
     }
     if outer != 0 {
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
@@ -365,6 +372,14 @@ const ENUM_DEVICES: [EnumDevice; 5] = [
     EnumDevice { guid: Some(guid(0x4f03_083e, 0xa3c1, 0x4a9f, [0x80, 0xe4, 0x36, 0x4a, 0x21, 0xcc, 0xb5, 0xcc])), desc: b"\x83\x58\x83\x73\x81\x5b\x83\x4a\x81\x5b\x20\x28\x53\x74\x65\x61\x6d\x20\x53\x74\x72\x65\x61\x6d\x69\x6e\x67\x20\x4d\x69\x63\x72\x6f\x70\x68\x6f\x6e\x65\x29", module: b"\x7b\x30\x2e\x30\x2e\x30\x2e\x30\x30\x30\x30\x30\x30\x30\x30\x7d\x2e\x7b\x34\x66\x30\x33\x30\x38\x33\x65\x2d\x61\x33\x63\x31\x2d\x34\x61\x39\x66\x2d\x38\x30\x65\x34\x2d\x33\x36\x34\x61\x32\x31\x63\x63\x62\x35\x63\x63\x7d" },
     EnumDevice { guid: Some(guid(0x5fb9_3532, 0xa765, 0x4cac, [0x9d, 0x14, 0x58, 0x65, 0x29, 0x1d, 0x8a, 0x10])), desc: b"\x83\x58\x83\x73\x81\x5b\x83\x4a\x81\x5b\x20\x28\x53\x74\x65\x61\x6d\x20\x53\x74\x72\x65\x61\x6d\x69\x6e\x67\x20\x53\x70\x65\x61\x6b\x65\x72\x73\x29", module: b"\x7b\x30\x2e\x30\x2e\x30\x2e\x30\x30\x30\x30\x30\x30\x30\x30\x7d\x2e\x7b\x35\x66\x62\x39\x33\x35\x33\x32\x2d\x61\x37\x36\x35\x2d\x34\x63\x61\x63\x2d\x39\x64\x31\x34\x2d\x35\x38\x36\x35\x32\x39\x31\x64\x38\x61\x31\x30\x7d" },
     EnumDevice { guid: Some(guid(0xe8b3_fafb, 0x42b4, 0x418f, [0xbe, 0x4a, 0x82, 0xda, 0x44, 0xd4, 0x8a, 0x1f])), desc: b"left speaker (NVIDIA High Definition Audio)", module: b"{0.0.0.00000000}.{e8b3fafb-42b4-418f-be4a-82da44d48a1f}" },
+];
+
+/// 系の既定の装置を指す GUID (DSDEVID_DefaultPlayback・DefaultCapture・DefaultVoicePlayback・DefaultVoiceCapture)。
+const SYSTEM_DEVICES: [[u8; 16]; 4] = [
+    guid(0xDEF0_0000, 0x9C6D, 0x47ED, [0xAA, 0xF1, 0x4D, 0xDA, 0x8F, 0x2B, 0x5C, 0x03]),
+    guid(0xDEF0_0001, 0x9C6D, 0x47ED, [0xAA, 0xF1, 0x4D, 0xDA, 0x8F, 0x2B, 0x5C, 0x03]),
+    guid(0xDEF0_0002, 0x9C6D, 0x47ED, [0xAA, 0xF1, 0x4D, 0xDA, 0x8F, 0x2B, 0x5C, 0x03]),
+    guid(0xDEF0_0003, 0x9C6D, 0x47ED, [0xAA, 0xF1, 0x4D, 0xDA, 0x8F, 0x2B, 0x5C, 0x03]),
 ];
 
 /// 終端の 0 を足したバイト列。
@@ -607,12 +622,12 @@ const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16,
 }
 
 /// CreateSoundBuffer — 実機の行列 (dsound.golden):
-/// - 一次: flags PRIMARY(1)・bytes 0・形式 NULL でだけ作れる。形式や大きさや制御を足すと E_INVALIDARG
+/// - 一次: bytes 0・形式 NULL で、旗が [`primary_flags`] の作れる組のときだけ作れる。形式や大きさを足すと E_INVALIDARG
 /// - 二次: 形式が要る・大きさ 0 は E_INVALIDARG・制御のフラグは通る
 /// - 協調レベルを据えなくても作れる (csb-nocoop)
 ///
 /// # 契約
-/// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
+/// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、測っていない一次バッファの旗、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
 /// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリやオブジェクトを作るか書く途中で止まる
@@ -634,10 +649,10 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => return Err(unsupported(API, DsoundCase::NotDevice)),
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
-    let algorithm = match desc_shape(version, size) {
-        Some(DescShape::Short) => [0; 16],
-        Some(DescShape::WithAlgorithm) => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
-        None => return Err(unsupported(API, DsoundCase::BufferDescNot0x14)),
+    let shape = desc_shape(size).ok_or(unsupported(API, DsoundCase::BufferDescNot0x14))?;
+    let algorithm = match shape {
+        DescShape::Short => [0; 16],
+        DescShape::WithAlgorithm => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
     };
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
@@ -652,7 +667,12 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let wfx = u32_at(&head, 16);
     let primary = flags & 1 != 0;
     let invalid = if primary {
-        wfx != 0 || bytes != 0 || flags != 1
+        let refused = match primary_flags(shape, flags) {
+            PrimaryFlags::Made => false,
+            PrimaryFlags::Refused => true,
+            PrimaryFlags::Unmeasured => return Err(unsupported(API, DsoundCase::PrimaryBufferFlags)),
+        };
+        refused || wfx != 0 || bytes != 0
     } else {
         wfx == 0 || bytes == 0
     };

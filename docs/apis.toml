@@ -7652,22 +7652,22 @@ verified = ["ddobj.golden: pal-init-null"]
 [[api]]
 module = "dsound"
 name = "DirectSoundCreate"
-contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "GUID が NULL か列挙する装置なら IDirectSound を作り、他の GUID は出力先に触れず DSERR_NODRIVER。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::OtherDeviceGuid",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object"]
+verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "dsdesc.golden: guids_all_good, guid.unknown"]
 
 [[api]]
 module = "dsound"
 name = "DirectSoundCreate8"
-contract = "規定の装置の IDirectSound8 を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。IDirectSound8 と IDirectSound の照会は同じポインタ。 @test(sake::guests dsound8::the_default_host_matches_windows)"
+contract = "GUID が NULL か列挙する装置なら IDirectSound8 を作り、他の GUID は出力先に触れず DSERR_NODRIVER。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。IDirectSound8 と IDirectSound の照会は同じポインタ。 @test(sake::guests dsound8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::OtherDeviceGuid",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound8.golden: create-null-out, create-outer, create"]
+verified = ["dsound8.golden: create-null-out, create-outer, create", "dsdesc.golden: eight.guids_all_good, eight.guid.unknown"]
 
 [[api]]
 module = "dsound"
@@ -7743,7 +7743,7 @@ verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coo
 [[api]]
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
-contract = "実機の行列どおり一次・二次バッファを作る。一次は PRIMARY のみ・bytes 0・形式 NULL。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
@@ -7753,8 +7753,9 @@ unsupported = [
     "DsoundCase::SoundBufferTooLarge",
     "DsoundCase::NotDevice",
     "DsoundCase::Ctrl3dAlgorithm",
+    "DsoundCase::PrimaryBufferFlags",
 ]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg"]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept"]
 
 [[api]]
 module = "dsound"

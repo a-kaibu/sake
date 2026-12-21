@@ -15,7 +15,8 @@ static void *d3d;
 static const DWORD display[] = {22, 21, 35, 23, 24, 25, 26, 20};
 static const DWORD depths[] = {80, 73, 77, 75, 79, 71, 70, 82, 83, 15};
 
-/* 型ごとに使い道と資源の形の問いをまとめた答え (成功は 0、NOTAVAILABLE は 1、他は 2、NOAUTOGEN は 3)。 */
+/* 型ごとに使い道と資源の形の問いをまとめた答え (成功は 0、NOTAVAILABLE は 1、NOAUTOGEN は 3、INVALIDCALL は 4、
+ * INVALIDDEVICE は 5、他は 2)。 */
 static const struct {
     DWORD usage;
     DWORD type;
@@ -36,6 +37,12 @@ static char digit(DWORD hr) {
     }
     if (hr == 0x8876086Au) {
         return '1';
+    }
+    if (hr == 0x8876086Cu) {
+        return '4';
+    }
+    if (hr == 0x8876086Bu) {
+        return '5';
     }
     return hr == 0x0876086Fu ? '3' : '2';
 }
@@ -60,7 +67,8 @@ static void modes(void) {
             DWORD hr;
             d3d_fill(mode, 4, 0xCCCCCCCCu);
             hr = SLOT(CALL4, d3d, 7)(d3d, 0, display[i], k, (DWORD)mode);
-            d3d_words(" mode", hr, mode, 4);
+            /* 失敗したときは初めの値の決まらない語を書くので、答えだけを出す。 */
+            d3d_words(" mode", hr, mode, hr == 0 ? 4 : 0);
         }
     }
 }
@@ -82,15 +90,17 @@ static void types(DWORD device) {
     }
 }
 
-static void checks(DWORD device) {
+static void checks(DWORD device, DWORD adapter) {
     DWORD i, k;
     char digits[64];
     for (i = 0; i < sizeof formats / sizeof formats[0]; i++) {
         for (k = 0; k < sizeof uses / sizeof uses[0]; k++) {
-            digits[k] = digit(SLOT(CALL6, d3d, 10)(d3d, 0, device, D3DFMT_X8R8G8B8, uses[k].usage, uses[k].type, formats[i]));
+            digits[k] = digit(SLOT(CALL6, d3d, 10)(d3d, 0, device, adapter, uses[k].usage, uses[k].type, formats[i]));
         }
         put("format.");
         put_hex(device);
+        put(" ");
+        put_hex(adapter);
         put(" ");
         put_hex(formats[i]);
         put(" ");
@@ -98,33 +108,39 @@ static void checks(DWORD device) {
     }
 }
 
-static void depth_match(void) {
+static void depth_match(DWORD device, DWORD adapter) {
     DWORD i, k;
     char digits[64];
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
         for (k = 0; k < sizeof depths / sizeof depths[0]; k++) {
-            digits[k] = digit(SLOT(CALL5, d3d, 12)(d3d, 0, 1, D3DFMT_X8R8G8B8, display[i], depths[k]));
+            digits[k] = digit(SLOT(CALL5, d3d, 12)(d3d, 0, device, adapter, display[i], depths[k]));
         }
-        put("depth ");
+        put("depth.");
+        put_hex(device);
+        put(" ");
+        put_hex(adapter);
+        put(" ");
         put_hex(display[i]);
         put(" ");
         put_digits(digits, k);
     }
 }
 
-static void samples(void) {
+static void samples(DWORD device) {
     static const DWORD targets[] = {21, 22, 23, 35, 113, 80, 77, 75, 73};
     DWORD i, k, windowed;
     for (i = 0; i < sizeof targets / sizeof targets[0]; i++) {
         for (windowed = 0; windowed < 2; windowed++) {
-            put("samples ");
+            put("samples.");
+            put_hex(device);
+            put(" ");
             put_hex(targets[i]);
             put(" ");
             put_hex(windowed);
             for (k = 0; k <= 16; k++) {
                 char text[2];
                 DWORD quality = 0xCCCCCCCCu;
-                text[0] = digit(SLOT(CALL6, d3d, 11)(d3d, 0, 1, targets[i], windowed, k, (DWORD)&quality));
+                text[0] = digit(SLOT(CALL6, d3d, 11)(d3d, 0, device, targets[i], windowed, k, (DWORD)&quality));
                 text[1] = 0;
                 put(" ");
                 put(text);
@@ -134,7 +150,6 @@ static void samples(void) {
             put("\r\n");
         }
     }
-    line("samples.null", SLOT(CALL6, d3d, 11)(d3d, 0, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
 }
 
 void entry(void) {
@@ -182,11 +197,14 @@ void entry(void) {
     for (i = 1; i <= 4; i++) {
         types(i);
     }
-    checks(1);
-    checks(2);
-    checks(3);
-    depth_match();
-    samples();
+    for (i = 1; i <= 3; i++) {
+        checks(i, D3DFMT_X8R8G8B8);
+        checks(i, 23);
+        depth_match(i, D3DFMT_X8R8G8B8);
+        depth_match(i, 23);
+        samples(i);
+    }
+    line("samples.null", SLOT(CALL6, d3d, 11)(d3d, 0, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
         d3d_words("convert", SLOT(CALL4, d3d, 13)(d3d, 0, 1, display[i], D3DFMT_X8R8G8B8), &display[i], 1);
     }

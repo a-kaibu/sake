@@ -1,0 +1,35 @@
+loadusp: start
+before=0x00000000 error=0x0000007e
+bare null=0x00000000 error=0x000004d2 path=C:\Windows\SYSTEM32\usp10.dll
+after=0x00000001 error=0x000004d2
+ScriptItemize=0x00000001 error=0x000036b7
+ScriptShape=0x00000001 error=0x000004d2
+ScriptPlace=0x00000001 error=0x000004d2
+ScriptBreak=0x00000001 error=0x000004d2
+ScriptJustify=0x00000001 error=0x000004d2
+ScriptTextOut=0x00000001 error=0x000004d2
+ScriptGetProperties=0x00000001 error=0x000004d2
+ScriptFreeCache=0x00000001 error=0x000004d2
+ScriptRecordDigitSubstitution=0x00000001 error=0x000004d2
+ScriptApplyDigitSubstitution=0x00000001 error=0x000004d2
+ScriptGetFontProperties=0x00000001 error=0x000004d2
+ScriptStringAnalyse=0x00000001 error=0x000004d2
+ScriptStringOut=0x00000001 error=0x000004d2
+ScriptStringFree=0x00000001 error=0x000004d2
+ScriptStringCPtoX=0x00000001 error=0x000004d2
+ScriptStringXtoCP=0x00000001 error=0x000004d2
+ScriptString_pSize=0x00000001 error=0x000004d2
+ScriptString_pLogAttr=0x00000001 error=0x000004d2
+ScriptString_pcOutChars=0x00000001 error=0x000004d2
+ScriptNoSuchName=0x00000000 error=0x0000007f
+free=0x00000001 error=0x000004d2
+freed=0x00000000 error=0x0000007e
+full null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
+again null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
+bare_again null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
+free=0x00000001 error=0x000004d2
+free=0x00000001 error=0x000004d2
+one_left=0x00000001 error=0x000004d2
+free=0x00000001 error=0x000004d2
+freed=0x00000000 error=0x0000007e
+loadusp: end

@@ -40,19 +40,40 @@ fn dsound_notification_distance() {
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
 }
 
-/// DSBUFFERDESC の大きさは 0x14 がどちらの版でも短い形、0x24 は 8 の装置だけが算法つきの形、他は止める。
+/// DSBUFFERDESC の大きさは 0x14 が短い形、0x24 が算法つきの形、他は止める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
-    use super::Version;
     use super::version::{DescShape, desc_shape};
     let size: u32 = kani::any();
-    let eight: bool = kani::any();
-    let version = if eight { Version::Eight } else { Version::Seven };
-    let shape = desc_shape(version, size);
+    let shape = desc_shape(size);
     assert_eq!(shape == Some(DescShape::Short), size == 0x14);
-    assert_eq!(shape == Some(DescShape::WithAlgorithm), eight && size == 0x24);
-    assert_eq!(shape.is_none(), size != 0x14 && !(eight && size == 0x24));
+    assert_eq!(shape == Some(DescShape::WithAlgorithm), size == 0x24);
+    assert_eq!(shape.is_none(), size != 0x14 && size != 0x24);
+}
+
+/// 一次バッファの旗: 測った旗の外があれば止め、一つずつの旗の答えの論理和が組の答え。
+#[kani::proof]
+#[kani::unwind(33)]
+fn dsound_primary_flags() {
+    use super::version::{DescShape, PrimaryFlags, primary_flags};
+    let flags: u32 = kani::any();
+    let shape = if kani::any() { DescShape::Short } else { DescShape::WithAlgorithm };
+    let mut unmeasured = false;
+    let mut refused = false;
+    for bit in 0..32 {
+        if flags >> bit & 1 != 0 {
+            match bit {
+                0 | 2 | 3 | 4 | 6 | 7 | 14 | 16 => {}
+                1 | 5 | 8 | 9 | 15 => refused = true,
+                18 => refused |= shape == DescShape::Short,
+                _ => unmeasured = true,
+            }
+        }
+    }
+    let answer = primary_flags(shape, flags);
+    assert_eq!(answer == PrimaryFlags::Unmeasured, unmeasured);
+    assert_eq!(answer == PrimaryFlags::Refused, !unmeasured && refused);
 }
 
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
