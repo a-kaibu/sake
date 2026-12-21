@@ -179,6 +179,20 @@ register_batch ui-window-1 \
     win::user32::proofs::user_char_prev_offset \
     win::user32::proofs::user_frame_request
 
+register_batch gdi-device-0 \
+    win::gdi32::proofs::gdi_deleted_font_object \
+    win::gdi32::proofs::gdi_map_mode_step \
+    win::gdi32::proofs::gdi_dib_section_rest \
+    win::gdi32::text::system::proofs::gdi_system_ppem \
+    win::gdi32::text::system::proofs::gdi_system_scaled \
+    win::gdi32::text::system::proofs::gdi_system_pitch_and_family
+
+register_batch gdi-device-1 \
+    win::gdi32::display::proofs::gdi_display_transitions \
+    win::gdi32::proofs::gdi_dib_usage \
+    win::gdi32::proofs::gdi_halftone_flags \
+    win::gdi32::text::fontfile::proofs::gdi_font_file_flags
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
