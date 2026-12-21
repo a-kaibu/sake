@@ -2221,3 +2221,14 @@ golden = true
 name = "d3d9perf"
 about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true
+
+[[guest]]
+name = "dxfont"
+about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxmenu"
+about = "見えるモーダルのダイアログの作り方・コンボボックスと印のボタン・描画・押下のゲスト (`guest/dxmenu.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
