@@ -223,9 +223,17 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, bool)>)]
 pub(super) fn owned(user: &User, hwnd: Hwnd) -> Option<(Hwnd, bool)> {
-    let mut found = user.windows.iter().filter(|(_, window)| owner(window.family) == Some(hwnd)).map(|(owned, _)| *owned);
-    let first = found.next()?;
-    Some((first, found.next().is_some()))
+    let mut first = None;
+    for (candidate, window) in &user.windows {
+        if owner(window.family) != Some(hwnd) {
+            continue;
+        }
+        match first {
+            None => first = Some(*candidate),
+            Some(found) => return Some((found, true)),
+        }
+    }
+    first.map(|found| (found, false))
 }
 
 /// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。

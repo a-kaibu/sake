@@ -74,7 +74,7 @@ pub const WM_UNINITMENUPOPUP: u32 = 0x0125;
 /// WS_DISABLED。
 const WS_DISABLED: u32 = 0x0800_0000;
 /// WS_MINIMIZE。
-const WS_MINIMIZE: u32 = 0x2000_0000;
+pub(super) const WS_MINIMIZE: u32 = 0x2000_0000;
 /// アクセラレータから来た WM_COMMAND の wParam の上位の語。
 const FROM_ACCELERATOR: u32 = 1 << 16;
 /// 最初のハンドル (ウィンドウ・アイコン・カーソルの並びと重ならない奇数)。

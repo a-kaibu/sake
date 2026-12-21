@@ -13,7 +13,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::{Env, Reply};
+use crate::win::{Env, Reply, state};
 use kome::ProcessId;
 
 use super::Winmm;
@@ -199,7 +199,8 @@ pub(super) const fn chunk_end(offset: u32, size: u32) -> Option<u32> {
 #[must_use]
 #[flux_rs::spec(fn(u32, Chunk) -> bool)]
 pub(super) fn beyond_parent(offset: u32, parent: Chunk) -> bool {
-    u64::from(offset) >= u64::from(parent.offset) + u64::from(parent.size) + u64::from(HEADER_LEN)
+    let start = u64::from(parent.offset).saturating_add(u64::from(HEADER_LEN));
+    u64::from(offset) >= start.saturating_add(u64::from(parent.size))
 }
 
 /// 名前の文字 (`text` の先頭の 4 文字。足りなければ空白) の FOURCC。
@@ -218,7 +219,53 @@ pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
     u32::from_le_bytes(code)
 }
 
+/// 前に渡した HMMIO の次の番号 `next` (初めは 0) から、渡す HMMIO とその次の番号。
+///
+/// # 契約
+/// - 拒む: 次の番号が 32 ビットを越えれば `None`
+/// - 後: 初めは [`FIRST_MMIO`]、以後は `next`。渡す番号は 0 (NULL) にならず、次の番号はそれより大きい @kani(winmm_mmio_handles)
+///
+/// 篩型で絞らない: 番号はどの値でも (越えれば拒む)
+#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
+pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
+    let handle = if next == 0 { FIRST_MMIO } else { next };
+    match handle.checked_add(MMIO_STEP) {
+        Some(after) => Some((handle, after)),
+        None => None,
+    }
+}
+
+/// メモリのファイルとして開ける MMIOINFO (fccIOProc・pIOProc・cchBuffer・pchBuffer) か。
+///
+/// # 契約
+/// - 後: 'MEM ' で、手続きが無く、入れ物が NULL でなく、大きさが負でなければ真 @kani(winmm_mmio_memory_info)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> bool)]
+pub(super) const fn in_memory(code: u32, procedure: u32, size: u32, buffer: u32) -> bool {
+    code == MEM && procedure == 0 && buffer != 0 && size.cast_signed() >= 0
+}
+
 impl MemoryFile {
+    /// `count` を求めたときに今の位置から読める長さ。
+    ///
+    /// # 契約
+    /// - 後: 残りと `count` の短い方。負の `count` は 0 (guest/mmiomem.golden の read.minus) @test(sake::guests mmiomem::the_default_host_matches_windows) @kani(winmm_mmio_readable)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (短い方を返すだけ)
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    const fn readable(self, count: u32) -> u32 {
+        let left = self.size.saturating_sub(self.at);
+        if count.cast_signed() < 0 {
+            0
+        } else if count < left {
+            count
+        } else {
+            left
+        }
+    }
+
     /// 今の位置から `into` に入るだけ読み、位置を進める。
     ///
     /// # 契約
@@ -230,8 +277,7 @@ impl MemoryFile {
     /// 篩型で絞らない: 切れ端はどの長さでも (短い方だけ写す)
     #[flux_rs::spec(fn(&mut Self, ProcessId, &mut Env, &str, &mut [u8]) -> Result<u32, End>)]
     fn read(&mut self, process: ProcessId, env: &mut Env<'_>, api: &'static str, into: &mut [u8]) -> Result<u32, End> {
-        let left = self.size.saturating_sub(self.at);
-        let count = u32::try_from(into.len()).map_or(left, |room| room.min(left));
+        let count = self.readable(u32::try_from(into.len()).or(Err(state("mmio の読み先の長さ")))?);
         if let Some(part) = into.get_mut(..crate::guest::host_len(count)) {
             abi::read_into(process, env, Va::new(self.buffer.wrapping_add(self.at)), part).or_unsupported(api, WinmmCase::UnreadableMemoryFile)?;
         }
@@ -363,12 +409,11 @@ fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32
     let Some([_, code, proc_addr, _, _, size, buffer]) = read_words::<7>(core.process, env, info)? else {
         return Err(unsupported(API, WinmmCase::UnreadableMmioInfo));
     };
-    if code != MEM || proc_addr != 0 || buffer == 0 || size.cast_signed() < 0 {
+    if !in_memory(code, proc_addr, size, buffer) {
         return Err(unsupported(API, WinmmCase::OtherMmioOpen));
     }
     let mmio = &mut winmm.mmio;
-    let handle = if mmio.next == 0 { FIRST_MMIO } else { mmio.next };
-    let next = handle.checked_add(MMIO_STEP).ok_or(unsupported(API, WinmmCase::MmioHandlesExhausted))?;
+    let (handle, next) = issue(mmio.next).ok_or(unsupported(API, WinmmCase::MmioHandlesExhausted))?;
     if !write_word(core.process, env, info.wrapping_add(ERROR_RET_AT), 0)? {
         return Err(unsupported(API, WinmmCase::UnwritableMmioInfo));
     }
@@ -414,8 +459,7 @@ fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, out, count): (u32, u32, u32)
         return Ok(Reply::Return(u32::MAX));
     }
     let mut file = opened(ctx.dll(), API, handle)?;
-    let Ok(wanted) = u32::try_from(count.cast_signed()) else { return Ok(Reply::Return(0)) };
-    let mut bytes = vec![0u8; crate::guest::host_len(wanted.min(file.size.saturating_sub(file.at)))];
+    let mut bytes = vec![0u8; crate::guest::host_len(file.readable(count))];
     let (winmm, core, env) = ctx.parts();
     let read = file.read(core.process, env, API, &mut bytes)?;
     abi::write_bytes(core.process, env, Va::new(out), &bytes).or_unsupported(API, WinmmCase::UnwritableBuffer)?;

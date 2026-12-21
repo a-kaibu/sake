@@ -289,3 +289,7 @@ winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つ�
 winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
 winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊
 winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+user_iconic_style	1	全ての 32 ビットの様式
+winmm_mmio_handles	1	全ての 32 ビットの次の番号
+winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
+winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数

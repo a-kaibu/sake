@@ -478,10 +478,10 @@ kani = "given_spin_bits"
 domain = "InitializeCriticalSectionAndSpinCount の SpinCount の値 (全 u32)。構造体の他の欄と書き込みは guest/spincount.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetSystemDefaultLCID"]
+apis = ["kernel32!GetSystemDefaultLCID", "kernel32!GetUserDefaultLangID"]
 clauses = []
 kani = "default_locale_of_code_page"
-domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
+domain = "GetSystemDefaultLCID と GetUserDefaultLangID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetUserDefaultUILanguage", "kernel32!GetSystemDefaultUILanguage"]
@@ -1719,3 +1719,23 @@ kani = "winmm_beyond_parent"
 apis = ["winmm!mmioStringToFOURCCA"]
 clauses = []
 kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["user32!IsIconic"]
+clauses = []
+kani = "user_iconic_style"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+clauses = []
+kani = "winmm_mmio_handles"
+
+[[check]]
+apis = ["winmm!mmioOpenA"]
+clauses = []
+kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_readable"

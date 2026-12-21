@@ -354,7 +354,7 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: ウィンドウは最小化できない (WS_MINIMIZE を持たない) ので FALSE (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 後: [`iconic_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -362,9 +362,21 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd, FALSE)? {
-        Ok(_) => Ok(Reply::Return(FALSE)),
+        Ok(window) => Ok(Reply::Return(iconic_answer(window.style))),
         Err(reply) => Ok(reply),
     }
+}
+
+/// IsIconic の答え。
+///
+/// # 契約
+/// - 後: 様式に WS_MINIMIZE が立てば TRUE、無ければ FALSE (Windows 実機 guest/ownedpop.golden の iconic.popup・iconic.owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_iconic_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn iconic_answer(style: u32) -> u32 {
+    if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
 }
 
 /// # 契約

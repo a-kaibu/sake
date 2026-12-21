@@ -8623,7 +8623,7 @@ verified = ["idealproc.golden: set.1, set.2, set.3, ask.32, set.33, set.64, set.
 [[api]]
 module = "user32"
 name = "IsIconic"
-contract = "最小化したウィンドウは作れないので FALSE (最後のエラーは変えない)。無いウィンドウ (NULL・壊したもの) は FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "様式の WS_MINIMIZE が立てば TRUE、無ければ FALSE (最小化したウィンドウは作れないので、答えは FALSE だけ。最後のエラーは変えない)。無いウィンドウ (NULL・壊したもの) は FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["ownedpop.golden: iconic.popup result, iconic.owner result, iconic.null result, iconic.destroyed result"]
 
