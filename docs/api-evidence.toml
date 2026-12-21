@@ -1920,3 +1920,33 @@ apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize
 clauses = []
 kani = "d3dx_blob_answers"
 domain = "任意の番地と長さ"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"
