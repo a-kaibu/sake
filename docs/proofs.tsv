@@ -270,3 +270,12 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
+dsound_primary_flags	1	一次バッファの旗の全ての 32 ビットの値
+user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
+user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
+user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
+toolhelp_flags	1	CreateToolhelp32Snapshot の旗の全ての 32 ビットの値
+toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
+toolhelp_positions	1	写しの項目の数と位置の全ての値
+unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 ビットの値
+account_name_room	1	入れ物の大きさの全ての 32 ビットの値

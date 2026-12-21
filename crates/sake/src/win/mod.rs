@@ -516,6 +516,7 @@ impl Windows {
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
+        kernel32::vm::place_gates(env, process)?;
 
         let mut win = Windows {
             core: Core {
