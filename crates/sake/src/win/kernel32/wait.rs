@@ -124,7 +124,7 @@ pub(in crate::win) enum Waitable {
 ///
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスは扱わない場合、無ければ `Invalid` @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、無ければ `Invalid` @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
@@ -139,6 +139,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => Waitable::Refused(Kernel32Case::WaitFileOrConsole),
         Some(Object::Key(_)) => Waitable::Refused(Kernel32Case::RegistryKeyHandle),
         Some(Object::Process(_)) => Waitable::Refused(Kernel32Case::WaitProcess),
+        Some(Object::Token(_)) => Waitable::Refused(Kernel32Case::WaitToken),
         None => Waitable::Invalid,
     })
 }

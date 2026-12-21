@@ -273,6 +273,7 @@ cases! {
         UnwritableProcessInformation = "書けない PROCESS_INFORMATION",
         WaitFileOrConsole = "ファイルとコンソールのハンドルの待機",
         WaitProcess = "プロセスのハンドルの待機",
+        WaitToken = "トークンのハンドルを待つ (Windows で測っていない)",
         WaitableTimerName = "名前つきの待機可能タイマ",
         WaitableTimerPeriod = "周期のある待機可能タイマ",
         WaitableTimerResume = "省電力から復帰させる待機可能タイマ",

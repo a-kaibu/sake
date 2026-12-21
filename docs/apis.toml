@@ -6138,14 +6138,14 @@ verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.descriptio
 module = "kernel32"
 name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObjectEx"
 contract = "WaitForSingleObject と同じ待ち。sake には APC を積む API が無いので、警告可能な待ちも同じ答えになる (WAIT_IO_COMPLETION は無い)。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken"]
 verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain, ex_event_unset, ex_event_set, ex_null"]
 
 [[api]]
@@ -8276,6 +8276,20 @@ name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
 verified = ["sidcheck.golden: admins, users, power"]
+
+[[api]]
+module = "advapi32"
+name = "OpenProcessToken"
+contract = "自分のプロセスの疑似ハンドルは新しいトークンのハンドルを書いて TRUE で最後のエラーを変えない。NULL のプロセスは受け取り先に 0 を書いて FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Advapi32Case::OtherProcessToken", "Advapi32Case::UnwritableReceiver"]
+verified = ["token.golden: open, open.null, close"]
+
+[[api]]
+module = "advapi32"
+name = "GetTokenInformation"
+contract = "TOKEN_QUERY で開いたトークンの昇格の種類 (TokenElevationType) は 3 (Limited、管理者に上げていない普段の利用者)、昇格したか (TokenElevation) は 0 を書き、書いた大きさ 4 と TRUE で最後のエラーを変えない。大きさが 4 未満 (NULL で 0 も) は値を書かずに書いた大きさ 4 と FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Advapi32Case::NotToken", "Advapi32Case::UnmeasuredTokenInformation", "Advapi32Case::UnwritableReceiver"]
+verified = ["token.golden: type, type.again, type.short, type.size, type.long, elevation, closed"]
 
 [[api]]
 module = "user32"

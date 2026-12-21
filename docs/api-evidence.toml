@@ -1528,3 +1528,9 @@ apis = ["kernel32!VerifyVersionInfoW"]
 clauses = []
 kani = "version_verify_answer"
 domain = "VerifyVersionInfoW の版の比べ"
+
+[[check]]
+apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
+clauses = []
+kani = "advapi_token_answer"
+domain = "GetTokenInformation の昇格の種類と昇格したか (OpenProcessToken が開いたトークンの権利)"

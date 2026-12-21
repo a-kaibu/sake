@@ -261,5 +261,6 @@ proofs = [
     "sake:user_message_filter_outcome",
     "sake:advapi_token_member",
     "sake:version_condition_mask",
+    "sake:advapi_token_answer",
   ],
 ]

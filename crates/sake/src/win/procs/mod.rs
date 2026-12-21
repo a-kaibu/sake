@@ -241,7 +241,7 @@ impl Windows {
                 | Object::Process(_)
                 | Object::Timer(_)
                 | Object::ChildProcess(_)
-                | Object::ChildThread(_) => {}
+                | Object::ChildThread(_) | Object::Token(_) => {}
             }
         }
         Ok(())

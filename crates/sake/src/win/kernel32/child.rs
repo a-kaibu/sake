@@ -329,7 +329,8 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
             | Object::Mutex(_)
             | Object::Semaphore(_)
             | Object::Timer(_)
-            | Object::ChildThread(_),
+            | Object::ChildThread(_)
+            | Object::Token(_),
         )
         | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };

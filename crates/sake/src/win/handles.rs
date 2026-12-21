@@ -39,6 +39,8 @@ pub enum Object {
     ChildProcess(super::kernel32::child::ChildProcess),
     /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
     ChildThread(super::kernel32::child::ChildThread),
+    /// 自分のプロセスのトークン (`OpenProcessToken` で開いた。中身は求めた権利)。
+    Token(u32),
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
