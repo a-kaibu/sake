@@ -11,3 +11,9 @@ RegDeleteKeyA@8
 RegDeleteValueA@8
 RegOpenKeyA@12
 RegEnumValueA@32
+CryptAcquireContextW@20
+CryptReleaseContext@8
+CryptCreateHash@20
+CryptHashData@16
+CryptGetHashParam@20
+CryptDestroyHash@4

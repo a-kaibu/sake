@@ -171,3 +171,4 @@ GetWindowTextW@12
 GetClassNameW@12
 IsWindowUnicode@4
 WindowFromDC@4
+GetMonitorInfoW@8
