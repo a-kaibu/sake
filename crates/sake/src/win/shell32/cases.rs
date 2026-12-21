@@ -7,11 +7,18 @@ cases! {
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",
         HeapExhausted = "ITEMIDLIST のブロックを取れないヒープ",
+        MissingWithoutVerb = "動詞 NULL で無いファイルを起こす ShellExecuteExA (Windows で測っていない)",
+        UnmeasuredExecute = "測った形 (cbSize 60、fMask 0x800540、hwnd・ディレクトリ・クラス・ITEMIDLIST なし、nShow 1) でない SHELLEXECUTEINFOA",
+        UnmeasuredFile = "ドライブから書いた .exe でない名前か、引数の無い ShellExecuteExA (Windows で測っていない)",
+        UnmeasuredVerb = "NULL でも runas でもない ShellExecuteExA の動詞 (Windows で測っていない)",
         UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
         UnreadableCommandLine = "NULL か読めないコマンド行",
+        UnreadableExecuteInfo = "読めない SHELLEXECUTEINFOA",
+        UnreadableExecuteText = "読めないか 32767 バイトを超える ShellExecuteExA の文字列",
         UnreadableItemList = "読めない ITEMIDLIST",
         UnwritableBuffer = "書けない入れ物",
+        UnwritableExecuteInfo = "書けない SHELLEXECUTEINFOA",
         UnwritableOut = "書けない出力先",
     }
 }

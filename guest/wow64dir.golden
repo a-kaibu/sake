@@ -1,0 +1,15 @@
+wow64dir: start
+full=0x00000013 error=0x000004d2
+full.length_matches=0x00000001
+full.text=C:\Windows\SysWOW64
+query=0x00000014 error=0x000004d2
+zero=0x00000014 error=0x000004d2
+  text=Z
+one=0x00000014 error=0x000004d2
+  text=Z
+short=0x00000014 error=0x000004d2
+  text=Z
+exact=0x00000013 error=0x000004d2
+  text=C:\Windows\SysWOW64
+attr=0x00000010 error=0x000004d2
+wow64dir: exit

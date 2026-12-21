@@ -24,7 +24,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
-use rules::{Buffer, Form};
+use self::rules::{Buffer, Form};
 
 /// パスの関数。
 pub static APIS: [Api; 48] = [

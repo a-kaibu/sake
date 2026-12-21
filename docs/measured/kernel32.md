@@ -220,6 +220,46 @@
 
 - ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。
 
+## 子のプロセス: CreateProcessA・GetExitCodeProcess・OpenEventA (guest/childproc.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- CreateProcessA(NULL, "\"自分\" child <hwnd>", NULL, NULL, FALSE, 0, NULL, NULL, &si{cb=68}, &pi) は TRUE で最後のエラーを 0 にし、PROCESS_INFORMATION のプロセスとスレッドのハンドルと二つの ID はどれも 0 でなく、子のプロセス ID は親と違う。
+- 子の GetCommandLineA は渡したコマンド行と同じ長さ。子の OpenEventA(EVENT_ALL_ACCESS, FALSE, 親が作った名前) はハンドルを返す。
+- 子が動いている間の GetExitCodeProcess は TRUE で STILL_ACTIVE (0x103)、最後のエラーを変えない。子が ExitProcess(7) で終わった後は、プロセスのハンドルとスレッドのハンドルの待機が WAIT_OBJECT_0 (最後のエラーを変えない)、GetExitCodeProcess と GetExitCodeThread がどちらも 7。終わったプロセスの待機は何度でも WAIT_OBJECT_0。CloseHandle はどちらも TRUE で最後のエラーを変えない。
+- 無い実行ファイル ("sake-childproc-missing.exe") は FALSE と ERROR_FILE_NOT_FOUND (2) で、PROCESS_INFORMATION を書かない。
+- 実行ファイルの名前の切り方 (引用符・空白の前までを短い順に)、.exe を足すこと、探すディレクトリの順は Windows の文書に従う (引用符で囲んだ完全な名前と、区切りの無い無い名前だけを測った)。
+
+## GetNativeSystemInfo (guest/nativeinfo.golden、808、2026-12-21、体験版 c02c)
+
+- 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
+- 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
+
+## GetSystemWow64DirectoryA (guest/wow64dir.golden、CI の Windows Server 2025、2026-12-21、3 回同じ、体験版 c02c)
+
+- 足りる入れ物: `C:\Windows\SysWOW64` を書き、終わりの 0 を除く長さ 0x13。大きさがちょうど 0x14 でも同じ。
+- NULL と大きさ 0、大きさ 0、1、0x13: 終わりの 0 を含む長さ 0x14 を返し、入れ物に何も書かない。
+- 最後のエラーはどれも変えない。ディレクトリの属性は 0x10。
+
+## IsWow64Process (guest/wow64.golden、808、2026-12-21、体験版 c02c)
+
+- 自分のプロセスの疑似ハンドル (2 回とも)、OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) で開いた自分のプロセスのハンドル: TRUE、`*wow64` = 1。
+- NULL のハンドル: TRUE、`*wow64` = 0 (失敗しない)。
+- どれも最後のエラーを変えない (呼ぶ前の 1234 のまま)。
+- 子のプロセス・他の権利で開いたハンドル・プロセスでないハンドルは測っていない (sake は `Unsupported`)。
+- 3 回とも同じ (sha256 F5A98AAC…、297 バイト)。
+
+## GetVersionExA の OSVERSIONINFOEXA (guest/versionex.golden、808 Windows 11 Home 10.0.26300、2026-12-21、体験版 c02c)
+
+- 大きさ 156: TRUE、最後のエラーを変えない。版 6.2.9200・platform 2 は OSVERSIONINFOA と同じ (互換の宣言の無い実行ファイル。c02c の trial.tmp の manifest も Vista・7 の supportedOS だけ)。
+- szCSDVersion は先頭の 0 の一バイトだけを書き、残り 127 バイトは変えない。
+- サービスパック 0.0、wSuiteMask 0x300 (VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL)、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0。156 バイトより後ろは書かない。
+- wSuiteMask と wProductType は Windows の版で変わる (Home の値)。sake の既定のホストは 808 の値を見せる。
+- 2 回続けて呼んでも同じ。3 回とも同じ (sha256 DEB99BEC…、636 バイト)。
+- CI の windows-2025 (Windows Server): wSuiteMask 0x190、wProductType 3 (VER_NT_SERVER)。他の欄は 808 と同じ (scripts/ci/windows-2025/versionex.diff)。
+
+## VerSetConditionMask・VerifyVersionInfoW (guest/versionmask.golden、808、2026-12-21、体験版 c02c)
+
+- VerSetConditionMask: 種類の印の一番上のビット (0 から 8) の番号 × 3 の場所に、条件の下の 3 ビット (8 は 0、9 は 1) を前の値へ OR で足し、最上位のビット (63) を立てる。下のビットは見ない (0xFF は 7 番の欄だけ)。種類の印 0 は前の値のまま。既にある欄も OR (全部 1 の値は全部 1 のまま)。最後のエラーは変えない。
+- VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。major・minor・SP major・SP minor の全部の以上 (0x33、c02c の子) と major・minor (0x3)・SP minor だけ (0x10) も、選んだ欄の辞書の順 (6.1 SP9.9 は TRUE、6.2 SP0.1 は FALSE)。
 ## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
 
 - VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない

@@ -11,6 +11,7 @@ DefWindowProcA@16
 SendMessageA@16
 PostMessageA@16
 PeekMessageA@20
+MsgWaitForMultipleObjects@20
 GetMessageA@16
 DispatchMessageA@4
 PostQuitMessage@4
@@ -76,6 +77,8 @@ LoadIconA@8
 LoadCursorA@8
 DestroyIcon@4
 RegisterWindowMessageA@4
+ChangeWindowMessageFilter@8
+DisableProcessWindowsGhosting@0
 SetPropA@12
 GetPropA@8
 RemovePropA@8
@@ -165,3 +168,8 @@ GetThreadDesktop@4
 GetProcessWindowStation@0
 GetUserObjectInformationA@20
 GetUserObjectInformationW@20
+InSendMessage@0
+InSendMessageEx@4
+SendNotifyMessageA@16
+ShutdownBlockReasonCreate@8
+ShutdownBlockReasonDestroy@4

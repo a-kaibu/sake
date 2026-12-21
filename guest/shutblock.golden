@@ -1,0 +1,12 @@
+shutblock: start
+window.nonzero=0x00000001
+destroy.before returned=0x00000000 error=0x00000057
+create returned=0x00000001 error=0x000004d2
+create.again returned=0x00000001 error=0x000004d2
+destroy returned=0x00000001 error=0x000004d2
+destroy.again returned=0x00000000 error=0x00000057
+create.null returned=0x00000000 error=0x00000578
+destroy.null returned=0x00000000 error=0x00000578
+create.destroyed returned=0x00000000 error=0x00000578
+destroy.destroyed returned=0x00000000 error=0x00000578
+shutblock: end

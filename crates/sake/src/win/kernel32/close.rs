@@ -60,7 +60,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     }
     ctx.parts().1.handles.remove(handle);
     match object {
-        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
+        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::File(key) => {
             let (_, core, env) = ctx.parts();
@@ -82,6 +82,9 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
         Object::Section(key, _) => crate::win::kernel32::mapping::close(ctx, key)?,
         Object::Timer(timer) => crate::win::kernel32::waitable::release(ctx, timer)?,
+        // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
+        Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
+        Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,
         Object::Thread(id) => {
             let last = ctx.parts().1.records.close(id).or(Err(state("スレッドのハンドルの数")))?;
             needs::release_exit(ctx, last)?;

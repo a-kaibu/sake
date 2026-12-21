@@ -1,7 +1,7 @@
 //! レジストリのキーの名前を `\\` で区切ってたどる (RegOpenKeyA・RegOpenKeyExA・RegCreateKeyExA・RegDeleteKeyA)。
 //! 開くときの区切りの読み方は Windows 実機 (808、guest/regslash.golden) で測った。
 
-use super::{KeyId, Known, Registry, folded};
+use super::tree::{KeyId, Known, Registry, folded};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;
@@ -63,7 +63,7 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 /// 子を探す。知らない子を通るかも確かめる。
 ///
 /// # 契約
-/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
+/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子なら `End`
 /// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
@@ -73,7 +73,7 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }
 }
 

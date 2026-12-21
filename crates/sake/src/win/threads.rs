@@ -98,7 +98,7 @@ impl Windows {
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
             (TEB_SELF, teb.get()),
-            (TEB_PROCESS_ID, PROCESS_ID),
+            (TEB_PROCESS_ID, self.core.pid),
             (TEB_THREAD_ID, id),
             (TEB_PEB, self.core.peb.get()),
             (TEB_LAST_ERROR, 0),

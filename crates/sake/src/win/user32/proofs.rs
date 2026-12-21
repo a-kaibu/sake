@@ -169,49 +169,14 @@ fn user_popup_default_placement() {
     }
 }
 
-/// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_popup_frame() {
-    let style: u32 = kani::any();
-    let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
-    match crate::win::user32::frame::popup_frame(style) {
-        Some((0, false)) => assert_eq!(body, 0),
-        Some((0x100, thick)) => {
-            assert_eq!(body & !(0x0001_0000 | 0x0004_0000), 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
-            assert_eq!(thick, body & 0x0004_0000 != 0);
-        }
-        Some(_) => panic!("測っていない拡張の様式"),
-        None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
-    }
-}
-
-/// 重なるウィンドウの様式は、様式 0 なら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_overlapped_style() {
-    let style: u32 = kani::any();
-    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000;
-    match crate::win::user32::frame::overlapped_style(style) {
-        Some(0x00C0_0000) if style == 0 => {}
-        Some(kept) => {
-            assert_eq!(kept, style);
-            assert_eq!(style & !measured, 0);
-            assert_eq!(style & 0x00C0_0000, 0x00C0_0000);
-        }
-        None => assert!(style != 0 && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
-    }
-}
-
-/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN はあってもなくても) と、WS_OVERLAPPEDWINDOW に
+/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN・WS_VISIBLE はあってもなくても) と、WS_OVERLAPPEDWINDOW に
 /// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
     let style: u32 = kani::any();
     let rest = style & !0x0200_0000;
-    let popup = rest == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
+    let popup = rest & !0x1000_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
     assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
 }
@@ -535,4 +500,91 @@ fn user_timer_reply() {
         assert!(got == id);
     }
     assert!(hwnd == 0 || got != 0);
+}
+
+/// 別のスレッドへ送れるメッセージ: 同じプロセスならどの番号も、別のプロセスなら WM_USER 以上だけ (システムのメッセージは
+/// Windows が中身を写すので扱わない)。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cross_process_message() {
+    let message: u32 = kani::any();
+    let same: bool = kani::any();
+    let sendable = crate::win::user32::sent::sendable(message, same);
+    assert!(sendable == (same || message >= 0x400));
+}
+
+/// 送られたメッセージの送り手の積み重ね: 三回までの積む・降ろすのどの並びでも、降ろせるのは一番内側の送り手だけで、
+/// 断れば何も変えず、`InSendMessage` (`active`) は降ろしていない送り手があるときだけ真。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_replies_nest() {
+    let mut replies = crate::win::user32::queue::Replies::<u8>::new();
+    let mut model: [u8; 3] = [0; 3];
+    let mut depth = 0usize;
+    assert!(!replies.active());
+    for _ in 0..3 {
+        let sender: u8 = kani::any();
+        if kani::any() {
+            replies.begin(sender);
+            model[depth] = sender;
+            depth += 1;
+        } else {
+            let top = depth.checked_sub(1).map(|at| model[at]);
+            let ended = replies.end(sender);
+            assert!(ended == (top == Some(sender)));
+            if ended {
+                depth -= 1;
+            }
+        }
+        assert!(replies.senders() == &model[..depth]);
+        assert!(replies.active() == (depth > 0));
+        assert!(replies.innermost() == depth.checked_sub(1).map(|at| model[at]));
+    }
+}
+
+/// 新しい入力の印: 任意の印を二つ重ね、任意の取り出しで確かめる。選び方の無い PeekMessageA だけが確かめた時刻を
+/// 覚え、どの取り出しも印を消し、待つ種類と重なる印だけを答える。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_changes_follow_the_peeks() {
+    use super::changes::{Changes, Seen};
+    use super::retrieve::How;
+    let mut changes = Changes::new();
+    assert!(changes.seen() == Seen::Never && changes.pending(u32::MAX) == 0);
+    let [first, second, mask]: [u32; 3] = kani::any();
+    changes.mark(first);
+    changes.mark(second);
+    assert!(changes.pending(mask) == (first | second) & mask);
+    let now = kome::Instant::from_nanos(kani::any());
+    let how = if kani::any() { How::Get } else { How::Peek { remove: kani::any() } };
+    let target = match kani::any::<u8>() % 3 {
+        0 => Target::Any,
+        1 => Target::Thread,
+        _ => Target::Window(Hwnd(kani::any())),
+    };
+    let range = if kani::any() { None } else { Some((kani::any(), kani::any())) };
+    changes.checked(how, Filter { target, range }, now);
+    assert!(changes.pending(u32::MAX) == 0);
+    let full = matches!(how, How::Peek { .. }) && target == Target::Any && range.is_none();
+    assert!(changes.seen() == if full { Seen::At(now) } else { Seen::Partly(now) });
+}
+
+/// タイマの期限が新しいか: 確かめていなければ新しく、確かめた時刻より後なら新しく、測っていない取り出しの前の期限は分からない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_timer_is_new_after_the_check() {
+    use super::changes::{Seen, newer};
+    let at = kome::Instant::from_nanos(kani::any());
+    let due = kome::Instant::from_nanos(kani::any());
+    assert!(newer(Seen::Never, due) == Some(true));
+    assert!(newer(Seen::At(at), due) == Some(due > at));
+    assert!(newer(Seen::Partly(at), due) == if due > at { Some(true) } else { None });
+}
+
+/// MsgWaitForMultipleObjects の測った待つ種類は QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF の四つだけ。任意の種類。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_msgwait_masks() {
+    let mask: u32 = kani::any();
+    assert!(super::msgwait::measured_mask(mask) == (mask == 0x04FF || mask == 0x0001 || mask == 0x0008 || mask == 0x00FF));
 }

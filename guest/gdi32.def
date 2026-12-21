@@ -44,6 +44,7 @@ MoveToEx@16
 GetCurrentPositionEx@8
 EnumFontFamiliesA@16
 EnumFontFamiliesExA@20
+EnumFontsA@16
 CreateHatchBrush@8
 SetBkColor@8
 SetBkMode@8

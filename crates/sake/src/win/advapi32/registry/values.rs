@@ -1,8 +1,9 @@
 //! レジストリの値の関数 (advapi32 の `RegQueryValueExA`・`RegQueryValueExW`・`RegSetValueExA`・`RegSetValueExW`・`RegEnumValueA`・
 //! `RegDeleteValueA`)。規則は [`super`] の頭にある。
 
-use super::answers::value_listing;
-use super::{ACCESS_DENIED, Data, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, Opened, SUCCESS, Value, known_key, len32, put, put_bytes, read_arg, read_name};
+use super::answers::{Answer, Delivery, Listing, answer_of, delivery, value_listing};
+use super::tree::{Data, Known, TextKind, Value};
+use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, NO_MORE_ITEMS, Opened, SUCCESS, known_key, ansi_name, len32, put, put_bytes, read_arg, read_name, readable_key, resolve};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -24,74 +25,19 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// REG_SZ
-const REG_SZ: u32 = 1;
+pub(super) const REG_SZ: u32 = 1;
+/// REG_EXPAND_SZ
+pub(super) const REG_EXPAND_SZ: u32 = 2;
 /// REG_BINARY
 const REG_BINARY: u32 = 3;
 /// REG_DWORD
 const REG_DWORD: u32 = 4;
 
-/// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
-///
-/// # 契約
-/// - 拒む: ASCII でない文字があれば `End`
-/// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
-fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
-    let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
-    for unit in units {
-        bytes.push(u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiStringValue))?);
-    }
-    if bytes.last() != Some(&0) {
-        bytes.push(0);
-    }
-    Ok(bytes)
-}
-
-/// 読む値。
-struct Answer {
-    /// 値の種類 (REG_*)。
-    kind: u32,
-    /// 答える中身 (REG_SZ は 0 で終わる、A 版は ANSI、W 版は UTF-16)。
-    bytes: Vec<u8>,
-    /// 入れ物に入るなら `bytes` の前に同じ場所へ書くもの (A 版の REG_SZ の、0 で終わらせた UTF-16 のバイト)。
-    under: Option<Vec<u8>>,
-}
-
-/// REG_SZ の UTF-16 のバイト (0 で終わっていなければ 0 を足す)。
-///
-/// # 契約
-/// - 後: 単位の並びのバイト (終わりが 0 でなければ 0 を足す) @test(sake::guests regw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
-fn terminated(units: &[u16]) -> Vec<u8> {
-    let mut bytes: Vec<u8> = crate::guest::le_bytes(units);
-    if units.last() != Some(&0) {
-        bytes.extend([0, 0]);
-    }
-    bytes
-}
-
-/// A 版か W 版で読む値の種類と中身。
-///
-/// # 契約
-/// - 拒む: A 版で ASCII でない文字列の値なら `End`
-/// - 後: 種類と、版の中身 (REG_SZ は 0 で終わらせた ANSI か UTF-16)、A 版の REG_SZ なら前に書く UTF-16 のバイト @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-fn answer_of(api: &'static str, chars: Chars, data: &Data) -> Result<Answer, End> {
-    Ok(match (data, chars) {
-        (Data::Text(units), Chars::Ansi) => Answer { kind: REG_SZ, bytes: ansi_of(api, units)?, under: Some(terminated(units)) },
-        (Data::Text(units), Chars::Wide) => Answer { kind: REG_SZ, bytes: terminated(units), under: None },
-        (Data::Bytes(code, bytes), Chars::Ansi | Chars::Wide) => Answer { kind: *code, bytes: bytes.clone(), under: None },
-    })
-}
-
 /// 値を読む (RegQueryValueExA と RegQueryValueExW)。
 ///
 /// # 契約
-/// - 拒む: reserved、大きさの無い受け取り先、[`known_key`] の拒むキー、KEY_QUERY_VALUE の無いハンドル、[`answer_of`] の拒む値、読めない・書けない引数なら `End`
-/// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 ([`Answer::under`] が入れ物に入るならその上に) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
+/// - 拒む: reserved、大きさの無い受け取り先、[`resolve`] の拒むハンドル、値の全てを知らない (Windows の持つ) キーの測っていない値、KEY_QUERY_VALUE の無いハンドル、[`answer_of`] の拒む値、読めない・書けない引数なら `End`
+/// - 後: 無い値は `*type` を 0 にして (受け取り先が NULL なら `*size` も 0 にして) ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 ([`Answer::under`] が入れ物に入るならその上に) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -105,29 +51,37 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         return Err(unsupported(api, Advapi32Case::SizelessOut));
     }
     let name = read_name(ctx, api, chars, name)?;
-    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(Opened { id, rights }) = resolve(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if !rights.query() {
         return Err(unsupported(api, Advapi32Case::UnmeasuredKeyRights));
     }
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(value) = node.named(&name) else {
+        // 値の全てを知らないキーの、測っていない値は無いとは答えない。
+        if !node.known_absent(&name) {
+            return Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder));
+        }
         put(ctx, api, kind_out, 0)?;
+        if data == 0 {
+            put(ctx, api, size, 0)?;
+        }
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };
     let Answer { kind, bytes, under } = answer_of(api, chars, &value.data)?;
     put(ctx, api, kind_out, kind)?;
     let needed = len32(bytes.len())?;
-    if size == 0 {
-        return Ok(Reply::Return(SUCCESS));
-    }
-    if data == 0 {
-        put(ctx, api, size, needed)?;
-        return Ok(Reply::Return(SUCCESS));
-    }
-    let capacity = read_arg(ctx, api, size)?;
-    if capacity < needed {
-        put(ctx, api, size, needed)?;
-        return Ok(Reply::Return(MORE_DATA));
+    let capacity = if data == 0 { 0 } else { read_arg(ctx, api, size)? };
+    match delivery(size, data, capacity, needed) {
+        Delivery::Kind => return Ok(Reply::Return(SUCCESS)),
+        Delivery::Size => {
+            put(ctx, api, size, needed)?;
+            return Ok(Reply::Return(SUCCESS));
+        }
+        Delivery::More => {
+            put(ctx, api, size, needed)?;
+            return Ok(Reply::Return(MORE_DATA));
+        }
+        Delivery::Contents => {}
     }
     if let Some(under) = under.filter(|under| len32(under.len()).is_ok_and(|len| len <= capacity)) {
         put_bytes(ctx, api, data, &under)?;
@@ -200,7 +154,7 @@ fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Resu
             Chars::Ansi => ansi_text(api, &bytes),
             Chars::Wide => wide_text(api, &bytes),
         }
-        .map(Data::Text),
+        .map(|units| Data::Text(TextKind::Plain, units)),
         REG_DWORD if bytes.len() != 4 => Err(unsupported(api, Advapi32Case::RegDwordNotFourBytes)),
         REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
         _ => Err(unsupported(api, Advapi32Case::OtherValueType)),
@@ -266,24 +220,50 @@ fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32
 }
 
 /// # 契約
-/// - 拒む: reserved、[`known_key`] の拒むキー、KEY_QUERY_VALUE の無いハンドル、値のあるキー (値の並びを Windows で測っていない) なら `End`
-/// - 後: 値の無いキーは ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: reserved、[`readable_key`] の拒むキー、KEY_QUERY_VALUE の無いハンドル、並びを測っていない (ゲストの作った) 値のあるキー、名前か中身の入らない入れ物、ASCII でない文字列の値、読めない・書けない引数なら `End`
+/// - 後: 値が無いか番号が値の数以上なら ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。あれば名前と 0、`*len` に名前の長さ、種類、中身 (RegQueryValueExA と同じ) とその大きさを書いて 0。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, _index, _name, _len, reserved, _kind, _data, _size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegEnumValueA";
     if reserved != 0 {
         return Err(unsupported(API, Advapi32Case::Reserved));
     }
-    let Some(Opened { id, rights }) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(Opened { id, rights }) = readable_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if !rights.query() {
         return Err(unsupported(API, Advapi32Case::UnmeasuredKeyRights));
     }
-    let values = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.values.len();
-    value_listing(values).map(Reply::Return).ok_or(unsupported(API, Advapi32Case::UnmeasuredValueOrder))
+    let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
+    let ordered = node.known == Known::Values;
+    match value_listing(len32(node.values.len())?, index, ordered) {
+        Listing::Value => {}
+        Listing::End => return Ok(Reply::Return(NO_MORE_ITEMS)),
+        Listing::Unordered => return Err(unsupported(API, Advapi32Case::UnmeasuredValueOrder)),
+    }
+    let value = node.values.get(usize::try_from(index).map_err(|_| state("値の番号"))?).ok_or(state("値の番号"))?;
+    let Answer { kind: type_code, bytes, under } = answer_of(API, Chars::Ansi, &value.data)?;
+    let mut text = ansi_name(API, &value.name)?;
+    let length = len32(text.len())?;
+    text.push(0);
+    if name == 0 || len == 0 || data == 0 || size == 0 {
+        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
+    }
+    let needed = len32(under.as_ref().map_or(bytes.len(), Vec::len))?;
+    if read_arg(ctx, API, len)? <= length || read_arg(ctx, API, size)? < needed {
+        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
+    }
+    put_bytes(ctx, API, name, &text)?;
+    put(ctx, API, len, length)?;
+    put(ctx, API, kind, type_code)?;
+    if let Some(under) = under {
+        put_bytes(ctx, API, data, &under)?;
+    }
+    put_bytes(ctx, API, data, &bytes)?;
+    put(ctx, API, size, len32(bytes.len())?)?;
+    Ok(Reply::Return(SUCCESS))
 }
 
 /// # 契約

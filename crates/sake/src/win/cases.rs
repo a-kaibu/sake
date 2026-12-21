@@ -24,6 +24,7 @@ pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
+pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
 pub use super::shcore::cases::ShcoreCase;
@@ -129,4 +130,6 @@ pub enum Case {
     Imm32(Imm32Case),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
+    /// uxtheme の使い方。
+    Uxtheme(UxthemeCase),
 }

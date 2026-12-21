@@ -11,7 +11,7 @@ use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
 mod root;
-use root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
+use self::root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
 
 /// `\`。
 const BACKSLASH: u16 = 0x5C;

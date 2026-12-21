@@ -720,14 +720,14 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 }
 
 mod paths;
-pub(in crate::win) use paths::{PathSource, TablePath, path_source};
-use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-pub(in crate::win) use paths::{CLASS_DLLS, ClassDll};
-use paths::Release;
-use fullname::load_full_name;
+pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
+use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
+pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll};
+use self::paths::Release;
+use self::fullname::load_full_name;
 mod absent;
 mod routes;
-use routes::{First, first_load, measured_flags, route_of};
+use self::routes::{First, first_load, measured_flags, route_of};
 mod fullname;
 
 #[cfg(kani)]

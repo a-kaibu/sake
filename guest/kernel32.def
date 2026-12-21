@@ -109,6 +109,8 @@ GetProcAddress@8
 GetACP@0
 GetLocaleInfoA@16
 GetVersionExA@4
+VerSetConditionMask@16
+VerifyVersionInfoW@16
 GetVersion@0
 GetProcessHeap@0
 HeapAlloc@12
@@ -146,6 +148,7 @@ SetCurrentDirectoryW@4
 GetWindowsDirectoryA@8
 ResumeThread@4
 OpenProcess@12
+IsWow64Process@8
 GetProcessAffinityMask@12
 SetThreadAffinityMask@8
 GetTickCount@0
@@ -183,6 +186,7 @@ GetSystemDefaultLCID@0
 EnumCalendarInfoA@16
 LoadLibraryExW@12
 GetSystemInfo@4
+GetNativeSystemInfo@4
 HeapSetInformation@16
 DisableThreadLibraryCalls@4
 FlsAlloc@4
@@ -212,6 +216,9 @@ GetTempFileNameA@16
 OpenSemaphoreA@12
 CreateMutexW@12
 OpenMutexW@12
+CreateProcessA@40
+GetExitCodeProcess@8
+OpenEventA@12
 ExpandEnvironmentStringsA@12
 CreateFileMappingA@24
 OpenFileMappingA@12
@@ -232,6 +239,7 @@ DuplicateHandle@28
 CreateEventW@16
 CreateSemaphoreW@16
 GetHandleInformation@8
+GetSystemWow64DirectoryA@8
 CompareFileTime@8
 LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20

@@ -114,7 +114,7 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             Ok(Some(handle))
         }
         Object::Process(_) => plain(ctx).map(Some),
-        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Timer(_) | Object::Section(..) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
+        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
 }
 

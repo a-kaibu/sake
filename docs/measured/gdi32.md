@@ -161,3 +161,8 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
 - 808 のメイリオと Meiryo UI の ntmFlags は 0x40 (前に guest/fontenum.932.txt を取った PC は 0x240040)。fontenum.932.txt はこの 36 行を 808 の値にして、808 の出力と同じバイト列にした。
+
+## EnumFontsA (guest/fontsa.ja-golden、808、2026-12-21、体験版 c02c)
+
+- 名前 NULL・"Arial"・"ARIAL"・""・無い名前、メモリ DC と画面の DC のどれでも、同じ引数の EnumFontFamiliesA と同じ回数 (434・28・0) を同じ順に呼び、呼び戻しの引数 (FontType、LOGFONTA の 60 バイト、TEXTMETRICA と NEWTEXTMETRICA の残り、lParam) もバイトまで同じ。答え・止め方 (0 で止めて 0)・他の答え (5)・最後のエラー (変えない) も同じ。
+- 書体名の NUL より後ろ (LOGFONTA の 32..59 バイト目) は実機が前の中身 (アドレスに見える値) を残し、実行ごとに違う。TEXTMETRICA の詰め物 (53..55) と合わせて 0 にして比べた。sake はどちらも 0 を書く。

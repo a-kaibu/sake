@@ -49,7 +49,7 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u3
     if ctx.core().threads.values().any(|thread| thread.id == id) {
         return Err(unsupported(API, Kernel32Case::ThreadId));
     }
-    if id != crate::win::PROCESS_ID {
+    if id != ctx.core().pid {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let handle = ctx.parts().1.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
@@ -66,7 +66,7 @@ const fn queried(object: Option<Object>) -> Result<bool, Kernel32Case> {
     match object {
         Some(Object::Process(access)) => if access & QUERY_INFORMATION != 0 { Ok(true) } else { Err(Kernel32Case::WithoutQueryInformation) },
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(false),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..)) | None => Ok(false),
     }
 }
 

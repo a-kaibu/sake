@@ -41,8 +41,8 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let previous = std::mem::replace(&mut ctx.dll_mut().desktop.capture, next);
-    let (user, core, env) = ctx.parts();
-    crate::win::user32::input::mouse_move(user, core.process, env)?;
+    let (user, _, env) = ctx.parts();
+    crate::win::user32::input::mouse_move(user, env)?;
     match previous {
         Some(lost) => {
             let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map_or(0, |hwnd| hwnd.0));

@@ -6,3 +6,4 @@ SHGetSpecialFolderLocation@12
 SHGetPathFromIDListA@8
 DragAcceptFiles@8
 CommandLineToArgvW@8
+ShellExecuteExA@4

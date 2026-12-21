@@ -17,3 +17,8 @@ RegCreateKeyExW@36
 RegQueryValueExW@24
 RegSetValueExW@24
 RegDeleteKeyW@8
+AllocateAndInitializeSid@44
+CheckTokenMembership@12
+FreeSid@4
+GetTokenInformation@20
+OpenProcessToken@12

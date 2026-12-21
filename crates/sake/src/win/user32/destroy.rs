@@ -5,7 +5,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW, send, window_or_fail};
 use kome::ThreadId;
-use super::{Hwnd, Life};
+use super::{Hwnd, Life, Rect};
 use crate::win::error::WinError;
 use crate::end::End;
 use crate::win::api::{FALSE, unsupported};
@@ -55,7 +55,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
 
 /// # 契約
 /// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
+/// - 後: WM_UAHDESTROYWINDOW の後、見えるか活性なら隠す列を始め、他は WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
 /// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
@@ -65,11 +65,11 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
 pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
         DestroyStep::UahDestroy => {
-            if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
-                let steps = hide_steps(ctx, hwnd)?;
-                return super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done });
+            let steps = hide_steps(ctx, hwnd)?;
+            if steps.is_empty() {
+                return destroy_hidden(ctx, hwnd, done);
             }
-            destroy_hidden(ctx, hwnd, done)
+            super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done })
         }
         DestroyStep::Destroy => destroy_child(ctx, hwnd, 0, done),
         DestroyStep::ChildDestroy(index) => destroy_child(ctx, hwnd, index.saturating_add(1), done),
@@ -142,30 +142,58 @@ pub(super) const fn nc_destroy_target(hwnd: Hwnd, leaf: Option<Hwnd>) -> (Hwnd, 
     }
 }
 
-/// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
+/// 見えるウィンドウ `hwnd` (長方形 `rect`) を隠す段: SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED
+/// (Windows 実機の DestroyWindow と SetWindowPos の SWP_HIDEWINDOW、guest/showagain.golden・guest/swphide.golden)。
 ///
 /// # 契約
-/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。最後に並べ直しの段
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
+/// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗 0x20001897) の 3 段 @test(sake::guests swphide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd, Rect) -> [super::seq::Step; 3])]
+pub(super) fn hiding_steps(hwnd: Hwnd, rect: Rect) -> [super::seq::Step; 3] {
     use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
-    const API: &str = "DestroyWindow";
-    const SWP_HIDE: u32 = 0x0097;
-    const SWP_HIDDEN: u32 = 0x2000_1897;
-    let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
-    let rect = window.window;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
     let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
-    let mut steps = vec![
+    [
         send(super::input::WM_WINDOWPOSCHANGING, pos([0; 4], SWP_HIDE)),
         Step::Effect(Effect::Hide(hwnd)),
         send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
-    ];
+    ]
+}
+
+/// SetWindowPos・DestroyWindow が隠すときの旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
+pub(super) const SWP_HIDE: u32 = 0x0097;
+/// 隠した後の WM_WINDOWPOSCHANGED の旗 (Windows 実機)。
+const SWP_HIDDEN: u32 = 0x2000_1897;
+
+/// ウィンドウを壊す前に隠す段 (Windows 実機: 見えれば隠してから、活性なら非活性にする。隠れた活性のウィンドウは
+/// 非活性にするだけ、guest/swphide.golden の destroy)。何もしなければ空。
+///
+/// # 契約
+/// - 拒む: 同じプロセスに他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。見えれば最後に並べ直しの段 @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
+    use super::seq::{Effect, Step};
+    const API: &str = "DestroyWindow";
+    let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
+    let visible = window.visible;
+    let mut steps = if visible { hiding_steps(hwnd, window.window).to_vec() } else { Vec::new() };
     if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
+        // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。
+        let process = ctx.core().process;
+        let mut visible_tops = Vec::new();
+        for (other, entry) in &ctx.dll().windows {
+            if *other != hwnd && entry.family == super::Family::Top && entry.visible {
+                visible_tops.push(entry.thread);
+            }
+        }
+        let mut others = false;
+        for thread in visible_tops {
+            others |= ctx.env().kernel.process_of(thread).map_err(End::from)? == process;
+        }
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
@@ -179,7 +207,9 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
             steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
         }
     }
-    steps.push(Step::Effect(Effect::Arranged));
+    if visible {
+        steps.push(Step::Effect(Effect::Arranged));
+    }
     Ok(steps)
 }
 

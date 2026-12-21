@@ -259,6 +259,31 @@ kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 か
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
 user_timer_reply	1	user32 のタイマ
 folders_delete_file_errors	1	記憶域の失敗
+child_name_ends_at	6	4 バイトまでのコマンド行と位置
+child_with_extension	8	3 バイトの名前
+child_measured_arguments	1	任意の 7 つの引数
+user_cross_process_message	1	任意の番号
+child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
+user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
+child_reported_exit_code	1	任意の終了コード
+user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
+user_timer_is_new_after_the_check	1	任意の時刻二つ
+user_msgwait_masks	5	任意の待つ種類
+user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
+user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
+uxtheme_app_themed_answer	1	テーマの有無の問いの答え
+processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄
+processor_wow64_answer	1	自分のプロセスと NULL の 2 つ
+version_ex_tail	1	引数の無い一つの値
+user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
+advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
+advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
+user_in_send_ex	1	一番内側の送り手の三つの形
+version_condition_mask	2	64 ビットの任意の前の値・0 から 8 の一番上のビットと任意の下のビット・任意の条件、9 から 31 のビット
+version_verify_answer	5	任意の条件の印・任意の求める版 6 欄
+advapi_token_answer	2	任意の権利・種類・大きさ
+user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+wait_refused_handles	1	任意の権利の自分のプロセス・トークン、コンソール、任意のスレッド
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全ての 32 ビットの値と、写像の権限・ハンドルの権利の全ての組
@@ -267,9 +292,17 @@ view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProt
 unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
 view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
+procs_exit_count	1	任意の番号の自分のプロセス・トークン・スレッド・写像、コンソール
+shell_execute_shape	2	15 欄の全ての値
+shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
+shell_execute_file	9	8 バイトまでの全ての名前
+shell_execute_command	8	2 バイトの名前と引数の全て
+shell_execute_answer	2	全てのハンドル
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
+user32_shown	2	user32 visible create shown
+user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 local_and_utc_round_trip	1	任意の u64 の FILETIME と i32 のずれ (分)
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
 attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
@@ -281,28 +314,29 @@ set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
 apartment_rules	1	apartment_of の全ての u32 の旗。
-release_step_rule	1	release_step の全ての種類と全ての u32 の回数。init_step の逆であること。
-runtime_kinds	1	RoInitialize の種類の全ての u32。
 argv_separators	1	全ての UTF-16 の単位の、引数の間の空きとプログラムの名前の終わり。
 argv_split_never_grows	6	argument の、長さ 3 の全ての UTF-16 の単位の列。
 canon_roots	5	is_root と part_of の、長さ 4 までの全ての UTF-16 の単位の列。
 create_file_rights	1	CreateFile の全ての u32 のアクセスの権利。
 display_device_fields	1	field_byte の、画面の装置とモニターの 420 バイトの全ての位置。
+dpi_of_monitors	1	of_monitor の全ての u32 のハンドル。
 duplicate_options	1	options_of の全ての u32 の旗。
+file_size_halves	1	split と join の全ての u64。
+file_types	5	file_type の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
 full_path_parts	6	upper の全ての単位と、inner_len・last_len の長さ 4 までの全ての列。
+handle_information_flags	1	information の継ぐハンドルと継がないハンドル。
 object_name_directories	11	missing_directory の長さ 0..9 の全ての UTF-16 の単位の列。dropped_prefix の受け取る名前と重ならないこと。
+queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
+refused_opens	1	refused の記憶域の失敗の全ての種類。
 registry_key_rights	1	全ての u32 の、頼んだ権利とハンドルの権利。
+registry_query_delivery	1	u32 の全ての番地と大きさ
+release_step_rule	1	release_step の全ての種類と全ての u32 の回数。init_step の逆であること。
+runtime_kinds	1	RoInitialize の種類の全ての u32。
 seek_position	1	moved の全ての u64 の元の位置と全ての i64 の距離。
 semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
 stamp_access_time	1	全ての u64 の書いた時刻と今の時刻。
 stamp_tunnel	1	全ての u64 の消した時刻と作り直す時刻。
 stat_fields	53	times・attribute_data・handle_information の全ての属性・時刻・番号・長さ。
+thread_objects	6	thread_id の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
 user_object_sizes	1	sized の全ての u32 の入れ物の大きさと 2^30 より短い長さ、A と W。
 user_object_texts	1	デスクトップとウィンドウステーションの、全ての u32 の番号。
-dpi_of_monitors	1	of_monitor の全ての u32 のハンドル。
-handle_information_flags	1	information の継ぐハンドルと継がないハンドル。
-refused_opens	1	refused の記憶域の失敗の全ての種類。
-thread_objects	6	thread_id の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
-queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
-file_size_halves	1	split と join の全ての u64。
-file_types	5	file_type の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
