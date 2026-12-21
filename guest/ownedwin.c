@@ -5,8 +5,9 @@
  * 位置 (1, 95)、大きさ 320 x 240) を作る (owned)。同じウィンドウを持ち主なしでも作り (alone)、並べて比べられるようにする。
  *
  * 作る間・壊す間・それぞれの後に取り出すメッセージ (PeekMessageA で PM_REMOVE、無くなるまで、多くて 40) を入れ子の深さを
- * つけて全て書く。持ち主の手続きは WM_DESTROY・WM_NCDESTROY・WM_UAHDESTROYWINDOW だけを書く (入力の焦点と IME の
- * メッセージは機械で違う)。WM_NCCREATE と WM_CREATE は CREATESTRUCTA の親の欄と GetParent が持ち主かを書く。
+ * つけて全て書く。持ち主の手続きは WM_DESTROY・WM_NCDESTROY・WM_UAHDESTROYWINDOW と、最後に壊す間の WM_WINDOWPOSCHANGED・
+ * WM_KILLFOCUS だけを書く (IME のメッセージは機械で違う)。画面の合成が後から投函する WM_DWMNCRENDERINGCHANGED は届く時が
+ * 決まらないので書かない。WM_GETMINMAXINFO の番地も書かない。WM_NCCREATE と WM_CREATE は CREATESTRUCTA の親の欄と GetParent が持ち主かを書く。
  * 問いは結果と最後のエラー (前に 1234 にする) を書く。最後に、持ち主を壊すと持たれたウィンドウも壊れるところを書く。
  */
 #include "out.h"
@@ -45,9 +46,12 @@ IMPORT BOOL WINAPI IsIconic(HWND hwnd);
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
 #define WM_NCCREATE 0x0081u
+#define WM_KILLFOCUS 0x0008u
+#define WM_DWMNCRENDERINGCHANGED 0x031Fu
 
 static int depth;
 static HWND owner;
+static BOOL watch;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -75,7 +79,7 @@ static void indent(void) {
 }
 
 static LRESULT CALLBACK owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (msg == WM_DESTROY || msg == 0x0082u || msg == 0x0090u) {
+    if (msg == WM_DESTROY || msg == 0x0082u || msg == 0x0090u || (watch && (msg == WM_WINDOWPOSCHANGED || msg == WM_KILLFOCUS))) {
         LRESULT result;
         indent();
         put_value("owner msg", msg);
@@ -92,7 +96,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == WM_DWMNCRENDERINGCHANGED) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -135,6 +139,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_value(" get_parent", parent == NULL ? 0u : (parent == owner ? 1u : 2u));
         break;
     }
+    case 0x0024u:
     case WM_ERASEBKGND:
     case WM_PAINT:
     case 0x0094u:
@@ -169,7 +174,7 @@ static void drain(HWND window) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
+        if (msg.message < 0xC000u && msg.message != WM_DWMNCRENDERINGCHANGED) {
             put_value("peek", msg.message);
             put_value(" same", msg.hwnd == window);
             put("\r\n");
@@ -300,6 +305,7 @@ void entry(void) {
     put("owner.first\r\n");
     window = create(module, owner);
     drain(window);
+    watch = TRUE;
     destroy(owner);
     number("left.form", (DWORD)IsWindow(window));
     put("ownedwin: end\r\n");
