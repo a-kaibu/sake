@@ -138,3 +138,9 @@ AddFontResourceExW@12
 RemoveFontResourceExW@12
 GetTextMetricsW@8
 GetGlyphOutlineW@28
+EnumFontFamiliesExW@20
+CreateFontW@56
+GetOutlineTextMetricsW@12
+TextOutW@20
+GetCharABCWidthsFloatW@16
+GetTextExtentPoint32W@16
