@@ -886,6 +886,24 @@ unsupported = [
 verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
 
 [[api]]
+module = "kernel32"
+name = "DeleteFileW"
+contract = "DeleteFileA と同じ (名前は UTF-16 で読み、ANSI にできない名前も消せる)。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UnpairedSurrogate",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::PathWithoutName",
+    "Kernel32Case::OpenedWithShareDelete",
+]
+verified = ["namecase.golden: delete.count, delete.again"]
+
+[[api]]
 module = "user32"
 name = "AppendMenuA"
 contract = "メニューの最後に項目を足して TRUE (最後のエラーは変えない)。MF_STRING (0) と MF_GRAYED・MF_CHECKED は名前と番号の項目 (印は旗のとおり)、MF_SEPARATOR は灰色で選べない区切り (番号を持つ。名前は見ない)、MF_POPUP は番号の欄のサブメニューの項目。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"

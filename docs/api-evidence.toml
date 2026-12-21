@@ -1390,3 +1390,9 @@ apis = ["user32!SetTimer"]
 clauses = []
 kani = "user_timer_reply"
 domain = "user32 のタイマ"
+
+[[check]]
+apis = ["kernel32!DeleteFileW"]
+clauses = []
+kani = "folders_delete_file_errors"
+domain = "DeleteFileW の記憶域の失敗"

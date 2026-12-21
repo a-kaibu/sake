@@ -3,11 +3,14 @@
  * Windows は名前の各 UTF-16 単位を LCMAP_UPPERCASE と同じ表 (guest/casemap.golden) で大文字にして比べる:
  * Unicode の大文字小文字の畳み方とは違い、Kelvin 記号と k、Ohm 記号と ω、ẞ と ß、補助面の文字は別の名前になる。
  * 行: fold.<番号>=<1 なら同じ名前、0 と最後のエラーなら違う名前>
+ * 終わりに作った名前 A のファイルを DeleteFileW で消す: delete.count=<消せた数>、delete.again=<もう一度消した答え> error=<最後のエラー>。
+ * (根に名前を残すと、後で根を列挙する A 版のゲストが ANSI にできない名前に出会う。)
  */
 #include "out.h"
 
 typedef unsigned short WCHAR;
 IMPORT HANDLE WINAPI CreateFileW(const WCHAR *name, DWORD access, DWORD share, LPVOID security, DWORD disposition, DWORD flags, HANDLE templ);
+IMPORT BOOL WINAPI DeleteFileW(const WCHAR *name);
 
 #define GENERIC_READ 0x80000000u
 #define GENERIC_WRITE 0x40000000u
@@ -49,22 +52,31 @@ static const WCHAR pairs[][2][4] = {
     {{0x2C65}, {0x023A}},       /* 29 a stroke */
 };
 
+#define PAIRS (sizeof pairs / sizeof pairs[0])
+
+/* 対 n の名前 (side 0 が A、1 が B): n、番号の 2 文字、_、対の文字列。 */
+static void name_of(WCHAR *name, DWORD n, DWORD side) {
+    DWORD i;
+    name[0] = 'n';
+    name[1] = (WCHAR)('a' + n / 26);
+    name[2] = (WCHAR)('a' + n % 26);
+    name[3] = '_';
+    for (i = 0; i < 4; i++) {
+        name[4 + i] = pairs[n][side][i];
+    }
+}
+
 void entry(void) {
     DWORD n;
+    DWORD deleted = 0;
+    WCHAR first[12];
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (n = 0; n < sizeof pairs / sizeof pairs[0]; n++) {
+    for (n = 0; n < PAIRS; n++) {
         WCHAR a[12];
         WCHAR b[12];
-        DWORD i;
         HANDLE h;
-        a[0] = b[0] = 'n';
-        a[1] = b[1] = (WCHAR)('a' + n / 26);
-        a[2] = b[2] = (WCHAR)('a' + n % 26);
-        a[3] = b[3] = '_';
-        for (i = 0; i < 4; i++) {
-            a[4 + i] = pairs[n][0][i];
-            b[4 + i] = pairs[n][1][i];
-        }
+        name_of(a, n, 0);
+        name_of(b, n, 1);
         h = CreateFileW(a, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80u, NULL);
         put("fold.");
         put_hex(n);
@@ -85,5 +97,22 @@ void entry(void) {
             put("=1\r\n");
         }
     }
+    for (n = 0; n < PAIRS; n++) {
+        WCHAR a[12];
+        name_of(a, n, 0);
+        if (DeleteFileW(a)) {
+            deleted++;
+        }
+    }
+    put("delete.count=");
+    put_hex(deleted);
+    put("\r\n");
+    name_of(first, 0, 0);
+    SetLastError(1234u);
+    put("delete.again=");
+    put_hex((DWORD)DeleteFileW(first));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
     ExitProcess(42);
 }

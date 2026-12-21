@@ -78,19 +78,7 @@ fn folders_wide_errors() {
     } else {
         assert_eq!(mapped, WinError(code));
     }
-    let all = [
-        StorageError::NotFound,
-        StorageError::PathNotFound,
-        StorageError::AccessDenied,
-        StorageError::IsDirectory,
-        StorageError::AlreadyExists,
-        StorageError::NotEmpty,
-        StorageError::NotDirectory,
-        StorageError::Failed,
-    ];
-    let index: usize = kani::any();
-    kani::assume(index < all.len());
-    let error = all[index];
+    let error = any_storage_error();
     let expected = match error {
         StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
         StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
@@ -108,4 +96,39 @@ fn folders_wide_errors() {
 fn file_attribute_bits_of_files() {
     let temporary: bool = kani::any();
     assert_eq!(super::file_attribute_bits(temporary), if temporary { 0x120 } else { 0x20 });
+}
+
+/// DeleteFileW は A 版と同じ写し: 無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、拒まれるかディレクトリなら
+/// ACCESS_DENIED で、起きない失敗は止める (guest/namecase.golden・guest/folders.golden)。任意の記憶域の失敗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn folders_delete_file_errors() {
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AccessDenied | StorageError::IsDirectory => Some(WinError::ACCESS_DENIED),
+        StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
+    };
+    assert_eq!(guest_error(Change::RemoveFile, error), expected);
+}
+
+/// 任意の記憶域の失敗 (どの種類も選びうる)。
+///
+/// # 契約
+/// - 後: StorageError のどれか一つ
+fn any_storage_error() -> StorageError {
+    let all = [
+        StorageError::NotFound,
+        StorageError::PathNotFound,
+        StorageError::AccessDenied,
+        StorageError::IsDirectory,
+        StorageError::AlreadyExists,
+        StorageError::NotEmpty,
+        StorageError::NotDirectory,
+        StorageError::Failed,
+    ];
+    let index: usize = kani::any();
+    kani::assume(index < all.len());
+    all[index]
 }

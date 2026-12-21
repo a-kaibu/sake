@@ -233,3 +233,4 @@ gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
 kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 から 11347 の重ならない番号を持ち、1 バイトの文字は 68 より小さい。
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
 user_timer_reply	1	user32 のタイマ
+folders_delete_file_errors	1	記憶域の失敗
