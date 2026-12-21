@@ -357,3 +357,46 @@ fn user_screen_window() {
     let hwnd: u32 = kani::any();
     assert_eq!(crate::win::user32::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
 }
+
+/// ShowCursor の表示の数は見せれば 1 増え、隠せば 1 減る (32 ビットで回る)。任意の数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cursor_shown_after() {
+    let count: i32 = kani::any();
+    let show: bool = kani::any();
+    let after = crate::win::user32::cursor::shown_after(count, show);
+    assert_eq!(after, if show { count.wrapping_add(1) } else { count.wrapping_sub(1) });
+    assert_eq!(crate::win::user32::cursor::shown_after(after, !show), count);
+}
+
+/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、他は拒む。任意の旗と様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_changing_sizes() {
+    let flags: u32 = kani::any();
+    let style: u32 = kani::any();
+    let expected = if flags & 1 != 0 {
+        Ok(false)
+    } else if style & 0xC000_0000 == 0 {
+        Ok(true)
+    } else {
+        Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
+    };
+    assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
+}
+
+/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_move_window_case() {
+    use crate::win::cases::User32Case;
+    let visible: bool = kani::any();
+    let style: u32 = kani::any();
+    let repaint: bool = kani::any();
+    let result = crate::win::user32::place::move_window_case(visible, style, repaint);
+    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    assert_eq!(result.is_ok(), measured);
+    if visible {
+        assert_eq!(result, Err(User32Case::MoveVisibleWindow));
+    }
+}

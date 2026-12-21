@@ -700,6 +700,9 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
                 entry.bar.inactive = inactive;
             }
         }
+        Effect::Unplace(hwnd) => {
+            user.placing.remove(&hwnd);
+        }
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.ex_style = value;

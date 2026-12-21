@@ -784,6 +784,8 @@ sake::guests dialog::any_working_host_matches_windows
 sake::guests dialog::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
+sake::guests dibpal::any_working_host_matches_windows
+sake::guests dibpal::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
@@ -905,6 +907,8 @@ sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
 sake::guests gui::the_default_host_matches_windows
+sake::guests halftone::any_working_host_matches_windows
+sake::guests halftone::the_default_host_matches_windows
 sake::guests handlereuse::any_working_host_matches_windows
 sake::guests handlereuse::the_default_host_matches_windows
 sake::guests heap::any_working_host_matches_windows
@@ -978,6 +982,8 @@ sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
+sake::guests mapmode::any_working_host_matches_windows
+sake::guests mapmode::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
 sake::guests mbcs::the_default_host_matches_windows
 sake::guests mbcs_matches_japanese_windows
@@ -1019,6 +1025,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests movewin::any_working_host_matches_windows
+sake::guests movewin::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
 sake::guests msgtime::the_default_host_matches_windows
 sake::guests msgunassigned::any_working_host_matches_windows
@@ -1163,8 +1171,12 @@ sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shmalloc::any_working_host_matches_windows
 sake::guests shmalloc::the_default_host_matches_windows
+sake::guests showcursor::any_working_host_matches_windows
+sake::guests showcursor::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
+sake::guests showplain::any_working_host_matches_windows
+sake::guests showplain::the_default_host_matches_windows
 sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows

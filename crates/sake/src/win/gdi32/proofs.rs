@@ -110,3 +110,74 @@ fn gdi_deleted_font_object() {
     let selected: bool = kani::any();
     assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::win::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
 }
+
+/// SetMapMode の形: MM_TEXT は通し、0 と 9 以上は範囲の外、2 から 8 は拒む。任意の形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_map_mode_step() {
+    use super::attrs::{MapStep, map_mode_step};
+    let mode: u32 = kani::any();
+    let expected = match mode {
+        1 => Ok(MapStep::Text),
+        2..=8 => Err(crate::win::cases::Gdi32Case::MapModeUnmeasured),
+        _ => Ok(MapStep::OutOfRange),
+    };
+    assert_eq!(map_mode_step(mode), expected);
+}
+
+/// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_usage() {
+    use super::api::{DibUsage, dib_usage};
+    let usage: u32 = kani::any();
+    let expected = match usage {
+        0 => DibUsage::Rgb,
+        1 => DibUsage::Palette,
+        _ => DibUsage::Invalid,
+    };
+    assert_eq!(dib_usage(usage), expected);
+}
+
+/// DIBSECTION の残り: 色表のあるビット数は拒み、他は大きさ 40・正の高さ・行の幅と高さの積・解像度と色の数 0・section NULL。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_section_rest() {
+    use super::surface::Depth;
+    let pick: u8 = kani::any();
+    let depth = match pick % 7 {
+        0 => Depth::Indexed1,
+        1 => Depth::Indexed4,
+        2 => Depth::Indexed8,
+        3 => Depth::Rgb555,
+        4 => Depth::Rgb565,
+        5 => Depth::Rgb24,
+        _ => Depth::Rgb32,
+    };
+    let width: u32 = kani::any();
+    let height: u32 = kani::any();
+    let stride: u32 = kani::any();
+    match super::object::dib_section_rest(depth, width, height, stride) {
+        None => assert!(matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8)),
+        Some(rest) => {
+            assert!(!matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8));
+            assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
+            assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
+            assert_eq!(rest[5], stride.wrapping_mul(height));
+            assert!(rest[6] == 0 && rest[7] == 0 && rest[8] == 0 && rest[9] == 0 && rest[13] == 0 && rest[14] == 0);
+            assert_eq!(rest[4] == 3, matches!(depth, Depth::Rgb555 | Depth::Rgb565));
+        }
+    }
+}
+
+/// 中間調のパレットの表: 256 項目で、0 から 9 と 246 から 255 は旗 0、他は旗 PC_NOCOLLAPSE (4)。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_halftone_flags() {
+    let index: usize = kani::any();
+    kani::assume(index < 256);
+    let entries = &super::palette::HALFTONE_ENTRIES;
+    assert_eq!(entries.len(), 256);
+    let flags = entries[index] >> 24;
+    assert_eq!(flags, if index < 10 || index >= 246 { 0 } else { 4 });
+}

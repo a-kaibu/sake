@@ -129,3 +129,6 @@ GdiTransparentBlt@44
 CreateDCA@16
 AddFontResourceExA@12
 RemoveFontResourceExA@12
+SetMapMode@8
+GetMapMode@4
+CreateHalftonePalette@4

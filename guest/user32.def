@@ -155,3 +155,5 @@ MapWindowPoints@16
 IsWindowEnabled@4
 EnableWindow@8
 GetDlgCtrlID@4
+ShowCursor@4
+MoveWindow@24

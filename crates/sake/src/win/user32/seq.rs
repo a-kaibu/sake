@@ -232,6 +232,8 @@ pub enum Effect {
         /// 非活性の色で描くか。
         inactive: bool,
     },
+    /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
+    Unplace(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。

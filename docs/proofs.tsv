@@ -198,3 +198,10 @@ user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンド
 user_accept_files_style	1	u32 の全ての様式と指定
 user_screen_window	1	u32 の全てのハンドル
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
+user_cursor_shown_after	1	i32 の全ての数と真偽
+gdi_map_mode_step	1	u32 の全ての形
+gdi_dib_usage	1	u32 の全ての使い方
+gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・行の幅
+user_changing_sizes	1	u32 の全ての旗と様式
+user_move_window_case	1	u32 の全ての様式と真偽
+gdi_halftone_flags	1	256 の全ての番号

@@ -438,7 +438,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
                 return Err(unsupported(API, User32Case::CreateRefused));
             }
             if window.size_pending {
-                return Ok(created_window(ctx, hwnd));
+                return created_window(ctx, thread, hwnd);
             }
             let (width, height) = window.client.size();
             let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
@@ -449,22 +449,33 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
             let origin = low(window.client.top) << 16 | low(window.client.left);
             send(ctx, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next(CreateStep::Move))
         }
-        CreateStep::Move => Ok(created_window(ctx, hwnd)),
+        CreateStep::Move => created_window(ctx, thread, hwnd),
     }
 }
 
-/// 作成を終える: ウィンドウを生かし、作成の引数を忘れてハンドルを返す。
+/// 作成を終える: ウィンドウを生かし、作成の引数を忘れてハンドルを返す。題名の欄のある親の無いウィンドウには、DWM の
+/// WM_DWMNCRENDERINGCHANGED (1) を作ったスレッドへ投函する (Windows 実機 guest/movewin.golden: 隠れたままでも作った直後に
+/// 取り出せる)。
 ///
 /// # 契約
-/// - 後: ウィンドウがあれば生かし、作成の引数を忘れて、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 投函の kome の失敗なら `End`
+/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
-fn created_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
+/// - 失敗: 変えうる ctx — ウィンドウを生かした後で投函の途中で止まる
+fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.life = Life::Alive;
+        rendered = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION && super::family::parent_word(window.family) == 0;
     }
     ctx.dll_mut().creating.remove(&hwnd);
-    Reply::Return(hwnd.0)
+    if rendered {
+        let time = super::TickCount::at(ctx.now());
+        let pt = ctx.dll().desktop.cursor;
+        let (user, core, env) = ctx.parts();
+        super::msg::post(user, core.process, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+    }
+    Ok(Reply::Return(hwnd.0))
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。

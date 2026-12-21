@@ -97,6 +97,9 @@ proofs = [
     "sake:user_load_string_japanese_bytes",
     "sake:kernel32_japanese_screen_names",
     "sake:user_letter_units",
+    "sake:gdi_map_mode_step",
+    "sake:gdi_dib_section_rest",
+    "sake:user_move_window_case",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -203,5 +206,9 @@ proofs = [
     "sake:user_accept_files_style",
     "sake:user_screen_window",
     "sake:host_resize_has_no_continuation",
+    "sake:user_cursor_shown_after",
+    "sake:gdi_dib_usage",
+    "sake:user_changing_sizes",
+    "sake:gdi_halftone_flags",
   ],
 ]

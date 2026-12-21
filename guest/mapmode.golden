@@ -1,0 +1,16 @@
+mapmode: start
+screen.get=0x00000001 error=0x000004d2
+screen.text=0x00000001 error=0x000004d2
+screen.text.again=0x00000001 error=0x000004d2
+screen.zero=0x00000000 error=0x000004d2
+screen.nine=0x00000000 error=0x000004d2
+screen.get.after=0x00000001 error=0x000004d2
+memory.get=0x00000001 error=0x000004d2
+memory.text=0x00000001 error=0x000004d2
+memory.text.again=0x00000001 error=0x000004d2
+memory.zero=0x00000000 error=0x000004d2
+memory.nine=0x00000000 error=0x000004d2
+memory.get.after=0x00000001 error=0x000004d2
+null.text=0x00000000 error=0x00000057
+null.get=0x00000000 error=0x00000057
+mapmode: end
