@@ -235,6 +235,7 @@ sake-host-native::native_host native_host::names_are_matched_with_the_measured_u
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
+sake-lint child_uses::tests::modules_and_roots_are_read
 sake-lint compat::tests::only_named_executables_are_flagged
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
@@ -1218,6 +1219,8 @@ sake::guests sortkey::any_working_host_matches_windows
 sake::guests sortkey::the_default_host_matches_windows
 sake::guests spi::any_working_host_matches_windows
 sake::guests spi::the_default_host_matches_windows
+sake::guests spianim::any_working_host_matches_windows
+sake::guests spianim::the_default_host_matches_windows
 sake::guests spifirst::any_working_host_matches_windows
 sake::guests spifirst::the_default_host_matches_windows
 sake::guests spikrkr::any_working_host_matches_windows

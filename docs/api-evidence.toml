@@ -1386,3 +1386,9 @@ apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user_visible_popup_measured"
 domain = "CreateWindowExA の WS_VISIBLE のポップアップ"
+
+[[check]]
+apis = ["user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_animation_shape"
+domain = "SystemParametersInfoA の SPI_GETANIMATION"

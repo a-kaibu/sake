@@ -2098,6 +2098,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "spianim"
+about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42

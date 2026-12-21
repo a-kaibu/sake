@@ -221,7 +221,8 @@ impl Windows {
     pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
         use super::handles::Object;
         use super::kernel32::objects::{Closed, Shared};
-        for object in self.core.handles.objects() {
+        for index in 0..self.core.handles.slot_count() {
+            let Some(object) = self.core.handles.slot(index) else { continue };
             match object {
                 Object::Event(signal) => drop(self.kernel32.objects.closed(Shared::Event(signal))?),
                 Object::Semaphore(signal) => drop(self.kernel32.objects.closed(Shared::Semaphore(signal))?),

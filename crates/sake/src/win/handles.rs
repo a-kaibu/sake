@@ -111,17 +111,29 @@ impl Handles {
         Some(object)
     }
 
-    /// 開いているハンドルの指すもの (添字の順)。
+    /// 欄の数 (閉じた欄も数える)。[`Handles::slot`] で添字の順に読む (確保せずに全てを回すため)。
     ///
     /// # 契約
-    /// - 後: 空いていない欄の中身を添字の順に @test(handles_follow_the_map_model)
+    /// - 後: 欄の数 @test(handles_follow_the_map_model)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
-    pub fn objects(&self) -> Vec<Object> {
-        let mut open = Vec::with_capacity(self.slots.len());
-        for object in self.slots.iter().flatten() {
-            open.push(*object);
-        }
-        open
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn slot_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    /// 添字 `index` の欄が開いていれば、その指すもの。
+    ///
+    /// # 契約
+    /// - 拒む: 閉じた欄か範囲の外なら `None` @test(handles_follow_the_map_model)
+    /// - 後: 開いている欄の中身 @test(handles_follow_the_map_model)
+    ///
+    /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, usize) -> Option<Object>)]
+    pub fn slot(&self, index: usize) -> Option<Object> {
+        self.slots.get(index).copied().flatten()
     }
 
     /// 全てのハンドルを閉じる。

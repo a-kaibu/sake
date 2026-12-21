@@ -237,5 +237,6 @@ proofs = [
     "sake:user_replies_nest",
     "sake:user_changes_follow_the_peeks",
     "sake:user_msgwait_masks",
+    "sake:user_animation_shape",
   ],
 ]
