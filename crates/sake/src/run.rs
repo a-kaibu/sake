@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroUsize;
 
 use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
-use sake_cpu::exec::{Exit, Gate, MemFault};
+use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
@@ -645,7 +645,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
-            Exit::Fault(MemFault { addr, access, cause: _ }) => win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(Violation { addr, access: crate::win::touch(access) }) }),
+            Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {

@@ -220,3 +220,9 @@ CreateProcessA@40
 GetExitCodeProcess@8
 OpenEventA@12
 ExpandEnvironmentStringsA@12
+CreateFileMappingA@24
+OpenFileMappingA@12
+MapViewOfFile@20
+MapViewOfFileEx@24
+UnmapViewOfFile@4
+FlushViewOfFile@8

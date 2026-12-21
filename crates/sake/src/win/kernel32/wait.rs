@@ -84,7 +84,7 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドル、ファイルとコンソールとプロセスとレジストリのキーのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド (guest/childproc.golden の wait.*) は待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド (guest/childproc.golden の wait.*) は待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。写像のハンドルは ERROR_ACCESS_DENIED で WAIT_FAILED。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
@@ -98,7 +98,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Waitable::Object(object) => object,
         Waitable::Mutex(key) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
         Waitable::Refused(case) => return Err(unsupported(api, case)),
-        Waitable::Invalid => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
+        Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
@@ -116,8 +116,8 @@ pub(in crate::win) enum Waitable {
     Mutex(MutexKey),
     /// 待ちを扱わないハンドル。
     Refused(Kernel32Case),
-    /// 無いハンドル。
-    Invalid,
+    /// 待てないハンドル (WAIT_FAILED)。
+    Failed(Unwaitable),
 }
 
 /// 待ちを扱わないハンドルの中身 `object` の、扱わない使い方。待てる中身は `None`。
@@ -134,7 +134,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
         Object::Key(_) => Some(Kernel32Case::RegistryKeyHandle),
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
-        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) => None,
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) => None,
     }
 }
 
@@ -157,8 +157,30 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(_) | Object::Process(_) | Object::Token(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
-        None => Waitable::Invalid,
+        Some(Object::Section(..)) => Waitable::Failed(Unwaitable::Section),
+        None => Waitable::Failed(Unwaitable::Missing),
     })
+}
+
+/// 待てないハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Unwaitable {
+    /// 表に無いハンドル。
+    Missing,
+    /// 写像のハンドル。
+    Section,
+}
+
+/// 待てないハンドルの最後のエラー (どちらも WAIT_FAILED を返す)。
+///
+/// # 契約
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像のハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
+#[flux_rs::sig(fn(Unwaitable) -> WinError)]
+pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
+    match handle {
+        Unwaitable::Missing => WinError::INVALID_HANDLE,
+        Unwaitable::Section => WinError::ACCESS_DENIED,
+    }
 }
 
 #[cfg(kani)]

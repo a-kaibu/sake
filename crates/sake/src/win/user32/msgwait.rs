@@ -21,7 +21,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
-use crate::win::kernel32::wait::{Waitable, deadline_after, waitable};
+use crate::win::kernel32::wait::{Unwaitable, Waitable, deadline_after, waitable};
 use crate::win::{Pending, Reply, state};
 
 /// 関数の表。
@@ -94,7 +94,8 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
             Waitable::Object(object) => object,
             Waitable::Mutex(_) => return Err(unsupported(API, User32Case::MsgWaitMutex)),
             Waitable::Refused(case) => return Err(unsupported(API, case)),
-            Waitable::Invalid => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
+            Waitable::Failed(Unwaitable::Missing) => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
+            Waitable::Failed(Unwaitable::Section) => return Err(unsupported(API, User32Case::MsgWaitSection)),
         };
         if objects.contains(&object) {
             return Err(unsupported(API, User32Case::DuplicateWaitObject));

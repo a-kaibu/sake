@@ -1542,7 +1542,68 @@ kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
 
 [[check]]
+apis = ["kernel32!VirtualAlloc", "kernel32!VirtualProtect"]
+clauses = []
+kani = "protect_values_round_trip"
+test = "sake win::kernel32::vm::tests::every_protect_value_has_one_meaning"
+domain = "PAGE_* の全ての 32 ビットの値。扱える値の値・kome の権限との往復、PAGE_GUARD と PAGE_NOACCESS・PAGE_NOCACHE の組。ページの状態の変化を除く"
+
+[[check]]
+apis = ["kernel32!CreateFileMappingA"]
+clauses = []
+kani = "section_specs_follow_the_measured_table"
+test = "sake win::kernel32::mapping::tests::section_specs_match_the_golden"
+domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値。名前・大きさ・ハンドルを除く"
+
+[[check]]
+apis = ["kernel32!MapViewOfFile", "kernel32!MapViewOfFileEx", "kernel32!OpenFileMappingA"]
+clauses = []
+kani = "view_accesses_follow_the_measured_table"
+test = "sake win::kernel32::mapping::tests::view_accesses_match_the_golden"
+domain = "アクセスと開く権利の全ての 32 ビットの値、写像の権限とハンドルの権利の全ての組。範囲と置く所を除く"
+
+[[check]]
+apis = ["kernel32!MapViewOfFile", "kernel32!MapViewOfFileEx"]
+clauses = []
+kani = "view_spans_follow_the_measured_table"
+test = "sake win::kernel32::mapping::tests::view_spans_match_the_golden"
+domain = "写像の大きさ・位置・大きさの全ての 32 ビットの値。位置の上の語を除く"
+
+[[check]]
+apis = ["kernel32!VirtualProtect", "kernel32!VirtualAlloc"]
+clauses = []
+kani = "view_reprotects_follow_the_measured_table"
+test = "sake win::kernel32::vm::view::tests::view_reprotects_match_the_golden"
+domain = "見え方のページの権限の指定の全ての 32 ビットの値と、見え方の全ての権限と写したかの組。ページの状態の変化を除く"
+
+[[check]]
+apis = ["kernel32!UnmapViewOfFile"]
+clauses = []
+kani = "unmap_answers_follow_the_measured_table"
+test = "sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden"
+domain = "UnmapViewOfFile が見つける確保の全ての種類。外したマッピングと写像の数を除く"
+
+[[check]]
+apis = ["kernel32!VirtualFree"]
+clauses = []
+kani = "view_frees_follow_the_measured_table"
+test = "sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden"
+domain = "見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組。見え方でない確保を除く"
+
+[[check]]
 apis = ["kernel32!WaitForSingleObject"]
 clauses = []
 kani = "wait_refused_handles"
 domain = "待ちを扱わないハンドル"
+
+[[check]]
+apis = ["kernel32!WaitForSingleObject"]
+clauses = []
+kani = "unwaitable_handles_fail_apart"
+domain = "待てないハンドル (無いハンドルと写像のハンドル) の全ての種類。待てるハンドルを除く"
+
+[[check]]
+apis = ["kernel32!ExitProcess"]
+clauses = []
+kani = "procs_exit_count"
+domain = "終わる子のプロセスのハンドルの数え方"

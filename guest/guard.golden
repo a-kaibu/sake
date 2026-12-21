@@ -1,0 +1,205 @@
+alloc.rw_guard:
+  null=0x00000000
+  error=0x000004d2
+  allocation_protect=0x00000104
+  protect=0x00000104
+  state=0x00001000
+alloc.ro_guard:
+  null=0x00000000
+  error=0x000004d2
+  allocation_protect=0x00000102
+  protect=0x00000102
+  state=0x00001000
+alloc.rx_guard:
+  null=0x00000000
+  error=0x000004d2
+  allocation_protect=0x00000120
+  protect=0x00000120
+  state=0x00001000
+alloc.rwx_guard:
+  null=0x00000000
+  error=0x000004d2
+  allocation_protect=0x00000140
+  protect=0x00000140
+  state=0x00001000
+alloc.noaccess_guard:
+  null=0x00000001
+  error=0x00000057
+alloc.guard_only:
+  null=0x00000001
+  error=0x00000057
+alloc.guard_nocache:
+  null=0x00000001
+  error=0x00000057
+alloc.reserve_guard:
+  null=0x00000000
+  error=0x000004d2
+  allocation_protect=0x00000104
+  protect=0x00000000
+  state=0x00002000
+region.null=0x00000000
+protect.guard01:
+  ret=0x00000001
+  error=0x000004d2
+  old=0x00000004
+protect.guard2:
+  ret=0x00000001
+  error=0x000004d2
+  old=0x00000004
+query.page0:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation_protect=0x00000004
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000104
+query.page2:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00002000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000102
+query.page3:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00003000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+read.page0:
+  escaped=0x00000000
+  caught=0x00000001
+  code=0x80000001
+  flags=0x00000000
+  params=0x00000002
+  info0=0x00000000
+  info1=0x00000004
+  address_is_eip=0x00000001
+  got=0x00000000
+query.page0_after_read:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+query.page1_after_read:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000104
+read.page0_again:
+  escaped=0x00000000
+  caught=0x00000000
+  code=0x00000000
+  flags=0x00000000
+  params=0x00000000
+  info0=0x00000000
+  info1=0x00000000
+  address_is_eip=0x00000000
+  got=0x00000000
+write.page1:
+  escaped=0x00000000
+  caught=0x00000001
+  code=0x80000001
+  flags=0x00000000
+  params=0x00000002
+  info0=0x00000001
+  info1=0x00001008
+  address_is_eip=0x00000001
+  got=0x00000000
+query.page1_after_write:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+write.page1_value=0x5a5a5a5a
+write.page2:
+  escaped=0x00000001
+  caught=0x00000001
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  info0=0x00000001
+  info1=0x00002000
+  address_is_eip=0x00000001
+  got=0x00000000
+query.page2_after_write:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00002000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000102
+protect.again_guard:
+  ret=0x00000001
+  error=0x000004d2
+  old=0x00000004
+protect.drop_guard:
+  ret=0x00000001
+  error=0x000004d2
+  old=0x00000102
+protect.noaccess_guard:
+  ret=0x00000000
+  error=0x00000057
+  old=0x00000000
+protect.guard_only:
+  ret=0x00000000
+  error=0x00000057
+  old=0x00000000
+protect.guard_nocache:
+  ret=0x00000000
+  error=0x00000057
+  old=0x00000000
+query.page0_after_refused:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation_protect=0x00000004
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000004
+protect.exec_guard:
+  ret=0x00000001
+  error=0x000004d2
+  old=0x00000004
+execute.page3:
+  escaped=0x00000000
+  caught=0x00000001
+  code=0x80000001
+  flags=0x00000000
+  params=0x00000002
+  info0=0x00000008
+  info1=0x00003000
+  address_is_eip=0x00000001
+  got=0x00000000
+query.page3_after_execute:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00003000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000020
+api_out.ret=0x00000000
+api_out.error=0x80000001
+query.page0_after_api_out:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation_protect=0x00000004
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000004

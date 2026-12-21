@@ -171,6 +171,7 @@ cases! {
         MoveVisibleWindow = "見えるウィンドウを MoveWindow で動かす (測っていない)",
         MoveWithoutRepaint = "描き直しを求めない MoveWindow (測っていない)",
         MsgWaitMutex = "MsgWaitForMultipleObjects で待つ mutex",
+        MsgWaitSection = "MsgWaitForMultipleObjects で待つ写像のハンドル (Windows で測っていない)",
         MultilingualResource = "複数の言語のある資源",
         MultilingualStringTable = "複数の言語のある文字列の表",
         NameInvalidCp932In932 = "932 で CP932 として正しくない名前",

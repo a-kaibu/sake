@@ -73,8 +73,29 @@ impl WinError {
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_OPERATION_ABORTED
     pub const OPERATION_ABORTED: WinError = WinError(995);
-    /// ERROR_NOACCESS
-    pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_NOACCESS。ゲストのバッファに触れられなかった関数は見張りのページで別の値になるので、この値を
+    /// 直に使えるのはこの模様だけ (触れられなかったバッファは [`WinError::of_buffer`]、それ以外の場面は
+    /// 名前の付いた値)
+    const NOACCESS: WinError = WinError(998);
+    /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
+    /// バッファに触れられなかったのではない。
+    pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
+    /// 触れた関数。guest/guard.golden の api_out.error)
+    const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
+
+    /// ゲストのバッファに触れられなかった関数の最後のエラー: 見張りのページなら
+    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::NOACCESS`]。
+    ///
+    /// # 契約
+    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_buffer(fault: sake_cpu::exec::MemFault) -> WinError {
+        match fault.cause {
+            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
+            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
+        }
+    }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
     /// ERROR_INVALID_FLAGS
@@ -129,6 +150,8 @@ impl WinError {
 
 /// STATUS_ACCESS_VIOLATION
 pub const STATUS_ACCESS_VIOLATION: u32 = 0xC000_0005;
+/// STATUS_GUARD_PAGE_VIOLATION (見張りのページに触れた。guest/guard.golden)
+pub const STATUS_GUARD_PAGE_VIOLATION: u32 = 0x8000_0001;
 /// STATUS_FLOAT_DENORMAL_OPERAND (x87 の例外の番号の最初)
 pub const STATUS_FLOAT_DENORMAL_OPERAND: u32 = 0xC000_008D;
 /// STATUS_FLOAT_DIVIDE_BY_ZERO

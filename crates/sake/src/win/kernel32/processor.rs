@@ -324,6 +324,7 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, 
                 | Object::Timer(_)
                 | Object::ChildThread(_)
                 | Object::Token(_)
+                | Object::Section(..)
                 | Object::Key(_),
             )
             | None => return Err(unsupported(API, Kernel32Case::Wow64NotProcess)),

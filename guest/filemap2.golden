@@ -1,0 +1,492 @@
+rw.zero:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+rw.zero.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000001
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000001
+  type=0x00040000
+rw.all:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+rw.all.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+  first=0x00000000
+rw.read_write:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+rw.read_write.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+  first=0x00000000
+rw.copy_write:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+rw.copy_write.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+  first=0x00000000
+rw.copy_read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+rw.copy_read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+xrw.read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+xrw.write:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.write.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+  first=0x00000000
+xrw.read_execute:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.read_execute.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000020
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x00040000
+  first=0x00000000
+xrw.write_execute:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.write_execute.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000040
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000040
+  type=0x00040000
+  first=0x00000000
+xrw.copy:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.copy.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+  first=0x00000000
+xrw.copy_execute:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.copy_execute.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000080
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000080
+  type=0x00040000
+  first=0x00000000
+xrw.all:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xrw.all.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+  first=0x00000000
+xr.read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xr.read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+xr.read_execute:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xr.read_execute.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000020
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x00040000
+  first=0x00000000
+xr.write:
+  ok=0x00000000
+  error=0x00000005
+xr.copy:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+xr.copy.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+  first=0x00000000
+wc.read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+wc.read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+wc.all:
+  ok=0x00000000
+  error=0x00000005
+open.read.ok=0x00000001
+open.read.error=0x000004d2
+open.read.view_write:
+  ok=0x00000000
+  error=0x00000005
+open.read.view_copy:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+open.read.view_copy.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+  first=0x00000000
+open.read.view_read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+open.read.view_read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+open.copy.ok=0x00000001
+open.copy.error=0x000004d2
+open.copy.view_copy:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+open.copy.view_copy.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+  first=0x00000000
+open.copy.view_read:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+open.copy.view_read.q:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+  first=0x00000000
+wait.ret=0xffffffff
+wait.error=0x00000005
+close.first:
+  ret=0x00000001
+  error=0x000004d2
+close.again:
+  ret=0x00000000
+  error=0x00000006
+views_only.open.ok=0x00000000
+views_only.open.error=0x00000002
+views_only.create.ok=0x00000001
+views_only.create.error=0x00000000
+views_only.unmap=0x00000001
+unmapped.open.ok=0x00000000
+unmapped.open.error=0x00000002
+flags.image:
+  ok=0x00000000
+  error=0x000000c1
+flags.nocache:
+  ok=0x00000000
+  error=0x00000057
+flags.guard:
+  ok=0x00000000
+  error=0x00000057
+flags.reserve_commit:
+  ok=0x00000000
+  error=0x00000057
+flags.reserve_readonly:
+  ok=0x00000001
+  error=0x00000000
+reserve.commit_readonly:
+  ok=0x00000001
+  at=0x00000000
+  error=0x000004d2
+reserve.commit_readonly.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+reserve.commit_readonly.query_read:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+reserve.reserve_only:
+  ok=0x00000000
+  at=0x00000000
+  error=0x000001e7
+reserve.commit_copy_view:
+  ok=0x00000000
+  at=0x00000000
+  error=0x00000057
+reserve.commit_copy_view.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00003000
+  state=0x00002000
+  protect=0x00000000
+  type=0x00040000
+reserve.commit_copy_view.query_write:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00003000
+  state=0x00002000
+  protect=0x00000000
+  type=0x00040000
+reserve.commit_writecopy:
+  ok=0x00000001
+  at=0x00002000
+  error=0x000004d2
+reserve.commit_writecopy.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00002000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+reserve.commit_all:
+  ok=0x00000001
+  at=0x00000000
+  error=0x000004d2
+reserve.commit_all.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00004000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+reserve.commit_all.query_copy:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00004000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+reserve.commit_past:
+  ok=0x00000000
+  at=0x00000000
+  error=0x000001e7
+reserve.decommit.ret=0x00000000
+reserve.decommit.error=0x00000057
+copy.written.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00003000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+copy.written.protect_writecopy.ret=0x00000001
+copy.written.protect_writecopy.error=0x000004d2
+copy.written.protect_writecopy.old=0x00000004
+copy.written.protect_writecopy.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00003000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+copy.unwritten.protect_rw.ret=0x00000000
+copy.unwritten.protect_rw.error=0x00000057
+copy.unwritten.protect_rw.old=0x00000001
+copy.unwritten.protect_rw.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00003000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+reserve.unmap_middle:
+  ret=0x00000001
+  error=0x000004d2
+inside_reserved:
+  ok=0x00000000
+  error=0x000001e7
+odd.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+odd.past_size=0x00000000
+odd.past_size_written=0x55aa55aa

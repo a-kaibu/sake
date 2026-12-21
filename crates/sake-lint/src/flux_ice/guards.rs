@@ -1,4 +1,4 @@
-//! Flux が match の合流で止まった三つの形。判定は一つの match の中で完結する。
+//! Flux が match の合流で止まった四つの形。判定は一つの match の中で完結する。
 
 use syn::visit::Visit;
 use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
@@ -7,7 +7,7 @@ use crate::Report;
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
     // 条件付きの組の腕がない大半のファイルでは構文木をたどらない。
-    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) {
+    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.contains("None if ") {
         return;
     }
     if let Ok(file) = report.parsed(text) {
@@ -32,8 +32,22 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if repeated_braced_guard(node) {
             self.report.add(self.path, line, "欄の名前で分ける列挙子 (`E::V { .. }`) を条件付きの腕と、他の列挙子と `|` でまとめた条件なしの腕で二度分けると Flux が合流で止まる (一度だけ分けて腕の中で if を使う)");
         }
+        if variant_then_guarded_none(node) {
+            self.report.add(self.path, line, "Some(列挙::列挙子(..)) で中身を束ねる腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
+        }
         syn::visit::visit_expr_match(self, node);
     }
+}
+
+// match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }
+// (MapViewOfFile の写像のハンドル、mapping.rs。PR #170 の flux の失敗)
+fn variant_then_guarded_none(node: &ExprMatch) -> bool {
+    let binds_variant = node.arms.iter().any(|arm| {
+        let Pat::TupleStruct(pat) = &arm.pat else { return false };
+        pat.path.is_ident("Some") && matches!(pat.elems.first(), Some(Pat::TupleStruct(inner)) if inner.path.segments.len() == 2 && !inner.elems.is_empty())
+    });
+    let guarded_none = node.arms.iter().any(|arm| arm.guard.is_some() && matches!(&arm.pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none()));
+    binds_variant && guarded_none
 }
 
 fn name(expr: &Expr) -> Option<&Ident> {
@@ -165,6 +179,20 @@ fn sample(brush: Brush, mono: bool) {
 }
 ";
 
+const GUARDED_NONE: &str = "
+fn sample(handles: &Handles, handle: u32) -> u32 {
+    match handles.get(handle) {
+        Some(Object::Section(key, rights)) => key.0 + rights.0,
+        None if handle == 0 => 6,
+        Some(Object::File(_)) | None => 0,
+    }
+}
+";
+
+pub(super) fn guarded_none(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/kernel32/mapping.rs", GUARDED_NONE);
+}
+
 pub(super) fn field(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/dsound/notify.rs", FIELD);
 }
@@ -179,7 +207,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, FIELD, VARIANTS, check};
+    use super::{BRACED, FIELD, GUARDED_NONE, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -190,6 +218,9 @@ mod tests {
             report.findings.len()
         };
         assert_eq!(count(FIELD), 1);
+        assert_eq!(count(GUARDED_NONE), 1);
+        assert_eq!(count(&GUARDED_NONE.replace("None if handle == 0 => 6,", "")), 0);
+        assert_eq!(count(&GUARDED_NONE.replace("Some(Object::Section(key, rights)) => key.0 + rights.0,", "Some(found) => found.0,")), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);

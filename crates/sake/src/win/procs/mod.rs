@@ -5,9 +5,9 @@
 //! 出来事を扱う前に、そのスレッドのプロセスへ入れ替える ([`Windows::enter_thread`])。
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
-//! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`) と mutex (`mutexes`) は
-//! システム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
-//! その二つの欄は使わない (空のまま)。
+//! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`)・mutex (`mutexes`)・写像 (`mappings`、名前は
+//! 名前空間にある) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その三つの欄は使わない (空のまま)。
 
 use std::collections::BTreeMap;
 
@@ -15,6 +15,9 @@ use kome::{Kernel, ProcessId, ThreadId};
 
 use super::{Core, Windows, comctl32, ddraw, dsound, kernel32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
 use crate::end::End;
+use super::cases::Kernel32Case;
+use super::handles::Object;
+use super::kernel32::objects::Shared;
 
 /// 複数のプロセスの、システム全体の覚え。
 #[derive(Debug)]
@@ -81,16 +84,17 @@ impl Parked {
 }
 
 impl Windows {
-    /// 動いているプロセスの状態と `parked` を入れ替える。名前空間と mutex は動いている側に残す。
+    /// 動いているプロセスの状態と `parked` を入れ替える。名前空間と mutex と写像は動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex は元のまま
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像は元のまま
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
+        core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
@@ -222,26 +226,17 @@ impl Windows {
     /// - 変える: self.kernel32
     /// - 失敗: 変えうる self.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
-        use super::handles::Object;
-        use super::kernel32::objects::{Closed, Shared};
+        use super::kernel32::objects::Closed;
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
-            match object {
-                Object::Event(signal) => drop(self.kernel32.objects.closed(Shared::Event(signal))?),
-                Object::Semaphore(signal) => drop(self.kernel32.objects.closed(Shared::Semaphore(signal))?),
-                Object::Mutex(key) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
+            let counted = exit_count(&object).map_err(|case| super::api::unsupported("ExitProcess", case))?;
+            match counted {
+                Some(Shared::Mutex(key)) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
                     Closed::Open => {}
                     Closed::Last => drop(self.kernel32.mutexes.table.remove(&key)),
                 },
-                Object::ConsoleInput
-                | Object::ConsoleOutput(_)
-                | Object::File(_)
-                | Object::Thread(_)
-                | Object::Key(_)
-                | Object::Process(_)
-                | Object::Timer(_)
-                | Object::ChildProcess(_)
-                | Object::ChildThread(_) | Object::Token(_) => {}
+                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_))) => drop(self.kernel32.objects.closed(shared)?),
+                None => {}
             }
         }
         Ok(())
@@ -279,3 +274,33 @@ impl Windows {
         }
     }
 }
+
+/// 終わる子のプロセスのハンドルの中身 `object` のうち、システム全体の名前空間に数えたもの。
+///
+/// # 契約
+/// - 拒む: 写像のハンドル (見え方と合わせて閉じるのを測っていない) は [`Kernel32Case::ExitWithMapping`] @kani(procs_exit_count)
+/// - 後: イベント・セマフォ・mutex はその名前空間の項目、他は `None` @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
+#[flux_rs::spec(fn(&Object) -> Result<Option<Shared>, Kernel32Case>)]
+pub(super) const fn exit_count(object: &Object) -> Result<Option<Shared>, Kernel32Case> {
+    match *object {
+        Object::Event(signal) => Ok(Some(Shared::Event(signal))),
+        Object::Semaphore(signal) => Ok(Some(Shared::Semaphore(signal))),
+        Object::Mutex(key) => Ok(Some(Shared::Mutex(key))),
+        Object::Section(..) => Err(Kernel32Case::ExitWithMapping),
+        Object::ConsoleInput
+        | Object::ConsoleOutput(_)
+        | Object::File(_)
+        | Object::Thread(_)
+        | Object::Key(_)
+        | Object::Process(_)
+        | Object::Timer(_)
+        | Object::ChildProcess(_)
+        | Object::ChildThread(_)
+        | Object::Token(_) => Ok(None),
+    }
+}
+
+#[cfg(kani)]
+mod proofs;

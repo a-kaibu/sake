@@ -11,7 +11,7 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 終わりの 0 か `limit` 単位までのどこかが読めなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 終わりの 0 を含めない単位の並び。`limit` 単位読んでも 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 一単位ずつ前から読む @test(accesses_are_whole_or_change_nothing)
     ///
@@ -38,7 +38,7 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 終わりの 0 か `limit` バイトまでのどこかが読めなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 終わりの 0 を含めないバイト列。`limit` バイト読んでも 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 一バイトずつ前から読む @test(accesses_are_whole_or_change_nothing)
     ///

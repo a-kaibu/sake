@@ -331,9 +331,9 @@ impl Windows {
         let mut error = failure;
         if let Direction::Read { buffer } = direction
             && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
-            && abi::write_bytes(process, env, buffer, bytes).or_fault()?.is_err()
+            && let Err(fault) = abi::write_bytes(process, env, buffer, bytes).or_fault()?
         {
-            error = Some(WinError::NOACCESS);
+            error = Some(WinError::of_buffer(fault));
         }
         if error.is_some() {
             done = 0;

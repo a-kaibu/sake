@@ -50,7 +50,7 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
             ctx.set_last_error(WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
-        Some(Shared::Event(_) | Shared::Mutex(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Section(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
     let spec = SignalSpec::new(SignalMode::Consume, u64::from(maximum.cast_unsigned())).starting_at(u64::from(initial.cast_unsigned()));

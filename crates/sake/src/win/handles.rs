@@ -41,6 +41,8 @@ pub enum Object {
     ChildThread(super::kernel32::child::ChildThread),
     /// 自分のプロセスのトークン (`OpenProcessToken` で開いた。中身は求めた権利)。
     Token(u32),
+    /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
+    Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、

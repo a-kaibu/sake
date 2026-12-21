@@ -2,8 +2,9 @@
 
 use kome::Interruptible;
 
-use super::{alerts, refused};
+use super::{Unwaitable, alerts, refused, unwaitable};
 use crate::win::cases::Kernel32Case;
+use crate::win::error::WinError;
 use crate::win::handles::Object;
 
 /// APC を積む API が無いので、警告可能かによらず待ちは割り込みを受けない。
@@ -24,4 +25,14 @@ fn wait_refused_handles() {
     assert!(matches!(refused(&Object::ConsoleInput), Some(Kernel32Case::WaitFileOrConsole)));
     let id: u32 = kani::any();
     assert!(refused(&Object::Thread(id)).is_none());
+}
+
+/// 無いハンドルと写像のハンドルは、別の最後のエラーで待ちに失敗する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn unwaitable_handles_fail_apart() {
+    let handle = if kani::any() { Unwaitable::Missing } else { Unwaitable::Section };
+    let error = unwaitable(handle);
+    assert_eq!(error == WinError::ACCESS_DENIED, handle == Unwaitable::Section);
+    assert_eq!(error == WinError::INVALID_HANDLE, handle == Unwaitable::Missing);
 }

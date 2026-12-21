@@ -259,3 +259,12 @@ version_verify_answer	5	任意の条件の印・任意の求める版 6 欄
 advapi_token_answer	2	任意の権利・種類・大きさ
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 wait_refused_handles	1	任意の権利の自分のプロセス・トークン、コンソール、任意のスレッド
+protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
+view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全ての 32 ビットの値と、写像の権限・ハンドルの権利の全ての組
+view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
+view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProtect・VirtualAlloc の権限の全ての 32 ビットの値と見え方の全ての権限
+unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
+view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
+unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
+procs_exit_count	1	任意の番号の自分のプロセス・トークン・スレッド・写像、コンソール

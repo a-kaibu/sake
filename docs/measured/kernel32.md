@@ -254,3 +254,25 @@
 
 - VerSetConditionMask: 種類の印の一番上のビット (0 から 8) の番号 × 3 の場所に、条件の下の 3 ビット (8 は 0、9 は 1) を前の値へ OR で足し、最上位のビット (63) を立てる。下のビットは見ない (0xFF は 7 番の欄だけ)。種類の印 0 は前の値のまま。既にある欄も OR (全部 1 の値は全部 1 のまま)。最後のエラーは変えない。
 - VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。major・minor・SP major・SP minor の全部の以上 (0x33、c02c の子) と major・minor (0x3)・SP minor だけ (0x10) も、選んだ欄の辞書の順 (6.1 SP9.9 は TRUE、6.2 SP0.1 は FALSE)。
+## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
+
+- VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない
+- PAGE_NOACCESS|PAGE_GUARD・PAGE_GUARD だけ・PAGE_GUARD|PAGE_NOCACHE は VirtualAlloc も VirtualProtect も ERROR_INVALID_PARAMETER (87)。VirtualProtect の前の権限は 0 を書く。VirtualProtect の前の権限には見張りの 0x100 も入る
+- 見張りのページに、下の権限が許す触れ方 (読む・書く・実行) をすると 0x80000001 (STATUS_GUARD_PAGE_VIOLATION)。フラグ 0、引数 2 つ: 触れ方 (0 読む、1 書く、8 実行) とアドレス。例外のアドレスは命令の eip
+- 見張りは一度きりでページごと: 触れたページだけ外れ、隣の見張りのページは残る。ハンドラが同じ命令から続けると元の権限で通る
+- 下の権限が許さない触れ方 (PAGE_READONLY|PAGE_GUARD への書き込み、見張りの実行できないページの実行) は STATUS_ACCESS_VIOLATION で、見張りは残る (VirtualQuery は 0x102 のまま)
+- VirtualQuery の権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び (2 ページで大きさ 0x2000、権限 0x104)
+- API の受け取り先が見張りのページなら、VirtualQuery は 0 を返して最後のエラーは 0x80000001 (例外は配らない)。見張りは外れる
+
+## 写像 (CreateFileMappingA・MapViewOfFile)
+
+guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
+
+- CreateFileMappingA のページファイル (INVALID_HANDLE_VALUE か NULL) の写像: PAGE_READONLY・READWRITE・WRITECOPY・EXECUTE_READ・EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は 87、SEC_IMAGE は 193。成功は最後のエラー 0。同じ名前は大きさと保護を見ずに同じ写像で 183、イベントの名前は 6。大きさの上の語 1 (4 GiB 以上) も成功する (sake は扱わない)。
+- OpenFileMappingA: 成功は最後のエラーを変えない。NULL の名前 87、無い名前 2、イベントの名前 6。FILE_MAP_READ・FILE_MAP_COPY で開いたハンドルは書く見え方が 5 で、読む見え方と書くまで共有の見え方は置ける。
+- 名前は最後のハンドルで消える (見え方が残っても OpenFileMappingA は 2、同じ名前の CreateFileMappingA は新しい写像で 0)。写像のハンドルの WaitForSingleObject は WAIT_FAILED と 5。二度目の CloseHandle は 6。
+- MapViewOfFile: 成功は最後のエラーを変えず、先頭は 64 KiB に揃う。VirtualQuery は MEM_MAPPED、AllocationProtect は見え方の権限 (アクセス 0 は 1、WRITE・ALL・READ|WRITE・COPY|WRITE は 4、READ・COPY|READ は 2、COPY は 8、READ|EXECUTE は 0x20、WRITE|EXECUTE は 0x40、COPY|EXECUTE は 0x80)。長さはページへ切り上げ、0 は終わりまで。位置が 64 KiB の倍数でなければ 1132、写像を越える位置か範囲は 5、NULL のハンドルは 6。読むだけ・書くまで共有・EXECUTE_READ の写像への WRITE と、実行できない写像への EXECUTE は 5。
+- FILE_MAP_COPY の見え方は書くまで共有し、書いたページだけが PAGE_READWRITE の自分のものになる (以後は他の見え方の書き込みが見えない)。読み書きの見え方のページを VirtualProtect で PAGE_WRITECOPY にすると 8 で、書くとそのページだけが写って 4 になる。写したページへの PAGE_WRITECOPY は 4 のまま。
+- 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
+- UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
+- SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
