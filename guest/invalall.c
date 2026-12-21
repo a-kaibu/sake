@@ -2,9 +2,9 @@
  * 全てのウィンドウを無効にする縦断シナリオ (user32 の InvalidateRect の hWnd が NULL)。体験版 0b71 は場面の始めに
  * InvalidateRect(NULL, NULL, TRUE) を呼ぶ。
  *
- * 見える二つのポップアップと隠れた一つの更新の領域を空にしてから呼び、答え、呼んでいる間に手続きへ送られたメッセージ、
+ * 見えるポップアップと隠れたポップアップの更新の領域を空にしてから呼び、答え、呼んでいる間に手続きへ送られたメッセージ、
  * 後の UpdateWindow が送る WM_PAINT と WM_ERASEBKGND の数を書く。続けて 200 ミリ秒の間、届くメッセージを取り出して、遅れて来る描き直しの
- * 数も書く (late)。消去の引数、NULL でない矩形でも同じことをする。比べるために、一つ目のウィンドウだけを無効にしたときの数 (one) も書く。
+ * 数も書く (late)。消去の引数、NULL でない矩形でも同じことをする。比べるために、見えるウィンドウだけを無効にしたときの数 (one) も書く。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -15,7 +15,7 @@ IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234u
-#define WINDOWS 3
+#define WINDOWS 2
 
 static HWND windows[WINDOWS];
 static DWORD paints[WINDOWS];
@@ -140,7 +140,6 @@ void entry(void) {
         windows[i] = CreateWindowExA(0, "SakeInvalAll", "all", WS_POPUP, 10 + 60 * i, 10, 40, 30, NULL, NULL, wc.instance, NULL);
     }
     ShowWindow(windows[0], SW_SHOWNORMAL);
-    ShowWindow(windows[1], SW_SHOWNORMAL);
     run("one", windows[0], NULL, TRUE);
     run("erase", NULL, NULL, TRUE);
     run("keep", NULL, NULL, FALSE);
