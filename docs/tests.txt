@@ -185,6 +185,10 @@ sake-cpu fpu::lazy::tests::lazy_c1_is_what_the_reference_writes
 sake-cpu fpu::tests::empty_bits_and_the_top_field_are_per_register
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
 sake-cpu fpu::tests::x87_parts_round_trip
+sake-cpu integer::tests::float_conversions_are_defined
+sake-cpu integer::tests::low_conversions_take_least_significant_bytes
+sake-cpu integer::tests::saturating_conversions_stop_at_named_bounds
+sake-cpu integer::tests::widening_conversions_preserve_values
 sake-cpu sse::tests::each_xmm_register_holds_its_own_value
 sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
 sake-cpu state::tests::sign_extension_and_parts_match_integer_conversions

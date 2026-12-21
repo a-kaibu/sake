@@ -122,8 +122,7 @@ const fn szp(width: Width, result: u32) -> u32 {
 #[flux_rs::spec(fn(u64) -> u32)]
 #[must_use]
 pub const fn low32(value: u64) -> u32 {
-    let bytes = value.to_le_bytes();
-    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+    crate::integer::low_u32(value)
 }
 
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
@@ -134,8 +133,7 @@ pub const fn low32(value: u64) -> u32 {
 /// 篩型で絞らない: 0 拡張はバイト列の再構成で書く (const fn では u64::from が使えない) ので、値の関係は篩型に載らない
 #[flux_rs::spec(fn(u32) -> u64)]
 const fn wide(value: u32) -> u64 {
-    let bytes = value.to_le_bytes();
-    u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], 0, 0, 0, 0])
+    crate::integer::u64_from_u32(value)
 }
 
 /// 幅 `width` の符号つき整数として 64 ビットへ広げる。
