@@ -617,7 +617,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => return Err(unsupported(API, DsoundCase::NotDevice)),
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
-    let algorithm = match desc_shape(version, size) {
+    let algorithm = match desc_shape(size) {
         Some(DescShape::Short) => [0; 16],
         Some(DescShape::WithAlgorithm) => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
         None => return Err(unsupported(API, DsoundCase::BufferDescNot0x14)),

@@ -48,6 +48,11 @@ void entry(void) {
     DWORD chars;
     DWORD got;
     DWORD i;
+    DWORD size;
+    DWORD other_error = 0;
+    DWORD other_result = 0;
+    DWORD other_length = 0;
+    DWORD other_root = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("drivestr: start\r\n");
     fill();
@@ -75,24 +80,22 @@ void entry(void) {
     line("exact.result", got == chars);
     line("exact.error", GetLastError());
     line("exact.touched", touched() == chars + 1);
-    fill();
-    SetLastError(MARK);
-    got = GetLogicalDriveStringsA(chars, buffer);
-    show("one_short", got, chars + 1);
-    line("one_short.wrote_all", touched() == chars + 1);
-    fill();
-    SetLastError(MARK);
-    got = GetLogicalDriveStringsA(chars - 1, buffer);
-    show("two_short", got, chars + 1);
-    line("two_short.wrote", touched());
-    fill();
-    SetLastError(MARK);
-    got = GetLogicalDriveStringsA(1u, buffer);
-    show("one", got, chars + 1);
-    fill();
-    SetLastError(MARK);
-    got = GetLogicalDriveStringsA(0u, buffer);
-    show("zero", got, chars + 1);
+    /* どの大きさでも: 収まる根 (後ろの 0 まで入るもの) だけが書かれ、返す値は全て収まるときだけ並びの長さ。 */
+    for (size = 0; size <= chars + 1; size++) {
+        DWORD fit = size == 0 ? 0 : (size - 1) / 4;
+        DWORD written = fit == 0 ? 0 : fit * 4 + 1;
+        fill();
+        SetLastError(MARK);
+        got = GetLogicalDriveStringsA(size, buffer);
+        other_error += GetLastError() != MARK;
+        other_result += got != (size > chars ? chars : chars + 1);
+        other_length += touched() != written;
+        other_root += fit != 0 && (buffer[fit * 4 - 4] < 'A' || buffer[fit * 4 - 3] != ':' || buffer[fit * 4 - 2] != '\\' || buffer[fit * 4 - 1] != 0 || buffer[fit * 4] != 0);
+    }
+    line("sizes.other_error", other_error);
+    line("sizes.other_result", other_result);
+    line("sizes.other_length", other_length);
+    line("sizes.other_root", other_root);
     fill();
     SetLastError(MARK);
     got = GetLogicalDriveStringsA(0u, NULL);

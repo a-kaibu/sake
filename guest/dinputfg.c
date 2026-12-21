@@ -54,7 +54,15 @@ static volatile LONG asked;
 static volatile LONG answered;
 static DWORD peer_result;
 
+/* 活性でなくなるメッセージの手続きの中で状態を読む装置。NULL なら読まない。 */
+static void *watched;
+
+static void show_state(const char *name, void *device);
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (watched != NULL && hwnd == window && (wparam & 0xFFFFu) == 0 && (msg == WM_NCACTIVATE || msg == WM_ACTIVATE)) {
+        show_state(msg == WM_ACTIVATE ? "lost.state.activate" : "lost.state.ncactivate", watched);
+    }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
@@ -276,7 +284,9 @@ void entry(void) {
 
     to_peer("peer.foreground");
     show_state("lost.state.unpumped", front);
+    watched = front;
     settle();
+    watched = NULL;
     show_state("lost.back", back);
     show_state("lost.plain", plain);
     show_state("lost.state", front);

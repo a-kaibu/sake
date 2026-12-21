@@ -1512,6 +1512,24 @@ kani = "dsound_device_query"
 domain = "装置の照会と複製の版"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_outs"
+domain = "四つの出力先の NULL の組"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_flags"
+domain = "旗の全域と再生中か否か"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_split"
+domain = "長さと位置の全域の折り返し"
+
+[[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_shown_move_case"
@@ -1726,7 +1744,7 @@ domain = "走査コードの全ての値"
 [[check]]
 apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
-kani = "user_activation_epoch"
+kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
 
 [[check]]

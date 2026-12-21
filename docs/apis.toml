@@ -8018,14 +8018,15 @@ verified = ["dsound.golden: setfreq-22050, setfreq-low, setfreq-high, setfreq-ze
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::Lock"
-contract = "範囲を確かめ、終端を跨ぐときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "一つめの番地が NULL なら何も書かず、一つめの長さが NULL なら一つめの番地だけに 0 を書いて、E_INVALIDARG。他は NULL でない出力先に 0 を書き、二つめの出力先の片方だけが NULL、旗 1・2・4 (止まったバッファ)、範囲の外・あふれ・長さ 0 は E_INVALIDARG (旗 1 だけ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする)。範囲が正しければ、終端を跨ぐときは二つの部分の番地と長さを書いて DS_OK。二つめの出力先が両方 NULL なら一つめの部分だけを書く。"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
     "DsoundCase::LockPrimaryBuffer",
+    "DsoundCase::OtherLockFlags",
 ]
-verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero"]
+verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero", "dslock.golden: all, all.no_second, part.no_second, wrap, wrap.no_second, wrap.no_second_length, wrap.no_second_pointer, all.no_second_length, all.no_second_pointer, no_first_pointer, no_first_length, none, entire, entire.no_second, entire.offset, from_cursor, bad_flag, bad.no_second, zero.no_second"]
 
 [[api]]
 module = "dsound"
@@ -8654,7 +8655,7 @@ verified = ["dinput8.golden: device, device.second, device.bad_guid, device.no_g
 [[api]]
 module = "dinput8"
 name = "IDirectInput8::EnumDevices"
-contract = "つながったゲームコントローラーは無いので、呼び返しを呼ばずに DI_OK で最後のエラーは 0。呼び返しが NULL か知らない旗は DIERR_INVALIDPARAM で最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+contract = "つながったゲームコントローラーは無いので、呼び返しを呼ばずに DI_OK で最後のエラーは ERROR_INSUFFICIENT_BUFFER。呼び返しが NULL か知らない旗は DIERR_INVALIDPARAM で最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotInput",
     "Dinput8Case::OtherEnumeration",
@@ -8702,7 +8703,7 @@ verified = ["dinput8.golden: format, format.again, format.bad_size, format.bad_d
 [[api]]
 module = "dinput8"
 name = "IDirectInputDevice8::SetCooperativeLevel"
-contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE。取得している間は、旗とウィンドウに依らず DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherCooperativeFlags",
@@ -8714,11 +8715,11 @@ verified = ["dinput8.golden: coop.0, coop.nonexclusive, coop.foreground, coop.bo
 [[api]]
 module = "dinput8"
 name = "IDirectInputDevice8::Acquire"
-contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、DISCL_BACKGROUND の他は最後のエラーを 0 にする。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、DISCL_FOREGROUND の取得と、プロセスで初めての取得だけが最後のエラーを 0 にする。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
-verified = ["dinput8.golden: fresh.acquire, nocoop.acquire, nocoop.acquire.second, trial.acquire, trial.acquire.again, background.acquire, background.acquire.again, last.acquire", "dinputfg.golden: hidden.acquire, acquire, acquire.again, held.acquire, back.acquire, plain.acquire, lost.acquire, return.acquire, again.acquire, third.acquire, third.acquire.back"]
+verified = ["dinput8.golden: fresh.acquire, nocoop.acquire, nocoop.acquire.second, trial.acquire, trial.acquire.again, background.acquire, background.acquire.again, last.acquire", "dinputfg.golden: hidden.acquire, acquire, acquire.again, held.acquire, back.acquire, plain.acquire, lost.acquire, return.acquire, again.acquire, third.acquire, third.acquire.back", "dinputfirst.golden: back.first, plain.second, back.again, plain.alone"]
 
 [[api]]
 module = "dinput8"
@@ -8732,15 +8733,15 @@ verified = ["dinput8.golden: fresh.unacquire, nocoop.unacquire, trial.unacquire,
 [[api]]
 module = "dinput8"
 name = "IDirectInputDevice8::GetDeviceState"
-contract = "取得してから届いたキーの出来事だけで、押しているキーの番号 (DIK_*) のバイトを 0x80 にした 256 バイトを書いて DI_OK。取得の前から押しているキーは出ない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は次の取得か解放まで DIERR_INPUTLOST、256 でない大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+contract = "取得してから届いたキーの出来事だけで、押しているキーの番号 (DIK_*) のバイトを 0x80 にした 256 バイトを書いて DI_OK。取得の前から押しているキーは出ない。取得していなければ DIERR_NOTACQUIRED、DISCL_FOREGROUND のウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いて前面を失った後は次の取得か解放まで DIERR_INPUTLOST、256 でない大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
-verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
+verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state.ncactivate, lost.state.activate, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
 
 [[api]]
 module = "kernel32"
 name = "GetLogicalDriveStringsA"
-contract = "ドライブの根の並び (C:\\ と 0) と終わりの 0。終わりの 0 まで収まれば終わりを除いた長さを、収まらなければ終わりを含む長さを返す。終わりの 0 だけが収まらない大きさでは並びを書き、それより小さければ何も書かない。最後のエラーは変えない。 @test(sake::guests drivestr::the_default_host_matches_windows)"
+contract = "ドライブの根 (C:\\ と 0) のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さを、他は含めた長さを返す。最後のエラーは変えない。 @test(sake::guests drivestr::the_default_host_matches_windows)"
 unsupported = []
-verified = ["drivestr.golden: ordered, has_c, some, length_is_four_each, ends_after_one_nul, exact.result, exact.error, exact.touched, one_short.wrote_all, two_short.wrote"]
+verified = ["drivestr.golden: ordered, has_c, some, length_is_four_each, ends_after_one_nul, exact.result, exact.error, exact.touched, sizes.other_error, sizes.other_result, sizes.other_length, sizes.other_root"]

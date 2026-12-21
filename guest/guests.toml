@@ -2218,6 +2218,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputfirst"
+about = "DirectInput 8 の、プロセスで初めての取得が DISCL_BACKGROUND の装置のときの最後のエラーのゲスト (`guest/dinputfirst.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dslock"
+about = "IDirectSoundBuffer::Lock の NULL の出力先と旗のゲスト (`guest/dslock.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true

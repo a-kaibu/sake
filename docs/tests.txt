@@ -832,6 +832,8 @@ sake::guests dinput8::any_working_host_matches_windows
 sake::guests dinput8::the_default_host_matches_windows
 sake::guests dinputfg::any_working_host_matches_windows
 sake::guests dinputfg::the_default_host_matches_windows
+sake::guests dinputfirst::any_working_host_matches_windows
+sake::guests dinputfirst::the_default_host_matches_windows
 sake::guests dinputscan::any_working_host_matches_windows
 sake::guests dinputscan::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -840,6 +842,8 @@ sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
+sake::guests dslock::any_working_host_matches_windows
+sake::guests dslock::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows

@@ -14,7 +14,7 @@ use crate::win::user32::Hwnd;
 
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, version_failure};
-use super::device::{DI_OK, DIERR_INVALIDPARAM, Device, LevelAnswer, level};
+use super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, Front, LevelAnswer, Standing, level};
 use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
 use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, STATE_LEN, header, is_key};
 use super::object::{Dropped, Face, Kind};
@@ -246,7 +246,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
 ///
 /// # 契約
 /// - 拒む: IDirectInput8 でないポインタ、[`enumeration`] の測っていない種類と旗なら `End`
-/// - 後: 呼び返しが NULL か知らない旗なら DIERR_INVALIDPARAM で最後のエラーは変えない。ゲームコントローラーのつながったものは、呼び返しを呼ばずに DI_OK で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 後: 呼び返しが NULL か知らない旗なら DIERR_INVALIDPARAM で最後のエラーは変えない。ゲームコントローラーのつながったものは、呼び返しを呼ばずに DI_OK で最後のエラーは ERROR_INSUFFICIENT_BUFFER @test(sake::guests dinput8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -261,7 +261,7 @@ pub(super) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback
         Enumeration::Unmeasured => Err(unsupported(API, Dinput8Case::OtherEnumeration)),
         Enumeration::Invalid => Ok(Reply::Return(DIERR_INVALIDPARAM)),
         Enumeration::Nothing if callback == 0 => Ok(Reply::Return(DIERR_INVALIDPARAM)),
-        Enumeration::Nothing => ctx.fail(WinError::SUCCESS, DI_OK),
+        Enumeration::Nothing => ctx.fail(WinError::INSUFFICIENT_BUFFER, DI_OK),
     }
 }
 
@@ -277,6 +277,21 @@ pub(super) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<&mut Device, End>)]
 fn device<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
     ctx.dll_mut().objects.device_mut(this).ok_or(unsupported(api, Dinput8Case::NotDevice))
+}
+
+/// 装置の協調レベルに結び付いた前面の様子。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`
+/// - 後: 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数 @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<Front, End>)]
+fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Front, End> {
+    let window = device(ctx, api, this)?.window();
+    Ok(needs::front(ctx, window))
 }
 
 /// IDirectInputDevice8::SetDataFormat — 状態の形を据える。
@@ -324,7 +339,7 @@ pub(super) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
             return Err(unsupported(API, Dinput8Case::OtherDataFormat));
         }
     }
-    let front = needs::front(ctx);
+    let front = front(ctx, API, this)?;
     Ok(Reply::Return(device(ctx, API, this)?.set_format(front)))
 }
 
@@ -332,7 +347,7 @@ pub(super) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
 ///
 /// # 契約
 /// - 拒む: 装置でないポインタ、[`level`] の測っていない旗、無いか親のあるウィンドウなら `End`
-/// - 後: [`level`] の失敗の値、取得していれば DIERR_ACQUIRED、他は据えて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 後: 取得していれば (旗とウィンドウに依らず) DIERR_ACQUIRED、[`level`] の失敗の値、他は据えて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -340,7 +355,11 @@ pub(super) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Hwnd, u32)) -> Result<Reply, End>)]
 pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd, flags): (u32, Hwnd, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetCooperativeLevel";
-    device(ctx, API, this)?;
+    let front = front(ctx, API, this)?;
+    // 取得している間は、旗とウィンドウを確かめる前に断る (guest/dinput8.golden の background.coop.bad・no_window)。
+    if matches!(device(ctx, API, this)?.standing(front), Standing::Acquired { .. }) {
+        return Ok(Reply::Return(DIERR_ACQUIRED));
+    }
     let level = match level(hwnd, flags) {
         LevelAnswer::Set(level) => level,
         LevelAnswer::Fail(result) => return Ok(Reply::Return(result)),
@@ -349,7 +368,6 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
     if hwnd.0 != 0 {
         needs::top_window(ctx, API, hwnd)?;
     }
-    let front = needs::front(ctx);
     Ok(Reply::Return(device(ctx, API, this)?.set_level(front, level)))
 }
 
@@ -364,8 +382,10 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
-    let (front, keys) = (needs::front(ctx), needs::key_events(ctx));
-    let answer = device(ctx, "IDirectInputDevice8::Acquire", this)?.acquire(front, keys);
+    const API: &str = "IDirectInputDevice8::Acquire";
+    let (front, keys, first) = (front(ctx, API, this)?, needs::key_events(ctx), !ctx.dll().acquired);
+    let answer = device(ctx, API, this)?.acquire(front, keys, first);
+    ctx.dll_mut().acquired |= answer.result == DI_OK;
     if answer.clears_error {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -383,8 +403,9 @@ pub(super) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
-    let front = needs::front(ctx);
-    Ok(Reply::Return(device(ctx, "IDirectInputDevice8::Unacquire", this)?.unacquire(front)))
+    const API: &str = "IDirectInputDevice8::Unacquire";
+    let front = front(ctx, API, this)?;
+    Ok(Reply::Return(device(ctx, API, this)?.unacquire(front)))
 }
 
 /// IDirectInputDevice8::GetDeviceState — 今の状態を読む。
@@ -398,8 +419,9 @@ pub(super) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data): (u32, u32, Va)) -> Result<Reply, End> {
-    let front = needs::front(ctx);
-    let since = match device(ctx, "IDirectInputDevice8::GetDeviceState", this)?.readable(front, size, STATE_LEN) {
+    const API: &str = "IDirectInputDevice8::GetDeviceState";
+    let front = front(ctx, API, this)?;
+    let since = match device(ctx, API, this)?.readable(front, size, STATE_LEN) {
         Ok(since) => since,
         Err(result) => return Ok(Reply::Return(result)),
     };

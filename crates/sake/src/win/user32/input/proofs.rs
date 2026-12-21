@@ -1,17 +1,17 @@
-//! 前面と活性の版と、走査コードごとのキーの出来事。ウィンドウの検索とメッセージの配りは範囲外。
+//! 前面と活性の変え方と、走査コードごとのキーの出来事。ウィンドウの検索とメッセージの配りは範囲外。
 
 use super::activation::Activation;
 use super::scans::{Scans, dik};
 use crate::host::Scan;
 use crate::win::user32::Hwnd;
 
-/// 前面と活性の変え方のどの三つの並びでも、版は前面のウィンドウが変わったときだけ一つ進み、前面は活性のウィンドウか無い。
+/// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。
 /// 任意のハンドルと、五つの変え方から任意の三つ。
 #[kani::proof]
 #[kani::unwind(4)]
-fn user_activation_epoch() {
+fn user_activation_changes() {
     let mut activation = Activation::default();
-    assert_eq!((activation.focused(), activation.active(), activation.behind(), activation.epoch()), (true, None, false, 0));
+    assert_eq!((activation.focused(), activation.active(), activation.behind()), (true, None, false));
     for _ in 0..3 {
         let before = activation.clone();
         let hwnd = Hwnd(kani::any());
@@ -40,22 +40,21 @@ fn user_activation_epoch() {
         }
         let foreground = activation.foreground();
         assert_eq!(foreground, if activation.focused() && !activation.behind() { activation.active() } else { None });
-        assert_eq!(activation.epoch(), before.epoch() + u64::from(foreground != before.foreground()));
+        assert!(!activation.behind() || activation.active().is_some());
     }
 }
 
-/// 走査コードの全ての値: 番号は、拡張キーかどうかを最上位のビットに持つ下の 7 ビットで、F24 だけが 0。
+/// 走査コードの全ての値: 右の Shift の四つの形は 0x36、偽の Shift だけが番号を持たず、他は拡張キーかどうかを最上位のビットに足す。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_scan_numbers() {
     let scan = Scan { code: kani::any(), extended: kani::any() };
-    let number = dik(scan);
-    if scan.code == 0x76 && !scan.extended {
-        assert_eq!(number, 0);
-    } else {
-        assert_eq!(number & 0x7F, scan.code & 0x7F);
-        assert_eq!(number & 0x80 != 0, scan.extended || scan.code & 0x80 != 0);
-    }
+    let expected = match scan.code {
+        0x36 | 0xB6 => Some(0x36),
+        0x2A if scan.extended => None,
+        code => Some(if scan.extended { code | 0x80 } else { code }),
+    };
+    assert_eq!(dik(scan), expected);
 }
 
 /// 任意の二つの出来事と任意の境: 境の後の最後の出来事が押したものである番号だけが 0x80。任意の一つの番号で比べる。
@@ -71,7 +70,7 @@ fn user_scan_events() {
         let down: bool = kani::any();
         scans.press(scan, down);
         assert_eq!(scans.events(), at);
-        if dik(scan) == index {
+        if dik(scan) == Some(index) {
             expected = if down && at > since { 0x80 } else { 0 };
         }
     }

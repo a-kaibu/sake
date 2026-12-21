@@ -23,6 +23,8 @@ use crate::win::{Core, Windows};
 pub struct Dinput8 {
     /// IDirectInput8 と装置。
     pub(crate) objects: object::Inputs,
+    /// どれかの装置を取得したことがあるか。
+    pub(crate) acquired: bool,
 }
 
 impl DllState for Dinput8 {

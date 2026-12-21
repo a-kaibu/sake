@@ -8,6 +8,7 @@ pub mod cases;
 pub mod api;
 pub mod buffer;
 mod gain;
+mod lock;
 mod needs;
 pub mod notify;
 pub(crate) mod playback;
