@@ -15,6 +15,8 @@
 //! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
 //!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
 //!   一から作り直し、一件 260 秒かかっていた)。
+//! - Kani の証明は crate ごとに一度の `cargo kani` で全て解く (scripts/ci/kani.py)。証明ごとに `--harness` で呼ぶと、その
+//!   たびに crate 全体をコンパイルし直す (2026-12-21、証明 190 本で 1 本 10 秒、二つのジョブで 23 分ずつかかっていた)。
 
 use crate::{Repo, Report, Rule};
 
@@ -22,6 +24,11 @@ const CI: &str = ".github/workflows/ci.yml";
 const WEEKLY: &str = ".github/workflows/weekly.yml";
 const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
+const KANI_PY: &str = "scripts/ci/kani.py";
+/// CI が全ての証明を解く段と、その照合の自己試験の段。
+const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
+/// crate ごとに一度の `cargo kani` の呼び方。
+const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// PR の CI に置かない、shard に分ける変異試験の段。
 const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
 
@@ -97,6 +104,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
             report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
         }
     }
+    kani_once(repo, &ci, report);
     if !repo.text(NIGHTLY).contains(PLANNED) {
         report.add(NIGHTLY, 1, "夜間の mutants diff の shard を plan が変異の数から決めていない");
     }
@@ -114,6 +122,22 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     }
     if !repo.text(MUTANTS_PY).contains(INCREMENTAL) {
         report.add(MUTANTS_PY, 1, "変異試験の子のプロセスに CARGO_INCREMENTAL=1 を渡していない (変異ごとに一から作り直す)");
+    }
+}
+
+/// Kani の証明を crate ごとに一度のコンパイルで解く約束。
+fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
+    for step in KANI_STEPS {
+        if !ci.contains(step) {
+            report.add(CI, 1, format!("CI が `{}` を走らせていない", step.trim()));
+        }
+    }
+    if ci.contains("--harness") {
+        report.add(CI, 1, "CI が証明を選んで cargo kani を呼ぶ (呼ぶたびに crate 全体をコンパイルし直す。scripts/ci/kani.py が一度で全て解く)");
+    }
+    let driver = repo.text(KANI_PY);
+    if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.contains("\"--harness\"") {
+        report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、証明を選ばずに呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
     }
 }
 
@@ -172,11 +196,31 @@ fn script_incremental(repo: &mut Repo) {
     repo.edit(MUTANTS_PY, |text| text.replace(INCREMENTAL, "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"0\""));
 }
 
+/// 自己試験: 証明ごとに cargo kani を呼ぶ (毎回コンパイルし直す)。
+fn kani_per_proof(repo: &mut Repo) {
+    repo.edit(KANI_PY, |text| text.replace("\"-Z\", \"stubbing\",", "\"-Z\", \"stubbing\", \"--harness\", name,"));
+}
+
+/// 自己試験: 証明を解く段が CI から消える。
+fn kani_unrun(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[0], "        run: true\n"));
+}
+
+/// 自己試験: 証明の照合の自己試験が CI から消える。
+fn kani_unchecked(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[1], "        run: true\n"));
+}
+
+/// 自己試験: CI が証明を選んで直に呼ぶ。
+fn kani_picked(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(KANI_STEPS[0], &format!("{}      - run: cargo kani -p sake --harness user_rect_geometry\n", KANI_STEPS[0])));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置く",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
     check: ci_queue,
-    breaks: &[no_closed, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
+    breaks: &[no_closed, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };

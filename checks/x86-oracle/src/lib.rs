@@ -193,7 +193,6 @@ impl Native {
 pub unsafe fn in_child(body: impl FnOnce()) -> libc::c_int {
     // SAFETY: 子は `body` を実行して終わるだけで、親の状態に触れない (呼び出し側の約束)。
     unsafe {
-        #[expect(clippy::disallowed_methods, reason = "コアを残さない子を作る、ただ一つの場所")]
         let child = libc::fork();
         assert!(child >= 0, "fork できない");
         if child == 0 {

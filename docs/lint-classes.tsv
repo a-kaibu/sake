@@ -19,7 +19,7 @@ bench-gate	意味
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 buffer-errors	番人	ERROR_NOACCESS・STATUS_GUARD_PAGE_VIOLATION を error.rs の外で数から作り、見張りのページの区別 (WinError::of_buffer) を抜けない
 cache-evicts-unused	意味	
-ci-queue	方針	CI の待ち行列 (取り消し・PR の変異試験は一つのジョブで残りは夜間・増分ビルド)
+ci-queue	方針	CI の待ち行列 (取り消し・PR の変異試験は一つのジョブで残りは夜間・増分ビルド・Kani は crate ごとに一度のコンパイル)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
 com-vtables	意味	
