@@ -137,8 +137,8 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
 /// キー操作の補助の設定の操作の答え。
 ///
 /// # 契約
-/// - 拒む: uiParam が構造の大きさでない、NULL か読めない構造、書く操作の合わない cbSize なら `Unsupported`
-/// - 後: 読む操作は [`AccessKeys::read`](accesskeys::AccessKeys::read) の答え、書く操作は構造の cbSize の後の語を覚えて TRUE (最後のエラーは変えない) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
+/// - 拒む: NULL か読めない構造、構造より大きいのが uiParam と cbSize の片方だけの読む操作なら `End`
+/// - 後: 読む操作は [`AccessKeys::read`](accesskeys::AccessKeys::read) の答え、書く操作は [`accesskeys::fits`] なら構造の cbSize の後の語を覚えて TRUE、違えば何も変えず FALSE (最後のエラーは変えない) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 構造を読む途中で止まる
 ///
@@ -152,8 +152,8 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, param: u32, out: u32
     }
     let size = read_size(ctx, out)?;
     match access {
-        Access::Get(_) => Ok(ctx.dll().access.read(kind, size)),
-        Access::Set(_) if param != accesskeys::struct_size(kind) || size != param => Err(unsupported(API, User32Case::UnmeasuredStructParam)),
+        Access::Get(_) => ctx.dll().access.read(kind, param, size).ok_or(unsupported(API, User32Case::UnmeasuredStructParam)),
+        Access::Set(_) if !accesskeys::fits(kind, param, size) => Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None }),
         Access::Set(_) => {
             let mut words = Vec::new();
             for at in 1..=ctx.dll().access.words(kind).len() {

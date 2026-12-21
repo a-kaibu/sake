@@ -15,10 +15,12 @@ mod factory;
 mod image;
 mod needs;
 mod object;
+mod perf;
 #[cfg(kani)]
 mod proofs;
 mod surface;
 mod texture;
+mod validator;
 pub mod vtables;
 
 use std::collections::BTreeMap;
@@ -32,6 +34,10 @@ pub struct D3d9 {
     accepted: bool,
     /// Direct3DCreate9 が版を拒んだことがあるか。
     refused: bool,
+    /// D3DPERF_EndEvent が計測の道具を探したか。
+    tool_sought: bool,
+    /// CreateDevice が装置を作ったことがあるか。
+    device_made: bool,
 }
 
 /// S_OK。
@@ -58,8 +64,10 @@ impl crate::win::ctx::DllState for D3d9 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D3d9`] の [`crate::win::api::Dll::tables`])。win/d3d9/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &factory::APIS,
+    &perf::APIS,
+    &validator::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for D3d9 {}

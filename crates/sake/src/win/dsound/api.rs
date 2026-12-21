@@ -27,6 +27,7 @@ pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;

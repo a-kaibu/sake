@@ -7,7 +7,8 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use crate::win::cases::DsoundCase;
-use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::version::caps_flags;
+use super::api::{DSERR_CONTROLUNAVAIL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, playback};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -133,12 +134,12 @@ pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
     Ok(Reply::Return(E_NOINTERFACE))
 }
 
-/// GetCaps — 実機: flags は作ったときの制御に LOCSOFTWARE (8) を足したもの、
+/// GetCaps — 実機: flags は作ったときの制御から [`caps_flags`] で決まる、
 /// bytes はバッファの大きさ (dsound.golden の buf-caps-flags=0xe8・buf-caps-bytes)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: 実機のバッファの能力 (制御に LOCSOFTWARE を足した flags と大きさ) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 実機のバッファの能力 ([`caps_flags`] の flags と大きさ) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -148,7 +149,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
     let buffer = buffer(ctx, API, this)?;
     let mut bytes = [0u8; 20];
     bytes[0..4].copy_from_slice(&20u32.to_le_bytes());
-    bytes[4..8].copy_from_slice(&(buffer.flags | 0x8).to_le_bytes());
+    bytes[4..8].copy_from_slice(&caps_flags(buffer.flags).to_le_bytes());
     bytes[8..12].copy_from_slice(&buffer.bytes.to_le_bytes());
     dwrite(ctx, API, caps, &bytes)?;
     Ok(Reply::Return(DS_OK))
@@ -331,11 +332,12 @@ pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) ->
     set_level(ctx, this, Level::Pan, pan)
 }
 
-/// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。
+/// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。周波数の制御を持てない一次バッファは 0 を書いて
+/// DSERR_CONTROLUNAVAIL (dsdesc.golden)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。一次バッファなら 0 を書いて DSERR_CONTROLUNAVAIL @test(sake::guests dsdesc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -343,8 +345,9 @@ pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) ->
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
-    dwrite(ctx, API, out, &buffer.frequency().to_le_bytes())?;
-    Ok(Reply::Return(DS_OK))
+    let (frequency, answer) = if buffer.flags & 1 != 0 { (0, DSERR_CONTROLUNAVAIL) } else { (buffer.frequency(), DS_OK) };
+    dwrite(ctx, API, out, &frequency.to_le_bytes())?;
+    Ok(Reply::Return(answer))
 }
 
 /// SetFrequency — 実機: 100 から 200000、0 は元に戻す。下も上も外は E_INVALIDARG (dsound.golden)。

@@ -4,7 +4,10 @@
 //!
 //! guest/d3d9caps.golden の行 (語は全て 16 進):
 //! - `display=HR W,H,R,F,残り`: 今の表示モード (D3DDISPLAYMODE)。残りは書かれなかった印。
+//! - `identifier.A F=HR` と、成功なら三つの文字列 (` text=S after=0x00000000`)、` numbers=HR V,..`: 旗 F の D3DADAPTER_IDENTIFIER9 の
+//!   文字列と、DriverVersion の上位の語から後ろ。残りは書かれなかった印。
 //! - `modes.F count=N` と、その後の N 個の ` mode=0x0 W,H,R,F` と、範囲の外の番号の一行 (失敗しなければならない)。
+//! - `convert=HR F`: HAL の、形式 F から X8R8G8B8 への CheckDeviceFormatConversion。
 //! - `caps.T=HR W0,..,W75`: 装置の種類 T の GetDeviceCaps と書かれた D3DCAPS9。
 //! - `type.T adapter=F D..`: CheckDeviceType。[`DISPLAY`] の形式ごとに全画面と窓の二桁。
 //! - `format.T A F D..`: アダプターの形式 A の CheckDeviceFormat。[`USES`] の使い道ごとに一桁。
@@ -96,6 +99,28 @@ fn display(golden: &str) -> Result<Vec<u32>, String> {
     }
 }
 
+/// 旗 0 と D3DENUM_WHQL_LEVEL の D3DADAPTER_IDENTIFIER9 の、三つの文字列と DriverVersion の上位の語から後ろの字句。
+fn identifiers(golden: &str) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    for flags in [0, 2] {
+        let mut lines = golden.lines().skip_while(|line| *line != format!("identifier.0x00000000 {flags:#010x}=0x00000000"));
+        lines.next().ok_or_else(|| format!("旗 {flags} の identifier の行が無い"))?;
+        let mut texts = Vec::new();
+        for _ in 0..3 {
+            let line = lines.next().unwrap_or("");
+            let text = line.strip_prefix(" text=").and_then(|rest| rest.strip_suffix(" after=0x00000000")).ok_or_else(|| format!("text の行でない: {line}"))?;
+            texts.push(text);
+        }
+        let line = lines.next().unwrap_or("");
+        let words = commas(line.strip_prefix(" numbers=0x00000000 ").ok_or_else(|| format!("numbers の行でない: {line}"))?)?;
+        match words.as_slice() {
+            [words @ .., UNTOUCHED, UNTOUCHED] if words.len() == 10 => found.push(format!("Identifier {{ flags: {flags}, texts: {texts:?}, words: {words:?} }}")),
+            _ => return Err(format!("D3DADAPTER_IDENTIFIER9 の外を書いた numbers の行: {line}")),
+        }
+    }
+    Ok(found)
+}
+
 /// 形式ごとの表示モードの字句。
 fn modes(golden: &str) -> Result<Vec<String>, String> {
     let mut lines = golden.lines().skip_while(|line| !line.starts_with("modes.0x"));
@@ -180,6 +205,14 @@ fn samples(golden: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
+/// CheckDeviceFormatConversion の (HAL の X8R8G8B8 へ写す元の形式、答え) の字句。
+fn conversions(golden: &str) -> Result<Vec<String>, String> {
+    after(golden, "convert=").map(|line| {
+        let (hr, format) = line.split_once(' ').ok_or_else(|| format!("形式の無い convert の行: {line}"))?;
+        Ok(format!("({}, {})", hex(format)?, answer_of(hex(hr)?)?))
+    }).collect()
+}
+
 /// 振る舞いの旗ごとの、HAL の D3DCAPS9 と違う語の字句。
 fn devices(init: &str) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
@@ -200,7 +233,7 @@ fn devices(init: &str) -> Result<Vec<String>, String> {
 ///
 /// # 契約
 /// - 拒む: 書き方の違う行、欠けた行、番号の分からない答えなら `Err`
-/// - 後: `DISPLAY_MODE`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
+/// - 後: `DISPLAY_MODE`・`IDENTIFIERS`・`CONVERSIONS`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
     out.put(format_args!("{}", debug_table("今の表示モード (D3DDISPLAYMODE の幅・高さ・更新の速さ・形式)。", "pub(super) const DISPLAY_MODE", "u32", &display(golden)?)));
@@ -208,7 +241,9 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     out.put(format_args!("{}", debug_table("検査した深度の形式。", "const DEPTH_FORMATS", "u32", &DEPTHS)));
     out.put(format_args!("{}", debug_table("検査した使い道と資源の種類。", "const USES", "(u32, u32)", &USES)));
     let (display, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
-    let tables: [(&str, &str, String, Vec<String>); 7] = [
+    let tables: [(&str, &str, String, Vec<String>); 9] = [
+        ("CheckDeviceFormatConversion の、HAL の X8R8G8B8 へ写す元の形式と答え。", "static CONVERSIONS", "(u32, Answer)".to_owned(), conversions(golden)?),
+        ("旗ごとの D3DADAPTER_IDENTIFIER9。", "static IDENTIFIERS", "Identifier".to_owned(), identifiers(golden)?),
         ("形式ごとの表示モード。", "static MODES", "(u32, &[[u32; 4]])".to_owned(), modes(golden)?),
         ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden)?),
         ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {display}])"), types(golden)?),

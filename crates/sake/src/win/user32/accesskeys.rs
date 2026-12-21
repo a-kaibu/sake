@@ -93,24 +93,38 @@ impl AccessKeys {
         }
     }
 
-    /// cbSize が `size` の構造へ設定 `kind` を読む答え。
+    /// uiParam が `param`、cbSize が `size` の構造へ設定 `kind` を読む答え。
     ///
     /// # 契約
-    /// - 後: 構造の大きさなら cbSize の後の語を書いて TRUE。違えば FALSE で、最後のエラーは変えない。フィルターキーは違っても cbSize の後の 5 語を 0 にし、他は書かない @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 拒む: 構造より大きいのが片方だけなら `None`
+    /// - 後: [`fits`] なら cbSize の後の語を書いて TRUE。違えば FALSE で、最後のエラーは変えず、両方が構造より大きいのでなければ cbSize の後の語を 0 にする @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Kind, u32) -> Answer)]
-    pub(super) fn read(&self, kind: Kind, size: u32) -> Answer {
+    #[flux_rs::spec(fn(&Self, Kind, u32, u32) -> Option<Answer>)]
+    pub(super) fn read(&self, kind: Kind, param: u32, size: u32) -> Option<Answer> {
         let words = self.words(kind);
-        if size == struct_size(kind) {
-            return Answer { offset: 4, words: words.to_vec().into(), ok: true, error: None };
+        if fits(kind, param, size) {
+            return Some(Answer { offset: 4, words: words.to_vec().into(), ok: true, error: None });
         }
-        let cleared = match kind {
-            Kind::Sticky | Kind::Toggle => Vec::new(),
-            Kind::Filter => vec![0; words.len()],
+        let most = struct_size(kind);
+        let cleared = match (param > most, size > most) {
+            (true, true) => Vec::new(),
+            (false, false) => vec![0; words.len()],
+            (true, false) | (false, true) => return None,
         };
-        Answer { offset: 4, words: cleared.into(), ok: false, error: None }
+        Some(Answer { offset: 4, words: cleared.into(), ok: false, error: None })
     }
+}
+
+/// 設定 `kind` の操作が受ける uiParam と cbSize か。
+///
+/// # 契約
+/// - 後: cbSize が構造の大きさで、uiParam が 0 かその大きさなら真 @test(sake::guests spikeys::the_default_host_matches_windows) @kani(user_access_actions)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::sig(fn(Kind, u32, u32) -> bool)]
+pub(super) const fn fits(kind: Kind, param: u32, size: u32) -> bool {
+    size == struct_size(kind) && (param == 0 || param == size)
 }
 
 /// 構造の大きさ (cbSize の値)。

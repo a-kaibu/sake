@@ -2,6 +2,7 @@
 //!
 //! 表は guest/d3d9caps.golden と guest/d3d9init.golden から build/d3d9.rs が作る。表に無い問いは測っていないので `None`。
 
+use super::bits::X8R8G8B8;
 use super::{D3D_OK, INVALIDCALL, INVALIDDEVICE, NOAUTOGEN, NOTAVAILABLE};
 
 /// 検査の答え。
@@ -50,6 +51,23 @@ pub(super) struct Caps {
     pub(super) answer: Answer,
     /// 書いた D3DCAPS9。
     pub(super) words: [u32; CAPS],
+}
+
+/// D3DADAPTER_IDENTIFIER9 のバイト数。
+pub(super) const IDENTIFIER: usize = 1100;
+/// DriverVersion の下位の語。d3d10warp.dll の版の終わりの二つの番号 (実機の CI の 26100.33648) で、Windows の更新のたびに変わるので
+/// guest/d3d9caps.golden には無い。
+const DRIVER_BUILD: u32 = 0x65F4_8370;
+
+/// GetAdapterIdentifier の旗ごとの答え。
+#[derive(Debug)]
+struct Identifier {
+    /// 旗。
+    flags: u32,
+    /// Driver・Description・DeviceName。
+    texts: [&'static str; 3],
+    /// DriverVersion の上位の語から後ろの語。
+    words: [u32; 10],
 }
 
 include!(concat!(env!("OUT_DIR"), "/d3d9_table.rs"));
@@ -192,4 +210,40 @@ pub(super) fn depth_match(kind: u32, display: u32, target: u32, depth: u32) -> O
 pub(super) fn samples(kind: u32, format: u32, windowed: bool, count: u32) -> Option<(Answer, u32)> {
     let (_, answers) = SAMPLES.iter().find(|(key, _)| *key == (kind, format, windowed))?;
     answers.get(crate::guest::host_len(count)).copied()
+}
+
+/// 旗 `flags` の D3DADAPTER_IDENTIFIER9 の全てのバイト。文字列の後ろは 0。
+///
+/// # 契約
+/// - 拒む: 受けない旗なら `None`
+/// - 後: 512 バイトの Driver と Description、32 バイトの DeviceName、DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<[u8; IDENTIFIER]>)]
+pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
+    let found = IDENTIFIERS.iter().find(|known| known.flags == flags)?;
+    let mut bytes = [0; IDENTIFIER];
+    let texts = [0, 512, 1024].into_iter().zip(found.texts.map(str::as_bytes));
+    for (at, text) in texts {
+        bytes.get_mut(at..)?.get_mut(..text.len())?.copy_from_slice(text);
+    }
+    for (slot, word) in bytes.get_mut(1056..)?.chunks_exact_mut(4).zip([DRIVER_BUILD].iter().chain(&found.words)) {
+        slot.copy_from_slice(&word.to_le_bytes());
+    }
+    Some(bytes)
+}
+
+/// CheckDeviceFormatConversion の答え。
+///
+/// # 契約
+/// - 拒む: HAL の装置で X8R8G8B8 へ写す、測った元の形式でなければ `None`
+/// - 後: 実機の答え @test(sake::guests d3d9caps::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Answer>)]
+pub(super) fn conversion(kind: u32, source: u32, target: u32) -> Option<Answer> {
+    if (kind, target) != (1, X8R8G8B8) {
+        return None;
+    }
+    CONVERSIONS.iter().find(|(format, _)| *format == source).map(|(_, answer)| *answer)
 }

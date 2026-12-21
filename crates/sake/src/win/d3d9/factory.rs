@@ -1,10 +1,12 @@
 //! d3d9.dll の関数 (Direct3DCreate9) と、IDirect3D9 のアダプターへの問いの方法。答えは [`super::adapter`] の表。
 
-use super::adapter::{Answer, DISPLAY_MODE, adapter_caps, depth_match, device_format, device_type, mode, mode_count, samples};
+use super::adapter::{Answer, DISPLAY_MODE, adapter_caps, conversion, depth_match, device_format, device_type, identifier, mode, mode_count, samples};
 use super::image::put_words;
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3d9Case;
@@ -80,6 +82,27 @@ fn answered(api: &'static str, answer: Option<Answer>) -> Result<Reply, End> {
 pub(super) fn get_adapter_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
     ctx.dll().factory("IDirect3D9::GetAdapterCount", this)?;
     Ok(Reply::Return(1))
+}
+
+/// IDirect3D9::GetAdapterIdentifier。
+///
+/// # 契約
+/// - 拒む: IDirect3D9 でない、測っていない旗、書けない出力先なら `End`
+/// - 後: 旗 0 と D3DENUM_WHQL_LEVEL なら D3DADAPTER_IDENTIFIER9 を書いて D3D_OK、旗 1 と無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, flags, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3D9::GetAdapterIdentifier";
+    ctx.dll().factory(API, this)?;
+    if adapter != 0 || flags == 1 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let bytes = identifier(flags).ok_or(unsupported(API, D3d9Case::IdentifierFlags))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, D3d9Case::UnwritableOut)?;
+    Ok(Reply::Return(D3D_OK))
 }
 
 /// IDirect3D9::GetAdapterModeCount。
@@ -216,6 +239,24 @@ pub(super) fn check_depth_stencil_match(ctx: &mut Ctx<'_, '_, D3d9>, (this, adap
         return Ok(Reply::Return(INVALIDCALL));
     }
     answered(API, depth_match(kind, display, target, depth))
+}
+
+/// IDirect3D9::CheckDeviceFormatConversion。
+///
+/// # 契約
+/// - 拒む: IDirect3D9 でない、0 番でないアダプター、測っていない組なら `End`
+/// - 後: 実機の答え @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn check_device_format_conversion(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, source, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3D9::CheckDeviceFormatConversion";
+    ctx.dll().factory(API, this)?;
+    if adapter != 0 {
+        return Err(unsupported(API, D3d9Case::UnmeasuredCheck));
+    }
+    answered(API, conversion(kind, source, target))
 }
 
 /// IDirect3D9::GetDeviceCaps。

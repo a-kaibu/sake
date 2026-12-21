@@ -7,10 +7,11 @@ use super::buffer::{buffer_desc, buffer_type, create_vertex_buffer, lock_buffer,
 use super::clear::clear;
 use super::declaration::{create_state_block, create_vertex_declaration};
 use super::device::{create_device, get_back_buffer, get_creation_parameters, get_depth_stencil_surface, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, get_transform, get_viewport, set_transform, test_cooperative_level};
-use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_mode_count, get_adapter_monitor};
+use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::object::{add_ref, release};
 use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target_data, lock_surface, surface_type, unlock_surface};
 use super::texture::{create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
+use super::validator::{begin, end, instruction};
 use crate::win::api::{Api, api};
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -24,7 +25,7 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::Release", release)),
         Slot::Missing("IDirect3D9::RegisterSoftwareDevice"),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterCount", get_adapter_count)),
-        Slot::Missing("IDirect3D9::GetAdapterIdentifier"),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterIdentifier", get_adapter_identifier)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterModeCount", get_adapter_mode_count)),
         Slot::Api(api!(D3d9, "IDirect3D9::EnumAdapterModes", enum_adapter_modes)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterDisplayMode", get_adapter_display_mode)),
@@ -32,7 +33,7 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormat", check_device_format)),
         Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceMultiSampleType", check_device_multi_sample_type)),
         Slot::Api(api!(D3d9, "IDirect3D9::CheckDepthStencilMatch", check_depth_stencil_match)),
-        Slot::Missing("IDirect3D9::CheckDeviceFormatConversion"),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", check_device_format_conversion)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", get_adapter_caps)),
         Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", get_adapter_monitor)),
         Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", create_device)),
@@ -267,5 +268,19 @@ pub static IDIRECT3DSTATEBLOCK9: Interface = Interface {
         Slot::Missing("IDirect3DStateBlock9::GetDevice"),
         Slot::Missing("IDirect3DStateBlock9::Capture"),
         Slot::Missing("IDirect3DStateBlock9::Apply"),
+    ],
+};
+
+/// IDirect3DShaderValidator9。
+pub static IDIRECT3DSHADERVALIDATOR9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DShaderValidator9",
+    slots: &[
+        Slot::Missing("IDirect3DShaderValidator9::QueryInterface"),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", begin)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", instruction)),
+        Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", end)),
     ],
 };

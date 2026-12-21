@@ -53,7 +53,10 @@ static void put_digits(char *digits, DWORD count) {
     put("\r\n");
 }
 
-/* D3DADAPTER_IDENTIFIER9 (1100 バイト) の文字列と、NUL の後ろの初めの語、残りの語、構造体の後ろの語。 */
+/*
+ * D3DADAPTER_IDENTIFIER9 (1100 バイト) の文字列と、NUL の後ろの初めのバイト、残りの語、構造体の後ろの語。DriverVersion の下位の語は
+ * Windows の更新のたびに変わるので書かない。
+ */
 static void identifier(DWORD adapter, DWORD flags) {
     static const DWORD texts[] = {0, 512, 1024};
     static DWORD words[277];
@@ -79,7 +82,7 @@ static void identifier(DWORD adapter, DWORD flags) {
         put_hex((unsigned char)text[end + 1]);
         put("\r\n");
     }
-    d3d_words(" numbers", hr, words + 264, 13);
+    d3d_words(" numbers", hr, words + 265, 12);
 }
 
 static void modes(void) {

@@ -11,6 +11,7 @@ use super::D3d9;
 use super::device::Device;
 use super::image::Image;
 use super::texture::Texture;
+use super::validator::Validator;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -90,6 +91,8 @@ pub(super) enum Kind {
         /// 装置のオブジェクト。
         device: u32,
     },
+    /// IDirect3DShaderValidator9。
+    Validator(Box<Validator>),
     /// IDirect3DStateBlock9。
     StateBlock {
         /// 装置のオブジェクト。
@@ -231,6 +234,23 @@ impl D3d9 {
             return Err(unsupported(api, D3d9Case::NotVertexBuffer));
         };
         Ok(buffer)
+    }
+
+    /// 検査 `this` の書き換えられる状態。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DShaderValidator9 でなければ `End`
+    /// - 後: 検査の状態 (自らは変えない)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Validator, End>)]
+    pub(super) fn validator_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Validator, End> {
+        let Kind::Validator(validator) = self.kind_mut(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotValidator));
+        };
+        Ok(validator)
     }
 
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
@@ -390,7 +410,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, thi
 fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, this: u32) -> Result<Option<u32>, End> {
     let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 9 のオブジェクトが無い"))?;
     let (owner, memory, children) = match object.kind {
-        Kind::Factory => (None, None, Vec::new()),
+        Kind::Factory | Kind::Validator(_) => (None, None, Vec::new()),
         Kind::Device(device) => (Some(device.factory), None, device.surfaces().collect()),
         Kind::Surface(Surface::Level { texture, .. }) => (Some(texture), None, Vec::new()),
         Kind::Surface(Surface::Implicit { device, image } | Surface::Own { device, image }) => (Some(device), image.memory(), Vec::new()),

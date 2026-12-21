@@ -99,3 +99,14 @@ fn dsound_device_query() {
     assert!(duplicable(Version::Seven));
     assert!(!duplicable(Version::Eight));
 }
+
+/// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_caps_flags() {
+    let flags: u32 = kani::any();
+    let caps = super::version::caps_flags(flags);
+    assert_ne!(caps & 0x8, 0);
+    assert_eq!(caps & !0xC, flags & !0xC);
+    assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
+}

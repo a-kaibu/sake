@@ -542,7 +542,7 @@ fn user_timer_reply() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_access_actions() {
-    use super::accesskeys::{Access, AccessKeys, action, struct_size};
+    use super::accesskeys::{Access, AccessKeys, action, fits, struct_size};
     let number: u32 = kani::any();
     let known = matches!(number, 0x32..=0x35 | 0x3A | 0x3B);
     match action(number) {
@@ -551,6 +551,8 @@ fn user_access_actions() {
             assert!(known && number % 2 == 0);
             assert_eq!(action(number + 1), Some(Access::Set(kind)));
             assert_eq!(struct_size(kind) as usize, 4 + 4 * AccessKeys::default().words(kind).len());
+            let (param, size) = (kani::any(), kani::any());
+            assert_eq!(fits(kind, param, size), size == struct_size(kind) && (param == 0 || param == struct_size(kind)));
         }
         Some(Access::Set(_)) => assert!(known && number % 2 == 1),
     }

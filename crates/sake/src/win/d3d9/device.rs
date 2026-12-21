@@ -142,7 +142,7 @@ fn implicit(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, image: Image) -> Result<u3
 ///
 /// # 契約
 /// - 拒む: IDirect3D9 でない、既定のアダプターの HAL でない装置、測っていない振る舞いの旗か D3DPRESENT_PARAMETERS、無い窓、書けない出力先、尽きた資源なら `End`
-/// - 後: 決めた D3DPRESENT_PARAMETERS を書き戻し、参照 1 の新しい装置。IDirect3D9 の参照は一つ増え、最後のエラーは 0、D3DCREATE_FPU_PRESERVE が無ければ x87 の計算は単精度 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 後: 決めた D3DPRESENT_PARAMETERS を書き戻し、参照 1 の新しい装置。IDirect3D9 の参照は一つ増え、最後のエラーはプロセスで最初の装置なら 0、後は ERROR_ACCESS_DENIED、D3DCREATE_FPU_PRESERVE が無ければ x87 の計算は単精度 @test(sake::guests d3d9init::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
 ///
@@ -173,7 +173,8 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     if behavior & FPU_PRESERVE == 0 {
         super::needs::single_precision(ctx)?;
     }
-    ctx.set_last_error(WinError::SUCCESS)?;
+    let again = std::mem::replace(&mut ctx.dll_mut().device_made, true);
+    ctx.set_last_error(if again { WinError::ACCESS_DENIED } else { WinError::SUCCESS })?;
     put_words(ctx, API, present, &settled.words())?;
     put_words(ctx, API, out, &[made])?;
     Ok(Reply::Return(D3D_OK))
