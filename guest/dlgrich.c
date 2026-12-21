@@ -1,6 +1,6 @@
 /*
- * プロセスで最初のダイアログの中で RichEdit を作ると、最初の GetSystemMetrics(SM_CXSIZE) の準備と、最初のダイアログが最後の
- * エラーを 0 にする準備が済むこと (user32 の CreateWindowExA・DialogBoxParamA)。体験版 206195984562 (WinRAR の自己解凍書庫) は
+ * プロセスで最初のダイアログの中で RichEdit を作ると、最初の GetSystemMetrics(SM_CXSIZE) の準備が済むこと (最初のダイアログが
+ * 最後のエラーを 0 にする準備は riched32.dll の読み込みで済む、guest/dlgfirst.c) (user32 の CreateWindowExA・DialogBoxParamA)。体験版 206195984562 (WinRAR の自己解凍書庫) は
  * STARTDLG の WM_INITDIALOG の中で RichEdit を作る。
  *
  * WM_INITDIALOG の中で RichEdit を作り、GetSystemMetrics(SM_CXSCREEN) と GetSystemMetrics(SM_CXSIZE) の後の最後のエラーを書き、

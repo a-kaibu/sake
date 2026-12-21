@@ -399,13 +399,13 @@ impl Kind {
     /// dlgrich.golden・oncedialog.golden)。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒と RICHEDIT は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスは最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
     #[must_use]
-    pub const fn prepares(&self) -> super::frame::Prepares {
+    pub const fn prepares(&self) -> super::frame::dialog::Prepares {
         match self {
-            Self::Progress { .. } | Self::RichEdit { .. } => super::frame::Prepares::SizeAndDialog,
-            Self::ComboBox { .. } => super::frame::Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::Prepares::Nothing,
+            Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
+            Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
         }
     }
 

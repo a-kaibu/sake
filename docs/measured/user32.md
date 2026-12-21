@@ -130,7 +130,8 @@
 - EndDialog は持ち主の WS_DISABLED を外して WM_ENABLE (1) を送ってから、中のダイアログへ SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送る
 - プロセスで最初のダイアログは、WM_INITDIALOG の答え (真でも偽でも) の後で最後のエラーを 0 にする (WM_CHANGEUISTATE の入口で見える)。
   後のダイアログでは変わらない。最初の WS_TABSTOP の子の種類にはよらない (押しボタン・像と文字と刻んだ線と枠の Static・Edit・
-  コンボボックス。guest/dlgfirst.golden・dlgcombo.golden)。進み具合の棒か RichEdit を作るとこの準備も済み、最初のダイアログでも変わらない (oncedialog.golden・dlgrich.golden)
+  コンボボックス。guest/dlgcombo.golden・dlgowner.golden)。進み具合の棒を作るか riched32.dll (か riched20.dll) を読み込むとこの準備も済み、最初のダイアログでも変わらない (oncedialog.golden・
+  dlgfirst.golden・dlgrich.golden)。uxtheme・msctf・ole32・oleaut32・usp10 の読み込みでは済まない
 - 最初の GetSystemMetrics(SM_CXSIZE) の準備は、コンボボックス・進み具合の棒・RichEdit を持つダイアログだけが済ませる (riched32.dll の読み込みは済ませない)。他の子のダイアログの後の
   最初の SM_CXSIZE は最後のエラーを 0 にする (guest/dlgfirst.golden)。最初の GetSystemMetrics の準備はどのダイアログも済ませる
 - Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR (RICHEDIT だけのメッセージ) は 0 を返し、最後のエラーを変えない

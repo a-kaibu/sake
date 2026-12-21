@@ -2218,7 +2218,7 @@ codepage = 1252
 
 [[guest]]
 name = "dlgfirst"
-about = "プロセスで最初のモーダルのダイアログが最後のエラーを 0 にする所を、子の種類ごとのダイアログで問うゲスト (`guest/dlgfirst.c`、体験版 206195984562)。"
+about = "riched32.dll を読み込んだ後のダイアログの最後のエラーと、最初の GetSystemMetrics(SM_CXSIZE) の準備を済ませない子の種類を問うゲスト (`guest/dlgfirst.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252
 
@@ -2230,6 +2230,6 @@ codepage = 1252
 
 [[guest]]
 name = "dlgrich"
-about = "最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
+about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252

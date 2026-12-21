@@ -604,8 +604,9 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
             }
             // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする
-            // (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden)。
-            if ctx.dll_mut().metrics.first_dialog() {
+            // (Windows 実機 guest/dlgcombo.golden・dlgowner.golden)。riched32.dll を先に読み込んでいればしない (dlgfirst.golden)。
+            let rich = super::needs::table_loaded(ctx, "riched32");
+            if ctx.dll_mut().metrics.first_dialog(rich) {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {

@@ -1,12 +1,14 @@
 /*
- * プロセスで最初のモーダルのダイアログが最後のエラーを 0 にする所と、最初の GetSystemMetrics(SM_CXSIZE) の準備を済ませない
- * 子の種類 (user32 の DialogBoxParamA)。体験版 206195984562 (WinRAR の自己解凍書庫) は複数のダイアログを続けて開く。
+ * riched32.dll を読み込んだ後は、プロセスで最初のモーダルのダイアログも最後のエラーを 0 にしないこと (読み込まなければ
+ * guest/dlgcombo.c・dlgowner.c のとおり 0 にする) と、最初の GetSystemMetrics(SM_CXSIZE) の準備を済ませない子の種類
+ * (user32 の DialogBoxParamA)。体験版 206195984562 (WinRAR の自己解凍書庫) は複数のダイアログを続けて開く。
  *
  * ダイアログを順に開き、WM_INITDIALOG の中で最後のエラーを 1234 にして EndDialog し、次の WM_CHANGEUISTATE に入るときの
- * 最後のエラーを書く。最初のダイアログは枠の Static と複数行の Edit を持ち、手続きは FALSE を返す。続けて押しボタン・像の Static・文字の Static・刻んだ線の Static・読むだけの Edit・一行の Edit のダイアログを開く。最後の
- * ダイアログの中と、閉じた後で GetSystemMetrics(SM_CXSCREEN) と、二度の GetSystemMetrics(SM_CXSIZE) の後の最後のエラーを
- * 書く。初めに riched32.dll を読み込む (それは準備を済ませない)。コンボボックスは guest/dlgcombo.c、
- * RichEdit は guest/dlgrich.c、進み具合の棒は guest/oncedialog.c。
+ * 最後のエラーを書く。最初のダイアログは枠の Static と複数行の Edit を持ち、手続きは FALSE を返す。続けて押しボタン・
+ * 像の Static・文字の Static・刻んだ線の Static・読むだけの Edit・一行の Edit のダイアログを開く。最後のダイアログの中と、
+ * 閉じた後で GetSystemMetrics(SM_CXSCREEN) と、二度の GetSystemMetrics(SM_CXSIZE) の後の最後のエラーを書く。riched32.dll の
+ * 読み込みも SM_CXSIZE の準備を済ませない。コンボボックスは guest/dlgcombo.c、RichEdit は guest/dlgrich.c、進み具合の棒は
+ * guest/oncedialog.c。
  */
 #include "out.h"
 #include "user.h"

@@ -1,6 +1,7 @@
 //! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
-use super::{History, MetricsOnce, Once, Prepares, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
+use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
+use super::dialog::Prepares;
 
 fn history(number: u8) -> History {
     match number % 5 {
@@ -67,8 +68,9 @@ fn user_metrics_control_created() {
 #[kani::unwind(1)]
 fn user_metrics_first_dialog() {
     let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let rich: bool = kani::any();
     let mut after = initial;
-    assert_eq!(after.first_dialog(), !initial.dialog);
+    assert_eq!(after.first_dialog(rich), !initial.dialog && !rich);
     assert_eq!(after, MetricsOnce { dialog: true, ..initial });
-    assert!(!after.first_dialog());
+    assert!(!after.first_dialog(kani::any()));
 }

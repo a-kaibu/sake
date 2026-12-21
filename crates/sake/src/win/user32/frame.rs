@@ -164,17 +164,6 @@ pub struct MetricsOnce {
     dialog: bool,
 }
 
-/// ダイアログの子を作ると済む準備。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Prepares {
-    /// 済ませない。
-    Nothing,
-    /// 最初の SM_CXSIZE の準備。
-    Size,
-    /// 最初の SM_CXSIZE の準備と、最初のダイアログの準備。
-    SizeAndDialog,
-}
-
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
 const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
@@ -287,33 +276,6 @@ impl MetricsOnce {
         if sized {
             self.sized = History::Done;
         }
-    }
-
-    /// ダイアログの子を作ったときの準備を済ませる。
-    ///
-    /// # 契約
-    /// - 後: `prepares` の準備を済みにし、他は変えない @kani(user_metrics_control_created)
-    /// - 変える: self
-    pub const fn control_created(&mut self, prepares: Prepares) {
-        match prepares {
-            Prepares::Nothing => {}
-            Prepares::Size => self.sized = History::Done,
-            Prepares::SizeAndDialog => {
-                self.sized = History::Done;
-                self.dialog = true;
-            }
-        }
-    }
-
-    /// プロセスで最初のダイアログの準備を済ませる。
-    ///
-    /// # 契約
-    /// - 後: まだなら済みにして真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @kani(user_metrics_first_dialog)
-    /// - 変える: self
-    pub const fn first_dialog(&mut self) -> bool {
-        let first = !self.dialog;
-        self.dialog = true;
-        first
     }
 
     /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
@@ -891,6 +853,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
+pub mod dialog;
 mod styles;
 pub use styles::overlapped_style;
 
