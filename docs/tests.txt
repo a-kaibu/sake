@@ -25,6 +25,7 @@ sake win::dsound::gain::tests::attenuation_matches_decibels
 sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::env::tests::only_copies_and_entries_are_repaired
+sake win::error::tests::codes_keep_their_number
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi32::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
 sake win::gdi32::draw::tests::scaled_pixels_match_pointwise_reduction
