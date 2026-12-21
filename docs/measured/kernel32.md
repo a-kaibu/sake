@@ -240,3 +240,11 @@
 - どれも最後のエラーを変えない (呼ぶ前の 1234 のまま)。
 - 子のプロセス・他の権利で開いたハンドル・プロセスでないハンドルは測っていない (sake は `Unsupported`)。
 - 3 回とも同じ (sha256 F5A98AAC…、297 バイト)。
+
+## GetVersionExA の OSVERSIONINFOEXA (guest/versionex.golden、808 Windows 11 Home 10.0.26300、2026-12-21、体験版 c02c)
+
+- 大きさ 156: TRUE、最後のエラーを変えない。版 6.2.9200・platform 2 は OSVERSIONINFOA と同じ (互換の宣言の無い実行ファイル。c02c の trial.tmp の manifest も Vista・7 の supportedOS だけ)。
+- szCSDVersion は先頭の 0 の一バイトだけを書き、残り 127 バイトは変えない。
+- サービスパック 0.0、wSuiteMask 0x300 (VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL)、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0。156 バイトより後ろは書かない。
+- wSuiteMask と wProductType は Windows の版で変わる (Home の値)。sake の既定のホストは 808 の値を見せる。
+- 2 回続けて呼んでも同じ。3 回とも同じ (sha256 DEB99BEC…、636 バイト)。

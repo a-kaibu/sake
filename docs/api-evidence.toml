@@ -1486,3 +1486,9 @@ apis = ["kernel32!IsWow64Process"]
 clauses = []
 kani = "processor_wow64_answer"
 domain = "IsWow64Process の答え"
+
+[[check]]
+apis = ["kernel32!GetVersionExA"]
+clauses = []
+kani = "version_ex_tail"
+domain = "OSVERSIONINFOEXA の後ろの欄"

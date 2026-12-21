@@ -254,5 +254,6 @@ proofs = [
     "sake:uxtheme_app_themed_answer",
     "sake:processor_view_fields",
     "sake:processor_wow64_answer",
+    "sake:version_ex_tail",
   ],
 ]

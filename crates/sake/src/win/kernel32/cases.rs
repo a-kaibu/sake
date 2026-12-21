@@ -136,7 +136,6 @@ cases! {
         OemOrMacCodePage = "CP_OEMCP・CP_MACCP",
         OpenedWithShareDelete = "FILE_SHARE_DELETE で開いているファイル",
         OrdinalNotInBuiltinTable = "互換層が作る DLL の表に無い序数",
-        OsVersionInfoEx = "OSVERSIONINFOEXA",
         OtherAccess = "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
         OtherAllocFlags = "動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗",
         OtherAllocationType = "MEM_RESET、MEM_TOP_DOWN、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES",

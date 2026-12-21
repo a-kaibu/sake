@@ -249,3 +249,4 @@ user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄
 processor_wow64_answer	1	自分のプロセスと NULL の 2 つ
+version_ex_tail	1	引数の無い一つの値

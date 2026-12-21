@@ -525,6 +525,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "versionex"
+about = "GetVersionExA の OSVERSIONINFOEXA (156 バイト) の欄を書くゲスト (`guest/versionex.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true
