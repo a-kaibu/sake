@@ -34,6 +34,9 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
+#if REAL_INPUT
+IMPORT HWND WINAPI WindowFromPoint(POINT point);
+#endif
 IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int max);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
 IMPORT int WINAPI GetSystemMetrics(int index);
@@ -325,6 +328,28 @@ static void mouse(DWORD flags) {
 }
 #endif
 
+#if REAL_INPUT
+/* ボタン `id` の真ん中にあるウィンドウのクラス。 */
+static void under(const char *name, int id) {
+    RECT r;
+    POINT at;
+    HWND found;
+    char text[64];
+    GetWindowRect(GetDlgItem(dialog, id), &r);
+    at.x = (r.left + r.right) / 2;
+    at.y = (r.top + r.bottom) / 2;
+    found = WindowFromPoint(at);
+    text[0] = 0;
+    GetClassNameA(found, text, sizeof text);
+    put(name);
+    put(" ");
+    word((DWORD)found);
+    put(" ");
+    put(text);
+    put("\r\n");
+}
+#endif
+
 /* ボタン `id` の中ほどで左ボタンを押す (`down`) か離す。 */
 static void button(int id, int down) {
     HWND target = GetDlgItem(dialog, id);
@@ -381,6 +406,12 @@ static void idle(void) {
         put("\r\n");
         line("face", GetSysColor(15));
         show("first");
+#if REAL_INPUT
+        /* 他のアプリのウィンドウの後ろに出たダイアログを、活性化せずに一番前へ出す。 */
+        under("under", 1101);
+        line("topmost", (DWORD)SetWindowPos(dialog, (HWND)-1, 0, 0, 0, 0, 0x0013u));
+        under("under", 1101);
+#endif
         button(1101, 1);
     } else if (stage == 2) {
         after_click(1101);
