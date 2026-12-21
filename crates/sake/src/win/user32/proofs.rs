@@ -529,3 +529,24 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// メニューの名前の `&` の続き (四つまで) は二つごとに一つ描き、続きの終わりが下線の印になるのは奇数個のときだけ。他の文字は
+/// いつも描き、印を消す。
+#[kani::proof]
+#[kani::unwind(6)]
+fn user_menu_mark() {
+    use crate::win::user32::menu::font::{AMPERSAND, drawn};
+    let count: u8 = kani::any();
+    kani::assume(count <= 4);
+    let (mut mark, mut shown) = (false, 0u8);
+    for _ in 0..count {
+        let (next, draws) = drawn(mark, AMPERSAND);
+        mark = next;
+        shown += u8::from(draws);
+    }
+    assert!(shown == count / 2);
+    assert!(mark == (count % 2 == 1));
+    let unit: u16 = kani::any();
+    kani::assume(unit != AMPERSAND);
+    assert!(drawn(mark, unit) == (false, true));
+}

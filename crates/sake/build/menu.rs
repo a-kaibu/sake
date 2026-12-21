@@ -1,5 +1,6 @@
-//! Windows 実機で測ったメニューの行の項目の大きさ (guest/menu.golden) から、sake の表 (`OUT_DIR/menu_table.rs`) を作る。
-//! 表の形は crates/sake/src/win/user32/menu/mod.rs と同じ。
+//! Windows 実機で測ったメニューの行の項目の大きさ (1252 の CI の guest/menu.golden と、932 の日本語版 Windows の
+//! guest/menu.ja-golden・guest/menuchars.ja-golden) から、sake の表 (`OUT_DIR/menu_table.rs`) を作る。
+//! 表の形は crates/sake/src/win/user32/menu/font.rs と同じ。
 //!
 //! guest/menu.golden の `proc msg=0x00000094 ... item=0x... ... before=... after=...` の行は WM_UAHMEASUREMENUITEM の
 //! UAHMEASUREMENUITEM の 23 語のうちハンドルでない語 (0・1・3・4・5・8・9・10..22) を書いたもの。after の 2 番目 (語 3) が
@@ -7,9 +8,10 @@
 //! guest/menu.rc の SAKECHARS の項目 (番号 1000 から) は一文字ずつで、その行の文字の幅が文字の幅の表になる。
 //!
 //! 全ての項目で「項目の幅 − 文字の幅」と高さが同じこと、二文字以上の項目 (SAKECHARS の "AB"・"画面") の文字の幅が一文字ずつの
-//! 幅の和であることを確かめ、違えばビルドを失敗させる。
+//! 幅の和であることを確かめ、違えばビルドを失敗させる。guest/menuchars.ja-golden (書き方は guest/menuchars.c) は 932 の全ての
+//! 文字の幅で、二度測った文字の幅が同じことと、測っていない符号が無いことも確かめる。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::oem::word;
 use crate::emit::Lines;
@@ -50,9 +52,18 @@ fn chars_items(rc: &str) -> Result<BTreeMap<u32, Vec<u16>>, String> {
     Ok(items)
 }
 
-/// guest/menu.golden と guest/menu.rc から `MENU_CHARS`・`ITEM_PAD`・`ITEM_HEIGHT`・`TEXT_HEIGHT`・`HEIGHT_BEFORE` を作る。
-pub fn generate(golden: &str, rc: &str) -> Result<String, String> {
-    let items = chars_items(rc)?;
+/// 一つの機械のメニューの書体で測ったもの。
+struct Font {
+    /// 文字 (UTF-16) と幅。
+    chars: BTreeMap<u16, u32>,
+    /// 項目の幅から文字の幅の和を引いた幅・項目の高さ・文字の高さ。
+    item: [u32; 3],
+    /// 既定の処理の前の高さ。
+    height_before: u32,
+}
+
+/// guest/menu.c の出力と guest/menu.rc の SAKECHARS の項目から、書体の幅と高さを読む。
+fn measured(golden: &str, items: &BTreeMap<u32, Vec<u16>>) -> Result<Font, String> {
     let mut pad = None;
     let mut heights = None;
     let mut texts: BTreeMap<u32, u32> = BTreeMap::new();
@@ -87,7 +98,7 @@ pub fn generate(golden: &str, rc: &str) -> Result<String, String> {
         return Err("WM_UAHMEASUREMENUITEM の行が無い".to_owned());
     };
     let mut chars: BTreeMap<u16, u32> = BTreeMap::new();
-    for (id, text) in &items {
+    for (id, text) in items {
         let width = *texts.get(id).ok_or_else(|| format!("SAKECHARS の項目 {id} の行が無い"))?;
         if let [unit] = text[..]
             && chars.insert(unit, width).is_some_and(|old| old != width)
@@ -95,7 +106,7 @@ pub fn generate(golden: &str, rc: &str) -> Result<String, String> {
             return Err(format!("同じ文字 {unit:#06x} の幅が違う"));
         }
     }
-    for (id, text) in &items {
+    for (id, text) in items {
         if text.len() < 2 {
             continue;
         }
@@ -107,16 +118,111 @@ pub fn generate(golden: &str, rc: &str) -> Result<String, String> {
             return Err(format!("項目 {id} の文字の幅が一文字ずつの幅の和でない"));
         }
     }
-    let mut out = String::new();
-    out.line(format_args!("/// メニューの文字 (UTF-16) と幅 (guest/menu.golden の SAKECHARS の一文字の項目。文字の順)。"));
-    out.put(format_args!("static MENU_CHARS: [(u16, u16); {}] = [", chars.len()));
-    for (unit, width) in &chars {
+    Ok(Font { chars, item: [pad, height, text_height], height_before })
+}
+
+/// 文字の幅を一つ足す。前に測った幅と違えば失敗。
+fn insert(chars: &mut BTreeMap<u16, u32>, unit: u16, width: u32) -> Result<(), String> {
+    if *chars.entry(unit).or_insert(width) == width { Ok(()) } else { Err(format!("文字 {unit:#06x} の幅が測るたびに違う")) }
+}
+
+/// guest/menuchars.ja-golden の "text.<name>" の行の [項目の幅 - 文字の幅、項目の高さ、文字の高さ] と文字の幅。
+fn text_line(golden: &str, name: &str) -> Result<([u32; 3], u32), String> {
+    let start = format!("text.{name} ");
+    let line = golden.lines().find(|line| line.starts_with(&start)).ok_or_else(|| format!("{start}の行が無い"))?;
+    let one = |key: &str| -> Result<u32, String> {
+        let words = field(line, key)?;
+        words.first().copied().ok_or_else(|| format!("{key} が空: {line}"))
+    };
+    let text = one("text")?;
+    let pad = one("item")?.checked_sub(text).ok_or_else(|| format!("項目の幅が文字の幅より小さい: {line}"))?;
+    Ok(([pad, one("height")?, one("text_height")?], text))
+}
+
+/// 932 の全ての文字の幅 (guest/menuchars.ja-golden の "single" と "row.LL" の行) を `font` に足し、`&&` の描く `&` の幅を返す。
+/// `decoded` は 932 の符号 (1 バイトか、先頭のバイト × 256 + 続きのバイト) から UTF-16 (guest/cp932.golden)。
+fn japanese_chars(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<u32, String> {
+    let mut codes = BTreeSet::new();
+    for line in golden.lines() {
+        if line.starts_with("odd.") || line.starts_with("measured.wrong") {
+            return Err(format!("一文字の項目の形が他と違う: {line}"));
+        }
+        let Some((name, runs)) = line.split_once(' ') else { continue };
+        let lead = match name.strip_prefix("row.") {
+            Some(lead) => hex(lead)?,
+            None if name == "single" => 0,
+            None => continue,
+        };
+        for run in runs.split(' ') {
+            let (bytes, width) = run.split_once(':').ok_or_else(|| format!("幅が無い: {run}"))?;
+            let (first, last) = bytes.split_once('-').ok_or_else(|| format!("範囲でない: {run}"))?;
+            for trail in hex(first)?..=hex(last)? {
+                let code = u16::from_be_bytes([lead, trail]);
+                let unit = *decoded.get(&code).ok_or_else(|| format!("932 で変換できない {code:#06x}"))?;
+                insert(&mut font.chars, unit, u32::from(hex(width)?))?;
+                codes.insert(code);
+            }
+        }
+    }
+    // 測らない符号は、一文字では書けない & と、制御文字と、機械ごとに違う外字 (先頭のバイト F0 から F9) だけ。
+    let missing = decoded.keys().find(|&&code| !codes.contains(&code) && code != u16::from(b'&') && !(code < 0x20 || (0xF000..0xFA00).contains(&code)));
+    if let Some(code) = missing {
+        return Err(format!("932 の {code:#06x} の幅が無い"));
+    }
+    let texts = ["AB", "tab", "amp.only_two"].map(|name| text_line(golden, name));
+    let [ab, tab, ampersand] = texts;
+    let ((ab_item, ab), (tab_item, tab), (ampersand_item, ampersand)) = (ab?, tab?, ampersand?);
+    if [ab_item, tab_item, ampersand_item] != [font.item; 3] {
+        return Err("guest/menuchars.ja-golden の項目の大きさが guest/menu.ja-golden と違う".to_owned());
+    }
+    let tab = tab.checked_sub(ab).ok_or("タブを挟んだ名前が狭い")?;
+    insert(&mut font.chars, u16::from(b'\t'), tab)?;
+    Ok(ampersand)
+}
+
+fn hex(text: &str) -> Result<u8, String> {
+    u8::from_str_radix(text, 16).map_err(|error| format!("{text}: {error}"))
+}
+
+/// `font` の [`MenuFont`] の静的な値を書く。
+fn write_font(out: &mut String, name: &str, source: &str, font: &Font, ampersand: Option<u32>) {
+    out.line(format_args!("/// メニューの文字 (UTF-16) と幅 ({source})。文字の順。"));
+    out.put(format_args!("static {name}_CHARS: [(u16, u16); {}] = [", font.chars.len()));
+    for (unit, width) in &font.chars {
         out.put(format_args!("({unit:#06x}, {width}),"));
     }
     out.push_str("];\n");
+    let before = font.height_before;
+    out.line(format_args!("/// {source} のメニューの書体。\nstatic {name}: MenuFont = MenuFont {{ chars: &{name}_CHARS, ampersand: {ampersand:?}, height_before: {before} }};"));
+}
+
+/// 測った出力。
+pub struct Sources<'a> {
+    /// guest/menu.golden (CI の 1252 の Windows)。
+    pub western: &'a str,
+    /// guest/menu.ja-golden (808 の日本語版 Windows)。
+    pub japanese: &'a str,
+    /// guest/menuchars.ja-golden (808 の日本語版 Windows の、932 の全ての文字)。
+    pub japanese_chars: &'a str,
+    /// guest/menu.rc。
+    pub rc: &'a str,
+}
+
+/// `WESTERN`・`JAPANESE` (`MenuFont`) と、どちらの書体でも同じ `ITEM_PAD`・`ITEM_HEIGHT`・`TEXT_HEIGHT` を作る。
+pub fn generate(sources: &Sources<'_>, decoded: &BTreeMap<u16, u16>) -> Result<String, String> {
+    let items = chars_items(sources.rc)?;
+    let western = measured(sources.western, &items)?;
+    let mut japanese = measured(sources.japanese, &items)?;
+    let ampersand = japanese_chars(&mut japanese, sources.japanese_chars, decoded)?;
+    if western.item != japanese.item {
+        return Err("項目の余白か高さが 1252 と 932 の機械で違う".to_owned());
+    }
+    let [pad, height, text_height] = western.item;
+    let mut out = String::new();
+    write_font(&mut out, "WESTERN", "guest/menu.golden", &western, None);
+    write_font(&mut out, "JAPANESE", "guest/menu.ja-golden と guest/menuchars.ja-golden", &japanese, Some(ampersand));
     out.line(format_args!("/// 項目の幅から文字の幅の和を引いた幅 (guest/menu.golden)。\npub const ITEM_PAD: i32 = {pad};"));
     out.line(format_args!("/// 項目と行の高さ (guest/menu.golden)。\npub const ITEM_HEIGHT: i32 = {height};"));
-    out.line(format_args!("/// メニューの文字の高さ (guest/menu.golden)。\nconst TEXT_HEIGHT: i32 = {text_height};"));
-    out.line(format_args!("/// 既定の処理の前の UAHMEASUREMENUITEM の高さ (guest/menu.golden)。\nconst HEIGHT_BEFORE: i32 = {height_before};"));
+    out.line(format_args!("/// メニューの文字の高さ (guest/menu.golden)。\npub(super) const TEXT_HEIGHT: i32 = {text_height};"));
     Ok(out)
 }

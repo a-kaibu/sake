@@ -1518,6 +1518,12 @@ kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
 [[check]]
+apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
+clauses = []
+kani = "user_menu_mark"
+domain = "メニューの名前の下線の印"
+
+[[check]]
 apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA"]
 clauses = []
 kani = "gdi_font_name_matches"

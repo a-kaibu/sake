@@ -930,15 +930,18 @@ functions = [
 
 [[guard]]
 replaces = "menu-measured"
-keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+keeps = "メニューの行は guest/menu.golden (1252) と guest/menu.ja-golden・guest/menuchars.ja-golden (932) から build.rs が作った書体の表だけで並べ、書体は既定の ANSI コードページから MenuFont::of だけが選ぶ (幅の表は外から見えない)。表に無い文字と、扱いを測っていない下線の印のある名前は、測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
 tests = [
-    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::an_ampersand_needs_a_measured_mark_rule",
+    "sake::guests menu_matches_japanese_windows",
+    "sake::guests menuchars_matches_japanese_windows",
     "sake::guests menu::any_working_host_matches_windows",
     "sake::guests menu::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/menu/font.rs MenuFont::text_width",
     "crates/sake/src/win/user32/mod.rs User::forget",
 ]
 

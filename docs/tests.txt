@@ -105,7 +105,9 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
-sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused
+sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused
+sake win::user32::menu::font::tests::an_ampersand_needs_a_measured_mark_rule
+sake win::user32::menu::font::tests::the_tables_are_sorted
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
@@ -1048,6 +1050,8 @@ sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
+sake::guests menu_matches_japanese_windows
+sake::guests menuchars_matches_japanese_windows
 sake::guests menuicon::any_working_host_matches_windows
 sake::guests menuicon::the_default_host_matches_windows
 sake::guests menusep::any_working_host_matches_windows
