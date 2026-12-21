@@ -104,6 +104,10 @@
   (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
 - EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
   呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
+- EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
+  参照数は一つ多い。手放すのは呼び返し側の務めで、Release しなければ面は残る)。呼び返しの中で**まだ渡していない面を
+  0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
+  (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
 
 ## レガシー DirectDraw v1 (2025-12-12 測定、ddlegacy.golden)

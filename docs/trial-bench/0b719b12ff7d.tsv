@@ -55,6 +55,7 @@ stat.jit.deduped	0
 stat.jit.flushes	0
 stat.jit.interpreted	11620
 stat.jit.invalidated	3
+stat.jit.links	133
 stat.jit.optimized	144
 stat.jit.optimized_steps	11227275
 stat.jit.translated	147

@@ -107,8 +107,8 @@ impl Engine for Refusing {
         self.0.call(module, cpu, bus, run, code, chain)
     }
 
-    fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
-        <Wasmi as Engine>::link(&mut self.0, start, module)
+    fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
+        <Wasmi as Engine>::link(&mut self.0, slot, start, module)
     }
 
     fn unlink(&mut self) {

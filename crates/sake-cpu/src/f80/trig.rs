@@ -212,9 +212,9 @@ mod tests {
             let (quadrant, r) = reduce(of(x));
             let r = wide_f64(r);
             prop_assert!(r.abs() <= core::f64::consts::FRAC_PI_4 * (1.0 + 1.0e-15), "{} {}", x, r);
-            let (s, c) = (r.sin(), r.cos());
+            let (s, c) = (libm::sin(r), libm::cos(r));
             let (sin, cos) = match quadrant { 0 => (s, c), 1 => (c, -s), 2 => (-s, -c), _ => (-c, s) };
-            prop_assert!((sin - x.sin()).abs() < 1.0e-9 && (cos - x.cos()).abs() < 1.0e-9, "{} {} {}", x, quadrant, r);
+            prop_assert!((sin - libm::sin(x)).abs() < 1.0e-9 && (cos - libm::cos(x)).abs() < 1.0e-9, "{} {} {}", x, quadrant, r);
         }
 
         /// |x| ≤ π/4 (簡約しない) では、64 ビットの仮数の結果を f64 へ丸めたものはホストの libm の sin・cos・tan と
@@ -224,10 +224,10 @@ mod tests {
             prop_assume!(x.abs() > 1.0e-300);
             let (sin, cos) = values(x);
             let f64_of = |value: Rounded| f64::from_bits(value.value.to_f64_bits(Rounding::Nearest).0);
-            prop_assert!(apart(f64_of(sin), x.sin()) <= 1, "sin {} {} {}", x, f64_of(sin), x.sin());
-            prop_assert!(apart(f64_of(cos), x.cos()) <= 1, "cos {} {} {}", x, f64_of(cos), x.cos());
+            prop_assert!(apart(f64_of(sin), libm::sin(x)) <= 1, "sin {} {} {}", x, f64_of(sin), libm::sin(x));
+            prop_assert!(apart(f64_of(cos), libm::cos(x)) <= 1, "cos {} {} {}", x, f64_of(cos), libm::cos(x));
             let Trig::Values(tan, one) = of(x).trig(Function::Tan, Rounding::Nearest) else { panic!("範囲の外") };
-            prop_assert!(apart(f64_of(tan), x.tan()) <= 1, "tan {} {} {}", x, f64_of(tan), x.tan());
+            prop_assert!(apart(f64_of(tan), libm::tan(x)) <= 1, "tan {} {} {}", x, f64_of(tan), libm::tan(x));
             prop_assert_eq!(one, Rounded::exact(F80::ONE));
             prop_assert!(sin.raised.contains(Exceptions::PRECISION) && cos.raised.contains(Exceptions::PRECISION));
         }
@@ -238,9 +238,9 @@ mod tests {
         fn reduced_arguments_drift_like_the_66_bit_pi(x in -1.0e6f64..1.0e6) {
             let (sin, cos) = values(x);
             let f64_of = |value: Rounded| f64::from_bits(value.value.to_f64_bits(Rounding::Nearest).0);
-            let bound = x.abs() * 2f64.powi(-62) + 2f64.powi(-52);
-            prop_assert!((f64_of(sin) - x.sin()).abs() <= bound, "sin {} {} {}", x, f64_of(sin), x.sin());
-            prop_assert!((f64_of(cos) - x.cos()).abs() <= bound, "cos {} {} {}", x, f64_of(cos), x.cos());
+            let bound = x.abs() * libm::ldexp(1.0, -62) + libm::ldexp(1.0, -52);
+            prop_assert!((f64_of(sin) - libm::sin(x)).abs() <= bound, "sin {} {} {}", x, f64_of(sin), libm::sin(x));
+            prop_assert!((f64_of(cos) - libm::cos(x)).abs() <= bound, "cos {} {} {}", x, f64_of(cos), libm::cos(x));
         }
     }
 }

@@ -28,9 +28,11 @@ use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
 use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
+mod slot;
 mod trap;
 mod x87;
 
+pub use slot::{Slot, link_partner};
 pub use trap::{DIVIDE_KIND, trap_code, trap_from};
 pub use x87::{decode_x87, encode_x87, exact_f64};
 
@@ -205,9 +207,10 @@ pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
 
 /// つなぎの表 (`env.links`、funcref の表) の欄の数。
 ///
-/// ブロックは抜ける EIP の欄 ([`link_slot`]) に
-/// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
-/// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
+/// 欄は隣り合う二つ ([`link_slot`] と [`link_partner`]) で一つの組になる (二つの道を持つ組の連想)。ブロックは抜ける
+/// EIP の欄か、その相方の欄に関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
+/// 同じ組に落ちる二つのブロックは両方とも組に収まる。三つ以上が組を取り合うときの入れ替えの決まりは統括の
+/// `Chain::claim` が持つ。
 /// V8 は表を import する Instance ごとに表の大きさの分の仕事をする (ブロックが表を import していたとき、4096 欄では
 /// ブロックの読み込みの時間が 4〜9 倍になった)。今は表を import するのはつなぎの module 一つだけなので、欄を多くしても
 /// 読み込みは重くならない。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた

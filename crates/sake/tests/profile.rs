@@ -4,6 +4,10 @@
 //! を変えても結果は変わらない (性質の試験)。
 
 #[cfg(test)]
+#[path = "common/dlls.rs"]
+mod dlls;
+
+#[cfg(test)]
 mod profile {
     use core::num::NonZeroU64;
     use std::collections::BTreeSet;
@@ -18,7 +22,7 @@ mod profile {
     use sake_meter::experience::Experience;
     use sake_meter::profile::Profile;
     use sake_meter::recorder::{Clock, NoAllocs, Recorder};
-    use sake_testkit::{AUDIO, DDRAW, DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, GDI, HEADLESS_DATA, WINDOW};
+    use sake_testkit::{AUDIO, DDRAW, DLL, DLLMOD, DLL_EXIT, HEADLESS, GDI, HEADLESS_DATA, WINDOW};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};
     use sake_wasmi::Wasmi;
@@ -137,7 +141,7 @@ mod profile {
 
     #[test]
     fn dll_functions_are_named_by_their_exports() {
-        let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let libraries = super::dlls::both();
         let program = Program::exe(DLL).with_libraries(&libraries);
         let profile = profiled(program, Reference, Reference, NonZeroU64::new(1));
         assert_eq!(execute(program, &mut Reference).0.end, End::Exited { code: DLL_EXIT, exception: None });
@@ -209,7 +213,7 @@ mod profile {
     #[test]
     fn a_start_failure_is_the_end_of_the_profile() {
         // dllbase.dll の名前で別の DLL を置くと、実行ファイルの import が結べずに起動で止まる。
-        let libraries = [Library { name: "dllbase.dll", bytes: DLLMOD }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let libraries = [Library { name: "dllbase.dll", bytes: DLLMOD.into() }, Library { name: "dllmod.dll", bytes: DLLMOD.into() }];
         let (outcome, profile) = captured(Program::exe(DLL).with_libraries(&libraries), Capture::none(), &mut FakeHost::new(Behavior::default()));
         assert_eq!(outcome.steps, 0, "{:?}", outcome.end);
         let stops: Vec<&String> = profile.timeline.iter().filter_map(|timed| if let Mark::Stop { reason, .. } = &timed.mark { Some(reason) } else { None }).collect();

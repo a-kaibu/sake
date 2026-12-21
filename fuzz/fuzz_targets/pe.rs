@@ -16,7 +16,7 @@ fuzz_target!(|bytes: &[u8]| {
         assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
     }
     if sake::pe::parse_dll(bytes).is_ok() {
-        let libraries = [Library { name: "dllbase.dll", bytes }, Library { name: "dllmod.dll", bytes: sake_testkit::DLLMOD }];
+        let libraries = [Library { name: "dllbase.dll", bytes: bytes.into() }, Library { name: "dllmod.dll", bytes: sake_testkit::DLLMOD.into() }];
         let mut host = FakeHost::new(Behavior::default());
         let outcome = run_program(&mut host, &mut Reference, Program::exe(sake_testkit::DLL).with_libraries(&libraries), options);
         assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);

@@ -305,7 +305,7 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);
     // DLL を伴わない実行の値は、実行ファイルだけの値と同じ。DLL は名前の順に、名前と長さと中身を足す。
-    let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
+    let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), &*library.bytes)).collect();
     libraries.sort();
     for (name, bytes) in libraries {
         named_bytes(&mut hasher, &name, bytes);

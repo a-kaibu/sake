@@ -9,7 +9,7 @@ use sake_wasmi::{Failure, Wasmi};
 
 #[test]
 fn measured_owner_results_match_windows() -> Result<(), Failure> {
-    let libraries = [Library { name: "capture_owner_image.dll", bytes: CAPTURE_OWNER_IMAGE }];
+    let libraries = [Library { name: "capture_owner_image.dll", bytes: CAPTURE_OWNER_IMAGE.into() }];
     let boundary = MODULEOWNER_GOLDEN.split_inclusive(|&byte| byte == b'\n').take(3).map(<[u8]>::len).sum();
     let (mapped, private) = MODULEOWNER_GOLDEN.split_at(boundary);
     assert!(!mapped.is_empty() && !private.is_empty());

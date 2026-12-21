@@ -7,8 +7,8 @@
 //! (docs/measurements.md「つなぎの表を一つの module に持たせる」)。表を一つの Instance に閉じれば、
 //! ブロックの Instance は表の大きさにも、それまでに作った Instance の数にも依らない。
 //!
-//! `chain` は、残りの実行量 `remaining` が 0 でなく、`eip` の欄 ([`abi::link_slot`]) の印
-//! (状態の記憶の [`LINK_TAGS`] から) が `eip` で、欄に関数があれば、`remaining` でその関数へ末尾呼び出し
+//! `chain` は、残りの実行量 `remaining` が 0 でなく、`eip` の欄 ([`abi::link_slot`]) かその組の相方の欄
+//! ([`abi::link_partner`]) の印 (状態の記憶の [`LINK_TAGS`] から) が `eip` で、その欄に関数があれば、`remaining` でその関数へ末尾呼び出し
 //! (`return_call_indirect`) で移る。どれかが欠ければ [`Code::Next`] を返す (ブロックは Next で抜けた
 //! ときだけ `chain` を呼ぶので、つながらなければそのまま Next で返る)。
 //!
@@ -235,6 +235,19 @@ fn call_body() -> Function {
     body
 }
 
+/// 積んだ欄の番号の印 (状態の記憶の LINK_TAGS から) が EIP と違うか。
+///
+/// # 契約
+/// - 後: 積んだ欄の番号を消費し、その欄の印が EIP と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
+/// - 変える: body
+fn tag_differs(body: &mut Function) {
+    body.instruction(&Instruction::I32Const(2));
+    body.instruction(&Instruction::I32Shl);
+    body.instruction(&Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)));
+    body.instruction(&Instruction::LocalGet(EIP));
+    body.instruction(&Instruction::I32Ne);
+}
+
 /// つながらないときに返す: Next。
 ///
 /// # 契約
@@ -248,7 +261,7 @@ fn give_up(body: &mut Function) {
 /// つなぎの module。
 ///
 /// # 契約
-/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
+/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が同じ EIP で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
@@ -289,13 +302,17 @@ pub fn module() -> Vec<u8> {
     body.instruction(&Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
     body.instruction(&Instruction::I32ShrU);
     body.instruction(&Instruction::LocalTee(SLOT));
-    body.instruction(&Instruction::I32Const(2));
-    body.instruction(&Instruction::I32Shl);
-    body.instruction(&Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)));
-    body.instruction(&Instruction::LocalGet(EIP));
-    body.instruction(&Instruction::I32Ne);
+    tag_differs(&mut body);
+    // EIP の欄の印が違えば、組の相方の欄 (abi::link_partner と同じ式) の印を見る。
+    body.instruction(&Instruction::If(BlockType::Empty));
+    body.instruction(&Instruction::LocalGet(SLOT));
+    body.instruction(&Instruction::I32Const(1));
+    body.instruction(&Instruction::I32Xor);
+    body.instruction(&Instruction::LocalTee(SLOT));
+    tag_differs(&mut body);
     body.instruction(&Instruction::If(BlockType::Empty));
     give_up(&mut body);
+    body.instruction(&Instruction::End);
     body.instruction(&Instruction::End);
     // 欄が空なら移らない。
     body.instruction(&Instruction::LocalGet(SLOT));
