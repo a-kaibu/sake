@@ -16,7 +16,7 @@ const FALLBACKS_TSV: &str = "docs/silent-fallbacks.tsv";
 /// - 後: 註釈の前の部分で、`try_from(` に対応する `)` の直後が `.unwrap_or(` か `.unwrap_or_else(` か
 ///   `.unwrap_or_default()` である数
 fn fallbacks(line: &str) -> usize {
-    let code = line.split("//").next().unwrap_or("");
+    let code = crate::code(line);
     let mut count = 0usize;
     let mut rest = code;
     while let Some(at) = rest.find("try_from(") {

@@ -10,6 +10,10 @@
 //! - 文の並び: 関数の中の続いた文で、合わせて [`FRAGMENT_TOKENS`] 個以上の字句を持ち、同じもの
 //!   (`fragment`)。場所は文を含む関数で数え、同じ関数の組の並びは一つの重複として報告する。
 //! - 表: const・static の配列で、[`TABLE_ELEMENTS`] 個以上の要素を持ち、要素の列が同じもの (`table`)。
+//! - 形の同じ文の並び: 続いた文の [`SHAPED_TOKENS`] 個以上の字句で、局所の名前を出てきた順の番号に、
+//!   字句の値 (数・文字列) を一つの印に置き換えると同じもの (`shaped`)。値の並ぶだけの表は値の列を
+//!   一つにまとめてから比べるので、別の表どうしは同じ形にならない。他の種類が同じ場所を報告していれば
+//!   報告しない。
 //!
 //! 意図した写し (独立に書いた参照実装など) は docs/dup-known.tsv に、種類・場所・理由を書く。
 //! 表に無い重複も、もう重複していない表の行も違反にする。
@@ -32,6 +36,8 @@ pub const RENAMED_TOKENS: usize = 60;
 pub const FRAGMENT_TOKENS: usize = 50;
 /// 同じとみなす表の要素の数の下限。
 pub const TABLE_ELEMENTS: usize = 8;
+/// 局所の名前と字句の値だけが違う、続いた文の並びの字句の数の下限。
+pub const SHAPED_TOKENS: usize = 60;
 /// 読むコードの場所。
 const ROOTS: [&str; 3] = ["crates/", "checks/", "fuzz/"];
 
@@ -42,6 +48,7 @@ enum Kind {
     Renamed,
     Table,
     Fragment,
+    Shaped,
 }
 
 impl Kind {
@@ -51,6 +58,7 @@ impl Kind {
             Kind::Renamed => "renamed",
             Kind::Table => "table",
             Kind::Fragment => "fragment",
+            Kind::Shaped => "shaped",
         }
     }
 }
@@ -150,14 +158,14 @@ fn function_units(site: String, line: usize, sig: &syn::Signature, block: &syn::
     if renamed.len() >= RENAMED_TOKENS && renamed != exact {
         out.push(Unit { kind: Kind::Renamed, site: site.clone(), line, key: renamed });
     }
-    fragments(&site, block, out);
+    fragments(&site, block, &bound.names, out);
     if exact.len() >= EXACT_TOKENS {
         out.push(Unit { kind: Kind::Exact, site, line, key: exact });
     }
 }
 
 /// 関数の中の全ての塊の、続いた文の並び (最短で [`FRAGMENT_TOKENS`] 個の字句に届くもの)。
-fn fragments(site: &str, block: &syn::Block, out: &mut Vec<Unit>) {
+fn fragments(site: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut Vec<Unit>) {
     #[derive(Default)]
     struct Blocks<'ast> {
         found: Vec<&'ast syn::Block>,
@@ -193,7 +201,38 @@ fn fragments(site: &str, block: &syn::Block, out: &mut Vec<Unit>) {
             if key.len() >= FRAGMENT_TOKENS {
                 out.push(Unit { kind: Kind::Fragment, site: site.to_owned(), line: *line, key });
             }
+            let mut shaped = Vec::new();
+            let mut numbers: BTreeMap<&str, usize> = BTreeMap::new();
+            for (_, tokens) in statements.iter().skip(start) {
+                for token in tokens {
+                    let token = shape(token, bound, &mut numbers);
+                    // 値を並べただけの表 (機械語の列など) は一つの字句にする: 表は値で比べる (table)。
+                    if token == "$lit" && shaped.ends_with(&["$lit".to_owned(), ",".to_owned()]) {
+                        shaped.pop();
+                        continue;
+                    }
+                    shaped.push(token);
+                }
+                if shaped.len() >= SHAPED_TOKENS {
+                    break;
+                }
+            }
+            if shaped.len() >= SHAPED_TOKENS {
+                out.push(Unit { kind: Kind::Shaped, site: site.to_owned(), line: *line, key: shaped });
+            }
         }
+    }
+}
+
+/// 局所の名前を出てきた順の番号に、字句の値 (数・文字列) を一つの字句にする。
+fn shape<'t>(token: &'t str, bound: &BTreeSet<String>, numbers: &mut BTreeMap<&'t str, usize>) -> String {
+    if bound.contains(token) {
+        let next = numbers.len();
+        return format!("${}", numbers.entry(token).or_insert(next));
+    }
+    match token.chars().next() {
+        Some(first) if first.is_ascii_digit() || first == '"' || first == '\'' || token.starts_with("b\"") || token.starts_with("b'") || token.starts_with("r#\"") || token.starts_with("r\"") => "$lit".to_owned(),
+        _ => token.to_owned(),
     }
 }
 
@@ -309,7 +348,7 @@ fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
             continue;
         }
         // 一つの長い同じ並びは多くの窓で見つかるので、同じ関数の組は一つにまとめる。
-        if kind == Kind::Fragment && found.iter().any(|(known, known_sites)| *known == Kind::Fragment && names(known_sites) == names(&sites)) {
+        if matches!(kind, Kind::Fragment | Kind::Shaped) && found.iter().any(|(known, known_sites)| *known == kind && names(known_sites) == names(&sites)) {
             continue;
         }
         found.push((kind, sites));
@@ -318,9 +357,11 @@ fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
     let of = |wanted: &[Kind]| -> BTreeSet<Vec<String>> { found.iter().filter(|(kind, _)| wanted.contains(kind)).map(|(_, sites)| dedup(names(sites))).collect() };
     let exact = of(&[Kind::Exact]);
     let whole = of(&[Kind::Exact, Kind::Renamed]);
+    let fragment = of(&[Kind::Fragment]);
     found.retain(|(kind, sites)| match kind {
         Kind::Renamed => !exact.contains(&dedup(names(sites))),
         Kind::Fragment => !whole.contains(&dedup(names(sites))),
+        Kind::Shaped => !whole.contains(&dedup(names(sites))) && !fragment.contains(&dedup(names(sites))),
         Kind::Exact | Kind::Table => true,
     });
     found.sort_by_key(|(kind, sites)| (*kind, names(sites)));
@@ -370,7 +411,8 @@ pub fn dup(repo: &Repo, report: &mut Report) {
         }
         let Some((first, line)) = sites.first() else { continue };
         let path = first.split('#').next().unwrap_or(first);
-        report.add(path, *line, format!("重複 ({}): {} が同じ形。共通にするか、意図した写しなら {KNOWN} に理由を書く", kind.name(), listed.join(", ")));
+        let at: Vec<String> = sites.iter().map(|(site, line)| format!("{site}:{line}")).collect();
+        report.add(path, *line, format!("重複 ({}): {} が同じ形。共通にするか、意図した写しなら {KNOWN} に理由を書く", kind.name(), at.join(", ")));
     }
     for (at, kind, sites) in &rows {
         if !found.iter().any(|(found_kind, found_sites)| found_kind.name() == kind && names(found_sites) == *sites) {
@@ -400,6 +442,39 @@ pub(crate) fn copied_table(repo: &mut Repo) {
     let rest = source.split(line.as_str()).nth(1).and_then(|rest| rest.split(';').next()).unwrap_or("");
     repo.append("crates/sake-lint/src/copied.rs", &format!("{}{rest};\n", line.replace("HOST_IO", "HOST_IO_AGAIN")));
 }
+
+/// 自己試験: 局所の名前と字句の値だけを変えた処理を二つ書く (関数の全体は同じでなく、字句の値が違うので
+/// exact・renamed・fragment では見つからない)。
+pub(crate) fn shaped_copy(repo: &mut Repo) {
+    repo.append("crates/sake/tests/shaped.rs", SHAPED_COPY);
+}
+
+/// [`shaped_copy`] の書く、形の同じ二つの関数。
+const SHAPED_COPY: &str = "
+pub fn weighted(values: &[u32], seed: u32) -> u32 {
+    let mut total = seed.rotate_left(3);
+    for (index, value) in values.iter().enumerate() {
+        if index % 3 == 0 && *value > 10 {
+            total = total.wrapping_add(value.wrapping_mul(7)).wrapping_sub(u32::from(index > 2));
+        } else {
+            total = total.wrapping_sub(value.wrapping_shr(2)).wrapping_add(u32::from(index < 5));
+        }
+    }
+    total
+}
+
+pub fn skewed(items: &[u32]) -> u32 {
+    let mut acc = u32::MAX;
+    for (at, item) in items.iter().enumerate() {
+        if at % 4 == 1 && *item > 20 {
+            acc = acc.wrapping_add(item.wrapping_mul(9)).wrapping_sub(u32::from(at > 6));
+        } else {
+            acc = acc.wrapping_sub(item.wrapping_shr(3)).wrapping_add(u32::from(at < 8));
+        }
+    }
+    acc.reverse_bits()
+}
+";
 
 /// `start` で始まる関数の文字列 (次の行頭の `}` まで)。
 fn function_text(source: &str, start: &str) -> String {

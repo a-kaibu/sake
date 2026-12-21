@@ -213,7 +213,7 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
     if caps.get() == 0 || size < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
-    let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&[PERIOD_MIN, PERIOD_MAX]);
     let (_, core, env) = ctx.parts();
     if abi::write_bytes(core.process, env, caps, &bytes).or_fault()?.is_err() {
         return Err(unsupported("timeGetDevCaps", WinmmCase::UnwritableBuffer));

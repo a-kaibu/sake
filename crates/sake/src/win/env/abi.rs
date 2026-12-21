@@ -139,6 +139,17 @@ impl<const N: usize> Layout for [u8; N] {
     }
 }
 
+impl Layout for crate::win::geom::Rect<i32> {
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
+    #[flux_rs::spec(fn<F>(F) -> Result<crate::win::geom::Rect<i32>, GuestError>)]
+    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError> {
+        let mut bytes = [0u8; 16];
+        fill(&mut bytes)?;
+        Ok(Self::from_bytes(bytes))
+    }
+}
+
 /// `addr` にある `T` を読む。
 ///
 /// # 契約

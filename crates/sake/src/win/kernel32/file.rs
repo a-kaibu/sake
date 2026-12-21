@@ -13,7 +13,7 @@ use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
+use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
@@ -137,7 +137,6 @@ fn transfer(
     [handle, buffer, len, count, overlapped]: [u32; 5],
     buffer_access: Access,
 ) -> Result<Reply, End> {
-    let at = ctx.at();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
         return Err(unsupported(api, Kernel32Case::OverlappedGiven));
@@ -148,8 +147,8 @@ fn transfer(
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), count, 0).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())? {
+        return Ok(reply);
     }
     let Some(object) = ctx.core().handles.get(Handle(handle)) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);

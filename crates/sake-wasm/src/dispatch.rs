@@ -43,7 +43,7 @@ mod stages;
 
 pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
-use sake_meter::jit::{Fallback, Fallbacks, Stats};
+use sake_meter::jit::{Fallback, Stats};
 use stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
 
 /// コードキャッシュの上限。
@@ -243,7 +243,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+        let stats = Stats::ZERO;
         Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), warm: BTreeSet::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 

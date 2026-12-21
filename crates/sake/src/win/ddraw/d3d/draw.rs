@@ -93,16 +93,13 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
             }
         }
     }
+    let target = color_raw.filter(|_| flags & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
+    let depth = zsurface_id.map(|zid| (zid, depth_raw, "確かめた深度の塗りつぶしができない"));
     for area in areas {
-        if let (Some(raw), true) = (color_raw, flags & D3DCLEAR_TARGET != 0) {
-            let mut band = read_surface_band(ctx, API, surface_id, area)?;
-            blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(crate::win::state("確かめた塗りつぶしができない"))?;
+        for (id, raw, broken) in [target, depth].into_iter().flatten() {
+            let mut band = read_surface_band(ctx, API, id, area)?;
+            blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(crate::win::state(broken))?;
             write_band(ctx, &band)?;
-        }
-        if let Some(zid) = zsurface_id {
-            let mut zband = read_surface_band(ctx, API, zid, area)?;
-            blit::fill(&mut zband.bytes, zband.plane, zband.rect, depth_raw).ok_or(crate::win::state("確かめた深度の塗りつぶしができない"))?;
-            write_band(ctx, &zband)?;
         }
     }
     Ok(Reply::Return(DD_OK))
@@ -147,13 +144,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     }
     let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
-    let verts = parse_vertices(&bytes, count)?;
-    if let Some((indices, index_count)) = indices {
-        let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-        let idx_bytes = read_in(ctx, api, indices, idx_len)?;
-        let remapped = remap_by_indices(api, &idx_bytes, index_count, &verts)?;
-        return render(ctx, api, this, primtype, &remapped, None);
-    }
+    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, count)?)?;
     render(ctx, api, this, primtype, &verts, None)
 }
 

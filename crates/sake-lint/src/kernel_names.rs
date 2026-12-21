@@ -15,16 +15,10 @@ const KERNEL_OBJECTS: [&str; 3] = ["ObjectId", "MutexKey", "Shared"];
 
 /// 名前からカーネルオブジェクトへの表は `win/kernel32/objects.rs` だけが持つ。
 fn kernel_names(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        if path == OBJECTS_RS {
-            continue;
-        }
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            let Some((_, value)) = code.split_once("BTreeMap<Vec<u8>,") else { continue };
-            if KERNEL_OBJECTS.iter().any(|kind| value.contains(kind)) {
-                report.add(path, at.saturating_add(1), "名前からカーネルオブジェクトへの表を win/kernel32/objects.rs の外で持っている (イベントと mutex は一つの名前空間を共有する)");
-            }
+    for (path, line, code) in repo.code_lines("crates/sake/src/", &[OBJECTS_RS]) {
+        let Some((_, value)) = code.split_once("BTreeMap<Vec<u8>,") else { continue };
+        if KERNEL_OBJECTS.iter().any(|kind| value.contains(kind)) {
+            report.add(path, line, "名前からカーネルオブジェクトへの表を win/kernel32/objects.rs の外で持っている (イベントと mutex は一つの名前空間を共有する)");
         }
     }
 }

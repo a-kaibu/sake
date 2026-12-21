@@ -33,7 +33,7 @@ pub(crate) fn codepage_measured(repo: &Repo, report: &mut Report) {
         (BUILD_RS, "let golden = root.join(\"guest/cp932.golden\");", "build.rs が表を guest/cp932.golden から作っていない"),
         (BUILD_RS, "cp932::generate(&measured)", "build.rs が golden から 932 の変換の表を作っていない"),
         (BUILD_RS, "cp932::pages(&measured)", "build.rs が golden からコードページの表を作っていない"),
-        (BUILD_RS, "golden.clone()", "golden をビルドの識別のハッシュに含めていない (表が変わっても記録の再生を断らない)"),
+        (BUILD_RS, "root.join(\"Cargo.lock\"), golden,", "golden をビルドの識別のハッシュに含めていない (表が変わっても記録の再生を断らない)"),
     ] {
         if !repo.text(path).contains(needle) {
             report.add(path, 1, why);
@@ -68,7 +68,7 @@ pub(crate) const RULE: Rule = Rule {
     check: codepage_measured,
     breaks: &[
         |repo| repo.edit(CP932_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/cp932_table.rs\"));", "")),
-        |repo| repo.edit(BUILD_RS, |text| text.replace("golden.clone()", "golden")),
+        |repo| repo.edit(BUILD_RS, |text| text.replace("root.join(\"Cargo.lock\"), golden,", "root.join(\"Cargo.lock\"),")),
         |repo| repo.append(CODEPAGE_RS, "static PAGES: [(u32, Option<PageInfo>); 0] = [];"),
         |repo| repo.append(CP932_RS, "fn whatwg(bytes: &[u8]) -> bool { encoding_rs::SHIFT_JIS.decode_without_bom_handling(bytes).1 }"),
         |repo| repo.append("crates/sake/src/win/kernel32/path.rs", "fn plain(name: &[u8], code_page: CodePage) -> bool { matches!(code_page, CodePage::Western if name.is_ascii()) }"),

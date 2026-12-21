@@ -597,6 +597,7 @@ sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
+sake::guest guest::little_endian_lists_join_their_bytes
 sake::guest guest::ranges_start_at_the_address
 sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows

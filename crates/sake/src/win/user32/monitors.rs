@@ -125,7 +125,6 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
@@ -133,8 +132,8 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
     let rect = if clip == 0 {
         screen()
     } else {
-        match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(clip)).or_raise(at)? {
-            Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
+        match ctx.read_or_raise::<Rect>(Va::new(clip))? {
+            Ok(rect) => match clipped(rect) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
             },
@@ -159,7 +158,7 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) 
     if monitor != PRIMARY {
         return ctx.fail(WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(info)).or_raise(at)? {
+    let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(info))? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
@@ -206,7 +205,6 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     let found = screen().contains(x.cast_signed(), y.cast_signed());
     answer(ctx, found, flags)
 }
@@ -220,12 +218,11 @@ fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     if default_of(flags).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(rect)).or_raise(at)? {
-        Ok(bytes) => answer(ctx, on_screen(Rect::from_bytes(bytes)), flags),
+    match ctx.read_or_raise::<Rect>(Va::new(rect))? {
+        Ok(rect) => answer(ctx, on_screen(rect), flags),
         Err(reply) => Ok(reply),
     }
 }
@@ -239,7 +236,6 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if default_of(flags).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }

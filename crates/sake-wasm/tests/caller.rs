@@ -184,16 +184,21 @@ fn the_caller_copies_the_state_around_the_block_it_calls() -> Outcome<()> {
 /// 欄が表の外か空なら、何も写さずに MISSING を返す。
 #[test]
 fn the_caller_answers_missing_for_an_empty_or_outside_slot() -> Outcome<()> {
-    let mut world = world()?;
     let at = i32::try_from(AT).map_err(|_| "位置が i32 に収まらない")?;
-    let outside = world.call.call(&mut world.store, (0, at, 10)).map_err(|error| format!("{error:?}"))?;
+    answers_missing(|world| world.call.call(&mut world.store, (0, at, 10)).map_err(|error| format!("{error:?}")))
+}
+
+/// 呼び出し `call` は、欄 0 が表の外のときも空のときも MISSING を答え、状態の記憶を変えない。
+fn answers_missing(call: impl Fn(&mut World) -> Outcome<i32>) -> Outcome<()> {
+    let mut world = world()?;
+    let outside = call(&mut world)?;
     world.blocks.grow(&mut world.store, 1, Ref::Func(Nullable::Null)).map_err(|error| format!("{error:?}"))?;
-    let empty = world.call.call(&mut world.store, (0, at, 10)).map_err(|error| format!("{error:?}"))?;
+    let empty = call(&mut world)?;
     if (outside, empty) != (chain::MISSING, chain::MISSING) {
         return Err(format!("表の外 {outside}、空 {empty}"));
     }
     if bytes(&world.store, world.state, 0, STATE_LEN)?.iter().any(|byte| *byte != STALE) {
-        return Err("欄が無いのに状態の記憶を写した".to_owned());
+        return Err("欄が無いのに状態の記憶を変えた".to_owned());
     }
     Ok(())
 }
@@ -239,15 +244,5 @@ fn the_first_call_answers_zero_when_the_block_runs_instructions() -> Outcome<()>
 /// 欄が表の外か空なら、何も呼ばずに MISSING を答える。
 #[test]
 fn the_first_call_answers_missing_for_an_empty_or_outside_slot() -> Outcome<()> {
-    let mut world = world()?;
-    let outside = world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}"))?;
-    world.blocks.grow(&mut world.store, 1, Ref::Func(Nullable::Null)).map_err(|error| format!("{error:?}"))?;
-    let empty = world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}"))?;
-    if (outside, empty) != (chain::MISSING, chain::MISSING) {
-        return Err(format!("表の外 {outside}、空 {empty}"));
-    }
-    if bytes(&world.store, world.state, 0, STATE_LEN)?.iter().any(|byte| *byte != STALE) {
-        return Err("欄が無いのに状態の記憶を書いた".to_owned());
-    }
-    Ok(())
+    answers_missing(|world| world.warm.call(&mut world.store, 0).map_err(|error| format!("{error:?}")))
 }

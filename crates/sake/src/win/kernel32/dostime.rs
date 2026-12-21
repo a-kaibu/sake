@@ -6,7 +6,6 @@
 //! (guest/dostime.golden の to.odd・to.fraction・to.before)。
 
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::kernel32::clock::{DAY_SECONDS, SECOND, civil, month_length};
 use crate::win::error::WinError;
@@ -43,18 +42,17 @@ const STEP: u64 = SECOND * 2;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let ticks = match abi::read_value::<[u8; 8]>(ctx.process(), ctx.env(), Va::new(input)).or_raise(at)? {
+    let ticks = match ctx.read_or_raise::<[u8; 8]>(Va::new(input))? {
         Ok(bytes) => u64::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let Some((dos_date, dos_time)) = to_dos(ticks) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(date), &dos_date.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(date), &dos_date.to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(time), &dos_time.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(Va::new(time), &dos_time.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の DOS の日付と時刻。
@@ -89,11 +87,10 @@ fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     let Some(ticks) = from_dos(date & 0xFFFF, time & 0xFFFF) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(Va::new(out), &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// DOS の日付と時刻の FILETIME。
@@ -136,15 +133,14 @@ fn ticks_at((year, month, day): (u64, u64, u64), (hour, minute, second): (u64, u
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let fields = match abi::read_value::<[u8; 16]>(ctx.process(), ctx.env(), input).or_raise(at)? {
+    let fields = match ctx.read_or_raise::<[u8; 16]>(input)? {
         Ok(bytes) => bytes.as_chunks::<2>().0.iter().map(|pair| u64::from(u16::from_le_bytes(*pair))).collect::<Vec<u64>>(),
         Err(reply) => return Ok(reply),
     };
     let Some(ticks) = from_fields(&fields) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// SYSTEMTIME の欄 (年・月・曜日・日・時・分・秒・ミリ秒) の FILETIME。

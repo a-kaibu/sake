@@ -214,10 +214,7 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IPicture::get_Width";
-    let picture = picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.0.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+    himetric_out(ctx, "IPicture::get_Width", this, out, Side::Width)
 }
 
 /// # 契約
@@ -229,9 +226,33 @@ fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IPicture::get_Height";
-    let picture = picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.1.to_le_bytes())?;
+    himetric_out(ctx, "IPicture::get_Height", this, out, Side::Height)
+}
+
+/// 絵の HIMETRIC の大きさのどちらの辺か。
+#[derive(Clone, Copy)]
+enum Side {
+    Width,
+    Height,
+}
+
+/// 絵の HIMETRIC の辺 `side` を `out` に書いて S_OK。
+///
+/// # 契約
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の幅か高さを書いて S_OK。最後のエラーは変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, Side) -> Result<Reply, End>)]
+fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, out: u32, side: Side) -> Result<Reply, End> {
+    let (width, height) = picture(ctx, api, this)?.himetric;
+    let value = match side {
+        Side::Width => width,
+        Side::Height => height,
+    };
+    com_out(ctx.process(), ctx.env(), api, out, &value.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 

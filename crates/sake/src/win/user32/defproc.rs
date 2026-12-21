@@ -205,9 +205,9 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
     let handle = Hwnd(hwnd);
     match message {
         WM_NCCREATE => {
-            let fields = match abi::read_value::<[u32; 12]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
+            let fields = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
                 Ok(fields) => fields,
-                Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+                Err(reply) => return Ok(reply),
             };
             let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
             set_title(ctx, handle, title)
@@ -445,7 +445,6 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    let at = ctx.at();
     if wparam > 1 {
         return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
@@ -458,11 +457,10 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
-        Ok(fields) => fields.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {
+        Ok(rect) => rect,
+        Err(reply) => return Ok(reply),
     };
-    let rect = super::Rect { left, top, right, bottom };
     if let Some(menu) = menu {
         // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形だけを測った
         // (guest/setmenu.golden)。

@@ -10,7 +10,7 @@ use sake_cpu::Reg;
 use sake_cpu::inst::Atomicity;
 
 use crate::build::Builder;
-use crate::ir::{Block, Input, LazyKind, LazyOp, Node, State, Step, Stop};
+use crate::ir::{Block, LazyKind, LazyOp, State, Step, Stop};
 
 /// 引数 `a` を置くレジスタ。
 pub const A: Reg = Reg::Eax;
@@ -25,8 +25,7 @@ pub const B: Reg = Reg::Ecx;
 #[must_use]
 pub fn materialize(op: LazyOp) -> Block {
     let mut b = Builder::default();
-    let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
-    let prior = b.push(Node::Input(Input::Flags));
+    let (regs, prior) = b.entry();
     let (a, bb) = (regs[0], regs[1]);
     let zero = b.c(0);
     let (_, status) = match op.kind {

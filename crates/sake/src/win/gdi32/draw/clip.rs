@@ -30,7 +30,7 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
         }
     };
     if old != 0 {
-        let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+        let bytes: Vec<u8> = crate::guest::le_bytes(&[previous.0, previous.1]);
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &bytes).or_unsupported(api, Gdi32Case::UnwritablePoint)?;
     }
     let slot = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
@@ -103,6 +103,22 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
     Ok(Reply::Return(code))
 }
 
+/// DC `dc` の見える領域 — 面の全体をシステムの clip と DC の clip で切ったもの。
+///
+/// # 契約
+/// - 拒む: DC でない、画面の DC、面の大きさが分からなければ `End`
+/// - 後: DC の状態、面の範囲 (装置の座標)、見える領域
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<(&DcState, Area, Region), End>)]
+fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(&'a DcState, Area, Region), End> {
+    let current = dc_ref_of(ctx.dll(), api, dc)?;
+    let bounds = surface_bounds(ctx, api, current)?;
+    Ok((current, bounds, clipped(current, bounds)))
+}
+
 /// gdi32 の PtVisible: 点が見えるか (clip と面の範囲の重なりの中か)。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): 面の範囲と clip の重なりの中なら 1。左端・上端を含み、
@@ -121,9 +137,7 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
     if dc == 0 {
         return Ok(Reply::Return(0xffff_ffff));
     }
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
-    let bounds = surface_bounds(ctx, API, current)?;
-    let region = clipped(current, bounds);
+    let (current, _, region) = visible(ctx, API, dc)?;
     let (px, py) = current.device(x.cast_signed(), y.cast_signed());
     let inside = region.contains(px, py);
     Ok(Reply::Return(u32::from(inside)))
@@ -151,9 +165,7 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
         return Ok(Reply::Return(0));
     }
     let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
-    let bounds = surface_bounds(ctx, API, current)?;
-    let region = clipped(current, bounds);
+    let (current, _, region) = visible(ctx, API, dc)?;
     let query = clip_rect(current, [left, top, right, bottom]);
     Ok(Reply::Return(u32::from(region.overlaps_rect(query))))
 }
@@ -226,10 +238,8 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
-    let bounds = surface_bounds(ctx, API, current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
-    let region = clipped(current, bounds);
+    let (_, bounds, region) = visible(ctx, API, dc)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     let area = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::new();

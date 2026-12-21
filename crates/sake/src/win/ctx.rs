@@ -170,6 +170,31 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         Ok(())
     }
 
+    /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 読めれば値、触れられなければ呼んだ位置の access violation の答え
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
+    pub(crate) fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
+        super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
+    }
+
+    /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 書ければ `Ok(())`、触れられなければ呼んだ位置の access violation の答え
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地とバイト列はどの値でも (ゲストのメモリに書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
+    pub(crate) fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+        super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
+    }
+
     /// kome の今の時刻。
     ///
     /// # 契約

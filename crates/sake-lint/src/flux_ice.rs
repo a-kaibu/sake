@@ -227,31 +227,17 @@ fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     found
 }
 
-/// 閉包の filter の行のすぐ次の行が閉包の filter_map の行である位置。
+/// `first` で始まる行のすぐ次の行が `second` で始まる位置。閉包の filter の次の閉包の filter_map と、組の形の
+/// 閉包の filter の次の組の形の閉包の map (BTreeMap の iter を選んで写す形。Windows の DLL の読み込みの
+/// unmeasured_loads で projections.rs の impossible case reached) を探す。
 ///
 /// # 契約
-/// - 後: filter_map の行の位置 (0 から) の並び
-fn filter_then_filter_map(lines: &[&str]) -> Vec<usize> {
+/// - 後: 次の行の位置 (0 から) の並び
+fn line_then_line(lines: &[&str], first: &str, second: &str) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, pair) in lines.windows(2).enumerate() {
-        let (Some(first), Some(second)) = (pair.first(), pair.get(1)) else { continue };
-        if first.trim_start().starts_with(".filter(|") && second.trim_start().starts_with(".filter_map(|") {
-            found.push(at.saturating_add(1));
-        }
-    }
-    found
-}
-
-/// 組の形の閉包の filter の行のすぐ次の行が組の形の閉包の map の行である位置 (BTreeMap の iter を選んで写す形。Windows の
-/// DLL の読み込みの unmeasured_loads で projections.rs の impossible case reached)。
-///
-/// # 契約
-/// - 後: map の行の位置 (0 から) の並び
-fn tuple_filter_then_map(lines: &[&str]) -> Vec<usize> {
-    let mut found = Vec::new();
-    for (at, pair) in lines.windows(2).enumerate() {
-        let (Some(first), Some(second)) = (pair.first(), pair.get(1)) else { continue };
-        if first.trim_start().starts_with(".filter(|(") && second.trim_start().starts_with(".map(|(") {
+        let (Some(one), Some(two)) = (pair.first(), pair.get(1)) else { continue };
+        if one.trim_start().starts_with(first) && two.trim_start().starts_with(second) {
             found.push(at.saturating_add(1));
         }
     }
@@ -288,10 +274,10 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         for at in borrowed_in_loop(&lines) {
             report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
         }
-        for at in tuple_filter_then_map(&lines) {
+        for at in line_then_line(&lines, ".filter(|(", ".map(|(") {
             report.add(path, at.saturating_add(1), "組の形の閉包の filter の次の行に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文で集める)");
         }
-        for at in filter_then_filter_map(&lines) {
+        for at in line_then_line(&lines, ".filter(|", ".filter_map(|") {
             report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
         }
         for (at, line) in lines.iter().enumerate() {

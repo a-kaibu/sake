@@ -6,7 +6,7 @@
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_word, surface, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, laid_out, new_object, read_word, surface, write_out};
 use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
@@ -140,6 +140,20 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, 
     Ok(Reply::Return(DD_OK))
 }
 
+/// 表示モードの記述 (DDSURFACEDESC2, 0x7c バイト)。実機の配置 (ddcaps.golden): 大きさ、
+/// dwFlags=0x4100e、縦横、画素の形式 (大きさ 0x20、DDPF_RGB) と深さ。
+///
+/// # 契約
+/// - 拒む: 失敗しない (欄の位置は定数で構造に収まる)
+/// - 後: 縦横と深さを置いた記述
+/// - 変える: なし
+///
+/// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Result<[u8; 124], End>)]
+fn mode_desc(width: u32, height: u32, bpp: u32) -> Result<[u8; 0x7c], End> {
+    laid_out(&[(0, 0x7c), (4, 0x4100e), (8, height), (12, width), (0x48, 0x20), (0x4c, 0x40), (0x54, bpp)])
+}
+
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の表示 (2560×1440・32bpp) を構造に書いて DD_OK @test(sake::guests ddcaps::the_default_host_matches_windows)
@@ -153,15 +167,7 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
     device(ctx.dll(), API, this)?;
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
     let (width, height, bpp) = device(ctx.dll(), API, this)?.mode;
-    let mut out = [0u8; 0x7c];
-    out[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
-    out[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
-    out[8..12].copy_from_slice(&height.to_le_bytes());
-    out[12..16].copy_from_slice(&width.to_le_bytes());
-    out[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
-    out[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
-    out[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
-    write_out(ctx, API, desc, &out)?;
+    write_out(ctx, API, desc, &mode_desc(width, height, bpp)?)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -296,15 +302,7 @@ const MODES: &[(u32, u32, u32)] = &[
 fn call_mode(next: usize, target: u32, context: u32) -> Result<Reply, End> {
     let &(width, height, bpp) = MODES.get(next).ok_or(crate::win::state("列挙のモードの番号"))?;
     // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
-    let mut desc = [0u8; 0x7c];
-    desc[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
-    desc[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
-    desc[8..12].copy_from_slice(&height.to_le_bytes());
-    desc[12..16].copy_from_slice(&width.to_le_bytes());
-    desc[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
-    desc[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
-    desc[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
-    let args = vec![Arg::Block(desc.to_vec()), Arg::Value(context)];
+    let args = vec![Arg::Block(mode_desc(width, height, bpp)?.to_vec()), Arg::Value(context)];
     Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: next.wrapping_add(1) } }))
 }
 

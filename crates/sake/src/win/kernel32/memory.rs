@@ -109,20 +109,19 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
 fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault), FALSE);
     }
     match needs::virtual_protect(ctx, addr, size, protect)? {
         Ok(before) => {
-            match abi::write_bytes(ctx.process(), ctx.env(), old, &before.to_le_bytes()).or_raise(at)? {
+            match ctx.write_or_raise(old, &before.to_le_bytes())? {
                 Ok(()) => Ok(Reply::Return(TRUE)),
                 Err(reply) => Ok(reply),
             }
         }
         Err((error, reported)) => {
             // 実機は失敗でも受け取り先へ書く (書く値は vm が決める)。
-            match abi::write_bytes(ctx.process(), ctx.env(), old, &reported.to_le_bytes()).or_raise(at)? {
+            match ctx.write_or_raise(old, &reported.to_le_bytes())? {
                 Ok(()) => ctx.fail(error, FALSE),
                 Err(reply) => Ok(reply),
             }

@@ -112,20 +112,19 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         let file = entry.file.clone().unwrap_or_else(|| format!("{name}.exe"));
         writeln!(out, "/// {}", entry.about)?;
         writeln!(out, "pub const {upper}: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.exe\"));")?;
-        let mut golden = String::from("None");
-        let mut stderr = String::from("None");
-        if entry.golden {
-            let path = guest.join(format!("{name}.golden"));
-            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準出力 (`guest/{name}.golden`)。")?;
-            writeln!(out, "pub const {upper}_GOLDEN: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
-            golden = format!("Some({upper}_GOLDEN)");
-        }
-        if entry.stderr {
-            let path = guest.join(format!("{name}.stderr"));
-            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準エラー (`guest/{name}.stderr`)。")?;
-            writeln!(out, "pub const {upper}_STDERR: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
-            stderr = format!("Some({upper}_STDERR)");
-        }
+        // Windows 実機で書く出力のファイル (`guest/<名前>.<拡張子>`) の定数と、GUESTS の欄の式。
+        let mut written = |kept: bool, extension: &str, what: &str| -> Result<String, std::fmt::Error> {
+            if !kept {
+                return Ok(String::from("None"));
+            }
+            let path = guest.join(format!("{name}.{extension}"));
+            let constant = format!("{upper}_{}", extension.to_ascii_uppercase());
+            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く{what} (`guest/{name}.{extension}`)。")?;
+            writeln!(out, "pub const {constant}: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
+            Ok(format!("Some({constant})"))
+        };
+        let golden = written(entry.golden, "golden", "標準出力")?;
+        let stderr = written(entry.stderr, "stderr", "標準エラー")?;
         let exit = entry.exit.unwrap_or(EXIT);
         if entry.golden || entry.exit.is_some() {
             writeln!(out, "/// `guest/{name}.c` の Windows 実機の終了コード。")?;

@@ -273,11 +273,10 @@ fn bind(gdi: &Gdi, face: &[u8], code_page: CodePage) -> Bound {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     if logfont == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match abi::read_value::<[u8; 60]>(ctx.core().process, ctx.env(), Va::new(logfont)).or_raise(at)? {
+    let bytes = match ctx.read_or_raise::<[u8; 60]>(Va::new(logfont))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -330,11 +329,10 @@ fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CreateFontIndirectW";
-    let at = ctx.at();
     if logfont == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match abi::read_value::<[u8; LOGFONTW_LEN]>(ctx.core().process, ctx.env(), Va::new(logfont)).or_raise(at)? {
+    let bytes = match ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(Va::new(logfont))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
