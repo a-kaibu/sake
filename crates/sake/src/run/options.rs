@@ -129,12 +129,13 @@ pub struct MachineFont<'a> {
 }
 
 /// 実行ファイルと同じ所にある DLL 一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Library<'a> {
     /// ファイルの名前 (大文字と小文字は区別しない)。
     pub name: &'a str,
-    /// 中身。
-    pub bytes: &'a [u8],
+    /// 中身。互換層は写さずに分け持ち、DLL を読み込むたびにここから読む (ホストが読んだ中身を、互換層がもう一つ
+    /// 写して実行の終わりまで持たない)。
+    pub bytes: std::rc::Rc<[u8]>,
 }
 
 /// 実行ファイルの名前 (記憶域の根 `C:\` に置く)。制御文字と、パスの区切りとファイル名に

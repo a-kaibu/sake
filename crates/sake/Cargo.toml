@@ -16,6 +16,7 @@ sake-crt.workspace = true
 sake-cpu.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
+libm.workspace = true
 
 # ビルドの識別 (build.rs) のハッシュ。
 [build-dependencies]

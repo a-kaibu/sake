@@ -415,6 +415,7 @@ dependencies = [
  "encoding_rs",
  "flux-rs",
  "kome",
+ "libm",
  "object",
  "proptest",
  "sake-cpu",
@@ -479,6 +480,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "iced-x86",
+ "libm",
  "proptest",
 ]
 

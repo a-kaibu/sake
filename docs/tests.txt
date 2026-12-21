@@ -753,6 +753,8 @@ sake::guests dddc::any_working_host_matches_windows
 sake::guests dddc::the_default_host_matches_windows
 sake::guests ddenum::any_working_host_matches_windows
 sake::guests ddenum::the_default_host_matches_windows
+sake::guests ddenumref::any_working_host_matches_windows
+sake::guests ddenumref::the_default_host_matches_windows
 sake::guests ddflip::any_working_host_matches_windows
 sake::guests ddflip::the_default_host_matches_windows
 sake::guests ddkey::any_working_host_matches_windows

@@ -127,8 +127,8 @@ impl Engine for Counting {
         self.0.call(module, cpu, bus, run, code, chain)
     }
 
-    fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
-        self.0.link(start, module)
+    fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
+        self.0.link(slot, start, module)
     }
 
     fn unlink(&mut self) {

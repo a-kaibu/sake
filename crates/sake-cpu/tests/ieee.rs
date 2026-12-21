@@ -129,7 +129,11 @@ fn square_roots_of_squares_are_exact() {
 
 #[test]
 fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
-    let pow = |e: i32| 2.0f64.powi(e);
+    // 2^e を指数の欄から作る (ホストの powi は目標ごとに値が変わりうるので使わない。clippy.toml)。
+    let pow = |e: i32| {
+        let bits = if e >= -1022 { u64::try_from(e + 1023).unwrap() << 52 } else { 1u64 << u32::try_from(e + 1074).unwrap() };
+        f64::from_bits(bits)
+    };
     // (1 - 2^-27) × 2^-1022 は非正規化数 (DE)。(1 + 2^-27) を掛けると 2^-1022 × (1 - 2^-54) (偏った指数 0)。
     let below = (pow(-1022) - pow(-1049)).to_bits();
     let above = (1.0 + pow(-27)).to_bits();
@@ -156,7 +160,7 @@ fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
 /// Intel の CPU と同じ値であることは checks/x86-oracle が Intel の CPU の上で確かめる。
 #[test]
 fn approximations_stay_within_the_documented_error() {
-    let bound = 1.5 * 2f64.powi(-12);
+    let bound = 1.5 / 4096.0;
     for field in [127u32, 128] {
         for mantissa in 0..1u32 << 23 {
             let bits = field << 23 | mantissa;

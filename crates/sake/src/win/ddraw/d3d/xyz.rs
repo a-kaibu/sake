@@ -385,14 +385,14 @@ fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32
         let theta = f32::from_bits(data.get(24).copied().unwrap_or(0));
         let phi = f32::from_bits(data.get(25).copied().unwrap_or(0));
         let falloff = f32::from_bits(data.get(20).copied().unwrap_or(0));
-        let cos_inner = (theta / 2.0).cos();
-        let cos_outer = (phi / 2.0).cos();
+        let cos_inner = libm::cosf(theta / 2.0);
+        let cos_outer = libm::cosf(phi / 2.0);
         if cos_angle >= cos_inner {
             1.0
         } else if cos_angle <= cos_outer {
             return None;
         } else {
-            ((cos_angle - cos_outer) / (cos_inner - cos_outer)).powf(falloff)
+            libm::powf((cos_angle - cos_outer) / (cos_inner - cos_outer), falloff)
         }
     } else {
         1.0
@@ -458,7 +458,7 @@ fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &Xyz
             if hlen != 0.0 {
                 let nh = nx * (hx / hlen) + ny * (hy / hlen) + nz * (hz / hlen);
                 if nh > 0.0 {
-                    let spec = nh.powf(power) * attenuation;
+                    let spec = libm::powf(nh, power) * attenuation;
                     for (channel, slot) in spec_acc.iter_mut().enumerate() {
                         let mat_at = [8usize, 9, 10].get(channel).copied().unwrap_or(8);
                         let light_at = [5usize, 6, 7].get(channel).copied().unwrap_or(5);

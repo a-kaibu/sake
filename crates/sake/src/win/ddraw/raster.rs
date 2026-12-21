@@ -713,8 +713,8 @@ fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option
     let table = |vert: &Vertex| {
         let z = f32::from_bits(vert.zbits);
         match fog.mode {
-            1 => (-density * z).exp(),
-            2 => (-(density * z) * (density * z)).exp(),
+            1 => libm::expf(-density * z),
+            2 => libm::expf(-(density * z) * (density * z)),
             3 => {
                 if end == start { 1.0 } else { (end - z) / (end - start) }
             }

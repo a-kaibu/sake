@@ -39,7 +39,7 @@ fn close_approximations(ours: u32, theirs: u32) -> bool {
         return true;
     }
     let (a, b) = (f64::from(f32::from_bits(ours)), f64::from(f32::from_bits(theirs)));
-    a.is_finite() && b.is_finite() && a != 0.0 && b != 0.0 && a.is_sign_negative() == b.is_sign_negative() && (a - b).abs() <= 3.0 * 2f64.powi(-12) * b.abs()
+    a.is_finite() && b.is_finite() && a != 0.0 && b != 0.0 && a.is_sign_negative() == b.is_sign_negative() && (a - b).abs() <= 3.0 / 4096.0 * b.abs()
 }
 
 /// XMM の値が実 CPU と合うか (近似の命令を Intel 以外の CPU で比べるときは欄ごとに誤差の範囲で)。

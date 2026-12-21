@@ -180,32 +180,82 @@ pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _co
 
 const API_ENUM: &str = "IDirectDraw7::EnumSurfaces";
 
-/// 面をひとつ列挙して呼び返しを呼ぶ。`rest` は残りの面のアドレス (末尾が今呼ぶ面)。
+/// 列挙を始めたときに並べた面: 番地と作った順の番号 ([`super::Object::serial`])。
+///
+/// 呼び返しの中でゲストは面を手放し (参照が尽きれば消える)、同じ番地に新しいオブジェクトを作りうる。並べたときに
+/// 確かめた「面がある」は、呼び返しが戻った後には信じられない。並べた面へは [`Listed::live`] で照らし直してからだけ
+/// 届く (番地だけを取り出す口は無い)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Listed {
+    at: u32,
+    serial: u64,
+}
+
+impl Listed {
+    /// 並べた面が今もあれば (同じ番地に同じ番号の面)、その番地。
+    ///
+    /// # 契約
+    /// - 拒む: 番地のオブジェクトが無いか、番号が違うか (後から作った別のオブジェクト)、面でなければ `None`
+    /// - 後: 並べた面の番地 @test(sake::guests ddenumref::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Listed, &Ddraw) -> Option<u32>)]
+    fn live(self, ddraw: &Ddraw) -> Option<u32> {
+        let object = ddraw.objects.get(&self.at)?;
+        (object.serial == self.serial && matches!(object.kind, Kind::Surface(_))).then_some(self.at)
+    }
+}
+
+/// 残りの面 `rest` (末尾が次に呼ぶ面) のうち、まだある最後の面: その番地、参照を一つ足した数、呼び返しの引数。
 ///
 /// # 契約
-/// - 前: `rest` の末尾は面のオブジェクト
-/// - 拒む: `rest` が空か末尾が面でなければ `End` (前を破ったときだけ)
-/// - 後: 面と説明で呼び返しを呼び、続きは残りの面
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: 参照の数があふれれば `Limit(Objects)`
+/// - 後: 末尾から、もう無い面を除いて取り出した、まだある面の番地と参照を一つ足した数と呼び返しの引数 (面・説明・`context`)。まだある面が無ければ `None` @test(sake::guests ddenumref::the_default_host_matches_windows)
+/// - 変える: rest
+/// - 失敗: 変えうる rest — 取り出した面の参照の数があふれた
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&super::Ddraw, u32, u32, Vec<u32>) -> Result<Reply, End>)]
-fn call_surface(ddraw: &super::Ddraw, target: u32, context: u32, mut rest: Vec<u32>) -> Result<Reply, End> {
-    let surface = rest.pop().ok_or(crate::win::state("列挙の面の並び"))?;
+#[flux_rs::spec(fn(&super::Ddraw, &mut Vec<Listed>, u32) -> Result<Option<(u32, u32, Vec<Arg>)>, End>)]
+fn next_surface(ddraw: &super::Ddraw, rest: &mut Vec<Listed>, context: u32) -> Result<Option<(u32, u32, Vec<Arg>)>, End> {
+    let surface = loop {
+        let Some(listed) = rest.pop() else { return Ok(None) };
+        if let Some(surface) = listed.live(ddraw) {
+            break surface;
+        }
+    };
+    let refs = super::api::retained(ddraw, API_ENUM, surface)?;
     let object = ddraw.objects.get(&surface).ok_or(crate::win::state("列挙の面のオブジェクト"))?;
     let Kind::Surface(surface_object) = &object.kind else {
         return Err(crate::win::state("列挙の面の種類"));
     };
-    let args = vec![Arg::Value(surface), Arg::Block(describe(surface_object, 0)), Arg::Value(context)];
+    Ok(Some((surface, refs, vec![Arg::Value(surface), Arg::Block(describe(surface_object, 0)), Arg::Value(context)])))
+}
+
+/// 残りの面 `rest` (末尾が次に呼ぶ面) のうち、まだある最後の面に参照を一つ足して呼び返しを呼ぶ。まだある面が無ければ
+/// DD_OK で終える。
+///
+/// 実機 (guest/ddenumref.golden): 呼び返しへ渡す面は参照を一つ足してある (呼び返しの中で 2、手放さなければ列挙の後も 2)。
+/// まだ渡していない面を呼び返しの中で参照が尽きるまで手放すと、その面は渡さない (drop-calls=1)。
+///
+/// # 契約
+/// - 拒む: 参照の数があふれれば `Limit(Objects)`
+/// - 後: 末尾から、もう無い面を除いて、まだある面に参照を一つ足し、面と説明で呼び返しを呼び、続きは残りの面。まだある面が無ければ DD_OK @test(sake::guests ddenumref::the_default_host_matches_windows) @test(sake::guests ddcaps::the_default_host_matches_windows)
+/// - 変える: ddraw
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut super::Ddraw, u32, u32, Vec<Listed>) -> Result<Reply, End>)]
+fn call_surface(ddraw: &mut super::Ddraw, target: u32, context: u32, mut rest: Vec<Listed>) -> Result<Reply, End> {
+    let Some((surface, refs, args)) = next_surface(ddraw, &mut rest, context)? else { return Ok(Reply::Return(DD_OK)) };
+    super::api::set_refs(ddraw, surface, refs);
     Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumSurfaces { target, context, rest } }))
 }
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機どおり面を作ったのと逆の順で呼び返す。呼び返しが NULL か、探索と実在の
-///   組み合わせでない旗なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 後: 実機どおり面を作ったのと逆の順で、参照を一つ足して呼び返す。呼び返しが NULL か、探索と実在の
+///   組み合わせでない旗なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
+/// - 変える: ctx
 /// - 失敗: 何も変えない @test(sake::guests ddcaps::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -226,30 +276,27 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _desc, c
     let mut surfaces = Vec::new();
     for (&at, object) in &ctx.dll().objects {
         if matches!(object.kind, Kind::Surface(_)) {
-            surfaces.push(at);
+            surfaces.push(Listed { at, serial: object.serial });
         }
     }
-    if surfaces.is_empty() {
-        return Ok(Reply::Return(DD_OK));
-    }
-    call_surface(ctx.dll(), target, context, surfaces)
+    call_surface(ctx.dll_mut(), target, context, surfaces)
 }
 
-/// 呼び返しが戻った後。0 ならそこで止めて DD_OK、残りが無くても DD_OK。
+/// 呼び返しが戻った後。0 ならそこで止めて DD_OK、さもなければ残りの面のうちまだある次の面を呼ぶ。
 ///
 /// # 契約
-/// - 拒む: `rest` の末尾が面でなければ `End` (前を破ったときだけ)
-/// - 後: 結果が 0 か残りが無ければ DD_OK、さもなければ次の面を呼ぶ @test(sake::guests ddcaps::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::guests ddcaps::the_default_host_matches_windows)
+/// - 拒む: 参照の数があふれれば `Limit(Objects)`
+/// - 後: 結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
+/// - 変える: win
+/// - 失敗: 何も変えない @test(sake::guests ddenumref::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Windows, u32, u32, Vec<u32>, u32) -> Result<Reply, End>)]
-pub fn enum_surfaces_returned(win: &Windows, target: u32, context: u32, rest: Vec<u32>, result: u32) -> Result<Reply, End> {
-    if result == 0 || rest.is_empty() {
+#[flux_rs::spec(fn(&mut Windows, u32, u32, Vec<Listed>, u32) -> Result<Reply, End>)]
+pub fn enum_surfaces_returned(win: &mut Windows, target: u32, context: u32, rest: Vec<Listed>, result: u32) -> Result<Reply, End> {
+    if result == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    call_surface(&win.ddraw, target, context, rest)
+    call_surface(&mut win.ddraw, target, context, rest)
 }
 
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";

@@ -5,6 +5,10 @@
 //! 内部の障害にならない。
 
 #[cfg(test)]
+#[path = "common/dlls.rs"]
+mod dlls;
+
+#[cfg(test)]
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
@@ -31,17 +35,16 @@ mod dll {
         super::scenario::matches_windows(Program::exe(DLL).with_libraries(libraries), DLL_GOLDEN, DLL_EXIT, behavior)
     }
 
-    const BOTH: [Library<'static>; 2] = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
 
     #[test]
     fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(&BOTH, Behavior::default()), Ok(()));
+        assert_eq!(matches_windows(&super::dlls::both(), Behavior::default()), Ok(()));
     }
 
     /// ファイルの名前の大文字と小文字は区別しない。
     #[test]
     fn library_names_ignore_case() {
-        let upper = [Library { name: "DLLBASE.DLL", bytes: DLLBASE }, Library { name: "DllMod.Dll", bytes: DLLMOD }];
+        let upper = [Library { name: "DLLBASE.DLL", bytes: DLLBASE.into() }, Library { name: "DllMod.Dll", bytes: DLLMOD.into() }];
         assert_eq!(matches_windows(&upper, Behavior::default()), Ok(()));
     }
 
@@ -55,7 +58,7 @@ mod dll {
     /// 片方だけなら、もう片方の import は OS の DLL として探す。
     #[test]
     fn a_library_without_its_dependency_stops_at_the_dependency() {
-        let (outcome, _) = execute(&[Library { name: "dllmod.dll", bytes: DLLMOD }], Behavior::default());
+        let (outcome, _) = execute(&[Library { name: "dllmod.dll", bytes: DLLMOD.into() }], Behavior::default());
         assert!(matches!(&outcome.end, End::Unsupported(Unsupported::Import { module, .. }) if module == "dllbase.dll"), "{:?}", outcome.end);
     }
 
@@ -81,7 +84,7 @@ mod dll {
         /// どの振る舞いのホストでも、知らせの順と export の値は同じ。
         #[test]
         fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(&BOTH, behavior), Ok(()));
+            prop_assert_eq!(matches_windows(&super::dlls::both(), behavior), Ok(()));
         }
     }
 
@@ -100,9 +103,9 @@ mod dll {
                 }
             }
             let libraries = if which {
-                [Library { name: "dllbase.dll", bytes: &damaged }, Library { name: "dllmod.dll", bytes: DLLMOD }]
+                [Library { name: "dllbase.dll", bytes: damaged.as_slice().into() }, Library { name: "dllmod.dll", bytes: DLLMOD.into() }]
             } else {
-                [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: &damaged }]
+                [Library { name: "dllbase.dll", bytes: DLLBASE.into() }, Library { name: "dllmod.dll", bytes: damaged.as_slice().into() }]
             };
             let mut host = FakeHost::new(Behavior::default());
             let outcome = run_program(&mut host, &mut Reference, Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() });

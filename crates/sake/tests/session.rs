@@ -10,6 +10,10 @@
 //!   (`advance` が `Session` を受け取る。コンパイルで落ちることは doc の試験で確かめる)。
 
 #[cfg(test)]
+#[path = "common/dlls.rs"]
+mod dlls;
+
+#[cfg(test)]
 #[path = "common/gui_events.rs"]
 mod gui_events;
 
@@ -23,10 +27,10 @@ mod session {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Transfers};
-    use sake::run::{Executor, Library, Options, Outcome, Program, Reference, Speakers, run, run_program};
+    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers, run, run_program};
     use sake::run::{Pause, Requests, Slice, Wait};
     use sake::session::{Advanced, Ended, Flow, Refused, Session, Started};
-    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::Wasmi;
@@ -313,7 +317,7 @@ mod session {
     /// run_program と同じプログラム (実行ファイルと同じ所の DLL) を接続から起動しても、同じ実行で Windows 実機と同じ。
     #[test]
     fn a_program_with_dlls_through_a_session_matches_run_program() {
-        let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let libraries = super::dlls::both();
         let program = Program::exe(DLL).with_libraries(&libraries);
         let mut whole = FakeHost::new(Behavior::default());
         let outcome = run_program(&mut whole, &mut Reference, program, Options::default());

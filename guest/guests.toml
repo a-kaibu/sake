@@ -97,6 +97,11 @@ about = "DirectDraw 7 の照会のゲスト (`guest/ddcaps.c`)。"
 golden = true
 
 [[guest]]
+name = "ddenumref"
+about = "DirectDraw 7 の EnumSurfaces が呼び返しへ渡す面の参照と、呼び返しの中で面を手放したときの列挙のゲスト (`guest/ddenumref.c`)。"
+golden = true
+
+[[guest]]
 name = "ddenum"
 about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。"
 golden = true
