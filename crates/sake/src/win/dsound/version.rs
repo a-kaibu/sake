@@ -57,7 +57,7 @@ pub(super) enum DescShape {
     Unmeasured,
 }
 
-/// 版 `version` の装置の CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版で違うのは断る大きさ)。
 ///
 /// # 契約
 /// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24 と guest/dsdesc7.golden の second.14・second.24)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @kani(dsound_desc_shape)
