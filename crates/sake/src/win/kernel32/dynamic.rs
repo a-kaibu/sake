@@ -73,9 +73,13 @@ pub(in crate::win) struct TableModule {
     /// Windows が覚えている DLL のパス (GetModuleFileNameA が書くもの)。読み込むたびに、その読み込み方で決まる。
     /// import に書かれた DLL は測っていないので `None`。
     path: Option<String>,
-    /// クラスだけの DLL ([`CLASS_DLLS`]) を初めて読み込んだときに使った測った組の番号。
-    measured_set: Option<usize>,
+    /// クラスだけの DLL ([`CLASS_DLLS`]) を初めて読み込んだときに使った測った組の位置。
+    measured_set: Option<paths::SetIndex>,
 }
+
+// 表の DLL の状態は起動のときから表に並ぶので、大きくすると全ての実行の確保が増える (bench の起動の alloc_bytes)。
+// 測った組の位置は詰め物に収める。
+const _: () = assert!(core::mem::size_of::<TableModule>() == 40, "TableModule の大きさが変わった (起動の確保が増える)");
 
 /// 表の DLL: ".dll" を外した小文字の名前から状態へ。
 pub(in crate::win) type TableModules = BTreeMap<String, TableModule>;
@@ -211,7 +215,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     let mut measured_set = None;
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
         let index = paths::matching_set(class, &kernel32.unmeasured_loads()).ok_or(unsupported(api, Kernel32Case::ClassDllUnmeasuredImports))?;
-        let set = class.sets.get(index).ok_or(state("測った組が無い"))?;
+        let set = index.of(class).ok_or(state("測った組が無い"))?;
         for &companion in class.loads.iter().chain(set.extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
             companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));
