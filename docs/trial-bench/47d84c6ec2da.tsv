@@ -28,9 +28,9 @@ meta.dropped	0
 meta.unbalanced	0
 missing.called	0
 missing.count	143
-peak.backings	9
+peak.backings	8
 peak.compiled	101899448
-peak.guest_bytes	4079616
+peak.guest_bytes	4014080
 peak.handles	5
 peak.interpreted	38721
 peak.invalidated	0
@@ -59,6 +59,6 @@ stat.jit.links	586
 stat.jit.optimized	743
 stat.jit.optimized_steps	101897681
 stat.jit.translated	751
-stat.run.peak_guest_bytes	4141056
+stat.run.peak_guest_bytes	4075520
 stat.run.steps	101938169
 steps.total	101938169
