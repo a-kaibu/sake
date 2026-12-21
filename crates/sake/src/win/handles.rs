@@ -41,6 +41,11 @@ pub enum Object {
     ChildThread(super::kernel32::child::ChildThread),
 }
 
+/// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
+/// 確保が増える (待機可能タイマの 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
+const SLOT_BYTES: usize = 40;
+const _: () = assert!(core::mem::size_of::<Option<Object>>() <= SLOT_BYTES, "ハンドルの表の枠が大きすぎる (種類の欄を小さくする)");
+
 /// ハンドルの表。
 #[derive(Debug, Default)]
 pub struct Handles {

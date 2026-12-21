@@ -262,7 +262,7 @@ impl Windows {
         }
     }
 
-    /// `process` のスレッド `id` の終了コード。動いていれば `None`。
+    /// `process` の最初のスレッド (ID はプロセス ID から決まる) の終了コード。動いていれば `None`。
     ///
     /// # 契約
     /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
@@ -270,9 +270,9 @@ impl Windows {
     ///   他は `None` (guest/childproc.golden の exitthread.after) @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self, ProcessId, u32) -> Result<Option<u32>, End>)]
-    pub(crate) fn thread_exit_code(&self, process: ProcessId, id: u32) -> Result<Option<u32>, End> {
-        let recorded = self.core_of(process).and_then(|core| core.records.code(id).ok().flatten());
+    #[flux_rs::spec(fn(&Self, ProcessId) -> Result<Option<u32>, End>)]
+    pub(crate) fn main_thread_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
+        let recorded = self.core_of(process).and_then(|core| core.records.code(super::main_thread_id(core.pid)).ok().flatten());
         match recorded {
             Some(code) => Ok(Some(code)),
             None => self.process_exit_code(process),

@@ -50,13 +50,12 @@ pub struct ChildProcess {
     pub exit: ObjectId,
 }
 
-/// 作った子のプロセスの最初のスレッドのハンドルが指すもの。
+/// 作った子のプロセスの最初のスレッドのハンドルが指すもの。スレッド ID はプロセス ID から決まる ([`crate::win::main_thread_id`])
+/// ので持たない (ハンドルの表の枠に収める)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChildThread {
     /// スレッドの属する kome のプロセス。
     pub process: ProcessId,
-    /// ゲストに見せるスレッド ID。
-    pub id: u32,
     /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
     pub exit: ObjectId,
 }

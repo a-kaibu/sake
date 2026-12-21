@@ -73,7 +73,7 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::ChildThread(child)) => {
-            let code = super::child::reported_exit_code(ctx.thread_exit_code(child.process, child.id)?);
+            let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
             return write_exit_code(ctx, code_out, code);
         }
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),

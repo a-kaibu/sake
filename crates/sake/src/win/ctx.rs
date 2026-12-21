@@ -172,18 +172,18 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.win.process_exit_code(process)
     }
 
-    /// 子のプロセス `process` のスレッド `id` の終了コード (動いていれば `None`)。
+    /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
     ///
     /// # 契約
-    /// - 拒む: [`Windows::thread_exit_code`] の拒むもの
-    /// - 後: [`Windows::thread_exit_code`] の答え
+    /// - 拒む: [`Windows::main_thread_exit_code`] の拒むもの
+    /// - 後: [`Windows::main_thread_exit_code`] の答え
     /// - 変える: なし
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self, kome::ProcessId, u32) -> Result<Option<u32>, End>)]
-    pub(crate) fn thread_exit_code(&self, process: kome::ProcessId, id: u32) -> Result<Option<u32>, End> {
-        self.win.thread_exit_code(process, id)
+    #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
+    pub(crate) fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+        self.win.main_thread_exit_code(process)
     }
 
     /// スレッド `thread` (どのプロセスのものでも) のゲストに見せるプロセス ID とスレッド ID。

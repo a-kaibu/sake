@@ -164,7 +164,7 @@ impl Windows {
         env.kernel.retain_object(parent, exit_signal)?;
         env.kernel.retain_object(parent, thread_exit)?;
         let child = super::kernel32::child::ChildProcess { process, exit: exit_signal };
-        let thread = super::kernel32::child::ChildThread { process, id: thread_id, exit: thread_exit };
+        let thread = super::kernel32::child::ChildThread { process, exit: thread_exit };
         let process_handle = self.core.handles.insert(Object::ChildProcess(child)).ok_or(End::Limit(kome::Resource::HostMemory))?;
         let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
         super::kernel32::child::write_information(parent, env, launch.information, [process_handle.0, thread_handle.0, pid, thread_id])?;

@@ -55,7 +55,7 @@ pub fn child_uses(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 子の module から `self::` 無しで取り込む。
 pub(crate) fn bare_child_use(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("pub use self::queue::Queue;", "pub use queue::Queue;", 1));
+    repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("pub use self::queue::{Queue, Queues};", "pub use queue::{Queue, Queues};", 1));
 }
 
 /// 規則。
