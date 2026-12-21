@@ -649,6 +649,8 @@ sake::guests capture::any_working_host_matches_windows
 sake::guests capture::the_default_host_matches_windows
 sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
+sake::guests cdstest::any_working_host_matches_windows
+sake::guests cdstest::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows
 sake::guests charlower::the_default_host_matches_windows
 sake::guests charlower_matches_japanese_windows
@@ -797,6 +799,8 @@ sake::guests ddpal::any_working_host_matches_windows
 sake::guests ddpal::the_default_host_matches_windows
 sake::guests ddquery::any_working_host_matches_windows
 sake::guests ddquery::the_default_host_matches_windows
+sake::guests ddrate::any_working_host_matches_windows
+sake::guests ddrate::the_default_host_matches_windows
 sake::guests ddraw::any_working_host_matches_windows
 sake::guests ddraw::the_default_host_matches_windows
 sake::guests ddrest::any_working_host_matches_windows

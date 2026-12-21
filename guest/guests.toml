@@ -107,6 +107,11 @@ about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)
 golden = true
 
 [[guest]]
+name = "ddrate"
+about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -544,6 +549,12 @@ codepage = 1252
 [[guest]]
 name = "screen"
 about = "画面の調べのゲスト (`guest/screen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cdstest"
+about = "ChangeDisplaySettingsA の試しのゲスト (`guest/cdstest.c`)。"
 golden = true
 codepage = 1252
 

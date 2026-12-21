@@ -58,6 +58,7 @@ GetMenu@4
 SetWindowPos@28
 IsWindowVisible@4
 EnumDisplaySettingsA@12
+ChangeDisplaySettingsA@8
 CreateCursor@28
 DestroyCursor@4
 GetCursor@0
