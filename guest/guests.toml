@@ -1563,9 +1563,10 @@ codepage = 1252
 
 [[guest]]
 name = "lcmapex"
-about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。"
+about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。全ての UTF-16 単位を 8 つの名前で引くので一度の実行が重く (偽のホストの既定で 2 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
+behaviors = false
 
 [[guest]]
 name = "localesex"
