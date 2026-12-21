@@ -7,7 +7,8 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use crate::win::cases::DsoundCase;
-use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use crate::win::ole32::com::IID_IUNKNOWN;
+use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, playback};
 use crate::end::End;
 use crate::win::ctx::Ctx;

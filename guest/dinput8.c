@@ -144,6 +144,12 @@ void entry(void) {
     create("create.unknown", module, DIRECTINPUT_VERSION, &IID_UNKNOWN);
     create("create.other_iid", module, DIRECTINPUT_VERSION, &IID_DEV8A);
     create("create.version_0700", module, 0x0700u, &IID_DI8A);
+    create("create.version_07ff", module, 0x07ffu, &IID_DI8A);
+    create("create.version_1", module, 1u, &IID_DI8A);
+    create("create.version_0500", module, 0x0500u, &IID_DI8A);
+    create("create.version_0900", module, 0x0900u, &IID_DI8A);
+    create("create.version_max", module, 0xffffffffu, &IID_DI8A);
+    create("create.no_instance_old", NULL, 0x0700u, &IID_DI8A);
     create("create.version_0801", module, 0x0801u, &IID_DI8A);
     create("create.version_0", module, 0u, &IID_DI8A);
     create("create.no_instance", NULL, DIRECTINPUT_VERSION, &IID_DI8A);
@@ -227,6 +233,8 @@ void entry(void) {
     simple("nocoop.acquire", device, 7);
     get_state("nocoop.state", device, 256u);
     simple("nocoop.unacquire", device, 8);
+    simple("nocoop.acquire.second", device, 7);
+    simple("nocoop.unacquire.second", device, 8);
 
     cooperate("coop.0", device, window, 0u);
     cooperate("coop.nonexclusive", device, window, 2u);
@@ -241,6 +249,7 @@ void entry(void) {
     simple("trial.acquire.again", device, 7);
     get_state("trial.state", device, 256u);
     get_state("trial.state.again", device, 256u);
+    get_state("trial.state.255", device, 255u);
     simple("trial.unacquire", device, 8);
 
     cooperate("coop.background", device, window, 10u);
@@ -252,7 +261,11 @@ void entry(void) {
     get_state("background.state.257", device, 257u);
     get_state("background.state.0", device, 0u);
     format("background.format", device, &keyboard_format);
+    format("background.format.bad", device, &bad);
+    format("background.format.null", device, NULL);
     cooperate("background.coop", device, window, 6u);
+    cooperate("background.coop.bad", device, window, 0u);
+    cooperate("background.coop.no_window", device, NULL, 6u);
     simple("background.unacquire", device, 8);
     simple("background.unacquire.again", device, 8);
     get_state("background.state.after", device, 256u);

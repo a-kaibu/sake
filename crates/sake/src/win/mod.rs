@@ -12,6 +12,7 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod dinput8;
 pub mod dsound;
 mod env;
 pub mod error;
@@ -331,6 +332,8 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// DirectInput のオブジェクト。
+    dinput8: dinput8::Dinput8,
     dsound: dsound::Dsound,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
@@ -546,6 +549,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
             ddraw: ddraw::Ddraw::default(),
+            dinput8: dinput8::Dinput8::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),

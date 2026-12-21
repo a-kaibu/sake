@@ -164,14 +164,13 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         Step::Effect(Effect::Hide(hwnd)),
         send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
     ];
-    if ctx.dll().desktop.active == Some(hwnd) {
+    if ctx.dll().desktop.activation.active() == Some(hwnd) {
         let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
-        let behind = ctx.dll().desktop.behind;
-        ctx.dll_mut().desktop.active = None;
-        ctx.dll_mut().desktop.behind = false;
+        let behind = ctx.dll().desktop.activation.behind();
+        ctx.dll_mut().desktop.activation.deactivate();
         // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
         if behind {
             steps.push(Step::DropFocus);

@@ -2186,3 +2186,33 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "swpnoz"
+about = "隠れた枠つきのウィンドウの枠を変える SetWindowPos (SWP_NOZORDER つきの 0x37) を、四つの特別な後ろの窓で確かめるゲスト (`guest/swpnoz.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drivestr"
+about = "ドライブの根の並び GetLogicalDriveStringsA の、大きさごとの書くもの・返す値を確かめるゲスト (`guest/drivestr.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput8"
+about = "DirectInput 8 の作る・照会・装置・データの形式・協調レベル・取得・状態の答えの行列のゲスト (`guest/dinput8.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputfg"
+about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputscan"
+about = "DirectInput 8 のキーボードの、全ての走査コードから番号 (DIK_*) への対応のゲスト (`guest/dinputscan.c`、体験版 e155)。"
+golden = true
+codepage = 1252

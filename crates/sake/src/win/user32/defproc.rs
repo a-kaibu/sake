@@ -217,7 +217,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             let reply = set_title(ctx, handle, lparam)?;
             let shown = ctx.dll().window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
             // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
-            let active = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
+            let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
             let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
             match reply {
                 Reply::Return(TRUE) if shown => seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
@@ -251,7 +251,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
         WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
-            if ctx.dll().desktop.active != Some(handle) {
+            if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(API, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
@@ -389,7 +389,7 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Resu
     if wparam != 1 {
         return Err(unsupported(API, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.active != Some(handle) {
+    if ctx.dll().desktop.activation.active() != Some(handle) {
         return Err(unsupported(API, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;

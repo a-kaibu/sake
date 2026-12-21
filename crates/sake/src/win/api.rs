@@ -46,6 +46,8 @@ pub enum Dll {
     Comctl32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
+    /// DirectInput 8。
+    Dinput8,
     /// DirectSound。
     Dsound,
     /// GDI。
@@ -78,7 +80,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 17] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -90,6 +92,7 @@ impl Dll {
             Dll::Advapi32 => "advapi32",
             Dll::Comctl32 => "comctl32",
             Dll::Ddraw => "ddraw",
+            Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
             Dll::Kernel32 => "kernel32",
@@ -120,6 +123,7 @@ impl Dll {
             Dll::Advapi32 => &super::advapi32::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
+            Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,

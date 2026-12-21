@@ -1,8 +1,11 @@
 /*
  * DirectInput 8 のキーボードの状態と前面 (体験版 e155、NeXAS の使い方): 協調レベル DISCL_NONEXCLUSIVE | DISCL_FOREGROUND の
  * 装置を前面のウィンドウで取得し、SendInput で押したキーごとに GetDeviceState の変わった番号 (DIK_*) を書く。続けて、同じ
- * プロセスの別のウィンドウへ前面を移したときの GetDeviceState と Acquire、戻してから取り直したとき、キーを押したまま取得した
- * とき、DISCL_BACKGROUND の装置が前面を失っても続くかを書く。
+ * プロセスの別のスレッドのウィンドウへ前面を移したときの GetDeviceState と Acquire、戻してから取り直したとき、キーを押したまま
+ * 取得したとき、DISCL_BACKGROUND の装置と協調レベルを据えていない装置が前面を失っても続くかを書く。
+ *
+ * キーを送る前に、前面がこのプロセスのウィンドウであることを毎回確かめ、違えば送らずに終える (人の使う機械で動かしても、
+ * 他のアプリへキーを送らない)。
  */
 #include "out.h"
 #include "input.h"
@@ -47,6 +50,9 @@ static BYTE state[256];
 static HWND window;
 static HWND peer;
 static HANDLE idle;
+static volatile LONG asked;
+static volatile LONG answered;
+static DWORD peer_result;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -105,6 +111,11 @@ static void show_state(const char *name, void *device) {
 
 static void press(WORD vk, WORD scan, DWORD flags) {
     INPUT input;
+    HWND front = GetForegroundWindow();
+    if (front != window && front != peer) {
+        put("guard: not foreground, no key sent\r\n");
+        ExitProcess(3);
+    }
     input.type = INPUT_KEYBOARD;
     input.u.ki.vk = vk;
     input.u.ki.scan = scan;
@@ -122,12 +133,59 @@ static void foreground(const char *name, HWND hwnd) {
     put(GetForegroundWindow() == hwnd ? "  now=it\r\n" : "  now=other\r\n");
 }
 
+/* 別のスレッドのウィンドウ: 初めて頼まれたときに見せ、頼まれるたびに前面になる。頼みが負なら壊して終わる。 */
+static DWORD WINAPI peer_thread(LPVOID parameter) {
+    MSG msg;
+    LONG done;
+    DWORD shown = 0;
+    peer = CreateWindowExA(0, "SakeDinputFg", "two", WS_POPUP, 300, 100, 200, 150, NULL, NULL, (HINSTANCE)parameter, NULL);
+    answered = 1;
+    done = 1;
+    for (;;) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&msg);
+        }
+        if (asked < 0) {
+            break;
+        }
+        if (asked > done) {
+            done = asked;
+            if (!shown) {
+                ShowWindow(peer, SW_SHOWNORMAL);
+                shown = 1;
+            }
+            peer_result = (DWORD)SetForegroundWindow(peer);
+            while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+                DispatchMessageA(&msg);
+            }
+            answered = done;
+        }
+        WaitForSingleObject(idle, 5);
+    }
+    DestroyWindow(peer);
+    return 0;
+}
+
+/* 別のスレッドのウィンドウを前面にする。届いたメッセージは配らずに待つ。 */
+static void to_peer(const char *name) {
+    LONG turn = answered + 1;
+    asked = turn;
+    while (answered != turn) {
+        WaitForSingleObject(idle, 5);
+    }
+    line(name, peer_result);
+    put(GetForegroundWindow() == peer ? "  now=it\r\n" : "  now=other\r\n");
+}
+
 static void *keyboard(void *input, DWORD flags) {
     void *device = NULL;
     if (SLOT(input, 3, CREATEDEVICE)(input, &KEYBOARD, &device, NULL) != 0 || SLOT(device, 11, SETFORMAT)(device, &keyboard_format) != 0) {
         ExitProcess(2);
     }
-    result("coop", SLOT(device, 13, SETCOOP)(device, window, flags));
+    if (flags != 0) {
+        SetLastError(MARK);
+        result("coop", SLOT(device, 13, SETCOOP)(device, window, flags));
+    }
     return device;
 }
 
@@ -136,6 +194,9 @@ void entry(void) {
     void *input = NULL;
     void *front;
     void *back;
+    void *plain;
+    HANDLE thread;
+    DWORD id;
     DWORD i;
     DWORD press_index;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -146,7 +207,10 @@ void entry(void) {
     wc.class_name = "SakeDinputFg";
     line("class", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeDinputFg", "one", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
-    peer = CreateWindowExA(0, "SakeDinputFg", "two", WS_POPUP, 300, 100, 200, 150, NULL, NULL, wc.instance, NULL);
+    thread = CreateThread(NULL, 0, peer_thread, wc.instance, 0, &id);
+    while (answered == 0) {
+        WaitForSingleObject(idle, 5);
+    }
     line("windows", window != NULL && peer != NULL);
     if (DirectInput8Create(wc.instance, 0x0800u, &IID_DI8A, &input, NULL) != 0) {
         ExitProcess(1);
@@ -187,6 +251,7 @@ void entry(void) {
     press(0x41, 0x1E, 0);
     press(0xA0, 0x2A, 0);
     show_state("two.state", front);
+    SetLastError(MARK);
     result("held.unacquire", SLOT(front, 8, PLAIN)(front));
     show_state("held.state.unacquired", front);
     acquire("held.acquire", front);
@@ -200,13 +265,18 @@ void entry(void) {
 
     back = keyboard(input, 10u);
     acquire("back.acquire", back);
+    plain = keyboard(input, 0u);
+    acquire("plain.acquire", plain);
     press(0x41, 0x1E, 0);
     show_state("both.front", front);
     show_state("both.back", back);
+    show_state("both.plain", plain);
 
-    ShowWindow(peer, SW_SHOWNORMAL);
-    foreground("peer.foreground", peer);
+    to_peer("peer.foreground");
+    show_state("lost.state.unpumped", front);
+    settle();
     show_state("lost.back", back);
+    show_state("lost.plain", plain);
     show_state("lost.state", front);
     show_state("lost.state.again", front);
     settle();
@@ -215,6 +285,7 @@ void entry(void) {
     show_state("lost.state.after", front);
     press(0x41, 0x1E, KEYEVENTF_KEYUP);
     show_state("lost.back.up", back);
+    show_state("lost.plain.up", plain);
 
     foreground("return.foreground", window);
     settle();
@@ -222,29 +293,34 @@ void entry(void) {
     acquire("return.acquire", front);
     show_state("return.state.acquired", front);
 
-    ShowWindow(peer, SW_SHOWNORMAL);
-    foreground("again.peer", peer);
+    to_peer("again.peer");
     settle();
     foreground("again.window", window);
     settle();
     show_state("again.state", front);
     show_state("again.state.again", front);
     acquire("again.acquire", front);
-    foreground("third.peer", peer);
+    to_peer("third.peer");
     settle();
     acquire("third.acquire", front);
     foreground("third.window", window);
     settle();
     acquire("third.acquire.back", front);
-    foreground("fourth.peer", peer);
+    to_peer("fourth.peer");
     settle();
+    SetLastError(MARK);
     result("fourth.unacquire", SLOT(front, 8, PLAIN)(front));
     show_state("fourth.state", front);
 
     line("front.release", SLOT(front, 2, REFFN)(front));
     line("back.release", SLOT(back, 2, REFFN)(back));
+    line("plain.release", SLOT(plain, 2, REFFN)(plain));
     line("input.release", SLOT(input, 2, REFFN)(input));
-    line("destroy.peer", (DWORD)DestroyWindow(peer));
+    foreground("last.window", window);
+    settle();
+    asked = -1;
+    line("peer.ended", WaitForSingleObject(thread, 5000));
+    settle();
     line("destroy.window", (DWORD)DestroyWindow(window));
     put("dinputfg: end\r\n");
     ExitProcess(42);

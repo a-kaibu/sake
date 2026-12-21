@@ -36,8 +36,6 @@ static void show(const char *name, DWORD got, DWORD expected) {
     put_hex(got - expected);
     put(" error=");
     put_hex(error);
-    put(" touched=");
-    put_hex(touched());
     put(" first=");
     put_hex((DWORD)buffer[0] & 0xFFu);
     put("\r\n");
@@ -81,10 +79,12 @@ void entry(void) {
     SetLastError(MARK);
     got = GetLogicalDriveStringsA(chars, buffer);
     show("one_short", got, chars + 1);
+    line("one_short.wrote_all", touched() == chars + 1);
     fill();
     SetLastError(MARK);
-    got = GetLogicalDriveStringsA(4u, buffer);
-    show("four", got, chars + 1);
+    got = GetLogicalDriveStringsA(chars - 1, buffer);
+    show("two_short", got, chars + 1);
+    line("two_short.wrote", touched());
     fill();
     SetLastError(MARK);
     got = GetLogicalDriveStringsA(1u, buffer);
@@ -97,10 +97,6 @@ void entry(void) {
     SetLastError(MARK);
     got = GetLogicalDriveStringsA(0u, NULL);
     show("zero.null", got, chars + 1);
-    fill();
-    SetLastError(MARK);
-    got = GetLogicalDriveStringsA(0x104u, NULL);
-    show("null", got, chars + 1);
     put("drivestr: end\r\n");
     ExitProcess(42);
 }
