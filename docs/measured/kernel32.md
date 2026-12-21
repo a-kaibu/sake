@@ -278,7 +278,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
 
 - CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
-- 最初は番号 0 の "[System Process]" (親 0、優先度 0)、次は番号 4 の "System" (親 0、優先度 8)。普通の優先度の自分は 8。
+- 最初は番号 0 の "[System Process]" (親 0、優先度 0)、次は番号 4 の "System" (親 0、優先度 8)。普通の優先度の自分は 8 (CI の windows-2025 は低めの優先度で動くので 6)。
 - Process32First・Process32Next は成功して最後のエラーを変えない。dwSize と、szExeFile の終わりの 0 の後は書かない。まだ読んでいない写しの Process32Next は最初の項目。写しごとに位置を持つ。
 - 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
