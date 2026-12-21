@@ -193,7 +193,30 @@ wait_alertable_without_apcs	1	全ての BOOL
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 class_dll_release_rule	1	paths::Release::refused: 四つの真偽の全ての組
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
-path_rules_never_panic	10	path::rules: 長さ 0 から 3 の任意の単位の文字列と長さ 0 から 2 の任意の拡張子、全ての形 (W・A の 1252 と 932) と全ての働き。止まらない、位置と書く範囲の上限
+path_remove_file_spec_never_panics	10	path::rules の PathRemoveFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_file_name_never_panics	10	path::rules の PathFindFileName: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_extension_never_panics	10	path::rules の PathFindExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_backslash_never_panics	10	path::rules の PathRemoveBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_add_backslash_never_panics	10	path::rules の PathAddBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_strip_path_never_panics	10	path::rules の PathStripPath: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_relative_never_panics	10	path::rules の PathIsRelative: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_never_panics	10	path::rules の PathIsUnc: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_root_never_panics	10	path::rules の PathIsRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_strip_to_root_never_panics	10	path::rules の PathStripToRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_skip_root_never_panics	10	path::rules の PathSkipRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_next_component_never_panics	10	path::rules の PathFindNextComponent: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_get_drive_number_never_panics	10	path::rules の PathGetDriveNumber: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_extension_never_panics	10	path::rules の PathRemoveExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_unquote_spaces_never_panics	10	path::rules の PathUnquoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_blanks_never_panics	10	path::rules の PathRemoveBlanks: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_file_spec_never_panics	10	path::rules の PathIsFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_args_never_panics	10	path::rules の PathRemoveArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_get_args_never_panics	10	path::rules の PathGetArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_server_never_panics	10	path::rules の PathIsUncServer: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_server_share_never_panics	10	path::rules の PathIsUncServerShare: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_quote_spaces_never_panics	10	path::rules の PathQuoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_add_extension_never_panics	10	path::rules の PathAddExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_rename_extension_never_panics	10	path::rules の PathRenameExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_first_call	1	path::first_call: 初めの呼び出しの全ての状態、全ての族、全ての働き
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
 find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の終わり

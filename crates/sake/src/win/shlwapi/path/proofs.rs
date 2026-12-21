@@ -36,13 +36,10 @@ const OPS: [Op; 24] = [
 ];
 
 /// 長さ 0 から 3 の任意の単位の文字列 (A は 0x00-0xFF、W は全ての単位、終わりの 0 は中に無い) と長さ 0 から 2 の任意の
-/// 拡張子に、全ての形の全ての働きを施しても止まらず、返す位置は文字列の長さ以下で、バッファは文字列と終わりの 0 より
-/// 短くならず、文字列の後ろへ書くのは拡張子と `\`・`"` と終わりの 0 の分 (長さ + 拡張子の長さ + 2) まで。
-#[kani::proof]
-#[kani::unwind(10)]
-fn path_rules_never_panic() {
-    let len: usize = kani::any_where(|&n| n <= 3);
-    let ext_len: usize = kani::any_where(|&n| n <= 2);
+/// 拡張子に、全ての形の `op` を施しても止まらず、返す位置は文字列の長さ以下 (PathAddBackslash は長さ + 1 以下) で、バッファは文字列と終わりの 0 より短くならず、
+/// 文字列の後ろへ書くのは拡張子と `\`・`"` と終わりの 0 の分 (長さ + 拡張子の長さ + 2) まで。証明は働きごとに分ける
+/// (全ての働きを一つにすると CI の 300 秒で終わらない)。
+fn never_panics(op: Op) {
     let form = match kani::any::<u8>() % 3 {
         0 => Form::Wide,
         1 => Form::Ansi(CodePage::Western),
@@ -54,19 +51,194 @@ fn path_rules_never_panic() {
         kani::assume(wide || raw <= 0xFF);
         raw
     };
-    let text: Vec<u16> = (0..len).map(|_| unit()).collect();
-    let ext: Vec<u16> = (0..ext_len).map(|_| unit()).collect();
-    let op = OPS[usize::from(kani::any::<u8>()) % OPS.len()];
-    let mut buffer = Buffer::new(&text);
-    let answer = apply(form, op, &text, &ext, &mut buffer);
-    if let Answer::Place(Some(place)) = answer {
-        assert!(place <= text.len());
+    // 長さは決まった値ごとに確かめる (記号の長さでは、繰り返しを長さで止められず展開の上限まで広がる)。
+    for len in 0..=3usize {
+        // 拡張子を読むのは PathAddExtension と PathRenameExtension だけ (他の働きは空の拡張子で同じ)。
+        let longest_ext = if matches!(op, Op::AddExtension | Op::RenameExtension) { 2 } else { 0 };
+        for ext_len in 0..=longest_ext {
+            let text: Vec<u16> = (0..len).map(|_| unit()).collect();
+            let ext: Vec<u16> = (0..ext_len).map(|_| unit()).collect();
+            let mut buffer = Buffer::new(&text);
+            let answer = apply(form, op, &text, &ext, &mut buffer);
+            if let Answer::Place(Some(place)) = answer {
+                // PathAddBackslash は足した `\` の後ろの終わりの 0 を指す (長さ + 1 まで)。
+                assert!(place <= text.len() + usize::from(op == Op::AddBackslash));
+            }
+            if let Answer::Number(number) = answer {
+                assert!((-1..26).contains(&number));
+            }
+            assert!(buffer.units().len() > text.len());
+            assert!(buffer.units().len() <= text.len() + ext.len() + 3);
+        }
     }
-    if let Answer::Number(number) = answer {
-        assert!((-1..26).contains(&number));
-    }
-    assert!(buffer.units().len() > text.len());
-    assert!(buffer.units().len() <= text.len() + ext.len() + 3);
+}
+
+/// [`never_panics`] を PathRemoveFileSpec の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_remove_file_spec_never_panics() {
+    never_panics(Op::RemoveFileSpec);
+}
+
+/// [`never_panics`] を PathFindFileName の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_find_file_name_never_panics() {
+    never_panics(Op::FindFileName);
+}
+
+/// [`never_panics`] を PathFindExtension の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_find_extension_never_panics() {
+    never_panics(Op::FindExtension);
+}
+
+/// [`never_panics`] を PathRemoveBackslash の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_remove_backslash_never_panics() {
+    never_panics(Op::RemoveBackslash);
+}
+
+/// [`never_panics`] を PathAddBackslash の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_add_backslash_never_panics() {
+    never_panics(Op::AddBackslash);
+}
+
+/// [`never_panics`] を PathStripPath の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_strip_path_never_panics() {
+    never_panics(Op::StripPath);
+}
+
+/// [`never_panics`] を PathIsRelative の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_relative_never_panics() {
+    never_panics(Op::IsRelative);
+}
+
+/// [`never_panics`] を PathIsUnc の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_unc_never_panics() {
+    never_panics(Op::IsUnc);
+}
+
+/// [`never_panics`] を PathIsRoot の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_root_never_panics() {
+    never_panics(Op::IsRoot);
+}
+
+/// [`never_panics`] を PathStripToRoot の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_strip_to_root_never_panics() {
+    never_panics(Op::StripToRoot);
+}
+
+/// [`never_panics`] を PathSkipRoot の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_skip_root_never_panics() {
+    never_panics(Op::SkipRoot);
+}
+
+/// [`never_panics`] を PathFindNextComponent の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_find_next_component_never_panics() {
+    never_panics(Op::FindNextComponent);
+}
+
+/// [`never_panics`] を PathGetDriveNumber の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_get_drive_number_never_panics() {
+    never_panics(Op::GetDriveNumber);
+}
+
+/// [`never_panics`] を PathRemoveExtension の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_remove_extension_never_panics() {
+    never_panics(Op::RemoveExtension);
+}
+
+/// [`never_panics`] を PathUnquoteSpaces の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_unquote_spaces_never_panics() {
+    never_panics(Op::UnquoteSpaces);
+}
+
+/// [`never_panics`] を PathRemoveBlanks の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_remove_blanks_never_panics() {
+    never_panics(Op::RemoveBlanks);
+}
+
+/// [`never_panics`] を PathIsFileSpec の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_file_spec_never_panics() {
+    never_panics(Op::IsFileSpec);
+}
+
+/// [`never_panics`] を PathRemoveArgs の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_remove_args_never_panics() {
+    never_panics(Op::RemoveArgs);
+}
+
+/// [`never_panics`] を PathGetArgs の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_get_args_never_panics() {
+    never_panics(Op::GetArgs);
+}
+
+/// [`never_panics`] を PathIsUncServer の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_unc_server_never_panics() {
+    never_panics(Op::IsUncServer);
+}
+
+/// [`never_panics`] を PathIsUncServerShare の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_is_unc_server_share_never_panics() {
+    never_panics(Op::IsUncServerShare);
+}
+
+/// [`never_panics`] を PathQuoteSpaces の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_quote_spaces_never_panics() {
+    never_panics(Op::QuoteSpaces);
+}
+
+/// [`never_panics`] を PathAddExtension の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_add_extension_never_panics() {
+    never_panics(Op::AddExtension);
+}
+
+/// [`never_panics`] を PathRenameExtension の規則に。
+#[kani::proof]
+#[kani::unwind(10)]
+fn path_rename_extension_never_panics() {
+    never_panics(Op::RenameExtension);
 }
 
 /// 初めの呼び出し: 測った PathRemoveFileSpecA だけが一度だけ ERROR_SXS_KEY_NOT_FOUND にし、W は最後のエラーを変えず、済んだ後は

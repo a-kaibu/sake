@@ -1,11 +1,11 @@
 //! 根と接頭辞の形 (ドライブ、UNC、W の `\\?\` の接頭辞) の規則。どれも guest/pathgrid.h の格子から決めた。
 
-use super::{BACKSLASH, COLON, Form, NUL, QUESTION, at, heads};
+use super::{BACKSLASH, COLON, Form, NUL, QUESTION, at, find_head};
 
 /// ASCII の英字か (ドライブの文字。é や全角の英字は入らない、guest/pathgrid.h の手で選んだ文字列)。
 ///
 /// # 契約
-/// - 後: A-Z か a-z なら真 @kani(path_rules_never_panic)
+/// - 後: A-Z か a-z なら真 @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
@@ -16,7 +16,7 @@ pub(super) const fn alpha(unit: u16) -> bool {
 /// 位置 `i` から `X:` (X は ASCII の英字) か。
 ///
 /// # 契約
-/// - 後: `i` の単位が英字で次が `:` なら真 @kani(path_rules_never_panic)
+/// - 後: `i` の単位が英字で次が `:` なら真 @kani(path_get_drive_number_never_panics)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外は 0)
 #[flux_rs::spec(fn(&[u16], usize) -> bool)]
@@ -27,7 +27,7 @@ pub(super) fn drive_at(s: &[u16], i: usize) -> bool {
 /// 文字列 `s` が ASCII の `prefix` で始まるか (`fold` なら英字の大小を区別しない)。
 ///
 /// # 契約
-/// - 後: 先頭の `prefix` の長さの単位が `prefix` と等しい (`fold` なら ASCII の大文字を小文字にして) @kani(path_rules_never_panic)
+/// - 後: 先頭の `prefix` の長さの単位が `prefix` と等しい (`fold` なら ASCII の大文字を小文字にして) @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16], &[u8], bool) -> bool)]
@@ -63,7 +63,7 @@ pub(super) fn prefixed_disk(form: Form, s: &[u16]) -> bool {
 /// PathGetDriveNumber は W でも ASCII の英字だけ ([`drive_at`])。
 ///
 /// # 契約
-/// - 後: 先頭が根のドライブの文字で次が `:` なら真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 先頭が根のドライブの文字で次が `:` なら真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -81,7 +81,7 @@ pub(super) const VOLUME_END: usize = 48;
 /// 字がある `\\?\VO<U+30BD>UME{..}` は根でない)。
 ///
 /// # 契約
-/// - 後: W で、`\\?\` に大小を区別しない `Volume`、`{`、8-4-4-4-12 の 16 進と `-`、`}` が続けば真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: W で、`\\?\` に大小を区別しない `Volume`、`{`、8-4-4-4-12 の 16 進と `-`、`}` が続けば真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -107,7 +107,7 @@ pub(super) fn prefixed_volume(form: Form, s: &[u16]) -> bool {
 /// `\\?` で始まる。
 ///
 /// # 契約
-/// - 後: 先頭の 3 単位が `\\?` なら真 @kani(path_rules_never_panic)
+/// - 後: 先頭の 3 単位が `\\?` なら真 @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -118,7 +118,7 @@ pub(super) fn question(s: &[u16]) -> bool {
 /// `\\` で始まり、3 単位目が `?` でない (UNC の名前)。
 ///
 /// # 契約
-/// - 後: `\\` で始まり `\\?` でなければ真 @kani(path_rules_never_panic)
+/// - 後: `\\` で始まり `\\?` でなければ真 @kani(path_is_unc_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -130,12 +130,12 @@ pub(super) fn plain_unc(s: &[u16]) -> bool {
 /// guest/pathgrid.ja-golden の `\\L\`)。
 ///
 /// # 契約
-/// - 後: `i` 以後の初めの字の頭の `\` の次の位置と真、無ければ文字列の長さと偽 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_rules_never_panic)
+/// - 後: `i` 以後の初めの字の頭の `\` の次の位置と真、無ければ文字列の長さと偽 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 位置はどの値でも (終わりで止まる)
 #[flux_rs::spec(fn(Form, &[u16], usize) -> (bool, usize))]
 pub(super) fn next_segment(form: Form, s: &[u16], i: usize) -> (bool, usize) {
-    match heads(form.walk(), s).into_iter().find(|&place| place >= i && at(s, place) == BACKSLASH) {
+    match find_head(form.walk(), s, i, BACKSLASH) {
         Some(place) => (true, place.saturating_add(1)),
         None => (false, s.len()),
     }

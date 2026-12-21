@@ -147,7 +147,7 @@ impl Buffer {
 /// 位置 `i` の単位 (文字列の外は終わりの 0)。
 ///
 /// # 契約
-/// - 後: `i` が長さより小さければその単位、他は 0 @kani(path_rules_never_panic)
+/// - 後: `i` が長さより小さければその単位、他は 0 @kani(path_remove_file_spec_never_panics)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外は 0)
 #[flux_rs::spec(fn(&[u16], usize) -> u16)]
@@ -178,42 +178,75 @@ fn cut_trimmed(form: Form, s: &[u16], buffer: &mut Buffer, t: usize) {
 /// `limit` より前の最後の字の頭 (前の字の位置)。
 ///
 /// # 契約
-/// - 後: `heads` のうち `limit` より小さい最後のもの @kani(path_rules_never_panic)
+/// - 後: 0 から [`step`] で歩いた頭のうち `limit` より小さい最後のもの @kani(path_remove_file_spec_never_panics)
 /// - 拒む: 空の文字列か `limit` が 0 なら `None`
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Walk, &[u16], usize) -> Option<usize>)]
 fn head_before(walk: Walk, s: &[u16], limit: usize) -> Option<usize> {
     let mut found = None;
-    for head in heads(walk, s) {
-        if head >= limit {
-            break;
-        }
-        found = Some(head);
+    let mut place = 0usize;
+    while place < s.len() && place < limit {
+        found = Some(place);
+        place = step(walk, s, place);
     }
     found
 }
 
-/// 字の頭の位置の並び (`Walk::Japanese` では 932 の先頭のバイトと次の単位を一つの字とする。次が終わりなら 1 単位)。
+/// 位置 `place` の字の次の字の頭 (`Walk::Japanese` では 932 の先頭のバイトと次の単位を一つの字とする。次が終わりなら 1 単位)。
+/// 字の頭を、確保なしに 0 から [`step`] で歩く (Kani が繰り返しを文字列の長さで止められる)。
 ///
 /// # 契約
-/// - 後: 0 から始まり、頭は増え、全て長さより小さい @kani(path_rules_never_panic)
+/// - 後: `place` より大きく、`place + 2` 以下 @kani(path_remove_file_spec_never_panics)
 ///
-/// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
-#[flux_rs::spec(fn(Walk, &[u16]) -> Vec<usize>)]
-fn heads(walk: Walk, s: &[u16]) -> Vec<usize> {
-    let mut found = Vec::new();
+/// 篩型で絞らない: 位置はどの値でも (足すだけ)
+#[flux_rs::spec(fn(Walk, &[u16], usize) -> usize)]
+fn step(walk: Walk, s: &[u16], place: usize) -> usize {
+    let width = match walk {
+        Walk::Japanese if u8::try_from(at(s, place)).is_ok_and(cp932::is_lead) && place.saturating_add(1) < s.len() => 2,
+        Walk::Japanese | Walk::Single => 1,
+    };
+    place.saturating_add(width)
+}
+
+/// `from` 以後の字の頭で、単位が `unit` の初めのもの。
+///
+/// # 契約
+/// - 拒む: そのような字の頭が無ければ `None`
+/// - 後: 0 から [`step`] で歩いた頭のうち `from` 以上で `unit` の初めのもの @kani(path_find_next_component_never_panics)
+///
+/// 篩型で絞らない: 位置はどの値でも (歩くだけ)
+#[flux_rs::spec(fn(Walk, &[u16], usize, u16) -> Option<usize>)]
+fn find_head(walk: Walk, s: &[u16], from: usize, unit: u16) -> Option<usize> {
     let mut place = 0usize;
     while place < s.len() {
-        found.push(place);
-        let unit = at(s, place);
-        let width = match walk {
-            Walk::Japanese if u8::try_from(unit).is_ok_and(cp932::is_lead) && place.saturating_add(1) < s.len() => 2,
-            Walk::Japanese | Walk::Single => 1,
-        };
-        place = place.saturating_add(width);
+        if place >= from && at(s, place) == unit {
+            return Some(place);
+        }
+        place = step(walk, s, place);
     }
-    found
+    None
+}
+
+/// `from` 以上 `to` 未満の字の頭で、単位が `unit` の最後のものと、その数。
+///
+/// # 契約
+/// - 後: 0 から [`step`] で歩いた頭のうち範囲の中で `unit` のものの最後 (無ければ `None`) と数 @kani(path_remove_file_spec_never_panics)
+///
+/// 篩型で絞らない: 位置はどの値でも (歩くだけ)
+#[flux_rs::spec(fn(Walk, &[u16], usize, usize, u16) -> (Option<usize>, usize))]
+fn heads_of(walk: Walk, s: &[u16], from: usize, to: usize, unit: u16) -> (Option<usize>, usize) {
+    let mut place = 0usize;
+    let mut last = None;
+    let mut count = 0usize;
+    while place < s.len() && place < to {
+        if place >= from && at(s, place) == unit {
+            last = Some(place);
+            count = count.saturating_add(1);
+        }
+        place = step(walk, s, place);
+    }
+    (last, count)
 }
 
 /// PathRemoveFileSpec: 最後の部分を消す。消せば真。
@@ -221,7 +254,7 @@ fn heads(walk: Walk, s: &[u16]) -> Vec<usize> {
 /// # 契約
 /// - 変える: buffer
 /// - 後: 空なら偽で変えない。根 (W は `\\?\X:` も) の後ろの最後の `\` で切る (前の字も `\` ならそれも 0、それが UNC の根の
-///   最後の `\` なら次の単位も 0)。`\` が無ければ根の後ろを 0 にし、根だけなら偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+///   最後の `\` なら次の単位も 0)。`\` が無ければ根の後ろを 0 にし、根だけなら偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_remove_file_spec_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
@@ -230,7 +263,7 @@ pub(crate) fn remove_file_spec(form: Form, s: &[u16], buffer: &mut Buffer) -> bo
         return false;
     }
     let root = file_spec_root(form, s);
-    let last = heads(form.walk(), s).into_iter().rfind(|&i| i >= root && at(s, i) == BACKSLASH);
+    let (last, _) = heads_of(form.walk(), s, root, s.len(), BACKSLASH);
     if let Some(slash) = last
         && slash != root
     {
@@ -295,7 +328,7 @@ fn file_spec_root(form: Form, s: &[u16]) -> usize {
 /// 区切り (`\` と `/`) か。
 ///
 /// # 契約
-/// - 後: `\` か `/` なら真 @kani(path_rules_never_panic)
+/// - 後: `\` か `/` なら真 @kani(path_find_file_name_never_panics)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
@@ -307,53 +340,64 @@ const fn separator(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 区切り (`\`・`/`、と区切りで分けた部分に一つだけある `:`) のうち、次の字が区切りでも終わりでもない最後のものの次の
-///   位置。無ければ 0 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+///   位置。無ければ 0 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_find_file_name_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> usize)]
 pub(crate) fn find_file_name(form: Form, s: &[u16]) -> usize {
-    let heads = heads(form.walk(), s);
+    // 一度の歩きで決める: `:` が切るかは、その部分が終わる (区切りか文字列の終わり) までに `:` が一つだけかで分かる。部分の
+    // `:` の切れ目はその部分を閉じる区切りより前なので、部分の終わりで先に `:` の切れ目を、次に区切りの切れ目を当てる。
     let mut last = 0usize;
-    for (n, &i) in heads.iter().enumerate() {
+    let mut colons = 0usize;
+    let mut colon_cut = None;
+    let mut i = 0usize;
+    while i < s.len() {
         let unit = at(s, i);
-        let cuts = separator(unit) || (unit == COLON && lone_colon(form, s, i));
-        let next = heads.get(n.saturating_add(1)).map_or(NUL, |&j| at(s, j));
-        if cuts && next != NUL && !separator(next) {
-            last = heads.get(n.saturating_add(1)).copied().unwrap_or(s.len());
+        let following = step(form.walk(), s, i);
+        let next = at(s, following);
+        let opens = next != NUL && !separator(next);
+        if separator(unit) {
+            if colons == 1
+                && let Some(cut) = colon_cut
+            {
+                last = cut;
+            }
+            colons = 0;
+            colon_cut = None;
+            if opens {
+                last = following;
+            }
+        } else if unit == COLON {
+            colons = colons.saturating_add(1);
+            colon_cut = if opens { Some(following) } else { None };
         }
+        i = following;
+    }
+    if colons == 1
+        && let Some(cut) = colon_cut
+    {
+        last = cut;
     }
     last
-}
-
-/// 位置 `i` の `:` が、区切り (`\`・`/`) で分けた部分の中の唯一の `:` か。
-///
-/// # 契約
-/// - 後: `i` を含む部分 (前後の区切りの間) の字の頭の `:` の数が 1 なら真 @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
-#[flux_rs::spec(fn(Form, &[u16], usize) -> bool)]
-fn lone_colon(form: Form, s: &[u16], i: usize) -> bool {
-    let heads = heads(form.walk(), s);
-    let start = heads.iter().copied().rfind(|&j| j < i && separator(at(s, j))).map_or(0, |j| j.saturating_add(1));
-    let end = heads.iter().copied().find(|&j| j > i && separator(at(s, j))).unwrap_or(s.len());
-    heads.iter().filter(|&&j| j >= start && j < end && at(s, j) == COLON).count() == 1
 }
 
 /// PathFindExtension: 拡張子の `.` の位置 (無ければ終わり)。
 ///
 /// # 契約
-/// - 後: 最後の `\` か空白より後ろの最後の `.` の位置、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 最後の `\` か空白より後ろの最後の `.` の位置、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_find_extension_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> usize)]
 pub(crate) fn find_extension(form: Form, s: &[u16]) -> usize {
     let mut dot = None;
-    for i in heads(form.walk(), s) {
+    let mut i = 0usize;
+    while i < s.len() {
         match at(s, i) {
             BACKSLASH | SPACE => dot = None,
             DOT => dot = Some(i),
             _ => {}
         }
+        i = step(form.walk(), s, i);
     }
     dot.unwrap_or(s.len())
 }
@@ -361,18 +405,18 @@ pub(crate) fn find_extension(form: Form, s: &[u16]) -> usize {
 /// 最後の字の頭 (空なら 0)。
 ///
 /// # 契約
-/// - 後: 字の頭の最後、空なら 0 @kani(path_rules_never_panic)
+/// - 後: 字の頭の最後、空なら 0 @kani(path_remove_backslash_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> usize)]
 fn last_head(form: Form, s: &[u16]) -> usize {
-    heads(form.walk(), s).last().copied().unwrap_or(0)
+    head_before(form.walk(), s, s.len()).unwrap_or(0)
 }
 
 /// PathIsRoot。
 ///
 /// # 契約
-/// - 後: [`root_only`]。A は `\\?` で始まれば偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: [`root_only`]。A は `\\?` で始まれば偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -384,7 +428,7 @@ pub(crate) fn is_root(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 最後の字の頭 (空なら 0) を返し、それが `\` で [`is_root`] が偽なら 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 最後の字の頭 (空なら 0) を返し、それが `\` で [`is_root`] が偽なら 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_remove_backslash_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> usize)]
@@ -402,7 +446,7 @@ pub(crate) fn remove_backslash(form: Form, s: &[u16], buffer: &mut Buffer) -> us
 /// - 拒む: 長さ + 1 が MAX_PATH 以上なら `None`
 /// - 変える: buffer
 /// - 後: 長さ + 1 が MAX_PATH 以上 (259 単位以上、guest/pathgrid.h の `#259`) なら `None` で変えない。空なら 0。最後の字が `\` でなければ終わりに `\` と 0 を書いて
-///   長さ + 1、他は長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+///   長さ + 1、他は長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_add_backslash_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> Option<usize>)]
@@ -421,7 +465,7 @@ pub(crate) fn add_backslash(form: Form, s: &[u16], buffer: &mut Buffer) -> Optio
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: ファイルの名前が先頭でなければ、名前と終わりの 0 を先頭へ写す (後ろの単位はそのまま) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: ファイルの名前が先頭でなければ、名前と終わりの 0 を先頭へ写す (後ろの単位はそのまま) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_strip_path_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer))]
@@ -437,7 +481,7 @@ pub(crate) fn strip_path(form: Form, s: &[u16], buffer: &mut Buffer) {
 /// PathIsRelative。
 ///
 /// # 契約
-/// - 後: 空なら真。`\` か `X:` (X は ASCII の英字) で始まれば偽、他は真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 空なら真。`\` か `X:` (X は ASCII の英字) で始まれば偽、他は真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_relative_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -448,7 +492,7 @@ pub(crate) fn is_relative(s: &[u16]) -> bool {
 /// PathIsUNC。
 ///
 /// # 契約
-/// - 後: `\\` で始まり、3 単位目が `?` でない (W は `\\?\UNC\` も) なら真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: `\\` で始まり、3 単位目が `?` でない (W は `\\?\UNC\` も) なら真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_unc_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -460,7 +504,7 @@ pub(crate) fn is_unc(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 空なら偽で変えない。根が無ければ (A は `\\?` で始まるときも) 先頭を 0 にして偽。他は根の後ろで [`cut_trimmed`] して真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 空なら偽で変えない。根が無ければ (A は `\\?` で始まるときも) 先頭を 0 にして偽。他は根の後ろで [`cut_trimmed`] して真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_strip_to_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
@@ -481,7 +525,7 @@ pub(crate) fn strip_to_root(form: Form, s: &[u16], buffer: &mut Buffer) -> bool 
 ///
 /// # 契約
 /// - 拒む: 根が無い、`\` の続かない `X:`、A の `\\?` は `None`
-/// - 後: `X:` に `\` が続かなければ `None`、A の `\\?` は `None`、他は [`after_root`] @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: `X:` に `\` が続かなければ `None`、A の `\\?` は `None`、他は [`after_root`] @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_skip_root_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> Option<usize>)]
@@ -496,7 +540,7 @@ pub(crate) fn skip_root(form: Form, s: &[u16]) -> Option<usize> {
 ///
 /// # 契約
 /// - 拒む: 空なら `None`
-/// - 後: 空なら `None`。初めの字の頭の `\` の次 (それも `\` ならその次)、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 空なら `None`。初めの字の頭の `\` の次 (それも `\` ならその次)、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_find_next_component_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> Option<usize>)]
@@ -504,7 +548,7 @@ pub(crate) fn find_next_component(form: Form, s: &[u16]) -> Option<usize> {
     if s.is_empty() {
         return None;
     }
-    let Some(slash) = heads(form.walk(), s).into_iter().find(|&i| at(s, i) == BACKSLASH) else { return Some(s.len()) };
+    let Some(slash) = find_head(form.walk(), s, 0, BACKSLASH) else { return Some(s.len()) };
     let after = slash.saturating_add(1);
     Some(if at(s, after) == BACKSLASH { after.saturating_add(1) } else { after })
 }
@@ -512,7 +556,7 @@ pub(crate) fn find_next_component(form: Form, s: &[u16]) -> Option<usize> {
 /// PathGetDriveNumber: `X:` の X の番号 (A=0)、無ければ -1。W は `\\?\` を飛ばす。
 ///
 /// # 契約
-/// - 後: (W は `\\?\` の後ろの) 先頭が ASCII の英字と `:` なら 0 から 25、他は -1 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: (W は `\\?\` の後ろの) 先頭が ASCII の英字と `:` なら 0 から 25、他は -1 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_get_drive_number_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> i32)]
@@ -529,7 +573,7 @@ pub(crate) fn drive_number(form: Form, s: &[u16]) -> i32 {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: [`find_extension`] が終わりでなければ、その位置を 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: [`find_extension`] が終わりでなければ、その位置を 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_remove_extension_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer))]
@@ -544,7 +588,7 @@ pub(crate) fn remove_extension(form: Form, s: &[u16], buffer: &mut Buffer) {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 先頭と最後の単位が `"` (一つの `"` だけでもよい) なら、間を先頭へ写して 0 を書き、元の最後の位置も 0 にして真。他は偽で変えない @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 先頭と最後の単位が `"` (一つの `"` だけでもよい) なら、間を先頭へ写して 0 を書き、元の最後の位置も 0 にして真。他は偽で変えない @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_unquote_spaces_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&[u16], &mut Buffer) -> bool)]
@@ -564,7 +608,7 @@ pub(crate) fn unquote_spaces(s: &[u16], buffer: &mut Buffer) -> bool {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 空なら変えない。先頭の空白を飛ばした残りを先頭へ写して 0 を書き、残りの最後の空白の並びの初めも 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 空なら変えない。先頭の空白を飛ばした残りを先頭へ写して 0 を書き、残りの最後の空白の並びの初めも 0 にする @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_remove_blanks_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&[u16], &mut Buffer))]
@@ -589,7 +633,7 @@ pub(crate) fn remove_blanks(s: &[u16], buffer: &mut Buffer) {
 /// 位置 `i` から続く空白の数。
 ///
 /// # 契約
-/// - 後: `i` から空白でない単位か終わりまでの単位の数 @kani(path_rules_never_panic)
+/// - 後: `i` から空白でない単位か終わりまでの単位の数 @kani(path_remove_blanks_never_panics)
 ///
 /// 篩型で絞らない: 位置はどの値でも (終わりで止まる)
 #[flux_rs::spec(fn(&[u16], usize) -> usize)]
@@ -604,30 +648,32 @@ fn spaces_from(s: &[u16], i: usize) -> usize {
 /// PathIsFileSpec。
 ///
 /// # 契約
-/// - 後: 字の頭に `\` も `:` も無ければ真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 字の頭に `\` も `:` も無ければ真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_file_spec_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
 pub(crate) fn is_file_spec(form: Form, s: &[u16]) -> bool {
-    !heads(form.walk(), s).into_iter().any(|i| matches!(at(s, i), BACKSLASH | COLON))
+    find_head(form.walk(), s, 0, BACKSLASH).is_none() && find_head(form.walk(), s, 0, COLON).is_none()
 }
 
 /// `"` の外の初めの空白の位置 (無ければ `None`)。
 ///
 /// # 契約
 /// - 拒む: `"` の外に空白が無ければ `None`
-/// - 後: 字の頭を歩き、`"` で内と外を替え、外の初めの空白の位置 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_rules_never_panic)
+/// - 後: 字の頭を歩き、`"` で内と外を替え、外の初めの空白の位置 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_get_args_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> Option<usize>)]
 fn first_bare_space(form: Form, s: &[u16]) -> Option<usize> {
     let mut quoted = false;
-    for i in heads(form.walk(), s) {
+    let mut i = 0usize;
+    while i < s.len() {
         match at(s, i) {
             SPACE if !quoted => return Some(i),
             QUOTE => quoted = !quoted,
             _ => {}
         }
+        i = step(form.walk(), s, i);
     }
     None
 }
@@ -635,7 +681,7 @@ fn first_bare_space(form: Form, s: &[u16]) -> Option<usize> {
 /// PathGetArgs: 引数の初めの位置 (無ければ終わり)。
 ///
 /// # 契約
-/// - 後: `"` の外の初めの空白の後ろの空白を全て越えた位置、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: `"` の外の初めの空白の後ろの空白を全て越えた位置、無ければ文字列の長さ @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_get_args_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> usize)]
@@ -649,7 +695,7 @@ pub(crate) fn get_args(form: Form, s: &[u16]) -> usize {
 /// # 契約
 /// - 変える: buffer
 /// - 後: `"` の外に空白が無ければ変えない。あれば初めの空白を 0 にし、引数 ([`get_args`]) があれば初めの空白から引数の前までを
-///   全て 0 にする (引数が無ければ後ろの空白は残る、guest/pathgrid.h の `   `) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+///   全て 0 にする (引数が無ければ後ろの空白は残る、guest/pathgrid.h の `   `) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_remove_args_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer))]
@@ -667,7 +713,7 @@ pub(crate) fn remove_args(form: Form, s: &[u16], buffer: &mut Buffer) {
 /// PathIsUNCServer: `\\server` (後ろに `\` が無い)。
 ///
 /// # 契約
-/// - 後: `\\` で始まり 3 単位目が `?` でなく (`\\?` は偽、guest/pathgrid.h の `\\?`) 3 単位目から、または W の `\\?\UNC\` の後ろに `\` が無ければ真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: `\\` で始まり 3 単位目が `?` でなく (`\\?` は偽、guest/pathgrid.h の `\\?`) 3 単位目から、または W の `\\?\UNC\` の後ろに `\` が無ければ真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_unc_server_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -679,13 +725,13 @@ pub(crate) fn is_unc_server(form: Form, s: &[u16]) -> bool {
     } else {
         return false;
     };
-    !heads(form.walk(), s).into_iter().any(|i| i >= start && at(s, i) == BACKSLASH)
+    find_head(form.walk(), s, start, BACKSLASH).is_none()
 }
 
 /// PathIsUNCServerShare: `\\server\share` (後ろに `\` がちょうど一つ)。
 ///
 /// # 契約
-/// - 後: `\\` (W は `\\?\UNC\`) の後ろに `\` がちょうど一つなら真。`\\?` の他の形は偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: `\\` (W は `\\?\UNC\`) の後ろに `\` がちょうど一つなら真。`\\?` の他の形は偽 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_is_unc_server_share_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16]) -> bool)]
@@ -697,19 +743,19 @@ pub(crate) fn is_unc_server_share(form: Form, s: &[u16]) -> bool {
     } else {
         return false;
     };
-    heads(form.walk(), s).into_iter().filter(|&i| i >= start && at(s, i) == BACKSLASH).count() == 1
+    heads_of(form.walk(), s, start, s.len(), BACKSLASH).1 == 1
 }
 
 /// PathQuoteSpaces: 空白があれば `"` で囲む。囲めば真。
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 字の頭に空白があり、長さ + 3 が MAX_PATH より小さければ、`"`・文字列・`"`・0 を書いて真。他は偽で変えない @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 字の頭に空白があり、長さ + 3 が MAX_PATH より小さければ、`"`・文字列・`"`・0 を書いて真。他は偽で変えない @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_quote_spaces_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
 pub(crate) fn quote_spaces(form: Form, s: &[u16], buffer: &mut Buffer) -> bool {
-    if !heads(form.walk(), s).into_iter().any(|i| at(s, i) == SPACE) || s.len().saturating_add(3) >= MAX_PATH {
+    if find_head(form.walk(), s, 0, SPACE).is_none() || s.len().saturating_add(3) >= MAX_PATH {
         return false;
     }
     let mut quoted = vec![QUOTE];
@@ -723,7 +769,7 @@ pub(crate) fn quote_spaces(form: Form, s: &[u16], buffer: &mut Buffer) -> bool {
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 拡張子 ([`find_extension`]) があるか、長さと `ext` の長さの和が MAX_PATH 以上なら偽で変えない。他は終わりに `ext` と 0 を書いて真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 拡張子 ([`find_extension`]) があるか、長さと `ext` の長さの和が MAX_PATH 以上なら偽で変えない。他は終わりに `ext` と 0 を書いて真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_add_extension_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
@@ -741,7 +787,7 @@ pub(crate) fn add_extension(form: Form, s: &[u16], ext: &[u16], buffer: &mut Buf
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: 拡張子の位置と `ext` の長さの和が MAX_PATH 以上なら偽で変えない。他は拡張子の位置から `ext` と 0 を書いて真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rules_never_panic)
+/// - 後: 拡張子の位置と `ext` の長さの和が MAX_PATH 以上なら偽で変えない。他は拡張子の位置から `ext` と 0 を書いて真 @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid::the_default_host_matches_windows) @kani(path_rename_extension_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]

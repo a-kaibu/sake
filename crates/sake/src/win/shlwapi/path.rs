@@ -148,7 +148,7 @@ const DOT_EXE: [u16; 4] = [0x2E, 0x65, 0x78, 0x65];
 ///
 /// # 契約
 /// - 変える: buffer
-/// - 後: [`rules`] の該当する関数の答えと、書き換えたバッファ @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_rules_never_panic)
+/// - 後: [`rules`] の該当する関数の答えと、書き換えたバッファ @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_remove_file_spec_never_panics) @kani(path_add_extension_never_panics)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (規則に渡すだけ)
 #[flux_rs::spec(fn(Form, Op, &[u16], &[u16], &mut Buffer) -> Answer)]
