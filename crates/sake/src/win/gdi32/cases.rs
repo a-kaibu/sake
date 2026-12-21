@@ -165,6 +165,7 @@ cases! {
         UnmeasuredJoin = "測っていないジョインの値",
         UnmeasuredLineStyle = "測っていない線の種類",
         UnmeasuredSystemFont = "測っていない形の機械のフォント (太字・斜体の合成、面と違う太さ・下線・打ち消し線・文字集合・PANOSE・文字の範囲、英語でない名前で選んだ面)",
+        UnmeasuredLanguageInfo = "GetFontLanguageInfo を測っていないフォント",
         UnmeasuredWideMetrics = "TEXTMETRICW を測っていないフォント (既定のフォント、OS/2 の無いフォント、測っていない文字の範囲・文字集合・PANOSE)",
         UnopenableFontFile = "開けない・共有できない・4 GiB を超える・読み込みを出せないフォントのファイル (測っていない)",
         UnreadableBitmapInfo = "読めない BITMAPINFO",

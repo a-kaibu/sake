@@ -53,6 +53,12 @@ fn every_japanese_golden_has_a_test() {
     }
 }
 
+/// `guest/dxfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dxfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dxfont"), Ok(()));
+}
+
 /// `guest/fontfam.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontfam_matches_japanese_windows() {

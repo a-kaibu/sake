@@ -6097,6 +6097,7 @@ unsupported = [
     "Kernel32Case::AddressInComObject",
     "Kernel32Case::AddressInDibPixels",
     "Kernel32Case::AddressInSurfacePixels",
+    "Kernel32Case::AddressInScriptTables",
     "Kernel32Case::RelocatedWritablePage",
     "Kernel32Case::AddressInGateOrSystem",
 ]

@@ -26,6 +26,7 @@ pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::usp10::cases::Usp10Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -123,4 +124,6 @@ pub enum Case {
     Imm32(Imm32Case),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
+    /// usp10 の使い方。
+    Usp10(Usp10Case),
 }

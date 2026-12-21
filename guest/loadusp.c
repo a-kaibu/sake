@@ -93,6 +93,8 @@ void entry(void) {
     got = load("full", "C:\\Windows\\system32\\usp10.dll");
     load("again", "C:\\Windows\\system32\\usp10.dll");
     load("bare_again", "usp10.dll");
+    entry_of(got, "ScriptItemize");
+    entry_of(got, "ScriptShape");
     drop(got);
     drop(got);
     present("one_left");

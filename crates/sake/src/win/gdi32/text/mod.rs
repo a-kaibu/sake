@@ -24,6 +24,7 @@ use super::Hgdi;
 
 mod wire;
 mod encoding;
+pub(in crate::win) mod measured;
 mod metrics;
 
 pub(crate) use metrics::memfont_extra;
@@ -33,7 +34,7 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
     api!(Gdi32, "GetTextMetricsW", get_text_metrics_w),
     api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
@@ -42,6 +43,7 @@ pub static APIS: [Api; 8] = [
     api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
     api!(Gdi32, "GetTextFaceA", get_text_face_a),
     api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
+    api!(Gdi32, "GetFontLanguageInfo", get_font_language_info),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -200,6 +202,11 @@ fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsA";
+    if let Some(font) = measured_of(ctx, dc) {
+        let mut bytes: Vec<u8> = font.wide.iter().take(11).flat_map(|word| word.to_le_bytes()).collect();
+        bytes.extend_from_slice(&font.tail);
+        return written_true(ctx, API, out, &bytes);
+    }
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
         let (longs, italic) = memfont_longs(API, ttf, logical)?;
         let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
@@ -218,6 +225,35 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     default_font(ctx, API, dc)?;
     let bytes = wire::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
     written_true(ctx, API, out, &bytes)
+}
+
+/// DC に選んだフォントの、測った答え (今の ANSI コードページの Windows のもの)。
+///
+/// # 契約
+/// - 拒む: [`Gdi::measured_font`] の拒むものなら `None`
+/// - 後: 測ったフォントの答え @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, u32) -> Option<&measured::MeasuredFont>)]
+fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static measured::MeasuredFont> {
+    ctx.dll().measured_font(dc, ctx.core().code_page)
+}
+
+/// GetFontLanguageInfo: 選んだフォントの、文字の並べ替えや合成の要る性質の印。
+///
+/// # 契約
+/// - 拒む: DC でないか、測っていないフォントなら `Unsupported`
+/// - 後: 測ったフォントの印。最後のエラーは変えない @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
+fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "GetFontLanguageInfo";
+    let font = measured_of(ctx, dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
+    Ok(Reply::Return(font.language))
 }
 
 /// 登録したフォントの TEXTMETRIC の 11 個の LONG と斜体のバイト ([`truetype::metrics`](super::text::truetype::metrics)、overhang 0、縦横比 96)。
@@ -262,6 +298,9 @@ fn system_longs(m: &system::Metrics) -> [i64; 11] {
 fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsW";
     let unmeasured = || unsupported(API, Gdi32Case::UnmeasuredWideMetrics);
+    if let Some(font) = measured_of(ctx, dc) {
+        return written_true(ctx, API, out, &crate::guest::le_bytes(&font.wide));
+    }
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
         let os2 = ttf.os2.ok_or_else(unmeasured)?;
         let (mut longs, italic) = memfont_longs(API, ttf, logical)?;

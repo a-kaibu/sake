@@ -27,6 +27,8 @@ freed=0x00000000 error=0x0000007e
 full null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
 again null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
 bare_again null=0x00000000 error=0x000004d2 path=C:\Windows\system32\usp10.dll
+ScriptItemize=0x00000001 error=0x000004d2
+ScriptShape=0x00000001 error=0x000004d2
 free=0x00000001 error=0x000004d2
 free=0x00000001 error=0x000004d2
 one_left=0x00000001 error=0x000004d2

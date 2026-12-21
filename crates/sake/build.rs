@@ -24,6 +24,9 @@
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
 //!
+//! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
+//! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
+//!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
@@ -39,6 +42,8 @@ mod literal;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
+#[path = "build/dxfont.rs"]
+mod dxfont;
 #[path = "build/halftone.rs"]
 mod halftone;
 #[path = "build/indexed.rs"]
@@ -91,6 +96,17 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Err
     table.push_str(&fontlist::generate_families(&fs::read(&fontfam)?).map_err(|error| format!("{}: {error}", fontfam.display()))?);
     fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
     Ok([fontenum, fontenum_932, fontfam])
+}
+
+/// 文字の種類の表とフォントごとの測った値を guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) から書き、二つの golden のパスを返す。
+fn dxfont_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let western = guest.join("dxfont.golden");
+    emit(out, &western, "scripts_table.rs", dxfont::scripts)?;
+    let japanese = guest.join("dxfont.ja-golden");
+    println!("cargo:rerun-if-changed={}", japanese.display());
+    let table = dxfont::fonts(&fs::read_to_string(&western)?, &fs::read_to_string(&japanese)?).map_err(|error| format!("{}: {error}", western.display()))?;
+    fs::write(out.join("measured_fonts_table.rs"), literal::readable(&table))?;
+    Ok([western, japanese])
 }
 
 /// SystemParametersInfoA の表を guest/spi.golden と、最初の呼び出しの golden ([`spi::FIRST_ACTIONS`]) から `OUT_DIR/spi_table.rs` に書く。
@@ -161,7 +177,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
+    let dxfont = dxfont_tables(&guest, &out)?;
     let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    files.extend(dxfont);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

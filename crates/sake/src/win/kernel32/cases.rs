@@ -9,6 +9,7 @@ cases! {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
         AddressInGateOrSystem = "sake の境界の入口やシステムの範囲のアドレス",
         AddressInHeap = "ヒープの区画の中のアドレス",
+        AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",
         AddressInTls = "スレッドの TLS の区画の中のアドレス",
         AddressOutsideUserRange = "利用者の範囲の外のアドレス",

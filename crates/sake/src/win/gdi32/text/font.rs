@@ -91,6 +91,18 @@ impl Font {
         Font { header, face, bound: Bound::Nothing }
     }
 
+    /// 名前の前の 7 語。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの 7 語 @test(sake::guests dxfont::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u32; 7])]
+    pub(super) const fn header(&self) -> &[u32; 7] {
+        &self.header
+    }
+
     /// 対応づいた登録したフォントの登録の番号。対応づいていなければ `None`。
     ///
     /// # 契約
