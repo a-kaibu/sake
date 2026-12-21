@@ -90,25 +90,27 @@ fn multiplications_never_panic_and_stay_in_width() {
 
 /// 16・32 ビットは SAT の割り算の回路が大きく、CI の時間に収まらない。その幅は
 /// tests/exec.rs の性質試験と、checks/x86-oracle の実 CPU との比較が確かめる。
-fn unsigned_division_is_exact(width: Width) {
-    let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    match alu::div(width, low, high, divisor) {
-        Ok((pair, _)) => {
-            let mask = u64::from(width.mask());
-            let dividend = ((u64::from(high) & mask) << width.bits()) | (u64::from(low) & mask);
-            let divisor = u64::from(divisor) & mask;
-            assert!(u64::from(pair.high) < divisor);
-            assert_eq!(u64::from(pair.low) * divisor + u64::from(pair.high), dividend);
-        }
-        Err(DivideError::ByZero) => assert_eq!(divisor & width.mask(), 0),
-        Err(DivideError::Overflow) => assert_ne!(divisor & width.mask(), 0),
-    }
-}
-
 #[kani::proof]
 #[kani::unwind(1)]
 fn unsigned_division_is_exact_in_8_bits() {
-    unsigned_division_is_exact(Width::W8);
+    let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let hi = u16::from(high.to_le_bytes()[0]);
+    let lo = u16::from(low.to_le_bytes()[0]);
+    let denominator = u16::from(divisor.to_le_bytes()[0]);
+
+    match alu::div(Width::W8, low, high, divisor) {
+        Ok((pair, _)) => {
+            assert!(denominator != 0 && hi < denominator);
+            let q = u16::from(u8::try_from(pair.low).expect("8-bit quotient"));
+            let rem = u16::from(u8::try_from(pair.high).expect("8-bit remainder"));
+            assert!(rem < denominator);
+            // The maximum product plus remainder is 255 * 255 + 255,
+            // which fits in 16 bits without wrapping.
+            assert_eq!(q * denominator + rem, (hi << 8) | lo);
+        }
+        Err(DivideError::ByZero) => assert_eq!(denominator, 0),
+        Err(DivideError::Overflow) => assert!(denominator != 0 && hi >= denominator),
+    }
 }
 
 #[kani::proof]
