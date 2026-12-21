@@ -219,7 +219,7 @@ fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Ma
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }

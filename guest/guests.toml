@@ -2207,6 +2207,56 @@ about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) �
 golden = true
 
 [[guest]]
+name = "toolhelp"
+about = "プロセスの一覧の写し (CreateToolhelp32Snapshot・Process32First・Process32Next) の最初・次・自分の項目、終わり、大きさの誤り、写しでないハンドルを確かめるゲスト (`guest/toolhelp.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "apistub"
+about = "kernel32 の関数の入口の機械語 (移すだけの関数の形) と、入口のページの VirtualQuery の答えを確かめるゲスト (`guest/apistub.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "username"
+about = "利用者の名前 (GetUserNameA) の入れ物の大きさごとの答えを確かめるゲスト (`guest/username.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "classstyle"
+about = "クラスの様式 (GetClassLongA・SetClassLongA の GCL_STYLE) の読み書きと、同じクラスの他のウィンドウと GetClassInfoA からの見え方を確かめるゲスト (`guest/classstyle.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "wvsprintf"
+about = "引数の列の番地を受け取る書式 (wvsprintfA) の数・幅・文字列を確かめるゲスト (`guest/wvsprintf.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "uef"
+about = "置いた未処理の例外の関数の答えごとの UnhandledExceptionFilter の答えを確かめるゲスト (`guest/uef.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "invalall"
+about = "全てのウィンドウの InvalidateRect (hWnd が NULL) の答えと、その後の描き直しを確かめるゲスト (`guest/invalall.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "endstray"
+about = "BeginPaint を呼ばない EndPaint (NULL・返した後・GetDC の DC) の答えと、残る更新の領域を確かめるゲスト (`guest/endstray.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "enddisp"
+about = "描き直しを済ませずに戻る WM_PAINT の手続きの後の、DispatchMessageA と UpdateWindow の消去を確かめるゲスト (`guest/enddisp.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "dsdesc7"
+about = "DirectSoundCreate の装置の、DirectX 7 の 0x24 バイトの DSBUFFERDESC と一次バッファの旗を確かめるゲスト (`guest/dsdesc7.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
 name = "comdsound"
 about = "CoCreateInstance で作る DirectSound の装置 (引数の行列・Initialize の前後の方法・参照の数) と CoTaskMemAlloc・CoTaskMemFree のゲスト (`guest/comdsound.c`、体験版 7766)。"
 golden = true

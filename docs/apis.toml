@@ -96,6 +96,13 @@ verified = ["syncw.golden: semaphore.mono, semaphore.unity, semaphore.named, sem
 
 [[api]]
 module = "kernel32"
+name = "CreateToolhelp32Snapshot"
+contract = "TH32CS_SNAPPROCESS (と TH32CS_INHERIT): 今のプロセスの一覧の写しのハンドル。写しは後から変わらず、プロセスの番号の引数は見ない。最後のエラーは変えない。写しのハンドルを待つと WAIT_FAILED と ERROR_ACCESS_DENIED、閉じると TRUE、二度目は ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::SnapshotFlags", "Kernel32Case::ExeNameNotInAnsiTable"]
+verified = ["toolhelp.golden: create, frozen.threads, frozen.total, later.more_threads, flags.process_ignored, flags.inherit, wait, close, close.again"]
+
+[[api]]
+module = "kernel32"
 name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
@@ -214,6 +221,13 @@ unsupported = []
 verified = ["sysmisc.golden: info.error, info.architecture, info.reserved, info.page_size, info.minimum, info.maximum, info.processor_type, info.granularity, info.active_mask_is_system_mask, info.processors_are_mask_bits, info.level_is_family, info.revision_is_model_stepping"]
 
 [[api]]
+module = "advapi32"
+name = "GetUserNameA"
+contract = "利用者の名前 (sake は shell32 の特別なフォルダーと同じ sake) を終わりの 0 まで書き、大きさへ書いた長さ (終わりの 0 を含む) を書いて TRUE。最後のエラーは変えない。大きさが足りなければ (NULL の入れ物の大きさ 0 も) 入れ物に触れず、大きさへ要る長さの倍を書いて ERROR_INSUFFICIENT_BUFFER で FALSE。"
+unsupported = []
+verified = ["username.golden: first, size, longer_than_one, full, exact, short, one, zero, null.zero"]
+
+[[api]]
 module = "kernel32"
 name = "HeapSetInformation"
 contract = "HeapCompatibilityInformation は長さ 4 未満で ERROR_INSUFFICIENT_BUFFER、値 2 なら TRUE、他は ERROR_GEN_FAILURE、値が読めなければアクセス違反の例外。HeapEnableTerminationOnCorruption は TRUE。HeapOptimizeResources は値の置き場が NULL なら ERROR_INVALID_PARAMETER。他の種類は TRUE。"
@@ -282,6 +296,27 @@ name = "SetFilePointerEx"
 contract = "ファイルの位置を始め・今の位置・終わりから 64 ビットの距離だけ動かし、受け取り先が NULL でなければ新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、ファイルでないハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["fileinfo.golden: move.start, move.begin3, move.current2, move.back1, move.end, move.end-2, move.past, move.past4g, move.huge, move.huge.current, move.negative, move.negative.current, move.negative.null, move.method3, move.null, move.event"]
+
+[[api]]
+module = "kernel32"
+name = "Process32First"
+contract = "写しの最初の項目 (番号 0 の [System Process]) を PROCESSENTRY32 の dwSize の後へ書いて TRUE。名前の終わりの 0 の後と dwSize は変えず、最後のエラーも変えない。dwSize が 296 より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE で、項目に触れずに FALSE。"
+unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
+verified = ["toolhelp.golden: first, first.entry, first.process, first.parent, first.name, first.tail, rewind, rewind.process, size.zero, size.less, size.more, size.much_more"]
+
+[[api]]
+module = "kernel32"
+name = "Process32Next"
+contract = "写しの次の項目 (まだ読んでいない写しなら最初の項目) を Process32First と同じように書いて TRUE。終わりは ERROR_NO_MORE_FILES で FALSE。大きさの誤りは位置を進めない。"
+unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
+verified = ["toolhelp.golden: second, second.entry, second.process, self.found, self.entry, self.parent, self.name, end, end.size, end.again, end.small, rewind.next, size.next, size.next.process, apart.process, fresh.next, fresh.next.process"]
+
+[[api]]
+module = "kernel32"
+name = "UnhandledExceptionFilter"
+contract = "SetUnhandledExceptionFilter の関数を EXCEPTION_POINTERS を渡して呼び、答えが EXCEPTION_CONTINUE_EXECUTION (-1) なら -1、他の答えなら EXCEPTION_EXECUTE_HANDLER (1)。関数が無ければ 1。最後のエラーは変えない。"
+unsupported = []
+verified = ["uef.golden: execute, continue, search, two, minus_two, other_code, none"]
 
 [[api]]
 module = "kernel32"
@@ -1163,9 +1198,9 @@ verified = ["ddraw.golden: create, create.bad_iid"]
 [[api]]
 module = "user32"
 name = "DispatchMessageA"
-contract = "WM_TIMER で lParam があれば、登録したその TIMERPROC を (hwnd, WM_TIMER, 番号, ミリ秒の時刻) で呼び、手続きの EAX を返す。hwnd が NULL なら 0。他はウィンドウの手続きを呼んでその結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "WM_TIMER で lParam があれば、登録したその TIMERPROC を (hwnd, WM_TIMER, 番号, ミリ秒の時刻) で呼び、手続きの EAX を返す。hwnd が NULL なら 0。他はウィンドウの手続きを呼んでその結果を返す。WM_PAINT の手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残り、答えは WM_PAINT の手続きの結果)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::TimerWithoutProc", "User32Case::MessageToOtherThreadWindow"]
-verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.id, timerproc.calls"]
+verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.id, timerproc.calls", "enddisp.golden: dispatch, rest"]
 
 [[api]]
 module = "kernel32"
@@ -1191,9 +1226,9 @@ verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsw
 [[api]]
 module = "user32"
 name = "EndPaint"
-contract = "BeginPaint の DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::GetDcDc", "User32Case::OtherWindowBeginPaintDc", "User32Case::DcNotFromBeginPaint"]
-verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end"]
+contract = "BeginPaint か GetDC のそのウィンドウの DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。hdc が NULL なら何もせずに TRUE で、最後のエラーは ERROR_DC_NOT_FOUND。もう返した DC なら何もせずに TRUE で、最後のエラーは変えない。更新の領域は変えない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::OtherWindowBeginPaintDc", "User32Case::DcNotFromBeginPaint"]
+verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end", "endstray.golden: end, outside, end.again, window, destroy"]
 
 [[api]]
 module = "user32"
@@ -1642,9 +1677,9 @@ verified = ["classexw.golden: wide_membership, cross_w_membership"]
 [[api]]
 module = "user32"
 name = "GetClassLongA"
-contract = "GCL_HICON はクラスのアイコン。最後のエラーは変えない。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
-verified = ["delphiapp.golden: classicon.get, classicon.after"]
+contract = "GCL_HICON はクラスのアイコン、GCL_STYLE はクラスの様式。最後のエラーは変えない。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
+verified = ["delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other"]
 
 [[api]]
 module = "user32"
@@ -4621,9 +4656,9 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 [[api]]
 module = "user32"
 name = "InvalidateRect"
-contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
-unsupported = ["User32Case::AllWindows", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow"]
-verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second"]
+contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow"]
+verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late"]
 
 [[api]]
 module = "user32"
@@ -5441,9 +5476,9 @@ verified = ["capture.golden: release, release.again, after.move.first, after.mov
 [[api]]
 module = "user32"
 name = "ReleaseDC"
-contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL かデスクトップのウィンドウの画面の DC は消して 1 を返す。デスクトップのウィンドウへ返した後の DC を返すと最後のエラーを変えずに 0。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL かデスクトップのウィンドウの画面の DC は消して 1 を返す。デスクトップのウィンドウへ返した後の DC を返すと最後のエラーを変えずに 0。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。そのウィンドウへ最後に返した DC は最後のエラーを変えずに 0。"
 unsupported = ["User32Case::BeginPaintDc", "User32Case::OtherWindowDc", "User32Case::DcNotFromGetDc", "User32Case::ReleasedDisplayDc", "User32Case::DesktopDisplayDc"]
-verified = ["deskdc.golden: release, release.again, release.null", "createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
+verified = ["deskdc.golden: release, release.again, release.null", "createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second", "endstray.golden: release, release.error"]
 
 [[api]]
 module = "kernel32"
@@ -5687,9 +5722,9 @@ verified = ["capture.golden: initial, set.first, after.move.right, after.move.aw
 [[api]]
 module = "user32"
 name = "SetClassLongA"
-contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredNullIcon", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
-verified = ["delphiapp.golden: classicon.set, classicon.after"]
+contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見える。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredNullIcon", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
+verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info"]
 
 [[api]]
 module = "kernel32"
@@ -6184,9 +6219,9 @@ verified = ["window.golden: unregister"]
 [[api]]
 module = "user32"
 name = "UpdateWindow"
-contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
+contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残る)。無ければ何も送らずに TRUE。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
-verified = ["gui.golden: update, update.again, apart.update"]
+verified = ["gui.golden: update, update.again, apart.update", "enddisp.golden: update", "endstray.golden: first, second, rest"]
 
 [[api]]
 module = "version"
@@ -6219,7 +6254,7 @@ verified = ["headless.golden: free.ok", "vquery.golden: virtual.decommit, virtua
 [[api]]
 module = "kernel32"
 name = "VirtualQuery"
-contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。イメージの書き込める節のページは書くまで PAGE_WRITECOPY (実行できれば PAGE_EXECUTE_WRITECOPY) で、ゲストの命令か関数が一度でも書けば (同じ値でも) PAGE_READWRITE になり、並びはその境で切れる。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。見張りのページの権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び。受け取り先が見張りのページなら 0 で最後のエラーは STATUS_GUARD_PAGE_VIOLATION、見張りは外れる。写像の見え方は MEM_MAPPED で、確保の時の権限は見え方の権限 (FILE_MAP_COPY は PAGE_WRITECOPY)、書くまで共有のページは PAGE_WRITECOPY、書いて写したページは PAGE_READWRITE。SEC_RESERVE の写像のまだ確定していないページは MEM_RESERVE。"
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。イメージの書き込める節のページは書くまで PAGE_WRITECOPY (実行できれば PAGE_EXECUTE_WRITECOPY) で、ゲストの命令か関数が一度でも書けば (同じ値でも) PAGE_READWRITE になり、並びはその境で切れる。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。見張りのページの権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び。受け取り先が見張りのページなら 0 で最後のエラーは STATUS_GUARD_PAGE_VIOLATION、見張りは外れる。写像の見え方は MEM_MAPPED で、確保の時の権限は見え方の権限 (FILE_MAP_COPY は PAGE_WRITECOPY)、書くまで共有のページは PAGE_WRITECOPY、書いて写したページは PAGE_READWRITE。SEC_RESERVE の写像のまだ確定していないページは MEM_RESERVE。互換層の関数の入口のページは、kernel32 の関数の入口と同じ MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE (確保の時の権限は PAGE_EXECUTE_WRITECOPY)。"
 unsupported = [
     "Kernel32Case::AddressInHeap",
     "Kernel32Case::AddressInEnvironmentCopy",
@@ -6228,9 +6263,9 @@ unsupported = [
     "Kernel32Case::AddressInDibPixels",
     "Kernel32Case::AddressInSurfacePixels",
     "Kernel32Case::RelocatedWritablePage",
-    "Kernel32Case::AddressInGateOrSystem",
+    "Kernel32Case::AddressInSystem",
 ]
-verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "guard.golden: query.page0:, query.page2:, query.page3:, query.page0_after_read:, query.page1_after_write:, api_out.ret, api_out.error, query.page0_after_api_out:", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect", "imgiat.golden: region, iat", "filemap.golden: view.write.query:, view.read.query:, view.copy.query:, view.copy.query_written:, view.copy.query_second:, reserve.view.query:, view.protect_writecopy.query_written:"]
+verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "guard.golden: query.page0:, query.page2:, query.page3:, query.page0_after_read:, query.page1_after_write:, api_out.ret, api_out.error, query.page0_after_api_out:", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect", "imgiat.golden: region, iat", "filemap.golden: view.write.query:, view.read.query:, view.copy.query:, view.copy.query_written:, view.copy.query_second:, reserve.view.query:, view.protect_writecopy.query_written:", "apistub.golden: state, protect, type, allocation_protect, target.state"]
 
 [[api]]
 module = "kernel32"
@@ -7785,7 +7820,7 @@ unsupported = [
     "DsoundCase::OtherDeviceGuid",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "comdsound.golden: create.cold.made, create.warm.made"]
+verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "dsdesc7.golden: ordinal.same, create, coop", "comdsound.golden: create.cold.made, create.warm.made"]
 
 [[api]]
 module = "dsound"
@@ -7872,19 +7907,20 @@ verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coo
 [[api]]
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
-contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は PRIMARY のみ・bytes 0・形式 NULL。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、旗は PRIMARY だけか CTRLVOLUME か STICKYFOCUS の一つを足したもの (GLOBALFOCUS を足すと出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
-    "DsoundCase::BufferDescNot0x14",
+    "DsoundCase::BufferDescSize",
+    "DsoundCase::PrimaryBufferFlags",
     "DsoundCase::AlgorithmOnVersion7",
     "DsoundCase::NonPcmFormat",
     "DsoundCase::SoundBufferTooLarge",
     "DsoundCase::NotDevice",
     "DsoundCase::Ctrl3dAlgorithm",
 ]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24"]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24"]
 
 [[api]]
 module = "dsound"
@@ -8779,6 +8815,13 @@ name = "GetDpiForMonitor"
 contract = "MDT_EFFECTIVE_DPI で、画面のハンドルなら x と y に 96 を書いて S_OK。画面でないハンドルは E_HANDLE (0x80070006) で何も書かない。最後のエラーは変えない。"
 unsupported = ["ShcoreCase::OtherDpiType", "ShcoreCase::UnwritableReceiver"]
 verified = ["deskname.golden: dpi.effective, dpi.error, dpi.x, dpi.y, dpi.bad, dpi.bad.x, dpi.bad.y"]
+
+[[api]]
+module = "user32"
+name = "wvsprintfA"
+contract = "wsprintfA と同じ書式を、引数の列の番地から読む。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
+unsupported = ["User32Case::PrintfUnmeasuredFormat"]
+verified = ["wvsprintf.golden: numbers, widths, strings, mixed, plain, empty"]
 
 [[api]]
 module = "ole32"

@@ -17,3 +17,4 @@ RegCreateKeyExW@36
 RegQueryValueExW@24
 RegSetValueExW@24
 RegDeleteKeyW@8
+GetUserNameA@8

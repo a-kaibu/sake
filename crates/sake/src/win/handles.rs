@@ -43,6 +43,8 @@ pub enum Object {
     Desktop,
     /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
     Station,
+    /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
+    Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }
 
 /// ハンドルの表。

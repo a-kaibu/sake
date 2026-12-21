@@ -12,3 +12,8 @@
 - KEY_SET_VALUE の無いハンドルへの RegSetValueExW は ERROR_ACCESS_DENIED (5)。
 - RegCreateKeyW の空の名前は渡したキーを開く。RegOpenKeyExW の NULL と空の名前も、開いたキーでも予め決まったキーでも、そのキーを開く。
 - 値の名前もキーの名前も大文字と小文字を区別しない。どの関数も最後のエラーを変えない。
+
+## 利用者の名前 (GetUserNameA、guest/username.golden、808、2026-12-21、体験版 0b71)
+
+- 成功すると大きさへ終わりの 0 を含む長さを書き、最後のエラーを変えない。ちょうどの大きさで成功する。
+- 足りなければ (NULL の入れ物の大きさ 0 も) FALSE と ERROR_INSUFFICIENT_BUFFER で、入れ物には触れず、大きさへは要る長さの倍 (UTF-16 のバイト数) を書く。

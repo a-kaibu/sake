@@ -165,3 +165,4 @@ GetThreadDesktop@4
 GetProcessWindowStation@0
 GetUserObjectInformationA@20
 GetUserObjectInformationW@20
+wvsprintfA@12
