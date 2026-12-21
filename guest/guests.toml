@@ -2186,3 +2186,45 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "exportsdm"
+about = "msdmo.dll・ksuser.dll・ksproxy.ax・olepro32.dll が export する名前を全て書くゲスト (`guest/exportsdm.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "loaddmo"
+about = "関数を作らないシステムの DLL (Msdmo.dll・Ksuser.dll・Ksproxy.ax・olepro32.dll) の後からの読み込みと GetProcAddress のゲスト (`guest/loaddmo.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "spisaver"
+about = "スクリーンセーバーの設定を SystemParametersInfoA で読み、変え、通知つきで変えるゲスト (`guest/spisaver.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolpopup"
+about = "WS_EX_TOOLWINDOW の隠れたポップアップと、大きさ 0 の題名の欄のあるウィンドウを有効にせずに見せる SetWindowPos のゲスト (`guest/toolpopup.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatsb"
+about = "隠れたフォームへの平らなスクロールバー (comctl32 版 6 の FlatSB_*)・RedrawWindow・WM_SETFONT・SetWindowPos のゲスト (`guest/flatsb.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ddenuma"
+about = "DirectDrawEnumerateA の呼び戻しの引数と答えのゲスト (`guest/ddenuma.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bstr"
+about = "oleaut32 の BSTR (SysAllocStringLen・SysReAllocStringLen・SysFreeString) のゲスト (`guest/bstr.c`、体験版 b502 の Delphi の WideString)。"
+golden = true

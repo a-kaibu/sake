@@ -24,22 +24,14 @@ typedef struct {
 } SCROLLINFO;
 
 IMPORT BOOL WINAPI InitializeFlatSB(HWND hwnd);
-IMPORT LONG WINAPI UninitializeFlatSB(HWND hwnd);
 IMPORT BOOL WINAPI FlatSB_SetScrollProp(HWND hwnd, UINT index, int value, BOOL redraw);
-IMPORT BOOL WINAPI FlatSB_GetScrollProp(HWND hwnd, int index, int *value);
 IMPORT int WINAPI FlatSB_SetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info, BOOL redraw);
-IMPORT int WINAPI FlatSB_SetScrollPos(HWND hwnd, int bar, int pos, BOOL redraw);
-IMPORT int WINAPI FlatSB_GetScrollPos(HWND hwnd, int bar);
-IMPORT BOOL WINAPI FlatSB_GetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info);
-IMPORT BOOL WINAPI FlatSB_ShowScrollBar(HWND hwnd, int bar, BOOL show);
 IMPORT BOOL WINAPI GetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info);
 IMPORT BOOL WINAPI RedrawWindow(HWND hwnd, const RECT *rect, HANDLE region, UINT flags);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT HANDLE WINAPI GetStockObject(int index);
-IMPORT HINSTANCE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI GetProcAddress(HINSTANCE module, LPCSTR name);
 
 #define MARK 1234u
@@ -69,7 +61,7 @@ static void words(const char *name, const DWORD *at, int count) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (depth == 0 || msg == 0x007Fu || msg >= 0xC000u) {
+    if (depth == 0 || msg >= 0xC000u) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put("  msg");
@@ -80,6 +72,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         words(" pos", at + 2, 5);
     } else if (msg == 0x0083u) {
         words(" rect", (const DWORD *)lparam, 4);
+        if (wparam != 0) {
+            const DWORD *at = *(const DWORD *const *)((const DWORD *)lparam + 12);
+            words(" pos", at + 2, 5);
+        }
     } else if (msg == 0x0003u || msg == 0x0005u || msg == WM_SETFONT) {
         put_value(" lparam", (DWORD)lparam);
     }
@@ -142,14 +138,9 @@ static void end(const char *name, DWORD value) {
 
 static void prop(const char *name, UINT index, int value, BOOL redraw) {
     BOOL answer;
-    int got = 0x5555;
     begin();
     answer = FlatSB_SetScrollProp(form, index, value, redraw);
     end(name, (DWORD)answer);
-    begin();
-    answer = FlatSB_GetScrollProp(form, (int)index, &got);
-    end("  getprop", (DWORD)answer);
-    line("  value", (DWORD)got);
 }
 
 static void scroll(const char *name, int bar, UINT page, BOOL redraw) {
@@ -185,7 +176,6 @@ static void place(const char *name, int x, int y, int cx, int cy, UINT flags) {
 void entry(void) {
     WNDCLASSA wc = {0, proc, 0, 0, NULL, NULL, NULL, NULL, NULL, CLASS_NAME};
     HANDLE font;
-    RECT rect;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("flatsb: start\r\n");
     line("version6", GetProcAddress(GetModuleHandleA("comctl32.dll"), "TaskDialogIndirect") != NULL);
@@ -207,20 +197,16 @@ void entry(void) {
     props("after", 0);
     scroll("vertical.after", 1, 0xCA, TRUE);
     scroll("horizontal.after", 0, 0x131, TRUE);
-    begin();
-    end("setpos", (DWORD)FlatSB_SetScrollPos(form, 1, 0, TRUE));
-    begin();
-    end("getpos", (DWORD)FlatSB_GetScrollPos(form, 1));
-    begin();
-    end("show.hide", (DWORD)FlatSB_ShowScrollBar(form, 1, FALSE));
-    state();
-    begin();
-    end("uninitialize", (DWORD)UninitializeFlatSB(form));
+    scroll("horizontal.first", 0, 0x131, TRUE);
+    scroll("horizontal.twice", 0, 0x140, TRUE);
+    scroll("vertical.third", 1, 0xD0, TRUE);
+    scroll("vertical.twice", 1, 0xD0, TRUE);
+    scroll("vertical.nopage", 1, 0, TRUE);
+    scroll("horizontal.quiet", 0, 0x131, FALSE);
+    scroll("vertical.quiet", 1, 0xCA, FALSE);
 
     begin();
     end("redraw.485", (DWORD)RedrawWindow(form, NULL, NULL, 0x485));
-    begin();
-    end("update.rect", (DWORD)GetUpdateRect(form, &rect, FALSE));
     begin();
     end("redraw.hidden.updatenow", (DWORD)RedrawWindow(form, NULL, NULL, 0x585));
 

@@ -1,5 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
+use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 
 /// Windows のどのプロセスにも初めから読み込まれている DLL (ntdll・kernel32・kernelbase) と、Windows が覚えているその
@@ -20,6 +21,43 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 /// 一度読み込むと FreeLibrary でも放さない DLL と、それが一緒に読み込む DLL とそのパス (guest/loadexw.golden の
 /// end.user32.dll・end.gdi32.dll)。
 pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
+
+/// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
+/// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct NamedDll {
+    /// DLL の名前 (".dll" を外した小文字)。
+    pub(in crate::win) name: &'static str,
+    /// 名前だけで初めて読み込んだときの最後のエラー (`None` は変えない)。
+    pub(super) loaded: Option<WinError>,
+    /// 全て放したときの最後のエラー (`None` は変えない)。
+    pub(super) released: Option<WinError>,
+}
+
+/// 名前だけの DLL ([`NamedDll`]) の全て。最後のエラーは DLL の初期化と終わりの関数が残すもの (guest/loaddmo.golden の
+/// load・load.again と最後の free)。
+pub(in crate::win) const NAMED_DLLS: [NamedDll; 4] = [
+    NamedDll { name: "ksproxy.ax", loaded: Some(WinError::SUCCESS), released: Some(WinError::INVALID_HANDLE) },
+    NamedDll { name: "ksuser", loaded: None, released: None },
+    NamedDll { name: "msdmo", loaded: Some(WinError::FILE_NOT_FOUND), released: Some(WinError::SUCCESS) },
+    NamedDll { name: "olepro32", loaded: None, released: None },
+];
+
+/// 名前だけの DLL `stem`。
+///
+/// # 契約
+/// - 後: [`NAMED_DLLS`] の同じ名前の行、無ければ `None` @test(sake::guests loaddmo::the_default_host_matches_windows)
+pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
+    NAMED_DLLS.iter().find(|dll| dll.name == stem)
+}
+
+/// 表の DLL `stem` を名前だけで初めて読み込んだときの最後のエラー (`None` は変えない)。
+///
+/// # 契約
+/// - 後: 名前だけの DLL は [`NamedDll::loaded`]、他は 0 @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+pub(super) fn fresh_error(stem: &str) -> Option<WinError> {
+    named_dll(stem).map_or(Some(WinError::SUCCESS), |dll| dll.loaded)
+}
 
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,13 +246,15 @@ fn measured_stem(stem: &str) -> bool {
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約
-/// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL) @test(the_loaded_paths_keep_the_measured_spelling)
+/// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL)。
+///   名前だけの DLL ([`NAMED_DLLS`]、KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
-#[flux_rs::sig(fn(&str) -> String)]
-pub(super) fn named_path(text: &str) -> String {
+#[flux_rs::sig(fn(&str, &str) -> String)]
+pub(super) fn named_path(stem: &str, text: &str) -> String {
+    let directory = if named_dll(stem).is_some() { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
     let tail = if text.contains('.') { "" } else { ".DLL" };
-    [r"C:\Windows\System32\", text, tail].concat()
+    [directory, text, tail].concat()
 }
 
 /// ハンドルの、読み込んだ表の DLL としてのパス。

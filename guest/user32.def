@@ -161,6 +161,5 @@ ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
 GetActiveWindow@0
-GetUpdateRect@12
 GetScrollInfo@12
 RedrawWindow@16

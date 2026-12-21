@@ -1,4 +1,4 @@
-//! Windows 実機の DLL が export する名前 (guest/exports.golden から build/exports.rs が作る表)。
+//! Windows 実機の DLL が export する名前 (guest/exports*.golden から build/exports.rs が作る表)。
 //!
 //! 互換層が関数の表で作る DLL と、Windows に在って互換層が表を持たない DLL (kernelbase・kernel.appcore・combase など) の
 //! `GetProcAddress` は、この表に在る名前だけを在るものとして扱う。
