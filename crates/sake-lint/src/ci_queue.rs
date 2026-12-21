@@ -39,6 +39,8 @@ const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// PR の CI に置かない、shard に分ける変異試験の段。
 const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
 
+/// target とツールチェーンのキャッシュを戻す段。
+const CACHE: &str = "uses: Swatinem/rust-cache@";
 /// closed の run でジョブを動かさない条件。
 const OPEN: &str = "github.event.action != 'closed'";
 /// PR の受ける種類。
@@ -138,6 +140,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     for workflow in [CI, WEEKLY, NIGHTLY] {
+        cache_first(workflow, &jobs(repo.text(workflow)), report);
         for (at, row) in repo.text(workflow).lines().enumerate() {
             if row.trim() == "CARGO_INCREMENTAL: \"1\"" {
                 report.add(workflow, at.saturating_add(1), "ワークフローの env の CARGO_INCREMENTAL=1 は rust-cache の GITHUB_ENV に負けて効かない (scripts/ci/mutants.py が渡す)");
@@ -161,6 +164,17 @@ fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
     }
 }
 
+/// rust-cache で target を戻す前に、target/ の下を使うジョブが無い。鍵が部分一致のとき、rust-cache は戻した後に target/ の
+/// 知らない中身を消す (kikizake の checkout の .git が消え、固定した revision のファイルを読めなくなった)。
+fn cache_first(path: &str, found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
+    for (name, line, body) in found {
+        let Some(cache) = body.iter().position(|row| row.contains(CACHE)) else { continue };
+        if body.iter().take(cache).any(|row| !row.trim_start().starts_with('#') && row.contains(" target/")) {
+            report.add(path, *line, format!("ジョブ {name} が rust-cache より前に target/ の下を使う (鍵が部分一致のとき消される。rust-cache を先に置く)"));
+        }
+    }
+}
+
 /// Kani の証明を crate ごとに一度のコンパイルで解く約束。
 fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
     for step in KANI_STEPS {
@@ -175,6 +189,11 @@ fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
     if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.contains("\"--harness\"") {
         report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、証明を選ばずに呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
     }
+}
+
+/// 自己試験: rust-cache より前に kikizake を target/ の下へ置く。
+fn checkout_before_cache(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen("      # 鍵が部分一致のとき、", "      - run: git clone kikizake target/kikizake-src\n      # 鍵が部分一致のとき、", 1));
 }
 
 /// 自己試験: closed を受けない。
@@ -281,7 +300,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は target/ の下を使う前に戻す",
     check: ci_queue,
-    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
+    breaks: &[checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };
