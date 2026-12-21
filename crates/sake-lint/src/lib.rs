@@ -402,8 +402,29 @@ pub fn breakage(repo: &Repo, id: &str, index: usize) -> Option<Vec<(String, Opti
 /// すべての規則を適用する。
 #[must_use]
 pub fn run(repo: &Repo) -> Vec<Finding> {
-    let mut trees = Trees::new();
-    RULES.iter().flat_map(|rule| check_reusing(rule, repo, &mut trees)).collect()
+    // 構文木はスレッドを越えられないので、スレッドごとに読んだものを使い回し、空いたスレッドが次の規則を取る。
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(RULES.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let worker = || {
+        let mut trees = Trees::new();
+        let mut done = Vec::new();
+        while let Some((at, rule)) = Some(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)).and_then(|at| Some((at, RULES.get(at)?))) {
+            done.push((at, check_reusing(rule, repo, &mut trees)));
+        }
+        done
+    };
+    let mut found: Vec<(usize, Vec<Finding>)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(worker)).collect();
+        workers
+            .into_iter()
+            .flat_map(|thread| match thread.join() {
+                Ok(done) => done,
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect()
+    });
+    found.sort_by_key(|(at, _)| *at);
+    found.into_iter().flat_map(|(_, findings)| findings).collect()
 }
 
 /// 項目ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則と壊し方の自己試験を

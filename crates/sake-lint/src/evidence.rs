@@ -56,7 +56,7 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    // ゲストの C の証明 (CBMC、scripts/ci/kani.sh が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
+    // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
     for (path, text) in repo.under("guest/crt/proofs/", ".c") {
         let mut marked = false;
         for line in text.lines() {
