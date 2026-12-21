@@ -88,8 +88,8 @@ pub enum Then {
         context: u32,
         /// 次に呼ぶ番号。
         next: usize,
-        /// リフレッシュレートの渡し方。
-        refresh: crate::win::ddraw::query::Refresh,
+        /// 渡し方。
+        listing: crate::win::ddraw::query::Listing,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {

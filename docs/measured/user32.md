@@ -146,3 +146,15 @@
 - 1252 の Windows (CI) は、どの引数でも FALSE と ERROR_CALL_NOT_IMPLEMENTED (120) で何も送らない。
 - 932 の Windows (808) は前の状態 (スレッドの初めは TRUE) を返す。状態が変わらなければ何も送らず最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (指すか NULL) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。
 - 切ったままでも、ウィンドウの破棄と次のウィンドウのフォーカスは、入っているときと同じ WM_IME_SETCONTEXT を送る。
+
+## ChangeDisplaySettingsA の試し (CDS_TEST)
+
+2026-12-21 に 808 (2560x1440) と CI の Windows (1024x768、`guest/cdstest.golden`) で測った。
+
+- 答えは DISP_CHANGE_SUCCESSFUL (0) か DISP_CHANGE_BADMODE (-2) だけ。8・16 ビットを求めた試しだけが最後のエラーを
+  ERROR_NO_MORE_FILES (18) にする。
+- dmFields に縦か横の片方だけを立てると、もう片方は今の画面の大きさになる。dmFields が 0 か DEVMODEA が NULL なら成功。
+- dmBitsPerPel の 24 は 32 と同じ。0・1・4・15・64 は無い設定。dmDisplayFrequency の 0 は無い設定。1 (装置の既定) は CI (64 Hz だけの
+  画面) では成功、808 (60・75・100 Hz) では失敗。
+- dmSize が 0x26 までなら成功、0x27 から 0x7B までは縦横の試しが失敗、0x7C から 0x8000 までは同じ答え。0xFFFF は呼び出しの中で
+  access violation (808 と CI の両方)。dmDriverExtra は 0x8000 まで答えを変えない。

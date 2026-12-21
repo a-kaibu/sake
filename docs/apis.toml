@@ -1107,6 +1107,13 @@ verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip
 
 [[api]]
 module = "user32"
+name = "ChangeDisplaySettingsA"
+contract = "CDS_TEST (と CDS_FULLSCREEN) の試しだけを受け、画面は変えない。DEVMODEA が NULL なら 0。求めた設定が EnumDisplaySettingsA の番号の順の設定にあれば DISP_CHANGE_SUCCESSFUL (0)、無ければ DISP_CHANGE_BADMODE (-2)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよく、24 ビットは 32 ビットの設定を、周波数の 1 は今の周波数を指す。dmSize が 0x26 までなら欄を読まないので 0、0x27 から 0x7B までの縦横の試しは -2。dmDriverExtra は答えを変えない。8・16 ビットを求めた試しは最後のエラーを ERROR_NO_MORE_FILES (18) にし、他は変えない。DEVMODEA を読めなければ access violation。"
+unsupported = ["User32Case::DisplayChangeFlags", "User32Case::DevModeOver32K", "User32Case::DevModeCutShort", "User32Case::OtherDevModeFields"]
+verified = ["cdstest.golden: size.0x00000000, size.0x00000027, size.0x0000007c, extra.0x00000000, wh.0x00000320x0x00000258, wh.0x00000321x0x00000258, bits.0x00000008, bits.0x00000018, gone.0x00000010, hz.0x00000001, hz.0x00000040, hz.0x0000003c, fields.0x00080000, flags.0x00000006, null"]
+
+[[api]]
+module = "user32"
 name = "EnumDisplaySettingsA"
 contract = "今の設定は 1024x768・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。番号 39 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
 unsupported = ["User32Case::DeviceName"]
@@ -3324,13 +3331,13 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
+verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddrate.golden: rate.0x00000000, rate.0x00000001, rate.0x00000002, rate.0x00000003"]
 
 [[api]]
 module = "ddraw"
@@ -3391,13 +3398,13 @@ verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, ca
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::GetDisplayMode"
-contract = "参照機の表示 (2560×1440・32 ビット RGB) を構造に書いて DD_OK。dwFlags は 0x4100e。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC2 (0x7c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddcaps.golden: mode"]
+verified = ["ddcaps.golden: mode", "ddrate.golden: now.0x00000007, now.0x00000007.tight, now.0x00000007.words"]
 
 [[api]]
 module = "ddraw"
@@ -6548,13 +6555,13 @@ verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
+verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddrate.golden: old.0x00000001.0x00000001, old.0x00000001.first"]
 
 [[api]]
 module = "ddraw"
@@ -6752,13 +6759,13 @@ verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
+verified = ["ddver.golden: dd2-edm, dd2-edm-n", "ddrate.golden: old.0x00000002.0x00000001, old.0x00000002.first"]
 
 [[api]]
 module = "ddraw"
@@ -6793,12 +6800,12 @@ verified = ["ddver.golden: dd2-getcaps"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC (0x6c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w"]
+verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w", "ddrate.golden: now.0x00000002, now.0x00000002.tight, now.0x00000002.words"]
 
 [[api]]
 module = "ddraw"
@@ -6991,13 +6998,13 @@ verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
+verified = ["ddver.golden: dd4-edm, dd4-edm-n", "ddrate.golden: old.0x00000004.0x00000001, old.0x00000004.first"]
 
 [[api]]
 module = "ddraw"
@@ -7032,12 +7039,12 @@ verified = ["ddver.golden: dd4-getcaps"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC2 (0x7c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w"]
+verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w", "ddrate.golden: now.0x00000004, now.0x00000004.tight, now.0x00000004.words"]
 
 [[api]]
 module = "ddraw"
@@ -7428,12 +7435,12 @@ verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC (0x6c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddlegacy.golden: mode, mode-wh"]
+verified = ["ddlegacy.golden: mode, mode-wh", "ddrate.golden: now.0x00000001, now.0x00000001.tight, now.0x00000001.words"]
 
 [[api]]
 module = "ddraw"

@@ -3,7 +3,8 @@
 //! 試し (CDS_TEST) は画面を変えずに、番号の順の設定 ([`super::SIZES`] と [`super::DEPTHS`]、周波数 [`super::FREQUENCY`]) にあるかだけを
 //! 答える (guest/cdstest.golden の Windows 実機)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよい。24 ビットは 32 ビットの
 //! 設定を指す。Windows は dmSize の分だけ DEVMODEA を読む: dmFields まで届かなければ何も求めないので成功、届いて縦横の全てに
-//! 届かなければ求めた縦横が 0 になって DISP_CHANGE_BADMODE。最後のエラーは変えない。
+//! 届かなければ求めた縦横が 0 になって DISP_CHANGE_BADMODE。周波数の 1 (装置の既定) は今の周波数と同じ。8・16 ビットを求めた試しは
+//! 答えに関わらず最後のエラーを ERROR_NO_MORE_FILES にし、他の試しは最後のエラーを変えない。
 
 #[cfg(kani)]
 mod proofs;
@@ -14,13 +15,13 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::display::{DEPTHS, DM_BITS, DM_SIZE, FREQUENCY, SIZES};
 use crate::win::user32::input::SCREEN;
 
-/// 旗: 試すだけ (CDS_TEST)、全画面の一時の切り替え (CDS_FULLSCREEN)。
-const CDS_TEST: u32 = 2;
-const CDS_FULLSCREEN: u32 = 4;
+/// 測った試しの旗: CDS_TEST だけ、CDS_FULLSCREEN (4) との組、意味の無い最上位のビットとの組。どれも同じ答え。
+const TESTS: [u32; 3] = [2, 6, 0x8000_0002];
 /// 答え: 成功 (DISP_CHANGE_SUCCESSFUL) と、無い設定 (DISP_CHANGE_BADMODE)。
 const SUCCESSFUL: i32 = 0;
 const BAD_MODE: i32 = -2;
@@ -34,6 +35,8 @@ const FIELD_PLACE: u32 = FIELD_WIDTH | FIELD_HEIGHT;
 /// 画面の答えに効かないと測った旗: プリンタの DM_ORIENTATION と、意味の無い最上位のビット。
 const FIELDS_IDLE: u32 = 0x8000_0001;
 const FIELDS_KNOWN: u32 = FIELDS_IDLE | FIELD_BITS | FIELD_PLACE | FIELD_FLAGS | FIELD_FREQUENCY;
+/// dmDisplayFrequency の装置の既定。
+const DEFAULT_FREQUENCY: u32 = 1;
 /// dmFields に届かない dmSize の最大と、全ての欄に届く dmSize の最小と、測った最大。
 const SIZE_WITHOUT_FIELDS: u32 = 0x26;
 const SIZE_WHOLE: u32 = 0x7C;
@@ -82,15 +85,15 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
     let height = if has(FIELD_HEIGHT) { asked.place.1 } else { now.1 };
     let depth = if asked.bits == 24 { 32 } else { asked.bits };
     let deep = !has(FIELD_BITS) || DEPTHS.contains(&depth);
-    let refreshed = !has(FIELD_FREQUENCY) || asked.frequency == FREQUENCY;
+    let refreshed = !has(FIELD_FREQUENCY) || matches!(asked.frequency, DEFAULT_FREQUENCY | FREQUENCY);
     Ok(deep && refreshed && SIZES.contains(&(width, height)))
 }
 
 /// `ChangeDisplaySettingsA(DEVMODEA, 旗)`。
 ///
 /// # 契約
-/// - 拒む: CDS_TEST の無い旗か、CDS_TEST と CDS_FULLSCREEN の他の旗、[`available`] の拒む形なら `End`。DEVMODEA を読めなければ access violation
-/// - 後: 画面は変えない。NULL なら成功。[`available`] なら DISP_CHANGE_SUCCESSFUL、無ければ DISP_CHANGE_BADMODE。最後のエラーは変えない @test(sake::guests cdstest::the_default_host_matches_windows)
+/// - 拒む: [`TESTS`] の他の旗、[`available`] の拒む形なら `End`。DEVMODEA を読めなければ access violation
+/// - 後: 画面は変えない。NULL なら成功。[`available`] なら DISP_CHANGE_SUCCESSFUL、無ければ DISP_CHANGE_BADMODE。8・16 ビットを求めたら最後のエラーは ERROR_NO_MORE_FILES、他は変えない @test(sake::guests cdstest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DEVMODEA を読むために借りる
 ///
@@ -98,7 +101,7 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ChangeDisplaySettingsA";
-    if flags & !CDS_FULLSCREEN != CDS_TEST {
+    if !TESTS.contains(&flags) {
         return Err(unsupported(API, User32Case::DisplayChangeFlags));
     }
     let answer = |result: i32| Ok(Reply::Return(result.cast_unsigned()));
@@ -118,5 +121,9 @@ pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, f
     let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
     let now = (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned());
     let there = available(asked, now).map_err(|case| unsupported(API, case))?;
-    answer(if there { SUCCESSFUL } else { BAD_MODE })
+    let result = if there { SUCCESSFUL } else { BAD_MODE };
+    if asked.size >= SIZE_WHOLE && fields & FIELD_BITS != 0 && matches!(bits, 8 | 16) {
+        return ctx.fail(WinError::NO_MORE_FILES, result.cast_unsigned());
+    }
+    answer(result)
 }

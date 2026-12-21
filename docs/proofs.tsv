@@ -284,3 +284,6 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+ddraw_mode_flags	1	旗 u32 全域
+user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
+ddraw_mode_desc	126	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)

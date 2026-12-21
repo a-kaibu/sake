@@ -6,7 +6,8 @@
  * - "rate.<旗>.<番号>": 幅・高さ・深さ・リフレッシュレート。
  * - "old.<版>.<旗>"・"old.<版>.<旗>.<番号>": 前の版 (1・2・4) の同じ問い。行の終わりは記述の大きさ。最初の 4 つだけを書く。
  * - "old.<版>.first": 前の版の旗 1 の最初の記述の全ての語。
- * - "now.<版>"・"now.<版>.words": 今のモードの GetDisplayMode の答えと、記述の全ての語。
+ * - "now.<版>"・"now.<版>.words": 今のモードの GetDisplayMode の答えと、記述の縦横と行のバイト数の他の語 (今の画面の
+ *   大きさは測るたびに変わりうる)。"now.<版>.tight": 行のバイト数が幅の 4 倍か。
  * - "rate.<旗>.first": 最初の記述の、縦横とリフレッシュレートと深さの他の語 (大きさ・旗・画素の形式・能力)。
  */
 #include "out.h"
@@ -91,6 +92,12 @@ static void now(DD *device, DWORD version, DWORD size) {
     put("now.");
     put_hex(version);
     line("", (DWORD)result);
+    put("now.");
+    put_hex(version);
+    line(".tight", (DWORD)desc.pitch == desc.width * 4);
+    desc.width = 0;
+    desc.height = 0;
+    desc.pitch = 0;
     put("now.");
     put_hex(version);
     words(".words", (const DWORD *)&desc, size / sizeof(DWORD));

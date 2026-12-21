@@ -74,7 +74,7 @@ cases! {
         DialogWithoutTabStop = "WS_TABSTOP の子の無いダイアログ",
         DisableFocusedControl = "フォーカスを持つコントロールを止める",
         DisabledOrMinimized = "無効か最小化したウィンドウ",
-        DisplayChangeFlags = "CDS_TEST の無い画面の切り替えか、CDS_TEST と CDS_FULLSCREEN の他の旗",
+        DisplayChangeFlags = "CDS_TEST の無い画面の切り替えか、測っていない旗との組",
         DrawDestroyedMenuBar = "壊したメニューの行を描く",
         DrawGrayTopItem = "灰色の最上段の項目を描く",
         DrawItemOutOfRange = "範囲の外の項目を描く",

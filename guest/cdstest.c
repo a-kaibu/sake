@@ -9,6 +9,7 @@
  * - "extra.<dmDriverExtra>": 同じく dmDriverExtra。
  * - "wh.<幅>x<高さ>": 縦横だけの試し。
  * - "bits.<深さ>"・"hz.<周波数>": 800x600 に深さか周波数を足した試し。
+ * - "gone.<深さ>": 無い大きさ 801x600 に深さを足した試し。
  * - "fields.<dmFields>": 800x600・32 ビット・今の周波数を置いて、使う欄だけを変えた試し。
  * - "flags.<旗>": 旗に CDS_TEST と他の旗を合わせた試し。
  * - "null": DEVMODE が NULL の試し。
@@ -145,6 +146,13 @@ void entry(void) {
         fill(DM_WIDTH | DM_HEIGHT | DM_BITS, 800, 600);
         mode[BITS] = DEPTHS[i];
         put("bits.");
+        put_hex(DEPTHS[i]);
+        say(test(mode, CDS_TEST));
+    }
+    for (i = 0; i < COUNT(DEPTHS); i++) {
+        fill(DM_WIDTH | DM_HEIGHT | DM_BITS, 801, 600);
+        mode[BITS] = DEPTHS[i];
+        put("gone.");
         put_hex(DEPTHS[i]);
         say(test(mode, CDS_TEST));
     }
