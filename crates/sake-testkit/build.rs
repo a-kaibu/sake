@@ -154,7 +154,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
 
 
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
-const GUEST_DLLS: [&str; 3] = ["dllbase", "dllmod", "capture_owner_image"];
+const GUEST_DLLS: [&str; 6] = ["dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugfail"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
 /// `_`) を転送先に付けてしまうので、コマンド行の /export で渡す。
 const FORWARDS: [(&str, &str); 2] = [

@@ -1,0 +1,7 @@
+// guest/loadplug.c の資源: 書き出して読み込む DLL (sake-testkit の build.rs が先にビルドする)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 RCDATA "plugbase.dll"
+2 RCDATA "plugtop.dll"
+3 RCDATA "plugfail.dll"
