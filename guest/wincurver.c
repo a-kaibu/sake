@@ -142,6 +142,15 @@ static void values(HKEY key) {
     put("\r\n");
 }
 
+/* Windows を入れた人と会社の名前 (Inno Setup の子が既定の名前に使う)。 */
+static void owner(HKEY key) {
+    query(key, "RegisteredOwner");
+    query(key, "RegisteredOrganization");
+    put("close=");
+    put_hex(RegCloseKey(key));
+    put("\r\n");
+}
+
 static void open_only(const char *label, HKEY key, const char *name, DWORD access) {
     HKEY got = open(label, key, name, access);
     if (got != NULL) {
@@ -159,6 +168,8 @@ void entry(void) {
     open_only("read", HKLM, current, KEY_READ);
     open_only("windows", HKLM, "Software\\Microsoft\\Windows", KEY_READ);
     open_only("windows_nt", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
+    owner(open("windows_nt.query", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_QUERY_VALUE));
+    owner(open("windows_nt64.query", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_QUERY_VALUE | KEY_WOW64_64KEY));
     open_only("windows_nt64", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_64KEY);
     open_only("windows_nt32", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_32KEY);
     open_only("missing32", HKLM, "Software\\SakeMissingVendor", KEY_READ | KEY_WOW64_32KEY);
