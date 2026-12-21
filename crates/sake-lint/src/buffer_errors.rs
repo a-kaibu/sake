@@ -28,11 +28,11 @@ pub fn buffer_errors(repo: &Repo, report: &mut Report) {
         if path == ERROR_RS {
             continue;
         }
-        for (index, line) in text.lines().enumerate() {
+        for (number, line) in (1..).zip(text.lines()) {
             for (at, _) in line.match_indices("WinError(") {
-                let rest = &line[at + "WinError(".len()..];
+                let rest = line[at..].strip_prefix("WinError(").unwrap_or_default();
                 if literal(rest).is_some_and(|value| GUARDED.contains(&value)) {
-                    report.add(path, index + 1, "ERROR_NOACCESS・STATUS_GUARD_PAGE_VIOLATION を数で作っている (触れられなかったバッファは WinError::of_buffer、他の場面は error.rs に名前の付いた値を足す)");
+                    report.add(path, number, "ERROR_NOACCESS・STATUS_GUARD_PAGE_VIOLATION を数で作っている (触れられなかったバッファは WinError::of_buffer、他の場面は error.rs に名前の付いた値を足す)");
                 }
             }
         }

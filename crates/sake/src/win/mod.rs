@@ -436,18 +436,24 @@ fn gate_at(index: usize) -> Option<u32> {
 impl Windows {
     /// 実行器がゲストの命令のアクセスで止まったときの例外を配る。見張りのページなら、そのページの見張りを
     /// 外してから配る (例外を受けたハンドラが同じ命令から続けると元の権限で通る。guest/guard.golden の
-    /// read.page0・read.page0_again)。
+    /// read.page0・read.page0_again)。kome が書き込み時の複製で止めた (`kome_fault`) なら、例外を配らずにページを
+    /// このプロセスだけの実体へ写し、同じ命令から続ける (guest/filemap.golden の view.copy.after)。
     ///
     /// # 契約
-    /// - 拒む: 見張りを外せないか、配れなければ `End`
-    /// - 後: 見張りなら外して STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION を `eip` で配った @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
+    /// - 拒む: 見張りを外せないか、ページを写せないか、配れなければ `End`
+    /// - 後: 書き込み時の複製ならページを写して同じ命令から続ける @test(sake::guests filemap::the_default_host_matches_windows)。見張りなら外して STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION を `eip` で配った @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 見張りを外した後で配る途中で止まる @test(sake::guests guard::the_default_host_matches_windows)
+    /// - 失敗: 変えうる env, self — 見張りを外すかページを写した後で配る途中で止まる @test(sake::guests guard::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault) -> Result<(), End>)]
-    pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault, Option<kome::MemFault>) -> Result<(), End>)]
+    pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
         self.quiet_ended(env)?;
+        if let Some(copying) = kome_fault.filter(|found| found.kind() == kome::MemFaultKind::CopyOnWrite) {
+            env.privatize(self.core.process, copying.addr())?;
+            env.kernel.continue_thread(thread)?;
+            return Ok(());
+        }
         match fault.cause {
             sake_cpu::exec::Cause::Guard => env.unguard(self.core.process, kome::GuestAddr::new(u64::from(fault.addr)))?,
             sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => {}

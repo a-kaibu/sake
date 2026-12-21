@@ -97,6 +97,8 @@ pub const MEM_FREE: u32 = 0x1_0000;
 pub const MEM_PRIVATE: u32 = 0x2_0000;
 /// MEM_IMAGE (VirtualQuery の種類)
 pub const MEM_IMAGE: u32 = 0x100_0000;
+/// MEM_MAPPED (VirtualQuery の種類)
+pub const MEM_MAPPED: u32 = 0x4_0000;
 /// PAGE_EXECUTE_WRITECOPY (イメージの確保の時の権限)
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
 /// PAGE_WRITECOPY
@@ -264,6 +266,10 @@ pub enum Protect {
 #[flux_rs::sig(fn(Shown) -> Result<u32, End>)]
 fn shown_protect(shown: Shown) -> Result<u32, End> {
     let open = shown.prot.unguarded();
+    // kome の書き込み時の複製 (FILE_MAP_COPY の見え方の、まだ書いていないページ。guest/filemap.golden の view.copy.query)。
+    if open.is_copy_on_write() {
+        return Ok(copy_protect(open) | if shown.prot.is_guarded() { PAGE_GUARD } else { 0 });
+    }
     if shown.copy && open.allows(kome::Access::Write) {
         return Ok(copy_protect(open) | if shown.prot.is_guarded() { PAGE_GUARD } else { 0 });
     }
@@ -337,6 +343,8 @@ pub enum Origin {
     Surface,
     /// DirectSound が所有する二次バッファの PCM。
     SoundBuffer,
+    /// 写像の見え方 (MapViewOfFile)。
+    View(View),
 }
 
 impl Origin {
@@ -345,11 +353,12 @@ impl Origin {
     ///
     /// # 契約
     /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
-    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE、写像の見え方は MEM_MAPPED (guest/filemap.golden の view.write.query) @test(sake::guests vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
             Origin::Virtual | Origin::SoundBuffer | Origin::Stack | Origin::CreatedHeap => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
+            Origin::View(_) => Shape::Same(MEM_MAPPED),
             Origin::Heap => Shape::Unsupported(Kernel32Case::AddressInHeap),
             Origin::Environment => Shape::Unsupported(Kernel32Case::AddressInEnvironmentCopy),
             Origin::ThreadTls => Shape::Unsupported(Kernel32Case::AddressInTls),
@@ -532,7 +541,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -551,7 +560,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual | Origin::Image })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
+            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -966,6 +975,9 @@ impl Windows {
             Kind::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
             Kind::Unsupported(case) => return Err(unsupported(case)),
         };
+        if kind == AllocKind::Commit && addr != 0 && let Some(found) = self.view_at(addr) {
+            return self.commit_view(env, found, addr, size, protect_value);
+        }
         let page_protect = match protect(protect_value) {
             Protect::Valid(page_protect) => page_protect,
             Protect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
@@ -997,13 +1009,31 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
-    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
+    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS。写像の見え方の中は [`Windows::protect_view`] の答え。失敗には受け取り先へ書く値 (無効な指定は 0、確定していないページは PAGE_NOACCESS) を添える @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests filemap::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
-    pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
+    pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
+        if let Some(found) = self.view_at(addr) {
+            return self.protect_view(env, found, addr, size, protect_value);
+        }
+        // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS (guest/vquery.golden の protect.*)。
+        Ok(self.protect_private(env, addr, size, protect_value)?.map_err(|error| (error, match error { WinError::INVALID_ADDRESS => PageProtect::NoAccess.value(), _ => 0 })))
+    }
+
+    /// 見え方でない確保の `VirtualProtect`。成功すれば、変える前の先頭のページの権限 (`PAGE_*`)。
+    ///
+    /// # 契約
+    /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
+    /// - 後: [`Windows::virtual_protect`] の、見え方でない確保の答え @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
+    fn protect_private(&self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
         let image = self.allocation_of(addr).is_some_and(|(_, allocation)| allocation.origin == Origin::Image);
         let page_protect = match (protect(protect_value), protect_value) {
@@ -1111,12 +1141,16 @@ impl Windows {
                         self.release(env, Va::new(addr))?;
                         Ok(Ok(()))
                     }
+                    Some(&Allocation { origin: Origin::View(view), .. }) => Ok(Err(self.free_view(addr, view, addr, true)?)),
                     Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }
             }
             MEM_DECOMMIT => {
+                if let Some((base, _, view)) = self.view_at(addr) {
+                    return Ok(Err(self.free_view(base, view, addr, false)?));
+                }
                 let Some((base, len)) = self.region_of(API_FREE, addr)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
                 let pages = if size == 0 {
                     if addr != base {
@@ -1158,6 +1192,8 @@ const fn free(page: u32, end: u32) -> BasicInfo {
 
 #[cfg(kani)]
 mod proofs;
+mod view;
+pub use view::View;
 
 #[cfg(test)]
 mod tests {

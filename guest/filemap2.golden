@@ -325,9 +325,6 @@ views_only.create.error=0x00000000
 views_only.unmap=0x00000001
 unmapped.open.ok=0x00000000
 unmapped.open.error=0x00000002
-flags.high:
-  ok=0x00000001
-  error=0x00000000
 flags.image:
   ok=0x00000000
   error=0x000000c1

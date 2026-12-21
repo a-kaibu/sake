@@ -235,3 +235,10 @@ kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切�
 user_timer_reply	1	user32 のタイマ
 folders_delete_file_errors	1	記憶域の失敗
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
+view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全ての 32 ビットの値と、写像の権限・ハンドルの権利の全ての組
+view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
+view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProtect・VirtualAlloc の権限の全ての 32 ビットの値と見え方の全ての権限
+unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
+view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
+unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類

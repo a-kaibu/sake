@@ -693,7 +693,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
-            Exit::Fault(fault) => win.raise_fault(&mut env, thread, cpu.eip, fault),
+            Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {

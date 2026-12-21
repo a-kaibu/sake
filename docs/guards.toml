@@ -600,7 +600,7 @@ tests = [
     "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/mem.rs Backings::defer_copies",
+    "crates/sake/src/mem/copied.rs Backings::defer_copies",
     "crates/sake/src/mem.rs Backings::wrote",
 ]
 

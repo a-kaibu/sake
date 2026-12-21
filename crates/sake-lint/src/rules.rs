@@ -224,6 +224,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::leftovers::RULE,
     crate::buffer_errors::RULE,
+    crate::privatize_only::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
     crate::divisions::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::trials::RULE, crate::trials_store::RULE, crate::nodeguests::RULE,

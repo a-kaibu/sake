@@ -120,9 +120,8 @@ fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): 
                 Err(reply) => Ok(reply),
             }
         }
-        Err(error) => {
-            // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
-            let reported: u32 = match error { WinError::INVALID_ADDRESS => 1, _ => 0 };
+        Err((error, reported)) => {
+            // 実機は失敗でも受け取り先へ書く (書く値は vm が決める)。
             match abi::write_bytes(ctx.process(), ctx.env(), old, &reported.to_le_bytes()).or_raise(at)? {
                 Ok(()) => ctx.fail(error, FALSE),
                 Err(reply) => Ok(reply),

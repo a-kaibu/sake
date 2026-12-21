@@ -46,6 +46,9 @@ sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_erro
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
+sake win::kernel32::mapping::tests::section_specs_match_the_golden
+sake win::kernel32::mapping::tests::view_accesses_match_the_golden
+sake win::kernel32::mapping::tests::view_spans_match_the_golden
 sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
 sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
@@ -61,6 +64,8 @@ sake win::kernel32::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
 sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
 sake win::kernel32::vm::tests::spans_count_both_ends
+sake win::kernel32::vm::view::tests::view_reprotects_match_the_golden
+sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
@@ -825,6 +830,10 @@ sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
 sake::guests expandenv_matches_japanese_windows
+sake::guests filemap2::any_working_host_matches_windows
+sake::guests filemap2::the_default_host_matches_windows
+sake::guests filemap::any_working_host_matches_windows
+sake::guests filemap::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows

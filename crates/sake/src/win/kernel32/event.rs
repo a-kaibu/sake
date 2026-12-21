@@ -41,7 +41,7 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
             ctx.set_last_error(WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
-        Some(Shared::Mutex(_) | Shared::Semaphore(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Section(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
     let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
@@ -186,7 +186,7 @@ fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Ma
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }

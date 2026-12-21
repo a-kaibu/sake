@@ -47,6 +47,7 @@ mod listed;
 mod outputs;
 mod leftovers;
 mod buffer_errors;
+mod privatize_only;
 mod owned;
 mod payload;
 mod mutants;

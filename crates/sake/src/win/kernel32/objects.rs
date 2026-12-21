@@ -32,6 +32,8 @@ pub(in crate::win) enum Shared {
     Mutex(MutexKey),
     /// セマフォ (kome の合図)。
     Semaphore(kome::ObjectId),
+    /// 写像 (CreateFileMappingA)。
+    Section(crate::win::kernel32::mapping::SectionKey),
 }
 
 /// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで

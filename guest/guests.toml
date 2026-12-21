@@ -727,6 +727,18 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "filemap"
+about = "ページファイルの写像の作り方・名前・見え方・書くまで共有・予約だけの写像のゲスト (`guest/filemap.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "filemap2"
+about = "写像の見え方のアクセスの組・ハンドルの権利・指定・予約だけの写像への確定と権限のゲスト (`guest/filemap2.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "decommitread"
 about = "確定を戻した頁を、何度も読んだ関数で読むゲスト (`guest/decommitread.c`)。"
 golden = true

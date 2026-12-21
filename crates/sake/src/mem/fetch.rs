@@ -56,7 +56,7 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ命令のバイトを読んだ (覚えた頁でも基準の経路と同じ値) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.region
+    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.broken, self.fault — たどった回数と、理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む
     ///

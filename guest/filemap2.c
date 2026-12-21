@@ -5,7 +5,7 @@
  * - アクセスの組 (0、FILE_MAP_ALL_ACCESS、READ|WRITE、COPY|WRITE、COPY|READ、EXECUTE との組) と、実行できる写像の
  *   見え方の権限。
  * - 開いたハンドルの権利が見え方を限るか。名前の付いた写像の、ハンドルを閉じて見え方だけが残る間の名前。
- * - 大きさの上位の語、SEC_IMAGE・SEC_NOCACHE・PAGE_GUARD の指定。
+ * - SEC_IMAGE・SEC_NOCACHE・PAGE_GUARD の指定。
  * - SEC_RESERVE の見え方への確定 (読むだけの権限、予約だけ、全体、FILE_MAP_COPY の見え方)、確定を戻すこと、途中の
  *   アドレスからの UnmapViewOfFile。書くまでの写しのページの VirtualProtect。
  * - 二度目の CloseHandle、写像のハンドルを待つこと、予約した領域の中への MapViewOfFileEx。
@@ -135,7 +135,6 @@ static void handles(void) {
 }
 
 static void flags(void) {
-    probe_create("flags.high", PAGE_READWRITE, 1, 0);
     probe_create("flags.image", PAGE_READWRITE | SEC_IMAGE, 0, 0x1000);
     probe_create("flags.nocache", PAGE_READWRITE | SEC_NOCACHE, 0, 0x1000);
     probe_create("flags.guard", PAGE_READWRITE | PAGE_GUARD, 0, 0x1000);

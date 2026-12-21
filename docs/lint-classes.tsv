@@ -85,6 +85,7 @@ payload-once	番人	Payload は写しを共有する。規則は要求と記録�
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
+privatize-only	番人	書き込み時の複製を写す kome の操作を Backings::privatize の外で呼び、速い経路の表と命令の見張りに知らせない
 proofs-listed	意味	
 query-scan	意味	
 quiet-ended	意味	

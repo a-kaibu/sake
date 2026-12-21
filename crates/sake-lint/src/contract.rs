@@ -187,9 +187,9 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.kernel, self.region\n", 1)),
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.kernel, self.region\n", 1)),
     // 借りた trait object の欄 (`region: &'a mut dyn Region`) の `&mut self` のメソッドは、その欄を書く。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded\n", 1)),
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal\n", 1)),
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。

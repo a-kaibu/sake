@@ -323,7 +323,7 @@ impl Batch<'_, '_> {
 /// - 後: `steps` の結果
 /// - 変える: env
 /// - 失敗: 変えうる env — `steps` が書いた所は残る
-pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, steps: impl FnOnce(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
+pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
     env.mem(process, |mem| steps(&mut Batch { mem }))
 }
 
