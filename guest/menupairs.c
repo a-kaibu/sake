@@ -57,7 +57,7 @@ static DWORD single_of(unsigned char byte) {
 
 static const char *const texts[] = {
     "TeTeTeTeTe", "AVAVAVAVAV", "LTLTLTLTLT", "To. Ty, Yo", "WAVE", "Text", "T&ext", "&Text", "Te&xt", "A&V", "T&&e", "T e", "File", "&File", "Tools", "&Tools", "View", "&View",
-    "ff", "fff", "ffff", "fffff", "ffi", "ffl", "fffi", "fi", "fl", "fif", "ff.", "Tff", "f&f", "f&i", "ff&i", "f&fi", "Offline", "Effi&cient", "Pro&file",
+    "ff", "fff", "ffff", "fffff", "ffi", "ffl", "fffi", "fi", "fl", "fif", "ff.", "Tff", "f&f", "f&i", "ff&i", "f&fi", "Offline", "Effi&cient", "Pro&file", "T\te", "F\t.",
 };
 
 void entry(void) {
