@@ -4,8 +4,9 @@ use super::create::{Enumeration, enumeration, version_failure};
 use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
 use super::ids::{DeviceGuid, device_of, wanted_face};
 use super::keyboard::{Header, header, is_key};
-use super::object::{Face, Kind};
-use crate::win::user32::Hwnd;
+use super::mouse::{is_mouse, is_part, state};
+use super::object::{Edition, Face, Gear, Kind};
+use crate::win::user32::{Hwnd, Travel};
 
 /// 旗の全ての値: 測った旗だけの組は、排他と前面のそれぞれちょうど一つのときだけ据わり、他は失敗。
 #[kani::proof]
@@ -123,21 +124,26 @@ fn dinput_keyboard_format() {
     assert_eq!(is_key(index, object), object[0] == u32::from(index) && button && object[2] == 0);
 }
 
-/// 版の全ての値: 成功は 0x0800 だけで、他の失敗は版の大小で決まる。
+/// 任意の世代と版: 成功は dinput8.dll の 0x0800 と dinput.dll の測った四つだけで、他の失敗は最も新しい版との大小で決まる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dinput_version() {
     let version: u32 = kani::any();
-    let expected = if version == 0 {
-        Some(0x8007_0015)
-    } else if version < 0x0800 {
-        Some(0x8007_0481)
-    } else if version > 0x0800 {
-        Some(0x8007_047E)
-    } else {
-        None
+    let (edition, newest) = if kani::any() { (Edition::Eight, 0x0800) } else { (Edition::Classic, 0x0700) };
+    let known = match edition {
+        Edition::Eight => version == 0x0800,
+        Edition::Classic => version == 0x0300 || version == 0x0500 || version == 0x050A || version == 0x0700,
     };
-    assert_eq!(version_failure(version), expected);
+    let expected = if known {
+        None
+    } else if version == 0 {
+        Some(0x8007_0015)
+    } else if version < newest {
+        Some(0x8007_0481)
+    } else {
+        Some(0x8007_047E)
+    };
+    assert_eq!(version_failure(edition, version), expected);
 }
 
 /// 種類と旗の全ての値: 装置が無いと答えるのは、測ったつながったゲームコントローラーだけ。
@@ -150,20 +156,44 @@ fn dinput_enumeration() {
     assert_eq!(answer == Enumeration::Invalid, kind == 4 && flags | 0x0007_0101 != 0x0007_0101);
 }
 
-/// GUID の全ての値: 面を持つ照会は、種類ごとの A・W と IUnknown の三つだけ。参照は一つの 128 ビットの値で書く。
+/// `value` が三つの IID のどれかか。
+fn one_of(value: u128, known: [u128; 3]) -> bool {
+    let [a, b, c] = known;
+    value == a || value == b || value == c
+}
+
+/// GUID の全ての値と四つの種類: 面を持つ照会は、種類ごとの A・W (dinput.dll は三つの版ずつ) と IUnknown だけ。参照は一つの 128 ビットの値で書く。
 #[kani::proof]
 #[kani::unwind(17)]
 fn dinput_wanted_faces() {
     let iid: [u8; 16] = kani::any();
     let value = u128::from_be_bytes(iid);
-    let (kind, ansi, wide) = if kani::any() {
-        (Kind::Input, 0x3080_79BF_3A48_A24D_AA99_5D64_ED36_9700, 0x3180_79BF_3A48_A24D_AA99_5D64_ED36_9700)
-    } else {
-        (Kind::Keyboard(Device::NEW), 0x8010_D454_15DC_3348_A41B_748F_73A3_8179, 0x8110_D454_15DC_3348_A41B_748F_73A3_8179)
+    let gear = if kani::any() { Gear::Keyboard } else { Gear::Mouse(Travel::default()) };
+    let (kind, ansi, wide) = match kani::any::<u8>() {
+        0 => (
+            Kind::Input(Edition::Eight),
+            [0x3080_79BF_3A48_A24D_AA99_5D64_ED36_9700; 3],
+            [0x3180_79BF_3A48_A24D_AA99_5D64_ED36_9700; 3],
+        ),
+        1 => (
+            Kind::Device(Edition::Eight, gear, Device::NEW),
+            [0x8010_D454_15DC_3348_A41B_748F_73A3_8179; 3],
+            [0x8110_D454_15DC_3348_A41B_748F_73A3_8179; 3],
+        ),
+        2 => (
+            Kind::Input(Edition::Classic),
+            [0x6013_5289_8AAA_CF11_BFC7_4445_5354_0000, 0x62E6_4459_8AAA_CF11_BFC7_4445_5354_0000, 0x84B6_4C9A_6D23_D311_8E9D_00C0_4F68_44AE],
+            [0x6113_5289_8AAA_CF11_BFC7_4445_5354_0000, 0x63E6_4459_8AAA_CF11_BFC7_4445_5354_0000, 0x85B6_4C9A_6D23_D311_8E9D_00C0_4F68_44AE],
+        ),
+        _ => (
+            Kind::Device(Edition::Classic, gear, Device::NEW),
+            [0x80E6_4459_2EC9_CF11_BFC7_4445_5354_0000, 0x82E6_4459_2EC9_CF11_BFC7_4445_5354_0000, 0xBCC6_D757_5623_D311_8E9D_00C0_4F68_44AE],
+            [0x81E6_4459_2EC9_CF11_BFC7_4445_5354_0000, 0x83E6_4459_2EC9_CF11_BFC7_4445_5354_0000, 0xBDC6_D757_5623_D311_8E9D_00C0_4F68_44AE],
+        ),
     };
-    let expected = if value == ansi {
+    let expected = if one_of(value, ansi) {
         Some(Face::Ansi)
-    } else if value == wide {
+    } else if one_of(value, wide) {
         Some(Face::Wide)
     } else if value == 0xC000_0000_0000_0046 {
         Some(Face::Unknown)
@@ -173,7 +203,7 @@ fn dinput_wanted_faces() {
     assert_eq!(wanted_face(kind, iid), expected);
 }
 
-/// GUID の全ての値: 装置は最初の語だけが違う決まった GUID で、キーボードはその一つ。
+/// GUID の全ての値: 装置は最初の語だけが違う決まった GUID で、キーボードとマウスはその一つずつ。
 #[kani::proof]
 #[kani::unwind(17)]
 fn dinput_device_guids() {
@@ -182,10 +212,49 @@ fn dinput_device_guids() {
     let known = |first: u128| (first << 96) | 0xA0D5_CF11_BFC7_4445_5354_0000;
     let expected = if value == known(0x612B_1D6F) {
         DeviceGuid::Keyboard
-    } else if [0x602B_1D6F, 0x702B_1D6F, 0x802B_1D6F, 0x812B_1D6F, 0x822B_1D6F, 0x832B_1D6F].into_iter().any(|first| value == known(first)) {
+    } else if value == known(0x602B_1D6F) {
+        DeviceGuid::Mouse
+    } else if [0x702B_1D6F, 0x802B_1D6F, 0x812B_1D6F, 0x822B_1D6F, 0x832B_1D6F].into_iter().any(|first| value == known(first)) {
         DeviceGuid::OtherSystem
     } else {
         DeviceGuid::Unknown
     };
     assert_eq!(device_of(wanted), expected);
+}
+
+/// 頭の六つの語・オブジェクトの GUID と三つの語の全ての値: 受けるのは `c_dfDIMouse` の形だけ。GUID の参照は一つの 128 ビットの値で書く。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dinput_mouse_format() {
+    let words: [u32; 6] = kani::any();
+    let [size, object_size, flags, data_size, count, _] = words;
+    assert_eq!(is_mouse(words), (size, object_size, flags, data_size, count) == (24, 16, 2, 16, 7));
+    let index: u32 = kani::any();
+    let guid: Option<[u8; 16]> = kani::any();
+    let object: [u32; 3] = kani::any();
+    let [offset, kind, zero] = object;
+    let place = match index {
+        0..=2 => offset == index * 4 && guid.map(u128::from_be_bytes) == Some(0xE002_6DA3_F3C9_CF11_BFC7_4445_5354_0000 + (u128::from(index) << 120)),
+        3..=6 => offset == index + 9 && guid.is_none(),
+        _ => false,
+    };
+    let expected_kind = match index {
+        0 | 1 => 0x00FF_FF03,
+        2 => 0x80FF_FF03,
+        3 | 4 => 0x00FF_FF0C,
+        _ => 0x80FF_FF0C,
+    };
+    assert_eq!(is_part(index, guid, object), place && kind == expected_kind && zero == 0);
+}
+
+/// 動きとボタンの全ての値: 状態は三つの軸の語と、左・右・中と 0 の四つのバイト。参照は一つの 128 ビットの値で書く。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dinput_mouse_state() {
+    let moved = Travel { x: kani::any(), y: kani::any(), wheel: kani::any() };
+    let buttons: [u8; 3] = kani::any();
+    let axis = |value: i32| u128::from(u32::from_le_bytes(value.to_le_bytes()));
+    let [left, right, middle] = buttons.map(u128::from);
+    let expected = axis(moved.x) | axis(moved.y) << 32 | axis(moved.wheel) << 64 | left << 96 | right << 104 | middle << 112;
+    assert_eq!(u128::from_le_bytes(state(moved, buttons)), expected);
 }

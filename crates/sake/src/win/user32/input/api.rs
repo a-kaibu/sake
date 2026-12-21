@@ -58,6 +58,8 @@ const INPUT_KEYBOARD: u32 = 1;
 const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 const KEYEVENTF_UNICODE: u32 = 0x0004;
+/// MOUSEEVENTF_MOVE (MOUSEEVENTF_ABSOLUTE の無い、相対の動き)。
+const MOUSEEVENTF_MOVE: u32 = 0x0001;
 /// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
 const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
     (0x0002, Some((Button::Left, true))),
@@ -548,6 +550,8 @@ struct KeybdInput {
 
 /// MOUSEINPUT (INPUT の 4 バイト目から)。dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
 struct MouseInput {
+    dx: i32,
+    dy: i32,
     data: u32,
     flags: u32,
     time: u32,
@@ -576,21 +580,34 @@ const fn raw_input(words: [u32; 7]) -> RawInput {
             let [vk0, vk1, scan0, scan1] = first.to_le_bytes();
             RawInput::Keyboard(KeybdInput { vk: u16::from_le_bytes([vk0, vk1]), scan: u16::from_le_bytes([scan0, scan1]), flags: second, time: third })
         }
-        INPUT_MOUSE => RawInput::Mouse(MouseInput { data: third, flags: fourth, time: fifth }),
+        INPUT_MOUSE => RawInput::Mouse(MouseInput { dx: first.cast_signed(), dy: second.cast_signed(), data: third, flags: fourth, time: fifth }),
         _ => RawInput::Other,
     }
+}
+
+/// INPUT 一つの出来事。
+enum Injected {
+    /// ホストからも来る出来事。
+    Event(InputEvent),
+    /// マウスの相対の動き。
+    MoveBy {
+        /// 右への動き。
+        dx: i32,
+        /// 下への動き。
+        dy: i32,
+    },
 }
 
 /// INPUT 一つを出来事にする。
 ///
 /// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
-/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール)
+/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、相対の動きかボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
+/// - 後: INPUT 一つの出来事 (キー、文字、相対の動き、ボタン、ホイール)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> Result<InputEvent, End>)]
-fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
+#[flux_rs::spec(fn([u32; 7]) -> Result<Injected, End>)]
+fn input_event(words: [u32; 7]) -> Result<Injected, End> {
     const API: &str = "SendInput";
     match raw_input(words) {
         RawInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
@@ -605,21 +622,24 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
                 if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
                     return Err(unsupported(API, User32Case::UnicodeWithVirtualKey));
                 }
-                return Ok(InputEvent::Text { unit: scan, down });
+                return Ok(Injected::Event(InputEvent::Text { unit: scan, down }));
             }
             let vk = u8::try_from(vk).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
             let code = u8::try_from(scan).map_err(|_| unsupported(API, User32Case::ScanCodeOver8Bits))?;
-            Ok(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down })
+            Ok(Injected::Event(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down }))
         }
-        RawInput::Mouse(MouseInput { data, flags, time }) => {
+        RawInput::Mouse(MouseInput { dx, dy, data, flags, time }) => {
             if time != 0 {
                 return Err(unsupported(API, User32Case::TimedInput));
+            }
+            if flags == MOUSEEVENTF_MOVE {
+                return Ok(Injected::MoveBy { dx, dy });
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
             match (found.next(), found.next(), flags & !known) {
-                (Some((_, Some((button, down)))), None, 0) => Ok(InputEvent::Button { button: *button, down: *down }),
-                (Some((_, None)), None, 0) => Ok(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? }),
+                (Some((_, Some((button, down)))), None, 0) => Ok(Injected::Event(InputEvent::Button { button: *button, down: *down })),
+                (Some((_, None)), None, 0) => Ok(Injected::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? })),
                 (_, _, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
             }
         }
@@ -655,7 +675,10 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
     }
     for event in events {
         let (user, core, env) = ctx.parts();
-        input::inject_event(user, core.process, env, event)?;
+        match event {
+            Injected::Event(event) => input::inject_event(user, core.process, env, event)?,
+            Injected::MoveBy { dx, dy } => input::move_by(user, core.process, env, dx, dy)?,
+        }
     }
     Ok(Reply::Return(count))
 }

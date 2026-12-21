@@ -17,7 +17,7 @@ sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_sta
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
-sake win::dinput8::object::tests::faces_share_one_reference_count
+sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
 sake win::dsound::cursor_tests::exhaustive_playback_cursors
@@ -80,6 +80,7 @@ sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
+sake win::ole32::shared::tests::faces_share_one_reference_count
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
 sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
@@ -681,6 +682,8 @@ sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
 sake::guests comdsound::any_working_host_matches_windows
 sake::guests comdsound::the_default_host_matches_windows
+sake::guests comgraph::any_working_host_matches_windows
+sake::guests comgraph::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
@@ -836,6 +839,8 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dinput5::any_working_host_matches_windows
+sake::guests dinput5::the_default_host_matches_windows
 sake::guests dinput8::any_working_host_matches_windows
 sake::guests dinput8::the_default_host_matches_windows
 sake::guests dinputfg::any_working_host_matches_windows
@@ -846,10 +851,10 @@ sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
-sake::guests dsdesc7::any_working_host_matches_windows
-sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
+sake::guests dsdesc7::any_working_host_matches_windows
+sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows

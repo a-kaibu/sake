@@ -27,6 +27,7 @@ pub use super::imm32::cases::Imm32Case;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
 pub use super::dinput8::cases::Dinput8Case;
+pub use super::quartz::cases::QuartzCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -124,6 +125,8 @@ pub enum Case {
     Imm32(Imm32Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// quartz の使い方。
+    Quartz(QuartzCase),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
 }

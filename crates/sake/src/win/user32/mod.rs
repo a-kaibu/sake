@@ -292,6 +292,7 @@ pub struct Class {
 }
 
 pub use family::{Family, Role};
+pub use input::pointer::Travel;
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

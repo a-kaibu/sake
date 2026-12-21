@@ -8655,14 +8655,14 @@ verified = ["wvsprintf.golden: numbers, widths, strings, mixed, plain, empty"]
 [[api]]
 module = "ole32"
 name = "CoCreateInstance"
-contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
+contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_FilterGraph) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは、CLSID_FilterGraph の作り手の後は 0、他は ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
 unsupported = [
     "Ole32Case::UnknownClass",
     "Ole32Case::UnmeasuredActivation",
     "Ole32Case::UnreadableGuid",
     "Ole32Case::NullOrUnwritableOut",
 ]
-verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after"]
+verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "comgraph.golden: uninitialized, builder, builder.again, graph, control, unknown, other, local_server, any"]
 
 [[api]]
 module = "ole32"
@@ -8677,6 +8677,132 @@ name = "CoTaskMemFree"
 contract = "CoTaskMemAlloc のブロックを解放する (IMalloc::Free と同じ)。NULL は何もしない。最後のエラーは変えない。"
 unsupported = ["Ole32Case::NotHeapBlock"]
 verified = ["comdsound.golden: free.error, free_null.error"]
+
+[[api]]
+module = "dinput"
+name = "DirectInputCreateA"
+contract = "版 0x0300・0x0500・0x050A・0x0700 で IDirectInputA を作り、参照の数 1 で書いて DI_OK。版 0 は DIERR_NOTINITIALIZED、0x0700 より新しい版は DIERR_OLDDIRECTINPUTVERSION、他の版は DIERR_BETADIRECTINPUTVERSION。成功と版の失敗は最後のエラーを ERROR_INSUFFICIENT_BUFFER にする。NULL のモジュールは E_INVALIDARG で最後のエラーは 0、集約は E_INVALIDARG、NULL の出力先は E_POINTER で、後の二つは最後のエラーを変えない。失敗は出力先に NULL を書く。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::Aggregated",
+    "Dinput8Case::OtherInstance",
+]
+verified = ["dinput5.golden: create.500, create.300, create.50a, create.700, create.800, create.400, create.0, create.200, create.301, create.4ff, create.501, create.5b2, create.600, create.701, create.7ff, create.no_instance, create.no_out, create.outer"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInput::QueryInterface"
+contract = "自分の三つの版の IID (A・W) と IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。三つの版は同じポインタで、A と W と IUnknown は互いに別。参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+    "Dinput8Case::NullInterfaceOut",
+]
+verified = ["dinput5.golden: input.query.a, input.query.w, input.query.2a, input.query.7a, input.query.unknown, input.query.other"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInput::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput5.golden: input.addref"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInput::Release"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空ける。作った装置は残って動き続ける。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput5.golden: input.release, input.release.first, mouse.after_input"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInput::CreateDevice"
+contract = "GUID_SysKeyboard と GUID_SysMouse の装置を、呼ばれた面と同じ A か W のポインタで、呼ぶたびに新しく作って DI_OK で最後のエラーは 0。知らない GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0。NULL の GUID か出力先は E_POINTER。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotInput",
+    "Dinput8Case::Aggregated",
+    "Dinput8Case::OtherDevice",
+]
+verified = ["dinput5.golden: keyboard, mouse, device.bad_guid"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::QueryInterface"
+contract = "自分の三つの版の IID (A・W) と IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。三つの版は同じポインタで、A と W と IUnknown は互いに別。参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+    "Dinput8Case::NullInterfaceOut",
+]
+verified = ["dinput5.golden: mouse.query.a, mouse.query.w, mouse.query.2a, mouse.query.unknown, mouse.query.other"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput5.golden: mouse.query.a"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::Release"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空ける。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput5.golden: keyboard.release, mouse.release"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::SetDataFormat"
+contract = "キーボードは c_dfDIKeyboard、マウスは c_dfDIMouse を据えて DI_OK。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
+]
+verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.null, keyboard.format, front.mouse.format"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::SetCooperativeLevel"
+contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherCooperativeFlags",
+    "Dinput8Case::MissingWindow",
+    "Dinput8Case::WindowNotTop",
+]
+verified = ["dinput5.golden: mouse.coop, keyboard.coop, front.mouse.coop"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::Acquire"
+contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、DISCL_BACKGROUND の他は最後のエラーを 0 にする。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput5.golden: mouse.fresh.acquire, hidden.mouse.acquire, hidden.keyboard.acquire, front.mouse.acquire, front.mouse.acquire.again, front.mouse.reacquire, held.acquire, front.keyboard.acquire"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::Unacquire"
+contract = "取得をやめて DI_OK。取得していないか、前面を失った後は S_FALSE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput5.golden: hidden.mouse.unacquire, hidden.keyboard.unacquire, front.mouse.unacquire, front.mouse.unacquire.again, held.unacquire"]
+
+[[api]]
+module = "dinput"
+name = "IDirectInputDevice::GetDeviceState"
+contract = "キーボードは、取得してから届いたキーの出来事だけで押しているキーの番号のバイトを 0x80 にした 256 バイト。マウスは、前に読んでから (読んでいなければ取得してから) の動きと回転の 4 バイトずつと、取得してから押したままの左・右・中のボタンの 0x80 の 16 バイト。書いて DI_OK。SetCursorPos は動きに入らない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は DIERR_INPUTLOST、違う大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput5.golden: mouse.fresh.state, hidden.mouse.state, hidden.keyboard.state, front.mouse.state.before, front.mouse.state, front.mouse.state.15, front.mouse.state.20, move, move.again, move.twice, wheel, wheel.again, left.down, left.held, left.up, right.down, right.up, cursor_pos, front.mouse.state.after, front.mouse.reacquired, held.state, held.up, front.keyboard.state"]
 
 [[api]]
 module = "dinput8"
@@ -8813,6 +8939,35 @@ unsupported = [
     "Dinput8Case::NotDevice",
 ]
 verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
+
+[[api]]
+module = "quartz"
+name = "IFilterGraph::QueryInterface"
+contract = "IGraphBuilder と IFilterGraph は一つのポインタ、IMediaControl と IUnknown はそれぞれ別のポインタを書いて参照を増やし S_OK。参照の数は一つ。IDirectSound は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+unsupported = [
+    "QuartzCase::NotGraph",
+    "QuartzCase::NullInterfaceOut",
+    "QuartzCase::UnmeasuredInterface",
+]
+verified = ["comgraph.golden: query, cross.graph, cross.control, cross.unknown, cross.other"]
+
+[[api]]
+module = "quartz"
+name = "IFilterGraph::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+unsupported = [
+    "QuartzCase::NotGraph",
+]
+verified = ["comgraph.golden: addref, addref.object"]
+
+[[api]]
+module = "quartz"
+name = "IFilterGraph::Release"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空け、最後のエラーを 0 にする。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+unsupported = [
+    "QuartzCase::NotGraph",
+]
+verified = ["comgraph.golden: release, last, last.error, release.got, release.object, cross.last"]
 
 [[api]]
 module = "kernel32"

@@ -300,8 +300,14 @@ drive_strings_answers	1	任意の 32 ビットの大きさ
 dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
 dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
-dinput_version	1	任意の 32 ビットの版
+dinput_version	1	二つの世代と任意の 32 ビットの版
 dinput_enumeration	1	任意の 32 ビットの種類と旗
 ole_reference_added	1	参照の数の全ての u32
-dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
+dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 dinput_device_guids	17	GUID の全ての 16 バイト
+dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
+dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の動き
+user_pointer_buttons	4	任意の二つのボタンの出来事と任意の境
+ole32_class_rules	4	表の三つのクラスの全て
+quartz_wanted	17	IID の全ての 16 バイト

@@ -1,7 +1,11 @@
-//! DirectInput8Create の引数の規則。
+//! DirectInput8Create と DirectInputCreateA の引数の規則。
 
-/// 作れる版 (DIRECTINPUT_VERSION)。
+use super::object::Edition;
+
+/// dinput8.dll の作れる版 (DIRECTINPUT_VERSION)。
 const VERSION: u32 = 0x0800;
+/// dinput.dll の作れる最も新しい版。
+const CLASSIC_VERSION: u32 = 0x0700;
 /// DIERR_NOTINITIALIZED (版が 0)。
 const DIERR_NOTINITIALIZED: u32 = 0x8007_0015;
 /// DIERR_OLDDIRECTINPUTVERSION (新しすぎる版)。
@@ -9,20 +13,27 @@ const DIERR_OLDDIRECTINPUTVERSION: u32 = 0x8007_047E;
 /// DIERR_BETADIRECTINPUTVERSION (古い版)。
 const DIERR_BETADIRECTINPUTVERSION: u32 = 0x8007_0481;
 
-/// 版 `version` を求めた DirectInput8Create の失敗の値。
+/// 世代 `edition` の DLL に版 `version` を求めた失敗の値。
 ///
 /// # 契約
-/// - 拒む: 失敗しない版 (0x0800) は `None`
-/// - 後: 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_version)
+/// - 拒む: 失敗しない版 (dinput8.dll は 0x0800、dinput.dll は 0x0300・0x0500・0x050A・0x0700) は `None`
+/// - 後: 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_version)
 ///
 /// 篩型で絞らない: 版はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
-pub(super) const fn version_failure(version: u32) -> Option<u32> {
-    match version {
-        VERSION => None,
-        0 => Some(DIERR_NOTINITIALIZED),
-        1..VERSION => Some(DIERR_BETADIRECTINPUTVERSION),
-        _ => Some(DIERR_OLDDIRECTINPUTVERSION),
+#[flux_rs::spec(fn(Edition, u32) -> Option<u32>)]
+pub(crate) const fn version_failure(edition: Edition, version: u32) -> Option<u32> {
+    let (known, newest) = match edition {
+        Edition::Classic => (matches!(version, 0x0300 | 0x0500 | 0x050A | CLASSIC_VERSION), CLASSIC_VERSION),
+        Edition::Eight => (version == VERSION, VERSION),
+    };
+    if known {
+        None
+    } else if version == 0 {
+        Some(DIERR_NOTINITIALIZED)
+    } else if version < newest {
+        Some(DIERR_BETADIRECTINPUTVERSION)
+    } else {
+        Some(DIERR_OLDDIRECTINPUTVERSION)
     }
 }
 

@@ -13,6 +13,7 @@ pub(crate) mod keyboard;
 pub mod keys;
 #[cfg(kani)]
 mod proofs;
+pub mod pointer;
 pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;
@@ -134,6 +135,8 @@ pub struct Desktop {
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
     pub scans: scans::Scans,
+    /// マウスの動きの合計とボタンの最後の出来事 (DirectInput が読む)。
+    pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
     /// 他のアプリへ移る前に活性だったウィンドウ。
@@ -157,6 +160,7 @@ impl Default for Desktop {
             cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
             keys: Keys::default(),
             scans: scans::Scans::default(),
+            pointer: pointer::Pointer::default(),
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
@@ -499,8 +503,12 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     match event {
-        InputEvent::Move { x, y } => move_cursor(user, process, env, x, y),
+        InputEvent::Move { x, y } => {
+            user.desktop.pointer.host_moved(Point { x, y });
+            move_cursor(user, process, env, x, y)
+        }
         InputEvent::Button { button, down } => {
+            user.desktop.pointer.press(button, down);
             user.desktop.keys.press_async(button_vk(button), None, down);
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
@@ -513,6 +521,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
             queue_input(user, process, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured })
         }
         InputEvent::Wheel { delta } => {
+            user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -527,6 +536,22 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
         InputEvent::Focus { focused } => host_focus(user, process, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
     }
+}
+
+/// マウスを今の位置から (`dx`, `dy`) だけ動かす (SendInput の MOUSEEVENTF_MOVE)。
+///
+/// # 契約
+/// - 拒む: [`move_cursor`] の拒むもの
+/// - 後: 動きの合計に足し、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
+///
+/// 篩型で絞らない: 動きはどの値でも (足して画面の内へ収めるだけ)
+#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, i32, i32) -> Result<(), End>)]
+pub(super) fn move_by(user: &mut User, process: ProcessId, env: &mut Env<'_>, dx: i32, dy: i32) -> Result<(), End> {
+    user.desktop.pointer.moved(pointer::Travel { x: dx, y: dy, wheel: 0 });
+    let from = user.desktop.cursor;
+    move_cursor(user, process, env, from.x.saturating_add(dx), from.y.saturating_add(dy))
 }
 
 /// # 契約

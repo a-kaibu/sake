@@ -5,6 +5,7 @@ pub mod cases;
 pub(super) mod coinit;
 pub mod com;
 pub(in crate::win) mod malloc;
+pub(in crate::win) mod shared;
 pub(super) mod stream;
 mod needs;
 
