@@ -2191,3 +2191,48 @@ golden = true
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "winrtinit"
+about = "combase の COM と WinRT の初期化 (CoInitializeEx・RoInitialize・CoUninitialize・RoUninitialize・OleInitialize) の答えの組み合わせと、combase の関数の番地の引き方のゲスト (`guest/winrtinit.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "fileinfo"
+about = "開いたファイルの情報と 64 ビットの位置 (GetFileInformationByHandle・SetFilePointerEx) のゲスト (`guest/fileinfo.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "dupself"
+about = "ハンドルの写し (DuplicateHandle) が同じものを指すこと、疑似ハンドル、旗、GetHandleInformation のゲスト (`guest/dupself.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "regw"
+about = "UTF-16 の名前のレジストリ (RegOpenKeyExW・RegCreateKeyW・RegCreateKeyExW・RegQueryValueExW・RegSetValueExW・RegDeleteKeyW) のゲスト (`guest/regw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "syncw"
+about = "UTF-16 の名前のイベントとセマフォ (CreateEventW・CreateSemaphoreW) と A 版との共有のゲスト (`guest/syncw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "cmdargv"
+about = "コマンド行を引数に分ける CommandLineToArgvW の、引用符と `\\` と空白の組み合わせのゲスト (`guest/cmdargv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "pathcanon"
+about = "shlwapi の PathCanonicalizeW と PathFileExistsW のゲスト (`guest/pathcanon.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "fullpathw"
+about = "GetFullPathNameW の、ドライブ・デバイス・UNC・`.` と `..`・終わりの点と空白のゲスト (`guest/fullpathw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "attrex"
+about = "GetFileAttributesExW の、ファイル・ディレクトリ・無い名前・不正な名前のゲスト (`guest/attrex.c`、体験版 35b2)。"
+golden = true

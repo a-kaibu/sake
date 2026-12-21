@@ -32,11 +32,13 @@ static DWORD leads(const WCH *wide, const char *text) {
     return i;
 }
 
-/* 完全な名前 `wide` を書く。`rooted` は、もとの名前がドライブの無い `\\` で始まるか。今のディレクトリの親そのものなら 1 を返す。 */
-static DWORD narrow(const WCH *wide, DWORD rooted) {
+/* 名前 `text` の完全な名前 `wide` を書く。`..` の答えで、今のディレクトリの親そのものなら 1 を返す (置き場の親は根のこともあり、
+ * 根の名前は他の名前の答えと区別できない)。 */
+static DWORD narrow(const WCH *wide, const char *text) {
+    DWORD rooted = text[0] == '\\' && text[1] != '\\', up = text[0] == '.' && text[1] == '.' && text[2] == 0;
     char buffer[400];
     DWORD i, n = 0, head = leads(wide, parent);
-    if (head != 0 && wide[head] == 0) {
+    if (up && head != 0 && wide[head] == 0) {
         put("<parent>");
         return 1;
     }
@@ -97,7 +99,7 @@ static void full(const char *text) {
         for (i = 0; buffer[i] != 0; i++) {
         }
         put(i == result ? "fits " : "other ");
-        if (!narrow(buffer, text[0] == '\\' && text[1] != '\\')) {
+        if (!narrow(buffer, text)) {
             put(" part=");
             if (part == NULL) {
                 put("N");

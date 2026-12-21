@@ -174,10 +174,56 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
+/// 読んで解釈した名前。
+enum Spelled {
+    /// `resolve` の答え (道筋と名前の終わり方か、道筋を作れなかった理由)。
+    Name(Result<(HostPath, Ending), PathError>),
+    /// 読めなかったときの、呼び出し元のスレッドの access violation。
+    Raise(Reply),
+}
+
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読んで解釈する。
+///
+/// # 契約
+/// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: `resolve` の答えと、名前 (文字にしたもの) の終わり方。読めなければ `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Spelled, End>)]
+fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Spelled, End> {
+    let at = ctx.at();
+    Ok(match chars {
+        Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
+            Ok(text) => Spelled::Name(resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)),
+            Err(reply) => Spelled::Raise(reply),
+        },
+        Chars::Wide => {
+            if name == 0 {
+                return Err(unsupported(api, Kernel32Case::NullName));
+            }
+            match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
+                Ok(Some(text)) => Spelled::Name(resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))),
+                Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
+                Err(fault) => Spelled::Raise(Reply::Raise(access_violation(at.eip, fault))),
+            }
+        }
+    })
+}
+
+/// 解釈した名前 `path` の終わり方 (根には名前の部分が無いので、区切りで終わっても名前の終わり)。
+///
+/// # 契約
+/// - 後: 部分があれば `ending`、根なら `Name` @test(sake::guests fileattr::the_default_host_matches_windows)
+fn part_ending(path: &HostPath, ending: Ending) -> Ending {
+    if path.parts().is_empty() { Ending::Name } else { ending }
+}
+
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋と名前の終わり方にする。
 ///
 /// # 契約
-/// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 道筋と、名前 (文字にしたもの) が名前の部分の後の区切りで終わるか。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -185,43 +231,15 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
 pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
-    let at = ctx.at();
-    let resolved = match chars {
-        Chars::Ansi => {
-            let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
-                Ok(text) => text,
-                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
-            };
-            resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)
-        }
-        Chars::Wide => {
-            if name == 0 {
-                return Err(unsupported(api, Kernel32Case::NullName));
-            }
-            let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
-                Ok(Some(text)) => text,
-                Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
-                Err(fault) => return Ok((Named::Raise(Reply::Raise(access_violation(at.eip, fault))), Ending::Name)),
-            };
-            resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))
-        }
-    };
-    match resolved {
-        Ok((path, ending)) => {
-            let ending = if path_has_parts(&path) { ending } else { Ending::Name };
+    match spelled(ctx, api, name, chars)? {
+        Spelled::Name(Ok((path, ending))) => {
+            let ending = part_ending(&path, ending);
             Ok((Named::Path(path), ending))
         }
-        Err(PathError::Guest(error)) => Ok((Named::Fail(error), Ending::Name)),
-        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+        Spelled::Name(Err(PathError::Guest(error))) => Ok((Named::Fail(error), Ending::Name)),
+        Spelled::Name(Err(PathError::Unsupported(case))) => Err(unsupported(api, case)),
+        Spelled::Raise(reply) => Ok((Named::Raise(reply), Ending::Name)),
     }
-}
-
-/// 道筋が根でないか。
-///
-/// # 契約
-/// - 後: 部分が一つ以上あるか @test(sake::guests fileattr::the_default_host_matches_windows)
-fn path_has_parts(path: &HostPath) -> bool {
-    !path.parts().is_empty()
 }
 
 /// ANSI 版のファイルの関数 `api` の名前の引数 `name` のバイト (終わりの 0 を含めない)。
@@ -474,18 +492,24 @@ pub(in crate::win) struct Seen {
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` の、有るものの種類と属性。
 ///
 /// # 契約
-/// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
+/// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋 (C: 以外のドライブの他)、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: 無いドライブは ERROR_PATH_NOT_FOUND。根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Looked, End>)]
 pub(in crate::win) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
-    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
-        (Named::Path(path), ending) => (path, ending),
-        (Named::Fail(error), _) => return Ok(Looked::Fail(error)),
-        (Named::Raise(reply), _) => return Ok(Looked::Raise(reply)),
+    let (path, ending) = match spelled(ctx, api, name, chars)? {
+        Spelled::Name(Ok((path, ending))) => {
+            let ending = part_ending(&path, ending);
+            (path, ending)
+        }
+        Spelled::Name(Err(PathError::Guest(error))) => return Ok(Looked::Fail(error)),
+        // この機械には C: しか無い (GetDriveTypeA も他のドライブを無いと答える)。
+        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
+        Spelled::Name(Err(PathError::Unsupported(case))) => return Err(unsupported(api, case)),
+        Spelled::Raise(reply) => return Ok(Looked::Raise(reply)),
     };
     if path.parts().is_empty() {
         return Ok(Looked::There(Seen { path, kind: Kind::Directory, attributes: ROOT_ATTRIBUTES }));
