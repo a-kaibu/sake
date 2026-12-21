@@ -145,7 +145,8 @@ void entry(void) {
     RegisterClassA(&wc);
     control = CreateWindowExA(0, "STATIC", "parent", 0, 0, 0, 0, 0, NULL, NULL, wc.instance, NULL);
     SetLastError(MARK);
-    result("parent.info", (DWORD)GetClassInfoA(wc.instance, CLASS, &again));
+    /* 答えはクラスのアトム (登録のたびに違う) なので、0 でないかだけを書く。 */
+    result("parent.info.nonzero", (DWORD)(GetClassInfoA(wc.instance, CLASS, &again) != 0));
     line("parent.info.same_proc", again.proc == own);
 
     GetModuleFileNameA(NULL, self, sizeof self);
