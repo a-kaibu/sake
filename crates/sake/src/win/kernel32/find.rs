@@ -14,7 +14,7 @@
 //! - FindClose は TRUE (最後のエラーは変えない)、閉じたハンドルをもう一度閉じると FALSE と ERROR_NOACCESS。
 //!
 //! W 版 (guest/findfilew.golden) は名前が UTF-16 の他は同じで、ANSI のコードページに無い文字の名前もそのまま返す。検索の
-//! ハンドルは A 版と W 版で同じもので、名前は返すときに頼まれた形にする。
+//! ハンドルは A 版と W 版で同じもので、名前は返すときに頼まれた形にする。W 版は予約の二つの欄に触れない。
 //!
 //! 測っていない使い方 (ファイルの中を探す道筋、閉じたハンドルの
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
@@ -77,6 +77,8 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "FindClose", find_close),
 ];
 
+/// WIN32_FIND_DATA の名前の位置 (属性・三つの時刻・長さ・予約の後)。
+const NAMES_AT: u32 = 44;
 /// WIN32_FIND_DATAA・WIN32_FIND_DATAW の cFileName の文字の数 (終わりの 0 を含む)。
 const NAME_LEN: usize = 260;
 /// WIN32_FIND_DATAA・WIN32_FIND_DATAW の cAlternateFileName の文字の数。
@@ -148,7 +150,7 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<Vec<u8>
 ///
 /// # 契約
 /// - 拒む: [`name_fields`] の拒む名前、書けない出力先は `api` の `Unsupported`
-/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名 (A は 318 バイト、W は 592 バイト) を書いた @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
+/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、予約 (A は 0、W は触れない)、0 で埋めた名前と空の別名 (A は 318 バイト、W は 592 バイト) を書いた @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -162,12 +164,22 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     for _ in 0..3 {
         bytes.extend_from_slice(&now.to_le_bytes());
     }
-    for word in [high, low, 0, 0] {
+    for word in [high, low] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
-    bytes.extend_from_slice(&names);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, Kernel32Case::UnwritableOut));
+    let names_at = out.wrapping_add(NAMES_AT);
+    let parts = match chars {
+        Chars::Ansi => {
+            bytes.extend_from_slice(&[0; 8]);
+            bytes.extend_from_slice(&names);
+            vec![(out, bytes)]
+        }
+        Chars::Wide => vec![(out, bytes), (names_at, names)],
+    };
+    for (at, part) in parts {
+        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &part).or_fault()?.is_err() {
+            return Err(unsupported(api, Kernel32Case::UnwritableOut));
+        }
     }
     Ok(())
 }

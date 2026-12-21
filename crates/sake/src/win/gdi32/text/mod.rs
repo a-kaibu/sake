@@ -362,9 +362,9 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// 空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。
 ///
 /// # 契約
-/// - 拒む: DC でないハンドル、登録したフォントか測っていない既定でないフォント、文字の間隔、負の長さ、読めない文字列、制御文字と
-///   サロゲートと面に無い文字、既定のフォントの ASCII でない文字、書けない出力先なら `End`
-/// - 後: NULL の DC は何も書かずに FALSE。他は文字ごとの幅の和 (機械のフォントは [`system::advance`]、既定のフォントは幅の表) と行の高さ
+/// - 拒む: DC でないハンドル、機械のフォントでないフォント、文字の間隔、負の長さ、読めない文字列、制御文字と
+///   サロゲートと面に無い文字、書けない出力先なら `End`
+/// - 後: NULL の DC は何も書かずに FALSE。他は文字ごとの幅 ([`system::advance`]) の和と行の高さ
 ///   (空なら 0) を SIZE に書いて TRUE @test(sake::guests fonttrial::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — SIZE を書いた後で最後のエラーを書く途中で止まる
@@ -384,28 +384,18 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     }
     let bytes = usize::try_from(len).ok().and_then(|len| len.checked_mul(2)).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     let text = if bytes == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(API, Gdi32Case::UnreadableString)? };
-    let units = text.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit));
+    let (face, logical) = sysfont_of(ctx.dll(), dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredSystemFont))?;
     let mut width = 0i32;
-    let height = if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        for unit in units {
-            match unit {
-                0..=0x1F | 0x7F => return Err(unsupported(API, Gdi32Case::ControlCharacter)),
-                0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
-                _ => {}
-            }
-            let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
-            width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+    for unit in text.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)) {
+        match unit {
+            0..=0x1F | 0x7F => return Err(unsupported(API, Gdi32Case::ControlCharacter)),
+            0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
+            _ => {}
         }
-        system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?
-    } else {
-        default_font(ctx, API, dc)?;
-        for unit in units {
-            let one = if (0x20..0x7F).contains(&unit) { metrics::charcode_width(u32::from(unit)) } else { None };
-            let one = one.and_then(|one| i32::try_from(one).ok()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
-            width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
-        }
-        metrics::HEIGHT.cast_signed()
-    };
+        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
+        width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+    }
+    let height = system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
     let size = wire::size_bytes(width, if bytes == 0 { 0 } else { height });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &size).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     if bytes != 0 {
