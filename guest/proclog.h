@@ -71,6 +71,9 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         break;
     case WM_NCCALCSIZE:
         put_rect(" before", (const RECT *)lparam);
+        if (wparam != 0) {
+            put_value(" pos_flags", (*(const WINDOWPOS *const *)((const RECT *)lparam + 3))->flags);
+        }
         break;
     case WM_WINDOWPOSCHANGING:
     case WM_WINDOWPOSCHANGED: {
