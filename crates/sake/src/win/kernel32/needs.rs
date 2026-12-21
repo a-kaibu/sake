@@ -209,6 +209,30 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
     win.release(env, base)
 }
 
+/// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::place_plugs`] の拒むもの
+/// - 後: 新しく置いた DLL の名前 (初期化の順)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+    let (win, env) = ctx.whole();
+    win.place_plugs(env, root, found, altered)
+}
+
+/// 置いたゲストの DLL を外す ([`crate::win::Windows::remove_plug`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::remove_plug`] の拒むもの
+/// - 後: `name` の DLL は読み込んでいない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外す途中で止まる
+pub(super) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.remove_plug(env, name)
+}
+
 /// 名前のモジュールの基底。
 ///
 /// # 契約

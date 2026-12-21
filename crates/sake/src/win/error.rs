@@ -41,6 +41,10 @@ impl WinError {
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
     pub const MOD_NOT_FOUND: WinError = WinError(126);
+    /// ERROR_BAD_EXE_FORMAT
+    pub const BAD_EXE_FORMAT: WinError = WinError(193);
+    /// ERROR_DLL_INIT_FAILED
+    pub const DLL_INIT_FAILED: WinError = WinError(1114);
     /// ERROR_NEGATIVE_SEEK
     pub const NEGATIVE_SEEK: WinError = WinError(131);
     /// ERROR_DIR_NOT_EMPTY

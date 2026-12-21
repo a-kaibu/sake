@@ -2189,6 +2189,6 @@ golden = true
 
 [[guest]]
 name = "loadplug"
-about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail) は資源に持ち、自分で書き出す。"
+about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true
 codepage = 1252

@@ -19,6 +19,7 @@
 typedef const unsigned short *LPCWSTR;
 
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT HANDLE WINAPI LoadLibraryW(LPCWSTR name);
 IMPORT HANDLE WINAPI LoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags);
 IMPORT HANDLE WINAPI LoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags);
 IMPORT BOOL WINAPI FreeLibrary(HANDLE module);
@@ -82,6 +83,27 @@ static HANDLE load_plain(const char *name, const char *text) {
     put(":\r\n");
     SetLastError(MARK);
     got = LoadLibraryA(text);
+    error = GetLastError();
+    result(name, got, error);
+    return got;
+}
+
+static void widen(const char *text) {
+    DWORD i;
+    for (i = 0; text[i] != 0; i++) {
+        wide[i] = (unsigned char)text[i];
+    }
+    wide[i] = 0;
+}
+
+static HANDLE load_wide(const char *name, const char *text) {
+    HANDLE got;
+    DWORD error;
+    put(name);
+    put(":\r\n");
+    widen(text);
+    SetLastError(MARK);
+    got = LoadLibraryW(wide);
     error = GetLastError();
     result(name, got, error);
     return got;
@@ -192,6 +214,8 @@ void entry(void) {
     write_resource(1, "plug\\plugbase.dll");
     write_resource(2, "plug\\plugtop.dll");
     write_resource(3, "plug\\plugfail.dll");
+    write_resource(4, "plug\\plugside.dll");
+    write_resource(5, "plug\\plugwide.dll");
     write_file("plug\\plugtext.dll", "this is not an image file", 25);
     write_file("plug\\plugempty.dll", NULL, 0);
 
@@ -257,6 +281,13 @@ void entry(void) {
     release("then.free_top", top);
     handle("then.base_after", "plugbase.dll", base);
 
+    /* 四つの DLL を一度に読み込み、スレッドの初めと終わりの知らせの順を問う。 */
+    top = load_ex("four", "plug\\plugwide.dll", ALTERED);
+    call("call.wide", top, "plug_wide");
+    put("four.thread:\r\n");
+    join(CreateThread(NULL, 0, late, NULL, 0, NULL));
+    release("four.free", top);
+
     load_ex("fail", "plug\\plugfail.dll", ALTERED);
     handle("fail.top", "plugfail.dll", NULL);
     handle("fail.base", "plugbase.dll", NULL);
@@ -280,12 +311,16 @@ void entry(void) {
     file_of("file.slash", base);
     release("slash.free", base);
 
-    /* UTF-16 の名前。読み込んだまま終える。 */
-    under("plug\\plugtop.dll");
-    for (i = 0; full[i] != 0; i++) {
-        wide[i] = (unsigned char)full[i];
-    }
-    wide[i] = 0;
+    /* UTF-16 の名前 (LoadLibraryW)。無いファイル、無いディレクトリ、OS の DLL、同じ所の DLL。 */
+    load_wide("w.missing", under("plug\\plugbase.dll.dll"));
+    load_wide("w.nodir", under("plugno\\plugbase.dll"));
+    handle("w.kernel32", "kernel32.dll", load_wide("w.kernel32", "kernel32.dll"));
+    base = load_wide("w.base", under("plug\\plugbase.dll"));
+    handle("w.base", "plugbase.dll", base);
+    release("w.free", base);
+
+    /* 旗 8 の UTF-16 の名前。読み込んだまま終える。 */
+    widen(under("plug\\plugtop.dll"));
     put("wide:\r\n");
     SetLastError(MARK);
     top = LoadLibraryExW(wide, NULL, ALTERED);

@@ -1,1 +1,180 @@
-placeholder
+loadplug: start
+write plug\plugbase.dll ok
+write plug\plugtop.dll ok
+write plug\plugfail.dll ok
+write plug\plugside.dll ok
+write plug\plugwide.dll ok
+write plug\plugtext.dll ok
+write plug\plugempty.dll ok
+plain.missing_dependency:
+plain.missing_dependency null error=0x0000007e
+plain.top null error=0x0000007e
+altered:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+altered loaded error=0x00006262
+handle.top same error=0x000004d2
+handle.top_bare same error=0x000004d2
+handle.base other error=0x000004d2
+handle.top_full same error=0x000004d2
+handle.top_elsewhere null error=0x0000007e
+file.top=plug\plugtop.dll error=0x00000000
+file.base=plug\plugbase.dll error=0x00000000
+call.top=0xba5e0101
+call.base=0xba5e0001
+again:
+again loaded error=0x000004d2
+again.same=0x00000001
+again_upper:
+again_upper loaded error=0x000004d2
+again_upper.same=0x00000001
+bare:
+bare loaded error=0x000004d2
+bare.same=0x00000001
+bare_base:
+bare_base loaded error=0x000004d2
+bare_base.same=0x00000001
+early:
+  plugtop reason=0x00000003 reserved=0x00000000
+  plugbase reason=0x00000003 reserved=0x00000000
+late:
+  plugtop reason=0x00000002 reserved=0x00000000
+  plugbase reason=0x00000002 reserved=0x00000000
+  plugtop reason=0x00000003 reserved=0x00000000
+  plugbase reason=0x00000003 reserved=0x00000000
+free.top1:
+free.top1=0x00000001 error=0x000004d2
+free.top2:
+free.top2=0x00000001 error=0x000004d2
+free.top3:
+free.top3=0x00000001 error=0x000004d2
+freed3.top same error=0x000004d2
+free.top4:
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x000004d2
+free.top4=0x00000001 error=0x00006262
+freed4.top null error=0x0000007e
+freed4.base same error=0x000004d2
+free.stale:
+free.stale=0x00000000 error=0x0000007e
+free.base:
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x000004d2
+free.base=0x00000001 error=0x00005151
+freed.base null error=0x0000007e
+both:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+both loaded error=0x00006262
+both.free:
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x000004d2
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+both.free=0x00000001 error=0x00005151
+both.base null error=0x0000007e
+held:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+held loaded error=0x00006262
+held.free_base:
+held.free_base=0x00000001 error=0x000004d2
+held.base same error=0x000004d2
+held.free_top:
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x000004d2
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+held.free_top=0x00000001 error=0x00005151
+held.top null error=0x0000007e
+held.base_after null error=0x0000007e
+first_base:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+first_base loaded error=0x00005151
+then_top:
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x000004d2
+then_top loaded error=0x00006262
+then.free_base:
+then.free_base=0x00000001 error=0x000004d2
+then.base same error=0x000004d2
+then.free_top:
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x000004d2
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+then.free_top=0x00000001 error=0x00005151
+then.base_after null error=0x0000007e
+four:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  plugside reason=0x00000001 reserved=0x00000000 error=0x00006262
+  plugwide reason=0x00000001 reserved=0x00000000 error=0x00007373
+four loaded error=0x00008484
+call.wide=0xba5e52df
+four.thread:
+  plugwide reason=0x00000002 reserved=0x00000000
+  plugtop reason=0x00000002 reserved=0x00000000
+  plugside reason=0x00000002 reserved=0x00000000
+  plugbase reason=0x00000002 reserved=0x00000000
+  plugwide reason=0x00000003 reserved=0x00000000
+  plugside reason=0x00000003 reserved=0x00000000
+  plugtop reason=0x00000003 reserved=0x00000000
+  plugbase reason=0x00000003 reserved=0x00000000
+four.free:
+  plugwide reason=0x00000000 reserved=0x00000000 error=0x000004d2
+  plugside reason=0x00000000 reserved=0x00000000 error=0x00008484
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00007373
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+four.free=0x00000001 error=0x00005151
+fail:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugfail reason=0x00000001 reserved=0x00000000 error=0x00005151
+  plugfail reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+fail null error=0x0000045a
+fail.top null error=0x0000007e
+fail.base null error=0x0000007e
+none:
+none null error=0x0000007e
+none_plain:
+none_plain null error=0x0000007e
+nodir:
+nodir null error=0x0000007e
+text:
+text null error=0x000000c1
+empty:
+empty null error=0x000000c1
+relative:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+relative loaded error=0x00005151
+file.relative=plug\plugbase.dll error=0x00000000
+relative.free:
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x000004d2
+relative.free=0x00000001 error=0x00005151
+noext:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+noext loaded error=0x00005151
+file.noext=plug\plugbase.DLL error=0x00000000
+noext.free:
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x000004d2
+noext.free=0x00000001 error=0x00005151
+slash:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+slash loaded error=0x00005151
+file.slash=plug\plugbase.dll error=0x00000000
+slash.free:
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x000004d2
+slash.free=0x00000001 error=0x00005151
+w.missing:
+w.missing null error=0x0000007e
+w.nodir:
+w.nodir null error=0x0000007e
+w.kernel32:
+w.kernel32 loaded error=0x000004d2
+w.kernel32 same error=0x000004d2
+w.base:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+w.base loaded error=0x00005151
+w.base same error=0x000004d2
+w.free:
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x000004d2
+w.free=0x00000001 error=0x00005151
+wide:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+wide loaded error=0x00006262
+loadplug: exit
+  plugtop reason=0x00000000 reserved=0x00000001 error=0x00006262
+  plugbase reason=0x00000000 reserved=0x00000001 error=0x00006262

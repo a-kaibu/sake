@@ -5,3 +5,5 @@ LANGUAGE 0, 0
 1 RCDATA "plugbase.dll"
 2 RCDATA "plugtop.dll"
 3 RCDATA "plugfail.dll"
+4 RCDATA "plugside.dll"
+5 RCDATA "plugwide.dll"

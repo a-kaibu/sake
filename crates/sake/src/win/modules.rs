@@ -3,8 +3,8 @@
 //!
 //! 探す順は Windows と同じく、KnownDLLs に載る DLL はいつも OS のもの (sake では互換層の関数の
 //! 表)、それ以外は実行ファイルと同じ所が先で、無ければ OS のもの。読み込みは依存の先から順に
-//! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH を知らせる。終わるときは
-//! 逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
+//! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH を知らせる。DLL_THREAD_ATTACH はファイルを置いた順
+//! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 
 use super::*;
@@ -50,6 +50,25 @@ pub(super) struct Module {
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
     pub(super) thread_calls: bool,
+    /// 置いた順の番号 (スレッドの初めの知らせは、初期化の順でなくこの順)。
+    placed: u32,
+    /// 起動のときに読み込んだか、C のランタイムで、プロセスの終わりまで放さない。
+    pub(super) pinned: bool,
+    /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
+    pub(super) loads: u32,
+    /// import するゲストの DLL の名前。
+    pub(super) needs: Vec<String>,
+    /// 実行中の読み込みで新しく読み込んだものとした表の DLL の名前 (外すときに数を戻す)。
+    tables: Vec<String>,
+}
+
+/// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
+#[derive(Debug)]
+pub(super) struct Plug {
+    /// ゲストから見えるパス (大文字と小文字は元のまま)。
+    pub(super) path: String,
+    /// ファイルの中身。
+    pub(super) bytes: std::rc::Rc<[u8]>,
 }
 
 impl Module {
@@ -235,8 +254,87 @@ impl Windows {
         let placed = self.place_image(env, image)?;
         let base = placed.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true });
+        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: needed, tables: Vec::new() });
         Ok(())
+    }
+
+    /// 新しく読み込んだ (並びの `first` 番目から後の) DLL に、置いた順の番号をつける。Windows は `roots` を順に置き、その後、置いた順に
+    /// それぞれの import する DLL を置く (幅優先、guest/loadplug.golden の four.thread)。
+    ///
+    /// # 契約
+    /// - 拒む: 番号があふれれば内部の不変条件の違反
+    /// - 後: 新しい DLL の番号は前からの DLL の番号より大きく、`roots` から幅優先の順 @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests dll::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 番号をつける途中で止まる
+    pub(super) fn number_placed(&mut self, first: usize, roots: &[String]) -> Result<(), End> {
+        let index = |name: &String| self.core.modules.iter().position(|loaded| loaded.name == *name);
+        let roots: Vec<usize> = roots.iter().filter_map(index).collect();
+        let edges: Vec<Vec<usize>> = self.core.modules.iter().map(|loaded| loaded.needs.iter().filter_map(index).collect()).collect();
+        let mut next = self.core.modules.iter().take(first).map(|loaded| loaded.placed).max().unwrap_or(0);
+        for at in breadth_first(&roots, &edges) {
+            if at >= first
+                && let Some(module) = self.core.modules.get_mut(at)
+            {
+                next = next.checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
+                module.placed = next;
+            }
+        }
+        Ok(())
+    }
+
+    /// 実行中に読んだゲストの DLL `found` と、`root` が import する読み込んでいないゲストの DLL を、依存の先から置く。`altered` なら実行ファイルと同じ所の DLL は使わない。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::load_library`] の拒むもの
+    /// - 後: 新しく置いた DLL の名前を初期化の順に返す。C のランタイムの他は放せる DLL で、`root` の読み込んだ数は 1。新しく読み込んだ表の DLL は数で持つ @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置く途中で止まる
+    pub(super) fn place_plugs(&mut self, env: &mut Env<'_>, root: &str, found: BTreeMap<String, Plug>, altered: bool) -> Result<Vec<String>, End> {
+        let first = self.core.modules.len();
+        let mut shelf = core::mem::take(&mut self.core.libraries);
+        let mut usable = Libraries::new();
+        let mut aside = Libraries::new();
+        while let Some((name, library)) = shelf.pop_first() {
+            let hidden = found.contains_key(&name) || (altered && matches!(library.bytes, Contents::Beside(_)));
+            if hidden { &mut aside } else { &mut usable }.insert(name, library);
+        }
+        let brought: Vec<String> = found.keys().cloned().collect();
+        usable.extend(found.into_iter().map(|(name, plug)| (name, Library { path: plug.path, bytes: Contents::Beside(plug.bytes) })));
+        self.core.libraries = usable;
+        let before: Vec<String> = self.kernel32.imported_tables();
+        self.load_library(env, root, &mut Vec::new())?;
+        self.number_placed(first, &[root.to_owned()])?;
+        for name in &brought {
+            self.core.libraries.remove(name);
+        }
+        self.core.libraries.append(&mut aside);
+        let tables = self.kernel32.release_imports(&before);
+        let mut placed = Vec::new();
+        for module in self.core.modules.iter_mut().skip(first) {
+            module.pinned = runtime(&module.name).is_some();
+            if module.name == root {
+                module.loads = 1;
+                module.tables.clone_from(&tables);
+            }
+            placed.push(module.name.clone());
+        }
+        Ok(placed)
+    }
+
+    /// 実行中に置いたゲストの DLL `name` を外す。
+    ///
+    /// # 契約
+    /// - 拒む: 読み込んでいなければ内部の不変条件の違反、外せなければ `End`
+    /// - 後: イメージのマッピングと確保の記録と書き換えたページの記録を消し、モジュールの並びから外し、新しく読み込んだ表の DLL の数を戻す @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 並びから外した後で止まる
+    pub(super) fn remove_plug(&mut self, env: &mut Env<'_>, name: &str) -> Result<(), End> {
+        let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
+        let module = self.core.modules.remove(index);
+        self.kernel32.drop_tables(&module.tables);
+        let end = module.base.saturating_add(module.size);
+        self.core.patched_pages.retain(|page| !(module.base..end).contains(page));
+        self.release(env, Va::new(module.base))
     }
 
     /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして
@@ -349,12 +447,12 @@ impl Windows {
     }
 
     /// `reason` で知らせる関数と引数 (関数、イメージの基底、三つ目の引数)。DLL の初期化の関数を
-    /// 初期化の順に (終わるときは逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
+    /// 初期化の順に (スレッドの初めは置いた順に、終わるときは初期化の逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
     /// 並べる (Windows 実機の順)。
     ///
     /// # 契約
     /// - 拒む: TLS の関数の表を読めなければ `End`
-    /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える。スレッドの初めと終わりは `DisableThreadLibraryCalls` した DLL を除く
+    /// - 後: DLL の初期化の関数を初期化の順 (スレッドの初めは置いた順、終わるときは初期化の逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える。スレッドの初めと終わりは `DisableThreadLibraryCalls` した DLL を除く
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     ///
@@ -368,7 +466,11 @@ impl Windows {
         };
         let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
         let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
-        for loaded in &self.core.modules {
+        let mut modules: Vec<&Module> = self.core.modules.iter().collect();
+        if reason == TlsReason::ThreadAttach {
+            modules.sort_by_key(|loaded| loaded.placed);
+        }
+        for loaded in modules {
             if let Some(entry) = loaded.entry
                 && (!thread || loaded.thread_calls)
             {
@@ -398,6 +500,25 @@ impl Windows {
     }
 }
 
+/// `roots` から `edges` (番号ごとの、続く番号) を幅優先に辿った順。
+///
+/// # 契約
+/// - 後: 着く番号を一度ずつ、着いた順に並べる (`edges` の外の番号は続かない) @test(breadth_first_visits_each_level_in_order)
+///
+/// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
+#[flux_rs::spec(fn(&[usize], &[Vec<usize>]) -> Vec<usize>)]
+pub(super) fn breadth_first(roots: &[usize], edges: &[Vec<usize>]) -> Vec<usize> {
+    let mut order: Vec<usize> = Vec::new();
+    let mut open: std::collections::VecDeque<usize> = roots.iter().copied().collect();
+    while let Some(at) = open.pop_front() {
+        if !order.contains(&at) {
+            order.push(at);
+            open.extend(edges.get(at).into_iter().flatten().copied());
+        }
+    }
+    order
+}
+
 impl crate::win::Core {
     /// 置いたゲスト PE だけを探す。互換層の API の入口やメモリ上の疑似 DLL はイメージではない。
     ///
@@ -419,6 +540,15 @@ mod tests {
     use super::{containing_image, SYSTEM_DLLS};
 
     /// 808 で測った一覧 (PowerShell が名前を改行でつないだ ASCII の SHA-256 と数) をそのまま持ち、バイト順で一つずつ並ぶ。
+    #[test]
+    fn breadth_first_visits_each_level_in_order() {
+        // 0 が 1 と 2 を、1 が 3 を import する: 3 は 2 の後。
+        let edges = [vec![1, 2], vec![3], vec![], vec![0, 9]];
+        assert_eq!(super::breadth_first(&[0], &edges), vec![0, 1, 2, 3, 9]);
+        assert_eq!(super::breadth_first(&[2, 2, 1], &edges), vec![2, 1, 3, 0, 9]);
+        assert_eq!(super::breadth_first(&[], &edges), Vec::<usize>::new());
+    }
+
     #[test]
     fn system_dlls_are_the_measured_sorted_names() {
         let names: Vec<&str> = SYSTEM_DLLS.lines().collect();

@@ -182,6 +182,7 @@ InitializeCriticalSectionEx@12
 GetSystemDefaultLCID@0
 EnumCalendarInfoA@16
 LoadLibraryExW@12
+LoadLibraryW@4
 GetSystemInfo@4
 HeapSetInformation@16
 DisableThreadLibraryCalls@4

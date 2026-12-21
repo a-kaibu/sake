@@ -264,6 +264,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
+    Library,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。
@@ -578,6 +580,8 @@ impl Windows {
         for module in &needed {
             win.load_library(env, module, &mut Vec::new())?;
         }
+        let roots: Vec<String> = std::iter::once(userland::USERLAND.to_owned()).chain(needed).collect();
+        win.number_placed(0, &roots)?;
         let placed = win.place_image(env, image)?;
         let base = placed.base;
         win.core.image_base = base.get();
