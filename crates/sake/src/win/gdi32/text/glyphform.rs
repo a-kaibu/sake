@@ -2,7 +2,7 @@
 //!
 //! Windows (guest/glyphhash.golden の CP932 の全ての字、guest/fonttrial.golden の字の画素) で測った規則:
 //! - 命令を実行した輪郭 ([`super::hinted`]) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、GGO_BITMAP は 1) の標本の升目に置いて走査し
-//!   ([`super::cleartype::scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本は SCANTYPE 1 (先端を除く) で補う。
+//!   ([`super::cleartype::Scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本は SCANTYPE 1 (先端を除く) で補う。
 //! - 黒い箱は輪郭の点 (制御点も) の範囲の標本を含む画素。GLYPHMETRICS の高さと原点は行の箱 (上がりと下がり) の外を切った値で、
 //!   必要な大きさと書かれる行は切らない。
 //! - 太さ 700 は濃さを右へ 1 画素ずらして足し、k² で止める。黒い箱も 1 画素広がる。
@@ -11,7 +11,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
-use super::cleartype::scan::{Point, Scan};
+use super::cleartype::{Dropout, Point, Scan};
 use super::{default_font, hinted, memfont_of, sysfont_of, system, system_error, wire};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -219,7 +219,7 @@ fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) ->
     let height = ceiling.checked_sub(floor).filter(|height| *height > 0)?;
     let mut rows = vec![vec![0u8; usize::try_from(width).ok()?]; usize::try_from(top.checked_sub(bottom)?).ok()?];
     let mut by_row: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for (row, spans) in scan.spans()? {
+    for (row, spans) in scan.spans(Dropout::WithoutStubs)? {
         let (row, _) = clamped((row, row.saturating_add(1)), lit_rows);
         by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
     }
@@ -316,21 +316,20 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 #[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, CodePage, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_page: CodePage, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical, code_page)?;
-    let (found, ppem) = system::sized(&gdi.system, face, logical)?;
-    if !is_measured(shade, ppem, found.upm) {
+    let found = system::sized(&gdi.system, face, logical)?;
+    if !is_measured(shade, found.ppem, found.face.upm) {
         return Err(SystemError::Unmeasured);
     }
-    let advance = system::advance(&gdi.system, face, logical, code)?;
-    let glyph = system::glyph_of(found, code)?;
-    let file = gdi.system.get(face.file).ok_or(SystemError::NoFace)?;
+    let glyph = found.glyph(code)?;
+    let advance = found.advance(glyph)?;
     let index = u32::try_from(face.face).map_err(|_| SystemError::NoFace)?;
-    let ppem = u16::try_from(ppem).map_err(|_| SystemError::Unsized)?;
-    let contours = hinted::outline(&file.bytes, index, glyph, ppem).ok_or(SystemError::Undrawable)?;
+    let ppem = u16::try_from(found.ppem).map_err(|_| SystemError::Unsized)?;
+    let contours = hinted::outline(&found.file.bytes, index, glyph, ppem).ok_or(SystemError::Undrawable)?;
     let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
     if contours.iter().all(Vec::is_empty) {
         return Ok((None, advance));
     }
-    Ok((Some(form(&contours, shade, logical.is_bold(), lines).ok_or(SystemError::Undrawable)?), advance))
+    Ok((Some(form(&contours, shade, found.bold, lines).ok_or(SystemError::Undrawable)?), advance))
 }
 
 /// `GetGlyphOutlineW(DC, 文字, 形式, GLYPHMETRICS, 大きさ, バッファ, MAT2)`。

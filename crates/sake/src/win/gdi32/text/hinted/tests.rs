@@ -1,7 +1,7 @@
 //! 命令を実行した輪郭を、独立した読み手 (FreeType 2.13 の白黒の描画の向き) と比べる。
 
 use super::outline;
-use crate::win::gdi32::text::cleartype::scan::Point;
+use crate::win::gdi32::text::cleartype::Point;
 use sake_testkit::machine_fonts;
 
 /// 輪郭の一回りを、続く同じ点を除いて最も小さい並びから始めた点の列にする (始める点は読み手ごとに違う)。

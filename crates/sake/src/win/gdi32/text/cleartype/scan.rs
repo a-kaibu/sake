@@ -2,8 +2,8 @@
 //!
 //! 座標は標本の升目の 1/64 (y は上向き)、列か行 k の真ん中は 64k + 32。直線の辺は真ん中を辺に含めて左右とも灯し、
 //! 二次曲線は極値で分けた単調な片を整数の陰関数で升目ごとに歩く。頂点が行の真ん中に乗るときは前後の向きで決める。
-//! 細くて標本の真ん中に当たらない所は、標本を一つ補う ([`Scan::spans`])。そのために列の交わりも行と同じように持つ。
-//! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/glyphhash.golden の CP932 の全ての字) と合う。
+//! 細くて標本の真ん中に当たらない所は、[`Dropout`] があれば標本を一つ補う。そのために列の交わりも行と同じように持つ。
+//! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/textsys.golden) と合う。
 
 use crate::win::division::{ceil_div, floor_div};
 use std::collections::BTreeMap;
@@ -35,6 +35,15 @@ type At = (Units, Units);
 
 /// 灯りの範囲: 列 `start` から `end` の前まで。
 pub(in crate::win::gdi32::text) type Span = (i64, i64);
+
+/// 細い所で欠ける標本の補い方 (SCANTYPE の値)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::gdi32::text) enum Dropout {
+    /// 補わない (SCANCTRL が切っている大きさ)。
+    Off,
+    /// 1: 輪郭の先端 (両側へ続かない所) は除いて補う。
+    WithoutStubs,
+}
 
 /// 一つの行か列の交わり: 灯り始める番号と、灯り終えた次の番号。
 #[derive(Clone, Debug, Default)]
@@ -95,8 +104,8 @@ impl Lines {
     /// - 拒む: 灯り始めと灯り終えの数が合わない番号があれば `None`
     /// - 後: 番号ごとに、並べた灯り始めと灯り終えを順に組にしたもの (空や逆の組も)
     ///
-    /// 篩型で絞らない: 番号は並べるだけ
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<Span>)>>)]
+    /// 篩型で絞らない: 番号は写すだけ
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
     fn pairs(&self) -> Option<Vec<(i64, Vec<Span>)>> {
         let pair = |(line, crossings): (&i64, &Crossings)| {
             let (mut on, mut off) = (crossings.on.clone(), crossings.off.clone());
@@ -175,7 +184,7 @@ impl Axis {
     /// 始点・制御点・終点の一つの軸の座標から。
     ///
     /// # 契約
-    /// - 後: 両端を除く真ん中の番号の範囲と、進む向きを正にした長さ @test(curves_stay_near_the_exact_parabola)
+    /// - 後: 両端を除く真ん中の番号の範囲と、進む向きを正にした長さ @test(the_worked_pieces_cross_the_measured_columns)
     fn new(from: Units, control: Units, to: Units) -> Axis {
         if to > from {
             let at = floor_div(from.0.wrapping_add(32), 64);
@@ -224,7 +233,7 @@ impl Axis {
     /// - 後: 三つの長さを (値 + 2^(`by` - 1)) >> `by` にした。`by` が 0 なら変えない
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 長さはどの値でも (回る演算)
+    /// 篩型で絞らない: 桁はずらすだけ
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn shrink(&mut self, by: usize) {
         if by == 0 {
@@ -272,7 +281,7 @@ impl Walk {
     /// # 契約
     /// - 前: 片は単調で、三点は一直線でない
     /// - 拒む: 大きさの上限 ([`SIDE_BITS`]・[`CROSS_BITS`]) を超えれば `None`
-    /// - 後: 最初の真ん中での陰関数の値と差分 @test(curves_stay_near_the_exact_parabola)
+    /// - 後: 最初の真ん中での陰関数の値と差分 @test(the_worked_pieces_cross_the_measured_columns)
     fn new(from: At, control: At, to: At) -> Option<Walk> {
         let mut x = Axis::new(from.0, control.0, to.0);
         let mut y = Axis::new(from.1, control.1, to.1);
@@ -344,7 +353,7 @@ impl Walk {
     /// 行と列の交わりを `rows` と `columns` へ足す。
     ///
     /// # 契約
-    /// - 後: 片が真ん中を横切る行と列ごとに一度、交わりを足した。行は上向き、列は左向きが灯り始め @test(curves_stay_near_the_exact_parabola)
+    /// - 後: 片が真ん中を横切る行と列ごとに一度、交わりを足した。行は上向き、列は左向きが灯り始め @test(the_worked_pieces_cross_the_measured_columns)
     /// - 変える: rows, columns
     fn trace(mut self, rows: &mut Lines, columns: &mut Lines) {
         let (up, left) = (self.y.step > 0, self.x.step < 0);
@@ -540,18 +549,21 @@ impl Scan {
         Some(())
     }
 
-    /// 行ごとの灯りの範囲 (行の番号の順)。細い所で欠ける標本は、輪郭の先端 (両側へ続かない所) を除いて補う (SCANTYPE 1)。
+    /// 行ごとの灯りの範囲 (行の番号の順)。
     ///
     /// # 契約
     /// - 拒む: 灯り始めと灯り終えの数が合わない行か列があれば `None`
-    /// - 後: [`bare`] の範囲に、補う標本 ([`Scan::filled`]) を足したもの。範囲は重なることもある @test(a_thin_stroke_keeps_a_sample)
+    /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲と、`dropout` の補う標本 ([`Scan::filled`])。範囲は重なることもある @test(straight_edges_light_the_centers_on_both_sides)
     ///
-    /// 篩型で絞らない: 交わりはどの形でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<Span>)>>)]
-    pub(in crate::win::gdi32::text) fn spans(&self) -> Option<Vec<(i64, Vec<Span>)>> {
+    /// 篩型で絞らない: 番号は写すだけ
+    #[flux_rs::spec(fn(&Self, Dropout) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
+    pub(in crate::win::gdi32::text) fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
-        let mut lit = bare(&pairs);
-        self.filled(&pairs, &mut lit)?;
+        let mut lit: BTreeMap<i64, Vec<Span>> = pairs.iter().map(|(row, spans)| (*row, spans.iter().copied().filter(|(start, end)| start < end).collect())).collect();
+        match dropout {
+            Dropout::Off => {}
+            Dropout::WithoutStubs => self.filled(&pairs, &mut lit)?,
+        }
         Some(lit.into_iter().collect())
     }
 
@@ -560,11 +572,11 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、行を下から先に、列は上から、番号の一つ前の標本を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、番号の一つ前の標本を灯した。行を先に番号の順で、列は後に上から順に調べ、足した標本も灯りとして見る @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
     /// - 変える: lit
     ///
-    /// 篩型で絞らない: 交わりはどの形でも (比べて足すだけ)
-    #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>) -> Option<()>)]
+    /// 篩型で絞らない: 番号は比べるだけ
+    #[flux_rs::spec(fn(&Self, &[(i64, Vec<(i64, i64)>)], &mut BTreeMap<i64, Vec<(i64, i64)>>) -> Option<()>)]
     fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>) -> Option<()> {
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
         // 行 (列) `line` の番号 `at` の所から、隣の行 (列) へ続く輪郭があるか。
@@ -591,18 +603,6 @@ impl Scan {
         }
         Some(())
     }
-}
-
-/// 行ごとの、標本の真ん中を含む灯りの範囲 (補う前)。
-///
-/// # 契約
-/// - 前: `pairs` は行の交わりの組
-/// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲 @test(straight_edges_light_the_centers_on_both_sides)
-///
-/// 篩型で絞らない: 交わりはどの形でも (選ぶだけ)
-#[flux_rs::spec(fn(&[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>>)]
-fn bare(pairs: &[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>> {
-    pairs.iter().map(|(row, spans)| (*row, spans.iter().copied().filter(|(start, end)| start < end).collect())).collect()
 }
 
 /// 続く二つの制御点の間の曲線の上の点。
@@ -638,6 +638,3 @@ fn extremum(from: At, control: At, before: (Units, Units), after: (Units, Units)
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(kani)]
-mod proofs;

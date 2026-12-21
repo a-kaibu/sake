@@ -1762,12 +1762,6 @@ domain = "任意の 16 ビットの分子と 8 ビットの分母"
 [[check]]
 apis = ["gdi32!GetGlyphOutlineW"]
 clauses = []
-kani = "gdi_scan_corner"
-domain = "頂点の前後の向きの全ての組"
-
-[[check]]
-apis = ["gdi32!GetGlyphOutlineW"]
-clauses = []
 kani = "gdi_form_sizes"
 domain = "四つの形と任意の 32 ビットの大きさと 16 ビットの em の単位"
 
@@ -1854,3 +1848,33 @@ apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_glyphmetrics_bytes"
 domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"

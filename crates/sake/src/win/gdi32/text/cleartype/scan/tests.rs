@@ -1,103 +1,151 @@
-//! 走査変換を、標本の真ん中ごとに内か外かを決める素朴な計算と比べる。
+//! 走査変換: 決まった例と、任意の三角形・二次曲線での性質。
 
-use super::{At, Point, Scan, Span, Units, bare, center};
+use super::{At, Dropout, Lines, Point, Scan, Vertices, Walk, center};
 use proptest::prelude::*;
 use std::num::Wrapping;
 
-/// 曲線の上の点。
-const fn on(x: i64, y: i64) -> Point {
-    Point { x, y, on: true }
+/// 位置。
+fn at(x: i64, y: i64) -> At {
+    (Wrapping(x), Wrapping(y))
 }
 
-/// 細い所の標本を補うか。
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Dropout {
-    /// 補わない。
-    Off,
-    /// 補う。
-    On,
+/// 交わりの (番号, 交わる番号) の並び (灯り始めと灯り終えを分けない)。
+fn crossed(lines: &Lines) -> Vec<(i64, i64)> {
+    lines.0.iter().flat_map(|(line, crossings)| crossings.on.iter().chain(&crossings.off).map(|found| (*line, *found))).collect()
 }
 
-/// 輪郭 `contours` の灯った標本 (列, 行) を小さい順に、重なりを除いて。
-fn lit(contours: &[Vec<Point>], dropout: Dropout) -> Vec<(i64, i64)> {
+/// 単調な片の (行の交わり, 列の交わり)。
+fn walked(from: At, control: At, to: At) -> (Vec<(i64, i64)>, Vec<(i64, i64)>) {
+    let (mut rows, mut columns) = (Lines::default(), Lines::default());
+    Walk::new(from, control, to).unwrap().trace(&mut rows, &mut columns);
+    (crossed(&rows), crossed(&columns))
+}
+
+#[test]
+fn the_worked_pieces_cross_the_measured_columns() {
+    // 縮めた式。
+    let (rows, columns) = walked(at(0, 0), at(20, 300), at(200, 400));
+    assert_eq!(rows, [(0, 0), (1, 0), (2, 0), (3, 1), (4, 1), (5, 2)]);
+    assert_eq!(columns, [(0, 3), (1, 5), (2, 6)]);
+    // 丸めの無い式、右上と右下。
+    assert_eq!(walked(at(0, 0), at(100, 16), at(120, 96)), (vec![(0, 1)], vec![(0, 0), (1, 1)]));
+    assert_eq!(walked(at(0, 0), at(120, -16), at(120, -96)), (vec![(-1, 1)], vec![(0, 0), (1, -1)]));
+    // 長さの精度を落とす大きな片。
+    let (rows, _) = walked(at(-100, 0), at(900, 200), at(1400, 1800));
+    assert_eq!(rows.len(), 28);
+    assert_eq!(rows[..13], [(0, 0), (1, 3), (2, 5), (3, 7), (4, 8), (5, 9), (6, 10), (7, 11), (8, 12), (9, 13), (10, 14), (11, 14), (12, 15)]);
+    assert_eq!(rows[27], (27, 22));
+    // 横の極値で二つに分かれる曲線。
     let mut scan = Scan::default();
-    for contour in contours {
-        scan.contour(contour).unwrap();
+    let mut vertices = Vertices { before: None, now: at(0, 0), second: None };
+    scan.curve(&mut vertices, at(0, 0), at(300, 300), at(0, 1000)).unwrap();
+    let columns: Vec<i64> = crossed(&scan.rows).into_iter().map(|(_, column)| column).collect();
+    assert_eq!(columns, [0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0]);
+}
+
+/// 曲線の上の点だけの輪郭。
+fn corners(points: &[(i64, i64)]) -> Vec<Point> {
+    points.iter().map(|(x, y)| Point { x: *x, y: *y, on: true }).collect()
+}
+
+/// 灯った標本 (行, 列) の並び。
+fn lit(scan: &Scan, dropout: Dropout) -> Vec<(i64, i64)> {
+    scan.spans(dropout).unwrap().into_iter().flat_map(|(row, spans)| spans.into_iter().flat_map(move |(start, end)| (start..end).map(move |column| (row, column)))).collect()
+}
+
+#[test]
+fn a_thin_stroke_keeps_a_sample() {
+    // 列 0 と 1 の真ん中 (32 と 96) の間の縦の線と、行 0 と 1 の真ん中の間の横の線。先端の行と列は補わない。
+    let upright: Vec<_> = (1..=8).map(|row| (row, 0)).collect();
+    let level: Vec<_> = (1..=8).map(|column| (0, column)).collect();
+    for (corners_of, filled) in [([(40, 0), (40, 640), (60, 640), (60, 0)], upright), ([(0, 40), (0, 60), (640, 60), (640, 40)], level)] {
+        let mut scan = Scan::default();
+        scan.contour(&corners(&corners_of)).unwrap();
+        assert_eq!(lit(&scan, Dropout::Off), []);
+        assert_eq!(lit(&scan, Dropout::WithoutStubs), filled);
     }
-    let rows: Vec<(i64, Vec<Span>)> = match dropout {
-        Dropout::Off => bare(&scan.rows.pairs().unwrap()).into_iter().collect(),
-        Dropout::On => scan.spans().unwrap(),
+    // 標本の真ん中に当たる線には何も足さない。
+    let mut thick = Scan::default();
+    thick.contour(&corners(&[(20, 0), (20, 640), (60, 640), (60, 0)])).unwrap();
+    assert_eq!(lit(&thick, Dropout::WithoutStubs), lit(&thick, Dropout::Off));
+}
+
+/// 同じ列で縦に隣り合う二つの細い横の線は、上の線だけが標本を持つ (上から順に見て、足した標本も灯りに数える)。
+#[test]
+fn the_upper_of_two_thin_strokes_is_kept() {
+    let stroke = |y: i64| corners(&[(0, y), (0, y + 10), (640, y + 10), (640, y)]);
+    let kept = |strokes: &[Vec<Point>]| {
+        let mut scan = Scan::default();
+        for stroke in strokes {
+            scan.contour(stroke).unwrap();
+        }
+        lit(&scan, Dropout::WithoutStubs)
     };
-    let mut cells: Vec<(i64, i64)> = rows.iter().flat_map(|(row, spans)| spans.iter().flat_map(move |(start, end)| (*start..*end).map(move |column| (column, *row)))).collect();
-    cells.sort_unstable();
-    cells.dedup();
-    cells
+    let row = |row: i64| (1..9).map(|column| (row, column)).collect::<Vec<_>>();
+    assert_eq!(kept(&[stroke(40)]), row(0));
+    assert_eq!(kept(&[stroke(40), stroke(104)]), row(1));
 }
 
-/// 辺 `from` → `to` に対する点 `at` の側 (右が正)。
-fn right_of(from: At, to: At, at: At) -> Units {
-    (at.0 - from.0) * (to.1 - from.1) - (at.1 - from.1) * (to.0 - from.0)
-}
-
-/// 頂点の座標: 標本の真ん中を通らない値 (頂点が真ん中に乗る規則は字の画素で確かめる)。
-fn coordinate() -> impl Strategy<Value = Units> {
-    (-640i64..640).prop_filter("標本の真ん中を通る", |value| value.rem_euclid(64) != 32).prop_map(Wrapping)
-}
-
-/// 三つの頂点。
-fn corners() -> impl Strategy<Value = [At; 3]> {
-    [(coordinate(), coordinate()), (coordinate(), coordinate()), (coordinate(), coordinate())]
+/// `p` から `q` への辺に対する点 `at` の側 (正は左、0 は辺の上)。
+fn side(p: At, q: At, at: At) -> i64 {
+    ((q.0 - p.0) * (at.1 - p.1) - (q.1 - p.1) * (at.0 - p.0)).0
 }
 
 proptest! {
-    /// 右回りの三角形の灯りが、真ん中が内か辺の上の標本の全てであること。
+    /// 頂点が真ん中の行に乗らない時計回りの三角形は、辺の上も含む内側の真ん中だけを灯す。
     #[test]
-    fn straight_edges_light_the_centers_on_both_sides(corners in corners()) {
-        let [a, b, c] = corners;
-        let none = Wrapping(0);
-        let (b, c) = if right_of(a, b, c) < none { (c, b) } else { (b, c) };
-        prop_assume!(right_of(a, b, c) != none);
-        let inside = |at: At| right_of(a, b, at) >= none && right_of(b, c, at) >= none && right_of(c, a, at) >= none;
-        let want: Vec<(i64, i64)> = (-11..11).flat_map(|column| (-11..11).map(move |row| (column, row))).filter(|(column, row)| inside((center(*column), center(*row)))).collect();
-        prop_assert_eq!(lit(&[vec![on(a.0.0, a.1.0), on(b.0.0, b.1.0), on(c.0.0, c.1.0)]], Dropout::Off), want);
-    }
-
-    /// 二次曲線と弦の間の灯りが、弦の内側で、真ん中から曲線までの横か縦の隔たりが 1/64 標本を超える所では、細かく分けた曲線の内外と同じこと。
-    #[test]
-    fn curves_stay_near_the_exact_parabola(corners in corners()) {
-        let [from, control, to] = corners;
-        prop_assume!(right_of(from, control, to) > Wrapping(0));
-        let cells = lit(&[vec![on(from.0.0, from.1.0), Point { x: control.0.0, y: control.1.0, on: false }, on(to.0.0, to.1.0)]], Dropout::Off);
-        // 陰関数: 重心座標 (u, v, w) で v² < 4 u w なら曲線の内側。どれも三角形の面積の倍数。
-        let inside = |at: At| {
-            let (u, v, w) = (right_of(control, to, at), right_of(to, from, at), right_of(from, control, at));
-            let none = Wrapping(0);
-            v >= none && u >= none && w >= none && v * v <= Wrapping(4) * u * w
-        };
-        for column in -11..11 {
-            for row in -11..11 {
-                let at = (center(column), center(row));
-                let around = [(-2, 0), (2, 0), (0, -2), (0, 2)].map(|(x, y)| inside((at.0 + Wrapping(x), at.1 + Wrapping(y))));
-                if around.iter().all(|same| *same == around[0]) && inside(at) == around[0] {
-                    prop_assert_eq!(cells.contains(&(column, row)), around[0], "列 {} 行 {}", column, row);
+    fn straight_edges_light_the_centers_on_both_sides(points in prop::array::uniform3((-700i64..700, -700i64..700))) {
+        let placed = |(x, y): (i64, i64)| at(x, y);
+        let [a, b, c] = points;
+        let area = side(placed(a), placed(b), placed(c));
+        prop_assume!(points.iter().all(|(_, y)| y.rem_euclid(64) != 32) && area != 0);
+        let turned = if area < 0 { [a, b, c] } else { [a, c, b] };
+        let mut scan = Scan::default();
+        scan.contour(&corners(&turned)).unwrap();
+        let [a, b, c] = turned.map(placed);
+        let mut want = Vec::new();
+        for row in -12i64..12 {
+            for column in -12i64..12 {
+                let center = (center(column), center(row));
+                if [(a, b), (b, c), (c, a)].iter().all(|(p, q)| side(*p, *q, center) <= 0) {
+                    want.push((row, column));
                 }
             }
         }
+        prop_assert_eq!(lit(&scan, Dropout::Off), want);
     }
-}
 
-/// 標本の真ん中の間の細い縦の線は、上下の端を除いて左の標本が灯り、補わなければ何も灯らないこと。
-#[test]
-fn a_thin_stroke_keeps_a_sample() {
-    let bar = vec![on(40, 0), on(40, 640), on(50, 640), on(50, 0)];
-    assert_eq!(lit(std::slice::from_ref(&bar), Dropout::Off), []);
-    assert_eq!(lit(&[bar], Dropout::On), (1..9).map(|row| (0, row)).collect::<Vec<_>>());
-}
-
-/// 同じ列で縦に隣り合う二つの細い横の線は、上の線だけが標本を持つこと (上から順に見て、足した標本も灯りに数える)。
-#[test]
-fn the_upper_of_two_thin_strokes_is_kept() {
-    let stroke = |y: i64| vec![on(0, y), on(0, y + 10), on(640, y + 10), on(640, y)];
-    assert_eq!(lit(&[stroke(40)], Dropout::On), (1..9).map(|column| (column, 0)).collect::<Vec<_>>());
-    assert_eq!(lit(&[stroke(40), stroke(104)], Dropout::On), (1..9).map(|column| (column, 1)).collect::<Vec<_>>());
+    /// 任意の二次曲線の行の交わりは、放物線の正しい交わりから標本の 1/4 を超えて離れた真ん中では間違えない (縦に寝た所を除く)。
+    #[test]
+    fn curves_stay_near_the_exact_parabola(ends in prop::array::uniform2((-900i32..900, -900i32..900)), control in (-900i32..900, -900i32..900)) {
+        let [from, to] = ends;
+        let whole = |(x, y): (i32, i32)| at(i64::from(x), i64::from(y));
+        let mut scan = Scan::default();
+        let mut vertices = Vertices { before: None, now: whole(from), second: None };
+        scan.curve(&mut vertices, whole(from), whole(control), whole(to)).unwrap();
+        // y(t) = y0 + 2 b t + a t^2。
+        let (start, turn, end) = (f64::from(from.1), f64::from(control.1), f64::from(to.1));
+        let (b, a) = (turn - start, start - 2.0 * turn + end);
+        let across = |t: f64| f64::from(from.0) * (1.0 - t) * (1.0 - t) + 2.0 * f64::from(control.0) * t * (1.0 - t) + f64::from(to.0) * t * t;
+        for row in -15i32..15 {
+            let line = 64.0 * f64::from(row) + 32.0;
+            let height = line - start;
+            let spread = b * b + a * height;
+            // 極値の近くの行と、端や分ける点が真ん中に乗りうる行は、交わりの数が丸めで決まるので比べない。
+            let clear = |y: f64| (y - line).abs() > 2.0;
+            if a == 0.0 || spread < 1e5 || !clear(start) || !clear(end) {
+                continue;
+            }
+            let mut exact: Vec<f64> = [(-b + spread.sqrt()) / a, (-b - spread.sqrt()) / a].into_iter().filter(|t| (0.0..=1.0).contains(t)).map(across).collect();
+            exact.sort_by(f64::total_cmp);
+            let mut found: Vec<i64> = scan.rows.0.get(&i64::from(row)).map_or(Vec::new(), |crossings| crossings.on.iter().chain(&crossings.off).copied().collect());
+            found.sort_unstable();
+            prop_assert_eq!(found.len(), exact.len());
+            for (column, x) in found.iter().zip(exact) {
+                // 番号 k は、真ん中 k - 1 (64 k - 32) から k (64 k + 32) の間の交わり。
+                let left = 64.0 * f64::from(i32::try_from(*column).unwrap()) - 32.0;
+                prop_assert!(x > left - 16.0 && x < left + 80.0, "行 {} の列 {} と {}", row, column, x);
+            }
+        }
+    }
 }

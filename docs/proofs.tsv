@@ -293,8 +293,6 @@ gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、12
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
 gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て。画素の色とゲストへの書き込みを除く
 gdi_hinted_units	1	全ての f32 のビット。答えの 1/128 が元の値とちょうど等しいこと、任意の i16 / 128 には必ず答えること。フォントの命令の実行を除く
-gdi_scan_nearest	1	任意の 16 ビットの分子と 8 ビットの分母。最も近い整数 (半分は 0 から遠い方) で、0 の分母は 0
-gdi_scan_corner	1	頂点の前後の向きの全ての組。灯り始めと灯り終えの規則と、逆にたどったときの入れ替わり。輪郭の歩きを除く
 gdi_form_sizes	1	四つの形と任意の 32 ビットの大きさと 16 ビットの em の単位。確かめた大きさだけに真
 gdi_form_shades	1	全ての 32 ビットの GGO の番号。1・4・5・6 だけが形を持ち、濃さの上限が標本の数
 gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れる最も少ない DWORD
@@ -310,3 +308,14 @@ interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメ�
 imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、並びの無い場合。表の探索とビットマップの寿命を除く
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
+gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
+gdi_scan_corner	1	全ての辺の向きの符号の組
+gdi_emboldening	1	65535 までの全ての em の画素の数
+gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
+gdi_six_windows	7	全ての三つの画素の標本
+gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
+gdi_six_raised	1	全ての二つの標本の組
+gdi_coverage_level	1	全ての 32 ビットの重みつきの数
+gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり

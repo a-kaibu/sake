@@ -166,7 +166,7 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
 #[flux_rs::spec(fn(&Gdi, SystemFace, &Font, CodePage) -> Result<Outline, SystemError>)]
 fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Outline, SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical, code_page)?;
-    let (found, ppem) = system::sized(&gdi.system, face, logical)?;
+    let system::Sized { file: _, face: found, ppem, bold } = system::sized(&gdi.system, face, logical)?;
     let strings = strings(found, code_page)?;
     let [first, last, default, brk] = metrics.chars;
     let mut bytes = vec![0; 4];
@@ -176,7 +176,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     bytes.extend(found.outline.panose);
     // PANOSE の後ろの詰め物。
     bytes.push(0);
-    bytes.extend(dimensions(found, ppem, logical.is_bold())?);
+    bytes.extend(dimensions(found, ppem, bold)?);
     let size = |len: usize| crate::guest::len32(len).ok_or(SystemError::Unsized);
     let mut at = FIXED_LEN;
     for text in &strings.ansi {

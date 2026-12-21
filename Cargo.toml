@@ -165,6 +165,13 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.wasm-encoder]
 opt-level = 2
+# グリフの命令を CP932 の全ての字で実行する (guest/glyphhash)。
+[profile.test.package.skrifa]
+opt-level = 2
+[profile.test.package.read-fonts]
+opt-level = 2
+[profile.test.package.font-types]
+opt-level = 2
 # 突き合わせの相手 (sake-cpu の解読器を何千万回も比べる)。
 [profile.test.package.iced-x86]
 opt-level = 2

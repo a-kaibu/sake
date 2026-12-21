@@ -4,7 +4,7 @@
 //! (guest/glyphhash.golden の CP932 の全ての字)。命令は純粋な Rust の skrifa が実行する。skrifa は途中の点も f32 の画素で渡すので、
 //! 1/128 画素の整数に戻す (26.6 の点と、続く制御点の真ん中の点は、どれも 1/128 画素の倍数)。
 
-use super::cleartype::scan::Point;
+use super::cleartype::Point;
 use skrifa::outline::{DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, Target};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, GlyphId, MetadataProvider};

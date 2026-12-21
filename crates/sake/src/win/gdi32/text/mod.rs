@@ -248,7 +248,7 @@ fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Res
 /// 篩型で絞らない: 寸法はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&system::Metrics) -> [i64; 11])]
 fn system_longs(m: &system::Metrics) -> [i64; 11] {
-    [m.height, m.ascent, m.descent, 0, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
+    [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
 
 /// GetTextMetricsW: TEXTMETRICW (Windows 実機 guest/fontfilew.ja-golden の metrics)。
