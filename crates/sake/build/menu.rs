@@ -11,6 +11,9 @@
 //! 全ての項目で「項目の幅 − 文字の幅」と高さが同じこと、二文字以上の項目 (SAKECHARS の "AB"・"画面") の文字の幅が一文字ずつの
 //! 幅の和であることを確かめ、違えばビルドを失敗させる。guest/menuchars.ja-golden (書き方は guest/menuchars.c) は 932 の全ての
 //! 文字の幅で、二度測った文字の幅が同じことと、測っていない符号が無いことも確かめる。
+//!
+//! 隣り合う文字の字詰めは guest/menupairs.golden (1252)・menupairs.ja-golden (932) の組の行から読み、漢字の組に字詰めが無いことを
+//! guest/menukanji.txt (808) で確かめる。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,6 +60,8 @@ fn chars_items(rc: &str) -> Result<BTreeMap<u32, Vec<u16>>, String> {
 struct Font {
     /// 文字 (UTF-16) と幅。
     chars: BTreeMap<u16, u32>,
+    /// 隣り合う文字 (UTF-16) の組と、字詰めで狭くなる幅。
+    pairs: BTreeMap<(u16, u16), u32>,
     /// 項目の幅から文字の幅の和を引いた幅・項目の高さ・文字の高さ。
     item: [u32; 3],
     /// 既定の処理の前の高さ。
@@ -119,7 +124,7 @@ fn measured(golden: &str, items: &BTreeMap<u32, Vec<u16>>) -> Result<Font, Strin
             return Err(format!("項目 {id} の文字の幅が一文字ずつの幅の和でない"));
         }
     }
-    Ok(Font { chars, item: [pad, height, text_height], height_before })
+    Ok(Font { chars, pairs: BTreeMap::new(), item: [pad, height, text_height], height_before })
 }
 
 /// 文字の幅を一つ足す。前に測った幅と違えば失敗。
@@ -140,9 +145,9 @@ fn text_line(golden: &str, name: &str) -> Result<([u32; 3], u32), String> {
     Ok(([pad, one("height")?, one("text_height")?], text))
 }
 
-/// 932 の全ての文字の幅 (guest/menuchars.ja-golden の "single" と "row.LL" の行) を `font` に足し、`&&` の描く `&` の幅を返す。
+/// 932 の全ての文字の幅 (guest/menuchars.ja-golden の "single" と "row.LL" の行と、`&&` の描く `&`) を `font` に足す。
 /// `decoded` は 932 の符号 (1 バイトか、先頭のバイト × 256 + 続きのバイト) から UTF-16 (guest/cp932.golden)。
-fn japanese_chars(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<u32, String> {
+fn japanese_chars(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<(), String> {
     let mut codes = BTreeSet::new();
     for line in golden.lines() {
         if line.starts_with("odd.") || line.starts_with("measured.wrong") {
@@ -178,7 +183,56 @@ fn japanese_chars(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -
     }
     let tab = tab.checked_sub(ab).ok_or("タブを挟んだ名前が狭い")?;
     insert(&mut font.chars, u16::from(b'\t'), tab)?;
-    Ok(ampersand)
+    insert(&mut font.chars, u16::from(b'&'), ampersand)
+}
+
+/// guest/menupairs.c の出力 `golden` の 0x20 から 0x7E の幅 ("ascii" の行) を `font` の幅と突き合わせて足し、字詰めの組
+/// ("pair.XX" と "wide.XX" の行) を足す。`decoded` は文字のバイトから UTF-16。
+fn pairs(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<(), String> {
+    let char_of = |bytes: &str| -> Result<u16, String> {
+        let code = u16::from_str_radix(bytes, 16).map_err(|error| format!("{bytes}: {error}"))?;
+        decoded.get(&code).copied().ok_or_else(|| format!("変換できない {code:#06x}"))
+    };
+    if !golden.trim_end().ends_with("menupairs: end") {
+        return Err("組の幅の出力が途中で終わっている".to_owned());
+    }
+    let mut ascii = 0u32;
+    for line in golden.lines() {
+        if line.starts_with("measured.wrong") {
+            return Err(format!("計れなかった項目がある: {line}"));
+        }
+        let Some((name, rest)) = line.split_once(' ') else { continue };
+        let before = match name.split_once('.') {
+            Some(("pair" | "wide", before)) => char_of(before)?,
+            None if name == "ascii" => {
+                for one in rest.split(' ') {
+                    let (unit, width) = one.split_once(':').ok_or_else(|| format!("幅が無い: {one}"))?;
+                    insert(&mut font.chars, char_of(unit)?, u32::from(hex(width)?))?;
+                    ascii = ascii.saturating_add(1);
+                }
+                continue;
+            }
+            Some(_) | None => continue,
+        };
+        for one in rest.split(' ') {
+            let (unit, closer) = one.split_once(":-").ok_or_else(|| format!("字詰めで狭くならない組: {line}"))?;
+            let closer: u32 = closer.parse().map_err(|error| format!("{one}: {error}"))?;
+            let pair = (before, char_of(unit)?);
+            if *font.pairs.entry(pair).or_insert(closer) != closer {
+                return Err(format!("組 {pair:#06x?} の字詰めが測るたびに違う"));
+            }
+        }
+    }
+    if ascii != 95 { Err(format!("0x20 から 0x7E の幅が {ascii} 文字しか無い")) } else { Ok(()) }
+}
+
+/// guest/menukanji.txt の、漢字と他の文字の組に字詰めが無いことを確かめる。
+fn no_kanji_pairs(measured: &str) -> Result<(), String> {
+    match measured.lines().find(|line| line.starts_with("kanji.") || line.starts_with("measured.wrong")) {
+        Some(line) => Err(format!("漢字の組に字詰めがある: {line}")),
+        None if measured.trim_end().ends_with("menukanji: end") => Ok(()),
+        None => Err("漢字の組の出力が途中で終わっている".to_owned()),
+    }
 }
 
 fn hex(text: &str) -> Result<u8, String> {
@@ -186,15 +240,21 @@ fn hex(text: &str) -> Result<u8, String> {
 }
 
 /// `font` の [`MenuFont`] の静的な値を書く。
-fn write_font(out: &mut String, name: &str, source: &str, font: &Font, ampersand: Option<u32>) {
+fn write_font(out: &mut String, name: &str, source: &str, font: &Font) {
     out.line(format_args!("/// メニューの文字 (UTF-16) と幅 ({source})。文字の順。"));
     out.put(format_args!("static {name}_CHARS: [(u16, u16); {}] = [", font.chars.len()));
     for (unit, width) in &font.chars {
         out.put(format_args!("({unit:#06x}, {width}),"));
     }
     out.push_str("];\n");
+    out.line(format_args!("/// メニューの隣り合う文字の組と、字詰めで狭くなる幅 ({source})。組の順。"));
+    out.put(format_args!("static {name}_PAIRS: [((u16, u16), u16); {}] = [", font.pairs.len()));
+    for ((before, unit), closer) in &font.pairs {
+        out.put(format_args!("(({before:#06x}, {unit:#06x}), {closer}),"));
+    }
+    out.push_str("];\n");
     let before = font.height_before;
-    out.line(format_args!("/// {source} のメニューの書体。\nstatic {name}: MenuFont = MenuFont {{ chars: &{name}_CHARS, ampersand: {ampersand:?}, height_before: {before} }};"));
+    out.line(format_args!("/// {source} のメニューの書体。\nstatic {name}: MenuFont = MenuFont {{ chars: &{name}_CHARS, pairs: &{name}_PAIRS, height_before: {before} }};"));
 }
 
 /// 測った出力。
@@ -205,6 +265,12 @@ pub struct Sources<'a> {
     pub japanese: &'a str,
     /// guest/menuchars.ja-golden (808 の日本語版 Windows の、932 の全ての文字)。
     pub japanese_chars: &'a str,
+    /// guest/menupairs.golden (CI の 1252 の Windows の、文字の組)。
+    pub western_pairs: &'a str,
+    /// guest/menupairs.ja-golden (808 の日本語版 Windows の、文字の組)。
+    pub japanese_pairs: &'a str,
+    /// guest/menukanji.txt (808 の日本語版 Windows の、漢字の組)。
+    pub kanji: &'a str,
     /// guest/menu.rc。
     pub rc: &'a str,
 }
@@ -212,16 +278,19 @@ pub struct Sources<'a> {
 /// `WESTERN`・`JAPANESE` (`MenuFont`) と、どちらの書体でも同じ `ITEM_PAD`・`ITEM_HEIGHT`・`TEXT_HEIGHT` を作る。
 pub fn generate(sources: &Sources<'_>, decoded: &BTreeMap<u16, u16>) -> Result<String, String> {
     let items = chars_items(sources.rc)?;
-    let western = measured(sources.western, &items)?;
+    let mut western = measured(sources.western, &items)?;
     let mut japanese = measured(sources.japanese, &items)?;
-    let ampersand = japanese_chars(&mut japanese, sources.japanese_chars, decoded)?;
+    japanese_chars(&mut japanese, sources.japanese_chars, decoded)?;
+    pairs(&mut western, sources.western_pairs, decoded)?;
+    pairs(&mut japanese, sources.japanese_pairs, decoded)?;
+    no_kanji_pairs(sources.kanji)?;
     if western.item != japanese.item {
         return Err("項目の余白か高さが 1252 と 932 の機械で違う".to_owned());
     }
     let [pad, height, text_height] = western.item;
     let mut out = String::new();
-    write_font(&mut out, "WESTERN", "guest/menu.golden", &western, None);
-    write_font(&mut out, "JAPANESE", "guest/menu.ja-golden と guest/menuchars.ja-golden", &japanese, Some(ampersand));
+    write_font(&mut out, "WESTERN", "guest/menu.golden と guest/menupairs.golden", &western);
+    write_font(&mut out, "JAPANESE", "guest/menu.ja-golden・menuchars.ja-golden・menupairs.ja-golden", &japanese);
     out.line(format_args!("/// 項目の幅から文字の幅の和を引いた幅 (guest/menu.golden)。\npub const ITEM_PAD: i32 = {pad};"));
     out.line(format_args!("/// 項目と行の高さ (guest/menu.golden)。\npub const ITEM_HEIGHT: i32 = {height};"));
     out.line(format_args!("/// メニューの文字の高さ (guest/menu.golden)。\npub(super) const TEXT_HEIGHT: i32 = {text_height};"));

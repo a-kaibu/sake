@@ -602,7 +602,6 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
-            ctx.dll_mut().ime.enter(thread);
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
             if super::needs::ime_detached(ctx, hwnd) {

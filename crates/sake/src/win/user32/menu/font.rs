@@ -3,7 +3,8 @@
 //! - 1252 (CI の Windows): guest/menu.golden の SAKECHARS の一文字ずつの項目。
 //! - 932 (日本語版 Windows の 808、Yu Gothic UI の 12 ピクセル): guest/menuchars.ja-golden の 932 の全ての文字 (外字を除く)。
 //!   `&` は次の文字の下線の印で幅が無く (終わりの `&` も)、`&&` は `&` を一つ描く。タブには幅が無い。
-//! - 名前の幅は文字の幅の和 (字詰めは無い)。既定の処理の前の UAHMEASUREMENUITEM の高さも書体で違う (16 と 18)。
+//! - 隣り合う文字の組の字詰め: guest/menupairs.golden (1252)・menupairs.ja-golden (932)。932 の漢字の組には無い (guest/menukanji.txt)。
+//! - 名前の幅は描く文字の幅の和から、組の字詰めを引いた幅。既定の処理の前の UAHMEASUREMENUITEM の高さも書体で違う (16 と 18)。
 
 use super::LAYOUT;
 use crate::end::End;
@@ -18,8 +19,8 @@ include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 pub struct MenuFont {
     /// 文字 (UTF-16) と幅。文字の順。
     chars: &'static [(u16, u16)],
-    /// `&&` の描く `&` の幅。下線の印の扱いを測っていない書体は `None`。
-    ampersand: Option<u16>,
+    /// 隣り合って描く文字の組と、字詰めで狭くなる幅。組の順。
+    pairs: &'static [((u16, u16), u16)],
     /// 既定の処理の前の UAHMEASUREMENUITEM の高さ。
     height_before: i32,
 }
@@ -63,26 +64,38 @@ impl MenuFont {
         found.and_then(|at| self.chars.get(at)).map(|&(_, width)| width).ok_or(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth))
     }
 
+    /// 続けて描く文字 `before`・`unit` の字詰めで狭くなる幅。
+    ///
+    /// # 契約
+    /// - 後: 測った組の幅。表に無い組は 0 @test(sake::guests menupairs_matches_japanese_windows) @test(sake::guests menupairs::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u16, u16) -> u16)]
+    fn closer(&self, before: u16, unit: u16) -> u16 {
+        let found = self.pairs.binary_search_by_key(&(before, unit), |&(pair, _)| pair).ok();
+        found.and_then(|at| self.pairs.get(at)).map_or(0, |&(_, closer)| closer)
+    }
+
     /// 名前 `text` の幅。
     ///
     /// # 契約
-    /// - 拒む: 幅を測っていない文字か、扱いを測っていない書体の `&` があれば `End`
-    /// - 後: 描く文字 ([`drawn`]) の幅の和 @test(sake::guests menuchars_matches_japanese_windows) @test(sake::guests menu::the_default_host_matches_windows)
+    /// - 拒む: 幅を測っていない文字があれば `End`
+    /// - 後: 描く文字 ([`drawn`]) の幅の和から、続けて描く文字の組の字詰め (間の下線の印は組を分けない) を引いた幅 @test(sake::guests menupairs_matches_japanese_windows) @test(sake::guests menupairs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&Self, &[u16]) -> Result<i32, End>)]
     pub fn text_width(&self, text: &[u16]) -> Result<i32, End> {
         let mut width: i32 = 0;
         let mut after_mark = false;
+        let mut before = None;
         for &unit in text {
             let (next, draws) = drawn(after_mark, unit);
             after_mark = next;
-            let advance = match (unit, self.ampersand) {
-                (AMPERSAND, None) => return Err(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth)),
-                (AMPERSAND, Some(ampersand)) => if draws { ampersand } else { 0 },
-                (_, _) => self.advance(unit)?,
-            };
-            width = width.saturating_add(i32::from(advance));
+            if draws {
+                let closer = before.map_or(0, |before| self.closer(before, unit));
+                width = width.saturating_add(i32::from(self.advance(unit)?)).saturating_sub(i32::from(closer));
+                before = Some(unit);
+            }
         }
         Ok(width)
     }

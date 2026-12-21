@@ -408,18 +408,12 @@ fn user_ime_switch() {
     use crate::win::user32::ime::{Switch, switch};
     let hwnd: u32 = kani::any();
     let focus = if kani::any() { Some(crate::win::user32::Hwnd(kani::any())) } else { None };
-    let entered: bool = kani::any();
     let windows: bool = kani::any();
-    match switch(hwnd, focus, entered, windows) {
-        Ok(Switch::Announce(target)) => {
-            assert!(target.0 == hwnd && windows || hwnd == 0);
-            assert!(focus.map_or(entered && hwnd != 0, |focus| focus == target));
-        }
-        Ok(Switch::Silent) => assert!(hwnd == 0 && focus.is_none() && windows),
+    match switch(hwnd, focus, windows) {
+        Ok(Switch::Announce(target)) => assert!(focus == Some(target) && (hwnd == 0 || hwnd == target.0)),
         Ok(Switch::Untouched) => assert!(hwnd == 0 && focus.is_none() && !windows),
-        Err(User32Case::ImeOtherThreadWindow) => assert!(hwnd != 0 && !windows),
-        Err(User32Case::ImeUnfocusedWindow) => assert!(hwnd != 0 && focus.is_some_and(|focus| focus.0 != hwnd)),
-        Err(User32Case::ImeBeforeFocus) => assert!(hwnd != 0 && focus.is_none() && !entered),
+        Err(User32Case::ImeUnfocusedThread) => assert!(hwnd == 0 && focus.is_none() && windows),
+        Err(User32Case::ImeUnfocusedWindow) => assert!(hwnd != 0 && focus.is_none_or(|focus| focus.0 != hwnd)),
         Err(_) => unreachable!(),
     }
 }
