@@ -253,3 +253,4 @@ version_ex_tail	1	引数の無い一つの値
 user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
 advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
+user_in_send_ex	1	一番内側の送り手の三つの形

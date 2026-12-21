@@ -531,6 +531,7 @@ fn user_replies_nest() {
         }
         assert!(replies.senders() == &model[..depth]);
         assert!(replies.active() == (depth > 0));
+        assert!(replies.innermost() == depth.checked_sub(1).map(|at| model[at]));
     }
 }
 

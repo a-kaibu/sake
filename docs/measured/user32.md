@@ -171,3 +171,9 @@
 
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
+
+## SendNotifyMessageA・InSendMessageEx (guest/notify.golden、808、2026-12-21、体験版 c02c)
+
+- 同じスレッドのウィンドウへ: SendNotifyMessageA の中で手続きをその場で呼ぶ (InSendMessage 0、InSendMessageEx 0、入りの最後のエラーは呼ぶ前のまま)。答えは手続きの値 (77) でなく TRUE、最後のエラーを変えない。
+- 別のスレッドから: 待たずに TRUE、最後のエラーを変えない。受け手の次の PeekMessageA の中で、後から投函したメッセージより先に手続きへ渡る (InSendMessage 1、InSendMessageEx 2 = ISMEX_NOTIFY、入りの最後のエラー 0)。投函したメッセージを DispatchMessageA で渡すと両方 0。
+- 3 回とも同じ (sha256 F44B9536…、618 バイト)。

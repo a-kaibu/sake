@@ -24,7 +24,7 @@ pub struct Queue {
     /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
     pub incoming: VecDeque<seq::Step>,
     /// 別のスレッドから送られたメッセージを手続きで処理している間の送り手 (入れ子の内側が後ろ。`InSendMessage` が見る)。
-    pub replying: Replies<ThreadId>,
+    pub replying: Replies<super::sent::Sender>,
     /// 同期のキーの状態。
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
@@ -411,5 +411,17 @@ impl<T: Copy + PartialEq> Replies<T> {
     #[flux_rs::spec(fn(&Replies<T>) -> &[T])]
     pub fn senders(&self) -> &[T] {
         &self.senders
+    }
+
+    /// 一番内側の送り手 (`InSendMessageEx`)。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 降ろしていない送り手があれば一番内側のもの、無ければ `None` @kani(user_replies_nest)
+    ///
+    /// 篩型で絞らない: 整数を返さない
+    #[flux_rs::spec(fn(&Replies<T>) -> Option<T>)]
+    pub fn innermost(&self) -> Option<T> {
+        self.senders.last().copied()
     }
 }

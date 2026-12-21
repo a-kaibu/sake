@@ -2240,3 +2240,9 @@ name = "sidcheck"
 about = "組み込みの Administrators・Users・Power Users の SID を作り、今のトークンの所属を問い、返すゲスト (`guest/sidcheck.c`、体験版 c02c の Inno Setup の子の管理者の確かめ)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "notify"
+about = "同じスレッドと別のスレッドからの SendNotifyMessageA と、受け手の手続きの中の InSendMessage・InSendMessageEx を書くゲスト (`guest/notify.c`、体験版 c02c の Inno Setup の子が親の窓へ送る知らせ)。"
+golden = true
+codepage = 1252

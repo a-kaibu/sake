@@ -124,6 +124,7 @@ proofs = [
     "sake:user_timer_is_new_after_the_check",
     "sake:user_visible_popup_measured",
     "sake:advapi_sid_layout",
+    "sake:user_in_send_ex",
   ],
   [
     "sake:user_metric_wide_history_scope",

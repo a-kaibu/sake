@@ -1091,6 +1091,8 @@ sake::guests nls::the_default_host_matches_windows
 sake::guests nls_matches_japanese_windows
 sake::guests noghost::any_working_host_matches_windows
 sake::guests noghost::the_default_host_matches_windows
+sake::guests notify::any_working_host_matches_windows
+sake::guests notify::the_default_host_matches_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
 sake::guests oemchar_matches_japanese_windows

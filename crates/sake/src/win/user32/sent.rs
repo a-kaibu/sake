@@ -1,4 +1,5 @@
-//! 別のスレッド (別のプロセスのものも) のウィンドウへ送るメッセージ (`SendMessageA` の宛先が別のスレッド、`InSendMessage`)。
+//! 別のスレッド (別のプロセスのものも) のウィンドウへ送るメッセージ (`SendMessageA` の宛先が別のスレッド、`SendNotifyMessageA`、
+//! `InSendMessage`・`InSendMessageEx`)。
 //!
 //! Windows 実機 (808、guest/childproc.golden) で測った規則: 子のプロセスが親のウィンドウへ送ったメッセージは、親が
 //! メッセージを取り出すときに投函より先に手続きへ渡り、その手続きの中の `InSendMessage` は TRUE。手続きの戻り値が
@@ -8,6 +9,14 @@
 //! 手続きへ渡す前か渡している間に終われば答えは 0 (Windows の文書の振る舞い)。別のプロセスへ送る、ポインタを渡す
 //! かもしれないシステムのメッセージ (WM_USER より小さい番号) は、Windows が中身を写すので扱わない。送って待っている
 //! スレッドへ別のスレッドが送ること (待つ間に受け取る) は測っていないので扱わない。
+//!
+//! `SendNotifyMessageA` (guest/notify.golden、808): 同じスレッドのウィンドウへはその場で手続きを呼び (`InSendMessage`・
+//! `InSendMessageEx` は 0)、手続きの値に関わらず TRUE。別のスレッドのウィンドウへは待たずに TRUE を返し、受け手が取り出す
+//! ときに投函より先に手続きへ渡る。その手続きの中の `InSendMessage` は TRUE、`InSendMessageEx` は ISMEX_NOTIFY (2)。どちらも
+//! 最後のエラーを変えない。
+
+#[cfg(kani)]
+mod proofs;
 
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
@@ -21,9 +30,48 @@ use crate::win::ctx::Ctx;
 use crate::win::{Env, Pending, Reply, state};
 
 /// 送ったメッセージの関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(User32, "InSendMessage", in_send_message),
+    api!(User32, "InSendMessageEx", in_send_message_ex),
 ];
+
+/// ISMEX_NOTIFY (SendNotifyMessageA で送られた)。
+const ISMEX_NOTIFY: u32 = 2;
+
+/// 受け手が手続きで処理している、別のスレッドから送られたメッセージの送り手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sender {
+    /// SendMessageA で送り、答えを待っているスレッド。
+    Waiting(ThreadId),
+    /// SendNotifyMessageA で送った (答えを待たない)。
+    Notify,
+}
+
+/// 送り手の種類 (InSendMessageEx が見る)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SenderKind {
+    /// SendMessageA で送り、答えを待っている。
+    Waiting,
+    /// SendNotifyMessageA で送った。
+    Notify,
+}
+
+impl Sender {
+    /// 送り手の種類。
+    ///
+    /// # 契約
+    /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Sender) -> SenderKind)]
+    #[must_use]
+    pub const fn kind(self) -> SenderKind {
+        match self {
+            Sender::Waiting(_) => SenderKind::Waiting,
+            Sender::Notify => SenderKind::Notify,
+        }
+    }
+}
 
 /// 答えを待っている送り手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +93,28 @@ pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
     same_process || message >= WM_USER
 }
 
+/// 別のスレッド `receiver` へ送る前の確かめ: 別のプロセスへのシステムのメッセージと、答えを待っているスレッドへの送りは測っていない。
+///
+/// # 契約
+/// - 拒む: 別のプロセスへの WM_USER より小さい番号、答えを待っている受け手なら `Unsupported`。kome の失敗なら `End`
+/// - 後: 送ってよい @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, u32) -> Result<(), End>)]
+fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, message: u32) -> Result<(), End> {
+    let process = ctx.process();
+    let same_process = ctx.env().kernel.process_of(receiver).map_err(End::from)? == process;
+    if !sendable(message, same_process) {
+        return Err(unsupported(api, User32Case::SystemMessageToOtherProcess));
+    }
+    if ctx.dll().sending.contains_key(&receiver) {
+        return Err(unsupported(api, User32Case::SendToSendingThread));
+    }
+    Ok(())
+}
+
 /// 別のスレッド `receiver` のウィンドウ `hwnd` へ送り、呼び出したスレッドを答えまで止める。
 ///
 /// # 契約
@@ -60,13 +130,7 @@ pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let (sender, process) = (ctx.thread(), ctx.process());
-    let same_process = ctx.env().kernel.process_of(receiver).map_err(End::from)? == process;
-    if !sendable(message, same_process) {
-        return Err(unsupported(api, User32Case::SystemMessageToOtherProcess));
-    }
-    if ctx.dll().sending.contains_key(&receiver) {
-        return Err(unsupported(api, User32Case::SendToSendingThread));
-    }
+    refuse_unmeasured(ctx, api, receiver, message)?;
     let spec = SignalSpec::new(SignalMode::Consume, 1);
     let object = or_limit(ctx.env().kernel.create_object(process, spec))?.map_err(End::Limit)?;
     ctx.dll_mut().sending.insert(sender, Sending { object, result: None });
@@ -132,7 +196,15 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
         env.kernel.release_object(owner, sending.object)?;
     }
     let Some(queue) = queue else { return Ok(()) };
-    let mut senders: Vec<ThreadId> = queue.replying.senders().to_vec();
+    let mut senders: Vec<ThreadId> = queue
+        .replying
+        .senders()
+        .iter()
+        .filter_map(|sender| match sender {
+            Sender::Waiting(thread) => Some(*thread),
+            Sender::Notify => None,
+        })
+        .collect();
     for step in &queue.incoming {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
@@ -159,4 +231,60 @@ fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
     let replying = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active());
     Ok(Reply::Return(if replying { TRUE } else { FALSE }))
+}
+
+/// 別のスレッド `receiver` のウィンドウ `hwnd` へ、答えを待たずに送る (SendNotifyMessageA)。
+///
+/// # 契約
+/// - 拒む: 別のプロセスへのシステムのメッセージ、答えを待っているスレッドへの送り (どちらも測っていない) は `Unsupported`。
+///   kome の失敗なら `End`
+/// - 後: 受け手の列の他から来た処理の終わりへ、答えを返さない送る段を積んで受け手を起こし、TRUE を返して最後のエラーを変えない
+///   (guest/notify.golden の other、proc.0x00002711) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 段を積んだ後で起こせずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
+pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
+    refuse_unmeasured(ctx, api, receiver, message)?;
+    let send = Send { check: Check::Notify, ..Send::values(hwnd, message, wparam, lparam) };
+    let (user, _, env) = ctx.parts();
+    super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// InSendMessageEx の答え: 一番内側の送り手 `innermost` の種類。
+///
+/// # 契約
+/// - 拒む: SendMessageA で送って待っている送り手 (ISMEX_SEND とその上の印を測っていない) は `None`
+/// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2) (guest/notify.golden の in_send_ex) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(Option<SenderKind>) -> Option<u32>)]
+pub(crate) const fn in_send_ex(innermost: Option<SenderKind>) -> Option<u32> {
+    match innermost {
+        None => Some(0),
+        Some(SenderKind::Notify) => Some(ISMEX_NOTIFY),
+        Some(SenderKind::Waiting) => None,
+    }
+}
+
+/// `InSendMessageEx(reserved)`。
+///
+/// # 契約
+/// - 拒む: NULL でない予約、[`in_send_ex`] の拒むものは `Unsupported`
+/// - 後: [`in_send_ex`] の答え。最後のエラーは変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むだけで、何も書かずに抜ける
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "InSendMessageEx";
+    if reserved != 0 {
+        return Err(unsupported(API, User32Case::InSendMessageExReserved));
+    }
+    let thread = ctx.thread();
+    let innermost = ctx.dll().queues.get(&thread).and_then(|queue| queue.replying.innermost()).map(Sender::kind);
+    in_send_ex(innermost).map(Reply::Return).ok_or(unsupported(API, User32Case::InSendMessageExSend))
 }

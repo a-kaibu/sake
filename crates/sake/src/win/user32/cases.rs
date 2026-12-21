@@ -124,6 +124,8 @@ cases! {
         IdOver16Bits = "16 ビットを超える ID",
         ImageStaticWithResource = "資源の名前の文字のある SS_BITMAP の Static",
         ImeInput = "IME の入力",
+        InSendMessageExReserved = "NULL でない InSendMessageEx の予約",
+        InSendMessageExSend = "SendMessageA で送られて答えを待つ手続きの中の InSendMessageEx (ISMEX_SEND とその上の印を測っていない)",
         InactiveWindow = "活性でないウィンドウ",
         IndexOutsideMeasured = "測った範囲の外の番号",
         IndexOver16Bits = "16 ビットを超える番号",

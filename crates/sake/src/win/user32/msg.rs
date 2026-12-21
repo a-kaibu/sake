@@ -137,6 +137,30 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
+/// `SendNotifyMessageA(hwnd, message, wparam, lparam)`。
+///
+/// # 契約
+/// - 拒む: HWND_BROADCAST、無いウィンドウ (測っていない)、[`super::sent::notify_other_thread`] の拒むものは `Unsupported`
+/// - 後: 同じスレッドのウィンドウは手続きをその場で呼んで TRUE、別のスレッドの
+///   ウィンドウは [`super::sent::notify_other_thread`]。どちらも最後のエラーを変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手続きを呼ぶか段を積む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "SendNotifyMessageA";
+    if hwnd == HWND_BROADCAST {
+        return Err(unsupported(API, User32Case::Broadcast));
+    }
+    // 無いウィンドウへの知らせは測っていない。
+    let owner = ctx.dll().window(hwnd).map(|window| window.thread).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if owner != ctx.at().thread {
+        return super::sent::notify_other_thread(ctx, API, owner, Hwnd(hwnd), message, wparam, lparam);
+    }
+    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Value(TRUE))
+}
+
 /// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
 ///
 /// # 契約

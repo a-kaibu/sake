@@ -8265,3 +8265,17 @@ name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
 verified = ["sidcheck.golden: admins, users, power"]
+
+[[api]]
+module = "user32"
+name = "SendNotifyMessageA"
+contract = "同じスレッドのウィンドウへはその場で手続きを呼び、手続きの値に関わらず TRUE。別のスレッド (別のプロセスのものも) のウィンドウへは待たずに TRUE を返し、受け手が取り出すときに投函より先に手続きへ渡る (その中の InSendMessage は TRUE、InSendMessageEx は ISMEX_NOTIFY)。どちらも最後のエラーを変えない。"
+unsupported = ["User32Case::Broadcast", "User32Case::MissingWindow", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread"]
+verified = ["notify.golden: same.call, same, other, peek.call, peek, proc"]
+
+[[api]]
+module = "user32"
+name = "InSendMessageEx"
+contract = "別のスレッドから送られたメッセージを手続きで処理していなければ ISMEX_NOSEND (0)、SendNotifyMessageA で送られたものなら ISMEX_NOTIFY (2)。最後のエラーは変えない。"
+unsupported = ["User32Case::InSendMessageExReserved", "User32Case::InSendMessageExSend"]
+verified = ["notify.golden: proc"]
