@@ -1788,3 +1788,33 @@ apis = ["advapi32!CryptAcquireContextW", "advapi32!CryptReleaseContext", "advapi
 clauses = []
 kani = "advapi_crypt_param_answers"
 domain = "受け取り先の大きさの判定と、開いていないハンドルのうち 0 だけを無効な引数にすること。MD5 の値は試験の実測との照合"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"
