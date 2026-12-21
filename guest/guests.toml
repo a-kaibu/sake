@@ -2227,4 +2227,7 @@ codepage = 1252
 [[guest]]
 name = "bstr"
 about = "oleaut32 の BSTR (SysAllocStringLen・SysReAllocStringLen・SysFreeString) のゲスト (`guest/bstr.c`、体験版 b502 の Delphi の WideString)。"
+
+name = "fileattr"
+about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
