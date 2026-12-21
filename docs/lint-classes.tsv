@@ -8,6 +8,7 @@ ARCH003-real-time	番人	実時間はホストの Clock の口で渡す。規則
 ARCH004-mutable-globals	意味	
 ARCH005-unsafe	意味	
 ARCH006-test-isolation	意味	
+absent-dll	番人	無いことの証 AbsentDll (modules.rs の外で作れない) を通す。規則は読み込みの関数が ERROR_MOD_NOT_FOUND を直に返すことを止める
 agents-env	体裁	AGENTS.md の節の形
 apc-free	意味	
 api-ledger	意味	

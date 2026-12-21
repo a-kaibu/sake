@@ -1,0 +1,18 @@
+// guest/childmenu.c の資源: oncedialog の ONCEDLG と同じ様式のダイアログに、WinRAR の自己解凍書庫 (体験版 206195984562) の
+// 見える複数行の Edit (103) と、同じ様式の隠れた Edit (106)。短い ASCII の 2 項目のメニュー SAKEBAR。書体は guest/sakedlg.h の試験の書体。
+LANGUAGE 0, 0
+CHILDDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake child menu"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 103, "Edit", 0x50010044, 75, 9, 264, 131
+    CONTROL "", 106, "Edit", 0x40010044, 75, 150, 264, 20
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+SAKEBAR MENU
+BEGIN
+    MENUITEM "File", 100
+    MENUITEM "Edit", 101
+END

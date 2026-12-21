@@ -21,24 +21,170 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 /// end.user32.dll・end.gdi32.dll)。
 pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
 
+/// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct ClassDll {
+    /// DLL の名前 (".dll" を外した小文字)。
+    pub(in crate::win) name: &'static str,
+    /// 読み込んだ後に、どの測った組でも (一緒に読み込まれて、または初めから) 読み込まれていた DLL。
+    pub(in crate::win) loads: &'static [&'static str],
+    /// 読み込んだ後に読み込まれていた、sake では C のランタイムのゲストの DLL (後から読み込めないので、読み込んでいなければ
+    /// GetModuleHandle は答えない)。
+    pub(in crate::win) runtimes: &'static [&'static str],
+    /// 測った組。
+    pub(in crate::win) sets: &'static [MeasuredSet],
+}
+
+/// クラスだけの DLL を読み込んだ後を測った一つの組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct MeasuredSet {
+    /// 測ったゲスト (guest/<名前>.golden の known)。
+    pub(in crate::win) guest: &'static str,
+    /// 読み込む前に読み込まれていた、他にどの DLL が一緒に読み込まれるかを測っていない表の DLL (ゲストが import した DLL)。
+    /// 読み込む前の互換層のその集まりがこれと同じときだけ、この組を使う。
+    pub(in crate::win) imports: &'static [&'static str],
+    /// [`ClassDll::loads`] の他に、読み込んだ後に読み込まれていた DLL。
+    pub(in crate::win) extra: &'static [&'static str],
+    /// 読み込んだ後に読み込まれていなかった DLL。
+    pub(in crate::win) absent: &'static [&'static str],
+}
+
+/// クラスだけを作る DLL。riched32 は RichEdit 1.0 のクラス (RICHEDIT) を、一緒に読み込まれる riched20 は RichEdit20A を登録する。
+/// guest/richedit.golden (kernel32・user32・gdi32 を import) と guest/richctl.golden (体験版 206195984562 と同じ advapi32・kernel32・
+/// comctl32・comdlg32・gdi32・shell32・user32・ole32 を import。コモンコントロール版 6 の manifest を付けても同じ) の known。
+pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
+    name: "riched32",
+    loads: &[
+        "advapi32", "gdi32", "gdi32full", "imm32", "kernel32", "kernelbase", "msls31", "msvcp_win", "ntdll", "riched20", "rpcrt4",
+        "sechost", "ucrtbase", "user32", "usp10", "win32u",
+    ],
+    runtimes: &["msvcrt"],
+    sets: &[
+        MeasuredSet {
+            guest: "richedit",
+            imports: &[],
+            extra: &[],
+            absent: &[
+                "clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz",
+                "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "wldap32", "wow64", "ws2_32",
+            ],
+        },
+        MeasuredSet {
+            guest: "richctl",
+            imports: &["advapi32", "comctl32", "comdlg32", "ole32", "shell32"],
+            extra: &["combase", "comctl32", "comdlg32", "ole32", "shcore", "shell32", "shlwapi"],
+            absent: &[
+                "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "oleaut32", "psapi",
+                "setupapi", "uxtheme", "wldap32", "wow64", "ws2_32",
+            ],
+        },
+    ],
+}];
+
 impl Kernel32 {
-    /// 読み込んだ表の DLL が、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) だけか。そのときは
-    /// 読み込んでいない DLL は Windows でも無い (guest/loadexw.golden の start.*・end.*)。
+    /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
     ///
     /// # 契約
-    /// - 後: 読み込んだ表の DLL が全て [`RESIDENT`] か [`KEPT`] の DLL・一緒に読み込む DLL なら真 @test(sake::guests loadexw::the_default_host_matches_windows)
-    pub(in crate::win) fn only_measured_loads(&self) -> bool {
+    /// - 後: import に書かれたか読み込んだ数が 0 でない、測っていない表の DLL の名前 (名前の順) @test(sake::guests richctl::the_default_host_matches_windows)
+    pub(in crate::win) fn unmeasured_loads(&self) -> Vec<&str> {
         // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
         let sake = crate::win::api::Dll::Sake.name();
-        for (stem, module) in &self.table_modules {
-            let loaded = module.imported || module.loads != 0;
-            if loaded && stem.as_str() != sake && !measured_stem(stem) {
-                return false;
+        let mut out = Vec::new();
+        for (loaded, module) in &self.table_modules {
+            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) {
+                out.push(loaded.as_str());
             }
         }
-        true
+        out
     }
 
+    /// 読み込んでいない名前の DLL `stem` が Windows でも無いと言えるか: 測っていない読み込んだ表の DLL が無いか、読み込んだ
+    /// クラスだけの DLL ([`CLASS_DLLS`]) の使った組が、読み込んだ DLL を全て含み `stem` が読み込まれていなかった組なら真
+    /// (guest/loadexw.golden の start.*・end.*、guest/richedit.golden と guest/richctl.golden の known)。
+    ///
+    /// # 契約
+    /// - 後: 上のとおり @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
+    pub(in crate::win) fn unloaded_is_absent(&self, stem: &str) -> bool {
+        let unmeasured = self.unmeasured_loads();
+        unmeasured.is_empty() || CLASS_DLLS.iter().any(|class| {
+            self.class_set(class).is_some_and(|set| {
+                set.absent.contains(&stem)
+                    && unmeasured.iter().all(|loaded| *loaded == class.name || class.loads.contains(loaded) || set.extra.contains(loaded) || set.imports.contains(loaded))
+            })
+        })
+    }
+
+    /// 読み込んだクラスだけの DLL ([`CLASS_DLLS`]) に、使った組で `stem` が読み込まれていなかったと測っていないものがあるか。
+    ///
+    /// # 契約
+    /// - 後: 読み込んだクラスだけの DLL があり、その使った組で `stem` が読み込まれていなかったのでなければ真 @test(sake::guests richedit::the_default_host_matches_windows)
+    pub(in crate::win) fn class_dll_may_load(&self, stem: &str) -> bool {
+        CLASS_DLLS.iter().any(|class| self.loaded(class.name) && !self.class_set(class).is_some_and(|set| set.absent.contains(&stem)))
+    }
+
+    /// 読み込んだクラスだけの DLL が、C のランタイムのゲストの DLL `stem` を読み込んでいるか ([`ClassDll::runtimes`])。
+    ///
+    /// # 契約
+    /// - 後: 読み込んだクラスだけの DLL の後に読み込まれていた C のランタイムなら真 @test(class_dll_sets_match_their_goldens)
+    pub(in crate::win) fn class_dll_runtime(&self, stem: &str) -> bool {
+        CLASS_DLLS.iter().any(|class| self.loaded(class.name) && class.runtimes.contains(&stem))
+    }
+
+    /// 読み込んだクラスだけの DLL `class` を初めて読み込んだときに使った組。
+    ///
+    /// # 契約
+    /// - 拒む: 読み込んでいないか組を覚えていなければ `None`
+    /// - 後: 読み込んでいて組を覚えていればその組 @test(sake::guests richctl::the_default_host_matches_windows)
+    fn class_set(&self, class: &ClassDll) -> Option<&'static MeasuredSet> {
+        let module = self.table_modules.get(class.name).filter(|module| module.imported || module.loads != 0)?;
+        module.measured_set.and_then(|index| index.of(class))
+    }
+
+    /// 表の DLL `stem` を import したか読み込んだままか。
+    ///
+    /// # 契約
+    /// - 後: import に書かれたか読み込んだ数が 0 でなければ真 @test(sake::guests richedit::the_default_host_matches_windows)
+    pub(in crate::win) fn loaded(&self, stem: &str) -> bool {
+        self.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)
+    }
+
+}
+
+/// クラスだけの DLL の測った組 ([`ClassDll::sets`]) の位置。表の DLL の状態 ([`super::TableModule`]) の詰め物に収まるように
+/// 1 バイトで持つ (起動のときに作る表の大きさを増やさない)。組の数が 256 以下であることは [`CLASS_DLLS`] の後の定数の検査が確かめる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::win) struct SetIndex(u8);
+
+impl SetIndex {
+    /// クラスだけの DLL `class` のこの位置の組。
+    ///
+    /// # 契約
+    /// - 拒む: `class` の組の数を超える位置なら `None`
+    /// - 後: その位置の組 @test(class_dll_sets_match_their_goldens)
+    #[flux_rs::sig(fn(SetIndex, &ClassDll) -> Option<&MeasuredSet>)]
+    pub(in crate::win) fn of(self, class: &ClassDll) -> Option<&'static MeasuredSet> {
+        class.sets.get(usize::from(self.0))
+    }
+}
+
+/// どのクラスだけの DLL の組の数も [`SetIndex`] に収まる。
+const _: () = {
+    let mut rest: &[ClassDll] = &CLASS_DLLS;
+    while let Some((class, after)) = rest.split_first() {
+        assert!(class.sets.len() <= 256, "測った組の数が SetIndex (u8) に収まらない");
+        rest = after;
+    }
+};
+
+/// 読み込む前の測っていない表の DLL `unmeasured` (名前の順) と同じ集まりを import した、クラスだけの DLL `class` の測った組の位置。
+///
+/// # 契約
+/// - 拒む: 同じ集まりの組が無ければ `None`
+/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその位置 @test(class_dll_sets_match_their_goldens)
+#[flux_rs::sig(fn(&ClassDll, &[&str]) -> Option<SetIndex>)]
+pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
+    let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
+    u8::try_from(index).ok().map(SetIndex)
 }
 
 /// DLL の名前 `stem` が、一緒に読み込まれる DLL を測った組 ([`RESIDENT`] と [`KEPT`]) のものか。
@@ -139,4 +285,86 @@ pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
         _ => got.eq_ignore_ascii_case(wanted),
     });
     fixed && !file.is_empty() && !file.iter().any(|byte| matches!(byte, b'\\' | b'/'))
+}
+
+/// 表の DLL を一つ放すときの形 ([`Release::refused`] の入力)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::kernel32) struct Release {
+    /// クラスだけの DLL そのものの最後の読み込みか。
+    pub(in crate::win::kernel32) class_last: bool,
+    /// 読み込んだクラスだけの DLL が数えうる DLL か。
+    pub(in crate::win::kernel32) counted: bool,
+    /// そのクラスだけの DLL が読み込まれているか。
+    pub(in crate::win::kernel32) class_loaded: bool,
+    /// 実行ファイルが import する DLL か。
+    pub(in crate::win::kernel32) imported: bool,
+}
+
+impl Release {
+    /// 測っていない手放しになるか: クラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えた DLL で実行ファイルが
+    /// import しないもの。実行ファイルが import する DLL は放しても読み込んだまま (GetModuleHandleA で見え続ける) なので測った通り。
+    ///
+    /// # 契約
+    /// - 後: `class_last` か、`counted` かつ `class_loaded` かつ import しないなら真 @kani(class_dll_release_rule) @test(class_dll_release_is_refused_only_where_unmeasured)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(in crate::win::kernel32) const fn refused(self) -> bool {
+        self.class_last || (self.counted && self.class_loaded && !self.imported)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CLASS_DLLS, matching_set};
+
+    /// 組を測ったゲストの golden。
+    const GOLDENS: [(&str, &str); 2] = [
+        ("richedit", include_str!("../../../../../../guest/richedit.golden")),
+        ("richctl", include_str!("../../../../../../guest/richctl.golden")),
+    ];
+
+    /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
+    /// 0 の名前は組の読み込まれていなかった DLL で、どちらにも同じ名前は無い。
+    #[test]
+    fn class_dll_sets_match_their_goldens() {
+        for class in &CLASS_DLLS {
+            for set in class.sets {
+                let path = set.guest;
+                let golden = GOLDENS.iter().find(|(guest, _)| *guest == set.guest).map_or("", |(_, text)| *text);
+                // known の行と、読み込みの行の riched20・msftedit (guest/richedit.golden)。
+                let mut fields: Vec<&str> = Vec::new();
+                for line in golden.lines() {
+                    if !line.starts_with("known ") && !line.starts_with("load.riched32=") {
+                        continue;
+                    }
+                    for field in line.split(' ') {
+                        let key = field.split_once('=').map(|(key, _)| key);
+                        if key.is_some_and(|key| !["load.riched32", "error", "same"].contains(&key)) {
+                            fields.push(field);
+                        }
+                    }
+                }
+                let mut present: Vec<&str> = Vec::new();
+                let mut absent: Vec<&str> = Vec::new();
+                for field in fields {
+                    let (name, value) = field.split_once('=').unwrap_or_default();
+                    let stem = name.strip_suffix(".dll").unwrap_or(name);
+                    if value == "0x00000001" { present.push(stem) } else { absent.push(stem) }
+                }
+                assert!(!present.is_empty(), "{path}");
+                assert!(class.runtimes.iter().all(|runtime| !present.contains(runtime) && !absent.contains(runtime)), "{path}");
+                assert!(set.imports.iter().all(|import| class.loads.contains(import) || set.extra.contains(import)), "{path}");
+                let mut wanted: Vec<&str> = class.loads.iter().chain(set.extra).copied().filter(|name| present.contains(name) || absent.contains(name)).collect();
+                wanted.sort_unstable();
+                present.sort_unstable();
+                assert_eq!(present, wanted, "{path}");
+                let mut listed: Vec<&str> = set.absent.to_vec();
+                listed.sort_unstable();
+                absent.sort_unstable();
+                assert_eq!(absent, listed, "{path}");
+                let found = matching_set(class, set.imports).and_then(|index| index.of(class));
+                assert_eq!(found, Some(set), "{path}");
+            }
+        }
+    }
 }

@@ -139,7 +139,7 @@ fn text_for(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, len: u3
 }
 
 /// # 契約
-/// - 拒む: LOCALE_USER_DEFAULT の他の地域、0・NORM_IGNORECASE の他の比べ方、-1 より小さい長さ、読めない文字列、0x00 か ASCII でないバイトを含む違う列は `Unsupported`
+/// - 拒む: LOCALE_USER_DEFAULT の他の地域、0・NORM_IGNORECASE の他の比べ方、-1 より小さい長さ、読めない文字列、測っていない文字 (sortkey.rs) を含む違う列は `Unsupported`
 /// - 後: キーの順の CSTR_LESS_THAN・CSTR_EQUAL・CSTR_GREATER_THAN。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -164,7 +164,7 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
 /// `lstrcmpiA(一つ目, 二つ目)`。
 ///
 /// # 契約
-/// - 拒む: 読めない文字列、0x00 か ASCII でないバイトを含む違う列は `Unsupported`
+/// - 拒む: 読めない文字列、測っていない文字 (sortkey.rs) を含む違う列は `Unsupported`
 /// - 後: NORM_IGNORECASE のキーの順の -1・0・1。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しなら最後のエラーを 0 にする @test(sake::guests trialmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -217,7 +217,7 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (first, seco
 ///
 /// # 契約
 /// - 拒む: LOCALE_USER_DEFAULT の他の地域、LCMAP_SORTKEY・LCMAP_SORTKEY|NORM_IGNORECASE の他の旗、0 以下の先の大きさ、キーが先に収まらない、
-///   読めない文字列、0x00 か ASCII でないバイトは `Unsupported`。先へ書けなければアクセス違反の例外
+///   読めない文字列、測っていない文字 (sortkey.rs) は `Unsupported`。先へ書けなければアクセス違反の例外
 /// - 後: キーを先へ書き、キーのバイトの数 (終わりの 00 を含む) を返す。最後のエラーは変えない @test(sake::guests sortkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 先へ書く途中で止まる

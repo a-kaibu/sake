@@ -107,6 +107,7 @@ CharUpperW@4
 CharNextA@4
 CharPrevA@8
 GetClassInfoA@12
+GetClassInfoExA@12
 GetClassInfoExW@12
 SetClassLongA@12
 GetClassLongA@8
@@ -155,6 +156,7 @@ MapWindowPoints@16
 IsWindowEnabled@4
 EnableWindow@8
 GetDlgCtrlID@4
+FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20

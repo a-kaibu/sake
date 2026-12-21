@@ -53,6 +53,8 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod richedit;
+pub use class::class_key;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -532,18 +534,6 @@ pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> 
         Some(after) => Some((hwnd, after)),
         None => None,
     }
-}
-
-/// クラスの名前を比べるための形 (ASCII の大文字)。
-///
-/// # 契約
-/// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
-#[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
-pub fn class_key(name: &[u8]) -> Vec<u8> {
-    name.to_ascii_uppercase()
 }
 
 impl User {

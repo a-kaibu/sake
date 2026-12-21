@@ -1,6 +1,6 @@
-//! LoadLibraryExW の測った道と、読み込んだ DLL のパスの綴りの試験。
+//! 動的な読み込みの試験。
 
-use super::{After, ROUTES, SXS_KEY_NOT_FOUND, route_of};
+use super::routes::{After, ROUTES, route_of};
 use crate::win::error::WinError;
 
 /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
@@ -21,6 +21,34 @@ fn system32_names_split_like_the_trial() {
     assert_eq!(super::paths::system32_file("usp10.dll"), None);
 }
 
+/// riched32 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。riched32 を二つ
+/// 読み込んだ一つ目、読み込んでいない DLL、実行ファイルが import する DLL、他の DLL は放せる。
+#[test]
+fn class_dll_release_is_refused_only_where_unmeasured() {
+    let module = |loads| super::TableModule { base: None, imported: false, loads, path: None, measured_set: None };
+    let mut modules = super::TableModules::new();
+    modules.insert("riched32".to_owned(), module(1));
+    modules.insert("riched20".to_owned(), module(1));
+    modules.insert("winmm".to_owned(), module(1));
+    assert!(super::class_dll_release_unmeasured(&modules, "riched32"));
+    assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
+    assert!(!super::class_dll_release_unmeasured(&modules, "winmm"));
+    assert!(super::loaded_companion(&modules, "riched20"));
+    assert!(!super::loaded_companion(&modules, "riched32"));
+    // 実行ファイルが import する comctl32 は riched32 の後でも放せる (体験版 2061 の FreeLibrary)。
+    modules.insert("comctl32".to_owned(), super::TableModule { imported: true, ..module(2) });
+    assert!(!super::class_dll_release_unmeasured(&modules, "comctl32"));
+    modules.insert("comctl32".to_owned(), module(1));
+    assert!(super::class_dll_release_unmeasured(&modules, "comctl32"));
+    modules.insert("riched32".to_owned(), module(2));
+    assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
+    assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
+    modules.insert("riched32".to_owned(), module(0));
+    assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
+    assert!(!super::class_dll_release_unmeasured(&modules, "riched20"));
+    assert!(!super::loaded_companion(&modules, "riched20"));
+}
+
 #[test]
 fn the_loaded_paths_keep_the_measured_spelling() {
     assert_eq!(super::named_path("user32"), r"C:\Windows\System32\user32.DLL");
@@ -39,7 +67,7 @@ fn the_measured_routes_are_unique_and_keep_errors() {
         let (system32, plain) = match route.name {
             "api-ms-win-core-winrt-l1-1-0" => (After::Set(WinError::FILE_NOT_FOUND), After::Set(WinError::FILE_NOT_FOUND)),
             "api-ms-win-core-com-l1-1-1" => (After::Unmeasured, After::Set(WinError::FILE_NOT_FOUND)),
-            "user32" => (After::Set(SXS_KEY_NOT_FOUND), After::Keep),
+            "user32" => (After::Set(WinError::SXS_KEY_NOT_FOUND), After::Keep),
             _ => (After::Keep, After::Keep),
         };
         assert_eq!((route.after(true), route.after(false)), (system32, plain), "{}", route.name);

@@ -486,6 +486,23 @@ fn set_disabled(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, disabled: bool) -> Resu
     Ok(())
 }
 
+/// GetMenu の答え: 家族の中の位置 `family` と付けたメニュー `menu` から。
+///
+/// 子のウィンドウはメニューの欄が子の番号 (Windows 実機 guest/childmenu.golden の getmenu)。
+///
+/// # 契約
+/// - 後: 子のウィンドウは子の番号、他は付けたメニュー (無ければ 0) @kani(user_get_menu_field) @test(sake::guests childmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(Family, Option<u32>) -> u32)]
+pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
+    match family {
+        Family::Child { id, .. } => id,
+        Family::Top => menu.unwrap_or(0),
+    }
+}
+
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]

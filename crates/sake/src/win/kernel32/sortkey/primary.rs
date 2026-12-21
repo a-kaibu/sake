@@ -124,7 +124,7 @@ pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
         let code = if byte < 0x80 {
             match weight(byte, CodePage::Japanese) {
                 Weight::Unmeasured => return None,
-                Weight::Primary(pair) | Weight::Upper(pair) => known.extend_from_slice(&pair),
+                Weight::Primary(pair) | Weight::Upper(pair) | Weight::Wide(pair) | Weight::Kana(super::Kana { primary: pair, .. }) => known.extend_from_slice(&pair),
                 Weight::Special(_) => {}
             }
             at = at.wrapping_add(1);

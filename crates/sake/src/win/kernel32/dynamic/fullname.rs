@@ -13,11 +13,11 @@ use crate::win::kernel32::needs;
 use crate::win::{Reply, state};
 
 /// 完全な名前の DLL を読み込む。体験版はシステムのディレクトリの DLL を完全な名前で読み込む (C:\Windows\system32\usp10.dll)。
-/// sake のシステムのディレクトリには表の DLL しか無いので、表に無い DLL は名前だけのときと同じく見つからない。
+/// 表に無い DLL は名前だけのときと同じく [`super::absent::unserved_or_missing`] が答える (Windows 実機にある DLL は止める)。
 ///
 /// # 契約
 /// - 拒む: システムのディレクトリの外の名前、初めて読み込むときの最後のエラーを測っていない表の DLL ([`full_name_fresh`]) は `Unsupported`
-/// - 後: 表の DLL は名前だけのときと同じハンドルで読み込んだ数を一つ増やす。初めてなら覚えるパスは渡した綴り (`/` は `\` にする) で、最後のエラーは [`full_name_fresh`] のとおり。読み込んであれば最後のエラーを変えない。表に無い DLL は NULL と ERROR_MOD_NOT_FOUND @test(sake::guests loadfull::the_default_host_matches_windows)
+/// - 後: 表の DLL は名前だけのときと同じハンドルで読み込んだ数を一つ増やす。初めてなら覚えるパスは渡した綴り (`/` は `\` にする) で、最後のエラーは [`full_name_fresh`] のとおり。読み込んであれば最後のエラーを変えない。表に無い DLL は、Windows 実機に無ければ NULL と ERROR_MOD_NOT_FOUND、あれば `Unsupported` @test(sake::guests loadfull::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を増やした後、最後のエラーを書く途中で止まる
 ///
@@ -29,7 +29,7 @@ pub(super) fn load_full_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str,
     };
     let stem = module_stem(&compared(file)).to_owned();
     if !served(&stem) {
-        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
+        return super::absent::unserved_or_missing(ctx, api, &compared(file));
     }
     let (fresh, _) = load_state(&ctx.dll().table_modules, &stem);
     let error = match (fresh, full_name_fresh(&stem)) {

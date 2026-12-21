@@ -63,6 +63,7 @@ mod names;
 mod geom_types;
 mod oracle_tests;
 mod rounding;
+mod absent_dll;
 mod block_limit;
 mod decode_once;
 mod apc_free;

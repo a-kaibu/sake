@@ -1,0 +1,9 @@
+oleinit: start
+ole.first=0x00000000 error=0x00000000
+ole.second=0x00000001 error=0x000004d2
+co.after_ole=0x00000001 error=0x000004d2
+co.uninit error=0x000004d2
+ole.uninit.first error=0x000004d2
+ole.uninit.second error=0x0000007e
+ole.uninit.extra error=0x000004d2
+oleinit: end

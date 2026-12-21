@@ -21,6 +21,13 @@
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 
 - 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)
+- 日本語版の 2 バイトの文字 (sortkeyja.ja-golden、体験版 206195984562 の注釈の行の 31 文字): 漢字は `WW WW 01 01 01 01 00`、
+  全角の記号「」、は大文字と小文字の欄に幅の重み 03 (`WW WW 01 01 03 01 01 00`)、かなは余りの重みを持つ
+  (`WW WW 01 [05] 01 01 [C4] FF 02 [C4] FF FF 01 00`)。濁音は清音と同じ主の重み (た・ダ = 22 1A) で区別の重み 05
+- 列の区別の重みは文字ごとに 02 か 05、終わりの 02 を除く。余りの重みはかなだけを数え「大きさ (小さいかな C4、他 C6、
+  終わりの C6 を除く) FF 02 種類 (カタカナ C4、ひらがな E4、終わりの E4 を除く) FF FF」
+- NORM_IGNORECASE でも幅の重み 03 は残る (かな・漢字・全角の記号のキーは変わらない)
+- 漢字は ASCII の文字より後に並ぶ (選 = CA B7)。体験版の行と命令の名前の lstrcmpiA は 1、逆は -1、CompareStringA は 3
 
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
@@ -66,7 +73,18 @@
 - 初めて読み込むと GetModuleFileNameA は渡した綴りを返す (名前だけなら `C:\Windows\System32\<名前>`)。
 - 最後のエラー: version.dll は初めてでも変えない (名前だけで初めてなら 0 にする)。user32.dll を完全な名前で初めて読み込むと
   ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
-- usp10.dll も読み込める (sake の表に無いので sake では見つからない)。
+- usp10.dll も読み込める。sake の表に無い DLL は、下の一覧にあれば Unsupported で止める (無いとは答えない)。
+
+## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
+
+- 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が
+  名前を改行でつないだ ASCII の SHA-256 は `3303d6eb7b3083cbf8c99c8e36a10d00befb8de62fe5898f20e38594ddf0f873` (試験
+  `system_dlls_are_the_measured_sorted_names` が数と並びを確かめる。ファイルはバイト順に並べ直したもの)。
+- 32 ビットのプロセスの LoadLibraryA は名前だけならここを探すので、riched32.dll・riched20.dll・msftedit.dll・usp10.dll
+  などは Windows では読める。sake は互換層が作らない名前のうち、この一覧にあるものを `UnservedSystemDll` で止め、
+  無いものだけ NULL と ERROR_MOD_NOT_FOUND にする (`AbsentDll` の証を通す。規則 absent-dll)。
+- 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
+  4907 は usp10.dll を読み込む。
 
 ## EnumSystemLocalesA と地域の表 (guest/locales.golden・locales.ja-golden)
 
@@ -163,6 +181,13 @@
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
+
+## riched32 の読み込みと一緒に読み込まれる DLL (guest/richedit.golden・richctl.golden、808、2026-12-20)
+
+- LoadLibraryA("riched32.dll") は成功し、最後のエラーを 0 にする。riched20・usp10・msls31・msvcrt なども一緒に読み込まれ、riched20 は名前で読み込むと同じハンドル。msftedit は読み込まれない。
+- 他に読み込まれる DLL は実行ファイルの import の組で変わる (kernel32 と user32 だけの実行ファイルと、体験版 206195984562 と同じ advapi32・comctl32・comdlg32・gdi32・shell32・ole32 を import する実行ファイルでは、shlwapi・combase・shcore などの有無が違う)。
+- 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
+- Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
 
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 

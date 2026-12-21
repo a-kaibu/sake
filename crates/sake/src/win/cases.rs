@@ -24,6 +24,7 @@ pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
+pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
@@ -120,4 +121,6 @@ pub enum Case {
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。
     Imm32(Imm32Case),
+    /// shlwapi の使い方。
+    Shlwapi(ShlwapiCase),
 }

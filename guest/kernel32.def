@@ -212,3 +212,4 @@ GetTempFileNameA@16
 OpenSemaphoreA@12
 CreateMutexW@12
 OpenMutexW@12
+ExpandEnvironmentStringsA@12

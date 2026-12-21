@@ -11,8 +11,10 @@ fn user_system_class_atoms_differ() {
     let a: usize = kani::any();
     let b: usize = kani::any();
     kani::assume(a < all.len() && b < all.len() && a != b);
-    assert!(all[a].atom() < 0xC000);
-    assert_ne!(all[a].atom(), all[b].atom());
+    let (Some(left), Some(right)) = (all[a].atom(), all[b].atom()) else { panic!("user32 のクラスにアトムが無い") };
+    assert!(left < 0xC000);
+    assert_ne!(left, right);
+    assert!(SystemClass::RichEdit.atom().is_none() && SystemClass::RichEdit20A.atom().is_none());
 }
 
 /// ダイアログの符号: 押しボタンだけが DLGC_BUTTON を持ち、既定の押しボタンと他の押しボタンは別の印。
@@ -22,14 +24,15 @@ fn user_control_dialog_codes() {
     let default: bool = kani::any();
     let multiline: bool = kani::any();
     let in_combo: bool = kani::any();
-    let button = Kind::PushButton { default }.dialog_code();
+    let Some(button) = Kind::PushButton { default }.dialog_code() else { panic!("押しボタンの符号が無い") };
     assert_eq!(button & 0x2000, 0x2000);
     assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
-    let edit = Kind::Edit { multiline, in_combo }.dialog_code();
+    let Some(edit) = Kind::Edit { multiline, in_combo }.dialog_code() else { panic!("Edit の符号が無い") };
     assert_eq!(edit & 0x2000, 0);
     assert_eq!(edit & 0x0004 != 0, multiline);
-    assert_eq!(Kind::TextStatic.dialog_code(), 0x0100);
-    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.dialog_code(), 0);
+    assert_eq!(Kind::TextStatic.dialog_code(), Some(0x0100));
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.dialog_code(), Some(0));
+    assert_eq!(Kind::RichEdit { limit: 0x7FFF }.dialog_code(), None);
 }
 
 /// 作り方は WS_CHILD の無い項目を断り、WS_CHILD と WS_VISIBLE と WS_DISABLED を残し、WS_BORDER を残さない。

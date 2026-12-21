@@ -5,11 +5,23 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
-use super::{Class, ClassEncoding, User, class_key};
+use super::{Class, ClassEncoding, User};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::error::WinError;
+
+/// クラスの名前を比べるための形 (ASCII の大文字)。
+///
+/// # 契約
+/// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
+#[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
+pub fn class_key(name: &[u8]) -> Vec<u8> {
+    name.to_ascii_uppercase()
+}
 use crate::win::{Reply, access_violation};
 
 /// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。二つのバイトの境に揃える様式は、

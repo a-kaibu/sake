@@ -1,0 +1,178 @@
+//! 環境変数の展開 (kernel32 の `ExpandEnvironmentStringsA`)。
+//!
+//! 日本語版 Windows 実機 (808、ANSI のコードページ 932、guest/expandenv.ja-golden) で測った規則:
+//! - `%名前%` は書いた変数なら値に替え (名前は大文字と小文字を区別しない)、無い変数・`%%` (空の名前) はそのまま残す。
+//!   閉じない `%` もそのまま残す。
+//! - 展開した文字の UTF-16 の単位の数 (0 を含む) を `units`、ANSI のバイトの数 (0 を含む) を `bytes` とすると:
+//!   書き先の大きさが `units` 以下なら、先頭に 0 だけを書いて `bytes + 1` を返す (大きさ 0 で NULL なら書かない)。
+//!   `units` より大きく `bytes` より小さければ、先頭に 0 だけを書いて `bytes` を返す。`bytes` 以上なら全てを書いて
+//!   `bytes` を返す ([`fit`])。ASCII の "abc" は大きさ 4 では収まらず 5 を返し、Shift_JIS の題 (35 バイト、17 文字) は
+//!   大きさ 36 で収まる。
+//! - どの場合も最後のエラーは変えない。
+//!
+//! 測っていない使い方 (値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字、NULL でない書き先の大きさ 0、
+//! NULL の書き先に 0 でない大きさ、932 で変換できないバイト) は `Unsupported`。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::run::CodePage;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::codepage::{ansi, wide};
+
+use super::{Environment, key, read_text};
+
+#[cfg(kani)]
+mod proofs;
+
+/// 環境変数の展開の関数。
+pub static APIS: [Api; 1] = [
+    api!(Kernel32, "ExpandEnvironmentStringsA", expand_environment_strings_a),
+];
+
+const API: &str = "ExpandEnvironmentStringsA";
+
+/// 展開した文字の大きさと書き先の大きさから決まる答え ([`fit`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fit {
+    /// 全てを書いて、このバイトの数 (0 を含む) を返す。
+    Written(u32),
+    /// UTF-16 には収まるが ANSI に収まらない: 先頭に 0 だけを書いてこの数を返す。
+    AnsiShort(u32),
+    /// UTF-16 に収まらない: 先頭に 0 だけを書いて (大きさ 0 なら書かない) この数を返す。
+    WideShort(u32),
+}
+
+/// UTF-16 の単位の数 `units` と ANSI のバイトの数 `bytes` (どちらも 0 を含む) の展開を、大きさ `size` の書き先に書くときの答え。
+///
+/// # 契約
+/// - 拒む: `bytes + 1` が 32 ビットを超えれば `None`
+/// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests expandenv_matches_japanese_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (比べるだけで、足すのは checked_add)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Fit>)]
+pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
+    if size <= units {
+        return match bytes.checked_add(1) {
+            Some(answer) => Some(Fit::WideShort(answer)),
+            None => None,
+        };
+    }
+    Some(if size < bytes { Fit::AnsiShort(bytes) } else { Fit::Written(bytes) })
+}
+
+/// 環境 `environment` で `source` の `%名前%` を展開したバイト。
+///
+/// # 契約
+/// - 拒む: 値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字は `Err` の使い方
+/// - 後: 書いた変数の `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Environment, &[u8]) -> Result<Vec<u8>, Kernel32Case>)]
+pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u8>, Kernel32Case> {
+    let mut out = Vec::with_capacity(source.len());
+    let mut rest = source;
+    while let Some(open) = rest.iter().position(|&byte| byte == b'%') {
+        let (before, after) = rest.split_at(open);
+        out.extend_from_slice(before);
+        let after = after.get(1..).unwrap_or_default();
+        let Some(close) = after.iter().position(|&byte| byte == b'%') else {
+            // 閉じない % はそのまま。
+            out.push(b'%');
+            out.extend_from_slice(after);
+            return Ok(out);
+        };
+        let (name, tail) = after.split_at(close);
+        let tail = tail.get(1..).unwrap_or_default();
+        let value = if name.is_empty() { None } else { environment.vars.get(&key(name)).map(|(_, value)| value) };
+        if let Some(value) = value {
+            if value.contains(&b'%') {
+                return Err(Kernel32Case::ExpandPercentInValue);
+            }
+            out.extend_from_slice(value);
+        } else {
+            // 残した %名前% の後の % が新しい名前の初めになるかは測っていない。
+            if tail.contains(&b'%') {
+                return Err(Kernel32Case::ExpandAfterKeptName);
+            }
+            out.push(b'%');
+            out.extend_from_slice(name);
+            out.push(b'%');
+        }
+        rest = tail;
+    }
+    out.extend_from_slice(rest);
+    Ok(out)
+}
+
+/// 展開した ANSI のバイト `text` の UTF-16 の単位の数と、書き戻した ANSI のバイト (どちらも 0 を含まない)。
+///
+/// # 契約
+/// - 拒む: 932 で変換できないバイトか、1252 の表に戻らない文字は `None`
+/// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests expandenv_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Option<(usize, Vec<u8>)>)]
+fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
+    let units = wide(text, code_page)?;
+    let back = ansi(&units, code_page)?;
+    Some((units.len(), back))
+}
+
+/// # 契約
+/// - 拒む: [`expanded`] の拒む文字、932 で変換できないバイト、NULL でない書き先の大きさ 0、NULL の書き先に 0 でない大きさ、
+///   長すぎる元の文字は `Unsupported`。読めないか書けなければ access violation
+/// - 後: [`fit`] の通りに書いて返す。最後のエラーは変えない @test(sake::guests expandenv_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    if (dest == 0) != (size == 0) {
+        return Err(unsupported(API, Kernel32Case::ExpandUnmeasuredDestination));
+    }
+    let source = match read_text(ctx, source)? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
+        Err(reply) => return Ok(reply),
+    };
+    let text = expanded(&ctx.dll().environment, &source).map_err(|case| unsupported(API, case))?;
+    let (units, back) = measured(&text, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::ExpandUntranslatable))?;
+    let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
+    let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
+    let process = ctx.process();
+    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
+        Fit::Written(answer) => (answer, &back),
+        Fit::AnsiShort(answer) | Fit::WideShort(answer) => (answer, &[]),
+    };
+    if size != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), Va::new(dest), written).or_raise(at)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(answer))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Environment, expanded};
+    use crate::win::cases::Kernel32Case;
+
+    /// 書いた変数は一度だけ展開し (値は展開し直さない形を拒む)、無い変数・空の名前・閉じない % はそのまま残す。
+    #[test]
+    fn environment_names_expand_once() {
+        let mut environment = Environment::default();
+        environment.vars.insert(b"SAKEGUEST_VALUE".to_vec(), (b"SAKEGUEST_VALUE".to_vec(), b"xyz".to_vec()));
+        environment.vars.insert(b"PCT".to_vec(), (b"PCT".to_vec(), b"1%".to_vec()));
+        assert_eq!(expanded(&environment, b"a%sakeguest_value%b"), Ok(b"axyzb".to_vec()));
+        assert_eq!(expanded(&environment, b"a%NONE%b"), Ok(b"a%NONE%b".to_vec()));
+        assert_eq!(expanded(&environment, b"a%%b"), Ok(b"a%%b".to_vec()));
+        assert_eq!(expanded(&environment, b"a%SAKEGUEST_VALUE"), Ok(b"a%SAKEGUEST_VALUE".to_vec()));
+        assert_eq!(expanded(&environment, b"%PCT%"), Err(Kernel32Case::ExpandPercentInValue));
+        assert_eq!(expanded(&environment, b"%NONE%x%SAKEGUEST_VALUE%"), Err(Kernel32Case::ExpandAfterKeptName));
+    }
+}

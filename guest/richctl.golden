@@ -1,0 +1,5 @@
+richctl: start
+init=0x00000001
+load.riched32=0x00000001 error=0x00000000
+known advapi32.dll=0x00000001 clbcatq.dll=0x00000000 combase.dll=0x00000001 comdlg32.dll=0x00000001 coml2.dll=0x00000000 difxapi.dll=0x00000000 gdi32.dll=0x00000001 gdi32full.dll=0x00000001 gdiplus.dll=0x00000000 imagehlp.dll=0x00000000 imm32.dll=0x00000001 kernel32.dll=0x00000001 kernelbase.dll=0x00000001 msctf.dll=0x00000000 msvcp_win.dll=0x00000001 normaliz.dll=0x00000000 nsi.dll=0x00000000 ntdll.dll=0x00000001 ole32.dll=0x00000001 oleaut32.dll=0x00000000 psapi.dll=0x00000000 rpcrt4.dll=0x00000001 sechost.dll=0x00000001 setupapi.dll=0x00000000 shcore.dll=0x00000001 shell32.dll=0x00000001 shlwapi.dll=0x00000001 ucrtbase.dll=0x00000001 user32.dll=0x00000001 win32u.dll=0x00000001 wldap32.dll=0x00000000 ws2_32.dll=0x00000000 wow64.dll=0x00000000 usp10.dll=0x00000001 msls31.dll=0x00000001 comctl32.dll=0x00000001 uxtheme.dll=0x00000000 riched20.dll=0x00000001 msftedit.dll=0x00000000
+richctl: end
