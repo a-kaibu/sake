@@ -37,6 +37,7 @@ IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
 
 static ENTRY item;
+static ENTRY last;
 static char path[260];
 
 static void put_value(const char *name, DWORD value) {
@@ -158,6 +159,38 @@ static DWORD WINAPI idle(LPVOID unused) {
     return 0;
 }
 
+/* 失敗した呼び出しが書いた項目の欄。書かれていなければ 0xcccccccc。 */
+static void failed(const char *label) {
+    put(label);
+    put_value(" size", item.size);
+    put_value(" usage", item.usage);
+    put_value(" process", item.process);
+    put_value(" heap", item.heap);
+    put_value(" module", item.module);
+    put_value(" threads", item.threads);
+    put_value(" parent", item.parent);
+    put_value(" priority", (DWORD)item.priority);
+    put_value(" flags", item.flags);
+    put_value(" name", item.name[0]);
+    put("\r\n");
+}
+
+/* 項目が last (最後に取り出したもの) と同じか、欄ごとに。 */
+static void compared(const char *label) {
+    DWORD i = 0;
+    while (i < 260 && last.name[i] != 0 && last.name[i] == item.name[i]) {
+        i++;
+    }
+    put(label);
+    put_value(" process", item.process == last.process);
+    put_value(" threads", item.threads == last.threads);
+    put_value(" parent", item.parent == last.parent);
+    put_value(" priority", item.priority == last.priority);
+    put_value(" name", last.name[i] == item.name[i]);
+    put_value(" zero", item.usage == 0 && item.heap == 0 && item.module == 0 && item.flags == 0);
+    put("\r\n");
+}
+
 static void sized(HANDLE snapshot, const char *label, DWORD size) {
     clear(size);
     answer(label, (DWORD)Process32First(snapshot, &item));
@@ -173,7 +206,7 @@ static void refused(const char *label, HANDLE handle) {
     answer("  first", (DWORD)Process32First(handle, &item));
     clear(ENTRY_SIZE);
     answer("  next", (DWORD)Process32Next(handle, &item));
-    line("  changed", changed());
+    failed("  fields");
 }
 
 static void flagged(const char *label, DWORD flags, DWORD process) {
@@ -194,6 +227,7 @@ void entry(void) {
     DWORD total;
     DWORD again;
     DWORD threads;
+    BOOL more;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
 
     SetLastError(MARK);
@@ -224,9 +258,24 @@ void entry(void) {
     tail("self.tail");
     threads = item.threads;
 
+    /* 終わりは、最後の項目を取り出した続きでも、間に最初の項目を取り出した後でも同じ欄を書くか。 */
     clear(ENTRY_SIZE);
-    answer("end", (DWORD)Process32Next(snapshot, &item));
-    line("end.changed", changed());
+    for (more = Process32First(snapshot, &item); more; more = Process32Next(snapshot, &item)) {
+        copy(&last, &item);
+        clear(ENTRY_SIZE);
+    }
+    answer("end", (DWORD)more);
+    compared("end.like_last");
+    clear(ENTRY_SIZE);
+    answer("end.after", (DWORD)Process32Next(snapshot, &item));
+    compared("end.after.like_last");
+    later = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    clear(ENTRY_SIZE);
+    Process32First(later, &item);
+    CloseHandle(later);
+    clear(ENTRY_SIZE);
+    answer("end.other", (DWORD)Process32Next(snapshot, &item));
+    compared("end.other.like_last");
     clear(ENTRY_SIZE);
     answer("end.again", (DWORD)Process32Next(snapshot, &item));
     clear(0);
