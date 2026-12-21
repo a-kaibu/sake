@@ -787,7 +787,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
@@ -808,7 +808,8 @@ impl User {
             }
         }
         self.desktop.forget(hwnd);
-        self.dcs.retain(|_, dc| dc.hwnd != hwnd);
+        // クラスの分け合う DC はウィンドウを壊しても残る (Windows 実機 guest/classdc.golden)。
+        self.dcs.retain(|_, dc| dc.hwnd != hwnd || matches!(dc.kind, paint::DcKind::Class(_)));
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
         }

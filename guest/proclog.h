@@ -20,6 +20,7 @@
 #define WM_GETICON 0x007Fu
 #define WM_STYLECHANGING 0x007Cu
 #define WM_STYLECHANGED 0x007Du
+#define WM_IME_NOTIFY 0x0282u
 #define WM_IME_REQUEST 0x0288u
 #define SWP_NOZORDER 0x0004u
 
@@ -132,7 +133,6 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     case WM_ERASEBKGND:
     case WM_PAINT:
     case WM_GETTEXT:
-    case WM_IME_REQUEST:
     case 0x0094u:
     case 0x0095u:
         break;
@@ -145,7 +145,8 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
 static inline LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == WM_GETICON && lparam != 0) || msg == WM_GETOBJECT) {
+    /* WM_IME_NOTIFY と WM_IME_REQUEST は、機械の IME が送るかどうかを決める。 */
+    if (msg >= 0xC000u || (msg == WM_GETICON && lparam != 0) || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == WM_IME_REQUEST) {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();

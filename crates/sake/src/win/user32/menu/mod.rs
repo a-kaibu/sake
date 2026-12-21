@@ -35,7 +35,6 @@ use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Region;
 use crate::win::{Reply, access_violation};
 
 include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
@@ -613,10 +612,9 @@ pub struct Placing {
 pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
-    let bounds = seq::window_bounds(ctx, hwnd)?;
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
-    let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
+    let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.get_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.iter().any(|item| item.grayed || item.disabled || matches!(item.target, Target::Separator(_))) {
         return Err(unsupported(LAYOUT, User32Case::LayOutGrayTopItem));

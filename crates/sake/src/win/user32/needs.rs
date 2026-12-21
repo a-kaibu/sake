@@ -8,14 +8,14 @@ use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -38,6 +38,14 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
 /// - 後: gdi32 の画面の DC なら真 @test(sake::guests screen::the_default_host_matches_windows)
 pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
+}
+
+/// `dc` がメモリの DC (CreateCompatibleDC) か。
+///
+/// # 契約
+/// - 後: gdi32 のビットマップへ描く DC なら真 @test(sake::guests widewin::the_default_host_matches_windows)
+pub(super) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
+    ctx.view().gdi32.dc_ref(dc).is_some_and(|dc| dc.bitmap().is_some())
 }
 
 /// gdi32 のビットマップ `bitmap` の幅と高さ ([`crate::win::gdi32::Bitmap::size`])。
@@ -92,17 +100,16 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     win.gdi32.remove(dc);
 }
 
-/// ウィンドウの DC の描ける範囲を `system` にする。
+/// ウィンドウの DC の描く先を `hwnd` に、描ける範囲を `system` (`None` ならそのときどきのクライアントの全体) にする。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
-/// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: DC の描く先が `hwnd`、描ける範囲が `system`。選んだものと属性は変えない @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
-    Ok(())
+    win.gdi32.aim(dc, hwnd, system).ok_or(crate::win::state("ウィンドウの DC が無い"))
 }
 
 /// 大域のアトムの表 (kernel32) に名前を足す。

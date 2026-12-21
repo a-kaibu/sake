@@ -239,7 +239,7 @@ pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
-pub(super) fn shown(user: &User, hwnd: Hwnd) -> bool {
+pub(in crate::win) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
         match shown_step(user.windows.get(&at).map(|window| (window.visible, window.family))) {

@@ -128,7 +128,7 @@ const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option
 }
 
 /// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
 /// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
@@ -140,6 +140,9 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     let [style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
         return Err(unsupported(api, User32Case::OtherClassStyle));
+    }
+    if style & (super::paint::CS_OWNDC | super::paint::CS_CLASSDC) == super::paint::CS_OWNDC | super::paint::CS_CLASSDC {
+        return Err(unsupported(api, User32Case::OwnAndClassDc));
     }
     if class_extra != 0 {
         return Err(unsupported(api, User32Case::ClassExtraBytes));

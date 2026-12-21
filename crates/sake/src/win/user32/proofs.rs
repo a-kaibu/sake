@@ -529,3 +529,102 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// 使い続ける DC の種類: CS_OWNDC (0x20) だけなら自分の DC、CS_CLASSDC (0x40) だけならクラスの DC。任意の様式とアトム。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_dc_kind() {
+    use crate::win::user32::paint::DcKind;
+    let (style, atom): (u32, u16) = kani::any();
+    let expected = match style & 0x60 {
+        0x20 => Some(DcKind::Own),
+        0x40 => Some(DcKind::Class(atom)),
+        _ => None,
+    };
+    assert!(DcKind::kept(style, atom) == expected);
+}
+
+/// SetWindowPos の SWP_NOZORDER と SWP_FRAMECHANGED の測った形: 隠れた、題名の欄がありメニューの無い重なるウィンドウで、
+/// クライアントの大きさが 0 の形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_place_case() {
+    use crate::win::cases::User32Case;
+    let style: u32 = kani::any();
+    let (visible, menu, empty): (bool, bool, bool) = kani::any();
+    let got = crate::win::user32::place::hidden_place_case(visible, style, menu, empty);
+    let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
+    let expected = if visible {
+        Err(User32Case::PosFrameVisible)
+    } else if !overlapped || menu {
+        Err(User32Case::PosFrameOtherStyle)
+    } else if !empty {
+        Err(User32Case::PosFrameSizedClient)
+    } else {
+        Ok(())
+    };
+    assert_eq!(got, expected);
+}
+
+/// 隠れた枠つきのウィンドウを見せる ShowWindow が活性化の段を送るか: 活性のウィンドウの無い SW_SHOWDEFAULT (10) は送り、
+/// もう活性のウィンドウの SW_SHOW (5) は送らない。他は拒む。任意の命令・活性・形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_show_activates() {
+    use crate::win::user32::input::api::{ActiveNow, FramedShow, show_activates};
+    let command: u32 = kani::any();
+    let active = match kani::any::<u8>() % 3 {
+        0 => ActiveNow::Nobody,
+        1 => ActiveNow::This,
+        _ => ActiveNow::Other,
+    };
+    let shape = match kani::any::<u8>() % 5 {
+        0 => FramedShow::MenuBar,
+        1 => FramedShow::EmptyPopup,
+        2 => FramedShow::AfterSizeMove,
+        3 => FramedShow::WithoutMenuBar,
+        _ => FramedShow::PopupWithArea,
+    };
+    let got = show_activates(command, active, shape);
+    assert_eq!(got == Ok(true), command == 10 && active == ActiveNow::Nobody);
+    assert_eq!(got == Ok(false), command == 5 && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar);
+}
+
+/// 題名を写す単位の数: 大きさ 0 は写さず、A 版の負は 0、他は入れ物の終わりの 0 の分を除いて収まるだけ。任意の文字種・長さ・大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_title_count() {
+    let (wide, len, size): (bool, u32, u32) = kani::any();
+    let encoding = if wide { crate::win::user32::Encoding::Wide } else { crate::win::user32::Encoding::Ansi };
+    match crate::win::user32::wintext::title_count(encoding, len, size) {
+        None => assert!(size == 0),
+        Some(count) if !wide && size > i32::MAX.cast_unsigned() => assert!(count == 0),
+        Some(count) => assert!(count <= len && count < size && (count == len || count == size - 1)),
+    }
+}
+
+/// 文字を運ぶメッセージ: 題名・作成・名前の知らせ・文字の入力・コントロールの範囲だけ。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_text_messages() {
+    let message: u32 = kani::any();
+    let got = crate::win::user32::wintext::carries_text(message);
+    if message >= 0x0400 {
+        assert!(!got);
+    }
+    let single = [0x01, 0x0C, 0x0D, 0x0E, 0x1A, 0x1B, 0x81, 0x0102, 0x0103, 0x0106, 0x0107, 0x0286];
+    let [a, b, c, d, e, f, g, h, i, j, k, l] = single;
+    let listed = message == a || message == b || message == c || message == d || message == e || message == f || message == g || message == h || message == i || message == j || message == k || message == l;
+    let ranged = (0xB0..0xE0).contains(&message) || (0x0140..0x0170).contains(&message) || (0x0180..0x01C0).contains(&message);
+    assert!(got == (listed || ranged));
+}
+
+/// 書いた様式の覚え方: 親の無いウィンドウは WS_CLIPSIBLINGS (0x04000000) を足すだけで、子は変えない。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_style() {
+    let (value, top): (u32, bool) = kani::any();
+    let got = crate::win::user32::place::kept_style(value, top);
+    assert!(got & !0x0400_0000 == value & !0x0400_0000);
+    assert!(got & 0x0400_0000 == if top { 0x0400_0000 } else { value & 0x0400_0000 });
+}

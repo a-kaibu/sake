@@ -1,6 +1,6 @@
 /*
  * W のウィンドウの縦断シナリオ (user32 の RegisterClassExW・CreateWindowExW・DefWindowProcW・SetWindowPos・ShowWindow・
- * UpdateWindow・SetForegroundWindow・SetWindowTextW・GetClassNameW・SetWindowLongW)。体験版 9e38 (BISHOP) の起動と同じ順に、
+ * UpdateWindow・SetWindowTextW・GetClassNameW・SetWindowLongW)。体験版 9e38 (BISHOP) の起動と同じ順に、
  * CS_CLASSDC・資源の番号 101 のアイコン・黒い背景のクラスで、親がデスクトップ・様式 WS_CLIPCHILDREN | WS_CAPTION |
  * WS_SYSMENU | WS_MINIMIZEBOX (0x02CA0000)・大きさ 0 の隠れたウィンドウを作り、作業域の中へ SWP_NOZORDER | SWP_FRAMECHANGED
  * で移してから見せる。
@@ -22,7 +22,6 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
-IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT void *WINAPI GetStockObject(int object);
 
 #define WS_TRIAL 0x02CA0000u
@@ -115,7 +114,7 @@ static void clip_box(const char *name, HANDLE dc) {
     put("\r\n");
 }
 
-/* DC の描く先のウィンドウ: ウィンドウの DC、NULL、画面の DC、メモリの DC。 */
+/* DC の描く先のウィンドウ: ウィンドウの DC、NULL、画面の DC (デスクトップか)、メモリの DC。 */
 static void owners(HWND window, HANDLE dc) {
     SetLastError(MARK);
     put_value("owner", WindowFromDC(dc) == window);
@@ -124,7 +123,7 @@ static void owners(HWND window, HANDLE dc) {
     put_value(" null", WindowFromDC(NULL) != NULL);
     put_value(" error", GetLastError());
     SetLastError(MARK);
-    put_value(" screen", WindowFromDC(GetDC(NULL)) != NULL);
+    put_value(" screen", WindowFromDC(GetDC(NULL)) == GetDesktopWindow());
     put_value(" error", GetLastError());
     SetLastError(MARK);
     put_value(" memory", WindowFromDC(CreateCompatibleDC(dc)) != NULL);
@@ -186,8 +185,6 @@ void entry(void) {
     clip_box("clip_shown", dc);
     step("update.call");
     done("update", (DWORD)UpdateWindow(window));
-    step("foreground.call");
-    done("foreground", (DWORD)SetForegroundWindow(window));
     step("settext.call");
     done("settext", (DWORD)SetWindowTextW(window, L"\x65B0\x3057\x3044 title"));
     texts(window);

@@ -47,7 +47,7 @@ const WIDE_TITLE_LIMIT: usize = 0x8000;
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> bool)]
-pub(super) const fn carries_text(message: u32) -> bool {
+pub(in crate::win::user32) const fn carries_text(message: u32) -> bool {
     matches!(
         message,
         WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH | WM_NCCREATE | WM_CREATE | 0x001A | 0x001B | 0x0102 | 0x0103 | 0x0106 | 0x0107 | 0x0286
@@ -286,7 +286,7 @@ impl Held {
     /// 文字の単位 (A 版はバイト、W 版は UTF-16 の単位) の数。
     ///
     /// # 契約
-    /// - 後: 並びの長さ @kani(user_title_copy)
+    /// - 後: 並びの長さ @test(titles_copy_a_prefix_and_a_terminator)
     const fn len(&self) -> usize {
         match self {
             Held::Ansi(bytes) => bytes.len(),
@@ -294,18 +294,18 @@ impl Held {
         }
     }
 
-    /// 先頭の `count` 単位と終わりの 0 の、ゲストのメモリの形。
+    /// 先頭の `count` 単位 (`count` は長さ以下) と終わりの 0 の、ゲストのメモリの形。
     ///
     /// # 契約
     /// - 拒む: 2 バイト文字を含む A 版の題名を切り詰めるなら、その場合 (Windows で測っていない)
-    /// - 後: min(長さ, `count`) 単位と 0 一単位の小さい端のバイト @kani(user_title_copy)
+    /// - 後: min(長さ, `count`) 単位と 0 一単位の小さい端のバイト @test(titles_copy_a_prefix_and_a_terminator)
     ///
     /// 篩型で絞らない: 数はどの値でも (長さで止める)
     #[flux_rs::spec(fn(&Self, usize) -> Result<Vec<u8>, User32Case>)]
     pub(super) fn copied(&self, count: usize) -> Result<Vec<u8>, User32Case> {
         match self {
             Held::Ansi(bytes) => {
-                if count < bytes.len() && !bytes.is_ascii() {
+                if count != 0 && count < bytes.len() && !bytes.is_ascii() {
                     return Err(User32Case::TruncateDoubleByteTitle);
                 }
                 let mut copied = bytes.get(..count.min(bytes.len())).map_or_default(<[u8]>::to_vec);
@@ -326,29 +326,42 @@ impl Held {
 ///
 /// # 契約
 /// - 拒む: [`held`] と [`Held::copied`] の拒む題名なら `Unsupported`
-/// - 後: `size` が 0 なら何も書かずに 0、負なら先頭に 0 だけを書いて 0。そうでなければ題名の先頭の min(長さ, `size` - 1) 単位と 0 を書き、その数。書けなければアクセス違反 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 後: [`title_count`] が無ければ何も書かずに 0。他は題名の先頭のその数の単位と 0 を書き、その数。書けなければアクセス違反 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
-    // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
-    if size.cast_signed() < 0 {
-        return match ctx.write_or_raise(Va::new(buffer), encoding.terminator())? {
-            Ok(()) => Ok(Reply::Return(0)),
-            Err(reply) => Ok(reply),
-        };
-    }
-    let Some(room) = usize::try_from(size).ok().and_then(|size| size.checked_sub(1)) else {
+    let held = held(ctx, encoding, handle)?;
+    let Some(count) = title_count(encoding, u32::try_from(held.len()).unwrap_or(u32::MAX), size) else {
         return Ok(Reply::Return(0));
     };
-    let held = held(ctx, encoding, handle)?;
-    let copied = held.copied(room).map_err(|case| unsupported(encoding.def_proc(), case))?;
-    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &copied)? {
-        return Ok(reply);
+    let copied = held.copied(crate::guest::host_len(count)).map_err(|case| unsupported(encoding.def_proc(), case))?;
+    Ok(match ctx.write_or_raise(Va::new(buffer), &copied)? {
+        Ok(()) => Reply::Return(count),
+        Err(reply) => reply,
+    })
+}
+
+/// `len` 単位の題名を `size` 単位の入れ物へ写す WM_GETTEXT が、終わりの 0 の前に写す単位の数。
+///
+/// # 契約
+/// - 拒む: `size` が 0 なら (何も書かない) `None`
+/// - 後: A 版で `size` が負なら 0 (終わりの 0 だけを書く。guest/wintext.golden の direct.negative)、他は `size` を符号の無い数として min(`len`, `size` - 1) (W 版は負でも全て写す。guest/widewin.golden の text_negative) @kani(user_title_count)
+///
+/// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(Encoding, u32, u32) -> Option<u32>)]
+pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, size: u32) -> Option<u32> {
+    if size == 0 {
+        return None;
     }
-    Ok(Reply::Return(u32::try_from(held.len().min(room)).unwrap_or(u32::MAX)))
+    if matches!(encoding, Encoding::Ansi) && size.cast_signed() < 0 {
+        return Some(0);
+    }
+    let room = size.wrapping_sub(1);
+    Some(if len < room { len } else { room })
 }
 
 /// 既定の手続きの WM_GETTEXTLENGTH: 題名の単位 (A 版はバイト、W 版は UTF-16 の単位) の数。
@@ -360,4 +373,25 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
 #[flux_rs::spec(fn(&Ctx<User>, Encoding, Hwnd) -> Result<u32, End>)]
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<u32, End> {
     Ok(u32::try_from(held(ctx, encoding, handle)?.len()).unwrap_or(u32::MAX))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Held, User32Case};
+
+    /// 先頭の単位と終わりの 0 だけを写す。2 バイト文字を含む A 版の題名は、途中で切るときだけ止める。
+    #[test]
+    fn titles_copy_a_prefix_and_a_terminator() {
+        let wide = Held::Wide(vec![0x3055, 0x41]);
+        assert_eq!(wide.len(), 2);
+        assert_eq!(wide.copied(0), Ok(vec![0, 0]));
+        assert_eq!(wide.copied(1), Ok(vec![0x55, 0x30, 0, 0]));
+        assert_eq!(wide.copied(2), Ok(vec![0x55, 0x30, 0x41, 0, 0, 0]));
+        assert_eq!(Held::Ansi(b"ab".to_vec()).copied(1), Ok(vec![b'a', 0]));
+        let double = Held::Ansi(vec![0x82, 0xA0, b'x']);
+        assert_eq!(double.len(), 3);
+        assert_eq!(double.copied(0), Ok(vec![0]));
+        assert_eq!(double.copied(2), Err(User32Case::TruncateDoubleByteTitle));
+        assert_eq!(double.copied(3), Ok(vec![0x82, 0xA0, b'x', 0]));
+    }
 }

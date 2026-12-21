@@ -8,7 +8,7 @@ use super::class::{self, get_class_info_ex_w, register_class_a, register_class_e
 use super::richedit::get_class_info_ex_a;
 use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
-use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
+use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window, window_from_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
@@ -22,7 +22,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -59,13 +59,14 @@ pub static APIS: [Api; 45] = [
     api!(User32, "GetKeyState", get_key_state),
     api!(User32, "GetAsyncKeyState", get_async_key_state),
     api!(User32, "TranslateMessage", translate_message),
+    api!(User32, "WindowFromDC", window_from_dc),
     api!(User32, "GetDC", get_dc, crate::win::api::FirstUse::BOTH),
     api!(User32, "ReleaseDC", release_dc, crate::win::api::FirstUse::BOTH),
     api!(User32, "BeginPaint", begin_paint),
     api!(User32, "EndPaint", end_paint),
     api!(User32, "InvalidateRect", invalidate_rect),
     api!(User32, "UpdateWindow", update_window),
-    api!(User32, "RegisterClassExW", register_class_ex_w),
+    api!(User32, "RegisterClassExW", register_class_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClassInfoExA", get_class_info_ex_a),
     api!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];
@@ -197,6 +198,9 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
     require_encoding("UnregisterClassA", Encoding::Ansi, class.encoding)?;
     if class.windows > 0 {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
+    }
+    if ctx.dll().dcs.values().any(|dc| dc.kind == super::paint::DcKind::Class(atom)) {
+        return Err(unsupported("UnregisterClassA", User32Case::ClassDcUnregister));
     }
     ctx.dll_mut().classes.remove(&atom);
     Ok(Reply::Return(TRUE))

@@ -659,6 +659,23 @@ fn invalidate_all(window: &mut super::Window) {
     window.erase = true;
 }
 
+/// 他のアプリが前面のまま `hwnd` を活性にする段: Z 順の WM_WINDOWPOSCHANGING、WM_ACTIVATEAPP (1)、WM_NCACTIVATE (0。前面では
+/// ない)、WM_ACTIVATE (1)、フォーカス (Windows 実機 guest/sdlwindow.golden・showframed.golden・widewin.golden)。
+///
+/// # 契約
+/// - 後: 上の順の段。後ろの窓は他のアプリのウィンドウ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+pub(super) fn activate_behind_steps(hwnd: Hwnd) -> [Step; 6] {
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam, check: Check::Nothing });
+    [
+        send(WM_WINDOWPOSCHANGING, 0, Param::Pos(WindowPos { hwnd, after: api::OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER })),
+        Step::Effect(Effect::ActivateBehind(hwnd)),
+        send(WM_ACTIVATEAPP, 1, Param::Value(OTHER_APP_THREAD)),
+        send(WM_NCACTIVATE, 0, Param::Value(0)),
+        send(WM_ACTIVATE, 1, Param::Value(0)),
+        Step::FocusIfNone(hwnd),
+    ]
+}
+
 /// 状態を変える段を処理する。
 ///
 /// # 契約
@@ -691,7 +708,10 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::ActivateBehind(hwnd) => {
             user.desktop.active = Some(hwnd);
             user.desktop.behind = true;
-            user.desktop.raise(hwnd);
+            // Z 順の表には見えるウィンドウだけを置く。隠れたまま活性にしたウィンドウは、見せるときに置く。
+            if user.window(hwnd.0).is_some_and(|window| window.visible) {
+                user.desktop.raise(hwnd);
+            }
         }
         Effect::Foreground => user.desktop.behind = false,
         Effect::Deactivate => {
