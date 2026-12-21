@@ -157,3 +157,4 @@ EnableWindow@8
 GetDlgCtrlID@4
 ShowCursor@4
 MoveWindow@24
+CallWindowProcA@20

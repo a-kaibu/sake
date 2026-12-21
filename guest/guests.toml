@@ -2048,3 +2048,21 @@ name = "showplain"
 about = "メニューのない枠付きウィンドウの表示 (ShowWindow・UpdateWindow) で送られるメッセージを確かめるゲスト (`guest/showplain.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "ovlzero"
+about = "様式 0 の重なるウィンドウを位置も大きさも 0 で作る (CreateWindowExA)を確かめるゲスト (`guest/ovlzero.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ovlstatic"
+about = "システムのクラス STATIC の親の無いウィンドウを作って手続きを差し替える (CreateWindowExA・SetWindowLongA・CallWindowProcA)を確かめるゲスト (`guest/ovlstatic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncecharprev"
+about = "プロセスで最初の GetSystemMetrics の準備を CharPrevA が済ませないか (CharPrevA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharprev.c`)。"
+golden = true
+codepage = 1252

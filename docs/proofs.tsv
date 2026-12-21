@@ -209,3 +209,6 @@ lstrcpy_unit_ends	3	全ての 2 バイト
 event_mark_counts	1	2 つの変え方
 gdi_font_padded	34	GDI のフォントの名前の欄
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
+user_overlapped_style	1	u32 の全ての様式
+user_window_proc_target	1	任意の番地と文字種
+user_nc_destroy_target	1	任意の番号

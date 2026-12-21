@@ -101,20 +101,36 @@ fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32)
     send(ctx, child, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildDestroy(index), done })
 }
 
-/// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ `hwnd` へ送る。
+/// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ最後のエラーを 0 にして `hwnd` へ送る (Windows 実機
+/// guest/ovlstatic.golden: WM_DESTROY の手続きが最後のエラーを 1234 にしても、壊すウィンドウの WM_NCDESTROY には 0 で入る)。
 ///
 /// # 契約
 /// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
-/// - 後: 子孫があればその WM_NCDESTROY、無ければ `hwnd` の WM_NCDESTROY を送る答え @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 後: 子孫があればその WM_NCDESTROY、無ければ最後のエラーを 0 にして `hwnd` の WM_NCDESTROY を送る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ovlstatic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn nc_destroy_next(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
-    match super::family::first_leaf(ctx.dll(), hwnd) {
-        Some(leaf) => send(ctx, leaf, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildNcDestroy, done }),
-        None => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+fn nc_destroy_next(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    let (target, step, clears) = nc_destroy_target(hwnd, super::family::first_leaf(ctx.dll(), hwnd));
+    if clears {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    send(ctx, target, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step, done })
+}
+
+/// 壊すウィンドウ `hwnd` の次の WM_NCDESTROY の送り先と続きと、送る前に最後のエラーを 0 にするか (`leaf` は子を持たない最初の子孫)。
+///
+/// # 契約
+/// - 後: 子孫があればその子孫・`ChildNcDestroy`・偽、無ければ `hwnd`・`NcDestroy`・真 (Windows 実機 guest/ovlstatic.golden) @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_nc_destroy_target)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd, Option<Hwnd>) -> (Hwnd, DestroyStep, bool))]
+pub(super) const fn nc_destroy_target(hwnd: Hwnd, leaf: Option<Hwnd>) -> (Hwnd, DestroyStep, bool) {
+    match leaf {
+        Some(leaf) => (leaf, DestroyStep::ChildNcDestroy, false),
+        None => (hwnd, DestroyStep::NcDestroy, true),
     }
 }
 

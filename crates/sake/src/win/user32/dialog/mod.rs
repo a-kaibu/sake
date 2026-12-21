@@ -288,15 +288,23 @@ fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 }
 
 /// ホストが作るウィンドウの形。
-struct Shape {
-    class: SystemClass,
-    style: u32,
-    ex_style: u32,
-    window: Rect,
-    client: Rect,
-    text: Vec<u8>,
-    family: Family,
-    role: Role,
+pub(in crate::win::user32) struct Shape {
+    /// クラス。
+    pub(in crate::win::user32) class: SystemClass,
+    /// 様式。
+    pub(in crate::win::user32) style: u32,
+    /// 拡張の様式。
+    pub(in crate::win::user32) ex_style: u32,
+    /// ウィンドウの長方形 (画面の座標)。
+    pub(in crate::win::user32) window: Rect,
+    /// クライアントの長方形 (画面の座標)。
+    pub(in crate::win::user32) client: Rect,
+    /// 題名 (ANSI のバイト列)。
+    pub(in crate::win::user32) text: Vec<u8>,
+    /// 家族の中の位置。
+    pub(in crate::win::user32) family: Family,
+    /// 手続きの持ち主。
+    pub(in crate::win::user32) role: Role,
 }
 
 /// ホストの手続きのウィンドウを作って登録する (作成のメッセージは送らない)。子なら親の子の並びの終わりに足す。
@@ -309,7 +317,7 @@ struct Shape {
 ///
 /// 篩型で絞らない: インスタンスはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Shape) -> Result<Hwnd, End>)]
-fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
+pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;

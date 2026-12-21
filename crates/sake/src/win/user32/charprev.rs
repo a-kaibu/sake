@@ -21,7 +21,7 @@ use crate::win::Reply;
 
 /// 前の文字へ戻る関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "CharPrevA", char_prev_a),
+    api!(User32, "CharPrevA", char_prev_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 読む初めから今までの最大のバイトの数。

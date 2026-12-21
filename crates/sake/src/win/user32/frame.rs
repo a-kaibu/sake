@@ -749,9 +749,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         if [cx, cy].contains(&CW_USEDEFAULT) {
             return Err(unsupported(API, User32Case::DefaultSize));
         }
-        if style & !OVERLAPPED_STYLES != 0 || style & WS_CAPTION != WS_CAPTION {
-            return Err(unsupported(API, User32Case::OtherOverlappedStyle));
-        }
+        let style = overlapped_style(style).ok_or(unsupported(API, User32Case::OtherOverlappedStyle))?;
         let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
             (true, true) => DEFAULT_POSITION,
             (false, false) => (x.cast_signed(), y.cast_signed()),
@@ -859,6 +857,9 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let fit = |value: i32, min: i32, max: i32| value.min(max).max(min).max(0);
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
+
+mod styles;
+pub use styles::overlapped_style;
 
 #[cfg(kani)]
 mod proofs;
