@@ -71,10 +71,19 @@ static DWORD interrupts(DWORD millis) {
     return (millis * 8u + 62u) / 125u;
 }
 
-/* 5 つの値の中央。 */
-static DWORD middle(DWORD *values) {
+/* 一回の測りの値。実機では揺れるので、line には `middle` の中央の値しか渡せない (型が違い、コンパイルできない)。 */
+typedef struct {
+    DWORD value;
+} Sample;
+
+/* `measure(millis)` を 5 回測った中央の値。 */
+static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
+    DWORD values[REPEATS];
     DWORD i;
     DWORD j;
+    for (i = 0; i < REPEATS; i++) {
+        values[i] = measure(millis).value;
+    }
     for (i = 0; i < REPEATS; i++) {
         for (j = i + 1u; j < REPEATS; j++) {
             if (values[j] < values[i]) {
@@ -88,45 +97,41 @@ static DWORD middle(DWORD *values) {
 }
 
 /* 割り込みの直後に Sleep(`millis`) し、解けるまでの割り込みの数。 */
-static DWORD sleep_interrupts(DWORD millis) {
-    DWORD values[REPEATS];
-    DWORD round;
-    for (round = 0; round < REPEATS; round++) {
-        DWORD before = align();
-        Sleep(millis);
-        values[round] = interrupts(GetTickCount() - before);
-    }
-    return middle(values);
+static Sample sleep_interrupts(DWORD millis) {
+    Sample sample;
+    DWORD before = align();
+    Sleep(millis);
+    sample.value = interrupts(GetTickCount() - before);
+    return sample;
 }
 
-/* 割り込みの直後に、知らされないイベントを `millis` ミリ秒待ち、解けるまでの割り込みの数。 */
-static DWORD wait_interrupts(HANDLE event, DWORD millis, DWORD *result) {
-    DWORD values[REPEATS];
-    DWORD round;
-    for (round = 0; round < REPEATS; round++) {
-        DWORD before = align();
-        *result = WaitForSingleObject(event, millis);
-        values[round] = interrupts(GetTickCount() - before);
-    }
-    return middle(values);
+/* 知らされないイベントと、それを最後に待った結果。 */
+static HANDLE event;
+static DWORD wait_result;
+
+/* 割り込みの直後に `event` を `millis` ミリ秒待ち、解けるまでの割り込みの数。 */
+static Sample wait_interrupts(DWORD millis) {
+    Sample sample;
+    DWORD before = align();
+    wait_result = WaitForSingleObject(event, millis);
+    sample.value = interrupts(GetTickCount() - before);
+    return sample;
 }
 
 /* 割り込みの直後に Sleep(`millis`) し、解けるまでのミリ秒 (四捨五入)。 */
-static DWORD sleep_millis(DWORD millis) {
-    DWORD values[REPEATS];
-    DWORD round;
-    for (round = 0; round < REPEATS; round++) {
-        DWORD start;
-        align();
-        start = counter();
-        Sleep(millis);
-        values[round] = ((counter() - start) * 10u / ticks_per_milli + 5u) / 10u;
-    }
-    return middle(values);
+static Sample sleep_millis(DWORD millis) {
+    Sample sample;
+    DWORD start;
+    align();
+    start = counter();
+    Sleep(millis);
+    sample.value = ((counter() - start) * 10u / ticks_per_milli + 5u) / 10u;
+    return sample;
 }
 
 /* Sleep(`millis`) を 20 回続けた 1 回あたりのミリ秒 (四捨五入)。 */
-static DWORD sleep_run(DWORD millis) {
+static Sample sleep_run(DWORD millis) {
+    Sample sample;
     DWORD start;
     DWORD round;
     align();
@@ -134,15 +139,14 @@ static DWORD sleep_run(DWORD millis) {
     for (round = 0; round < 20u; round++) {
         Sleep(millis);
     }
-    return ((counter() - start) * 5u / ticks_per_milli + 50u) / 100u;
+    sample.value = ((counter() - start) * 5u / ticks_per_milli + 50u) / 100u;
+    return sample;
 }
 
 void entry(void) {
     Large frequency;
     HANDLE thread;
-    HANDLE event;
     DWORD spins = 0;
-    DWORD result = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sleepgrid: start\r\n");
     QueryPerformanceFrequency(&frequency);
@@ -160,28 +164,28 @@ void entry(void) {
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
 
-    line("sleep0.interrupts", sleep_interrupts(0));
-    line("sleep1.interrupts", sleep_interrupts(1));
-    line("sleep14.interrupts", sleep_interrupts(14));
-    line("sleep16.interrupts", sleep_interrupts(16));
-    line("sleep30.interrupts", sleep_interrupts(30));
-    line("sleep32.interrupts", sleep_interrupts(32));
-    line("sleep1.run", sleep_run(1));
+    line("sleep0.interrupts", middle(sleep_interrupts, 0));
+    line("sleep1.interrupts", middle(sleep_interrupts, 1));
+    line("sleep14.interrupts", middle(sleep_interrupts, 14));
+    line("sleep16.interrupts", middle(sleep_interrupts, 16));
+    line("sleep30.interrupts", middle(sleep_interrupts, 30));
+    line("sleep32.interrupts", middle(sleep_interrupts, 32));
+    line("sleep1.run", middle(sleep_run, 1));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
-    line("wait1.interrupts", wait_interrupts(event, 1, &result));
-    line("wait1.result", result);
-    line("wait16.interrupts", wait_interrupts(event, 16, &result));
-    line("wait0.interrupts", wait_interrupts(event, 0, &result));
-    line("wait0.result", result);
+    line("wait1.interrupts", middle(wait_interrupts, 1));
+    line("wait1.result", wait_result);
+    line("wait16.interrupts", middle(wait_interrupts, 16));
+    line("wait0.interrupts", middle(wait_interrupts, 0));
+    line("wait0.result", wait_result);
     CloseHandle(event);
 
     line("period1.begin", timeBeginPeriod(1));
-    line("period1.sleep1.millis", sleep_millis(1));
-    line("period1.sleep2.millis", sleep_millis(2));
-    line("period1.sleep5.millis", sleep_millis(5));
-    line("period1.sleep1.interrupts", sleep_interrupts(1));
+    line("period1.sleep1.millis", middle(sleep_millis, 1));
+    line("period1.sleep2.millis", middle(sleep_millis, 2));
+    line("period1.sleep5.millis", middle(sleep_millis, 5));
+    line("period1.sleep1.interrupts", middle(sleep_interrupts, 1));
     line("period1.end", timeEndPeriod(1));
-    line("ended.sleep1.interrupts", sleep_interrupts(1));
+    line("ended.sleep1.interrupts", middle(sleep_interrupts, 1));
     put("sleepgrid: exit\r\n");
     ExitProcess(42);
 }
