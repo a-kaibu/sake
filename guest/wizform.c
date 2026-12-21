@@ -1,12 +1,12 @@
 /*
  * 隠れた重なるウィンドウの大きさ・スクロールバーの範囲・フォントを決める縦断シナリオ (user32 の SetWindowPos (0x14)・SetScrollInfo・
- * WM_SETFONT の既定の処理)。体験版 c02c の Inno Setup の子 trial.tmp (Delphi の TMainForm) は、作った直後に縦横の SetScrollInfo
+ * WM_SETFONT・WM_SETICON の既定の処理)。体験版 c02c の Inno Setup の子 trial.tmp (Delphi の TMainForm) は、作った直後に縦横の SetScrollInfo
  * (SIF_ALL、範囲 0..0、1 ページがクライアントの大きさ + 1)、WM_SETFONT、SetWindowPos(NULL, .., SWP_NOZORDER | SWP_NOACTIVATE) を
  * 隠れたまま順に呼ぶ。それぞれの間に届くメッセージ、答え、最後のエラー (前に 1234 にする)、後の長方形と様式を書く。範囲がページを
  * 超える SetScrollInfo (スクロールバーが現れる) と GetScrollInfo の答えも書く。
  */
 #include "out.h"
-#include "user.h"
+#include "gdi.h"
 
 typedef struct {
     HWND hwnd;
@@ -32,7 +32,6 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
-IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const SCROLLINFO *info, BOOL redraw);
 IMPORT BOOL WINAPI GetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
@@ -46,6 +45,8 @@ IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
+#define WM_SETFONT 0x0030u
+#define WM_SETICON 0x0080u
 #define WM_NCCREATE 0x0081u
 #define WM_KILLFOCUS 0x0008u
 #define WM_DWMNCRENDERINGCHANGED 0x031Fu
@@ -89,7 +90,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put("proc");
     put_value(" msg", msg);
     put_value(" error", entered);
-    if (msg != WM_ERASEBKGND && msg != WM_PAINT && msg != WM_SETCURSOR) {
+    if (msg == WM_SETFONT) {
+        put_value(" wparam_given", wparam != 0);
+    } else if (msg != WM_ERASEBKGND && msg != WM_PAINT && msg != WM_SETCURSOR) {
         put_value(" wparam", wparam);
     }
     if (msg == WM_SETCURSOR) {
@@ -116,6 +119,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     }
     case WM_ACTIVATEAPP:
         break;
+    case WM_SETICON:
+        put_value(" lparam_given", lparam != 0);
+        break;
     case WM_NCCREATE:
     case WM_CREATE:
         break;
@@ -138,7 +144,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     indent();
     put("ret");
     put_value(" msg", msg);
-    if (msg == 0x007Fu) {
+    if (msg == 0x007Fu || msg == WM_SETICON) {
         put_value(" result_zero", result == 0);
     } else {
         put_value(" result", (DWORD)result);
@@ -226,6 +232,11 @@ static void move(HWND window, const char *name, int x, int y, int cx, int cy) {
     place(window);
 }
 
+static void icon(HWND window, const char *name, WPARAM kind, HICON given) {
+    begin(name);
+    done("icon", SendMessageA(window, WM_SETICON, kind, (LPARAM)given) != 0);
+}
+
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc;
@@ -256,7 +267,12 @@ void entry(void) {
     range(window, "range.horizontal.again", 0, 0x17u, 0, 0x131u, 0);
     drain(window);
     begin("font");
-    done("font", (DWORD)SendMessageA(window, 0x0030u, (WPARAM)GetStockObject(17), 1));
+    done("font", (DWORD)SendMessageA(window, WM_SETFONT, (WPARAM)GetStockObject(17), 1));
+    icon(window, "icon.big", 1, LoadIconA(NULL, (LPCSTR)32512));
+    icon(window, "icon.small", 0, LoadIconA(NULL, (LPCSTR)32513));
+    icon(window, "icon.gone", 1, NULL);
+    icon(window, "icon.none", 1, NULL);
+    drain(window);
     move(window, "move.narrow", 1, 95, 0x91, 240);
     drain(window);
     range(window, "range.narrow", 0, 0x17u, 0, 0x82u, 0);
