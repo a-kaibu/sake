@@ -264,6 +264,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
+    Movie,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。

@@ -40,6 +40,8 @@ pub enum Role {
     Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
     Dialog(super::dialog::Modal),
+    /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
+    Screen,
 }
 
 /// 家族の関数。

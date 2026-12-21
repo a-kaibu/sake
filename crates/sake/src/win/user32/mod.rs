@@ -53,6 +53,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+pub(in crate::win) mod screen;
 mod richedit;
 pub use class::class_key;
 

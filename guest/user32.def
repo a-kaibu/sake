@@ -23,6 +23,7 @@ ShowWindow@8
 SetForegroundWindow@4
 GetForegroundWindow@0
 SetFocus@4
+GetActiveWindow@0
 GetFocus@0
 SetCursorPos@8
 TrackMouseEvent@4

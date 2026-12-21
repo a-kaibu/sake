@@ -227,7 +227,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
-        Some(Role::Guest | Role::Control(_)) | None => None,
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => None,
     }
 }
 
@@ -241,7 +241,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
-        Some(Role::Guest | Role::Control(_)) | None => Err(state("ダイアログが無い")),
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
 }
 

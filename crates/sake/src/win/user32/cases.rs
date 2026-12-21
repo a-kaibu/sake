@@ -31,6 +31,7 @@ cases! {
         ClassNameSameAsWindow = "クラスと同じ名前",
         ClientMoveOnly = "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED",
         ClientMoveOrSizeOnly = "クライアントの位置か大きさの片方だけが変わる枠の変化",
+        ChildInShownParent = "見える親の中の子を見せるか隠す",
         ComboListWindow = "コンボボックスの開く一覧のウィンドウ (ComboLBox) を数える列挙と検索",
         ControlCreationData = "追加のバイトのあるテンプレートの項目",
         ControlExtraBytes = "コントロールの追加のバイト",
