@@ -166,6 +166,7 @@ static LRESULT CALLBACK outer_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
         open("license", "INNERDLG", hwnd);
         open("small", "SMALLDLG", hwnd);
         open("again", "SMALLDLG", hwnd);
+        open("line", "LINEDLG", hwnd);
         open("child", "SMALLDLG", GetDlgItem(hwnd, 1));
         open("missing", "NODIALOG", hwnd);
         EndDialog(hwnd, 7);

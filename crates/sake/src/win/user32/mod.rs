@@ -485,6 +485,8 @@ pub struct User {
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     pub dialogs: BTreeMap<Hwnd, dialog::template::Template>,
+    /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
+    pub openings: BTreeMap<ThreadId, Vec<dialog::Opening>>,
     /// 画面とポインタとキーボードと活性化。
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
@@ -729,7 +731,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.openings, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -768,8 +770,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -786,6 +788,7 @@ impl User {
                 props.extend(window.props);
             }
         }
+        self.openings.remove(&thread);
         self.timers.retain(|timer| timer.thread != thread);
         (self.queues.remove(&thread), props)
     }

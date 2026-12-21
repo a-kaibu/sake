@@ -55,7 +55,7 @@ const WM_NCDESTROY: u32 = 0x0082;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// EM_EXLIMITTEXT。
-const EM_EXLIMITTEXT: u32 = 0x0435;
+pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 
 /// 大文字にしたクラスの名前 `key` の RichEdit のクラス。
 ///

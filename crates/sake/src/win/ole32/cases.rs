@@ -5,6 +5,7 @@ cases! {
     Ole32Case, Ole32 {
         InitCountExhausted = "尽きた初期化の回数",
         KeepOnRelease = "fDeleteOnRelease が FALSE",
+        LongClassText = "256 単位より長いクラスの文字列",
         NotHeapBlock = "プロセスのヒープのブロックでない番地",
         NotMalloc = "IMalloc でないポインタ",
         NotStream = "流れでないポインタ",
@@ -15,6 +16,8 @@ cases! {
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
         ReallocToZero = "ブロックの大きさ 0 への Realloc",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
+        UnmeasuredProgId = "測っていない ProgID (Windows の登録に有るか分からない)",
+        UnreadableText = "読めない文字列",
         UnwritableOut = "書けない出力先",
     }
 }
