@@ -2368,3 +2368,7 @@ name = "verother"
 about = "実行ファイル自身でないファイルの版の情報のゲスト (`guest/verother.c`、体験版 c02c の Inno Setup の子): 自分の写し・DLL の印の写し・資源の無い写し・文字のファイル・MZ だけのファイル・空のファイルの GetFileVersionInfoSizeA と GetFileVersionInfoA の答えを確かめる。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadpath"
+about = "完全な名前で指した DLL を後から読み込むゲスト (`guest/loadpath.c`、体験版 c02c の Inno Setup の子): DLL にした自分の写しを新しいディレクトリへ書いて LoadLibraryA で読み込み、DllMain の知らせ・数・放した後・断る DllMain・DLL でないファイルを確かめる。"
