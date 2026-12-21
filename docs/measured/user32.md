@@ -167,6 +167,12 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## ShutdownBlockReasonCreate・Destroy (guest/shutblock.golden、808、2026-12-21、体験版 c02c)
+
+- 隠れた親の無い STATIC で: Create は理由を持っていても TRUE。Destroy は理由があれば TRUE、無ければ FALSE と ERROR_INVALID_PARAMETER (87)。
+- NULL と壊したウィンドウ: どちらも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 D3978FF7…、520 バイト)。
+- 測っていない: NULL・空・256 語以上の理由、別のスレッドのウィンドウ (sake は `Unsupported`)。
+
 ## 見えるポップアップへの ShowWindow(SW_SHOW) (guest/showagain.golden、808、2026-12-21、体験版 c02c)
 
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。

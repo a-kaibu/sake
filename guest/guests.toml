@@ -2339,4 +2339,5 @@ golden = true
 [[guest]]
 name = "shutblock"
 about = "ShutdownBlockReasonCreate・ShutdownBlockReasonDestroy の戻り値と最後のエラーを書くゲスト (`guest/shutblock.c`、体験版 c02c の Inno Setup の子の終わり際)。"
+golden = true
 codepage = 1252

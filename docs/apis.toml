@@ -8285,6 +8285,20 @@ unsupported = []
 verified = ["noghost.golden: first.error, again.error"]
 
 [[api]]
+module = "user32"
+name = "ShutdownBlockReasonCreate"
+contract = "ウィンドウに終了を止める理由を持たせて TRUE (持っていても TRUE)。最後のエラーを変えない。ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::OtherThreadWindow", "User32Case::UnmeasuredShutdownReason"]
+verified = ["shutblock.golden: create returned, create.again returned, create.null returned, create.destroyed returned"]
+
+[[api]]
+module = "user32"
+name = "ShutdownBlockReasonDestroy"
+contract = "ウィンドウの終了を止める理由を除いて TRUE (最後のエラーを変えない)。理由が無ければ FALSE と ERROR_INVALID_PARAMETER、ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::OtherThreadWindow"]
+verified = ["shutblock.golden: destroy.before returned, destroy returned, destroy.again returned, destroy.null returned, destroy.destroyed returned"]
+
+[[api]]
 module = "advapi32"
 name = "AllocateAndInitializeSid"
 contract = "部分の数が 8 以下なら、版 1・数・権限・部分の SID (8 + 4 × 数 バイト) をプロセスのヒープに置き、番地を書いて TRUE (数 0 も)。最後のエラーは変えない。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID。"

@@ -399,6 +399,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         drawn: false,
         size_pending: placement.overlapped,
         caption_icons_asked: false,
+        shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         big_icon: 0,

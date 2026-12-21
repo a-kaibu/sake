@@ -1811,3 +1811,9 @@ apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user32_shown"
 domain = "user32 window activation"
+
+[[check]]
+apis = ["user32!ShutdownBlockReasonCreate", "user32!ShutdownBlockReasonDestroy"]
+clauses = []
+kani = "user32_shutdown_reason"
+domain = "ウィンドウの有無・理由の有無・作ると除くの全ての組の答え。理由の文字列の読み取りと表の書き換えは guest/shutblock.c の縦断試験。"

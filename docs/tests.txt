@@ -1285,6 +1285,8 @@ sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
 sake::guests showrestore::any_working_host_matches_windows
 sake::guests showrestore::the_default_host_matches_windows
+sake::guests shutblock::any_working_host_matches_windows
+sake::guests shutblock::the_default_host_matches_windows
 sake::guests sidcheck::any_working_host_matches_windows
 sake::guests sidcheck::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows

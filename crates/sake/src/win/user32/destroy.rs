@@ -171,7 +171,7 @@ const SWP_HIDDEN: u32 = 0x2000_1897;
 /// 非活性にするだけ、guest/swphide.golden の destroy)。何もしなければ空。
 ///
 /// # 契約
-/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: 同じプロセスに他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。見えれば最後に並べ直しの段 @test(sake::guests swphide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -182,7 +182,13 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
     let visible = window.visible;
     let mut steps = if visible { hiding_steps(hwnd, window.window).to_vec() } else { Vec::new() };
     if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
+        // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。
+        let process = ctx.core().process;
+        let visible_tops: Vec<_> = ctx.dll().windows.iter().filter(|(other, entry)| **other != hwnd && entry.family == super::Family::Top && entry.visible).map(|(_, entry)| entry.thread).collect();
+        let mut others = false;
+        for thread in visible_tops {
+            others |= ctx.env().kernel.process_of(thread).map_err(End::from)? == process;
+        }
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }

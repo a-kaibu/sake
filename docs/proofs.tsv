@@ -302,3 +302,4 @@ move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前�
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
 user32_shown	2	user32 visible create shown
+user32_shutdown_reason	2	終了を止める理由の有無と操作の全組

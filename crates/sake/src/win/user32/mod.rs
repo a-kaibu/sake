@@ -47,6 +47,7 @@ pub(crate) mod msgwait;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;
+pub(crate) mod shutdown;
 pub use self::queue::{Queue, Queues};
 pub(crate) mod sent;
 #[cfg(kani)]
@@ -362,6 +363,8 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
+    pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -769,10 +772,11 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 37] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 38] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
+    &shutdown::APIS,
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,
