@@ -1790,6 +1790,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showpoparea"
+about = "大きさのある題名つきの隠れたポップアップを ShowWindow(SW_SHOW) で見せるゲスト (`guest/showpoparea.c`、体験版 7766)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncactcap"
 about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
 golden = true
@@ -2201,6 +2207,12 @@ codepage = 1252
 [[guest]]
 name = "classdc"
 about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comdsound"
+about = "CoCreateInstance で作る DirectSound の装置 (引数の行列・Initialize の前後の方法・参照の数) と CoTaskMemAlloc・CoTaskMemFree のゲスト (`guest/comdsound.c`、体験版 7766)。"
 golden = true
 codepage = 1252
 

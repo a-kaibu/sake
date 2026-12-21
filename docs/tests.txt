@@ -266,6 +266,7 @@ sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint doc_paths::tests::document_paths_are_read_from_lines
+sake-lint executables::tests::executables_are_found_by_their_contents
 sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
@@ -681,6 +682,8 @@ sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
+sake::guests comdsound::any_working_host_matches_windows
+sake::guests comdsound::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
@@ -1275,6 +1278,8 @@ sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
+sake::guests showpoparea::any_working_host_matches_windows
+sake::guests showpoparea::the_default_host_matches_windows
 sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
 sake::guests showsized::any_working_host_matches_windows

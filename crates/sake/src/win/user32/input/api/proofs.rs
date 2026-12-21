@@ -1,7 +1,7 @@
 //! 隠れた枠つきのウィンドウを見せる形 (`framed_show`) の性質。Windows 実機との照合は guest/showframed.c・guest/showplain.c・
 //! guest/showpopcap.c の縦断試験。
 
-use super::{FramedShow, framed_show};
+use super::{ActiveNow, FramedCall, FramedShow, SW_SHOW, SW_SHOWDEFAULT, framed_call, framed_show};
 
 /// 測った三つの形 (まだ送っていないウィンドウと、メニューの行の無い送った大きさ 0 のポップアップ) だけを見せ、他の全ての組は
 /// 測っていない形になる。
@@ -17,25 +17,28 @@ fn user_framed_show() {
     assert_eq!(framed_show(menu, pending, empty) == FramedShow::MenuBar, menu && pending);
 }
 
-/// もう活性のウィンドウの SW_SHOW (5) は送らない。他は拒む。任意の命令・活性・形。
+/// 全ての見え方・形・活性・表示の指定で: 何も送らないのは見えるウィンドウへの SW_SHOW だけ、前面に見せるのは活性の無いときの
+/// 隠れた大きさのあるポップアップへの SW_SHOW だけ、後ろに見せるのは活性の無いときの測った三つの形への SW_SHOWDEFAULT だけ、
+/// 活性化を送らずに見せるのはもう活性の測った形への二つの指定だけで、他の指定は止まる。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_show_activates() {
-    use super::{ActiveNow, FramedShow, show_activates};
-    let command: u32 = kani::any();
+fn user_framed_call() {
+    let (visible, command): (bool, u32) = kani::any();
+    let shape = framed_show(kani::any(), kani::any(), kani::any());
     let active = match kani::any::<u8>() % 3 {
         0 => ActiveNow::Nobody,
         1 => ActiveNow::This,
         _ => ActiveNow::Other,
     };
-    let shape = match kani::any::<u8>() % 5 {
-        0 => FramedShow::MenuBar,
-        1 => FramedShow::EmptyPopup,
-        2 => FramedShow::AfterSizeMove,
-        3 => FramedShow::WithoutMenuBar,
-        _ => FramedShow::PopupWithArea,
-    };
-    let got = show_activates(command, active, shape);
-    assert_eq!(got == Ok(true), command == 10 && active == ActiveNow::Nobody);
-    assert_eq!(got == Ok(false), (command == 5 || command == 10) && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar);
+    let nobody = active == ActiveNow::Nobody;
+    let measured = matches!(shape, FramedShow::MenuBar | FramedShow::EmptyPopup | FramedShow::WithoutMenuBar);
+    let area = shape == FramedShow::PopupWithArea;
+    let call = framed_call(visible, shape, active, command);
+    assert_eq!(call == Ok(FramedCall::Already), visible && command == SW_SHOW);
+    assert_eq!(call == Ok(FramedCall::Front), !visible && nobody && area && command == SW_SHOW);
+    assert_eq!(call == Ok(FramedCall::Behind), !visible && nobody && measured && command == SW_SHOWDEFAULT);
+    assert_eq!(
+        call == Ok(FramedCall::Kept),
+        !visible && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar && (command == SW_SHOW || command == SW_SHOWDEFAULT),
+    );
 }

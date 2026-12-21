@@ -153,7 +153,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
         Step::Effect(Effect::Show(handle)),
     ];
-    steps.extend(super::input::activate_behind_steps(handle));
+    steps.extend(super::input::activated_steps(handle, super::input::Place::Behind));
     steps.extend([
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
@@ -226,7 +226,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Re
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: PLACE_FRAMED_CALC }, Check::Framed(handle)),
         Step::Succeed,
     ];
-    steps.extend(super::input::activate_behind_steps(handle));
+    steps.extend(super::input::activated_steps(handle, super::input::Place::Behind));
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: PLACED_FRAMED }, Check::Nothing));
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

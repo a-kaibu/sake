@@ -387,6 +387,7 @@ pub const RULES: &[Rule] = &[
     crate::pixel_masks::RULE,
     crate::page_size::RULE,
     crate::nested_locks::RULE,
+    crate::executables::RULE,
     crate::guests::RULE,
     crate::dll_layout::RULE,
     crate::doc_paths::RULE,

@@ -25,6 +25,7 @@ mod doc;
 mod dup;
 mod evidence;
 mod exceptions;
+mod executables;
 mod fast;
 mod guest;
 mod guests;
@@ -117,6 +118,8 @@ pub use rules::RULES;
 pub struct Repo {
     // 自己試験は一箇所を壊すごとに Repo を複製する。未変更の本文は全てのスレッドで共有する。
     files: BTreeMap<String, std::sync::Arc<str>>,
+    /// 中身が実行ファイル (PE・ELF・Wasm) のファイルのパス。
+    pub(crate) executables: Vec<String>,
 }
 
 /// 読まないディレクトリ (生成物と外から取ってきたもの)。
@@ -153,6 +156,8 @@ impl Repo {
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
+            } else if executables::is_executable(&std::fs::read(entry.path())?) {
+                self.executables.push(path);
             }
         }
         Ok(())
