@@ -292,6 +292,7 @@ impl Windows {
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
@@ -340,7 +341,8 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                self.core.files.resize(key, len);
+                let written = self.core.files.resize(key, len);
+                super::kernel32::notify::written(&mut self.core, env, written)?;
             }
             self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
         }
@@ -376,10 +378,10 @@ impl Windows {
             match reader {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+                Whole::CursorFile => {}
             }
             if answer.is_none() {
-                self.core.files.end(file, 0, false, env.host);
-                self.core.files.close(file, env.host);
+                self.core.files.finish_reading(file, 0, env.host);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {

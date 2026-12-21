@@ -94,6 +94,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
     let object = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Timer(timer)) => timer.object,
+        Some(Object::Change(watch)) => watch.signal,
         Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {

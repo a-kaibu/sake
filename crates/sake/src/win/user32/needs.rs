@@ -1,7 +1,12 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use kome::IoOutcome;
+
 use crate::end::End;
+use crate::host::HostPath;
+use crate::win::kernel32::file::{Started, Unstarted, Writers};
+use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
@@ -282,4 +287,55 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
+}
+
+/// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
+/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, crate::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, crate::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    match crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
+        Named::Path(path) => Ok(Ok(path)),
+        Named::Raise(reply) => Ok(Err(reply)),
+        Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::User32Case::UnmeasuredCursorFileName)),
+    }
+}
+
+/// 道筋 `path` のカーソルのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
+/// - 後: kernel32 の `read_whole` の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path, Writers::Refused)
+}
+
+/// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
+/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
+/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

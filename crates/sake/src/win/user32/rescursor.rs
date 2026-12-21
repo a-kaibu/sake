@@ -18,7 +18,9 @@ mod proofs;
 
 use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
-use super::cursor::{Cursor, Hcursor};
+use super::cursor::{Cursor, Hcursor, Xor};
+use crate::guest::host_len;
+use crate::win::gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::{Data, Key};
@@ -40,10 +42,10 @@ const MEASURED_SIDE: u32 = 32;
 /// 測った組の見出しの大きさ (reserved・type・count) と、一つの項目の大きさ。
 const GROUP_HEADER: usize = 6;
 const GROUP_ENTRY: usize = 14;
-/// 像の熱点の後の BITMAPINFOHEADER の大きさ。
+/// RT_CURSOR の内容の初めの熱点の大きさ。
+const HOTSPOT: usize = 4;
+/// BITMAPINFOHEADER の大きさ。
 const INFO_LEN: usize = 40;
-/// 白黒の色の表の大きさ。
-const PALETTE_LEN: usize = 8;
 /// 読む像の最も大きいバイト数 (測った像の 2 倍)。
 const IMAGE_LIMIT: u32 = 0x400;
 
@@ -339,7 +341,7 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<V
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u16)]
-fn word(bytes: &[u8], at: usize) -> u16 {
+pub(super) fn word(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
 }
 
@@ -348,7 +350,7 @@ fn word(bytes: &[u8], at: usize) -> u16 {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
-fn dword(bytes: &[u8], at: usize) -> u32 {
+pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
@@ -372,43 +374,97 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
     Ok(word(group, GROUP_HEADER.saturating_add(12)))
 }
 
-/// RT_CURSOR の内容 (熱点と白黒の DIB) からカーソルの形を作る。
+/// RT_CURSOR の内容 (熱点と DIB) からカーソルの形を作る。
 ///
 /// # 契約
-/// - 拒む: 32x32 の白黒の圧縮の無い DIB でなければ `End`
-/// - 後: 熱点、大きさ、上から下への行の AND と XOR の面 @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: 短い内容、[`dib_shape`] の拒む DIB、色の像 (資源では測っていない) なら `End`
+/// - 後: 熱点と [`dib_shape`] の形 @test(the_rescursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Result<Cursor, End>)]
 fn shape(image: &[u8]) -> Result<Cursor, End> {
     const API: &str = "LoadCursorA";
-    let info = 4usize;
-    let fits = dword(image, info) == 40
-        && dword(image, info.saturating_add(4)) == MEASURED_SIDE
-        && dword(image, info.saturating_add(8)) == MEASURED_SIDE.saturating_mul(2)
-        && word(image, info.saturating_add(12)) == 1
-        && word(image, info.saturating_add(14)) == 1
-        && dword(image, info.saturating_add(16)) == 0;
-    if !fits {
-        return Err(unsupported(API, User32Case::CursorNot32x32Mono));
+    let dib = image.get(HOTSPOT..).ok_or(unsupported(API, User32Case::ShortCursorImage))?;
+    let cursor = dib_shape((word(image, 0), word(image, 2)), dib).map_err(|case| unsupported(API, case))?;
+    match cursor.xor {
+        Xor::Mono(_) => Ok(cursor),
+        Xor::Color(_) => Err(unsupported(API, User32Case::CursorNot32x32Mono)),
     }
-    let row = 4usize;
-    let rows = 32usize;
-    let xor_start = info.saturating_add(INFO_LEN).saturating_add(PALETTE_LEN);
-    let and_start = xor_start.saturating_add(row.saturating_mul(rows));
-    let plane = |start: usize| -> Option<Vec<u8>> {
-        let mut out = Vec::with_capacity(row.saturating_mul(rows));
-        for line in (0..rows).rev() {
-            let from = start.saturating_add(line.saturating_mul(row));
-            out.extend_from_slice(image.get(from..from.saturating_add(row))?);
+}
+
+/// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。
+///
+/// # 契約
+/// - 拒む: 32x32 の白黒か 16 色の圧縮の無い DIB (色の数の欄は 0) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
+/// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (16 色は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn((u16, u16), &[u8]) -> Result<Cursor, User32Case>)]
+pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8]) -> Result<Cursor, User32Case> {
+    let depth = match word(dib, 14) {
+        1 => Depth::Indexed1,
+        4 => Depth::Indexed4,
+        _ => return Err(User32Case::CursorNot32x32Mono),
+    };
+    let fits = dword(dib, 0) == 40
+        && dword(dib, 4) == MEASURED_SIDE
+        && dword(dib, 8) == MEASURED_SIDE.saturating_mul(2)
+        && word(dib, 12) == 1
+        && dword(dib, 16) == 0
+        && dword(dib, 32) == 0;
+    let side = MEASURED_SIDE.cast_signed();
+    let (Some(xor), Some(mask), true) = (Layout::new(side, side, depth), Layout::new(side, side, Depth::Indexed1), fits) else {
+        return Err(User32Case::CursorNot32x32Mono);
+    };
+    let colors = 4usize.saturating_mul(1 << depth.bits());
+    let (Some(table), Some(planes)) = (dib.get(INFO_LEN..INFO_LEN.saturating_add(colors)), dib.get(INFO_LEN.saturating_add(colors)..)) else {
+        return Err(User32Case::ShortCursorImage);
+    };
+    let (Some(xor_plane), Some(and_plane)) = (planes.get(..host_len(xor.bytes())), planes.get(host_len(xor.bytes())..host_len(xor.bytes().saturating_add(mask.bytes())))) else {
+        return Err(User32Case::ShortCursorImage);
+    };
+    let xor = if depth == Depth::Indexed1 {
+        Xor::Mono(from_top(xor_plane, xor))
+    } else {
+        Xor::Color(colors_from_top(xor_plane, xor, table).ok_or(User32Case::ShortCursorImage)?)
+    };
+    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: from_top(and_plane, mask), xor })
+}
+
+/// 下の行から並ぶ面 `plane` を、上の行から並べ直す。
+///
+/// # 契約
+/// - 後: 行の順だけを逆にした面 @test(sixteen_color_cursor_files_keep_their_pixels)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べ直すだけ)
+#[flux_rs::spec(fn(&[u8], Layout) -> Vec<u8>)]
+fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
+    let mut out = Vec::with_capacity(plane.len());
+    for row in plane.chunks_exact(host_len(layout.stride()).max(1)).rev() {
+        out.extend_from_slice(row);
+    }
+    out
+}
+
+/// 色表 `table` (BGR と予約の 4 バイトずつ) のある面 `plane` の色を、上の行から並べる。
+///
+/// # 契約
+/// - 拒む: 面か色表が足りなければ `None`
+/// - 後: 画素ごとの 0x00RRGGBB @test(sixteen_color_cursor_files_keep_their_pixels)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], Layout, &[u8]) -> Option<Vec<u32>>)]
+fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32>> {
+    let palette: Vec<Quad> = table.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
+    let band = layout.band(0, layout.height())?;
+    let mut out = Vec::with_capacity(host_len(layout.width().saturating_mul(layout.height())));
+    for y in 0..layout.height() {
+        for x in 0..layout.width() {
+            let color = from_raw(band.get(plane, x, y)?, layout.depth(), &palette)?;
+            out.push(to_raw(color, Depth::Rgb32, &[])?);
         }
-        Some(out)
-    };
-    let (Some(and), Some(xor)) = (plane(and_start), plane(xor_start)) else {
-        return Err(unsupported(API, User32Case::ShortCursorImage));
-    };
-    let hot = (i32::from(word(image, 0)), i32::from(word(image, 2)));
-    Ok(Cursor { hot, size: (MEASURED_SIDE, MEASURED_SIDE), planes: [and, xor] })
+    }
+    Some(out)
 }
 
 /// LoadCursorA(モジュール, 名前) の資源のディレクトリのあるモジュール。

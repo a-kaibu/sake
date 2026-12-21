@@ -142,7 +142,7 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
 pub(super) fn read_font_file(ctx: &mut Ctx<'_, '_, Gdi>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path)
+    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path, crate::win::kernel32::file::Writers::Allowed)
 }
 
 /// 全体を読んだフォントのファイルの要求の終端 `outcome` と中身 `data` から読んだバイト (kernel32 の

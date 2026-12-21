@@ -18,7 +18,8 @@ use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::Kernel32;
+use crate::svc::watches::Kinds;
+use crate::win::kernel32::{Kernel32, notify};
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
@@ -198,6 +199,7 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if ctx.core().files.conflicts(&folded, read, write, share) {
         return ctx.fail(WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
+    let length = if truncate { notify::length_before(ctx, &path)? } else { None };
     let opened = match ctx.env().host.open(&path, OpenHow { read, write, create, truncate }) {
         Ok(opened) => opened,
         Err(error) => {
@@ -213,11 +215,22 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     };
     if let Some(marks) = marks_after(before, opened.existed, how, flags) {
         ctx.parts().1.files.mark(folded.clone(), Marks::File(marks));
+        let (_, core, env) = ctx.parts();
+        match length {
+            _ if !opened.existed => notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?,
+            Some(length) if how == CREATE_ALWAYS => notify::changed(core, env, &folded, notify::emptied(length))?,
+            // 空のファイルの切り詰めは何も変えない (guest/chgkinds.golden の open.truncate.empty・open.truncate)。
+            Some(length) => {
+                let archived = marks != Marks::file_or(before, Attributes::FRESH_FILE);
+                notify::changed(core, env, &folded, Kinds::SIZE.with(Kinds::LAST_WRITE).when(length > 0).with(Kinds::ATTRIBUTES.when(archived)))?;
+            }
+            None => {}
+        }
     }
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
         let (_, core, env) = ctx.parts();
-        core.files.close(key, env.host);
+        core.files.finish_reading(key, 0, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
     let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);

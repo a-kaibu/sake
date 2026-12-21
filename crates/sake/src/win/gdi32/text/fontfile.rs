@@ -18,7 +18,7 @@ mod proofs;
 use kome::{IoId, IoOutcome};
 
 use crate::end::End;
-use crate::host::HostPath;
+use crate::host::FoldedPath;
 use crate::svc::files::FileKey;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::cases::Gdi32Case;
@@ -49,7 +49,7 @@ pub struct FontRead {
     /// 関数の名前。
     api: &'static str,
     /// 読んでいるファイルの道筋 (外すときに比べる)。
-    path: HostPath,
+    path: FoldedPath,
 }
 
 /// Windows で測った旗 (0 と FR_PRIVATE) と NULL の予約の組か。
@@ -91,7 +91,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
         }
         Ok(Started::Reading(..)) => Err(unsupported(api, Gdi32Case::PublicFileFont)),
         Ok(Started::Empty) => Err(unsupported(api, Gdi32Case::EmptyFontFile)),
-        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Gdi32Case::UnopenableFontFile)),
+        Err(Unstarted::NoPath | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Gdi32Case::UnopenableFontFile)),
     }
 }
 
@@ -115,8 +115,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKe
     let count = face_count(&ttf);
     ctx.dll_mut().register(Source::File(read.path), ttf);
     let (_, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value: count, error: WinError::FILE_NOT_FOUND })
 }
 

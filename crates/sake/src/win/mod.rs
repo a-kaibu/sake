@@ -25,6 +25,7 @@ pub mod pixels;
 mod mpr;
 mod ws2_32;
 mod imm32;
+mod wtsapi32;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
@@ -264,6 +265,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// ファイルのカーソル (LoadCursorFromFileA)。
+    CursorFile,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。
@@ -346,6 +349,8 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// wtsapi32 の状態 (セッションの通知の登録)。
+    wtsapi32: wtsapi32::Wtsapi32,
     /// shlwapi の状態 (持たない)。
     shlwapi: shlwapi::Shlwapi,
     /// shell32 の状態 (無い)。
@@ -365,6 +370,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// ディレクトリの変化の通知。
+    pub(in crate::win) watches: crate::svc::watches::Watches,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -523,6 +530,7 @@ impl Windows {
                 gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
                 handles: Handles::default(),
                 files: Files::default(),
+                watches: crate::svc::watches::Watches::default(),
                 patched_pages: BTreeSet::new(),
                 threads: BTreeMap::new(),
                 records: records::Records::new(MAIN_THREAD_ID),
@@ -554,6 +562,7 @@ impl Windows {
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            wtsapi32: wtsapi32::Wtsapi32::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
             version: version::Version,

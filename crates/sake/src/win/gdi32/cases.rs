@@ -153,6 +153,7 @@ cases! {
         TooManyPixels = "画素が多すぎる大きさ",
         TooManyVertices = "多すぎる頂点",
         TooWide = "大きすぎる幅",
+        TopDownScanLines = "高さが負の画像の一部の走査線の転送",
         TriangleMesh = "三角形の要素",
         TrueColorTo8BitPalette = "真の色から 8 ビット色表への変換",
         UnmeasuredCap = "測っていないキャップの値",

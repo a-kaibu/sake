@@ -92,6 +92,8 @@ impl WinError {
     }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
+    /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
+    pub const FILE_INVALID: WinError = WinError(1006);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)

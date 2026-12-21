@@ -569,7 +569,7 @@ pub enum Source {
     /// AddFontMemResourceEx (ハンドルで外す)。
     Memory,
     /// AddFontResourceEx のファイル (道筋で外す)。
-    File(crate::host::HostPath),
+    File(crate::host::FoldedPath),
 }
 
 /// 登録したフォント。

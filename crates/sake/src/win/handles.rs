@@ -35,6 +35,8 @@ pub enum Object {
     Process(u32),
     /// 待機可能タイマ。
     Timer(super::kernel32::waitable::WaitableTimer),
+    /// ディレクトリの変化の通知 (FindFirstChangeNotificationA)。
+    Change(super::kernel32::notify::ChangeWatch),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
 }

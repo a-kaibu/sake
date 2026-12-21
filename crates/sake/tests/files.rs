@@ -8,7 +8,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -91,11 +91,11 @@ mod files {
     /// ディレクトリの道筋。
     const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
 
-    fn named(parts: &[&str]) -> HostPath {
-        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect())
+    fn named(parts: &[&str]) -> FoldedPath {
+        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect()).folded()
     }
 
-    fn path(index: usize) -> HostPath {
+    fn path(index: usize) -> FoldedPath {
         named(PATHS.get(index).unwrap())
     }
 

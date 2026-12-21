@@ -71,7 +71,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::Section(..) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -159,7 +159,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::Section(..) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -251,12 +251,14 @@ pub(in crate::win) enum Started {
     Reading(IoId, FileKey),
 }
 
-/// ファイル全体の読み込みを始められない理由 (どれも Windows で測っていない)。
+/// ファイル全体の読み込みを始められない理由。Windows で測ったかは、呼び出し元の API ごとに違う。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Unstarted {
-    /// 無いの他の理由で開けない (途中の無い道筋、ディレクトリ、アクセスの拒否)。
+    /// 途中のディレクトリが無い。
+    NoPath,
+    /// 無いの他の理由で開けない (ディレクトリ、アクセスの拒否)。
     Unopenable,
-    /// 書くために開いているファイルと共有できない。
+    /// 開いているファイルと共有できない。
     Shared,
     /// 4 GiB を超える。
     TooLarge,
@@ -264,28 +266,38 @@ pub(in crate::win) enum Unstarted {
     NoResources,
 }
 
+/// ファイル全体を読むあいだの、ほかの書き手の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Writers {
+    /// 書くために開いているものとも並べる (初期化ファイルとファイルのフォント。Windows の共有の条件は測っていない)。
+    Allowed,
+    /// 書くために開いているものとは並べない (ファイルのカーソル、guest/curfile.golden の write_open)。
+    Refused,
+}
+
 /// 道筋 `path` のファイルを読むために開き、空でなければ全体の読み込みを出して呼び出し元のスレッドを止める
-/// (初期化ファイルとファイルのフォント)。読み終えたらスレッドの待ちの [`Pending::Whole`] で答える。
+/// (初期化ファイル、ファイルのフォントとカーソル)。読み終えたらスレッドの待ちの [`Pending::Whole`] で答える。
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無い、または kome の失敗なら `End`
 /// - 後: 無いファイルは `Missing`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
-///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読み書きを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
+///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読むことと、`writers` に従って書くことを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
 /// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath, Writers) -> Result<Result<Started, Unstarted>, End>)]
+pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, writers: Writers) -> Result<Result<Started, Unstarted>, End> {
     let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => opened,
         Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),
-        Err(_) => return Ok(Err(Unstarted::Unopenable)),
+        Err(StorageError::PathNotFound) => return Ok(Err(Unstarted::NoPath)),
+        Err(StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed) => return Ok(Err(Unstarted::Unopenable)),
     };
-    // Windows が読むときの共有の条件は測っていないので、読み書きを許して開いているものとだけ並べる。
-    let share = Share { read: true, write: true, delete: false };
-    if ctx.core().files.conflicts(path, true, false, share) {
+    let share = Share { read: true, write: writers == Writers::Allowed, delete: false };
+    let folded = path.folded();
+    if ctx.core().files.conflicts(&folded, true, false, share) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }
@@ -297,11 +309,11 @@ pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPat
         ctx.env().host.close(opened.file);
         return Ok(Ok(Started::Empty));
     }
-    let key = ctx.parts().1.files.insert(opened.file, path.clone(), true, false, share, opened.len);
+    let key = ctx.parts().1.files.insert(opened.file, folded, true, false, share, opened.len);
     let outgoing = Outgoing::Storage(Transfer::Read { file: opened.file, offset: 0, len });
     let Some(io) = issue(ctx, outgoing, Some(key))? else {
         let (_, core, env) = ctx.parts();
-        core.files.close(key, env.host);
+        core.files.finish_reading(key, 0, env.host);
         return Ok(Err(Unstarted::NoResources));
     };
     Ok(Ok(Started::Reading(io, key)))
