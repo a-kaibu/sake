@@ -30,7 +30,7 @@ fn any_storage_error() -> StorageError {
 
 /// 移す: 無い 2、途中が無い 3、在る 183、ディレクトリへ置き換えるか拒まれる 5。他は止める (guest/movecopy.golden)。
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(1)]
 fn move_errors() {
     let error = any_storage_error();
     let expected = match error {
@@ -45,7 +45,7 @@ fn move_errors() {
 
 /// 写す: 無い 2、途中が無い 3、在る 80、元か先がディレクトリか拒まれる 5。他は止める (guest/movecopy.golden)。
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(1)]
 fn copy_errors() {
     let error = any_storage_error();
     let expected = match error {

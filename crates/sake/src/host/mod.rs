@@ -415,8 +415,8 @@ pub trait Namespace {
     /// `from` を `to` へ移すか写す。
     ///
     /// # 契約
-    /// - 拒む: 次の順に確かめる。名前の無い道筋 (`from` か `to`) は `AccessDenied`。`from` の途中のディレクトリが無ければ `PathNotFound`、`from` が無ければ `NotFound`。写す元がディレクトリなら `IsDirectory`。`to` の途中のディレクトリが無ければ `PathNotFound`。大文字と小文字を除いて同じ道筋なら、移すのは成功し、写すのは置き換えるなら成功、でなければ `AlreadyExists`。ディレクトリを移す先が在れば `NotDirectory`、自分の下へ移すなら `AccessDenied`。先がディレクトリなら、置き換えるなら `IsDirectory`、でなければ `AlreadyExists`。先がファイルで置き換えないなら `AlreadyExists`。ホストのそれ以外の失敗はその失敗
-    /// - 後: 移したか写した (同じ道筋を移すなら名前の綴りを `to` のものにする)。`to` に在るファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 拒む: 次の順に確かめる。名前の無い道筋 (`from` か `to`) は `AccessDenied`。`from` の途中のディレクトリが無ければ `PathNotFound`、`from` が無ければ `NotFound`。写す元がディレクトリなら `IsDirectory`。`to` の途中のディレクトリが無ければ `PathNotFound`。大文字と小文字を除いて同じ道筋なら、移すのは成功し、写すのは置き換えるなら成功、でなければ `AlreadyExists`。ディレクトリを自分の下へ移すなら `AccessDenied`。先がディレクトリなら、写すか置き換えるなら `IsDirectory`、でなければ `AlreadyExists`。先がファイルで置き換えないなら `AlreadyExists`。ホストのそれ以外の失敗はその失敗
+    /// - 後: 移したか写した (同じ道筋を移すなら名前の綴りを `to` のものにする。置き換えるなら、先のファイルをディレクトリでも置き換える)。`to` に在るファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     ///

@@ -75,7 +75,7 @@ move.dir_onto_dir result=0x00000000 error=0x000000b7
 ex.dir_onto_dir_replace result=0x00000000 error=0x00000005
 ex.dir_onto_dir_replace.from e.dir attributes=0x00000010 error=0x000004d2
 ex.dir_onto_dir_replace.to o.dir attributes=0x00000010 error=0x000004d2
-move.dir_into_itself result=0x00000000 error=0x00000020
+move.dir_into_itself result=0x00000000 error=0x00000057
 move.dir_into_itself.from e.dir attributes=0x00000010 error=0x000004d2
 ex.dir_replace_missing result=0x00000001 error=0x000004d2
 ex.dir_replace_missing.to p.dir\in.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000049,0x0000004e

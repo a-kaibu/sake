@@ -534,13 +534,18 @@ export class Sake {
         }
         return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
       }
-      if (directory && to.found !== null) return -BigInt(NOT_DIRECTORY);
+      const targetDirectory = to.found !== null && fs.statSync(to.found).isDirectory();
       if (directory && foldedTo.length > foldedFrom.length && foldedFrom.every((part, at) => part === foldedTo[at])) return -BigInt(ACCESS_DENIED);
-      if (to.found !== null && fs.statSync(to.found).isDirectory()) return -BigInt(replace ? IS_DIRECTORY : ALREADY_EXISTS);
+      if (targetDirectory) return -BigInt(replace || copy ? IS_DIRECTORY : ALREADY_EXISTS);
       if (to.found !== null && !replace) return -BigInt(ALREADY_EXISTS);
       const target = to.found ?? join(to.dir, to.last);
-      if (copy) fs.copyFileSync(from.found, target);
-      else fs.renameSync(from.found, target);
+      if (copy) {
+        fs.copyFileSync(from.found, target);
+      } else {
+        // ディレクトリでファイルを置き換える (MoveFileExA の REPLACE_EXISTING)。OS の rename はしないので先に消す。
+        if (directory && to.found !== null) fs.unlinkSync(to.found);
+        fs.renameSync(from.found, target);
+      }
       return length(target);
     } catch (error) {
       return -BigInt(storageError(error));

@@ -1452,3 +1452,21 @@ clauses = []
 kani = "unwaitable_handles_fail_apart"
 domain = "待てないハンドル (無いハンドルと写像のハンドル) の全ての種類。待てるハンドルを除く"
 
+
+[[check]]
+apis = ["kernel32!MoveFileExA"]
+clauses = []
+kani = "move_flags_replace"
+domain = "MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く"
+
+[[check]]
+apis = ["kernel32!MoveFileA", "kernel32!MoveFileExA"]
+clauses = []
+kani = "move_errors"
+domain = "移すときの全ての記憶域の失敗"
+
+[[check]]
+apis = ["kernel32!CopyFileA"]
+clauses = []
+kani = "copy_errors"
+domain = "写すときの全ての記憶域の失敗"

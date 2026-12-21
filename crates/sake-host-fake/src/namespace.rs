@@ -89,6 +89,8 @@ impl Namespace for FakeHost {
     /// - 後: 移すなら `from` とその下のもの (内容・ディレクトリ・綴り・開いている識別) を `to` の下へ付け替え、`from` の親のディレクトリは残し、置き換えた先のファイルの開いている識別は閉じたものとし、その名前の綴りは残す。写すなら `to` の内容を `from` の内容にする (在れば綴りはそのまま)。`to` のファイルの長さを返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: self.files, self.directories, self.spelled, self.open
     /// - 失敗: 何も変えない @test(relocations_agree_between_the_native_and_fake_hosts)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let (spelled_to, from, to) = (to, from.folded(), to.folded());
@@ -108,26 +110,22 @@ impl Namespace for FakeHost {
             return Err(StorageError::PathNotFound);
         }
         let (to_file, to_directory) = (self.files.contains_key(&to), self.is_directory(&to));
-        if from == to {
-            return match how.how {
-                Relocate::Move => {
-                    if let Some(name) = spelled_to.parts().last() {
-                        self.spelled.insert(to.clone(), name.clone());
-                    }
-                    Ok(self.files.get(&to).map_or(0, |contents| len64(contents.len())))
-                }
-                Relocate::Copy if how.replace => Ok(self.files.get(&to).map_or(0, |contents| len64(contents.len()))),
-                Relocate::Copy => Err(StorageError::AlreadyExists),
-            };
+        if from == to && how.how == Relocate::Copy && !how.replace {
+            return Err(StorageError::AlreadyExists);
         }
-        if directory && (to_file || to_directory) {
-            return Err(StorageError::NotDirectory);
+        if from == to {
+            if how.how == Relocate::Move
+                && let Some(name) = spelled_to.parts().last()
+            {
+                self.spelled.insert(to.clone(), name.clone());
+            }
+            return Ok(self.files.get(&to).map_or(0, |contents| len64(contents.len())));
         }
         if directory && to.parts().starts_with(from.parts()) {
             return Err(StorageError::AccessDenied);
         }
         if to_directory {
-            return Err(if how.replace { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
         }
         if to_file && !how.replace {
             return Err(StorageError::AlreadyExists);

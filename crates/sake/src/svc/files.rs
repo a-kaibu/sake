@@ -184,7 +184,7 @@ impl Files {
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
     /// - 後: `from` で始まる道筋の開いたもの・長さ・一時の印は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと一時の印は消える @test(open_files_follow_the_model)
     /// - 変える: self.open, self.lengths, self.temporary
-    pub fn moved(&mut self, from: &HostPath, to: &HostPath) {
+    pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
         self.lengths.remove(to);
         self.temporary.remove(to);
         for file in self.open.values_mut() {

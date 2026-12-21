@@ -112,9 +112,11 @@ impl Namespace for JsHost {
         imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
     }
 
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
-        imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(|code| storage_error(i64::from(code)))
+        imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(storage_error)
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
@@ -240,7 +242,7 @@ impl Control for JsHost {
 ///
 /// # 契約
 /// - 後: 写すなら 1、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)
-#[flux_rs::sig(fn(Relocation) -> u32)]
+#[flux_rs::sig(fn(Relocation) -> u32{v: v <= 3})]
 const fn relocation_bits(how: Relocation) -> u32 {
     let copy = match how.how {
         Relocate::Move => 0,

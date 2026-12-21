@@ -239,6 +239,8 @@ impl Namespace for Scripted {
     /// - 後: 同じ道筋と移し方の最初の記録を台本から外し、その答えを返す @test(a_relocation_is_recorded_and_replayed)
     /// - 変える: self.missing, self.relocations
     /// - 失敗: 変えうる self.missing, self.relocations — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         if self.missing.is_none()

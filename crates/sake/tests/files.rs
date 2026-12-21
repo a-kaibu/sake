@@ -197,7 +197,7 @@ mod files {
                         if target.is_some_and(|target| model.values().any(|file| file.path == target)) || from == to {
                             continue;
                         }
-                        files.moved(&named(from), &named(to));
+                        files.renamed(&named(from), &named(to));
                         if let Some(target) = target {
                             lengths.remove(&target);
                         }

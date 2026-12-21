@@ -70,11 +70,11 @@ pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
 /// - 失敗: 何も変えない @test(the_movecopy_scenario_on_node_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Result<u64, i32>)]
-pub fn relocate(from: &[u8], to: &[u8], how: u32) -> Result<u64, i32> {
+#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Result<u64, i64>)]
+pub fn relocate(from: &[u8], to: &[u8], how: u32) -> Result<u64, i64> {
     // SAFETY: JavaScript は `from` の `from.len()` バイトと `to` の `to.len()` バイトを読むだけである。
     let status = unsafe { host_relocate(from.as_ptr(), from.len(), to.as_ptr(), to.len(), how) };
-    u64::try_from(status).map_err(|_| i32::try_from(status.unsigned_abs()).unwrap_or(i32::MAX))
+    u64::try_from(status).map_err(|_| status.saturating_neg())
 }
 
 /// ディレクトリの中を並べた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8、長さ u64)。`path` は名前を 0 で区切った道筋

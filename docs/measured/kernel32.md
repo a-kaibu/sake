@@ -242,3 +242,16 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+## MoveFileA・MoveFileExA・CopyFileA (guest/movecopy.golden、808 と CI の Windows、2026-12-21)
+
+- MoveFileA は成功で最後のエラーを変えない。CopyFileA は成功で 0 にする。
+- 移す: 先が在れば (ファイルでもディレクトリでも) 183。同じ名前・大文字と小文字だけ違う名前は TRUE。ディレクトリは中ごと移る。
+  元を FILE_SHARE_DELETE 無しで開いていれば 32、有りなら移せてハンドルは移った先を指す。ディレクトリの中のファイルを開いていれば
+  FILE_SHARE_DELETE でも 5。ディレクトリを自分の下へ移すと 87。
+- REPLACE_EXISTING: ファイルを置き換える。ディレクトリでファイルを置き換えることもできる。先がディレクトリなら 5 (元がディレクトリでも)。
+  置き換える先を開いていれば FILE_SHARE_DELETE でも 5。COPY_ALLOWED (2)・1|2・WRITE_THROUGH (8)・0x100 は答えを変えない。
+- 写す: 在る先は bFailIfExists で 80、でなければ上書き。先がディレクトリなら bFailIfExists でも 5。同じファイル (大文字と小文字だけ違う名前も)
+  は FALSE なら 32、TRUE なら 80。元を排他で開いていれば 32 で先は作らない。元を読みだけ共有 (書き手でも) なら写せる。先を読み書き共有で
+  開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
+- 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。

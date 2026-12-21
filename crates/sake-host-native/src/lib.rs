@@ -295,6 +295,8 @@ impl Namespace for NativeHost {
     /// - 後: 移すなら OS の名前の付け替え (同じ道筋なら最後の名前の綴りを `to` のものに、在るファイルを置き換えるなら置き換えて)、写すなら OS の写し (在る先は同じファイルのまま中身を置き換える)。`to` のファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
     /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (rename・copy) か、その後の長さの読み出しが返すもの @test(relocations_agree_between_the_native_and_fake_hosts)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let named = |found: Result<(PathBuf, bool), StorageError>| match found {
@@ -332,20 +334,24 @@ impl Namespace for NativeHost {
                 Relocate::Copy => Err(StorageError::AlreadyExists),
             };
         }
-        if directory && exists {
-            return Err(StorageError::NotDirectory);
-        }
         if directory && folded_to.parts().starts_with(folded_from.parts()) {
             return Err(StorageError::AccessDenied);
         }
         if exists && target.is_dir() {
-            return Err(if how.replace { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
         }
         if exists && !how.replace {
             return Err(StorageError::AlreadyExists);
         }
         match how.how {
-            Relocate::Move => fs::rename(&source, &target).map_err(|error| storage_error(&error))?,
+            Relocate::Move => {
+                // ディレクトリでファイルを置き換える (Windows の MoveFileExA の REPLACE_EXISTING、guest/movecopy.golden の
+                // ex.dir_onto_file_replace)。OS の rename はディレクトリでファイルを置き換えないので、先に消す。
+                if directory && exists {
+                    fs::remove_file(&target).map_err(|error| storage_error(&error))?;
+                }
+                fs::rename(&source, &target).map_err(|error| storage_error(&error))?;
+            }
             Relocate::Copy => {
                 fs::copy(&source, &target).map_err(|error| storage_error(&error))?;
             }

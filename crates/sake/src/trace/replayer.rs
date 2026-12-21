@@ -135,6 +135,8 @@ impl Namespace for Replayer {
     /// - 後: 次の記録が同じ道筋と移し方の `Relocate` なら位置を進め、記録した答えを返す @test(a_relocation_is_recorded_and_replayed)
     /// - 変える: self.at, self.divergence
     /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗なら位置を進める。食い違えばそれを覚える
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let event = self.take(|| format!("relocate {from:?} {to:?} {how:?}"), |event| matches!(event, Event::Relocate { from: f, to: t, how: h, .. } if f == from && t == to && *h == how));
