@@ -153,6 +153,8 @@ fn tuple_clones(text: &str) -> Vec<usize> {
 
 const NEXTEST: &str = ".config/nextest.toml";
 const TEST_SH: &str = "scripts/ci/test.sh";
+/// CI の試験の二つの受け持ちと、その crate。
+const TEST_PARTS: [(&str, &str); 2] = [("lint", "-p sake-lint"), ("product", "--workspace --exclude sake-lint")];
 pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
 
 /// 試験の一覧 (docs/tests.txt): 空でなく、名前の順に一つずつ並び、どの試験の関数も
@@ -286,8 +288,17 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         }
     }
     let script = repo.text(TEST_SH);
-    if !script.contains("cargo nextest run --workspace --locked --profile ci") {
+    if !script.contains("cargo nextest run \"${packages[@]}\" --locked --profile ci") {
         report.add(TEST_SH, 1, "試験は cargo nextest の ci の表で動かす");
+    }
+    // 二つの受け持ちが合わせて全ての crate になり、CI が両方を動かす。
+    for (part, packages) in TEST_PARTS {
+        if !script.lines().any(|line| line.trim() == format!("{part}) packages=({packages}) ;;")) {
+            report.add(TEST_SH, 1, format!("{part} の受け持ちが `{packages}` でない (二つ合わせて全ての crate を試す)"));
+        }
+        if !repo.text(CI).lines().any(|line| line.trim_end().ends_with(&format!("run: {TEST_SH} {part}"))) {
+            report.add(CI, 1, format!("CI に {TEST_SH} {part} を走らせるジョブが無い"));
+        }
     }
     // 正しさの試験は全体の時間で落とさない (時間で落とすのは一つの試験の上限だけ)。速さは性能のゲートが測る。
     for (at, line) in script.lines().enumerate() {
@@ -301,9 +312,6 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         report.add(CI, 1, "CI に性能のゲート (scripts/ci/bench.sh) が無い: 速さの退行を判定する所が無い");
     }
     listed_tests(repo, report);
-    if !repo.text(CI).contains("run: scripts/ci/test.sh") {
-        report.add(CI, 1, "CI に scripts/ci/test.sh を走らせるジョブが無い");
-    }
     fast_tests(repo, report);
 }
 
@@ -357,7 +365,9 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.ci]\n", "[profile.ci]\ntest-threads = 8\n", 1)),
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.mutants]\nslow-timeout = { period = \"10s\", terminate-after = 3 }", "[profile.mutants]\nslow-timeout = \"10s\"", 1)),
-        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run \"${packages[@]}\" --locked --profile ci", "cargo test --workspace")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("--exclude sake-lint)", "--exclude sake-lint --exclude sake-wasm)")),
+        |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/test.sh lint", "run: true")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
