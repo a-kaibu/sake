@@ -285,3 +285,14 @@ volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
+gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
+gdi_scan_corner	1	全ての辺の向きの符号の組
+gdi_emboldening	1	65535 までの全ての em の画素の数
+gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
+gdi_six_windows	7	全ての三つの画素の標本
+gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
+gdi_six_raised	1	全ての二つの標本の組
+gdi_coverage_level	1	全ての 32 ビットの重みつきの数
+gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり

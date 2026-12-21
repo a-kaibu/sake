@@ -13,6 +13,7 @@ pub(crate) mod truetype;
 pub mod ttf;
 pub mod sysface;
 pub mod system;
+mod cleartype;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -112,7 +113,7 @@ fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
 ///
 /// # 契約
 /// - 後: 面が無いなら内部の不変条件の違反、大きさが決まらないなら FontSizeUndetermined、文字が無いなら UnmeasuredCharacter、
-///   他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
+///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn system_error(api: &'static str, error: system::SystemError) -> End {
@@ -120,6 +121,7 @@ fn system_error(api: &'static str, error: system::SystemError) -> End {
         system::SystemError::NoFace => crate::win::state("機械のフォントの面が無い"),
         system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
         system::SystemError::MissingGlyph => unsupported(api, Gdi32Case::UnmeasuredCharacter),
+        system::SystemError::Undrawable => unsupported(api, Gdi32Case::GlyphNotScanConvertible),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
 }
@@ -278,7 +280,7 @@ fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Res
 /// 篩型で絞らない: 寸法はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&system::Metrics) -> [i64; 11])]
 fn system_longs(m: &system::Metrics) -> [i64; 11] {
-    [m.height, m.ascent, m.descent, 0, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
+    [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
 
 /// GetTextMetricsW: TEXTMETRICW (Windows 実機 guest/fontfilew.ja-golden の metrics)。
