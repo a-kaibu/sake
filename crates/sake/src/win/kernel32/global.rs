@@ -56,9 +56,9 @@ const DISCARDED: u32 = 0x4000;
 /// 鍵の数の上限 (項目の 8 ビット)。
 const MAX_LOCKS: u8 = 0xFF;
 /// ERROR_DISCARDED
-const ERROR_DISCARDED: WinError = WinError(157);
+const ERROR_DISCARDED: WinError = WinError::code::<157>();
 /// ERROR_NOT_LOCKED
-const ERROR_NOT_LOCKED: WinError = WinError(158);
+const ERROR_NOT_LOCKED: WinError = WinError::code::<158>();
 
 /// どちらの組の関数か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -842,7 +842,7 @@ fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
 /// 篩型で絞らない: エラーはどの値でも (写すだけ)
 #[flux_rs::spec(fn(WinError) -> WinError)]
 const fn wide_directory_error(error: WinError) -> WinError {
-    if error.0 == WinError::PATH_NOT_FOUND.0 { WinError::INVALID_NAME } else { error }
+    if error.number() == WinError::PATH_NOT_FOUND.number() { WinError::INVALID_NAME } else { error }
 }
 
 /// 現在のディレクトリを `path` へ移る。

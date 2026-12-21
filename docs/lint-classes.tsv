@@ -17,7 +17,6 @@ architecture-doc	意味
 backing-removes	意味	
 bench-gate	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
-buffer-errors	番人	ERROR_NOACCESS・STATUS_GUARD_PAGE_VIOLATION を error.rs の外で数から作り、見張りのページの区別 (WinError::of_buffer) を抜けない
 cache-evicts-unused	意味	
 ci-queue	方針	CI の待ち行列 (取り消し・下書きの PR は早い検査だけ・PR の変異試験は一つのジョブで残りは夜間・増分ビルド・Kani は crate ごとに一度のコンパイル)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
@@ -30,7 +29,6 @@ crt-ledger	意味
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
-decode-once	番人	step_decoded が Decoded を受ける (F04)。規則は区切りを調べた後に step で読み直すことを止める
 disk-changes-noted	意味	
 dll-layout	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
@@ -52,14 +50,12 @@ guest-seh	意味
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guests-listed	意味	
-host-impls	番人	ホストの境界は trait。規則は実行時の中にホストの実装を書くことを止める
 hot-path	意味	
 invariants-ledger	意味	
 ja-goldens	意味	
 jit-shadow	意味	
 jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を通らない書き込みを止める
 jit-tier	意味	
-kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
 link-sets	意味	
@@ -71,9 +67,7 @@ merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファ
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験
-narrow-env	番人	Env の欄は env/mod.rs の private。規則は欄を pub にすることを止める
 nested-locks	意味	
-neutral-region	番人	Region と BlockRegion は別の型。規則は Region に番地を持たせることを止める
 nls-table	意味	
 no-bulk-copies	番人	Window と Image は Clone を持たない。規則は Clone を足すことと矩形の外を写すことを止める
 no-local-allow	方針	lint を黙らせない
@@ -84,13 +78,11 @@ node-guests	意味
 oracle-tests	意味	
 own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
+owners	番人	可視性で囲えない名前 (別の crate の公開の関数、先祖でないモジュール) の持ち主の表。型か可視性で囲えるものは足さない
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 path-grid	意味	
-payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
-private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
-privatize-only	番人	書き込み時の複製を写す kome の操作を Backings::privatize の外で呼び、速い経路の表と命令の見張りに知らせない
 proofs-listed	意味	
 query-scan	意味	
 quiet-ended	意味	
@@ -98,7 +90,6 @@ replay-complete	意味
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
-run-layers	番人	区切りの型は run が持つ。規則は run が session を使う循環を止める
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
