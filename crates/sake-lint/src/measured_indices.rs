@@ -69,10 +69,12 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
 
 /// 一度だけの準備を測ったゲスト (guest/*.c)。前置きとして測ったと表の行 (`FirstUse` の BOTH・CALLED・SIZED) に書く
 /// user32 の関数は、どれもこのどれかが準備の前に呼ぶ (測らずに足さない)。
-const PREFIX_GUESTS: [&str; 27] = [
+const PREFIX_GUESTS: [&str; 28] = [
     "oncerect", "onceclassex", "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
-    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev",
+    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev", "dlgfirst",
 ];
+/// ゲストが名前で呼ばず、別の関数が必ず呼ぶ手続き (手続き、それを呼ぶ関数)。
+const CALLED_THROUGH: [(&str, &str); 1] = [("DefDlgProcA", "DialogBoxParamA")];
 /// 前置きとして測ったことを表す表の行の属性。
 const MEASURED_ATTRS: [&str; 3] = ["FirstUse::BOTH)", "FirstUse::CALLED)", "FirstUse::SIZED)"];
 
@@ -88,7 +90,8 @@ fn prefixes_measured(repo: &Repo, report: &mut Report) {
             }
             rows = rows.saturating_add(1);
             let Some(name) = row.split('"').nth(1) else { continue };
-            let call = format!("{name}(");
+            let caller = CALLED_THROUGH.iter().find(|(procedure, _)| *procedure == name).map_or(name, |&(_, caller)| caller);
+            let call = format!("{caller}(");
             if !guests.iter().any(|guest| guest.contains(&call)) {
                 report.add(path, at.saturating_add(1), format!("前置きの {name} を一度だけの準備の前に呼ぶゲストで測っていない"));
             }

@@ -395,6 +395,20 @@ impl Kind {
         }
     }
 
+    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
+    /// dlgrich.golden・oncedialog.golden)。
+    ///
+    /// # 契約
+    /// - 後: 進み具合の棒と RICHEDIT は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスは最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn prepares(&self) -> super::frame::Prepares {
+        match self {
+            Self::Progress { .. } | Self::RichEdit { .. } => super::frame::Prepares::SizeAndDialog,
+            Self::ComboBox { .. } => super::frame::Prepares::Size,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::Prepares::Nothing,
+        }
+    }
+
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
     ///
     /// # 契約

@@ -42,6 +42,8 @@ tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆�
 tick_clock_scale_is_exact	1	全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる
 tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミリ秒未満の余り。整数ミリ秒での誤差は -16 から +1。タイマー配送を除く
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
+user_metrics_control_created	1	子の準備の全3種と、二つの準備の全5状態・ダイアログの準備の両方。済ませる準備だけが済みになること。どの子が済ませるかは縦断試験
+user_metrics_first_dialog	1	二つの準備の全5状態とダイアログの準備の両方。最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。

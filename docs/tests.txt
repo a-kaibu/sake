@@ -830,8 +830,14 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dlgcombo::any_working_host_matches_windows
+sake::guests dlgcombo::the_default_host_matches_windows
+sake::guests dlgfirst::any_working_host_matches_windows
+sake::guests dlgfirst::the_default_host_matches_windows
 sake::guests dlgowner::any_working_host_matches_windows
 sake::guests dlgowner::the_default_host_matches_windows
+sake::guests dlgrich::any_working_host_matches_windows
+sake::guests dlgrich::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows

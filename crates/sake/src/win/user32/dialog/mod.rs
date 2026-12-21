@@ -46,9 +46,9 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", dialog_box_param_a),
-    api!(User32, "EndDialog", end_dialog),
-    api!(User32, "DefDlgProcA", def_dlg_proc_a),
+    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -494,9 +494,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
-    // ダイアログを作ると、プロセスで最初の GetSystemMetrics と SM_CXSIZE の準備が済み (後の GetSystemMetrics は最後のエラーを
-    // 変えない)、WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。
-    ctx.dll_mut().metrics.done(true);
+    // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (後の GetSystemMetrics は最後のエラーを変えない)、
+    // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。最初の
+    // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
+    ctx.dll_mut().metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
@@ -539,6 +540,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
         let created_error = kind.created_error();
+        let prepares = kind.prepares();
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
@@ -562,6 +564,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             };
             insert(ctx, instance, shape)?;
         }
+        ctx.dll_mut().metrics.control_created(prepares);
         if let Some(error) = created_error {
             ctx.set_last_error(error)?;
         }
@@ -573,7 +576,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 ///
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、WM_INITDIALOG の後で終わっていない (見せる) ダイアログ、WS_TABSTOP の子の無いダイアログなら `End`
-/// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え (複数行の Edit なら最後のエラーを 0 にし)、
+/// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え、プロセスで最初のダイアログなら答えによらず最後のエラーを 0 にし ([`super::frame::MetricsOnce::first_dialog`])、
 ///   EndDialog が済んでいれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作るか壊し始める途中で止まる
@@ -599,11 +602,11 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             if result != 0 {
                 let focus = first_tab_stop(ctx.dll(), hwnd);
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
-                // フォーカスの行き先が複数行の Edit なら最後のエラーが 0 になる (Windows 実機 guest/dlgowner.golden: 最初の止まる
-                // 子が複数行の Edit の license だけ WM_CHANGEUISTATE に 0 で入り、一行の Edit の line とボタンの small は変えない)。
-                if focus.and_then(|child| ctx.dll().window(child.0)).is_some_and(|child| matches!(child.role, Role::Control(Control { kind: Kind::Edit { multiline: true, .. }, .. }))) {
-                    ctx.set_last_error(WinError::SUCCESS)?;
-                }
+            }
+            // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする
+            // (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden)。
+            if ctx.dll_mut().metrics.first_dialog() {
+                ctx.set_last_error(WinError::SUCCESS)?;
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
                 return Err(unsupported(API, User32Case::DialogShow));
