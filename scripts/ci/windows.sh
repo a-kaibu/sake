@@ -10,6 +10,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
+export PYTHONUTF8=1
 
 # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
@@ -127,6 +129,11 @@ for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")"; then failed=1; fi
         continue
+    fi
+    # 待ちの格子と時計の関係のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
+    if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]] && ! python -B scripts/ci/timer_resolution.py; then
+        failed=1
+        powercfg //requests >&2 || true
     fi
     set +e
     code=$(timeout 120 target/debug/exit-code "$(exe_of "$name")" "target/windows-$name.txt" "target/windows-$name.err")

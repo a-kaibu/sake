@@ -128,21 +128,13 @@ impl<'a> Parts<'a> {
     /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
     #[flux_rs::sig(fn(module: &[u8]) -> Option<Parts>)]
     fn of(module: &'a [u8]) -> Option<Parts<'a>> {
-        let mut rest = module.strip_prefix(&MAGIC)?;
-        let mut section = |id: u8| -> Option<&'a [u8]> {
-            let (&found, after) = rest.split_first()?;
-            let mut reader = Reader(after);
-            let len = usize::try_from(reader.unsigned()?).ok()?;
-            let body = reader.0.get(..len)?;
-            rest = reader.0.get(len..)?;
-            (found == id).then_some(body)
-        };
-        let types = section(TYPES)?;
-        let imports = section(IMPORTS)?;
-        let mut functions = Reader(section(FUNCTIONS)?);
-        let mut exports = Reader(section(EXPORTS)?);
-        let mut code = Reader(section(CODE)?);
-        if !rest.is_empty() || functions.unsigned()? != 1 || exports.unsigned()? != 1 || code.unsigned()? != 1 {
+        let mut sections = Reader(module.strip_prefix(&MAGIC)?);
+        let types = sections.section(TYPES)?;
+        let imports = sections.section(IMPORTS)?;
+        let mut functions = Reader(sections.section(FUNCTIONS)?);
+        let mut exports = Reader(sections.section(EXPORTS)?);
+        let mut code = Reader(sections.section(CODE)?);
+        if !sections.0.is_empty() || functions.unsigned()? != 1 || exports.unsigned()? != 1 || code.unsigned()? != 1 {
             return None;
         }
         let ty = functions.unsigned()?;
@@ -159,7 +151,23 @@ impl<'a> Parts<'a> {
 /// バイト列の先頭から読む。
 struct Reader<'a>(&'a [u8]);
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    /// 番号が `id` の section の中身を読む。
+    ///
+    /// # 契約
+    /// - 拒む: 次の section の番号が `id` でないか、大きさの分のバイトが無ければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
+    /// - 後: section の中身。読んだ section を進める @test(one_block_batches_to_its_own_module)
+    /// - 変える: self
+    #[flux_rs::sig(fn(&mut Self, id: u8) -> Option<&[u8]>)]
+    fn section(&mut self, id: u8) -> Option<&'a [u8]> {
+        let (&found, after) = self.0.split_first()?;
+        self.0 = after;
+        let len = usize::try_from(self.unsigned()?).ok()?;
+        let (body, rest) = self.0.split_at_checked(len)?;
+        self.0 = rest;
+        (found == id).then_some(body)
+    }
+
     /// LEB128 の符号なしの数を読む。
     ///
     /// # 契約

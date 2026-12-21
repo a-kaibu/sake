@@ -99,7 +99,6 @@ ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの
 ssa-validated	意味	
 teb-offsets	意味	
 test-budget	方針	試験の上限
-test-targets-unique	意味	
 testfloat-covers	意味	
 then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
 trace-executor	意味	
