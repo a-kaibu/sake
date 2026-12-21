@@ -48,6 +48,8 @@ proofs = [
     "sake:expand_fit_rule",
     "sake:class_dll_release_rule",
     "sake:autocomplete_refusals",
+    "sake:path_first_call",
+    "sake:path_rules_never_panic",
     "sake:control_removal_rule",
     "sake:find_child_start",
     "sake:rich_class_info_words",
