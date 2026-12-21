@@ -80,7 +80,7 @@ pub(in crate::win) enum Answer {
 /// - 後: 欄 0・1・2・6・7・8 から 13 が上の値なら真 @kani(shell_execute_shape)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u32; 15]) -> bool)]
+#[flux_rs::spec(fn(&[u32; _]) -> bool)]
 pub(in crate::win) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
     fields[0] == INFO_SIZE
         && fields[1] == MEASURED_MASK
