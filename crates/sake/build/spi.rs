@@ -68,9 +68,17 @@ fn parse(line: &str) -> Result<(String, Line), String> {
 }
 
 /// # 契約
-/// - 後: 1234 なら "None"、他は `Some(WinError(E))`
+/// - 後: 1234 なら "None"、他は `Some(WinError::code::<E>())`
 fn effect(error: u32) -> String {
-    if error == MARK { "None".to_owned() } else { format!("Some(WinError({error:#x}))") }
+    if error == MARK { "None".to_owned() } else { format!("Some(WinError::code::<{error:#x}>())") }
+}
+
+/// NULL の出力先の最後のエラーの Rust の式。ERROR_NOACCESS は名前の付いた値だけで書ける。
+///
+/// # 契約
+/// - 後: 998 なら `WinError::NULL_OUTPUT`、他は番号から作る式
+fn null_error(error: u32) -> String {
+    if error == 998 { "WinError::NULL_OUTPUT".to_owned() } else { format!("WinError::code::<{error:#x}>()") }
 }
 
 /// # 契約
@@ -138,7 +146,7 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
                 }
                 flags.push(format!("({:#x}, {FLAGS_MEASURED}, {})", line.action, line.result != 0));
             }
-            "null" if line.result == 0 && line.words.is_empty() && line.error != MARK => nulls.push(format!("({:#x}, WinError({:#x}))", line.action, line.error)),
+            "null" if line.result == 0 && line.words.is_empty() && line.error != MARK => nulls.push(format!("({:#x}, {})", line.action, null_error(line.error))),
             _ => {}
         }
     }
