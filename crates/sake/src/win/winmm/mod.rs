@@ -13,6 +13,7 @@ pub mod errortext;
 pub mod joystick;
 pub mod mci;
 pub mod mixer;
+pub mod mmio;
 mod needs;
 pub mod timer;
 
@@ -78,6 +79,8 @@ pub struct Winmm {
     pub mci: mci::Mci,
     /// ミキサー ([`mixer`])。
     pub mixers: mixer::Mixers,
+    /// メモリの上の RIFF のファイル ([`mmio`])。
+    pub mmio: mmio::Mmio,
     /// 次の HWAVEOUT。
     next: u32,
 }
@@ -92,7 +95,7 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), mixers: mixer::Mixers::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), next: 0 }
     }
 
     /// 新しい HWAVEOUT の値。
@@ -123,12 +126,13 @@ impl DllState for Winmm {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &api::APIS,
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,
     &mixer::APIS,
+    &mmio::APIS,
     &timer::APIS,
 ];
 

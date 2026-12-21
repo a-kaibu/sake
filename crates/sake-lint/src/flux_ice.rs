@@ -338,8 +338,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
             }
-            if line.contains(".filter(|(") && line.contains(".map(|&(") {
-                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
+            if line.contains(".filter(|(") && line.contains(".map(|&(") || line.contains(".iter().filter(|(") && line.contains(".map(|(") {
+                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
             if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
                 report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
@@ -407,6 +407,13 @@ fn guarded(repo: &mut Repo) {
 fn filter_then_map(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
         format!("{text}\nfn broken(errors: &[(bool, WinError)]) -> Option<WinError> {{ errors.iter(){}holds, _)| *holds){}_, error)| error).next() }}\n", ".filter(|(", ".map(|&(")
+    });
+}
+
+/// 自己試験: 表の組を一つの行の filter と、参照でない組の形の map で選んで写す。
+fn filter_then_map_pairs(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
+        format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Option<u32> {{ rows.iter(){}_, kept)| *kept){}row, _)| *row).next() }}\n", ".filter(|(", ".map(|(")
     });
 }
 
@@ -521,7 +528,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 38] = [take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
+pub(crate) const BREAKS: [fn(&mut Repo); 39] = [take_while_last, filter_then_map_pairs, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

@@ -295,8 +295,6 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
-    /// 動かしてよい CPU のマスク (`SetThreadAffinityMask`。始めはプロセスのマスク)。
-    affinity: u32,
 }
 
 /// 関数の処理の結果。

@@ -709,6 +709,18 @@ const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 /// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
+/// 題名の欄のある様式か。
+///
+/// # 契約
+/// - 後: WS_CAPTION の二つのビットが共に立っていれば真 @kani(user_captioned_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> bool)]
+pub const fn captioned(style: u32) -> bool {
+    style & WS_CAPTION == WS_CAPTION
+}
+
 /// CreateWindowExA が決める様式と長方形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {

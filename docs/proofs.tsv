@@ -284,3 +284,16 @@ volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
+affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
+user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
+user_captioned_style	1	全ての 32 ビットの様式
+user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
+winmm_chunk_words	6	任意の 5 語
+winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
+winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
+winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊
+winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+user_iconic_style	1	全ての 32 ビットの様式
+winmm_mmio_handles	1	全ての 32 ビットの次の番号
+winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
+winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
