@@ -39,9 +39,11 @@ static HKEY open(const char *label, HKEY key, const char *name, DWORD access) {
 }
 
 static void query(HKEY key, const char *name) {
+    static const char digits[] = "0123456789abcdef";
     unsigned char data[BIG];
     DWORD type = 0x55u;
     DWORD size = 0x55u;
+    DWORD i;
     LSTATUS status;
     SetLastError(MARK);
     status = RegQueryValueExA(key, name, NULL, &type, NULL, &size);
@@ -57,7 +59,9 @@ static void query(HKEY key, const char *name) {
     put("\r\n");
     type = 0x55u;
     size = BIG;
-    data[0] = 0;
+    for (i = 0; i < BIG; i++) {
+        data[i] = 0xCC;
+    }
     SetLastError(MARK);
     status = RegQueryValueExA(key, name, NULL, &type, data, &size);
     put(name);
@@ -69,9 +73,16 @@ static void query(HKEY key, const char *name) {
     put_hex(type);
     put(" bytes=");
     put_hex(size);
-    put(" text=[");
-    put((const char *)data);
-    put("]\r\n");
+    /* 入れ物の書かれた所 (後ろに残る UTF-16 も) を 0xCC の続く手前まで 16 進で書く。 */
+    put(" data=");
+    for (i = 0; i < BIG && (data[i] != 0xCC || i < 2); i++) {
+        char pair[3];
+        pair[0] = digits[data[i] >> 4];
+        pair[1] = digits[data[i] & 15];
+        pair[2] = 0;
+        put(pair);
+    }
+    put("\r\n");
 }
 
 /* 全ての値を番号の順に書く。 */
