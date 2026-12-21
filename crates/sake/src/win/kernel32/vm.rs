@@ -12,7 +12,7 @@
 //! 写しを持たない。
 
 use crate::win::cases::Kernel32Case;
-use kome::{BackingOffset, MapSource, PageSize, Prot, Resource};
+use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
@@ -100,22 +100,38 @@ const fn gate_info(page: u32) -> BasicInfo {
     }
 }
 
-/// 境界の入口の全ての枠に、読んで実行できる [`GATE_CODE`] を置く。
+/// 境界の入口の番地か。
 ///
 /// # 契約
+/// - 後: GATE_FIRST から GATE_LAST までなら真 @test(the_entries_are_found_at_both_ends)
+///
+/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(kome::GuestAddr) -> bool)]
+pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
+    let first = u64::from(GATE_FIRST);
+    let last = u64::from(GATE_LAST);
+    first <= addr.get() && addr.get() <= last
+}
+
+/// `addr` を含む境界の入口のページに、読んで実行できる [`GATE_CODE`] を置く。入口のバイトを読むゲストは少ないので、
+/// 初めて触れたページだけを置く ([`Env::repair`])。
+///
+/// # 契約
+/// - 前: `addr` は境界の入口の範囲で、そのページはまだ置いていない @caller
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
-/// - 後: 境界の入口の範囲は読んで実行できる、枠ごとの [`GATE_CODE`] @test(sake::guests apistub::the_default_host_matches_windows)
+/// - 後: そのページは読んで実行できる、枠ごとの [`GATE_CODE`] @test(sake::guests apistub::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 置く途中で止まる (後片付けは実行統括がプロセスごと行う)
-pub(in crate::win) fn place_gates(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
-    let len = u64::from(GATE_SPAN);
-    let contents: Vec<u8> = GATE_CODE.iter().copied().cycle().take(crate::guest::host_len(GATE_SPAN)).collect();
+pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+    let len = u64::from(PAGE);
+    let contents: Vec<u8> = GATE_CODE.iter().copied().cycle().take(crate::guest::host_len(PAGE)).collect();
     let backing = or_limit(env.kernel.create_backing(process, len))?.map_err(End::Limit)?;
     if !matches!(env.fill(backing, len, &contents), Ok(true)) {
         env.kernel.release_backing(process, backing)?;
         return Err(End::Limit(Resource::HostMemory));
     }
-    let range = Va::new(GATE_FIRST).range(len).ok_or(state("境界の入口の範囲"))?;
+    let page = kome::GuestAddr::new(addr.get() & !u64::from(PAGE - 1));
+    let range = GuestRange::new(page, len).ok_or(state("境界の入口のページの範囲"))?;
     or_limit(env.map(&RECORDING, process, range, MapSource::Backing { backing, offset: BackingOffset::new(0) }, Prot::READ_EXECUTE))?.map_err(End::Limit)?;
     env.kernel.release_backing(process, backing)?;
     Ok(())
@@ -1283,6 +1299,14 @@ mod tests {
         assert_eq!(alloc_kind(0), Kind::Invalid);
         assert_eq!(alloc_kind(MEM_RELEASE), Kind::Invalid);
         assert!(matches!(alloc_kind(MEM_RESERVE | MEM_TOP_DOWN), Kind::Unsupported(_)));
+    }
+
+    /// 入口の範囲は両端を含み、隣の番地は含まない。
+    #[test]
+    fn the_entries_are_found_at_both_ends() {
+        let at = |addr: u32| super::is_gate(kome::GuestAddr::new(u64::from(addr)));
+        assert_eq!([at(super::GATE_FIRST), at(super::GATE_LAST)], [true, true]);
+        assert_eq!([at(super::USER_LAST), at(super::GATE_LAST + 1)], [false, false]);
     }
 
     /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
