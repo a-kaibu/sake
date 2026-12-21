@@ -2215,6 +2215,11 @@ about = "ダイアログの上の Static・チェックボックス・押しボ�
 golden = true
 
 [[guest]]
+name = "ctlinput"
+about = "ダイアログの上のチェックボックスと押しボタンを SendInput のマウスとキーで動かし、窓の手続きと取り出したメッセージと IsDialogMessageA の答えを確かめるゲスト (`guest/ctlinput.c`、体験版 2037)。"
+golden = true
+
+[[guest]]
 name = "strikes"
 about = "機械のフォントの埋め込みビットマップの字を、10 から 22 画素の大きさで CP932 の文字の全てについて確かめるゲスト (`guest/strikes.c`)。"
 golden = true

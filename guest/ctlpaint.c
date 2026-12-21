@@ -62,6 +62,12 @@ IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 IMPORT BOOL WINAPI DeleteDC(HANDLE dc);
 IMPORT BOOL WINAPI BitBlt(HANDLE to, int x, int y, int cx, int cy, HANDLE from, int from_x, int from_y, DWORD rop);
 IMPORT BOOL WINAPI GdiFlush(void);
+IMPORT DWORD WINAPI GetTextColor(HANDLE dc);
+IMPORT DWORD WINAPI GetBkColor(HANDLE dc);
+IMPORT DWORD WINAPI SetTextColor(HANDLE dc, DWORD color);
+IMPORT DWORD WINAPI SetBkColor(HANDLE dc, DWORD color);
+IMPORT int WINAPI GetBkMode(HANDLE dc);
+IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 
 #define MARK 1234u
 #define CLASS_NAME "SakeCtlPaint"
@@ -164,6 +170,44 @@ static void step(const char *name, DWORD result) {
     SetLastError(MARK);
 }
 
+/* DC の文字と背景の色・背景の描き方・フォント (0 と 1 は子のフォント、2 は他)。 */
+static void put_dc(HANDLE dc) {
+    HANDLE font = GetCurrentObject(dc, 6);
+    put_value(" text", GetTextColor(dc));
+    put_value(" back", GetBkColor(dc));
+    put_value(" mode", (DWORD)GetBkMode(dc));
+    put_value(" font", font == fonts[0] ? 0u : font == fonts[1] ? 1u : 2u);
+}
+
+/* 色のメッセージの既定の処理が DC に置く色と、返すブラシ (同じ物か、消せるか)。 */
+static void defaults(void) {
+    static HANDLE first;
+    HANDLE dc = CreateCompatibleDC(NULL);
+    UINT msg;
+    for (msg = 0x0132u; msg <= 0x0138u; msg++) {
+        HANDLE brush;
+        SetTextColor(dc, 0x00123456u);
+        SetBkColor(dc, 0x00654321u);
+        SetLastError(MARK);
+        brush = (HANDLE)DefDlgProcA(window, msg, (WPARAM)dc, (LPARAM)window);
+        put_value("default", msg);
+        put_value(" error", GetLastError());
+        put_dc(dc);
+        if (msg == 0x0135u) {
+            first = brush;
+        }
+        put_value(" brush", brush == NULL ? 0u : brush == first ? 1u : 2u);
+        if (msg == 0x0138u) {
+            SetLastError(MARK);
+            put_value(" delete", (DWORD)DeleteObject(brush));
+            put_value(" error", GetLastError());
+            put_value(" again", (HANDLE)DefDlgProcA(window, msg, (WPARAM)dc, (LPARAM)window) == brush);
+        }
+        put("\r\n");
+    }
+    DeleteDC(dc);
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     DWORD error = GetLastError();
     if (logging && ((msg >= 0x0132u && msg <= 0x0138u) || msg == 0x0111u || msg == 0x000Fu || msg == 0x0014u || msg == 0x0215u)) {
@@ -174,6 +218,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         }
         if (msg != 0x000Fu && msg != 0x0014u) {
             put_item(" lparam", (HWND)lparam);
+        }
+        if (msg >= 0x0132u && msg <= 0x0138u) {
+            put_dc((HANDLE)wparam);
         }
         put("\r\n");
     }
@@ -304,6 +351,13 @@ void entry(void) {
     draw(PUSH);
     step("up", (DWORD)SendMessageA(items[PUSH], 0x0202u, 0, 0x00050005));
     draw(PUSH);
+    step("down.check", (DWORD)SendMessageA(items[CHECK], 0x0201u, 1, 0x00050005));
+    draw(CHECK);
+    step("up.check", (DWORD)SendMessageA(items[CHECK], 0x0202u, 0, 0x00050005));
+    draw(CHECK);
+    step("click.push", (DWORD)SendMessageA(items[PUSH], BM_CLICK, 0, 0));
+    draw(PUSH);
+    defaults();
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\nctlpaint: exit\r\n");
     ExitProcess(42);
