@@ -140,6 +140,7 @@ AppendMenuA@16
     EqualRect@8
 LoadBitmapA@8
 wsprintfA
+wsprintfW
 FindWindowA@8
 GetDesktopWindow@0
 DialogBoxParamA@20

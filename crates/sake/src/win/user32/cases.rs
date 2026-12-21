@@ -263,7 +263,7 @@ cases! {
         PosMoveOtherStyle = "題名の欄がありメニューの無いポップアップでないウィンドウを SWP_NOZORDER で動かす",
         PosSameEmptyClient = "クライアントの大きさが 0 のウィンドウを SWP_NOZORDER で今と同じ長方形に置く",
         PositionOutOfRange = "範囲の外の位置",
-        PrintfUnmeasuredFormat = "wsprintfA の測っていない書式",
+        PrintfUnmeasuredFormat = "wsprintfA・wsprintfW の測っていない書式",
         ProgressWithoutComctl32 = "comctl32 を読み込んでいない msctls_progress32",
         PropertyAtomZero = "MAKEINTATOM(0) のプロパティ",
         QueueStatusFilter = "PM_QS_* の指定",

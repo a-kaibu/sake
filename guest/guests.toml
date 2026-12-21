@@ -2232,3 +2232,9 @@ name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wsprintfw"
+about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
+golden = true
+codepage = 1252
