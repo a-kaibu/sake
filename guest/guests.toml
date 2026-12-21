@@ -2203,6 +2203,10 @@ about = "ディレクトリの変化の通知 (FindFirstChangeNotificationA・Fi
 golden = true
 
 [[guest]]
+name = "chgkinds"
+about = "ファイルの操作ごとに合図される変化の通知の種類 (FindFirstChangeNotificationA のフィルタ)を確かめるゲスト (`guest/chgkinds.c`、体験版 a3fd)。"
+
+[[guest]]
 name = "wtsnotif"
 about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
 golden = true
