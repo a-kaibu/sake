@@ -37,6 +37,8 @@ pub const OTHER_APP_THREAD: u32 = 0x0FFC;
 pub const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_LBUTTONDOWN。
 pub const WM_LBUTTONDOWN: u32 = 0x0201;
+/// WM_LBUTTONUP。
+pub const WM_LBUTTONUP: u32 = 0x0202;
 /// WM_MOUSEWHEEL。
 pub const WM_MOUSEWHEEL: u32 = 0x020A;
 /// WM_KEYDOWN。
@@ -663,7 +665,7 @@ fn invalidate_all(window: &mut super::Window) {
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない)、ホストへ見せる、マウスの捕まえを替える、ボタンの状態を替える、子孫と一緒に移す @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -720,6 +722,10 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
                 window.ex_style = value;
             }
         }
+        Effect::Present(hwnd) => super::paint::present(user, env, hwnd),
+        Effect::Capture(hwnd) => user.desktop.capture = hwnd,
+        Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
+        Effect::Move(hwnd) => user.place_tree(hwnd)?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.style = super::family::disabled_style(window.style, disabled);

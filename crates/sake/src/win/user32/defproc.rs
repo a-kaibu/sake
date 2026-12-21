@@ -241,7 +241,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => vec![Step::Send(origin)],
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
@@ -285,6 +285,11 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 return Err(unsupported(API, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
+        }
+        super::control::repaint::WM_CTLCOLOREDIT..=super::control::repaint::WM_CTLCOLORSTATIC => {
+            let (text, back) = super::control::repaint::colors(message).ok_or(unsupported(API, User32Case::OtherLowMessage))?;
+            let brush = super::needs::color_dc(ctx, wparam, text, back).ok_or(unsupported(API, User32Case::ControlColorDc))?;
+            Ok(Reply::Return(brush))
         }
         WM_NCCALCSIZE => nc_calc_size(ctx, handle, wparam, lparam),
         WM_STYLECHANGED => super::caption::style_changed(ctx, handle, wparam, lparam),

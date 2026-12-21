@@ -230,12 +230,12 @@ impl Windows {
                 let reply = winmm::timer::service(self, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Message { msg, filter } => {
+            Pending::Message { out, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
                 }
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, msg, filter)?;
+                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {

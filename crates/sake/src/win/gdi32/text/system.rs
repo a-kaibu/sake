@@ -337,7 +337,7 @@ pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code
 const LARGEST_BOLD: u32 = 100;
 const LARGEST: u32 = 200;
 /// ClearType で描く品質 (DEFAULT・DRAFT・PROOF・CLEARTYPE・CLEARTYPE_NATURAL)。
-const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
+pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 
 /// 文字の列 `codes` (Unicode の符号位置) を描く並び: tmAscent・行の高さと、文字ごとの (送り幅, 濃さの像)。
 ///
@@ -358,7 +358,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     for &code in codes {
         let glyph = found.glyph(code)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        let image = cleartype::image(&contours, found.face, found.ppem, found.bold).ok_or(SystemError::Undrawable)?;
+        let image = cleartype::image(&contours, found.face.upm, |size| found.face.dropout(size), found.ppem, found.bold).ok_or(SystemError::Undrawable)?;
         glyphs.push((found.advance(glyph)?, image));
     }
     Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })

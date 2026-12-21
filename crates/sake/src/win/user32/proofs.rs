@@ -582,3 +582,13 @@ fn user_hidden_shape() {
     let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
     assert_eq!(hidden_shape(flags), expected);
 }
+
+/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_active_word() {
+    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
+    let word = crate::win::user32::input::api::active_word(Some(Hwnd(hwnd)), own);
+    assert_eq!(word, if own { hwnd } else { 0 });
+    assert_eq!(crate::win::user32::input::api::active_word(None, own), 0);
+}

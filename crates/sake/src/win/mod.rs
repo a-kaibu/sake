@@ -225,8 +225,8 @@ pub enum Pending {
     Timer,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
-        /// MSG を書く場所。
-        msg: Va,
+        /// 取り出したメッセージの渡し先。
+        out: user32::retrieve::Out,
         /// 取り出すメッセージの選び方。
         filter: user32::Filter,
     },

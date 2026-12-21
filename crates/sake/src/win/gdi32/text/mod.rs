@@ -13,6 +13,7 @@ pub(crate) mod truetype;
 pub mod ttf;
 pub mod sysface;
 pub mod system;
+mod strike;
 mod cleartype;
 
 use crate::win::cases::Gdi32Case;

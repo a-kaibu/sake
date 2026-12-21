@@ -30,6 +30,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
 use super::{Class, ClassEncoding, Hwnd, Role};
+use combo::List;
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
 const CONTROL_PROC: &str = "ControlProc";
@@ -71,14 +72,20 @@ const SS_ETCHEDFRAME: u32 = 0x12;
 const SS_SUNKEN: u32 = 0x1000;
 /// 測った Static の旗 (SS_NOPREFIX・SS_NOTIFY・SS_CENTERIMAGE・SS_SUNKEN)。
 const STATIC_FLAGS: u32 = 0x0380 | SS_SUNKEN;
+/// SS_NOPREFIX。
+const SS_NOPREFIX: u32 = 0x0080;
 /// SS_REALSIZEIMAGE (測ったのは像の Static だけ、guest/dialog.golden の edge 0xd6)。
 const SS_REALSIZEIMAGE: u32 = 0x0800;
 /// 刻んだ線の太さ (WS_EX_STATICEDGE の二つ分)。
 pub(super) const ETCHED_THICKNESS: i32 = 2;
-/// BS_TYPEMASK。
-const BS_TYPEMASK: u32 = 0x0F;
+/// BS_PUSHBUTTON。
+const BS_PUSHBUTTON: u32 = 0x00;
 /// BS_DEFPUSHBUTTON。
 const BS_DEFPUSHBUTTON: u32 = 0x01;
+/// BS_AUTOCHECKBOX。
+const BS_AUTOCHECKBOX: u32 = 0x03;
+/// BS_GROUPBOX。
+const BS_GROUPBOX: u32 = 0x07;
 /// ES_MULTILINE。
 const ES_MULTILINE: u32 = 0x0004;
 /// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
@@ -89,6 +96,8 @@ const PBS_SMOOTH: u32 = 0x0001;
 const CBS_DROPDOWN: u32 = 0x0002;
 /// CBS_AUTOHSCROLL。
 const CBS_AUTOHSCROLL: u32 = 0x0040;
+/// CBS_SORT。
+const CBS_SORT: u32 = 0x0100;
 /// CBS_HASSTRINGS。
 const CBS_HASSTRINGS: u32 = 0x0200;
 /// コンボボックスの中の Edit の番号。
@@ -328,7 +337,18 @@ pub enum Kind {
     PushButton {
         /// 既定の押しボタン (BS_DEFPUSHBUTTON) か。
         default: bool,
+        /// 押されて見えるか (BST_PUSHED)。
+        pressed: bool,
     },
+    /// 自分で印を替えるチェック ボックス (BS_AUTOCHECKBOX)。
+    CheckBox {
+        /// 印があるか (BST_CHECKED)。
+        checked: bool,
+        /// 押されて見えるか (BST_PUSHED)。
+        pressed: bool,
+    },
+    /// 組の枠 (BS_GROUPBOX)。
+    GroupBox,
     /// Edit。
     Edit {
         /// 複数行 (ES_MULTILINE) か。
@@ -338,8 +358,8 @@ pub enum Kind {
     },
     /// CBS_DROPDOWN の ComboBox。
     ComboBox {
-        /// 一覧の項目 (追加した順)。
-        items: Vec<Vec<u8>>,
+        /// 一覧。
+        list: List,
         /// 開いた一覧の高さ (画素)。
         dropped: i32,
     },
@@ -391,7 +411,7 @@ impl Kind {
         match self {
             Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(crate::win::error::WinError::ACCESS_DENIED),
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } | Self::ComboBox { .. } => None,
         }
     }
 
@@ -405,7 +425,7 @@ impl Kind {
         match self {
             Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
             Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
         }
     }
 
@@ -428,9 +448,10 @@ impl Kind {
         const DLGC_STATIC: u32 = 0x0100;
         const DLGC_BUTTON: u32 = 0x2000;
         Some(match self {
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic => DLGC_STATIC,
-            Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
-            Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox => DLGC_STATIC,
+            Self::PushButton { default: true, .. } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
+            Self::PushButton { default: false, .. } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
+            Self::CheckBox { .. } => DLGC_BUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
@@ -498,10 +519,17 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })
         }
         ItemClass::Button => {
-            if upper & !COMMON != 0 || body & !BS_TYPEMASK != 0 || body > BS_DEFPUSHBUTTON {
+            if upper & !COMMON != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Button, style, ex_style, kind: Kind::PushButton { default: body == BS_DEFPUSHBUTTON } })
+            let kind = match body {
+                BS_PUSHBUTTON => Kind::PushButton { default: false, pressed: false },
+                BS_DEFPUSHBUTTON => Kind::PushButton { default: true, pressed: false },
+                BS_AUTOCHECKBOX => Kind::CheckBox { checked: false, pressed: false },
+                BS_GROUPBOX => Kind::GroupBox,
+                _ => return Err(User32Case::UnmeasuredControlStyle),
+            };
+            Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
         }
         ItemClass::Edit => {
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
@@ -510,11 +538,11 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false } })
         }
         ItemClass::ComboBox => {
-            if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL) != 0 || body & 0x3 != CBS_DROPDOWN {
+            if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT) != 0 || body & 0x3 != CBS_DROPDOWN {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
-            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { items: Vec::new(), dropped: 0 } })
+            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: List::new(style & CBS_SORT != 0), dropped: 0 } })
         }
         ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>() => {
             if !comctl32 {
@@ -542,7 +570,7 @@ pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
     }
 }
 
@@ -608,10 +636,6 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 const WM_NCDESTROY: u32 = 0x0082;
 /// WM_GETDLGCODE。
 const WM_GETDLGCODE: u32 = 0x0087;
-/// CB_ADDSTRING。
-const CB_ADDSTRING: u32 = 0x0143;
-/// CB_GETCOUNT。
-const CB_GETCOUNT: u32 = 0x0146;
 /// STM_SETIMAGE。
 const STM_SETIMAGE: u32 = 0x0172;
 /// STM_GETIMAGE。
@@ -698,7 +722,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 handle
             }
         }
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
     match message {
         WM_SETTEXT => {
@@ -740,6 +764,12 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
+            // コンボボックスは中の Edit も一緒に止める (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)。
+            if message == WM_ENABLE && matches!(kind, Kind::ComboBox { .. }) {
+                let edit = ctx.dll().window(hwnd).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
+                let edit = ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?;
+                edit.style = super::family::disabled_style(edit.style, wparam == 0);
+            }
             Ok(Reply::Return(0))
         }
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
@@ -747,7 +777,23 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
         super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
-        CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => messages::combo_message(ctx, handle, message, lparam),
+        combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
+            combo::message(ctx, handle, message, wparam, lparam)
+        }
+        super::retrieve::WM_PAINT => repaint::paint_message(ctx, handle),
+        // 中の Edit の色の問いは、コンボボックスが親へ渡す (Windows 実機 guest/dxmenu.golden: ダイアログに中の Edit のハンドルで届く)。
+        repaint::WM_CTLCOLOREDIT | repaint::WM_CTLCOLORSTATIC if matches!(kind, Kind::ComboBox { .. }) => {
+            let parent = ctx.dll().parent_of(handle).ok_or(state("コンボボックスの親が無い"))?;
+            super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
+        }
+        super::seq::WM_SETFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_gained(ctx, handle),
+        super::seq::WM_KILLFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_lost(ctx, handle),
+        super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        button::BM_GETCHECK | button::BM_SETCHECK | button::BM_GETSTATE | super::input::WM_LBUTTONDOWN | super::input::WM_LBUTTONUP | super::input::WM_MOUSEMOVE
+            if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) =>
+        {
+            button::message(ctx, handle, message, wparam, lparam)
+        }
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message, wparam),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message, wparam, lparam),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
@@ -798,8 +844,12 @@ impl User {
     }
 }
 
+pub(super) mod combo;
+pub(super) mod button;
 pub(super) mod hide;
+pub(super) mod look;
 mod messages;
+pub(super) mod repaint;
 pub(super) mod order;
 pub(super) mod remove;
 

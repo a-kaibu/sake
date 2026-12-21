@@ -162,4 +162,3 @@ MoveWindow@24
 CallWindowProcA@20
 ClipCursor@4
 GetActiveWindow@0
-WindowFromPoint@8

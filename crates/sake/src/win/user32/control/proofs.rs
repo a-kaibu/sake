@@ -24,7 +24,7 @@ fn user_control_dialog_codes() {
     let default: bool = kani::any();
     let multiline: bool = kani::any();
     let in_combo: bool = kani::any();
-    let Some(button) = Kind::PushButton { default }.dialog_code() else { panic!("押しボタンの符号が無い") };
+    let Some(button) = Kind::PushButton { default, pressed: kani::any() }.dialog_code() else { panic!("押しボタンの符号が無い") };
     assert_eq!(button & 0x2000, 0x2000);
     assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
     let Some(edit) = Kind::Edit { multiline, in_combo }.dialog_code() else { panic!("Edit の符号が無い") };

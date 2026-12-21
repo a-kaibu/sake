@@ -72,11 +72,20 @@ pub enum Stage {
     },
 }
 
+/// 取り出したメッセージの渡し先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// ゲストの MSG。
+    Guest(Va),
+    /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
+    Dialog(Hwnd),
+}
+
 /// 取り出しの途中。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Retrieve {
-    /// MSG を書く場所。
-    pub msg: Va,
+    /// メッセージの渡し先。
+    pub out: Out,
     /// 選び方。
     pub filter: Filter,
     /// 取り出し方。
@@ -91,8 +100,8 @@ impl Retrieve {
     /// # 契約
     /// - 後: 初めから選ぶ取り出し @test(the_input_scenario_matches_windows)
     #[must_use]
-    pub const fn new(msg: Va, filter: Filter, how: How) -> Retrieve {
-        Retrieve { msg, filter, how, stage: Stage::Fresh }
+    pub const fn new(out: Out, filter: Filter, how: How) -> Retrieve {
+        Retrieve { out, filter, how, stage: Stage::Fresh }
     }
 
     /// # 契約
@@ -115,16 +124,20 @@ impl Retrieve {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-fn deliver(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+    let msg = match retrieve.out {
+        Out::Guest(msg) => msg,
+        Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
+    };
     let eip = ctx.at().eip;
     let value = match retrieve.how {
         How::Get => u32::from(message.message != WM_QUIT),
         How::Peek { .. } => TRUE,
     };
-    match abi::write_bytes(ctx.core().process, ctx.env(), retrieve.msg, &message.to_bytes()).or_fault()? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }
@@ -186,7 +199,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
-            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { msg: fresh.msg, filter: fresh.filter })),
+            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter })),
             Ok(WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }

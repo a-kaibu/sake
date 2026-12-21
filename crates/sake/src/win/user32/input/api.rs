@@ -34,13 +34,13 @@ const SW_SHOWDEFAULT: u32 = 10;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-const WM_SHOWWINDOW: u32 = 0x0018;
-const WM_NCPAINT: u32 = 0x0085;
+pub(in crate::win::user32) const WM_SHOWWINDOW: u32 = 0x0018;
+pub(in crate::win::user32) const WM_NCPAINT: u32 = 0x0085;
 const WM_ERASEBKGND: u32 = 0x0014;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
-const SWP_SHOW: u32 = 0x0043;
+pub(in crate::win::user32) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
-const SWP_SHOWN: u32 = 0x1000_1843;
+pub(in crate::win::user32) const SWP_SHOWN: u32 = 0x1000_1843;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -399,6 +399,32 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+}
+
+/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_active_word)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
+pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
+    match active {
+        Some(hwnd) if own => hwnd.0,
+        Some(_) | None => 0,
+    }
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let active = ctx.dll().desktop.active;
+    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
+    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約

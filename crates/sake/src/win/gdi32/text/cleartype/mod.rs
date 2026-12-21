@@ -15,7 +15,6 @@ mod scan;
 pub(super) use bits::{FULL, Image, Levels};
 pub(super) use blend::mix;
 
-use super::sysface::Face;
 use super::ttf::OutlinePoint;
 use crate::win::division::floor_div;
 use bits::{ACROSS, DOWN, Samples};
@@ -48,27 +47,28 @@ fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
     floor_div(doubled.saturating_add(upm), upm.saturating_mul(2))
 }
 
-/// 面 `face` のグリフの輪郭 `contours` の、em が `ppem` 画素の大きさの濃さの像。
+/// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の大きさの濃さの像。`dropout` は走査する大きさの
+/// 細い所の補い方を答える。
 ///
 /// # 契約
-/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か濃さ ([`bits::Samples::levels`]) か、走査する大きさの補い方を [`Face::dropout`] が答えなければ `None`
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か濃さ ([`bits::Samples::levels`]) か、走査する大きさの補い方を `dropout` が答えなければ `None`
 /// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像 @test(the_letters_match_the_measured_pixels)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
-#[flux_rs::spec(fn(&[Vec<OutlinePoint>], &Face, u32, bool) -> Option<Image>)]
-pub(super) fn image(contours: &[Vec<OutlinePoint>], face: &Face, ppem: u32, bold: bool) -> Option<Image> {
+#[flux_rs::spec(fn<D>(&[Vec<OutlinePoint>], u16, D, u32, bool) -> Option<Image>)]
+pub(super) fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
     let mut scan = Scan::default();
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
-            x: placed(point.x, size, face.upm).saturating_mul(ACROSS),
-            y: placed(point.y, size, face.upm).saturating_mul(DOWN),
+            x: placed(point.x, size, upm).saturating_mul(ACROSS),
+            y: placed(point.y, size, upm).saturating_mul(DOWN),
             on: point.on,
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    let Some(samples) = Samples::of(&scan.spans(face.dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
+    let Some(samples) = Samples::of(&scan.spans(dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
     let samples = if bold { samples.bold(usize::try_from(right).ok()?, usize::try_from(up).ok()?) } else { samples };
     samples.levels()
 }

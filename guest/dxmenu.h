@@ -34,9 +34,6 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
-#if REAL_INPUT
-IMPORT HWND WINAPI WindowFromPoint(POINT point);
-#endif
 IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int max);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
 IMPORT int WINAPI GetSystemMetrics(int index);
@@ -328,28 +325,6 @@ static void mouse(DWORD flags) {
 }
 #endif
 
-#if REAL_INPUT
-/* ボタン `id` の真ん中にあるウィンドウのクラス。 */
-static void under(const char *name, int id) {
-    RECT r;
-    POINT at;
-    HWND found;
-    char text[64];
-    GetWindowRect(GetDlgItem(dialog, id), &r);
-    at.x = (r.left + r.right) / 2;
-    at.y = (r.top + r.bottom) / 2;
-    found = WindowFromPoint(at);
-    text[0] = 0;
-    GetClassNameA(found, text, sizeof text);
-    put(name);
-    put(" ");
-    word((DWORD)found);
-    put(" ");
-    put(text);
-    put("\r\n");
-}
-#endif
-
 /* ボタン `id` の中ほどで左ボタンを押す (`down`) か離す。 */
 static void button(int id, int down) {
     HWND target = GetDlgItem(dialog, id);
@@ -408,9 +383,7 @@ static void idle(void) {
         show("first");
 #if REAL_INPUT
         /* 他のアプリのウィンドウの後ろに出たダイアログを、活性化せずに一番前へ出す。 */
-        under("under", 1101);
         line("topmost", (DWORD)SetWindowPos(dialog, (HWND)-1, 0, 0, 0, 0, 0x0013u));
-        under("under", 1101);
 #endif
         button(1101, 1);
     } else if (stage == 2) {
@@ -451,12 +424,23 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         msg == 0x003Du || msg == 0x0060u || msg >= 0xC000u) {
         return 0;
     }
+#if REAL_INPUT
+    /* 押している間に届くポインタの動きの描き直し (WM_CTLCOLOR*) は、届く時が決まらない。 */
+    if (msg >= 0x0132u && msg <= 0x0138u) {
+        return 0;
+    }
+#endif
     put("msg ");
     put_hex(msg);
     put(" ");
     word(wparam);
     put(" ");
-    word((DWORD)lparam);
+    /* WM_ACTIVATEAPP の、他のアプリのスレッドの番号は機械による。 */
+    if (msg == 0x001Cu) {
+        put("thread");
+    } else {
+        word((DWORD)lparam);
+    }
     put(" visible=");
     put_hex((DWORD)IsWindowVisible(hwnd));
     if (msg == WM_WINDOWPOSCHANGING || msg == WM_WINDOWPOSCHANGED) {
@@ -500,6 +484,10 @@ void entry(void) {
     line("result", (DWORD)got);
     line("result.error", GetLastError());
     line("alive", (DWORD)IsWindow(dialog));
+#if REAL_INPUT
+    /* 最後の入力がマウスのままだと、次のゲストのダイアログが WM_UPDATEUISTATE を受ける。 */
+    line("input", take_last_input());
+#endif
     put(GUEST_NAME ": end\r\n");
     ExitProcess(42);
 }

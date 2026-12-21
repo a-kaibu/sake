@@ -1330,6 +1330,8 @@ sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
+sake::guests textstrike::any_working_host_matches_windows
+sake::guests textstrike::the_default_host_matches_windows
 sake::guests textsys::any_working_host_matches_windows
 sake::guests textsys::the_default_host_matches_windows
 sake::guests thickframe::any_working_host_matches_windows

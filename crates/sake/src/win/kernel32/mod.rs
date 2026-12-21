@@ -10,7 +10,7 @@ pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
 pub(super) mod condition;
-mod sortkey;
+pub(in crate::win) mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
 pub(super) mod dostime;

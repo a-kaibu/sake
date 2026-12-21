@@ -283,3 +283,92 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
 }
+
+/// ウィンドウ `hwnd` へ描く、フォント `font` (0 なら作ったときのフォント) を選んだ DC を gdi32 に作る。描ける範囲は `system`。
+///
+/// # 契約
+/// - 拒む: DC を作れなければ `Limit(Objects)`
+/// - 後: 新しいウィンドウの DC @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: フォントのハンドルはどの値でも (選ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Region, u32) -> Result<Hgdi, End>)]
+pub(super) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region, font: u32) -> Result<Hgdi, End> {
+    let dc = window_dc(ctx, hwnd, system)?;
+    let (win, _) = ctx.whole();
+    if font != 0 {
+        win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.font = Hgdi(font);
+    }
+    Ok(dc)
+}
+
+/// WM_CTLCOLOR* の既定の処理: DC `dc` の文字と背景の色を替え、背景のシステムの色の消えないブラシを返す。
+///
+/// # 契約
+/// - 拒む: DC でなければ `None`
+/// - 後: 文字の色が `text`、背景の色が `back` で、`back` のブラシのハンドル @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, super::syscolor::Color, super::syscolor::Color) -> Option<u32>)]
+pub(super) fn color_dc(ctx: &mut Ctx<'_, '_, User>, dc: u32, text: super::syscolor::Color, back: super::syscolor::Color) -> Option<u32> {
+    use super::syscolor::rgb;
+    let (win, _) = ctx.whole();
+    let state = win.gdi32.dc_state_mut(Hgdi(dc))?;
+    state.attributes.text = rgb(text).colorref();
+    state.attributes.background = rgb(back).colorref();
+    Some(win.gdi32.system_brush(back.index(), rgb(back)).0)
+}
+
+/// DC `dc` の色と、WM_CTLCOLOR* の答えのブラシ `brush` が、既定の処理 ([`color_dc`]) の置くもののままか。
+///
+/// # 契約
+/// - 拒む: DC が無ければ偽
+/// - 後: 文字の色が `text`、背景の色が `back`、`brush` がその背景の色の消えないブラシなら真 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, super::syscolor::Color, super::syscolor::Color) -> bool)]
+pub(super) fn default_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, brush: Hgdi, text: super::syscolor::Color, back: super::syscolor::Color) -> bool {
+    use super::syscolor::rgb;
+    let (win, _) = ctx.whole();
+    let expected = win.gdi32.system_brush(back.index(), rgb(back));
+    win.gdi32.dc_state_mut(dc).is_some_and(|state| state.attributes.text == rgb(text).colorref() && state.attributes.background == rgb(back).colorref()) && brush == expected
+}
+
+/// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::look::text_size`] の拒むもの
+/// - 後: その答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8]) -> Result<crate::win::gdi32::look::TextSize, End>)]
+pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<crate::win::gdi32::look::TextSize, End> {
+    crate::win::gdi32::look::text_size(&ctx.view().gdi32, dc.0, text)
+}
+
+/// DC `dc` にコントロールの絵 `ops` を描く ([`crate::win::gdi32::look::draw`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::look::draw`] の拒むもの
+/// - 後: [`crate::win::gdi32::look::draw`] と同じ @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::look::draw`] に従う
+pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win::gdi32::look::Op]) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::look::draw(&mut Ctx::new(win, env, at), dc.0, ops)
+}
+
+/// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。
+///
+/// # 契約
+/// - 拒む: 並びの順を測っていないバイトがあれば `None`
+/// - 後: kernel32 の並びの順 @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], crate::run::CodePage) -> Option<core::cmp::Ordering>)]
+pub(super) fn text_order(first: &[u8], second: &[u8], code_page: crate::run::CodePage) -> Option<core::cmp::Ordering> {
+    crate::win::kernel32::sortkey::text_order(first, second, code_page)
+}

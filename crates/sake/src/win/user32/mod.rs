@@ -545,6 +545,55 @@ pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> 
 }
 
 impl User {
+    /// 子のウィンドウ `hwnd` の親。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無いか、子でなければ `None`
+    /// - 後: 親 @test(sake::guests dxmenu::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn parent_of(&self, hwnd: Hwnd) -> Option<Hwnd> {
+        match self.windows.get(&hwnd)?.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        }
+    }
+
+    /// ウィンドウ `hwnd` の一番上の親 (子でなければ自分)。
+    ///
+    /// # 契約
+    /// - 後: 親を辿った、親の無いウィンドウ @test(sake::guests dxmenu::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn root_of(&self, hwnd: Hwnd) -> Hwnd {
+        let mut root = hwnd;
+        while let Some(parent) = self.parent_of(root) {
+            root = parent;
+        }
+        root
+    }
+
+    /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
+    ///
+    /// # 契約
+    /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
+    /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
+    /// - 変える: self.windows, self.placing
+    /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
+    pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
+        let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
+        let current = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?.window;
+        let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
+        let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
+        let mut family = family::descendants(self, hwnd);
+        family.push(hwnd);
+        for member in family {
+            if let Some(window) = self.windows.get_mut(&member) {
+                window.window = moved(window.window);
+                window.client = moved(window.client);
+            }
+        }
+        Ok(())
+    }
+
     /// 名前とモジュールでクラスを探す。
     ///
     /// # 契約

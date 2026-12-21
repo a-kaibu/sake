@@ -5,6 +5,7 @@
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
 use super::cleartype::Dropout;
+use super::strike::{self, Bitmap};
 use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, outline, tables_at};
 use std::rc::Rc;
 
@@ -342,6 +343,20 @@ impl FontFile {
         let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
         let bytes = glyf.bytes.get(start..end)?;
         if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
+    }
+
+    /// 面 `face` のグリフ `glyph` の、em が `ppem` 画素の大きさの埋め込みのビットマップ。
+    ///
+    /// # 契約
+    /// - 拒む: 面にその大きさが無いか、[`strike::bitmap`] の拒むものなら `None`
+    /// - 後: [`strike::bitmap`] の値 @test(strike::tests::every_menu_letter_matches_the_other_reader) @test(strike::tests::the_letters_without_a_bitmap_are_refused)
+    ///
+    /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u32, u16) -> Option<Bitmap>)]
+    pub(super) fn bitmap(&self, face: &Face, ppem: u32, glyph: u16) -> Option<Bitmap> {
+        let size = face.strikes.iter().position(|strike| u32::from(*strike) == ppem)?;
+        let tables = tables_at(&self.bytes, face.directory)?;
+        strike::bitmap(&tables.get(*b"EBLC")?, &tables.get(*b"EBDT")?, size, glyph)
     }
 }
 

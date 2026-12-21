@@ -2050,6 +2050,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "textstrike"
+about = "埋め込みのビットマップを使う大きさのシステムのフォントの文字の幅と画素を測るゲスト (`guest/textstrike.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showcursor"
 about = "カーソルの表示回数 (ShowCursor) をスレッドごとに確かめるゲスト (`guest/showcursor.c`)。"
 golden = true
@@ -2232,6 +2238,7 @@ golden = true
 name = "dxfont"
 about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "dxmenu"
@@ -2243,11 +2250,13 @@ codepage = 1252
 name = "dxmenuja"
 about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "dxclick"
 about = "前面でない見えるモーダルのダイアログのボタンを本物の入力 (SendInput) で押すゲスト (`guest/dxclick.c`、体験版 4907 の起動メニュー)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "dxsound"
