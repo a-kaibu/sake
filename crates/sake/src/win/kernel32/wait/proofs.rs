@@ -2,7 +2,9 @@
 
 use kome::Interruptible;
 
-use super::alerts;
+use super::{alerts, refused};
+use crate::win::cases::Kernel32Case;
+use crate::win::handles::Object;
 
 /// APC を積む API が無いので、警告可能かによらず待ちは割り込みを受けない。
 #[kani::proof]
@@ -10,4 +12,16 @@ use super::alerts;
 fn wait_alertable_without_apcs() {
     let alertable: u32 = kani::any();
     assert!(matches!(alerts(alertable), Interruptible::No));
+}
+
+/// 自分のプロセス・トークン・コンソールのハンドルは、どの権利でも待ちを扱わない使い方になる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wait_refused_handles() {
+    let access: u32 = kani::any();
+    assert!(matches!(refused(&Object::Token(access)), Some(Kernel32Case::WaitToken)));
+    assert!(matches!(refused(&Object::Process(access)), Some(Kernel32Case::WaitProcess)));
+    assert!(matches!(refused(&Object::ConsoleInput), Some(Kernel32Case::WaitFileOrConsole)));
+    let id: u32 = kani::any();
+    assert!(refused(&Object::Thread(id)).is_none());
 }

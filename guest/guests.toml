@@ -2168,6 +2168,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "swphide"
+about = "見える大きさ 0 のポップアップを SetWindowPos の SWP_HIDEWINDOW で隠すゲスト (`guest/swphide.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sysmenuvis"
 about = "WS_VISIBLE で作った見える大きさ 0 のポップアップのシステムメニュー (GetSystemMenu・DeleteMenu) を確かめるゲスト (`guest/sysmenuvis.c`、体験版 c02c の Delphi の TApplication)。"
 golden = true

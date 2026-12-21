@@ -120,6 +120,24 @@ pub(in crate::win) enum Waitable {
     Invalid,
 }
 
+/// 待ちを扱わないハンドルの中身 `object` の、扱わない使い方。待てる中身は `None`。
+///
+/// # 契約
+/// - 拒む: 待てる中身は `None`
+/// - 後: ファイルとコンソールは WaitFileOrConsole、レジストリのキーは RegistryKeyHandle、自分のプロセスは WaitProcess、トークンは WaitToken、他は `None` @kani(wait_refused_handles) @test(sake::guests waittimer::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
+#[flux_rs::spec(fn(&Object) -> Option<Kernel32Case>)]
+pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
+    match object {
+        Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) => Some(Kernel32Case::WaitFileOrConsole),
+        Object::Key(_) => Some(Kernel32Case::RegistryKeyHandle),
+        Object::Process(_) => Some(Kernel32Case::WaitProcess),
+        Object::Token(_) => Some(Kernel32Case::WaitToken),
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) => None,
+    }
+}
+
 /// ハンドル `handle` を待つときの中身。
 ///
 /// # 契約
@@ -136,10 +154,9 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
-        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => Waitable::Refused(Kernel32Case::WaitFileOrConsole),
-        Some(Object::Key(_)) => Waitable::Refused(Kernel32Case::RegistryKeyHandle),
-        Some(Object::Process(_)) => Waitable::Refused(Kernel32Case::WaitProcess),
-        Some(Object::Token(_)) => Waitable::Refused(Kernel32Case::WaitToken),
+        Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(_) | Object::Process(_) | Object::Token(_))) => {
+            Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
+        }
         None => Waitable::Invalid,
     })
 }

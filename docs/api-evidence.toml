@@ -1534,3 +1534,15 @@ apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
 clauses = []
 kani = "advapi_token_answer"
 domain = "GetTokenInformation の昇格の種類と昇格したか (OpenProcessToken が開いたトークンの権利)"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_hide_case"
+domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["kernel32!WaitForSingleObject"]
+clauses = []
+kani = "wait_refused_handles"
+domain = "待ちを扱わないハンドル"

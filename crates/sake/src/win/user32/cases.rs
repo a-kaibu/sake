@@ -119,6 +119,7 @@ cases! {
         GrayItemInPopup = "灰色のポップアップの中の項目",
         GrayTopItem = "灰色の最上段の項目",
         HiddenWindow = "隠れたウィンドウ",
+        HideUnmeasured = "SetWindowPos の SWP_HIDEWINDOW で、子のあるかトップレベルでない、または前面でない活性でない見えるウィンドウを隠す (Windows で測っていない)",
         HitTransparent = "下のウィンドウへ通す当たり (WM_NCHITTEST が HTTRANSPARENT)",
         IconHandlesExhausted = "尽きたアイコンのハンドル",
         IdOver16Bits = "16 ビットを超える ID",

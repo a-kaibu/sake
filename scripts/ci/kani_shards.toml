@@ -126,6 +126,7 @@ proofs = [
     "sake:advapi_sid_layout",
     "sake:user_in_send_ex",
     "sake:version_verify_answer",
+    "sake:user_hide_case",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -262,5 +263,6 @@ proofs = [
     "sake:advapi_token_member",
     "sake:version_condition_mask",
     "sake:advapi_token_answer",
+    "sake:wait_refused_handles",
   ],
 ]
