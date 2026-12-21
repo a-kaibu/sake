@@ -202,8 +202,7 @@ impl HostPath {
 /// - 後: 各々の UTF-16 の単位を `fold_unit` で写した名前 (冪等) @test(folding_follows_the_measured_upper_table) @test(sake::guests namecase::the_default_host_matches_windows)
 #[must_use]
 pub fn fold_name(name: &Wtf8) -> Wtf8 {
-    let units: Vec<u16> = name.to_units().into_iter().map(fold_unit).collect();
-    Wtf8::from_units(&units)
+    name.map_units(fold_unit)
 }
 
 /// 一つの符号点を名前の照合の大文字の表で写す。基本多言語面の文字と対になっていないサロゲートは一単位なので表で写し
@@ -216,7 +215,7 @@ pub fn fold_code_point(code: CodePoint) -> CodePoint {
     let mut units = Vec::with_capacity(2);
     code.push_units(&mut units);
     match units.as_slice() {
-        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().next().unwrap_or(code),
+        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().first().copied().unwrap_or(code),
         _ => code,
     }
 }

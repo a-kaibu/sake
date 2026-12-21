@@ -367,15 +367,17 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    let (dir, pattern) = match text.iter().rposition(|unit| separator(*unit)) {
-        Some(at) => {
-            let (head, tail) = text.split_at(at);
+    // 最後の区切りの後ろが型紙、前がディレクトリ (区切りが無ければ全てが型紙)。
+    let mut split = text.rsplitn(2, |unit| separator(*unit));
+    let pattern = split.next().unwrap_or_default();
+    let dir = match split.next() {
+        Some(head) => {
             let mut dir = head.to_vec();
             dir.push(BACKSLASH);
-            (resolve_units(&dir, current)?, tail.get(1..).unwrap_or_default())
+            resolve_units(&dir, current)?
         }
         None if text.get(1) == Some(&COLON) => return Err(PathError::Unsupported(Kernel32Case::DriveWithoutSeparator)),
-        None => (current.clone(), text.as_slice()),
+        None => current.clone(),
     };
     if pattern.is_empty() {
         return Err(PathError::Guest(WinError::INVALID_PARAMETER));
@@ -409,7 +411,7 @@ enum Glob {
 /// # 契約
 /// - 後: 各々の文字を変えた型紙 @test(dos_wildcards_match_like_windows)
 fn globs(pattern: &Wtf8) -> Vec<Glob> {
-    let codes: Vec<CodePoint> = pattern.code_points().collect();
+    let codes: Vec<CodePoint> = pattern.code_points();
     if codes.iter().map(|code| code.ascii()).eq([Some(b'*'), Some(b'.'), Some(b'*')]) {
         return vec![Glob::Star];
     }
@@ -477,7 +479,7 @@ fn glob_matches(globs: &[Glob], name: &[CodePoint]) -> bool {
 #[must_use]
 #[flux_rs::spec(fn(&Wtf8, &Wtf8) -> bool)]
 pub fn matches(pattern: &Wtf8, name: &Wtf8) -> bool {
-    let name: Vec<CodePoint> = name.code_points().collect();
+    let name: Vec<CodePoint> = name.code_points();
     glob_matches(&globs(pattern), &name)
 }
 

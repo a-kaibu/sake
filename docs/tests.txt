@@ -4,6 +4,7 @@ sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake text::tests::ascii_wide_text_is_only_ascii
 sake text::tests::code_points_follow_the_units
+sake text::tests::mapping_units_is_mapping_the_unit_sequence
 sake text::tests::names_without_lone_surrogates_are_strings
 sake text::tests::only_wtf8_bytes_are_names
 sake text::tests::order_follows_code_points

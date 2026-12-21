@@ -163,17 +163,11 @@ impl Wtf8 {
     #[must_use]
     #[flux_rs::spec(fn(&[u16]) -> Wtf8)]
     pub fn from_units(units: &[u16]) -> Wtf8 {
-        let mut bytes = Vec::with_capacity(units.len());
-        let mut rest = units;
-        while let Some((&first, tail)) = rest.split_first() {
-            let (code, next) = match tail.split_first() {
-                Some((&second, after)) if HIGH.contains(&first) && LOW.contains(&second) => (pair(first, second), after),
-                _ => (u32::from(first), tail),
-            };
-            push_code(&mut bytes, code);
-            rest = next;
+        let mut out = Joined { bytes: Vec::with_capacity(units.len()), high: None };
+        for &unit in units {
+            out.push(unit);
         }
-        Wtf8(bytes)
+        out.finish()
     }
 
     /// バイトの並びが WTF-8 なら、その名前。
@@ -237,10 +231,45 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: 前から順の符号点 (スカラー値か対になっていないサロゲート) @test(code_points_follow_the_units)
+    ///
+    /// 篩型で絞らない: 並びはどの長さでも (読み分けるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> CodePoints)]
-    pub fn code_points(&self) -> CodePoints<'_> {
-        CodePoints(&self.0)
+    #[flux_rs::spec(fn(&Self) -> Vec<CodePoint>)]
+    pub fn code_points(&self) -> Vec<CodePoint> {
+        let mut codes = Vec::with_capacity(self.0.len());
+        let mut rest = self.0.as_slice();
+        while let Some((code, after)) = next_code(rest) {
+            rest = after;
+            codes.push(code);
+        }
+        codes
+    }
+
+    /// 各々の UTF-16 の単位を `map` で写した名前。`Wtf8::from_units` に写した単位の並びを渡したのと同じ名前を、
+    /// 単位の並びを作らずに一度の確保で作る (名前の照合の度に呼ぶので)。
+    ///
+    /// # 契約
+    /// - 後: `Wtf8::from_units(&写した単位の並び)` と同じ名前 (写した後で組になるサロゲートは組にする) @test(mapping_units_is_mapping_the_unit_sequence)
+    ///
+    /// 篩型で絞らない: 並びはどの長さでも (写して足すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, fn(u16) -> u16) -> Wtf8)]
+    pub fn map_units(&self, map: fn(u16) -> u16) -> Wtf8 {
+        let mut out = Joined { bytes: Vec::with_capacity(self.0.len()), high: None };
+        let mut rest = self.0.as_slice();
+        while let Some((code, after)) = next_code(rest) {
+            rest = after;
+            match code {
+                CodePoint::Char(c) => {
+                    let mut units = [0u16; 2];
+                    for &unit in &*c.encode_utf16(&mut units) {
+                        out.push(map(unit));
+                    }
+                }
+                CodePoint::Lone(unit) => out.push(map(unit)),
+            }
+        }
+        out.finish()
     }
 
     /// UTF-16 の単位の並び。
@@ -253,7 +282,9 @@ impl Wtf8 {
     #[flux_rs::spec(fn(&Self) -> Vec<u16>)]
     pub fn to_units(&self) -> Vec<u16> {
         let mut units = Vec::with_capacity(self.0.len());
-        for code in self.code_points() {
+        let mut rest = self.0.as_slice();
+        while let Some((code, after)) = next_code(rest) {
+            rest = after;
             code.push_units(&mut units);
         }
         units
@@ -296,21 +327,69 @@ impl fmt::Debug for Wtf8 {
     }
 }
 
-/// [`Wtf8::code_points`] の繰り返し。
-#[derive(Clone, Debug)]
-pub struct CodePoints<'a>(&'a [u8]);
+/// 単位を一つずつ受け取って WTF-8 にする途中: 上位のサロゲートは次の単位を見るまで持っておく。
+struct Joined {
+    /// 書いたバイト。
+    bytes: Vec<u8>,
+    /// まだ書いていない上位のサロゲート。
+    high: Option<u16>,
+}
 
-impl Iterator for CodePoints<'_> {
-    type Item = CodePoint;
+impl Joined {
+    /// 単位を一つ足す。
+    ///
+    /// # 契約
+    /// - 後: 持っていた上位と下位のサロゲートは組の符号点で書き、他は持っていた上位を一つで書いてから単位を足す (上位なら持つ) @test(wide_text_round_trips_through_wtf8)
+    /// - 変える: self.bytes, self.high
+    ///
+    /// 篩型で絞らない: 単位は u16 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Self, u16))]
+    fn push(&mut self, unit: u16) {
+        match self.high.take() {
+            Some(high) if LOW.contains(&unit) => push_code(&mut self.bytes, pair(high, unit)),
+            held => {
+                if let Some(high) = held {
+                    push_code(&mut self.bytes, u32::from(high));
+                }
+                if HIGH.contains(&unit) {
+                    self.high = Some(unit);
+                } else {
+                    push_code(&mut self.bytes, u32::from(unit));
+                }
+            }
+        }
+    }
 
-    fn next(&mut self) -> Option<CodePoint> {
-        // 並びは作ったときに WTF-8 と確かめてあるので、読めない並びは来ない (来れば終わりにする)。
-        let (code, rest) = decode(self.0)?;
-        self.0 = rest;
-        Some(match char::from_u32(code) {
-            Some(c) => CodePoint::Char(c),
-            None => CodePoint::Lone(u16::try_from(code).ok()?),
-        })
+    /// 持っていた上位のサロゲートを一つで書いて、名前にする。
+    ///
+    /// # 契約
+    /// - 後: 書いたバイトの名前 @test(wide_text_round_trips_through_wtf8)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Self) -> Wtf8)]
+    fn finish(mut self) -> Wtf8 {
+        if let Some(high) = self.high {
+            push_code(&mut self.bytes, u32::from(high));
+        }
+        Wtf8(self.bytes)
+    }
+}
+
+/// 確かめた WTF-8 の並びの先頭の符号点と残り。
+///
+/// # 契約
+/// - 拒む: 空、WTF-8 でない並びは `None` @test(only_wtf8_bytes_are_names)
+/// - 後: 先頭の符号点 (スカラー値か対になっていないサロゲート) と残り @test(code_points_follow_the_units)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<(CodePoint, &[u8])>)]
+fn next_code(bytes: &[u8]) -> Option<(CodePoint, &[u8])> {
+    let (code, rest) = decode(bytes)?;
+    // 並びは作ったときに WTF-8 と確かめてあるので、0x10FFFF 以下でスカラー値でなければサロゲート (u16 に入る)。
+    match (char::from_u32(code), u16::try_from(code)) {
+        (Some(c), _) => Some((CodePoint::Char(c), rest)),
+        (None, Ok(unit)) => Some((CodePoint::Lone(unit), rest)),
+        (None, Err(_)) => None,
     }
 }
 
@@ -440,6 +519,23 @@ mod tests {
         }
 
         #[test]
+        fn mapping_units_is_mapping_the_unit_sequence(units in units()) {
+            // 写す関数は固定の表と、サロゲートを作りうる関数 (写した後で組になる場合も確かめる)。
+            fn swap(unit: u16) -> u16 {
+                match unit {
+                    0x0041 => 0xD800,
+                    0x0042 => 0xDC00,
+                    0xD800..=0xDFFF => 0x0058,
+                    other => other.wrapping_add(1),
+                }
+            }
+            let name = Wtf8::from_units(&units);
+            let mapped: Vec<u16> = units.iter().map(|&unit| swap(unit)).collect();
+            prop_assert_eq!(name.map_units(swap), Wtf8::from_units(&mapped));
+            prop_assert_eq!(name.map_units(std::convert::identity), name.clone());
+        }
+
+        #[test]
         fn only_wtf8_bytes_are_names(bytes in proptest::collection::vec(any::<u8>(), 0..16)) {
             // WTF-8 の名前はちょうど、何かの単位の並びを WTF-8 にしたもの。
             match Wtf8::from_bytes(bytes.clone()) {
@@ -451,7 +547,7 @@ mod tests {
         #[test]
         fn order_follows_code_points(a in units(), b in units()) {
             let (x, y) = (Wtf8::from_units(&a), Wtf8::from_units(&b));
-            let points = |name: &Wtf8| name.code_points().map(|code| match code { CodePoint::Char(c) => u32::from(c), CodePoint::Lone(unit) => u32::from(unit) }).collect::<Vec<u32>>();
+            let points = |name: &Wtf8| name.code_points().into_iter().map(|code| match code { CodePoint::Char(c) => u32::from(c), CodePoint::Lone(unit) => u32::from(unit) }).collect::<Vec<u32>>();
             prop_assert_eq!(x.cmp(&y), points(&x).cmp(&points(&y)));
         }
     }
@@ -459,7 +555,7 @@ mod tests {
     #[test]
     fn code_points_follow_the_units() {
         let name = Wtf8::from_units(&[0x41, 0xD800, 0xD83D, 0xDE00, 0xDC00, 0xD800]);
-        let codes: Vec<CodePoint> = name.code_points().collect();
+        let codes: Vec<CodePoint> = name.code_points();
         assert_eq!(codes, [CodePoint::Char('A'), CodePoint::Lone(0xD800), CodePoint::Char('😀'), CodePoint::Lone(0xDC00), CodePoint::Lone(0xD800)]);
         assert_eq!(codes.iter().map(|code| code.ascii()).collect::<Vec<_>>(), [Some(b'A'), None, None, None, None]);
         assert_eq!(name.as_bytes(), [0x41, 0xED, 0xA0, 0x80, 0xF0, 0x9F, 0x98, 0x80, 0xED, 0xB0, 0x80, 0xED, 0xA0, 0x80]);
