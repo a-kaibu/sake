@@ -78,19 +78,7 @@ fn folders_wide_errors() {
     } else {
         assert_eq!(mapped, WinError(code));
     }
-    let all = [
-        StorageError::NotFound,
-        StorageError::PathNotFound,
-        StorageError::AccessDenied,
-        StorageError::IsDirectory,
-        StorageError::AlreadyExists,
-        StorageError::NotEmpty,
-        StorageError::NotDirectory,
-        StorageError::Failed,
-    ];
-    let index: usize = kani::any();
-    kani::assume(index < all.len());
-    let error = all[index];
+    let error = any_storage_error();
     let expected = match error {
         StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
         StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
@@ -115,6 +103,21 @@ fn file_attribute_bits_of_files() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn folders_delete_file_errors() {
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AccessDenied | StorageError::IsDirectory => Some(WinError::ACCESS_DENIED),
+        StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
+    };
+    assert_eq!(guest_error(Change::RemoveFile, error), expected);
+}
+
+/// 任意の記憶域の失敗 (どの種類も選びうる)。
+///
+/// # 契約
+/// - 後: StorageError のどれか一つ
+fn any_storage_error() -> StorageError {
     let all = [
         StorageError::NotFound,
         StorageError::PathNotFound,
@@ -127,12 +130,5 @@ fn folders_delete_file_errors() {
     ];
     let index: usize = kani::any();
     kani::assume(index < all.len());
-    let error = all[index];
-    let expected = match error {
-        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
-        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
-        StorageError::AccessDenied | StorageError::IsDirectory => Some(WinError::ACCESS_DENIED),
-        StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
-    };
-    assert_eq!(guest_error(Change::RemoveFile, error), expected);
+    all[index]
 }
