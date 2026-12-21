@@ -9,7 +9,7 @@
  *   ミリ秒 (四捨五入) を書く。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、どれも 5 回測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
+ * 実機は実行ごとに揺れるので、5 回測った中央の値を書く (sleep1.run は 20 回続けた 10 組の最も短い組)。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
  * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
  * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
@@ -129,18 +129,25 @@ static Sample sleep_millis(DWORD millis) {
     return sample;
 }
 
-/* Sleep(`millis`) を 20 回続けた 1 回あたりのミリ秒 (四捨五入)。 */
-static Sample sleep_run(DWORD millis) {
-    Sample sample;
-    DWORD start;
-    DWORD round;
-    align();
-    start = counter();
-    for (round = 0; round < 20u; round++) {
-        Sleep(millis);
+/* Sleep(`millis`) を 20 回続けた 1 回あたりのミリ秒 (四捨五入)。10 組のうち最も短い組で決める: 混んだ機械では
+ * 割り込みの間に起きられず次の割り込みまで延びる回があるが、続けた Sleep が割り込みの数より早く終わることは無いので、
+ * 揺れは長い側にしか出ない (細かい割り込みで早く解ければ、最も短い組が必ずそれを示す)。 */
+static DWORD shortest_run(DWORD millis) {
+    DWORD shortest = 0xFFFFFFFFu;
+    DWORD run;
+    for (run = 0; run < 10u; run++) {
+        DWORD start;
+        DWORD taken;
+        DWORD round;
+        align();
+        start = counter();
+        for (round = 0; round < 20u; round++) {
+            Sleep(millis);
+        }
+        taken = counter() - start;
+        shortest = taken < shortest ? taken : shortest;
     }
-    sample.value = ((counter() - start) * 5u / ticks_per_milli + 50u) / 100u;
-    return sample;
+    return (shortest * 5u / ticks_per_milli + 50u) / 100u;
 }
 
 void entry(void) {
@@ -170,7 +177,7 @@ void entry(void) {
     line("sleep16.interrupts", middle(sleep_interrupts, 16));
     line("sleep30.interrupts", middle(sleep_interrupts, 30));
     line("sleep32.interrupts", middle(sleep_interrupts, 32));
-    line("sleep1.run", middle(sleep_run, 1));
+    line("sleep1.run", shortest_run(1));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     line("wait1.interrupts", middle(wait_interrupts, 1));
     line("wait1.result", wait_result);
