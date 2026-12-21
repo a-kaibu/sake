@@ -2236,3 +2236,13 @@ golden = true
 name = "attrex"
 about = "GetFileAttributesExW の、ファイル・ディレクトリ・無い名前・不正な名前のゲスト (`guest/attrex.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "filetimes"
+about = "ファイルの時刻と番号が、作る・書く・置き換える・切り詰める・写す・移す・消して作り直すで動くか、空いた名前の作った時刻を継ぐかのゲスト (`guest/filetimes.c`、体験版 35b2)。15 秒の前後を確かめるので Windows 実機で 20 秒ほど眠る。"
+golden = true
+
+[[guest]]
+name = "deskname"
+about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィンドウステーションの名前 (GetThreadDesktop・GetProcessWindowStation・GetUserObjectInformationA・W)、画面の DPI (GetDpiForMonitor) のゲスト (`guest/deskname.c`、体験版 35b2)。"
+golden = true

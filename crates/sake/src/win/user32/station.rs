@@ -1,0 +1,229 @@
+//! デスクトップとウィンドウステーション (user32 の `GetThreadDesktop`・`GetProcessWindowStation`・`GetUserObjectInformationA`・
+//! `GetUserObjectInformationW`)。Windows 実機 (808、guest/deskname.golden) で測った:
+//!
+//! - どちらも尋ねるたびに同じハンドルを返し、最後のエラーは変えない。デスクトップの名前は `Default`、ウィンドウステーションは `WinSta0`。
+//! - 名前か種類の文字列の入る入れ物なら TRUE で、大きさは A 版は ANSI の、W 版は UTF-16 の (終わりの 0 を含む) バイト。入らなければ
+//!   ERROR_INSUFFICIENT_BUFFER で何も書かず、大きさは A 版でも UTF-16 のもの。
+//! - NULL のハンドルは何も書かず、最後のエラーも変えずに FALSE。イベントのハンドルは大きさに 0 を書いて ERROR_INVALID_FUNCTION。
+
+#[cfg(kani)]
+mod proofs;
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::handles::{Handle, Object};
+use crate::win::user32::User;
+
+/// 関数の表。
+pub static APIS: [Api; 4] = [
+    api!(User32, "GetProcessWindowStation", get_process_window_station),
+    api!(User32, "GetThreadDesktop", get_thread_desktop),
+    api!(User32, "GetUserObjectInformationA", get_user_object_information_a),
+    api!(User32, "GetUserObjectInformationW", get_user_object_information_w),
+];
+
+/// UOI_NAME。
+const NAME: u32 = 2;
+/// UOI_TYPE。
+const TYPE: u32 = 3;
+
+/// 渡したハンドル (初めて尋ねたときに作り、閉じない)。
+#[derive(Debug, Default)]
+pub struct Handed {
+    desktop: Option<Handle>,
+    station: Option<Handle>,
+}
+
+/// 名前のある user32 のもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Named {
+    Desktop,
+    Station,
+}
+
+impl Named {
+    /// `index` (UOI_NAME・UOI_TYPE) の文字列。
+    ///
+    /// # 契約
+    /// - 拒む: 他の `index` は `None`
+    /// - 後: 名前か種類 (ASCII) @kani(user_object_texts) @test(sake::guests deskname::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
+    #[flux_rs::spec(fn(Named, u32) -> Option<&str>)]
+    const fn text(self, index: u32) -> Option<&'static str> {
+        match (self, index) {
+            (Named::Desktop, NAME) => Some("Default"),
+            (Named::Desktop, TYPE) => Some("Desktop"),
+            (Named::Station, NAME) => Some("WinSta0"),
+            (Named::Station, TYPE) => Some("WindowStation"),
+            _ => None,
+        }
+    }
+}
+
+/// 文字列の単位の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Width {
+    /// A 版 (1 バイト)。
+    Ansi,
+    /// W 版 (2 バイト)。
+    Wide,
+}
+
+/// 長さ `len` の ASCII の文字列を `length` バイトの入れ物へ書くときの答え: 入るなら `Ok`、入らなければ `Err`。どちらも `*needed` に書く大きさ。
+///
+/// # 契約
+/// - 拒む: 終わりの 0 を含めた文字列が入らなければ、UTF-16 の大きさの `Err`
+/// - 後: 入れば、`width` の大きさの `Ok` @kani(user_object_sizes) @test(sake::guests deskname::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, Width, u32) -> Result<u32, u32>)]
+const fn sized(len: u32, width: Width, length: u32) -> Result<u32, u32> {
+    let units = len.saturating_add(1);
+    let wide = units.saturating_mul(2);
+    let needed = match width {
+        Width::Ansi => units,
+        Width::Wide => wide,
+    };
+    if length < needed { Err(wide) } else { Ok(needed) }
+}
+
+/// 覚えている `kept` のハンドルか、無ければ作った `object` のハンドル。
+///
+/// # 契約
+/// - 拒む: ハンドルの表が尽きたら `End`
+/// - 後: 二度目からは同じハンドル @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn handed(ctx: &mut Ctx<'_, '_, User>, kept: fn(&mut Handed) -> &mut Option<Handle>, object: Object) -> Result<Reply, End> {
+    if let Some(handle) = *kept(&mut ctx.dll_mut().station) {
+        return Ok(Reply::Return(handle.0));
+    }
+    let handle = ctx.parts().1.handles.insert(object).ok_or(End::Limit(kome::Resource::Objects))?;
+    *kept(&mut ctx.dll_mut().station) = Some(handle);
+    Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
+/// - 拒む: ハンドルの表が尽きたら `End`
+/// - 後: プロセスのウィンドウステーションの、いつも同じハンドル (最後のエラーは変えない) @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn get_process_window_station(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    handed(ctx, |handed| &mut handed.station, Object::Station)
+}
+
+/// # 契約
+/// - 拒む: 0 でない、プロセスのスレッドでない番号 (Windows で測っていない) は `Unsupported`。ハンドルの表が尽きたら `End`
+/// - 後: プロセスのスレッドの番号なら、いつも同じデスクトップのハンドル。0 は NULL (どちらも最後のエラーは変えない) @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn get_thread_desktop(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result<Reply, End> {
+    if thread == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if !ctx.core().threads.values().any(|entry| entry.id == thread) {
+        return Err(unsupported("GetThreadDesktop", User32Case::DesktopOfOtherThread));
+    }
+    handed(ctx, |handed| &mut handed.desktop, Object::Desktop)
+}
+
+/// GetUserObjectInformation の引数。
+struct Query {
+    object: u32,
+    index: u32,
+    data: u32,
+    length: u32,
+    needed: u32,
+}
+
+/// `*needed` に大きさを書く (NULL なら書かない)。
+///
+/// # 契約
+/// - 拒む: 書けない受け取り先は `api` の `Unsupported`
+/// - 後: `needed` が NULL でなければ `size` を書く @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<(), End>)]
+fn put_needed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, needed: u32, size: u32) -> Result<(), End> {
+    if needed == 0 {
+        return Ok(());
+    }
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(needed), size).or_unsupported(api, User32Case::UnwritableReceiver)
+}
+
+/// A 版か W 版の GetUserObjectInformation。
+///
+/// # 契約
+/// - 拒む: 名前と種類の他の `index`、デスクトップ・ウィンドウステーション・イベントでないハンドル (どちらも Windows で測っていない)、書けない受け取り先は `api` の `Unsupported`
+/// - 後: NULL のハンドルは何も書かず FALSE (最後のエラーは変えない)。イベントは `*needed` に 0 を書いて ERROR_INVALID_FUNCTION で FALSE。他は文字列が入れば書いて TRUE (最後のエラーは変えない)、入らなければ ERROR_INSUFFICIENT_BUFFER で FALSE。`*needed` は [`sized`] の大きさ @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn information(ctx: &mut Ctx<'_, '_, User>, api: &'static str, width: Width, query: &Query) -> Result<Reply, End> {
+    if query.object == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let named = match ctx.core().handles.get(Handle(query.object)) {
+        Some(Object::Desktop) => Named::Desktop,
+        Some(Object::Station) => Named::Station,
+        Some(Object::Event(_)) => {
+            put_needed(ctx, api, query.needed, 0)?;
+            return ctx.fail(WinError::INVALID_FUNCTION, FALSE);
+        }
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
+            return Err(unsupported(api, User32Case::InformationOfOtherObject));
+        }
+    };
+    let text = named.text(query.index).ok_or(unsupported(api, User32Case::OtherObjectInformation))?;
+    let len = u32::try_from(text.len()).map_err(|_| crate::win::state("名前の長さ"))?;
+    match sized(len, width, query.length) {
+        Ok(size) => {
+            let bytes: Vec<u8> = match width {
+                Width::Ansi => text.bytes().chain([0]).collect(),
+                Width::Wide => text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(),
+            };
+            abi::write_bytes(ctx.process(), ctx.env(), Va::new(query.data), &bytes).or_unsupported(api, User32Case::UnwritableReceiver)?;
+            put_needed(ctx, api, query.needed, size)?;
+            Ok(Reply::Return(TRUE))
+        }
+        Err(size) => {
+            put_needed(ctx, api, query.needed, size)?;
+            ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE)
+        }
+    }
+}
+
+/// # 契約
+/// - 拒む: [`information`] の拒むもの
+/// - 後: [`information`] の A 版の答え @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_user_object_information_a(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    information(ctx, "GetUserObjectInformationA", Width::Ansi, &Query { object, index, data, length, needed })
+}
+
+/// # 契約
+/// - 拒む: [`information`] の拒むもの
+/// - 後: [`information`] の W 版の答え @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_user_object_information_w(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    information(ctx, "GetUserObjectInformationW", Width::Wide, &Query { object, index, data, length, needed })
+}

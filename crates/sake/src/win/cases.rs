@@ -26,6 +26,7 @@ pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
+pub use super::shcore::cases::ShcoreCase;
 pub use super::comctl32::cases::Comctl32Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
@@ -118,6 +119,8 @@ pub enum Case {
     Mpr(MprCase),
     /// combase の使い方。
     Combase(CombaseCase),
+    /// shcore の使い方。
+    Shcore(ShcoreCase),
     /// comctl32 の使い方。
     Comctl32(Comctl32Case),
     /// ws2_32 の使い方。

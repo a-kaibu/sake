@@ -65,6 +65,10 @@ static void device(const char *name, LPCSTR of, DWORD index, DWORD size, DWORD f
         put(found.name[0] == FILL ? "kept" : found.name[0] ? "some" : "empty");
         put(" flags=");
         put(found.flags == 0x5A5A5A5Au ? "kept" : "written");
+        for (result = 1, i = 4; i < sizeof found; i++) {
+            result &= bytes[i] == 0;
+        }
+        put(result ? " zero" : " other");
     }
     put("\r\n");
 }
@@ -98,6 +102,7 @@ void entry(void) {
     put("deskname: start\r\n");
     device("adapter.0", NULL, 0, sizeof(DEVICE), 0);
     device("monitor.0", "\\\\.\\DISPLAY1", 0, sizeof(DEVICE), 0);
+    device("monitor.lower", "\\\\.\\display1", 0, sizeof(DEVICE), 0);
     device("monitor.100", "\\\\.\\DISPLAY1", 100, sizeof(DEVICE), 0);
     device("adapter.1000", NULL, 1000, sizeof(DEVICE), 0);
     device("adapter.name", "nothing", 0, sizeof(DEVICE), 0);

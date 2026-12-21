@@ -62,6 +62,8 @@ pub enum Dll {
     Oleaut32,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
     Sake,
+    /// 画面の DPI。
+    Shcore,
     /// 特別なフォルダ。
     Shell32,
     /// ウィンドウ・メッセージ・入力・資源。
@@ -80,7 +82,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 19] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -100,6 +102,7 @@ impl Dll {
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
             Dll::Sake => "sake",
+            Dll::Shcore => "shcore",
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
             Dll::Version => "version",
@@ -131,6 +134,7 @@ impl Dll {
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
             Dll::Sake => &super::crt::TABLES,
+            Dll::Shcore => &super::shcore::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,

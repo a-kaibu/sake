@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::host::{FileToken, HostPath, Namespace};
 use crate::svc::attributes::Marks;
-use crate::svc::stamps::Stamps;
+use crate::svc::stamps::{Entry, Stamps};
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -157,14 +157,17 @@ impl Files {
         }
     }
 
-    /// 道筋 `path` の名前の属性と時刻と番号を忘れる (消したとき)。
+    /// 道筋 `path` の `entry` を時刻 `now` に消した。属性と時刻と番号を忘れる。
     ///
     /// # 契約
-    /// - 後: `path` の印と時刻と番号は覚えていない @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 後: `path` の印は覚えておらず、時刻と番号は [`Stamps::forget`] の通り @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self.marks, self.stamps
-    pub fn unmark(&mut self, path: &HostPath) {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, Entry, u64))]
+    pub fn removed(&mut self, path: &HostPath, entry: Entry, now: u64) {
         self.marks.remove(path);
-        self.stamps.forget(path);
+        self.stamps.forget(path, entry, now);
     }
 
     /// 道筋 `path` の名前の覚えている属性。
@@ -221,16 +224,19 @@ impl Files {
         self.open.values().any(|file| file.path == *path)
     }
 
-    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・属性・時刻と番号を `to` の下へ付け替え、移す前の `to` のものを忘れる。
+    /// 記憶域で `from` を時刻 `now` に `to` へ移した (MoveFileA)。`over` は `to` に置き換えたファイルが在ったか。`from` とその下の開いたファイルの道筋・長さ・属性・時刻と番号を `to` の下へ付け替え、移す前の `to` のものを忘れる。
     ///
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
     /// - 後: `from` で始まる道筋の開いたもの・長さ・属性・時刻と番号は、同じ残りを `to` に付けた道筋のものになる。`to` の前のものは消える @test(open_files_follow_the_model)
     /// - 変える: self.open, self.lengths, self.marks, self.stamps
-    pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
+    pub fn renamed(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
         self.lengths.remove(to);
         self.marks.remove(to);
-        self.stamps.renamed(from, to);
+        self.stamps.renamed(from, to, over, now);
         for file in self.open.values_mut() {
             if let Some(path) = rebased(&file.path, from, to) {
                 file.path = path;

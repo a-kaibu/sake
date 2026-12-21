@@ -48,20 +48,20 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 ///
 /// # 契約
 /// - 前: `object` は `handle` の指すもの @caller
-/// - 拒む: レジストリのキーのハンドルは `Unsupported`。放す途中の失敗なら `End`
+/// - 拒む: レジストリのキー・デスクトップ・ウィンドウステーションのハンドルは `Unsupported`。放す途中の失敗なら `End`
 /// - 後: ハンドルは無くなり、指すもののハンドルの数が一つ減る (最後なら放す) @test(sake::guests dupself::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
 pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) -> Result<(), End> {
     let process = ctx.process();
-    if let Object::Key(..) = object {
-        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
+    if let Object::Key(..) | Object::Desktop | Object::Station = object {
+        return Err(unsupported("CloseHandle", Kernel32Case::RegistryOrDesktopHandle));
     }
     ctx.parts().1.handles.remove(handle);
     match object {
         Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
-        Object::Key(..) => return Err(state("確かめた後で消したハンドルがキーになった")),
+        Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::File(key) => {
             let (_, core, env) = ctx.parts();
             core.files.close(key, env.host);

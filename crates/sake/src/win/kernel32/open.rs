@@ -9,7 +9,7 @@ use kome::Resource;
 
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{Chars, Named, read_name, read_path_in};
+use crate::win::kernel32::folders::{Chars, Named, length_of, read_name, read_path_in};
 use crate::win::kernel32::path::absent_device;
 use crate::win::handles::Object;
 use crate::win::Reply;
@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
+use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -213,6 +214,8 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if ctx.core().files.conflicts(&folded, read, write, share) {
         return ctx.fail(WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
+    // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
+    let stamped = how != TRUNCATE_EXISTING || length_of(ctx, &path) != Ok(0);
     let opened = match ctx.env().host.open(&path, OpenHow { read, write, create, truncate }) {
         Ok(opened) => opened,
         Err(error) => {
@@ -229,14 +232,14 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if let Some(marks) = marks_after(before, opened.existed, how, flags) {
         ctx.parts().1.files.mark(folded.clone(), Marks::File(marks));
     }
-    if !opened.existed || truncate {
+    if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
         let now = ctx.env().host.wall().utc;
         let stamps = ctx.parts().1.files.stamps();
         if opened.existed {
             stamps.wrote(&folded, now);
         } else {
-            stamps.born(folded.clone(), now);
+            stamps.born(folded.clone(), Entry::File, now);
         }
     }
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);

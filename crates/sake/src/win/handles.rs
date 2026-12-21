@@ -39,6 +39,10 @@ pub enum Object {
     Timer(super::kernel32::waitable::WaitableTimer),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
+    /// スレッドのデスクトップ (`GetThreadDesktop`)。
+    Desktop,
+    /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
+    Station,
 }
 
 /// ハンドルの表。

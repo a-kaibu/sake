@@ -1,7 +1,14 @@
 //! 名前 (ファイルとディレクトリ) の時刻と番号。
 //!
 //! sake の記憶域は時刻も番号も持たないので、実行の間だけ道筋ごとに覚える。作ったことも書いたことも無い名前は、初めて尋ねた
-//! 時刻に作ったものとする (実機の時刻は実行のたびに違うので、比べられるのは前後と同じかどうかだけ、guest/filetimes.golden)。
+//! 時刻に作ったものとする (実機の時刻は実行のたびに違うので、比べられるのは前後と同じかどうかだけ)。
+//!
+//! 時刻の動き方は Windows 実機 (808、guest/filetimes.golden) で測った:
+//!
+//! - 書く・置き換える・上に写す、は作った時刻と番号を残す。写したファイルの書いた時刻は元のもの。移したものは時刻も番号もそのまま。
+//! - 消すか移して空いた名前に、[`TUNNEL`] の間に作るか移したファイルは、前のファイルの作った時刻を継ぐ (NTFS のトンネリング)。番号は
+//!   継がない。消したディレクトリの時刻は継がない。
+//! - 中の名前を作る・消す・移すと、そのディレクトリの書いた時刻が動く。中のファイルに書いても動かない。
 
 use std::collections::BTreeMap;
 
@@ -33,10 +40,56 @@ impl Stamp {
     }
 }
 
+/// 空いた名前の作った時刻を覚えている長さ (15 秒、100 ナノ秒の単位)。
+pub const TUNNEL: u64 = 150_000_000;
+
+/// 空いた名前の前のファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Left {
+    /// 作った時刻。
+    created: u64,
+    /// 空いた時刻。
+    at: u64,
+}
+
+impl Left {
+    /// 時刻 `now` にその名前に作ったファイルが継ぐ作った時刻。
+    ///
+    /// # 契約
+    /// - 拒む: 空いてから [`TUNNEL`] を過ぎていれば `None`
+    /// - 後: 前のファイルの作った時刻 (時計が戻っていれば、まだ過ぎていない) @kani(stamp_tunnel) @test(sake::guests filetimes::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, u64) -> Option<u64>)]
+    const fn heir(self, now: u64) -> Option<u64> {
+        if now.saturating_sub(self.at) > TUNNEL { None } else { Some(self.created) }
+    }
+}
+
+/// 名前の付いたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entry {
+    /// ファイル。
+    File,
+    /// ディレクトリ。
+    Directory,
+}
+
+/// `path` のあるディレクトリ。
+///
+/// # 契約
+/// - 拒む: 根なら `None`
+/// - 後: 最後の部分を除いた道筋 @test(open_files_follow_the_model)
+fn parent(path: &HostPath) -> Option<HostPath> {
+    path.parts().split_last().map(|(_, above)| HostPath::new(above.to_vec()))
+}
+
 /// 時刻と番号の表。道筋は大文字と小文字の違いを除いた形。
 #[derive(Debug, Default)]
 pub struct Stamps {
     known: BTreeMap<HostPath, Stamp>,
+    /// 空いた名前の前のファイル ([`TUNNEL`] の間)。
+    left: BTreeMap<HostPath, Left>,
     /// 最後に渡した番号。
     last: u64,
 }
@@ -53,23 +106,67 @@ impl Stamps {
     pub fn of(&mut self, path: &HostPath, now: u64) -> Stamp {
         match self.known.get(path) {
             Some(stamp) => *stamp,
-            None => self.born(path.clone(), now),
+            None => self.fresh(path.clone(), now, now),
         }
     }
 
-    /// 道筋 `path` を時刻 `now` に作った。
+    /// 道筋 `path` を新しい番号で覚える。
     ///
     /// # 契約
-    /// - 後: `path` は新しい番号で、作った時刻も書いた時刻も `now` のものになり、それを返す @test(open_files_follow_the_model)
+    /// - 後: `path` は新しい番号で、作った時刻が `created`、書いた時刻が `now` のものになり、それを返す @test(open_files_follow_the_model)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, HostPath, u64) -> Stamp)]
-    pub fn born(&mut self, path: HostPath, now: u64) -> Stamp {
+    #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64) -> Stamp)]
+    fn fresh(&mut self, path: HostPath, created: u64, now: u64) -> Stamp {
         self.last = self.last.wrapping_add(1);
-        let stamp = Stamp { created: now, written: now, number: self.last };
+        let stamp = Stamp { created, written: now, number: self.last };
         self.known.insert(path, stamp);
         stamp
+    }
+
+    /// 道筋 `path` のあるディレクトリの中の名前が時刻 `now` に変わった。
+    ///
+    /// # 契約
+    /// - 後: 根でなければ、`path` のあるディレクトリの書いた時刻が `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, u64))]
+    fn touch_above(&mut self, path: &HostPath, now: u64) {
+        if let Some(above) = parent(path) {
+            self.wrote(&above, now);
+        }
+    }
+
+    /// 名前 `path` が時刻 `now` に空き、前のファイルの作った時刻は `created` だった。期限を過ぎたものは忘れる。
+    ///
+    /// # 契約
+    /// - 後: `path` の前のファイルを覚え、[`TUNNEL`] を過ぎたものを忘れる @test(open_files_follow_the_model)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64))]
+    fn leave(&mut self, path: HostPath, created: u64, now: u64) {
+        self.left.retain(|_, left| left.heir(now).is_some());
+        self.left.insert(path, Left { created, at: now });
+    }
+
+    /// 道筋 `path` に `entry` を時刻 `now` に作った。
+    ///
+    /// # 契約
+    /// - 後: `path` は新しい番号で、書いた時刻が `now`、作った時刻が `now` (ファイルで、同じ名前のファイルが空いてから [`TUNNEL`] の間なら前のファイルのもの) のものになり、それを返す。あるディレクトリの書いた時刻も `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, HostPath, Entry, u64) -> Stamp)]
+    pub fn born(&mut self, path: HostPath, entry: Entry, now: u64) -> Stamp {
+        self.touch_above(&path, now);
+        let created = match entry {
+            Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).unwrap_or(now),
+            Entry::Directory => now,
+        };
+        self.fresh(path, created, now)
     }
 
     /// 道筋 `path` のファイルを時刻 `now` に書いた。
@@ -85,37 +182,60 @@ impl Stamps {
         self.known.insert(path.clone(), Stamp { written: now, ..stamp });
     }
 
-    /// `from` のファイルを時刻 `now` に `to` へ写した (CopyFile)。
+    /// `from` のファイルを時刻 `now` に `to` へ写した (CopyFile)。`over` は `to` が前から在ったか。
     ///
     /// # 契約
-    /// - 後: `to` の書いた時刻は `from` の書いた時刻になる (作った時刻と番号は、前から在ればそのまま、無ければ `now` に作ったもの) @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 後: `to` の書いた時刻は `from` の書いた時刻になる (作った時刻と番号は、前から在ればそのまま、無ければ [`Stamps::born`] のもの) @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, u64))]
-    pub fn copied(&mut self, from: &HostPath, to: &HostPath, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
+    pub fn copied(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
         let written = self.of(from, now).written;
-        let stamp = self.of(to, now);
+        let stamp = if over { self.of(to, now) } else { self.born(to.clone(), Entry::File, now) };
         self.known.insert(to.clone(), Stamp { written, ..stamp });
     }
 
-    /// 道筋 `path` の名前を消した。
+    /// 道筋 `path` の `entry` を時刻 `now` に消した。
     ///
     /// # 契約
-    /// - 後: `path` を覚えていない @test(open_files_follow_the_model)
+    /// - 後: `path` を覚えておらず、ファイルなら空いた名前の作った時刻を覚え、あるディレクトリの書いた時刻が `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self
-    pub fn forget(&mut self, path: &HostPath) {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, Entry, u64))]
+    pub fn forget(&mut self, path: &HostPath, entry: Entry, now: u64) {
+        let gone = self.of(path, now);
         self.known.remove(path);
+        match entry {
+            Entry::File => self.leave(path.clone(), gone.created, now),
+            Entry::Directory => {}
+        }
+        self.touch_above(path, now);
     }
 
-    /// `from` を `to` へ移した。
+    /// `from` を時刻 `now` に `to` へ移した。`over` は `to` に置き換えたファイルが在ったか。
     ///
     /// # 契約
-    /// - 後: `to` の前のものを忘れ、`from` とその下のものは同じ残りを `to` に付けた道筋のものになる @test(open_files_follow_the_model)
+    /// - 前: `from` と `to` は違う道筋 @caller
+    /// - 後: `over` なら `to` の前のファイルを消したことにする。`from` とその下のものは同じ残りを `to` に付けた道筋のものになり、`to` は空いた名前の作った時刻を (在れば) 継ぐ。`from` は空いた名前になり、二つのディレクトリの書いた時刻が `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self
-    pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
+    pub fn renamed(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
+        let moved = self.of(from, now);
+        if over {
+            self.forget(to, Entry::File, now);
+        }
         self.known.remove(to);
+        self.leave(from.clone(), moved.created, now);
         self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (rebased(&path, from, to).unwrap_or(path), stamp)).collect();
+        if let Some(created) = self.left.get(to).and_then(|left| left.heir(now)) {
+            self.known.insert(to.clone(), Stamp { created, ..moved });
+        }
+        self.touch_above(from, now);
+        self.touch_above(to, now);
     }
 }
 

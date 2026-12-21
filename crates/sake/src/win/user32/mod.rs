@@ -34,6 +34,8 @@ pub(crate) mod hit;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
+mod adapters;
+pub(super) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
@@ -496,6 +498,8 @@ pub struct User {
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
+    /// 渡したデスクトップとウィンドウステーションのハンドル。
+    pub station: station::Handed,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
     /// 資源から読んだアクセラレータの表。
@@ -802,7 +806,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 35] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -828,6 +832,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &menu::state::APIS,
     &menu::system::APIS,
     &monitors::APIS,
+    &adapters::APIS,
+    &station::APIS,
     &place::APIS,
     &printf::APIS,
     &rects::APIS,

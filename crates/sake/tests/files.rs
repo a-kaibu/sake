@@ -10,6 +10,7 @@ mod files {
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
+    use sake::svc::stamps::Entry;
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
     #[derive(Default)]
@@ -68,7 +69,7 @@ mod files {
         Duplicate(usize),
         CloseAll,
         /// 記憶域でファイル (`Ok`) かディレクトリ (`Err`、d と e) を移した。
-        Moved(Result<(usize, usize), (usize, usize)>),
+        Moved { pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64 },
         Replaced(usize, u64),
         /// 時刻と番号の操作。
         Stamp(usize, StampOp),
@@ -81,32 +82,85 @@ mod files {
     enum StampOp {
         Asked(u64),
         Born(u64),
-        Copied { from: usize, now: u64 },
-        Removed,
+        BornDirectory(u64),
+        Copied { from: usize, over: bool, now: u64 },
+        Removed(u64),
+        RemovedDirectory(u64),
     }
 
-    /// 時刻と番号の模型: 道筋ごとの (作った時刻、書いた時刻、番号) と、最後に渡した番号。
+    /// 時刻と番号の模型: 道筋ごとの (作った時刻、書いた時刻、番号) と、最後に渡した番号と、空いた名前の (前のファイルの作った時刻、
+    /// 空いた時刻) の全て。
     #[derive(Default)]
     struct Stamped {
-        known: BTreeMap<usize, (u64, u64, u64)>,
+        known: BTreeMap<Vec<&'static str>, (u64, u64, u64)>,
         last: u64,
+        left: BTreeMap<Vec<&'static str>, (u64, u64)>,
     }
 
     impl Stamped {
-        fn born(&mut self, at: usize, now: u64) -> (u64, u64, u64) {
+        fn fresh(&mut self, at: &[&'static str], created: u64, now: u64) -> (u64, u64, u64) {
             self.last += 1;
-            self.known.insert(at, (now, now, self.last));
-            (now, now, self.last)
+            self.known.insert(at.to_vec(), (created, now, self.last));
+            (created, now, self.last)
         }
 
-        fn of(&mut self, at: usize, now: u64) -> (u64, u64, u64) {
-            self.known.get(&at).copied().unwrap_or_else(|| self.born(at, now))
+        fn of(&mut self, at: &[&'static str], now: u64) -> (u64, u64, u64) {
+            self.known.get(at).copied().unwrap_or_else(|| self.fresh(at, now, now))
         }
 
-        fn wrote(&mut self, at: usize, now: u64) {
+        fn wrote(&mut self, at: &[&'static str], now: u64) {
             let (created, _, number) = self.of(at, now);
-            self.known.insert(at, (created, now, number));
+            self.known.insert(at.to_vec(), (created, now, number));
         }
+
+        fn above(&mut self, at: &[&'static str], now: u64) {
+            if let Some((_, above)) = at.split_last() {
+                self.wrote(above, now);
+            }
+        }
+
+        /// 空いてから 15 秒までの名前の、前のファイルの作った時刻。
+        fn heir(&self, at: &[&'static str], now: u64) -> Option<u64> {
+            self.left.get(at).filter(|(_, gone)| now.saturating_sub(*gone) <= 150_000_000).map(|(created, _)| *created)
+        }
+
+        fn born(&mut self, at: &[&'static str], file: bool, now: u64) -> (u64, u64, u64) {
+            self.above(at, now);
+            let created = self.heir(at, now).filter(|_| file).unwrap_or(now);
+            self.fresh(at, created, now)
+        }
+
+        fn removed(&mut self, at: &[&'static str], file: bool, now: u64) {
+            let (created, _, _) = self.of(at, now);
+            self.known.remove(at);
+            if file {
+                self.left.insert(at.to_vec(), (created, now));
+            }
+            self.above(at, now);
+        }
+
+        fn moved(&mut self, from: &[&'static str], to: &[&'static str], over: bool, now: u64) {
+            let (created, written, number) = self.of(from, now);
+            if over {
+                self.removed(to, true, now);
+            }
+            self.known.remove(to);
+            self.left.insert(from.to_vec(), (created, now));
+            self.known = core::mem::take(&mut self.known).into_iter().map(|(at, stamp)| match at.strip_prefix(from) {
+                Some(rest) => (to.iter().chain(rest).copied().collect(), stamp),
+                None => (at, stamp),
+            }).collect();
+            if let Some(created) = self.heir(to, now) {
+                self.known.insert(to.to_vec(), (created, written, number));
+            }
+            self.above(from, now);
+            self.above(to, now);
+        }
+    }
+
+    /// 前の操作からの時間: 短いものと、空いた名前を忘れる 15 秒の前後。
+    fn clock() -> impl Strategy<Value = u64> {
+        prop_oneof![4 => 0u64..1000, 1 => 149_999_500u64..150_000_500]
     }
 
     fn op() -> impl Strategy<Value = Op> {
@@ -115,27 +169,29 @@ mod files {
                 .prop_map(|(path, read, write, share, len)| Op::Insert { path, read, write, share, len }),
             2 => (0usize..8, 0u64..128).prop_map(|(at, position)| Op::Seek(at, position)),
             3 => (0usize..8).prop_map(Op::Begin),
-            3 => (0usize..8, 0u64..32, proptest::option::of(0u64..1000)).prop_map(|(at, advance, wrote)| Op::End { at, advance, wrote }),
+            3 => (0usize..8, 0u64..32, proptest::option::of(clock())).prop_map(|(at, advance, wrote)| Op::End { at, advance, wrote }),
             3 => (0usize..8).prop_map(Op::Close),
             2 => (0usize..8).prop_map(Op::Duplicate),
             1 => Just(Op::CloseAll),
-            2 => (0usize..PATHS.len(), 0usize..PATHS.len()).prop_map(|pair| Op::Moved(Ok(pair))),
-            1 => (0usize..DIRS.len(), 0usize..DIRS.len()).prop_map(|pair| Op::Moved(Err(pair))),
+            2 => (0usize..PATHS.len(), 0usize..PATHS.len(), any::<bool>(), clock()).prop_map(|(from, to, over, now)| Op::Moved { pair: Ok((from, to)), over, now }),
+            1 => (0usize..DIRS.len(), 0usize..DIRS.len(), clock()).prop_map(|(from, to, now)| Op::Moved { pair: Err((from, to)), over: false, now }),
             1 => (0usize..PATHS.len(), 0u64..64).prop_map(|(at, len)| Op::Replaced(at, len)),
-            1 => (0usize..8, 0u64..64, 0u64..1000).prop_map(|(at, len, now)| Op::Resize(at, len, now)),
+            1 => (0usize..8, 0u64..64, clock()).prop_map(|(at, len, now)| Op::Resize(at, len, now)),
             4 => (0usize..PATHS.len(), prop_oneof![
-                (0u64..1000).prop_map(StampOp::Asked),
-                (0u64..1000).prop_map(StampOp::Born),
-                (0usize..PATHS.len(), 0u64..1000).prop_map(|(from, now)| StampOp::Copied { from, now }),
-                Just(StampOp::Removed),
+                clock().prop_map(StampOp::Asked),
+                clock().prop_map(StampOp::Born),
+                clock().prop_map(StampOp::BornDirectory),
+                (0usize..PATHS.len(), any::<bool>(), clock()).prop_map(|(from, over, now)| StampOp::Copied { from, over, now }),
+                clock().prop_map(StampOp::Removed),
+                clock().prop_map(StampOp::RemovedDirectory),
             ]).prop_map(|(at, op)| Op::Stamp(at, op)),
         ]
     }
 
     /// ファイルの道筋。ディレクトリ d と e の下のものは、ディレクトリを移しても同じ表の中の道筋になる。
-    const PATHS: [&[&str]; 6] = [&["a"], &["b"], &["d", "a"], &["d", "b"], &["e", "a"], &["e", "b"]];
+    const PATHS: [&[&'static str]; 6] = [&["a"], &["b"], &["d", "a"], &["d", "b"], &["e", "a"], &["e", "b"]];
     /// ディレクトリの道筋。
-    const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
+    const DIRS: [&[&'static str]; 2] = [&["d"], &["e"]];
 
     fn named(parts: &[&str]) -> HostPath {
         HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect())
@@ -189,6 +245,11 @@ mod files {
             let mut closes = Vec::new();
             let mut keys: Vec<FileKey> = Vec::new();
             let mut token = 0u64;
+            let mut time = 0u64;
+            let mut tick = |passed: u64| {
+                time = time.saturating_add(passed);
+                time
+            };
             for op in ops {
                 match op {
                     Op::Insert { path: at, read, write, share: (share_read, share_write, share_delete), len } => {
@@ -214,6 +275,7 @@ mod files {
                         }
                     },
                     Op::End { at, advance, wrote } => if let Some(&key) = keys.get(at) {
+                        let wrote = wrote.map(&mut tick);
                         files.end(key, advance, wrote, &mut storage);
                         if let Some(file) = model.get_mut(&key) {
                             file.in_flight = file.in_flight.saturating_sub(1);
@@ -222,7 +284,7 @@ mod files {
                                 if let Some(len) = lengths.get_mut(&file.path) {
                                     *len = (*len).max(file.position);
                                 }
-                                stamped.wrote(file.path, now);
+                                stamped.wrote(PATHS.get(file.path).unwrap(), now);
                             }
                             sweep(&mut model, &mut lengths, &mut closes, key);
                         }
@@ -244,7 +306,8 @@ mod files {
                         files.close_all(&mut storage);
                         closes.extend(core::mem::take(&mut model).into_values().map(|file| file.token));
                     }
-                    Op::Moved(pair) => {
+                    Op::Moved { pair, over, now } => {
+                        let now = tick(now);
                         let (from, to) = match pair {
                             Ok((from, to)) => (*PATHS.get(from).unwrap(), *PATHS.get(to).unwrap()),
                             Err((from, to)) => (*DIRS.get(from).unwrap(), *DIRS.get(to).unwrap()),
@@ -253,7 +316,7 @@ mod files {
                         if target.is_some_and(|target| model.values().any(|file| file.path == target)) || from == to {
                             continue;
                         }
-                        files.renamed(&named(from), &named(to));
+                        files.renamed(&named(from), &named(to), over, now);
                         if let Some(target) = target {
                             lengths.remove(&target);
                         }
@@ -261,36 +324,51 @@ mod files {
                             file.path = rebased(file.path, from, to);
                         }
                         lengths = core::mem::take(&mut lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
-                        if let Some(target) = target {
-                            stamped.known.remove(&target);
-                        }
-                        stamped.known = core::mem::take(&mut stamped.known).into_iter().map(|(at, stamp)| (rebased(at, from, to), stamp)).collect();
+                        stamped.moved(from, to, over, now);
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
+                        let now = tick(now);
                         files.resize(key, len, now);
                         if let Some(file) = model.get(&key) {
                             lengths.insert(file.path, len);
-                            stamped.wrote(file.path, now);
+                            stamped.wrote(PATHS.get(file.path).unwrap(), now);
                         }
                     },
-                    Op::Stamp(at, op) => match op {
-                        StampOp::Asked(now) => {
-                            let stamp = files.stamps().of(&path(at), now);
-                            prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.of(at, now));
-                        }
-                        StampOp::Born(now) => {
-                            let stamp = files.stamps().born(path(at), now);
-                            prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(at, now));
-                        }
-                        StampOp::Copied { from, now } => {
-                            files.stamps().copied(&path(from), &path(at), now);
-                            let (_, written, _) = stamped.of(from, now);
-                            let (created, _, number) = stamped.of(at, now);
-                            stamped.known.insert(at, (created, written, number));
-                        }
-                        StampOp::Removed => {
-                            files.unmark(&path(at));
-                            stamped.known.remove(&at);
+                    Op::Stamp(at, op) => {
+                        let parts = *PATHS.get(at).unwrap();
+                        match op {
+                            StampOp::Asked(now) => {
+                                let now = tick(now);
+                                let stamp = files.stamps().of(&path(at), now);
+                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.of(parts, now));
+                            }
+                            StampOp::Born(now) => {
+                                let now = tick(now);
+                                let stamp = files.stamps().born(path(at), Entry::File, now);
+                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, true, now));
+                            }
+                            StampOp::BornDirectory(now) => {
+                                let now = tick(now);
+                                let stamp = files.stamps().born(path(at), Entry::Directory, now);
+                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, false, now));
+                            }
+                            StampOp::Copied { from, over, now } => {
+                                let now = tick(now);
+                                files.stamps().copied(&path(from), &path(at), over, now);
+                                let (_, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
+                                let (created, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
+                                stamped.known.insert(parts.to_vec(), (created, written, number));
+                            }
+                            StampOp::Removed(now) => {
+                                let now = tick(now);
+                                files.removed(&path(at), Entry::File, now);
+                                stamped.removed(parts, true, now);
+                            }
+                            StampOp::RemovedDirectory(now) => {
+                                let now = tick(now);
+                                files.removed(&path(at), Entry::Directory, now);
+                                stamped.removed(parts, false, now);
+                            }
                         }
                     },
                     Op::Replaced(at, len) => {

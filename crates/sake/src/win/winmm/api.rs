@@ -163,7 +163,7 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match ctx.core().handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
-            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
+            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Desktop | Object::Station) | None => {
                 Err(unsupported(api, WinmmCase::CallbackEventNotEvent))
             }
         },

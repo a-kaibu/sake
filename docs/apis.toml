@@ -368,7 +368,7 @@ verified = ["frame.golden: sdl, placed, screen.gone"]
 module = "kernel32"
 name = "CloseHandle"
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。"
-unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:"]
 
 [[api]]
@@ -1708,7 +1708,7 @@ verified = ["environ.golden: get.length, get.value, get.error, reset.length, res
 module = "kernel32"
 name = "GetExitCodeThread"
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
@@ -1732,21 +1732,21 @@ verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.m
 module = "kernel32"
 name = "GetFileSize"
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileType"
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -2127,7 +2127,7 @@ verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc
 module = "kernel32"
 name = "GetProcessAffinityMask"
 contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
-unsupported = ["Kernel32Case::WithoutQueryInformation", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::UnwritableOut"]
+unsupported = ["Kernel32Case::WithoutQueryInformation", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::UnwritableOut"]
 verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
 
 [[api]]
@@ -4467,7 +4467,7 @@ verified = ["sysmisc.golden: fileapis.ansi"]
 module = "kernel32"
 name = "CancelWaitableTimer"
 contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_signaled, signaled_after_cancel, cancel_event, cancel_null, cancel_closed"]
 
 [[api]]
@@ -5403,7 +5403,7 @@ verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.colo
 module = "kernel32"
 name = "ResumeThread"
 contract = "スレッドの停止の数を一つ減らし、前の数を返す (CREATE_SUSPENDED で作ったスレッドは 1 を返して動き出す)。止まっていないスレッド・自分の疑似ハンドル・終わったスレッドは 0 で、最後のエラーを変えない。スレッドでないハンドルと無いハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["suspended.golden: resume, after.wait, after.counter, after.code, resume.exited, resume.running, resume.self, resume.event, resume.invalid"]
 
 [[api]]
@@ -5651,7 +5651,7 @@ verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
 module = "kernel32"
 name = "ResetEvent"
 contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["resetevent.golden: manual.reset, manual.wait.reset, manual.reset.again, auto.reset, auto.wait, closed.reset, mutex.reset"]
 
 [[api]]
@@ -5665,14 +5665,14 @@ verified = ["environ.golden: set.ok, set.error, reset.ok, empty.set, z.set, a.se
 module = "kernel32"
 name = "SetEvent"
 contract = "イベントを通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "resetevent.golden: manual.set, auto.set, auto.set.again"]
 
 [[api]]
 module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -5809,7 +5809,7 @@ verified = ["dcstate.golden: textcolor.first, textcolor.second, textcolor.null_d
 module = "kernel32"
 name = "SetThreadAffinityMask"
 contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。sake のスレッドの進め方はマスクで変わらない。"
-unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
 verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait"]
 
 [[api]]
@@ -5837,7 +5837,7 @@ verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter
 module = "kernel32"
 name = "SetWaitableTimer"
 contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
 verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed"]
 
 [[api]]
@@ -6148,14 +6148,14 @@ verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.descriptio
 module = "kernel32"
 name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitProcess"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait", "filemap2.golden: wait.ret, wait.error"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObjectEx"
 contract = "WaitForSingleObject と同じ待ち。sake には APC を積む API が無いので、警告可能な待ちも同じ答えになる (WAIT_IO_COMPLETION は無い)。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitProcess"]
 verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain, ex_event_unset, ex_event_set, ex_null"]
 
 [[api]]
@@ -6193,7 +6193,7 @@ verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, wr
 module = "kernel32"
 name = "SetEndOfFile"
 contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
 verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad"]
 
 [[api]]

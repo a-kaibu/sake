@@ -102,7 +102,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(api, Kernel32Case::WaitFileOrConsole));
         }
-        Some(Object::Key(..)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryOrDesktopHandle)),
         Some(Object::Section(..)) => return ctx.fail(unwaitable(Unwaitable::Section), WAIT_FAILED),
         // 自分のプロセスは動いている間は合図されない。
         Some(Object::Process(access)) if access & SYNCHRONIZE != 0 && millis == 0 => return Ok(Reply::Return(WAIT_TIMEOUT)),

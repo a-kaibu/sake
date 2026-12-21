@@ -6,13 +6,12 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Create, HostPath, OpenHow};
 use crate::svc::stamps::Stamp;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, Kind, Looked, file_bits, look};
+use crate::win::kernel32::folders::{Chars, Kind, Looked, file_bits, length_of, look};
 use crate::win::kernel32::seek::{Target, split, target};
 use crate::win::{Reply, state};
 
@@ -79,25 +78,6 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }
 
-/// 記憶域の道筋 `path` のファイルの長さ: 開いていればその長さ、いなければ記憶域で開いて測る。
-///
-/// # 契約
-/// - 拒む: 記憶域の失敗は `End`
-/// - 後: ファイルの今の長さ @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 長さはどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<u64, End>)]
-fn stored_length(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<u64, End> {
-    if let Some(len) = ctx.core().files.known_length(&path.folded()) {
-        return Ok(len);
-    }
-    let opened = ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }).map_err(End::Host)?;
-    ctx.env().host.close(opened.file);
-    Ok(opened.len)
-}
-
 /// # 契約
 /// - 拒む: [`look`] の拒む名前
 /// - 後: 水準が 0 でなければ (名前より先に) ERROR_INVALID_PARAMETER、NULL か空の名前は ERROR_PATH_NOT_FOUND、無いか名前の誤りは GetFileAttributesW と同じ最後のエラーで FALSE。有れば属性・時刻・長さ (ディレクトリは 0) を書いて TRUE (最後のエラーは変えない) @test(sake::guests attrex::the_default_host_matches_windows)
@@ -119,7 +99,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         Looked::Raise(reply) => return Ok(reply),
     };
     let len = match seen.kind {
-        Kind::File => stored_length(ctx, &seen.path)?,
+        Kind::File => length_of(ctx, &seen.path).map_err(End::Host)?,
         Kind::Directory => 0,
     };
     let now = ctx.env().host.wall().utc;

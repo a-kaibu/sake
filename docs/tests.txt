@@ -814,6 +814,8 @@ sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
 sake::guests deskdc::any_working_host_matches_windows
 sake::guests deskdc::the_default_host_matches_windows
+sake::guests deskname::any_working_host_matches_windows
+sake::guests deskname::the_default_host_matches_windows
 sake::guests desktopwin::any_working_host_matches_windows
 sake::guests desktopwin::the_default_host_matches_windows
 sake::guests devbitmap::any_working_host_matches_windows
@@ -866,6 +868,8 @@ sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
+sake::guests filetimes::any_working_host_matches_windows
+sake::guests filetimes::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows

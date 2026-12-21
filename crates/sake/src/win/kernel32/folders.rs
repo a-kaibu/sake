@@ -20,6 +20,7 @@ use crate::text::Wtf8;
 use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::fullpath::{full_name, name_error};
+use crate::svc::stamps::Entry;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
@@ -304,11 +305,13 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
     }
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
+            let now = ctx.env().host.wall().utc;
+            let files = &mut ctx.parts().1.files;
             match change {
-                Change::RemoveFile | Change::RemoveDirectory => ctx.parts().1.files.unmark(&path.folded()),
+                Change::RemoveFile => files.removed(&path.folded(), Entry::File, now),
+                Change::RemoveDirectory => files.removed(&path.folded(), Entry::Directory, now),
                 Change::CreateDirectory => {
-                    let now = ctx.env().host.wall().utc;
-                    ctx.parts().1.files.stamps().born(path.folded(), now);
+                    files.stamps().born(path.folded(), Entry::Directory, now);
                 }
             }
             Ok(Reply::Return(TRUE))
@@ -592,6 +595,25 @@ pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, 
         Err(StorageError::PathNotFound) => Ok(Err(WinError::PATH_NOT_FOUND)),
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
     }
+}
+
+/// 道筋 `path` のファイルの今の長さ (開いていれば、その長さ)。
+///
+/// # 契約
+/// - 拒む: 開いていないファイルを記憶域で開けなければ、その失敗
+/// - 後: ファイルの今の長さ @test(sake::guests filetimes::the_default_host_matches_windows) @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 長さはどの値でも (返すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<u64, StorageError>)]
+pub(super) fn length_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<u64, StorageError> {
+    if let Some(len) = ctx.core().files.known_length(&path.folded()) {
+        return Ok(len);
+    }
+    let opened = ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false })?;
+    ctx.env().host.close(opened.file);
+    Ok(opened.len)
 }
 
 /// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は

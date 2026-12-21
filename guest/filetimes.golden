@@ -1,0 +1,48 @@
+filetimes: start
+new.name created=same written=same
+read created=same written=same
+write created=same written=later
+reopen created=same written=same
+write.empty created=same written=same
+open_always created=same written=same
+truncate created=same written=later
+truncate.same created=same written=later
+create_always created=same written=later
+create_always.number=0x00000001
+truncate_existing created=same written=same
+attributes created=same written=same
+copy.new created=later written=same
+copy.source created=same written=same
+copy.over created=same written=earlier
+copy.over.source created=later written=same
+copy.over.number=0x00000001
+move created=same written=same
+move.number=0x00000001
+remake.moved created=same written=later
+remake.moved.number=0x00000000
+remake.deleted created=same written=later
+remake.deleted.number=0x00000000
+remake.upper created=same written=later
+move.over_deleted created=same written=earlier
+move.over_deleted.source created=later written=same
+directory.child created=same written=later
+directory.child_write created=same written=same
+directory.move created=same written=later
+directory.delete created=same written=later
+remake.directory created=later written=later
+truncate_existing.some created=same written=later
+move.replace created=same written=later
+move.replace.source created=later written=same
+move.replace.number=0x00000001
+copy.over_deleted created=same written=earlier
+remake.late created=later written=later
+null.all=0x00000001
+null.all.error=0x000004d2
+null.access=0x00000001
+null.access created=same written=same
+event=0x00000000
+event.error=0x00000006
+event.kept=0x00000001
+invalid=0x00000000
+invalid.error=0x00000006
+filetimes: exit
