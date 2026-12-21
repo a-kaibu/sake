@@ -17,7 +17,7 @@ fn section_specs_follow_the_measured_table() {
             assert!([0, 0x800_0000, 0x400_0000].contains(&(value & !0xFF)));
             assert_eq!(reserve, value & !0xFF == 0x400_0000);
         }
-        SectionSpec::Refused(error) => assert!(error == WinError::INVALID_PARAMETER || (error == WinError(193) && value == 0x100_0004)),
+        SectionSpec::Refused(error) => assert!(error == WinError::INVALID_PARAMETER || (error == WinError::code::<193>() && value == 0x100_0004)),
         SectionSpec::Unsupported(_) => assert!(value & 0xFF > 1 || value & !0xFF != 0),
     }
     assert_eq!(section_spec(0x01), SectionSpec::Refused(WinError::INVALID_PARAMETER));
@@ -70,7 +70,7 @@ fn view_spans_follow_the_measured_table() {
             assert!(view != 0 && view % PAGE == 0);
             assert!(u64::from(at) + u64::from(view) <= (u64::from(len) + u64::from(PAGE) - 1) / u64::from(PAGE) * u64::from(PAGE));
         }
-        Span::Refused(error) => assert!(error == WinError(1132) || error == WinError::ACCESS_DENIED),
+        Span::Refused(error) => assert!(error == WinError::code::<1132>() || error == WinError::ACCESS_DENIED),
         Span::Unmeasured => {}
     }
 }
