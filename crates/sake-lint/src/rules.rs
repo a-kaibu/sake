@@ -231,7 +231,7 @@ pub const RULES: &[Rule] = &[
     crate::privatize_only::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::divisions::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::trials::RULE, crate::trials_store::RULE, crate::nodeguests::RULE,
+    crate::divisions::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::trials::RULE, crate::trials_store::RULE, crate::trial_installs::RULE, crate::nodeguests::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
