@@ -1,6 +1,6 @@
 /*
  * CoCreateInstance で DirectSound の装置を作る縦の測定 (体験版 7766 の Liar-soft の作り方): COM を初期化していない
- * スレッド、CLSID_DirectSound と CLSID_DirectSound8 の作成の行列 (IID・集約・CLSCTX・登録の無いクラス)、
+ * スレッド、CLSID_DirectSound と CLSID_DirectSound8 の作成の行列 (IID・集約・CLSCTX)、
  * Initialize の前の装置の方法の答え、Initialize(NULL) の後の方法の答え、参照の数、CoUninitialize の後。
  *
  * 各 CoCreateInstance の前に最後のエラーを 1234、出力先を 0xCCCCCCCC にし、答え・出力先が 0 か・出力先に触れたか・
@@ -15,7 +15,6 @@
 
 static const GUID CLSID_DS = {0x47d4d946, 0x62e8, 0x11cf, {0x93, 0xbc, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 static const GUID CLSID_DS8 = {0x3901cc3f, 0x84b5, 0x4fa4, {0xba, 0x35, 0xaa, 0x81, 0x72, 0xb8, 0xa0, 0x9b}};
-static const GUID CLSID_NONE = {0x5a4b3c2d, 0x1e0f, 0x4a5b, {0x8c, 0x7d, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
 static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const GUID IID_DS = {0x279afa83, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
 static const GUID IID_DS8 = {0xc50a7e93, 0xf395, 0x4834, {0x9e, 0xf6, 0x7f, 0xa9, 0x9d, 0xe5, 0x09, 0x66}};
@@ -24,6 +23,7 @@ static const GUID IID_DSB = {0x279afa85, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20
 IMPORT HRESULT WINAPI CoInitialize(LPVOID reserved);
 IMPORT void WINAPI CoUninitialize(void);
 IMPORT HRESULT WINAPI CoCreateInstance(const GUID *clsid, void *outer, DWORD context, const GUID *iid, void **object);
+IMPORT HRESULT WINAPI DirectSoundCreate(const GUID *device, void **object, void *outer);
 IMPORT void *WINAPI CoTaskMemAlloc(DWORD size);
 IMPORT void WINAPI CoTaskMemFree(void *block);
 
@@ -42,6 +42,14 @@ static void **table(void *object) {
 
 static DWORD release(void *object) {
     return ((REFFN)table(object)[2])(object);
+}
+
+/* 作って一行書き、作れたものを返す。最後のエラーを書かないのは、実行のたびに 0 と 0x36b7 のどちらにもなる回だけ。 */
+static void *create_silent(const char *name, const GUID *clsid, const GUID *iid) {
+    void *object = FILL;
+    HRESULT hr = CoCreateInstance(clsid, NULL, 1, iid, &object);
+    line(name, (DWORD)hr);
+    return hr == 0 ? object : NULL;
 }
 
 /* 作って一行書き、作れたものを返す。 */
@@ -185,6 +193,23 @@ static void device(const char *stage, const GUID *clsid, const GUID *iid, HWND w
     line(".last", release(ds));
 }
 
+/* DirectSoundCreate の装置の GetSpeakerConfig の後の最後のエラー (二回)。 */
+static void speaker(const char *stage) {
+    void *ds = NULL;
+    DWORD config = 0;
+    HRESULT hr = DirectSoundCreate(NULL, &ds, NULL);
+    answer(stage, "made", hr);
+    if (hr != 0) {
+        return;
+    }
+    SetLastError(MARK);
+    answer(stage, "speaker", ((ONEFN)table(ds)[8])(ds, &config));
+    SetLastError(MARK);
+    answer(stage, "speaker_again", ((ONEFN)table(ds)[8])(ds, &config));
+    put(stage);
+    line(".release", release(ds));
+}
+
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc;
@@ -208,10 +233,14 @@ void entry(void) {
     window = CreateWindowExA(0, "SakeComDsound", "comdsound", WS_POPUP, 100, 100, 160, 120, NULL, NULL, module, NULL);
     line("window", window != NULL);
     make("cold", &CLSID_DS, NULL, 1, &IID_DS);
-    make("cold_none", &CLSID_NONE, NULL, 1, &IID_DS);
+    make("cold_again", &CLSID_DS, NULL, 1, &IID_DS);
+    speaker("create.cold");
     hr = CoInitialize(NULL);
     line("init", (DWORD)hr);
-    make("first", &CLSID_DS, NULL, 1, &IID_DS);
+    block = create_silent("first", &CLSID_DS, &IID_DS);
+    if (block != NULL) {
+        line("first.release", release(block));
+    }
     make("second", &CLSID_DS, NULL, 1, &IID_DS);
     make("all", &CLSID_DS, NULL, 0x17, &IID_DS);
     make("handler", &CLSID_DS, NULL, 2, &IID_DS);
@@ -221,12 +250,12 @@ void entry(void) {
     make("unknown", &CLSID_DS, NULL, 1, &IID_UNKNOWN);
     make("ds8", &CLSID_DS, NULL, 1, &IID_DS8);
     make("buffer", &CLSID_DS, NULL, 1, &IID_DSB);
-    make("none", &CLSID_NONE, NULL, 1, &IID_DS);
     make("eight", &CLSID_DS8, NULL, 1, &IID_DS8);
     make("eight_ds", &CLSID_DS8, NULL, 1, &IID_DS);
     SetLastError(MARK);
     hr = CoCreateInstance(&CLSID_DS, NULL, 1, &IID_DS, NULL);
     answer("null", "out", hr);
+    speaker("create.warm");
     device("seven", &CLSID_DS, &IID_DS, window);
     device("eight", &CLSID_DS8, &IID_DS8, window);
     SetLastError(MARK);

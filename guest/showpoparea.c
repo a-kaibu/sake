@@ -5,8 +5,8 @@
  * ShowWindow(SW_SHOW) を呼ぶ。続けてもう一度 SW_SHOW を呼ぶ (見えるウィンドウ)。
  *
  * 作る間と、ShowWindow の間と、その後に取り出すメッセージ (PeekMessageA で PM_REMOVE、無くなるまで、多くて 40) を
- * 入れ子の深さをつけて全て書く。書き方は guest/showpoparea.c と同じ (実行のたびに変わる値、他のプロセスが送る
- * WM_GETOBJECT は書かない)。後にウィンドウとクライアントの長方形 (それぞれの後の最後のエラーも) を書き、壊す。
+ * 入れ子の深さをつけて全て書く。実行のたびに変わる値、他のプロセスが送る
+ * WM_GETOBJECT、合成器の都合でときどき届く WM_SYNCPAINT、ほかのウィンドウ宛てのメッセージは書かない。後にウィンドウとクライアントの長方形 (それぞれの後の最後のエラーも) を書き、壊す。
  */
 #include "out.h"
 #include "user.h"
@@ -37,6 +37,7 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
+#define WM_SYNCPAINT 0x0088u
 #define WM_NCCREATE 0x0081u
 #define SW_SHOW 5
 #define BLACK_BRUSH 4
@@ -73,7 +74,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == WM_SYNCPAINT) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -190,9 +191,8 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
+        if (msg.message < 0xC000u && msg.hwnd == window) {
             put_value("peek", msg.message);
-            put_value(" same", msg.hwnd == window);
             put("\r\n");
         }
         depth++;

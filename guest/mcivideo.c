@@ -52,6 +52,40 @@ static const char *who(HWND hwnd) {
     return hwnd == top ? "top" : (hwnd == child ? "child" : "new");
 }
 
+/* ほかのプロセスや合成器の都合で届くことも届かないこともあるメッセージ (WM_GETTEXT・WM_GETTEXTLENGTH・WM_GETOBJECT・
+ * WM_GETICON・WM_SYNCPAINT・0x164)。 */
+static int foreign(UINT msg) {
+    return msg == 0x000Du || msg == 0x000Eu || msg == 0x003Du || msg == 0x007Fu || msg == 0x0088u || msg == 0x0164u;
+}
+
+/* 実行のたびに変わらない引数 (番地とハンドルは NULL か 1 か他か)。 */
+static void details(UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == 0x0046u || msg == 0x0047u) {
+        const DWORD *pos = (const DWORD *)lparam;
+        DWORD i;
+        put(" pos=");
+        for (i = 2; i < 7; i++) {
+            put_hex(pos[i]);
+            put(i == 6 ? "" : ",");
+        }
+        put(" after=");
+        put_hex(pos[1] < 2 ? pos[1] : 2u);
+        return;
+    }
+    if (msg == 0x0014u || msg == 0x000Fu) {
+        return;
+    }
+    put(" wparam=");
+    put_hex(msg == 0x0007u || msg == 0x0008u || msg == 0x0085u ? (wparam < 2 ? wparam : 2u) : wparam);
+    if (msg == 0x0006u || msg == 0x001Cu || msg == 0x0086u) {
+        put(" lparam_null=");
+        put_hex(lparam == 0);
+    } else {
+        put(" lparam=");
+        put_hex((DWORD)lparam);
+    }
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == MM_MCINOTIFY) {
         notified++;
@@ -62,11 +96,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put(" same_device=");
         put_hex((DWORD)lparam == device);
         put("\r\n");
-    } else if (logging && msg < 0xC000u && msg != 0x003Du) {
+    } else if (logging && msg < 0xC000u && !foreign(msg)) {
         put("  to=");
         put(who(hwnd));
         put(" msg=");
         put_hex(msg);
+        details(msg, wparam, lparam);
         put("\r\n");
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -75,8 +110,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 static void drain(const char *name, DWORD span) {
     DWORD start = GetTickCount();
     MSG msg;
-    put(name);
-    put(".drain\r\n");
+    if (name != NULL) {
+        put(name);
+        put(".drain\r\n");
+    }
     do {
         while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
             DispatchMessageA(&msg);
@@ -218,8 +255,9 @@ static void play(const char *name, DWORD wait) {
     if (send("play", 0x806, 5, from) == 0) {
         inner("play");
         InvalidateRect(GetWindow(child, 5), NULL, 1);
+        put("playing.drain\r\n");
         while (notified == 0 && GetTickCount() - start < wait) {
-            drain("playing", 200);
+            drain(NULL, 200);
         }
         start = GetTickCount() - start;
         line("early", start < 1200);
