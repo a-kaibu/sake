@@ -15,6 +15,6 @@ fn address_module_reply_is_bounded_to_no_refcount() {
     } else if found {
         assert_eq!(result, Some((base, None)));
     } else {
-        assert_eq!(result, Some((0, Some(WinError(126)))));
+        assert_eq!(result, Some((0, Some(WinError::code::<126>()))));
     }
 }
