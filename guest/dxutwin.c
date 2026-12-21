@@ -38,7 +38,6 @@ IMPORT void *WINAPI GetStockObject(int object);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 
 #define WS_TRIAL 0x00CA0000u
-#define CW_USEDEFAULT 0x80000000u
 #define MARK 1234u
 #define WM_WINDOWPOSCHANGING 0x0046u
 #define WM_WINDOWPOSCHANGED 0x0047u
@@ -285,7 +284,7 @@ void entry(void) {
     put("create.call\r\n");
     SetLastError(MARK);
     depth++;
-    window = CreateWindowExA(0, "SakeDxutWin", "SakeDxutWin", WS_TRIAL, (int)CW_USEDEFAULT, (int)CW_USEDEFAULT,
+    window = CreateWindowExA(0, "SakeDxutWin", "SakeDxutWin", WS_TRIAL, 0x1a, 0x1a,
                              want.right - want.left, want.bottom - want.top, NULL, NULL, module, NULL);
     depth--;
     put_value("window", window != NULL);

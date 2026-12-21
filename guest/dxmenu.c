@@ -4,7 +4,7 @@
  * 利用者がボタン 1 を押すのを待つ。guest/dxmenu.rc の STARTMENU はその並び (書体だけ試験の書体)。
  *
  * ダイアログの手続きの受けたメッセージを順に書く (ポインタの動きと当たりの問いは数が決まらないので書かない)。メッセージの列が
- * 空になる度 (WM_TIMER) に次の一つを行う: 描いた画素を読む、印のボタンを押す、ボタン 1 を押す (SetCursorPos と SendInput)。
+ * 空になる度 (WM_TIMER) に次の一つを行う: 描いた画素を読む、印のボタンを押す、ボタン 1 を押す (押して離すメッセージをボタンに送る)。
  * 画素は同じ色の続きと同じ行の続きをまとめて書く。
  */
 #include "out.h"
@@ -285,22 +285,15 @@ static void prepare(void) {
     screen_rect("moved", dialog);
 }
 
+/* ボタン `id` の中ほどで左ボタンを押して離すメッセージを、ボタンの待ち行列に置く。 */
 static void click(int id) {
-    static INPUT inputs[2];
+    HWND button = GetDlgItem(dialog, id);
     RECT r;
-    int i;
-    GetWindowRect(GetDlgItem(dialog, id), &r);
-    SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-    for (i = 0; i < 2; i++) {
-        inputs[i].type = 0;
-        inputs[i].u.mi.dx = 0;
-        inputs[i].u.mi.dy = 0;
-        inputs[i].u.mi.mouse_data = 0;
-        inputs[i].u.mi.flags = i == 0 ? 0x0002u : 0x0004u;
-        inputs[i].u.mi.time = 0;
-        inputs[i].u.mi.extra = 0;
-    }
-    SendInput(2, inputs, sizeof(INPUT));
+    LPARAM at;
+    GetClientRect(button, &r);
+    at = (LPARAM)(((DWORD)(r.bottom / 2) << 16) | (DWORD)(r.right / 2));
+    PostMessageA(button, WM_LBUTTONDOWN, 1, at);
+    PostMessageA(button, WM_LBUTTONUP, 0, at);
 }
 
 static void idle(void) {

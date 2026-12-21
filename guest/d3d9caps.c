@@ -53,10 +53,39 @@ static void put_digits(char *digits, DWORD count) {
     put("\r\n");
 }
 
+/* D3DADAPTER_IDENTIFIER9 (1100 バイト) の文字列と、NUL の後ろの初めの語、残りの語、構造体の後ろの語。 */
+static void identifier(DWORD adapter, DWORD flags) {
+    static const DWORD texts[] = {0, 512, 1024};
+    static DWORD words[277];
+    DWORD i, hr;
+    d3d_fill(words, 277, 0xCCCCCCCCu);
+    hr = SLOT(CALL3, d3d, D3D9_GET_ADAPTER_IDENTIFIER)(d3d, adapter, flags, (DWORD)words);
+    put("identifier.");
+    put_hex(adapter);
+    put(" ");
+    put_hex(flags);
+    put("=");
+    put_hex(hr);
+    put("\r\n");
+    for (i = 0; hr == 0 && i < 3; i++) {
+        const char *text = (const char *)words + texts[i];
+        DWORD end = 0;
+        while (text[end] != 0) {
+            end++;
+        }
+        put(" text=");
+        put(text);
+        put(" after=");
+        put_hex((unsigned char)text[end + 1]);
+        put("\r\n");
+    }
+    d3d_words(" numbers", hr, words + 264, 13);
+}
+
 static void modes(void) {
     DWORD i, k;
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
-        DWORD count = SLOT(CALL2, d3d, 6)(d3d, 0, display[i]);
+        DWORD count = SLOT(CALL2, d3d, D3D9_GET_ADAPTER_MODE_COUNT)(d3d, 0, display[i]);
         put("modes.");
         put_hex(display[i]);
         put(" count=");
@@ -66,7 +95,7 @@ static void modes(void) {
             DWORD mode[4];
             DWORD hr;
             d3d_fill(mode, 4, 0xCCCCCCCCu);
-            hr = SLOT(CALL4, d3d, 7)(d3d, 0, display[i], k, (DWORD)mode);
+            hr = SLOT(CALL4, d3d, D3D9_ENUM_ADAPTER_MODES)(d3d, 0, display[i], k, (DWORD)mode);
             /* 失敗したときは初めの値の決まらない語を書くので、答えだけを出す。 */
             d3d_words(" mode", hr, mode, hr == 0 ? 4 : 0);
         }
@@ -78,8 +107,8 @@ static void types(DWORD device) {
     char digits[64];
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
         for (k = 0; k < sizeof display / sizeof display[0]; k++) {
-            digits[2 * k] = digit(SLOT(CALL5, d3d, 9)(d3d, 0, device, display[i], display[k], 0));
-            digits[2 * k + 1] = digit(SLOT(CALL5, d3d, 9)(d3d, 0, device, display[i], display[k], 1));
+            digits[2 * k] = digit(SLOT(CALL5, d3d, D3D9_CHECK_DEVICE_TYPE)(d3d, 0, device, display[i], display[k], 0));
+            digits[2 * k + 1] = digit(SLOT(CALL5, d3d, D3D9_CHECK_DEVICE_TYPE)(d3d, 0, device, display[i], display[k], 1));
         }
         put("type.");
         put_hex(device);
@@ -95,7 +124,7 @@ static void checks(DWORD device, DWORD adapter) {
     char digits[64];
     for (i = 0; i < sizeof formats / sizeof formats[0]; i++) {
         for (k = 0; k < sizeof uses / sizeof uses[0]; k++) {
-            digits[k] = digit(SLOT(CALL6, d3d, 10)(d3d, 0, device, adapter, uses[k].usage, uses[k].type, formats[i]));
+            digits[k] = digit(SLOT(CALL6, d3d, D3D9_CHECK_DEVICE_FORMAT)(d3d, 0, device, adapter, uses[k].usage, uses[k].type, formats[i]));
         }
         put("format.");
         put_hex(device);
@@ -113,7 +142,7 @@ static void depth_match(DWORD device, DWORD adapter) {
     char digits[64];
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
         for (k = 0; k < sizeof depths / sizeof depths[0]; k++) {
-            digits[k] = digit(SLOT(CALL5, d3d, 12)(d3d, 0, device, adapter, display[i], depths[k]));
+            digits[k] = digit(SLOT(CALL5, d3d, D3D9_CHECK_DEPTH_STENCIL_MATCH)(d3d, 0, device, adapter, display[i], depths[k]));
         }
         put("depth.");
         put_hex(device);
@@ -140,7 +169,7 @@ static void samples(DWORD device) {
             for (k = 0; k <= 16; k++) {
                 char text[2];
                 DWORD quality = 0xCCCCCCCCu;
-                text[0] = digit(SLOT(CALL6, d3d, 11)(d3d, 0, device, targets[i], windowed, k, (DWORD)&quality));
+                text[0] = digit(SLOT(CALL6, d3d, D3D9_CHECK_DEVICE_MULTI_SAMPLE_TYPE)(d3d, 0, device, targets[i], windowed, k, (DWORD)&quality));
                 text[1] = 0;
                 put(" ");
                 put(text);
@@ -177,23 +206,32 @@ void entry(void) {
     if (d3d == NULL) {
         ExitProcess(1);
     }
-    line("adapters", SLOT(CALL0, d3d, 4)(d3d));
+    line("adapters", SLOT(CALL0, d3d, D3D9_GET_ADAPTER_COUNT)(d3d));
     d3d_fill(words, 76, 0xCCCCCCCCu);
-    hr = SLOT(CALL2, d3d, 8)(d3d, 0, (DWORD)words);
+    hr = SLOT(CALL2, d3d, D3D9_GET_ADAPTER_DISPLAY_MODE)(d3d, 0, (DWORD)words);
     d3d_words("display", hr, words, 5);
-    line("display.adapter1", SLOT(CALL2, d3d, 8)(d3d, 1, (DWORD)words));
-    line("monitor", (HANDLE)SLOT(CALL1, d3d, 15)(d3d, 0) == MonitorFromWindow(NULL, 1));
-    line("monitor.adapter1", SLOT(CALL1, d3d, 15)(d3d, 1));
-    line("modes.adapter1", SLOT(CALL2, d3d, 6)(d3d, 1, D3DFMT_X8R8G8B8));
+    line("display.adapter1", SLOT(CALL2, d3d, D3D9_GET_ADAPTER_DISPLAY_MODE)(d3d, 1, (DWORD)words));
+    identifier(0, 0);
+    identifier(0, 2);
+    identifier(0, 1);
+    identifier(1, 0);
+    line("monitor", (HANDLE)SLOT(CALL1, d3d, D3D9_GET_ADAPTER_MONITOR)(d3d, 0) == MonitorFromWindow(NULL, 1));
+    line("monitor.adapter1", SLOT(CALL1, d3d, D3D9_GET_ADAPTER_MONITOR)(d3d, 1));
+    line("modes.adapter1", SLOT(CALL2, d3d, D3D9_GET_ADAPTER_MODE_COUNT)(d3d, 1, D3DFMT_X8R8G8B8));
     modes();
     for (i = 0; i <= 5; i++) {
         d3d_fill(words, 76, 0xCCCCCCCCu);
-        hr = SLOT(CALL3, d3d, 14)(d3d, 0, i, (DWORD)words);
+        hr = SLOT(CALL3, d3d, D3D9_GET_DEVICE_CAPS)(d3d, 0, i, (DWORD)words);
         put("caps.");
         put_hex(i);
         d3d_words("", hr, words, 76);
     }
-    line("caps.adapter1", SLOT(CALL3, d3d, 14)(d3d, 1, 1, (DWORD)words));
+    line("mode.adapter1", SLOT(CALL4, d3d, D3D9_ENUM_ADAPTER_MODES)(d3d, 1, D3DFMT_X8R8G8B8, 0, (DWORD)words));
+    line("type.adapter1", SLOT(CALL5, d3d, D3D9_CHECK_DEVICE_TYPE)(d3d, 1, 1, D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, 1));
+    line("format.adapter1", SLOT(CALL6, d3d, D3D9_CHECK_DEVICE_FORMAT)(d3d, 1, 1, D3DFMT_X8R8G8B8, 0, 3, D3DFMT_A8R8G8B8));
+    line("depth.adapter1", SLOT(CALL5, d3d, D3D9_CHECK_DEPTH_STENCIL_MATCH)(d3d, 1, 1, D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, 80));
+    line("samples.adapter1", SLOT(CALL6, d3d, D3D9_CHECK_DEVICE_MULTI_SAMPLE_TYPE)(d3d, 1, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
+    line("caps.adapter1", SLOT(CALL3, d3d, D3D9_GET_DEVICE_CAPS)(d3d, 1, 1, (DWORD)words));
     for (i = 1; i <= 4; i++) {
         types(i);
     }
@@ -204,9 +242,9 @@ void entry(void) {
         depth_match(i, 23);
         samples(i);
     }
-    line("samples.null", SLOT(CALL6, d3d, 11)(d3d, 0, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
+    line("samples.null", SLOT(CALL6, d3d, D3D9_CHECK_DEVICE_MULTI_SAMPLE_TYPE)(d3d, 0, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
     for (i = 0; i < sizeof display / sizeof display[0]; i++) {
-        d3d_words("convert", SLOT(CALL4, d3d, 13)(d3d, 0, 1, display[i], D3DFMT_X8R8G8B8), &display[i], 1);
+        d3d_words("convert", SLOT(CALL4, d3d, D3D9_CHECK_DEVICE_FORMAT_CONVERSION)(d3d, 0, 1, display[i], D3DFMT_X8R8G8B8), &display[i], 1);
     }
     d3d_release("release", d3d);
     put("d3d9caps: end\r\n");

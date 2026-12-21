@@ -85,17 +85,37 @@ static const DWORD comment_ps[] = {
     1, 0x0000FFFFu, 0,
 };
 
+static HANDLE d3d9;
+
+/* 関数を引き、最後のエラーを印にする。 */
+static void *find(const char *name) {
+    void *found = GetProcAddress(d3d9, name);
+    SetLastError(1234);
+    return found;
+}
+
+/* 答えとその後の最後のエラー。 */
+static void answer(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(value);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
 static void run(const char *name, void *validator, const DWORD *shader, DWORD flags) {
     DWORD at = 1;
     put(name);
     put("\r\n");
-    line(" begin", SLOT(CALL3, validator, 3)(validator, (DWORD)report, (DWORD)&context_word, flags));
+    line(" begin", SLOT(CALL3, validator, VALIDATOR9_BEGIN)(validator, (DWORD)report, (DWORD)&context_word, flags));
     while (*shader != 0) {
-        line(" instruction", SLOT(CALL4, validator, 4)(validator, (DWORD)"shader.txt", at, (DWORD)(shader + 1), *shader));
+        line(" instruction", SLOT(CALL4, validator, VALIDATOR9_INSTRUCTION)(validator, (DWORD)"shader.txt", at, (DWORD)(shader + 1), *shader));
         shader += 1 + *shader;
         at++;
     }
-    line(" end", SLOT(CALL0, validator, 5)(validator));
+    line(" end", SLOT(CALL0, validator, VALIDATOR9_END)(validator));
 }
 
 void entry(void) {
@@ -104,7 +124,6 @@ void entry(void) {
         "PSGPSampleTexture", "D3DPERF_BeginEvent", "D3DPERF_EndEvent", "D3DPERF_GetStatus", "D3DPERF_QueryRepeatFrame",
         "D3DPERF_SetMarker", "D3DPERF_SetOptions", "D3DPERF_SetRegion",
     };
-    HANDLE d3d9;
     void *validator;
     void *second;
     DWORD i;
@@ -121,25 +140,25 @@ void entry(void) {
         put_hex(GetLastError());
         put("\r\n");
     }
-    SetLastError(1234);
-    line("end.first", (DWORD)((ENDEVENT)GetProcAddress(d3d9, "D3DPERF_EndEvent"))());
-    line("begin", (DWORD)((BEGINEVENT)GetProcAddress(d3d9, "D3DPERF_BeginEvent"))(0xFF00FF00u, label));
-    line("begin", (DWORD)((BEGINEVENT)GetProcAddress(d3d9, "D3DPERF_BeginEvent"))(0xFF00FF00u, label));
-    line("end", (DWORD)((ENDEVENT)GetProcAddress(d3d9, "D3DPERF_EndEvent"))());
-    line("end", (DWORD)((ENDEVENT)GetProcAddress(d3d9, "D3DPERF_EndEvent"))());
-    line("end", (DWORD)((ENDEVENT)GetProcAddress(d3d9, "D3DPERF_EndEvent"))());
-    ((SETMARKER)GetProcAddress(d3d9, "D3DPERF_SetMarker"))(0, label);
-    ((SETMARKER)GetProcAddress(d3d9, "D3DPERF_SetRegion"))(0, label);
-    line("repeat", (DWORD)((ENDEVENT)GetProcAddress(d3d9, "D3DPERF_QueryRepeatFrame"))());
-    line("status", ((GETSTATUS)GetProcAddress(d3d9, "D3DPERF_GetStatus"))());
-    ((SETOPTIONS)GetProcAddress(d3d9, "D3DPERF_SetOptions"))(1);
-    line("status", ((GETSTATUS)GetProcAddress(d3d9, "D3DPERF_GetStatus"))());
-    ((SETOPTIONS)GetProcAddress(d3d9, "D3DPERF_SetOptions"))(0);
-    if (GetProcAddress(d3d9, "DebugSetMute") != NULL) {
-        ((void(WINAPI *)(void))GetProcAddress(d3d9, "DebugSetMute"))();
-    }
-    line("error", GetLastError());
-
+    answer("end.first", (DWORD)((ENDEVENT)find("D3DPERF_EndEvent"))());
+    answer("begin", (DWORD)((BEGINEVENT)find("D3DPERF_BeginEvent"))(0xFF00FF00u, label));
+    answer("begin", (DWORD)((BEGINEVENT)find("D3DPERF_BeginEvent"))(0xFF00FF00u, label));
+    answer("end", (DWORD)((ENDEVENT)find("D3DPERF_EndEvent"))());
+    answer("end", (DWORD)((ENDEVENT)find("D3DPERF_EndEvent"))());
+    answer("end", (DWORD)((ENDEVENT)find("D3DPERF_EndEvent"))());
+    ((SETMARKER)find("D3DPERF_SetMarker"))(0, label);
+    answer("marker", 0);
+    ((SETMARKER)find("D3DPERF_SetRegion"))(0, label);
+    answer("region", 0);
+    answer("repeat", (DWORD)((ENDEVENT)find("D3DPERF_QueryRepeatFrame"))());
+    answer("status", ((GETSTATUS)find("D3DPERF_GetStatus"))());
+    ((SETOPTIONS)find("D3DPERF_SetOptions"))(1);
+    answer("options", 0);
+    answer("status", ((GETSTATUS)find("D3DPERF_GetStatus"))());
+    ((SETOPTIONS)find("D3DPERF_SetOptions"))(0);
+    answer("options", 0);
+    ((void(WINAPI *)(void))find("DebugSetMute"))();
+    answer("mute", 0);
     validator = ((CREATEVALIDATOR)GetProcAddress(d3d9, "Direct3DShaderValidatorCreate9"))();
     line("validator", validator != NULL);
     if (validator == NULL) {
@@ -147,11 +166,12 @@ void entry(void) {
     }
     second = ((CREATEVALIDATOR)GetProcAddress(d3d9, "Direct3DShaderValidatorCreate9"))();
     line("validator.same", validator == second);
-    d3d_release("validator.release", second);
-    line("addref", SLOT(CALL0, validator, 1)(validator));
+    line("addref", SLOT(CALL0, validator, VALIDATOR9_ADD_REF)(validator));
     d3d_release("release", validator);
-    line("instruction.early", SLOT(CALL4, validator, 4)(validator, 0, 0, (DWORD)(good_ps + 1), 1));
-    line("end.early", SLOT(CALL0, validator, 5)(validator));
+    line("instruction.early", SLOT(CALL4, second, VALIDATOR9_INSTRUCTION)(second, 0, 0, (DWORD)(good_ps + 1), 1));
+    line("end.early", SLOT(CALL0, second, VALIDATOR9_END)(second));
+    run("early", second, good_ps, 1);
+    d3d_release("validator.release", second);
     run("good_vs", validator, good_vs, 1);
     run("good_ps", validator, good_ps, 1);
     run("good_ps.0", validator, good_ps, 0);

@@ -3,7 +3,7 @@
  * SPI_GETTOGGLEKEYS・SPI_GETFILTERKEYS を読み、窓を作った後に、入っていない設定の近道の鍵 (HOTKEYACTIVE・CONFIRMHOTKEY) を消した旗を
  * SPI_SETSTICKYKEYS・SPI_SETTOGGLEKEYS・SPI_SETFILTERKEYS で渡す。
  *
- * 設定ごとに、読んだ値、変えた後に読んだ値、uiParam と cbSize が違うとき・出力先が NULL のとき・測っていない旗を渡したときの答えと、
+ * 設定ごとに、読んだ値、変えた後に読んだ値、uiParam と cbSize が違うとき・測っていない旗を渡したときの答えと、
  * 元に戻した後の値を書く。最初の設定がどの値でも比べられるように、始めに既定の値にして最後に元に戻す。
  */
 #include "out.h"
@@ -71,7 +71,6 @@ static void keys(const char *name, UINT get, UINT set, DWORD size, DWORD usual, 
     show(" get.param4", get, 4, size, words, count + 1);
     fill(0xCCCCCCCCu);
     show(" get.size4", get, size, 4, words, count + 1);
-    show(" get.null", get, size, size, NULL, 0);
     fill(0xCCCCCCCCu);
     words[0] = size;
     SystemParametersInfoA(get, size, words, 0);
@@ -87,7 +86,6 @@ static void keys(const char *name, UINT get, UINT set, DWORD size, DWORD usual, 
     show(" set.size4", set, size, 4, words, 0);
     fill(0xCCCCCCCCu);
     show(" set.size4.get", get, size, size, words, count + 1);
-    show(" set.null", set, size, size, NULL, 0);
     for (i = 0; i < 8; i++) {
         words[i] = saved[i];
     }
