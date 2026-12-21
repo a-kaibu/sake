@@ -61,6 +61,20 @@ impl Unit {
         }
     }
 
+    /// 単位のバイト数 (添字に使う)。
+    ///
+    /// # 契約
+    /// - 後: 1 か 2
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> usize)]
+    const fn len(self) -> usize {
+        match self {
+            Unit::Byte => 1,
+            Unit::Wide => 2,
+        }
+    }
+
     /// 読んだ単位 `one` (Byte なら先頭の 1 バイトだけを見る) が終わりの 0 か。
     ///
     /// # 契約
@@ -92,7 +106,7 @@ fn copy_all(mem: &mut abi::Batch<'_, '_>, unit: Unit, to: u32, from: u32) -> Res
     let mut offset = 0u32;
     loop {
         let mut one = [0u8; 2];
-        let Some(part) = one.get_mut(..usize::try_from(unit.bytes()).unwrap_or(2)) else { return Ok(()) };
+        let Some(part) = one.get_mut(..unit.len()) else { return Ok(()) };
         mem.read(Va::new(from.wrapping_add(offset)), part)?;
         mem.write(Va::new(to.wrapping_add(offset)), part)?;
         if unit.ends(one) {

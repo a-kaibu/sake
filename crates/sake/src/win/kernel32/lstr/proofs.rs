@@ -13,6 +13,8 @@ fn lstrcpy_unit_ends() {
     assert_eq!(Unit::Wide.ends(one), one == [0, 0]);
     assert_eq!(Unit::Byte.bytes(), 1);
     assert_eq!(Unit::Wide.bytes(), 2);
+    assert_eq!(Unit::Byte.len(), 1);
+    assert_eq!(Unit::Wide.len(), 2);
 }
 
 #[kani::proof]
