@@ -4,8 +4,9 @@
  * ex 0x00040100) に SetWindowPos(窓, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW)、
  * SetForegroundWindow、SetWindowTextA、GetDC を呼ぶ。
  *
- * 窓のスレッドは GetMessageA で待ち、手続きへ来たメッセージを書く。呼ぶ側は呼び出しの前と後に行を書くので、呼び出しが
- * 手続きの済むのを待つかも分かる。IME と、ほかのプロセスが窓を見るためのメッセージは書かない。
+ * 窓のスレッドは GetMessageA で待ち、手続きへ来たメッセージを自分のバッファへ書く。呼ぶ側は答えを書いた後で、窓のスレッドが
+ * 置かれたメッセージまで済ませるのを待ってから、そのバッファを書き出す。二つのスレッドの行は混ざらず、手続きの済むのを待つ
+ * 呼び出しか (sent=1) は InSendMessage で分かる。IME と、ほかのプロセスが窓を見るためのメッセージは書かない。
  */
 #include "out.h"
 #include "gdi.h"
@@ -25,9 +26,30 @@ IMPORT BOOL WINAPI InSendMessage(void);
 static HWND window;
 static HANDLE ready;
 static HANDLE calm;
+static char heard[4096];
+static DWORD heard_len;
 
 static BOOL noise(UINT msg) {
     return msg == 0x7F || msg == 0x3D || msg == 0xD || msg == 0xE || msg == 0x31F || (msg >= 0x281 && msg <= 0x291) || msg >= 0xC000;
+}
+
+static void note(const char *text) {
+    while (*text && heard_len + 1 < sizeof heard) {
+        heard[heard_len++] = *text++;
+    }
+    heard[heard_len] = 0;
+}
+
+static void note_hex(DWORD value) {
+    char digits[11];
+    int i;
+    digits[0] = '0';
+    digits[1] = 'x';
+    for (i = 0; i < 8; i++) {
+        digits[2 + i] = "0123456789abcdef"[(value >> (28 - i * 4)) & 15];
+    }
+    digits[10] = 0;
+    note(digits);
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -35,25 +57,25 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (noise(msg)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
-    put("  msg ");
-    put_hex(msg);
-    put(" sent=");
-    put_hex((DWORD)InSendMessage());
+    note("  msg ");
+    note_hex(msg);
+    note(" sent=");
+    note_hex((DWORD)InSendMessage());
     if (msg == 0x86 || msg == 0x6 || msg == 0x18 || msg == 0x5 || msg == 0x3 || msg == 0x1C) {
-        put(" wparam=");
-        put_hex(wparam & 0xFFFFu);
+        note(" wparam=");
+        note_hex(wparam & 0xFFFFu);
     }
     if (msg == 0x46 || msg == 0x47) {
-        put(" flags=");
-        put_hex(((const DWORD *)lparam)[6]);
+        note(" flags=");
+        note_hex(((const DWORD *)lparam)[6]);
     }
-    put("\r\n");
+    note("\r\n");
     result = DefWindowProcA(hwnd, msg, wparam, lparam);
-    put("  end ");
-    put_hex(msg);
-    put(" result=");
-    put_hex((DWORD)result);
-    put("\r\n");
+    note("  end ");
+    note_hex(msg);
+    note(" result=");
+    note_hex((DWORD)result);
+    note("\r\n");
     return result;
 }
 
@@ -80,20 +102,25 @@ static DWORD WINAPI owner(LPVOID parameter) {
             continue;
         }
         DispatchMessageA(&msg);
+        if (!IsWindow(window)) {
+            SetEvent(calm);
+        }
     }
     return 0;
+}
+
+/* 窓のスレッドが済むのを待ち、その間に手続きへ来たメッセージを書き出す。 */
+static void hear(void) {
+    WaitForSingleObject(calm, INFINITE);
+    put(heard);
+    heard_len = 0;
+    heard[0] = 0;
 }
 
 /* 窓のスレッドが、置かれたメッセージまで済ませるのを待つ。 */
 static void settle(void) {
     PostMessageA(window, WM_APP, 0, 0);
-    WaitForSingleObject(calm, INFINITE);
-}
-
-static void begin(const char *name) {
-    put(name);
-    put(": begin\r\n");
-    SetLastError(MARK);
+    hear();
 }
 
 static void end(const char *name, DWORD result) {
@@ -117,26 +144,26 @@ void entry(void) {
     WaitForSingleObject(ready, INFINITE);
     settle();
     line("visible.before", (DWORD)IsWindowVisible(window));
-    begin("title");
+    SetLastError(MARK);
     end("title", (DWORD)SetWindowTextA(window, "renamed"));
-    begin("show");
+    SetLastError(MARK);
     end("show", (DWORD)SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, 0x43));
     line("visible.after", (DWORD)IsWindowVisible(window));
     line("foreground.after_show", GetForegroundWindow() == window);
-    begin("foreground");
+    SetLastError(MARK);
     end("foreground", (DWORD)SetForegroundWindow(window));
     line("foreground.after", GetForegroundWindow() == window);
-    begin("show.again");
+    SetLastError(MARK);
     end("show.again", (DWORD)SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, 0x43));
-    begin("getdc");
+    SetLastError(MARK);
     dc = GetDC(window);
     end("getdc", dc != NULL);
-    begin("releasedc");
+    SetLastError(MARK);
     end("releasedc", (DWORD)ReleaseDC(window, dc));
-    begin("title.visible");
+    SetLastError(MARK);
     end("title.visible", (DWORD)SetWindowTextA(window, "again"));
     PostMessageA(window, WM_CLOSE, 0, 0);
-    settle();
+    hear();
     line("window.after_close", (DWORD)IsWindow(window));
     (void)thread;
     put("otherwin: exit\r\n");
