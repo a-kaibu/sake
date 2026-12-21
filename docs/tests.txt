@@ -566,6 +566,7 @@ sake::cp932 cp932::every_strict_encoding_decodes_back
 sake::critsec critsec::a_single_thread_matches_the_model
 sake::critsec critsec::an_uninitialized_section_is_unsupported_or_busy
 sake::critsec critsec::any_working_host_matches_windows
+sake::ddraw ddraw::a_part_of_a_transfer_matches_the_whole
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes

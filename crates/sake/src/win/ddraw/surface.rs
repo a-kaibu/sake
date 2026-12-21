@@ -10,6 +10,7 @@ use super::{Chain, Clipper, Kind, Palette, Role, Surface};
 use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
 use crate::win::gdi32::{Dib, Hgdi};
 use crate::end::End;
+use crate::win::geom::Point;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::guest::{Va, host_len};
@@ -571,7 +572,7 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, s
 ///
 /// # 契約
 /// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパ、読めない転送元なら `End`
-/// - 後: ウィンドウが見えていなければ何もしない。キーの画素は元の色を保つ。見えていれば、転送先の大きさへ写して 4 バイト目を 0 にし、クライアントに重なる部分をウィンドウの面へ書いて、描いた印を付けホストへ見せる
+/// - 後: ウィンドウが見えていなければ何もしない。キーの画素は元の色を保つ。見えていれば、転送先の大きさへ写した画のクライアントに重なる部分だけをウィンドウの面へ書いて 4 バイト目を 0 にし、描いた印を付けホストへ見せる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、ウィンドウを書き換えられる形で借りた後で止まる
 /// - 順序: 写してからウィンドウの面へ書き、描いた印を付けてからホストへ見せる
@@ -590,40 +591,17 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     }
     let client = window.client;
     let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-    let (width, height) = (transfer.to.width().ok_or(state("転送先の幅"))?, transfer.to.height().ok_or(state("転送先の高さ"))?);
-    let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
     let origin = read_surface_band(ctx, API, source, transfer.from)?;
     let Some(part) = transfer.to.overlap(client) else { return Ok(()) };
     let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     super::needs::draw_on_window(ctx, hwnd, |surface| {
-        // クライアント全体なら中間面への拡大と再転送を一回にまとめる。
-        let direct = transfer.to == client && whole == face;
         surface.resize(host_len(face.bytes()), 0);
-        let mut scratch = Vec::new();
-        let region = if direct {
-            None
-        } else {
-            let from = part.moved(transfer.to.left.checked_neg().ok_or(state("転送先の左"))?, transfer.to.top.checked_neg().ok_or(state("転送先の上"))?).ok_or(state("転送先の中の矩形"))?;
-            let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
-            scratch.resize(host_len(whole.bytes()), 0);
-            // キーで透ける画素には、今のウィンドウの色を残す。
-            if transfer.key.is_some() {
-                blit::copy(&mut scratch, whole, surface, face, Transfer { from: to, to: from, key: None }, None).ok_or(state("透過前の画素が読めない"))?;
-            }
-            Some(Transfer { from, to, key: None })
-        };
-        let scaled = if direct { &mut *surface } else { &mut scratch };
-        let scale = Transfer { from: origin.rect, to: whole.bounds(), key: transfer.key };
-        blit::copy(scaled, whole, &origin.bytes, origin.plane, scale, None).ok_or(state("確かめた転送ができない"))?;
+        // 転送先の矩形は画面よりどれだけ大きくてもよいので、クライアントに重なる画素だけを計算する。
+        let corner = Point { x: client.left, y: client.top };
+        blit::stretch(surface, face, corner, &origin.bytes, origin.plane, Transfer { from: origin.rect, ..transfer }, None).ok_or(state("確かめた転送ができない"))?;
         // ウィンドウの面は青・緑・赤・0 の並び。
-        for pixel in scaled.as_chunks_mut::<4>().0 {
-            let [_, _, _, unused] = pixel;
-            *unused = 0;
-        }
-        if let Some(region) = region {
-            blit::copy(surface, face, &scratch, whole, region, None).ok_or(state("確かめた転送ができない"))?;
-        }
-        Ok(())
+        let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
+        blit::clear_high_bits(surface, face, to).ok_or(state("ウィンドウの面の画素"))
     })
 }
 

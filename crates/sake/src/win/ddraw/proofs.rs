@@ -56,3 +56,11 @@ fn ddraw_clipper_refusals() {
     };
     assert_eq!(super::api::clipper_refusal(flags, out, outer), expected);
 }
+
+/// 32 ビットの全ての座標の組で、隔たりは 64 ビットの差と同じ (あふれない)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_distances_cover_every_coordinate() {
+    let (from, to): (i32, i32) = kani::any();
+    assert_eq!(super::blit::distance(from, to), u32::try_from(i64::from(to) - i64::from(from)).ok());
+}

@@ -67,18 +67,29 @@ static SURFACE *image(DD *dd) {
     return surface;
 }
 
-static void at(const char *name, HWND window, int x, int y) {
+static DWORD pixel(HWND window, int x, int y) {
     HDC dc = GetDC(window);
-    line(name, GetPixel(dc, x, y));
+    DWORD color = GetPixel(dc, x, y);
     ReleaseDC(window, dc);
+    return color;
+}
+
+/* ウィンドウが開く・閉じる動きの間、画面の画素は動いている画と混ざる (CI の Windows)。0.3 秒の間変わらなくなってから書く。 */
+static void at(const char *name, HWND window, int x, int y) {
+    DWORD before;
+    DWORD color = pixel(window, x, y);
+    do {
+        before = color;
+        Sleep(300);
+        color = pixel(window, x, y);
+    } while (color != before);
+    line(name, color);
 }
 
 static HWND framed(int x, int y) {
-    HWND window = CreateWindowExA(0, "SakeClipFree", "SakeClipFree", WS_FRAMED, x, y, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND window = CreateWindowExA(0, "SakeClipFree", "SakeClipFree", WS_FRAMED, x, y, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
     line("show", (DWORD)ShowWindow(window, SW_SHOWDEFAULT));
-    /* 開く動きの間、画面の画素は後ろの画面と混ざる (CI の Windows)。動き終わるまで待つ。 */
-    Sleep(500);
     return window;
 }
 

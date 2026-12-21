@@ -1746,3 +1746,9 @@ apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt"]
+clauses = []
+kani = "ddraw_distances_cover_every_coordinate"
+domain = "転送先の矩形の中の画素の位置"
