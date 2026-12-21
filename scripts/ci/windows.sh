@@ -46,12 +46,12 @@ fi
 build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
 
-# 測定: golden のまだ無い fgchain の出力を 3 回記録する。
-for turn in 1 2 3; do
-    code=$(timeout 120 target/debug/exit-code "$out/fgchain.exe" "target/measure-fgchain-$turn.txt" "target/measure-fgchain-$turn.err") || true
-    echo "測定 fgchain $turn: 終了コード ${code:-無し} $(sha256sum "target/measure-fgchain-$turn.txt")"
-    echo "測定 base64 $turn: $(base64 -w0 "target/measure-fgchain-$turn.txt")"
-done
+# 測定: golden のまだ無いゲストの出力を 3 回記録する。
+for name in fgchain wow64dir; do for turn in 1 2 3; do
+    code=$(timeout 120 target/debug/exit-code "$out/$name.exe" "target/measure-$name-$turn.txt" "target/measure-$name-$turn.err") || true
+    echo "測定 $name $turn: 終了コード ${code:-無し} $(sha256sum "target/measure-$name-$turn.txt")"
+    echo "測定 base64 $name $turn: $(base64 -w0 "target/measure-$name-$turn.txt")"
+done; done
 
 # CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
 matches_stdout() {
