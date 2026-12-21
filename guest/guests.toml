@@ -1479,6 +1479,11 @@ name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
 [[guest]]
+name = "fontw"
+about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
+exit = 42
+
+[[guest]]
 name = "sjispath"
 about = "Shift_JIS の名前のファイルとディレクトリの縦断シナリオのゲスト (`guest/sjispath.c`)。"
 exit = 42

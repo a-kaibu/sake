@@ -447,7 +447,7 @@ fn written_words(text: &str) -> Result<Vec<u32>, String> {
 /// フォントの名前を 31 バイトに NUL で埋めた、バイト文字列の中身。
 fn padded_face(face: &str) -> String {
     let mut bytes = face.as_bytes().to_vec();
-    bytes.resize(31, 0);
+    bytes.resize(32, 0);
     bytes.iter().flat_map(|byte| std::ascii::escape_default(*byte)).map(char::from).collect()
 }
 

@@ -1236,3 +1236,9 @@ apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
 domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
+
+[[check]]
+apis = ["gdi32!CreateFontIndirectW"]
+clauses = []
+kani = "gdi_font_padded"
+domain = "gdi32 の CreateFontIndirectW"

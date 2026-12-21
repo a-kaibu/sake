@@ -132,3 +132,4 @@ RemoveFontResourceExA@12
 SetMapMode@8
 GetMapMode@4
 CreateHalftonePalette@4
+CreateFontIndirectW@4
