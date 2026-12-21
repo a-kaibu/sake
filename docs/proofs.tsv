@@ -280,3 +280,12 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+user_activation_epoch	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
+user_scan_numbers	1	走査コードの全ての値
+user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
+drive_strings_answers	1	任意の 32 ビットの大きさ
+dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
+dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
+dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
+dinput_version	1	任意の 32 ビットの版
+dinput_enumeration	1	任意の 32 ビットの種類と旗

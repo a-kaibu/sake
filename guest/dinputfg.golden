@@ -3,6 +3,7 @@ class=0x00000001
 windows=0x00000001
 coop=0x00000000 error=0x000004d2
 hidden.acquire=0x80070005 error=0x000004d2
+last_input=0x00000002
 foreground=0x00000001
   now=it
 before.state=0x8007000c error=0x000004d2

@@ -21,7 +21,7 @@ use crate::win::{Core, Windows};
 #[derive(Debug, Default)]
 pub struct Dinput8 {
     /// IDirectInput8 と装置。
-    pub(crate) objects: object::Objects,
+    pub(crate) objects: object::Inputs,
 }
 
 impl DllState for Dinput8 {

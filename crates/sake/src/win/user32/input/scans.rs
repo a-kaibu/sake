@@ -51,6 +51,9 @@ impl Scans {
     ///
     /// # 契約
     /// - 後: 今までの [`Scans::press`] の数 @kani(user_scan_events)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (読むだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     #[must_use]
     pub const fn events(&self) -> u64 {
         self.events

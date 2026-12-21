@@ -22,7 +22,7 @@ use crate::win::kernel32::Kernel32;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 16] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -39,7 +39,6 @@ pub static APIS: [Api; 17] = [
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
     api!(Kernel32, "GetTempPathA", get_temp_path_a),
     api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
-    api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
@@ -707,36 +706,6 @@ fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<R
             }
         }
     }
-}
-
-/// 機械のドライブの根の並び (それぞれ 0 で終わる)。sake の機械のドライブは [`get_drive_type_a`] と同じく C: だけ。
-const DRIVE_ROOTS: &[u8] = b"C:\\\0";
-
-/// 長さ `length` のドライブの根の並び (それぞれの終わりの 0 を含む) を大きさ `size` の入れ物へ書くか、返す値。
-///
-/// # 契約
-/// - 後: 並びが収まれば終わりの 0 も書く (大きさが並びちょうどでも、入れ物の次のバイトへ書く)。収まらなければ書かない。返すのは、終わりの 0 まで収まれば並びの長さ、他は終わりの 0 を含めた長さ @test(sake::guests drivestr::the_default_host_matches_windows) @kani(drive_strings_answers)
-///
-/// 篩型で絞らない: 長さと大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> (bool, u32))]
-const fn drive_strings_answer(length: u32, size: u32) -> (bool, u32) {
-    (length <= size, if length < size { length } else { length.saturating_add(1) })
-}
-
-/// 機械のドライブの根を並べて書く。
-///
-/// # 契約
-/// - 拒む: なし。書く先に書けなければ access violation
-/// - 後: [`drive_strings_answer`] のとおりに、それぞれ 0 で終わるドライブの根の並び ([`DRIVE_ROOTS`]) と終わりの 0 を書いて長さを返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
-    let length = u32::try_from(DRIVE_ROOTS.len()).map_err(|_| state("ドライブの根の並びの長さ"))?;
-    let (writes, returned) = drive_strings_answer(length, size);
-    if writes && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, DRIVE_ROOTS).or_raise(ctx.at())? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(returned))
 }
 
 /// GetDriveTypeA の名前 (`\\?\` を外したもの) の形。

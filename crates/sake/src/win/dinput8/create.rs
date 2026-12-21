@@ -12,7 +12,8 @@ const DIERR_BETADIRECTINPUTVERSION: u32 = 0x8007_0481;
 /// 版 `version` を求めた DirectInput8Create の失敗の値。
 ///
 /// # 契約
-/// - 後: 0x0800 は失敗しない (`None`)。0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_version)
+/// - 拒む: 失敗しない版 (0x0800) は `None`
+/// - 後: 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_version)
 ///
 /// 篩型で絞らない: 版はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<u32>)]

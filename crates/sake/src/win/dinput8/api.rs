@@ -134,6 +134,23 @@ fn refused(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, result: u32) -> Result<Reply
     })
 }
 
+/// 新しいオブジェクトを求める GUID (集約しない)。
+///
+/// # 契約
+/// - 拒む: 集約なら `End`。GUID を読めなければ access violation
+/// - 後: `at` の GUID
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, Va, u32) -> Result<Result<[u8; 16], Reply>, End>)]
+fn requested(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, at: Va, outer: u32) -> Result<Result<[u8; 16], Reply>, End> {
+    if outer != 0 {
+        return Err(unsupported(api, Dinput8Case::Aggregated));
+    }
+    ctx.read_or_raise(at)
+}
+
 /// DirectInput8Create — IDirectInput8 を作る。
 ///
 /// # 契約
@@ -149,10 +166,7 @@ fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid,
     if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    if outer != 0 {
-        return Err(unsupported(API, Dinput8Case::Aggregated));
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let wanted = match requested(ctx, API, iid, outer)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -200,7 +214,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
             addr
         }
     };
-    ctx.dll_mut().objects.retain(this).ok_or(unsupported(API, Dinput8Case::NotObject))??;
+    ctx.dll_mut().objects.add_ref(this, unsupported(API, Dinput8Case::NotObject))?;
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
         Ok(()) => Reply::Return(DI_OK),
         Err(reply) => reply,
@@ -218,7 +232,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().objects.retain(this).ok_or(unsupported("IDirectInput8::AddRef", Dinput8Case::NotObject))??;
+    let refs = ctx.dll_mut().objects.add_ref(this, unsupported("IDirectInput8::AddRef", Dinput8Case::NotObject))?;
     Ok(Reply::Return(refs))
 }
 
@@ -262,10 +276,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
     if device.get() == 0 || out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    if outer != 0 {
-        return Err(unsupported(API, Dinput8Case::Aggregated));
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(device)? {
+    let wanted = match requested(ctx, API, device, outer)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -350,7 +361,7 @@ pub(super) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
     };
     for index in 0..=u8::MAX {
         let at = objects.wrapping_add(u32::from(index).wrapping_mul(OBJECT_SIZE));
-        let [guid_at, rest @ ..] = match ctx.read_or_raise::<[u32; 4]>(Va::new(at))? {
+        let [guid_at, offset, kind_word, flags] = match ctx.read_or_raise::<[u32; 4]>(Va::new(at))? {
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
@@ -358,7 +369,7 @@ pub(super) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
             Ok(kind) => kind,
             Err(reply) => return Ok(reply),
         };
-        if kind != KEY || !is_key(index, rest) {
+        if kind != KEY || !is_key(index, [offset, kind_word, flags]) {
             return Err(unsupported(API, Dinput8Case::OtherDataFormat));
         }
     }

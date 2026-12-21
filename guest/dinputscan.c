@@ -117,6 +117,7 @@ void entry(void) {
     line("coop", (DWORD)SLOT(device, 13, SETCOOP)(device, window, 6u));
     ShowWindow(window, SW_SHOWNORMAL);
     settle(50);
+    line("last_input", take_last_input());
     line("foreground", (DWORD)SetForegroundWindow(window));
     settle(50);
     line("acquire", (DWORD)SLOT(device, 7, PLAIN)(device));

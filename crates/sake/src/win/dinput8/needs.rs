@@ -25,6 +25,9 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>) -> Front {
 /// # 契約
 /// - 後: 届いたキーの出来事の数
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 数はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>) -> u64)]
 pub(super) fn key_events(ctx: &Ctx<'_, '_, Dinput8>) -> u64 {
     ctx.view().user32.desktop.scans.events()
 }

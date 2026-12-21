@@ -30,7 +30,7 @@ impl Activation {
     /// ホストのウィンドウがフォーカスを持つか。
     ///
     /// # 契約
-    /// - 後: ホストのウィンドウがフォーカスを持つか
+    /// - 後: ホストのウィンドウがフォーカスを持つか @kani(user_activation_epoch)
     #[must_use]
     pub const fn focused(&self) -> bool {
         self.focused
@@ -39,7 +39,8 @@ impl Activation {
     /// 活性のウィンドウ。
     ///
     /// # 契約
-    /// - 後: 活性のウィンドウ。無ければ `None`
+    /// - 拒む: 活性のウィンドウが無ければ `None`
+    /// - 後: 活性のウィンドウ @kani(user_activation_epoch)
     #[must_use]
     pub const fn active(&self) -> Option<Hwnd> {
         self.active
@@ -48,7 +49,7 @@ impl Activation {
     /// 活性のウィンドウが前面でないか。
     ///
     /// # 契約
-    /// - 後: 活性のウィンドウがあるのに他のアプリが前面のままか
+    /// - 後: 活性のウィンドウがあるのに他のアプリが前面のままか @kani(user_activation_epoch)
     #[must_use]
     pub const fn behind(&self) -> bool {
         self.behind
@@ -57,7 +58,8 @@ impl Activation {
     /// 前面のウィンドウ (このプロセスの)。
     ///
     /// # 契約
-    /// - 後: ホストのウィンドウがフォーカスを持ち、活性のウィンドウが前面ならそれ。他は `None` @kani(user_activation_epoch)
+    /// - 拒む: ホストのウィンドウがフォーカスを持たないか、活性のウィンドウが無いか前面でなければ `None`
+    /// - 後: 活性のウィンドウ @kani(user_activation_epoch)
     #[must_use]
     pub const fn foreground(&self) -> Option<Hwnd> {
         if self.focused && !self.behind { self.active } else { None }
@@ -67,6 +69,9 @@ impl Activation {
     ///
     /// # 契約
     /// - 後: 前面のウィンドウが変わるたびに進む数 @kani(user_activation_epoch)
+    ///
+    /// 篩型で絞らない: 版はどの値でも (読むだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     #[must_use]
     pub const fn epoch(&self) -> u64 {
         self.epoch

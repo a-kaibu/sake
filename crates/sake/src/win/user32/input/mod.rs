@@ -11,6 +11,8 @@ pub mod activation;
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
 pub mod keys;
+#[cfg(kani)]
+mod proofs;
 pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;

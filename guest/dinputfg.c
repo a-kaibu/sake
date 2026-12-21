@@ -129,7 +129,8 @@ static void press(WORD vk, WORD scan, DWORD flags) {
 }
 
 static void foreground(const char *name, HWND hwnd) {
-    line(name, (DWORD)SetForegroundWindow(hwnd));
+    DWORD result = (DWORD)SetForegroundWindow(hwnd);
+    line(name, result);
     put(GetForegroundWindow() == hwnd ? "  now=it\r\n" : "  now=other\r\n");
 }
 
@@ -232,6 +233,7 @@ void entry(void) {
 
     ShowWindow(window, SW_SHOWNORMAL);
     settle();
+    line("last_input", take_last_input());
     foreground("foreground", window);
     settle();
     show_state("before.state", front);

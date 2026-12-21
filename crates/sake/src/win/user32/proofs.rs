@@ -303,46 +303,6 @@ fn user_frame_request() {
     }
 }
 
-/// 前面と活性の変え方のどの三つの並びでも、版は前面のウィンドウが変わったときだけ一つ進み、前面は活性のウィンドウか無い。
-/// 任意のハンドルと、五つの変え方から任意の三つ。
-#[kani::proof]
-#[kani::unwind(4)]
-fn user_activation_epoch() {
-    use crate::win::user32::{Hwnd, input::activation::Activation};
-    let mut activation = Activation::default();
-    assert_eq!((activation.focused(), activation.active(), activation.behind(), activation.epoch()), (true, None, false, 0));
-    for _ in 0..3 {
-        let before = activation.clone();
-        let hwnd = Hwnd(kani::any());
-        match kani::any::<u8>() {
-            0 => {
-                let focused: bool = kani::any();
-                activation.set_focused(focused);
-                assert_eq!((activation.focused(), activation.active(), activation.behind()), (focused, before.active(), before.behind()));
-            }
-            1 => {
-                activation.activate(hwnd);
-                assert_eq!((activation.active(), activation.behind()), (Some(hwnd), false));
-            }
-            2 => {
-                activation.activate_behind(hwnd);
-                assert_eq!((activation.active(), activation.behind()), (Some(hwnd), true));
-            }
-            3 => {
-                activation.bring_front();
-                assert_eq!((activation.active(), activation.behind()), (before.active(), false));
-            }
-            _ => {
-                activation.deactivate();
-                assert_eq!((activation.active(), activation.behind()), (None, false));
-            }
-        }
-        let foreground = activation.foreground();
-        assert_eq!(foreground, if activation.focused() && !activation.behind() { activation.active() } else { None });
-        assert_eq!(activation.epoch(), before.epoch() + u64::from(foreground != before.foreground()));
-    }
-}
-
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
 /// 規則と同じ。任意の先頭と次のバイト。
 #[kani::proof]

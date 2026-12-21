@@ -2,7 +2,7 @@
 //! (`drive_root`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c・
 //! guest/trialmisc.c の縦断試験。
 
-use super::{Change, Root, directory_answer, drive_root, drive_strings_answer, guest_error, wide_directory_error};
+use super::{Change, Root, directory_answer, drive_root, guest_error, wide_directory_error};
 use crate::host::StorageError;
 use crate::svc::attributes::{Attributes, Marks};
 use crate::win::error::WinError;
@@ -19,22 +19,6 @@ fn directory_name_answer() {
     } else {
         assert_eq!(returned, length.saturating_add(1));
         assert!(returned >= size || length == u32::MAX);
-    }
-}
-
-/// GetLogicalDriveStringsA は、並びが収まる大きさなら (終わりの 0 が収まらなくても) 書き、終わりの 0 まで収まるときだけ
-/// 並びの長さを返す。任意の長さと大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn drive_strings_answers() {
-    let (length, size): (u32, u32) = (kani::any(), kani::any());
-    let (writes, returned) = drive_strings_answer(length, size);
-    assert_eq!(writes, size >= length);
-    if size > length {
-        assert_eq!(returned, length);
-    } else {
-        assert_eq!(returned, length.saturating_add(1));
-        assert!(returned > size || length == u32::MAX);
     }
 }
 
