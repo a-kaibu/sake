@@ -31,6 +31,8 @@ pub enum SystemError {
     Styled,
     /// 文字が面の対応 (cmap) に無い。
     MissingGlyph,
+    /// 輪郭を読めないか、走査変換できない。
+    Undrawable,
     /// 測っていない形 (面と違う太さ・下線・打ち消し線・PANOSE・文字の範囲)。
     Unmeasured,
 }
@@ -195,27 +197,28 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
     Some([0, 0xFF, default, 2])
 }
 
-/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と頼んだ文字集合から。
+/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
 ///
 /// Windows 実機 (guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
-/// 既定の文字は U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。
+/// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
 ///
 /// # 契約
-/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 でない面は測っていないので `None`
-/// - 後: (最初, 最後, 0xFF65, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と (932 の) 0x20 でない面は測っていないので `None`
+/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, u8) -> Option<[u16; 4]>)]
-pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8) -> Option<[u16; 4]> {
+#[flux_rs::spec(fn(CharRange, u8, CodePage) -> Option<[u16; 4]>)]
+pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return None;
     }
-    let brk = match range.first {
-        0 => 2,
-        0x20 => 0x20,
+    let (default, brk) = match (range.first, code_page) {
+        (0, CodePage::Japanese) => (0xFF65, 2),
+        (0x20, CodePage::Japanese) => (0xFF65, 0x20),
+        (0, CodePage::Western) => (1, 2),
         _ => return None,
     };
-    Some([range.first, range.last, 0xFF65, brk])
+    Some([range.first, range.last, default, brk])
 }
 
 /// 面 `face`。
@@ -258,6 +261,18 @@ const fn emboldened(logical: &Font) -> i32 {
     if logical.is_bold() { 1 } else { 0 }
 }
 
+/// 面 `face` の文字 `code` (Unicode の符号位置) のグリフの番号。
+///
+/// # 契約
+/// - 拒む: 文字が面の対応に無ければ `MissingGlyph`
+/// - 後: cmap のグリフの番号 @test(the_pgothic_advances_follow_hmtx)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Face, u32) -> Result<u16, SystemError>)]
+pub(super) fn glyph_of(face: &Face, code: u32) -> Result<u16, SystemError> {
+    face.cmap.iter().find(|(cp, _)| *cp == code).map(|(_, glyph)| *glyph).ok_or(SystemError::MissingGlyph)
+}
+
 /// 文字 `code` (Unicode の符号位置) の送り幅 (画素)。
 ///
 /// # 契約
@@ -268,7 +283,7 @@ const fn emboldened(logical: &Font) -> i32 {
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<i32, SystemError> {
     let (found, size) = sized(files, face, logical)?;
-    let glyph = found.cmap.iter().find(|(cp, _)| *cp == code).ok_or(SystemError::MissingGlyph)?.1;
+    let glyph = glyph_of(found, code)?;
     let units = found.advances.get(usize::from(glyph)).or(found.advances.last()).ok_or(SystemError::NoFace)?;
     scaled(u32::from(*units), size, found.upm).and_then(|width| width.checked_add(emboldened(logical))).ok_or(SystemError::Unsized)
 }

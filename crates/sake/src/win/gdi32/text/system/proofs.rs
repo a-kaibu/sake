@@ -78,16 +78,18 @@ fn gdi_system_chars() {
     }
 }
 
-/// 任意の文字の範囲と文字集合で、ANSI_CHARSET か SHIFTJIS_CHARSET で最初が 0 か 0x20 のときだけ (最初, 最後, 0xFF65, 区切り) を答えること。
+/// 任意の文字の範囲と文字集合で、ANSI_CHARSET か SHIFTJIS_CHARSET で最初が 0 か (932 で) 0x20 のときだけ (最初, 最後, コードページの既定の文字, 区切り) を答えること。
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
     let range = super::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
-    let got = super::wide_chars(range, charset);
-    match (charset, range.first) {
-        (0 | 0x80, 0) => assert_eq!(got, Some([0, range.last, 0xFF65, 2])),
-        (0 | 0x80, 0x20) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
+    let code_page = code_page(kani::any());
+    let got = super::wide_chars(range, charset, code_page);
+    match (charset, range.first, code_page) {
+        (0 | 0x80, 0, CodePage::Japanese) => assert_eq!(got, Some([0, range.last, 0xFF65, 2])),
+        (0 | 0x80, 0, CodePage::Western) => assert_eq!(got, Some([0, range.last, 1, 2])),
+        (0 | 0x80, 0x20, CodePage::Japanese) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
         _ => assert_eq!(got, None),
     }
 }

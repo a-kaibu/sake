@@ -5,6 +5,7 @@
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
 use super::ttf::{Reader, character_map, tables_at};
+use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -117,6 +118,8 @@ impl Face {
 pub struct FontFile {
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
+    /// 中身 (グリフの輪郭は使うときに読む)。
+    pub(super) bytes: Rc<[u8]>,
 }
 
 /// TTC の見出しの印。
@@ -269,7 +272,7 @@ impl FontFile {
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
             faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings });
         }
-        Some(FontFile { faces })
+        Some(FontFile { faces, bytes: bytes.into() })
     }
 }
 

@@ -14,6 +14,9 @@ pub(crate) mod truetype;
 pub mod ttf;
 pub mod sysface;
 pub mod system;
+mod cleartype;
+mod hinted;
+pub(crate) mod glyphform;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -112,7 +115,7 @@ fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
 ///
 /// # 契約
 /// - 後: 面が無いなら内部の不変条件の違反、大きさが決まらないなら FontSizeUndetermined、文字が無いなら UnmeasuredCharacter、
-///   他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
+///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn system_error(api: &'static str, error: system::SystemError) -> End {
@@ -120,6 +123,7 @@ fn system_error(api: &'static str, error: system::SystemError) -> End {
         system::SystemError::NoFace => crate::win::state("機械のフォントの面が無い"),
         system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
         system::SystemError::MissingGlyph => unsupported(api, Gdi32Case::UnmeasuredCharacter),
+        system::SystemError::Undrawable => unsupported(api, Gdi32Case::GlyphNotScanConvertible),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
 }
@@ -270,15 +274,17 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         if logical.weight() == 0 {
             longs[7] = i64::from(os2.weight);
         }
-        let chars = system::wide_chars(os2.char_range, logical.charset()).ok_or_else(unmeasured)?;
-        let pitch = system::pitch_and_family(os2.panose, ttf.fixed_pitch, ctx.core().code_page).ok_or_else(unmeasured)?;
+        let code_page = ctx.core().code_page;
+        let chars = system::wide_chars(os2.char_range, logical.charset(), code_page).ok_or_else(unmeasured)?;
+        let pitch = system::pitch_and_family(os2.panose, ttf.fixed_pitch, code_page).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [italic, 0, 0, pitch, logical.charset()]);
         return written_true(ctx, API, out, &bytes);
     }
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        let m = system::metrics(&ctx.dll().system, face, logical, ctx.core().code_page).map_err(|error| system_error(API, error))?;
+        let code_page = ctx.core().code_page;
+        let m = system::metrics(&ctx.dll().system, face, logical, code_page).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
-        let chars = system::wide_chars(m.char_range, m.charset).ok_or_else(unmeasured)?;
+        let chars = system::wide_chars(m.char_range, m.charset, code_page).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [0, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(ctx, API, out, &bytes);
     }
