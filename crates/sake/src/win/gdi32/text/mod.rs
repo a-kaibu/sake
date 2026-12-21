@@ -34,10 +34,11 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
     api!(Gdi32, "GetTextMetricsW", get_text_metrics_w),
     api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
+    api!(Gdi32, "GetTextExtentPoint32W", get_text_extent_point32_w),
     api!(Gdi32, "GetCharWidth32A", get_char_width32_a),
     api!(Gdi32, "GetCharABCWidthsA", get_char_abc_widths_a),
     api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
@@ -352,6 +353,64 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     let height = if len == 0 { 0 } else { metrics::HEIGHT };
     let size = wire::size_bytes(width.cast_signed(), height.cast_signed());
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &size).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    Ok(Reply::Return(1))
+}
+
+/// GetTextExtentPoint32W: UTF-16 の文字列の幅と高さ。
+///
+/// Windows 実機 (guest/fonttrial.golden): NULL の DC は ERROR_INVALID_PARAMETER で FALSE (GetTextExtentPoint32A と違う)。
+/// 空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。
+///
+/// # 契約
+/// - 拒む: DC でないハンドル、登録したフォントか測っていない既定でないフォント、文字の間隔、負の長さ、読めない文字列、制御文字と
+///   サロゲートと面に無い文字、既定のフォントの ASCII でない文字、書けない出力先なら `End`
+/// - 後: NULL の DC は何も書かずに FALSE。他は文字ごとの幅の和 (機械のフォントは [`system::advance`]、既定のフォントは幅の表) と行の高さ
+///   (空なら 0) を SIZE に書いて TRUE @test(sake::guests fonttrial::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — SIZE を書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetTextExtentPoint32W";
+    if dc == 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    if len & 0x8000_0000 != 0 {
+        return Err(unsupported(API, Gdi32Case::NegativeLength));
+    }
+    if dc_ref_of(ctx.dll(), API, dc)?.attributes.extra != 0 || memfont_of(ctx.dll(), dc).is_some() {
+        return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
+    }
+    let bytes = usize::try_from(len).ok().and_then(|len| len.checked_mul(2)).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+    let text = if bytes == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(API, Gdi32Case::UnreadableString)? };
+    let units = text.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit));
+    let mut width = 0i32;
+    let height = if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
+        for unit in units {
+            match unit {
+                0..=0x1F | 0x7F => return Err(unsupported(API, Gdi32Case::ControlCharacter)),
+                0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
+                _ => {}
+            }
+            let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
+            width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+        }
+        system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?
+    } else {
+        default_font(ctx, API, dc)?;
+        for unit in units {
+            let one = if (0x20..0x7F).contains(&unit) { metrics::charcode_width(u32::from(unit)) } else { None };
+            let one = one.and_then(|one| i32::try_from(one).ok()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+            width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+        }
+        metrics::HEIGHT.cast_signed()
+    };
+    let size = wire::size_bytes(width, if bytes == 0 { 0 } else { height });
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &size).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    if bytes != 0 {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(1))
 }
 
