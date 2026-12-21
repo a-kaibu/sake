@@ -6209,6 +6209,7 @@ module = "kernel32"
 name = "WriteFile"
 contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
 unsupported = [
+    "Kernel32Case::MappedFileWriteFailed",
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
     "CoreCase::PseudoHandle",
@@ -8599,8 +8600,15 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "kernel32"
 name = "CreateFileMappingA"
 contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
 verified = ["filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFileMappingW"
+contract = "名前が UTF-16 の CreateFileMappingA。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
+verified = ["filemapro.golden: wide.create:, wide.view:, wide.last"]
 
 [[api]]
 module = "kernel32"

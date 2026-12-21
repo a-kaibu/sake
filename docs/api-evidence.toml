@@ -1646,6 +1646,18 @@ kani = "drive_names"
 domain = "3 バイトまでの全ての名前"
 
 [[check]]
+apis = ["kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "backed_extents_stay_inside_the_file"
+domain = "任意の 64 ビットのファイルの大きさと指定した大きさ"
+
+[[check]]
+apis = ["kernel32!WriteFile", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "mapped_writes_stay_inside_the_backing"
+domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
+
+[[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
 clauses = []
 kani = "vectored_numbers_are_fresh"

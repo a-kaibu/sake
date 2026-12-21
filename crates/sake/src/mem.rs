@@ -304,7 +304,7 @@ impl Backings {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64, &[u8]) -> bool)]
-    fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+    pub(crate) fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
         if !region.write(at, data) {
             return false;

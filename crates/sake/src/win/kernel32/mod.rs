@@ -119,6 +119,8 @@ pub struct Kernel32 {
     pub(in crate::win) atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
+    /// 中身を読んでいるファイルの写像 (kome の要求から)。
+    pub(in crate::win) section_reads: mapping::SectionReads,
 }
 
 impl Kernel32 {
@@ -156,6 +158,7 @@ impl Kernel32 {
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
+            section_reads: mapping::SectionReads::new(),
         }
     }
 }

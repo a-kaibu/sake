@@ -54,6 +54,7 @@ sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_erro
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
+sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_are_written
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
 sake win::kernel32::mapping::tests::view_spans_match_the_golden
@@ -668,6 +669,8 @@ sake::guests classmenu::any_working_host_matches_windows
 sake::guests classmenu::the_default_host_matches_windows
 sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
+sake::guests clipboard::any_working_host_matches_windows
+sake::guests clipboard::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
@@ -857,6 +860,8 @@ sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
 sake::guests filemap::the_default_host_matches_windows
+sake::guests filemapro::any_working_host_matches_windows
+sake::guests filemapro::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows

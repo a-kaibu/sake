@@ -291,6 +291,7 @@ impl Windows {
             let at = api::At { thread, eip };
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -317,6 +318,10 @@ impl Windows {
                 None => return Err(state("記憶域が出していない失敗の番号")),
             },
         };
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.backed_by(open.path()).next().is_some()) {
+            // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
+            return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
+        }
         let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
         let mut error = failure;
         if let Direction::Read { buffer } = direction
@@ -371,15 +376,27 @@ impl Windows {
             }
         }
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
-            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
-            match reader {
-                Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
-                Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
-            }
+            let ours = match reader {
+                Whole::Profile => {
+                    self.kernel32.profile_reads.remove(&io);
+                    true
+                }
+                Whole::FontFile => {
+                    self.gdi32.font_reads.remove(&io);
+                    true
+                }
+                Whole::Section => {
+                    self.kernel32.section_reads.remove(&io);
+                    false
+                }
+            };
             if answer.is_none() {
                 self.core.files.end(file, 0, false, env.host);
-                self.core.files.close(file, env.host);
+                if ours {
+                    self.core.files.close(file, env.host);
+                }
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -466,6 +483,7 @@ impl Windows {
         self.kernel32.allocations.clear();
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();
+        self.kernel32.section_reads.clear();
         self.gdi32.font_reads.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
