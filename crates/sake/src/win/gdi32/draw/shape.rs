@@ -21,6 +21,10 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_rectangle(ctx, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
+        return Ok(Reply::Return(TRUE));
+    }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
@@ -73,7 +77,7 @@ fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, 
     }
     let clockwise = dc.attributes.arc_direction == 2;
     let (arc_start, arc_end) = if clockwise { (end, start) } else { (start, end) };
-    let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
+    let mut geometry = arc::arc_geometry(api, (l, t, r, b), arc_start, arc_end)?;
     if clockwise {
         geometry.flattened.reverse();
     }
@@ -93,6 +97,10 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_arc_shape(ctx, dc, &crate::win::gdi32::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind });
+        return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, api, dc)?;
     let Some(geometry) = directed_arc(api, &target.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
@@ -150,6 +158,10 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     const API: &str = "ArcTo";
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_arc_shape(ctx, dc, &crate::win::gdi32::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind: 3 });
+        return Ok(Reply::Return(TRUE));
     }
     let target0 = draw_target(ctx, API, dc)?;
     let Some(geometry) = directed_arc(API, &target0.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
@@ -533,6 +545,10 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_ellipse(ctx, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
+        return Ok(Reply::Return(TRUE));
+    }
     let target = draw_target(ctx, API, dc)?;
     let [(l0, t0), (r0, b0)] = target.dc.devices([(left, top), (right, bottom)]);
     let (l, r) = (l0.min(r0), l0.max(r0));
@@ -584,6 +600,10 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_round_rect(ctx, dc, (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), corner_w.cast_signed(), corner_h.cast_signed());
+        return Ok(Reply::Return(TRUE));
+    }
     if corner_w == 0 || corner_h == 0 {
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
@@ -600,5 +620,97 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         outline.push(first);
     }
     fill_and_stroke_fixed(ctx, API, &target, &outline, brush, frame)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の AngleArc: 今の位置から円弧の始点へ線を引き、円弧をペンで引いて位置を終点にする。
+/// 記録の途中なら win32kfull の構築 (28.4 固定小数点の表の三角と往復の回転) で記録する —
+/// kikizake path anglearc 系列が権威。描画の走査は近似 (構築したベジェを平坦化して引く)。
+///
+/// # 契約
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 線と弧を引いて位置を終点にして TRUE。DC が NULL か半径が負なら FALSE
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, radius, start_bits, sweep_bits): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "AngleArc";
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if radius.cast_signed() < 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let (cx, cy) = (f64::from(x.cast_signed()), f64::from(y.cast_signed()));
+    let r = f64::from(radius);
+    let start = f64::from(f32::from_bits(start_bits));
+    let sweep = f64::from(f32::from_bits(sweep_bits));
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        // 位置は構築した最後の点 (28.4) の床 — モデルの規則 (kikizake path anglearc 系列)
+        if let Some((ex, ey)) = crate::win::gdi32::pathrec::record_angle_arc(ctx, dc, cx, cy, r, start, sweep)
+            && let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc))
+        {
+            current.attributes.position = [ex, ey];
+        }
+        return Ok(Reply::Return(TRUE));
+    }
+    let target = draw_target(ctx, API, dc)?;
+    // 描画 — 近似: 線は今の位置から弧の始点へ、弧は構築のベジェを平坦化してペンで引く
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let pos = target.dc.attributes.position;
+    let (px, py) = target.dc.device(pos[0], pos[1]);
+    let (st0, ct0) = crate::win::gdi32::pathrec::qtrig(start);
+    let (sx, sy) = (cx + r * ct0, cy - r * st0);
+    let round = |v: f64| sake_cpu::integer::saturating_i32_from_i64(crate::win::gdi32::xform::round_half_up(v));
+    let (dsx, dsy) = target.dc.device(round(sx), round(sy));
+    draw_styled_line(ctx, &target, dc, (px, py), (dsx, dsy), &pen)?;
+    // 弧 — win32kfull の構築を平坦化する (28.4 の点の列)
+    use sake_cpu::integer::{f32_from_f64, f64_from_i64, trunc_i32_from_f64, trunc_i64_from_f64};
+    let (dcx, dcy) = {
+        let (tx, ty) = crate::win::gdi32::pathrec::transform(ctx, dc, cx, cy);
+        (crate::win::gdi32::pathrec::sat_i32(tx), crate::win::gdi32::pathrec::sat_i32(ty))
+    };
+    let (sx_scale, _) = crate::win::gdi32::pathrec::scale_factor(ctx, dc);
+    let dradius = r * sx_scale;
+    let built = trunc_i64_from_f64(dradius).try_into().ok().and_then(|iradius: u32| {
+        arc::anglearc_beziers(trunc_i32_from_f64(dcx), trunc_i32_from_f64(dcy), iradius, f32_from_f64(start), f32_from_f64(sweep))
+    });
+    if let Some((arc_start, beziers)) = built {
+        // ベジェを平坦化して線分で引く — 点は装置の 28.4
+        let mut chain: Vec<(i64, i64)> = Vec::new();
+        let mut anchor = arc_start;
+        for group in &beziers {
+            let q0 = anchor;
+            let q1 = group.first().copied().unwrap_or(anchor);
+            let q2 = group.get(1).copied().unwrap_or(anchor);
+            let q3 = group.get(2).copied().unwrap_or(anchor);
+            let cube = [(f64_from_i64(q0.0) / 16.0, f64_from_i64(q0.1) / 16.0), (f64_from_i64(q1.0) / 16.0, f64_from_i64(q1.1) / 16.0), (f64_from_i64(q2.0) / 16.0, f64_from_i64(q2.1) / 16.0), (f64_from_i64(q3.0) / 16.0, f64_from_i64(q3.1) / 16.0)];
+            if let Some(flat) = crate::win::gdi32::pathflat::hfd32_flatten(cube) {
+                for pt in flat.iter().skip(1) {
+                    chain.push((crate::win::gdi32::xform::round_half_up(pt.0 * 16.0), crate::win::gdi32::xform::round_half_up(pt.1 * 16.0)));
+                }
+            } else {
+                chain.push(q3);
+            }
+            anchor = q3;
+        }
+        let mut prev = (dsx, dsy);
+        for pt in &chain {
+            let dev = (crate::win::division::floor_div(pt.0, 16), crate::win::division::floor_div(pt.1, 16));
+            draw_styled_line(ctx, &target, dc, prev, dev, &pen)?;
+            prev = dev;
+        }
+    }
+    // 位置は終点 — 浮動小数点の終点を 1/16 に量子化してから床 (記録とは別の近似)
+    let (es, ec) = crate::win::gdi32::pathrec::qtrig(start + sweep);
+    let q16 = |v: f64| f64_from_i64(crate::win::gdi32::xform::round_half_up(v * 16.0)) / 16.0;
+    let end_x = q16(cx + r * ec);
+    let end_y = q16(cy - r * es);
+    let floor_i32 = |v: f64| -> i32 { sake_cpu::integer::saturating_i32_from_i64(crate::win::gdi32::xform::round_half_up(v - 0.5)) };
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+        current.attributes.position = [floor_i32(end_x), floor_i32(end_y)];
+    }
     Ok(Reply::Return(TRUE))
 }

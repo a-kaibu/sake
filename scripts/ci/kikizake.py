@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
 # スイート名だけの母集団 —— 範囲・件数・未対応の記録は台帳にある。
-SUITES = ["pixel", "lines", "region", "stretch", "xform"]
+SUITES = ["pixel", "lines", "region", "stretch", "xform", "path"]
 
 
 def ledger():

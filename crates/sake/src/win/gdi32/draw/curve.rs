@@ -125,6 +125,7 @@ impl BezierBasis {
     /// - 後: 係数は半分の歩みのもの
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self))]
     const fn halve(&mut self) {
         self.e2 = self.e2.saturating_add(self.e3) >> 3;
         self.e1 = self.e1.saturating_sub(self.e2) >> 1;
@@ -137,6 +138,7 @@ impl BezierBasis {
     /// - 後: 係数は倍の歩みのもの
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self))]
     const fn double(&mut self) {
         self.e1 = self.e1.saturating_add(self.e1).saturating_add(self.e2);
         self.e3 <<= 2;
@@ -149,6 +151,7 @@ impl BezierBasis {
     /// - 後: 係数は次の点のもの
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self))]
     const fn step(&mut self) {
         self.e0 = self.e0.saturating_add(self.e1);
         let t = self.e2;
@@ -200,7 +203,11 @@ pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));
     let py = p.map(|q| i128::from(q.1).saturating_sub(top));
     if px.iter().chain(py.iter()).any(|&v| v >= BEZIER_MAX_SIZE) {
-        return Err(unsupported(api, Gdi32Case::CurveBeyondFlattener));
+        // 32 ビットの平坦化器の届かない大きさ — 実機は 64 ビットのエンジンに切り替える
+        // (win32k の HFD32 の注記)。エンジンの詳細は未解明なので実数の再帰で退く
+        // (kikizake path ellipse-outside 家族 — 停止せずに描き切ることが先)。
+        let _ = api;
+        return Ok(bezier_flatten_fallback(p));
     }
     let mut x = BezierBasis::new(px);
     let mut y = BezierBasis::new(py);
@@ -381,6 +388,10 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     if count < 4 || count.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_polybezier(ctx, dc, points, count);
+        return Ok(Reply::Return(TRUE));
+    }
     let target = draw_target(ctx, API, dc)?;
     let spots = read_points(ctx, API, &target, points, count)?;
     draw_bezier(ctx, API, &target, &spots, false)?;
@@ -405,6 +416,10 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few)。
     if count < 3 || count % 3 != 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_polyto(ctx, dc, points, count, true);
+        return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, API, dc)?;
     let spots = read_points(ctx, API, &target, points, count)?;
@@ -432,4 +447,85 @@ pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static st
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     current.attributes.position = logical;
     Ok(())
+}
+
+/// 実数の再帰によるベジェの平坦化 — 32 ビットの平坦化器を越える大きい曲線の退避。
+/// 二次差分の大きさが 2/3 画素を下回るまで半分に割る (kikizake path arcflat で fitting した規則)。
+///
+/// # 契約
+/// - 前: 制御点は 28.4 固定小数点の 4 つ
+/// - 拒む: 失敗しない
+/// - 後: 最初の点の次から終点までの 28.4 の点の列
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn([(i64, i64); 4]) -> Vec<(i64, i64)>)]
+fn bezier_flatten_fallback(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
+    let f = p.map(|q| (sake_cpu::integer::f64_from_i64(q.0) / 16.0, sake_cpu::integer::f64_from_i64(q.1) / 16.0));
+    let mut out = Vec::new();
+    flatten_fallback_rec(f[0], f[1], f[2], f[3], &mut out, 0);
+    out
+}
+
+/// 再帰の本体 — 端点を 28.4 に丸めて足す。
+///
+/// # 契約
+/// - 前: 制御点は実数の 4 つ
+/// - 拒む: 失敗しない
+/// - 後: 分割の葉の点を丸めて out に足す
+/// - 変える: out
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも、座標はどの値でも (算術するだけ)
+#[flux_rs::spec(fn((f64, f64), (f64, f64), (f64, f64), (f64, f64), &mut Vec<(i64, i64)>, u32))]
+fn flatten_fallback_rec(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), out: &mut Vec<(i64, i64)>, depth: u32) {
+    subdivide_bezier_f64(p0, p1, p2, p3, depth, &mut |q| {
+        out.push((crate::win::gdi32::xform::round_half_up(q.0 * 16.0), crate::win::gdi32::xform::round_half_up(q.1 * 16.0)));
+    });
+}
+
+/// 実数の再帰でベジェを半分に分け、平らになった葉の終点を順に `emit` へ渡す。
+/// 二次差分の大きさが 2/3 画素を下回るまで割る (kikizake path arcflat で fitting した規則)。
+///
+/// # 契約
+/// - 前: 制御点は実数の 4 つ
+/// - 拒む: 失敗しない
+/// - 後: 最初の点の次から終点まで、分割の葉の点を順に emit へ渡す
+/// - 変える: emit
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 座標はどの値でも (算術するだけ)
+#[flux_rs::spec(fn((f64, f64), (f64, f64), (f64, f64), (f64, f64), u32, &mut F))]
+pub(in crate::win::gdi32) fn subdivide_bezier_f64<F: FnMut((f64, f64))>(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), depth: u32, emit: &mut F) {
+    if bezier_flat_f64(p0, p1, p2, p3) || depth >= 20 {
+        emit(p3);
+        return;
+    }
+    let mid = |a: (f64, f64), b: (f64, f64)| -> (f64, f64) { (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1)) };
+    let m01 = mid(p0, p1);
+    let m12 = mid(p1, p2);
+    let m23 = mid(p2, p3);
+    let m012 = mid(m01, m12);
+    let m123 = mid(m12, m23);
+    let m0123 = mid(m012, m123);
+    subdivide_bezier_f64(p0, m01, m012, m0123, depth.wrapping_add(1), emit);
+    subdivide_bezier_f64(m0123, m123, m23, p3, depth.wrapping_add(1), emit);
+}
+
+/// 制御点の列の二次差分 — 曲率の代理。
+///
+/// # 契約
+/// - 拒む: 失敗しない
+/// - 後: 二次差分の大きさの大きい方が 2/3 画素より小さければ true (kikizake path arcflat で fitting)
+///
+/// 篩型で絞らない: 座標はどの値でも (算術するだけ)
+#[flux_rs::spec(fn((f64, f64), (f64, f64), (f64, f64), (f64, f64)) -> bool)]
+pub(in crate::win::gdi32) fn bezier_flat_f64(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64)) -> bool {
+    let d1x = p0.0 - 2.0 * p1.0 + p2.0;
+    let d1y = p0.1 - 2.0 * p1.1 + p2.1;
+    let d2x = p1.0 - 2.0 * p2.0 + p3.0;
+    let d2y = p1.1 - 2.0 * p2.1 + p3.1;
+    let n1 = d1x * d1x + d1y * d1y;
+    let n2 = d2x * d2x + d2y * d2y;
+    // 2/3 の二乗と比べる (sqrt を避ける)
+    n1.max(n2) < (2.0 / 3.0) * (2.0 / 3.0)
 }

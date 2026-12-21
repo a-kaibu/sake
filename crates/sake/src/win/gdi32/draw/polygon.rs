@@ -11,15 +11,15 @@ use crate::win::gdi32::Gdi;
 /// # 契約
 /// - 前: `ymax` は辺の最後の走査線。`m`・`m1` は整数の傾きの床とその隣
 /// - 後: 現在の走査線の x と、次へ進めるための誤差
-pub(super) struct ScanEdge {
-    ymax: i64,
-    x: i64,
+pub(crate) struct ScanEdge {
+    pub(crate) ymax: i64,
+    pub(crate) x: i64,
     m: i64,
     m1: i64,
     incr1: i64,
     incr2: i64,
     d: i64,
-    down: bool,
+    pub(crate) down: bool,
 }
 
 impl ScanEdge {
@@ -32,7 +32,7 @@ impl ScanEdge {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn((i64, i64), (i64, i64), bool) -> ScanEdge)]
-    fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
+    pub(crate) fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
         let dy = bottom.1.saturating_sub(top.1);
         let dx = bottom.0.saturating_sub(top.0);
         // Rust の `/` は C と同じく 0 へ切り捨てる。
@@ -52,7 +52,7 @@ impl ScanEdge {
     /// # 契約
     /// - 後: x と誤差を次の走査線の値にする
     /// - 変える: self
-    const fn step(&mut self) {
+    pub(crate) const fn step(&mut self) {
         let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
         if up {
             self.x = self.x.saturating_add(self.m1);
@@ -70,7 +70,7 @@ impl ScanEdge {
 /// - 前: `active` は x 順
 /// - 後: `edge` を入れても x 順
 /// - 変える: active
-pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
+pub(crate) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
     let at = active.iter().position(|other| other.x >= edge.x).unwrap_or(active.len());
     active.insert(at, edge);
 }
@@ -83,7 +83,7 @@ pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<(i64, i64)>))]
-pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
+pub(crate) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
     spans.retain(|&(l, r)| l < r);
     spans.sort_unstable();
     let mut out: Vec<(i64, i64)> = Vec::new();
@@ -229,6 +229,10 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
+    }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_polyline(ctx, dc, points, count, true);
+        return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。

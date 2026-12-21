@@ -524,3 +524,38 @@ worldorg-6 = "世界の変換の単精度の逐次の端 —— f32 の丸めの
 worldorg-7 = "世界の変換の単精度の逐次の端 —— f32 の丸めの規則の解明が必要 (xfprobe 群)"
 worldorg-8 = "世界の変換の単精度の逐次の端 —— f32 の丸めの規則の解明が必要 (xfprobe 群)"
 worldorg-9 = "世界の変換の単精度の逐次の端 —— f32 の丸めの規則の解明が必要 (xfprobe 群)"
+
+[suite.path]
+# pen・arcdir は gdiline、pathrgn は gdirgn、mapmode・winext・vpext は gdixform の操作。
+module = "gdiline gdirgn gdixform gdipath"
+scope = '.+'
+count = 1031
+
+[suite.path.unsupported]
+# ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)
+widen-0-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-0-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-0-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-1-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-1-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-1-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-2-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-2-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-2-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-3-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-3-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-3-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-4-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-4-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-4-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-5-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-5-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-5-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-6-2 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-6-4 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+widen-6-11 = "ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)"
+# INT_MIN 幅での半減算術は wrap する逐次算術の解明が必要 (AGENTS.md)
+ellipsebig-3-1 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-3-2 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-14-1 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-14-2 = "INT_MIN 級の幅の半減算術が未解明"

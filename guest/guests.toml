@@ -2039,6 +2039,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipath"
+about = "パス (BeginPath/EndPath の記録・Fill/Stroke/SelectClipPath・PathToRegion・ミタの限界・AngleArc) を確かめるゲスト (`guest/gdipath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "halftone"
 about = "ハーフトーンのパレット (CreateHalftonePalette) の 256 色を確かめるゲスト (`guest/halftone.c`)。"
 golden = true

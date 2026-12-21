@@ -23,6 +23,9 @@ pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
 pub(crate) mod xform;
+pub(crate) mod path;
+mod pathflat;
+pub(crate) mod pathrec;
 mod needs;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
@@ -178,6 +181,10 @@ pub struct DcState {
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
     pub font: Hgdi,
+    /// 記録したパス (BeginPath から EndPath/AbortPath までの途中か、閉じたもの)。
+    pub path: Option<crate::win::gdi32::path::PathData>,
+    /// マイタの限界 (SetMiterLimit の値のビット。作ったときは 10.0)。
+    pub miter_limit: u32,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
@@ -220,7 +227,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, path: self.path.clone(), miter_limit: self.miter_limit }
     }
 }
 
@@ -232,8 +239,8 @@ impl DcState {
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub const fn without_clips(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+    pub fn without_clips(&self) -> Self {
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, path: self.path.clone(), miter_limit: self.miter_limit }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -573,7 +580,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), mapping: Mapping::INITIAL, clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), mapping: Mapping::INITIAL, clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT), path: None, miter_limit: 0x4120_0000 }, saved: Vec::new() }
     }
 
     /// 画面の DC か。
@@ -829,7 +836,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 14] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
@@ -844,6 +851,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 14] = [
     &text::fontlist::APIS,
     &text::fontfile::APIS,
     &xform::APIS,
+    &path::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdi {}

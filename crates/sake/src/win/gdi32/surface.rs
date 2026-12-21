@@ -328,7 +328,7 @@ pub type Area = Rect<i64>;
 
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Region(Vec<Area>);
+pub struct Region(Vec<Area>, Option<Area>);
 
 impl Region {
     /// 一つの矩形の領域 (空なら空の領域)。
@@ -337,7 +337,7 @@ impl Region {
     /// - 後: 空なら空の領域、そうでなければその矩形だけの領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn rect(area: Area) -> Region {
-        Region(if area.is_empty() { Vec::new() } else { vec![area] })
+        Region(if area.is_empty() { Vec::new() } else { vec![area] }, None)
     }
 
     /// 矩形 (互いに重ならない)。
@@ -380,7 +380,7 @@ impl Region {
     /// - 後: 領域と `area` の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect(&self, area: Area) -> Region {
-        Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect())
+        Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect(), None)
     }
 
     /// 二つの領域の重なり。
@@ -389,7 +389,7 @@ impl Region {
     /// - 後: 二つの領域の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect_region(&self, other: &Region) -> Region {
-        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect())
+        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect(), None)
     }
 
     /// 囲む矩形。空なら `None`。
@@ -399,6 +399,16 @@ impl Region {
     /// - 後: 全ての矩形を囲む最も小さい矩形 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn bounds(&self) -> Option<Area> {
+        self.1.or_else(|| self.tight_bounds())
+    }
+
+    /// 矩形だけから測ったタイトな囲む矩形 (上書きを無視する)。
+    ///
+    /// # 契約
+    /// - 拒む: 空の領域なら `None`
+    /// - 後: 全ての矩形を囲む最も小さい矩形 (囲む矩形の上書きは見ない)
+    #[must_use]
+    fn tight_bounds(&self) -> Option<Area> {
         let first = *self.0.first()?;
         Some(self.0.iter().fold(first, |all, area| Area {
             left: all.left.min(area.left),
@@ -440,7 +450,7 @@ impl Region {
     /// - 失敗: 何も変えない
     #[must_use]
     pub(crate) fn of_sorted(areas: Vec<Area>) -> Region {
-        Region(areas.into_iter().filter(|area| !area.is_empty()).collect())
+        Region(areas.into_iter().filter(|area| !area.is_empty()).collect(), None)
     }
 
     /// ずらした領域。
@@ -459,7 +469,28 @@ impl Region {
             top: area.top.saturating_add(dy),
             right: area.right.saturating_add(dx),
             bottom: area.bottom.saturating_add(dy),
-        }).collect())
+        }).collect(), self.1.map(|area| Area {
+            left: area.left.saturating_add(dx),
+            top: area.top.saturating_add(dy),
+            right: area.right.saturating_add(dx),
+            bottom: area.bottom.saturating_add(dy),
+        }))
+    }
+
+    /// 底の辺を `ymax` まで伸ばした囲む矩形の上書きを足す (多角形の走査の規則 — GDI.RGN.LOOSE)。
+    ///
+    /// # 契約
+    /// - 後: 囲む矩形の底が `ymax` かタイトな底の大きい方になった領域。点の包含や塗りは変わらない
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (算術するだけ)
+    #[flux_rs::spec(fn(Self, i64) -> Region)]
+    pub(crate) fn with_extended_bottom(self, ymax: i64) -> Region {
+        let Some(tight) = self.tight_bounds() else { return self };
+        if ymax <= tight.bottom {
+            return self;
+        }
+        Region(self.0, Some(Area { bottom: ymax, ..tight }))
     }
 }
 

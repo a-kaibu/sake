@@ -17,7 +17,7 @@ use crate::win::gdi32::Gdi;
 mod elliptic;
 mod scanline;
 pub(crate) use elliptic::rows as elliptic_rows;
-pub(crate) use scanline::{Mode, combine_scanline};
+pub(crate) use scanline::{Mode, combine_scanline, pair_sorted_crossings as pair_sorted_crossings_pub, polygon_rows_integer as polygon_rows_integer_pub, polygon_rows_scaled as polygon_rows_scaled_pub};
 use scanline::polygon_rows;
 
 /// 領域の関数。
@@ -81,7 +81,7 @@ fn clamp32(v: i64) -> i32 {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Region) -> Result<u32, End>)]
-fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
+pub(crate) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
     Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
 

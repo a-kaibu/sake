@@ -36,15 +36,15 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixe
 /// # 契約
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と、ペンの線の種類 (0 から 6)
-pub(super) struct PenDraw {
+pub(in crate::win::gdi32) struct PenDraw {
     /// 転送先の画素の値の色。
-    pub(super) color: u32,
+    pub(crate) color: u32,
     /// 線の種類 (CreatePen なら 0 から 6、ExtCreatePen ならキャップ・ジョイン・幾何の印も)。
-    pub(super) style: u32,
+    pub(crate) style: u32,
     /// 太さ (0 は 1 画素と同じ)。
-    pub(super) width: u32,
+    pub(crate) width: u32,
     /// ExtCreatePen で作ったペンなら真 (消灯の画素に背景を塗らない)。
-    pub(super) ext: bool,
+    pub(crate) ext: bool,
 }
 
 /// ペンの色を転送先の形式にし、線の種類とともに返す。
@@ -52,7 +52,7 @@ pub(super) struct PenDraw {
 /// # 契約
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
-pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
+pub(in crate::win::gdi32) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
     let Some(pen) = ctx.dll().pen(dc.pen) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
@@ -456,6 +456,19 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        // パスの記録 — 点が無ければ今の位置からの線の先頭 (MOVETO) を足す
+        let empty = ctx.dll().dc_ref(Hgdi(dc)).is_some_and(|state| state.path.as_ref().is_some_and(|path| path.points.is_empty()));
+        if empty && let Some(state) = ctx.dll().dc_ref(Hgdi(dc)) {
+            let (px, py) = (state.attributes.position[0], state.attributes.position[1]);
+            crate::win::gdi32::path::record_point(ctx, dc, px, py, crate::win::gdi32::path::PT_MOVETO);
+        }
+        crate::win::gdi32::path::record_point(ctx, dc, x.cast_signed(), y.cast_signed(), crate::win::gdi32::path::PT_LINETO);
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+            current.attributes.position = [x.cast_signed(), y.cast_signed()];
+        }
+        return Ok(Reply::Return(TRUE));
+    }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
@@ -489,6 +502,10 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     if count < 2 {
         return Ok(Reply::Return(FALSE));
     }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_polyline(ctx, dc, points, count, false);
+        return Ok(Reply::Return(TRUE));
+    }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let spots = read_points(ctx, API, &target, points, count)?;
@@ -521,6 +538,12 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     }
     if count < 1 {
         return Ok(Reply::Return(FALSE));
+    }
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::pathrec::record_polyto(ctx, dc, points, count, false);
+        // 位置は最後の点に移る
+        crate::win::gdi32::pathrec::set_position_to_point(ctx, dc, points, count.saturating_sub(1));
+        return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;

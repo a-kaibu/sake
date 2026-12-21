@@ -2,8 +2,10 @@
 //!
 //! `regions.rs` の API の本体から分け、矩形の帯と多角形の active edge の計算量を
 //! ここで閉じる。
-use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::surface::{Area, Region};
+
+mod polygon;
+pub(crate) use polygon::{pair_sorted_crossings, polygon_rows, polygon_rows_integer, polygon_rows_scaled};
 
 /// CombineRgn のモード。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -329,165 +331,6 @@ impl Bands {
     }
 }
 
-/// 走査線の整数の交差 (分子と分母。x = num/den)。
-struct Crossing {
-    num: i128,
-    den: i128,
-    updown: i64,
-}
-
-/// 交差を対にする (塗りの形で)。
-///
-/// # 契約
-/// - 前: `crossings` は x の昇順
-/// - 後: 塗る区間の対。交互なら単に並んで対、巻数なら深さが 0 から入って 0 に戻るまで
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&[Crossing], bool) -> Vec<(&Crossing, &Crossing)>)]
-fn pair_crossings(crossings: &[Crossing], winding: bool) -> Vec<(&Crossing, &Crossing)> {
-    let mut spans = Vec::new();
-    if winding {
-        let mut depth: i64 = 0;
-        let mut start: Option<&Crossing> = None;
-        for c in crossings {
-            let was = depth;
-            depth = depth.saturating_add(c.updown);
-            if was == 0 && depth != 0 {
-                start = Some(c);
-            } else if was != 0 && depth == 0 && let Some(lo) = start.take() {
-                spans.push((lo, c));
-            }
-        }
-    } else {
-        let mut iter = crossings.iter();
-        while let (Some(lo), Some(hi)) = (iter.next(), iter.next()) {
-            spans.push((lo, hi));
-        }
-    }
-    spans
-}
-
-/// 多角形の辺。y は上の端から下の端へ正規化してあり、x は走査線ごとに
-/// `xt + (y-yt)×dx/dy` (dy は正)。
-struct PolyEdge {
-    xt: i64,
-    yt: i64,
-    dx: i64,
-    dy: i64,
-    bottom: i64,
-    updown: i64,
-    index: usize,
-}
-
-impl PolyEdge {
-    /// 行 `y` での交差。
-    ///
-    /// # 契約
-    /// - 前: `yt <= y < bottom`
-    /// - 後: この辺と走査線の交差 (x = num/den)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64) -> Crossing)]
-    fn crossing(&self, y: i64) -> Crossing {
-        let dy = i128::from(self.dy);
-        let num = i128::from(self.xt).saturating_mul(dy).saturating_add(i128::from(y.saturating_sub(self.yt)).saturating_mul(i128::from(self.dx)));
-        Crossing { num, den: dy, updown: self.updown }
-    }
-}
-
-
-/// i128 を i64 の両端に潰す。
-///
-/// # 契約
-/// - 後: i64 の範囲に潰した値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i128) -> i64)]
-fn clamp64(v: i128) -> i64 {
-    i64::try_from(v.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0)
-}
-
-/// 多角形の領域の走査線の矩形。整数の x で両端を含まない (guest/gdirgn2.golden。
-/// 画素の中心で塗る描画の Polygon とは規則が違う)。
-///
-/// Active Edge Table を使う: 辺は上の端で入り下の端で抜け、各行では開いている辺だけを
-/// 並べる。全ての辺を全ての行で調べ直さない。同じ整数の区間が続く行は、できた時点で
-/// 縦に繋げておく (後の走査線の正規化に長い列を渡さない)。
-///
-/// # 契約
-/// - 後: 行ごとの矩形の列 (同じ区間の続く行は縦に繋げたもの) @test(polygon_rows_match_scanline_crossings)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[(i64, i64)], bool) -> Vec<Area>)]
-pub(super) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
-    let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
-    let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
-    if ymax <= ymin {
-        return Vec::new();
-    }
-    let mut edges = Vec::new();
-    let n = verts.len();
-    for i in 0..n {
-        let next = if i.saturating_add(1) == n { 0 } else { i.saturating_add(1) };
-        let (Some(&(x1, y1)), Some(&(x2, y2))) = (verts.get(i), verts.get(next)) else { continue };
-        if y1 == y2 {
-            continue;
-        }
-        let ((xt, yt), (xb, yb)) = if y1 < y2 { ((x1, y1), (x2, y2)) } else { ((x2, y2), (x1, y1)) };
-        edges.push(PolyEdge {
-            xt,
-            yt,
-            dx: xb.saturating_sub(xt),
-            dy: yb.saturating_sub(yt),
-            bottom: yb,
-            updown: if y2 > y1 { 1 } else { -1 },
-            index: i,
-        });
-    }
-    edges.sort_by_key(|edge| (edge.yt, edge.index));
-    let mut next_edge = 0usize;
-    let mut active: Vec<&PolyEdge> = Vec::new();
-    let mut bands = Bands::default();
-    let mut y = ymin;
-    while y < ymax {
-        active.retain(|edge| edge.bottom > y);
-        while let Some(edge) = edges.get(next_edge) {
-            if edge.yt > y {
-                break;
-            }
-            active.push(edge);
-            next_edge = next_edge.saturating_add(1);
-        }
-        let mut crossings: Vec<(Crossing, usize)> = active.iter().map(|edge| (edge.crossing(y), edge.index)).collect();
-        crossings.sort_by(|(a, ai), (b, bi)| {
-            let left = a.num.saturating_mul(b.den);
-            let right = b.num.saturating_mul(a.den);
-            left.cmp(&right).then_with(|| ai.cmp(bi))
-        });
-        let ordered: Vec<Crossing> = crossings.into_iter().map(|(crossing, _)| crossing).collect();
-        let mut spans = Vec::new();
-        for (lo, hi) in pair_crossings(&ordered, winding) {
-            // 整数の x で lo より大きく hi より小さい (両端を含まない — guest/gdirgn2.golden の頂点の行)。
-            // 左は floor(lo)+1、右は ceil(hi) (排他)。den は正に直してある。
-            let left = clamp64(floor_div(lo.num, lo.den).saturating_add(1));
-            let right = clamp64(ceil_div(hi.num, hi.den));
-            if right > left {
-                spans.push((left, right));
-            }
-        }
-        bands.push(y, coalesce_runs(spans));
-        y = y.saturating_add(1);
-    }
-    bands.finish(ymax)
-}
 
 #[cfg(test)]
 mod tests;

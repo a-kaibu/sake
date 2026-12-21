@@ -26,6 +26,7 @@ pub(super) use line::*;
 pub(super) use pixel::*;
 pub(super) use polygon::*;
 pub(crate) use clip::erase_background;
+pub(in crate::win::gdi32) use line::rop2;
 pub(crate) use pixel::draw_bitmap;
 pub(crate) use rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use shape::*;
@@ -87,7 +88,7 @@ impl Pixels {
 }
 
 /// 描く先: DC の状態、画素、面とシステムの領域と clip の重なり。
-pub(super) struct Target {
+pub(in crate::win::gdi32) struct Target {
     pub dc: DcState,
     pub pixels: Pixels,
     pub clip: Region,
@@ -102,7 +103,7 @@ pub(super) struct Target {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
-pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
+pub(in crate::win::gdi32) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let current = dc_ref_of(ctx.dll(), api, handle)?;
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
@@ -162,7 +163,7 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 /// - 後: DC の面の範囲 (装置の座標)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
+pub(in crate::win::gdi32) fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
@@ -237,7 +238,7 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone)]
-enum Pattern {
+pub(in crate::win::gdi32) enum Pattern {
     Solid(u32),
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
@@ -252,7 +253,7 @@ impl Pattern {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
-    fn at(&self, x: u32, y: u32) -> u32 {
+    pub(crate) fn at(&self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Solid(value) => *value,
             Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
@@ -287,7 +288,7 @@ impl Pattern {
 /// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
+pub(in crate::win::gdi32) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
@@ -434,7 +435,7 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &Pixels, Area, F) -> Result<(), End>)]
-pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: F) -> Result<(), End> {
+pub(in crate::win::gdi32) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: F) -> Result<(), End> {
     let band = band_of(pixels, area)?;
     let mut bytes = read_target_band(ctx, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
@@ -536,7 +537,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
 /// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
-fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
+pub(in crate::win::gdi32) fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
     ctx.dll().brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 

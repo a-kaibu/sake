@@ -12,6 +12,13 @@
 
 [[api]]
 module = "gdi32"
+name = "AbortPath"
+contract = "パスの記録をやめる: いつでも TRUE で、記録の途中のパスも閉じたパスも捨てる (kikizake path order 家族)。DC が NULL でも TRUE。"
+unsupported = []
+verified = ["gdipath.golden: abort.discard, abort.end, order.abort.none"]
+
+[[api]]
+module = "gdi32"
 name = "AddFontMemResourceEx"
 contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (cp932 のカバレッジの無い TrueType は 1、cp932 のカバレッジのある測定フォントは charset つきの face を数えて 2)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::UnreadableFontBytes", "Gdi32Case::UnreadableTrueTypeFont", "Gdi32Case::NullCountOut", "Gdi32Case::UnwritableOut"]
@@ -47,6 +54,13 @@ verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.
 
 [[api]]
 module = "gdi32"
+name = "AngleArc"
+contract = "今の位置から円弧の始点へ線を引き円弧をペンで引いて位置を終点に: 半径が負か DC が NULL なら FALSE。記録の途中なら win32kfull の構築 (28.4 固定小数点) でパスに記録し位置は構築の最後の点の床 (kikizake path anglearc 系列)。描画の走査は近似。"
+unsupported = []
+verified = ["gdipath.golden: anglearc.do, anglearc.neg, anglearc.nodc, anglearc.rec"]
+
+[[api]]
+module = "gdi32"
 name = "Arc"
 contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
@@ -58,6 +72,13 @@ name = "ArcTo"
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で走査する。接続線も弧の固定小数点の始点へ grid intersect quantization で引き、最後の位置は弧の終点を画素へ丸めたもの。同じ始点と終点なら楕円全体を描く。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
+
+[[api]]
+module = "gdi32"
+name = "BeginPath"
+contract = "パスの記録を始める: DC が NULL なら FALSE、他は TRUE でそれまでのパスを捨てて記録を始める。記録の途中の描画は描かずにパスへ記録される (kikizake path order 家族)。"
+unsupported = []
+verified = ["gdipath.golden: begin.again.mid, begin.again.count, rec.begin, rec.begin.again, null.begin"]
 
 [[api]]
 module = "user32"
@@ -75,6 +96,13 @@ verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
 module = "gdi32"
+name = "CloseFigure"
+contract = "開いている図を閉じる: 記録の途中でなければ FALSE。図が開いていれば閉じの印を足し、最後の点が始点と違えば始点への線を足す。いつでも TRUE (閉じる図が無くても)。"
+unsupported = []
+verified = ["gdipath.golden: close.do, close.fig, close.fig.0, close.fig.0t"]
+
+[[api]]
+module = "gdi32"
 name = "CreateHalftonePalette"
 contract = "画面の DC と NULL で、測った 256 項目の論理パレット (0 から 9 と 246 から 255 は旗 0 の既定の色、他は旗 PC_NOCOLLAPSE) を作ってハンドルを返す。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::HalftoneOtherDc"]
@@ -86,6 +114,27 @@ name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
 verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "gdi32"
+name = "EndPath"
+contract = "パスの記録を終える: 記録の途中でなければ FALSE、他は TRUE でパスは閉じた状態で残る (kikizake path order 家族)。"
+unsupported = []
+verified = ["gdipath.golden: rec.end, order.endpath.none, abort.end"]
+
+[[api]]
+module = "gdi32"
+name = "FillPath"
+contract = "パスをブラシで塗って消費する: 閉じたパスが無ければ FALSE。図は暗に閉じベジェは展開し、塗りの規則 (polyfill の偶奇か winding) で 28.4 固定小数点のまま走査する。頂点が全部整数の画素なら整数の走査 (kikizake path)。"
+unsupported = []
+verified = ["gdipath.golden: use.fill, order.fill.none"]
+
+[[api]]
+module = "gdi32"
+name = "FlattenPath"
+contract = "パスのベジェを線分に展開する: 閉じたパスが無ければ FALSE。展開は win32k の HFD32 前進差分 (28.4 固定小数点で誤差 2/3 画素)、範囲外では実数の再帰に退く (kikizake path curve 家族)。"
+unsupported = []
+verified = ["gdipath.golden: flatten.count, flatten.ok, order.flatten.none"]
 
 [[api]]
 module = "kernel32"
@@ -131,6 +180,34 @@ verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.ge
 
 [[api]]
 module = "gdi32"
+name = "GetMiterLimit"
+contract = "マイタの限界 (f32 のビット) を書く: DC か出力先が NULL なら FALSE、他は TRUE。"
+unsupported = []
+verified = ["gdipath.golden: miter.get, miter.default"]
+
+[[api]]
+module = "gdi32"
+name = "GetPath"
+contract = "パスの点と種類を出す: 記録の途中なら -1、閉じたパスが無ければ 0。点は連続の装置の座標を逆変換して一度だけ半は上で丸める (kikizake path ellipsebig)。count が足りなければ -1。"
+unsupported = []
+verified = ["gdipath.golden: rec.getpath.open, use.getpath.after, order.getpath.none, trailing.move.count"]
+
+[[api]]
+module = "gdi32"
+name = "PathToRegion"
+contract = "パスから領域を作って消費する: 閉じたパスが無ければ 0 (パスは消費される — order-3)。領域は塗りと同じ規則で走査し、速い充填でない図形は下端が緩む (GDI.RGN.LOOSE — kikizake path loose 家族)。"
+unsupported = []
+verified = ["gdipath.golden: pathrgn.ok, pathrgn.after"]
+
+[[api]]
+module = "gdi32"
+name = "SelectClipPath"
+contract = "パスの領域で clip をモードどおりに組み合わせる: 閉じたパスや領域が無ければ FALSE。clip が無いときの XOR・DIFF は面の全体から引く (kikizake path clip-4/6/7)。成功ならパスは消費される (gdipath.golden selclip.after)。"
+unsupported = []
+verified = ["gdipath.golden: selclip.ok, selclip.after, selclip.none"]
+
+[[api]]
+module = "gdi32"
 name = "SetGraphicsMode"
 contract = "1 (GM_COMPATIBLE) か 2 (GM_ADVANCED) なら前の形を返して描画の形を変える。他は 0 を返して変えない。DC でないハンドルは 0 と ERROR_INVALID_PARAMETER (membad プローブの setgfxmode.brush)。"
 unsupported = []
@@ -142,6 +219,13 @@ name = "GetGraphicsMode"
 contract = "描画の形を返す。DC でないハンドルなら 0。"
 unsupported = []
 verified = ["gdixform.golden: gmode.set"]
+
+[[api]]
+module = "gdi32"
+name = "SetMiterLimit"
+contract = "マイタの限界を据える: 限界 (f32 のビット) が 1.0 未満なら FALSE で前の値は書かれない。DC が NULL なら FALSE、他は据えて TRUE で old が NULL でなければ前の値を書く。"
+unsupported = []
+verified = ["gdipath.golden: miter.set, miter.old, miter.default"]
 
 [[api]]
 module = "gdi32"
@@ -346,6 +430,27 @@ name = "LoadLibraryExW"
 contract = "Windows で測った名前 (api-ms-win-*・ext-ms-win-* と kernel32・kernelbase・user32・advapi32) は測った行き先の DLL (kernel32・kernelbase・kernel.appcore・combase・user32・advapi32) を読み込んだ数を増やしてハンドルを返し、最後のエラーを測ったとおりにする (winrt は ERROR_FILE_NOT_FOUND、user32 の LOAD_LIBRARY_SEARCH_SYSTEM32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない)。読み込んだゲストの DLL と実行ファイルはその基底、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。"
 unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll"]
 verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime-l1-1-1, api-ms-win-appmodel-runtime-l1-1-2, api-ms-win-core-datetime-l1-1-1, api-ms-win-core-fibers-l1-1-1, api-ms-win-core-file-l1-2-2, api-ms-win-core-file-l2-1-1, api-ms-win-core-localization-l1-2-1, api-ms-win-core-localization-obsolete-l1-2-0, api-ms-win-core-processthreads-l1-1-2, api-ms-win-core-string-l1-1-0, api-ms-win-core-synch-l1-2-0, api-ms-win-core-synch-l1-2-0.dll, api-ms-win-core-sysinfo-l1-2-1, api-ms-win-core-winrt-l1-1-0, api-ms-win-core-xstate-l2-1-0, api-ms-win-rtcore-ntuser-window-l1-1-0, api-ms-win-security-systemfunctions-l1-1-0, ext-ms-win-kernel32-package-current-l1-1-0, ext-ms-win-ntuser-dialogbox-l1-1-0, ext-ms-win-ntuser-windowstation-l1-1-0, kernel32, kernel32.dll, kernelbase, nosuch-sake-module, user32", "apisetcom.golden: load"]
+
+[[api]]
+module = "gdi32"
+name = "StrokeAndFillPath"
+contract = "パスをブラシで塗り輪郭をペンで引いて消費する: 閉じたパスが無ければ FALSE。輪郭は全ての図を閉じる (draw-0-strokefill — StrokePath 単独と違う)。"
+unsupported = []
+verified = ["gdipath.golden: strokefill.ok, strokefill.after"]
+
+[[api]]
+module = "gdi32"
+name = "StrokePath"
+contract = "パスの輪郭をペンで引いて消費する: 閉じたパスが無ければ FALSE。28.4 固定小数点のまま主軸を整数の画素で進め従軸を線形補間する (draw-4-strokepath)。"
+unsupported = []
+verified = ["gdipath.golden: stroke.ok, stroke.after, null.stroke, order.stroke.none"]
+
+[[api]]
+module = "gdi32"
+name = "WidenPath"
+contract = "パスをペンの幅で広げる: 閉じたパスが無ければ FALSE (ペン掃引の輪郭構築は未解明 — いまは何も変えず TRUE)。"
+unsupported = []
+verified = ["gdipath.golden: widen.ok, widen.after, widen.none"]
 
 [[api]]
 module = "kernel32"
@@ -1127,7 +1232,7 @@ verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.go
 module = "gdi32"
 name = "Ellipse"
 contract = "楕円の中をブラシで塗り枠をペンで引く。箱は左右・上下の順に整える。ペンがあるとき形はパスの Ellipse と同じ 4 つの 3 次ベジェを 28.4 固定小数点 (座標は 32 ビットに折り返す) で HFD に平坦化した折れ線で、枠は grid intersect quantization の化粧線。ブラシもあるとき先に平坦化した形を画素の上端の走査線で塗り、その輪郭を引く。PS_NULL では中だけを CreateEllipticRgn と同じ行の区間で塗り、幅と高さ 1 から 40 は実機で測った表を使う。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::CurveBeyondFlattener"]
+unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b"]
 
 [[api]]
@@ -5080,14 +5185,14 @@ verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 module = "gdi32"
 name = "PolyBezier"
 contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::CurveBeyondFlattener", "Gdi32Case::DashedPen", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPen", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
 
 [[api]]
 module = "gdi32"
 name = "PolyBezierTo"
 contract = "現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後に使った点に移る。点の数が 3 の倍数でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::CurveBeyondFlattener", "Gdi32Case::DashedPen", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPen", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 
 [[api]]

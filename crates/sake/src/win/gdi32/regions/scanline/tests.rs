@@ -3,6 +3,7 @@
 
     use proptest::prelude::*;
     use super::*;
+    use super::polygon::{clamp64, pair_crossings, Crossing};
     use crate::win::division::{ceil_div, floor_div};
 
     fn area() -> impl Strategy<Value = Area> {

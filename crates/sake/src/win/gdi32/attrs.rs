@@ -398,6 +398,10 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    // パスの記録の途中なら MOVETO の点を足す (位置も替わる)
+    if crate::win::gdi32::path::is_recording(ctx, dc) {
+        crate::win::gdi32::path::record_point(ctx, dc, x.cast_signed(), y.cast_signed(), crate::win::gdi32::path::PT_MOVETO);
+    }
     set_point(ctx, "MoveToEx", [dc, x, y, old], Point::Position)
 }
 
