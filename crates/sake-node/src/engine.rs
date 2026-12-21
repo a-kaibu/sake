@@ -292,9 +292,9 @@ impl Engine for JsEngine {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, &i32) -> Result<(), &str>)]
-    fn link(&mut self, start: u32, module: &i32) -> Result<(), &'static str> {
-        if imports::link(*module, abi::link_slot(start), start) < 0 {
+    #[flux_rs::spec(fn(&mut Self, abi::Slot, u32, &i32) -> Result<(), &str>)]
+    fn link(&mut self, slot: abi::Slot, start: u32, module: &i32) -> Result<(), &'static str> {
+        if imports::link(*module, slot.index(), start) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
         }
         self.linked = true;

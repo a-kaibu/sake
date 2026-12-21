@@ -5,6 +5,10 @@
 //! (`guest/headless.golden`) とも一致する。
 
 #[cfg(test)]
+#[path = "common/dlls.rs"]
+mod dlls;
+
+#[cfg(test)]
 #[path = "common/behaviors.rs"]
 mod behaviors;
 
@@ -25,9 +29,9 @@ mod translated {
     use sake::end::End;
     use sake::host::Output;
     use sake_host_fake::{Behavior, Seen};
-    use sake::run::{Library, Options, Outcome, Program, Reference};
+    use sake::run::{Options, Outcome, Program, Reference};
     use sake_testkit::synth::{from_bytes, program, program_after};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Coverage, Limits as CacheLimits, Stage};
 
@@ -368,7 +372,7 @@ mod translated {
     /// 実行ファイルと同じ所の DLL (再配置した DLL を含む) のコードも、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_dll_scenario_translated_matches_windows() {
-        let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let libraries = super::dlls::both();
         let program = Program::exe(DLL).with_libraries(&libraries);
         let (outcome, seen, _) = same(program, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: DLL_EXIT, exception: None });

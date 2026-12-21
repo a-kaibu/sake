@@ -4,11 +4,70 @@ use sake_cpu::exec::Gate;
 use sake_guestmem::Page;
 use sake_guestmem::backing::{Backing, MapId, Space};
 
-use crate::abi::Running;
+use crate::abi::{Running, Slot, link_partner, link_slot};
 
 /// つなぎの表の欄の数 ([`crate::abi::LINK_SLOTS`] を配列の長さにしたもの)。
 const SLOTS: usize = 4096;
 const _: () = assert!(crate::abi::LINK_SLOTS == 4096, "欄の表の長さはつなぎの表の欄の数");
+/// 組の二つの欄を他のブロックが持つときに入れ替えた回数がこれに届くと、組は取り合われている (三つ以上の
+/// ブロックが行き来する) とみなし、入れ替えを [`RETRY`] 回の求めに一度へ減らす。
+const CONTENDED: u8 = 4;
+/// 取り合われている組で、入れ替えを求められた何回に一度だけ入れ替えるか。入れ替えるたびに組の二つのブロックの
+/// 一方がつながらなくなる (ホストへ返る) ので、毎回入れ替えると組の全てのブロックがホストへ返る。一度も入れ替えないと、
+/// もう走らないブロックが欄を持ち続け、新しく熱いブロックがいつまでもつながらない。
+const RETRY: u8 = 64;
+
+/// 組ごとの入れ替えの覚え。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Contention {
+    /// 他のブロックから欄を取った回数 ([`CONTENDED`] で止める)。
+    swaps: u8,
+    /// 取り合われてから、入れ替えずに断った回数 ([`RETRY`] で入れ替えて 0 に戻す)。
+    waits: u8,
+    /// 下のビットは次に入れ替える欄、次のビットは `touched` に載せた印。
+    flags: u8,
+}
+
+impl Contention {
+    /// 覚えを書く前に、組 `set` を書いた組の並びに一度だけ載せる。
+    ///
+    /// # 契約
+    /// - 後: まだ載せていなければ `set` を `touched` に足して載せた印を立てる。載せてあれば何もしない @test(three_blocks_on_one_set_swap_once_in_a_while)
+    /// - 変える: self.flags, touched
+    ///
+    /// 篩型で絞らない: 組の番号はどの値でも (並びへ足すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Vec<u32>, u32) -> ())]
+    fn note(&mut self, touched: &mut Vec<u32>, set: u32) {
+        if self.flags & NOTED == 0 {
+            self.flags |= NOTED;
+            touched.push(set);
+        }
+    }
+}
+
+const OLDER: u8 = 1;
+const NOTED: u8 = 2;
+
+/// 番地を全部残し、組の覚えは偶数側の欄に置く。欄が空でも覚えは持てる。
+#[derive(Clone, Copy, Debug, Default)]
+struct SlotCell {
+    owner: u32,
+    occupied: bool,
+    contention: Contention,
+}
+
+const _: () = assert!(core::mem::size_of::<SlotCell>() == core::mem::size_of::<Option<u32>>());
+
+/// 欄を求めた答え ([`Chain::claim`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Claim {
+    /// もう組のどちらかの欄にある (置き直さない)。
+    Held,
+    /// 取り合われている組なので、今回は入れ替えない (ブロックはつながずに呼ぶ)。
+    Wait,
+    /// この欄に置く (空いていた欄か、入れ替える欄)。
+    Take(Slot),
+}
 
 /// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
 /// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
@@ -21,9 +80,12 @@ pub struct Chain {
     /// つないだことのあるブロック (先頭の順。欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
     running: Vec<(u32, Running)>,
     /// 欄ごとの、いま欄を持つブロックの先頭 (初めてつなぐときに [`SLOTS`] 欄を確保する。統括を作るだけでは確保しない)。
-    slots: Vec<Option<u32>>,
+    /// 偶数側には組の覚えも置く。同じ欄の表に収め、別の配列は確保しない。
+    slots: Vec<SlotCell>,
     /// 埋めた欄 (空にするときに、この欄だけを空にする)。
     used: Vec<u32>,
+    /// 入れ替えの覚えを書いた組 (空にするときに、この組だけを戻す)。
+    touched: Vec<u32>,
     /// つないだことのあるブロックの頁と、翻訳したときのその頁の対応と保護 (頁の順、重ならない。同じ頁の
     /// ブロックがいくつあっても、対応が変わったときに確かめるのは頁ごとに一度)。
     pages: Vec<(Page, MapId)>,
@@ -73,7 +135,7 @@ impl Chain {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(super) const fn new() -> Chain {
-        Chain { running: Vec::new(), slots: Vec::new(), used: Vec::new(), pages: Vec::new(), sealed: None }
+        Chain { running: Vec::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -98,8 +160,50 @@ impl Chain {
     ///
     /// 篩型で絞らない: 欄はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
-    pub(super) fn holder(&self, slot: u32) -> Option<u32> {
-        self.slots.get(usize::try_from(slot).ok()?).copied().flatten()
+    fn holder(&self, slot: u32) -> Option<u32> {
+        let cell = self.slots.get(usize::try_from(slot).ok()?)?;
+        if cell.occupied { Some(cell.owner) } else { None }
+    }
+
+    /// 先頭が `start` のブロックを置く欄を求める。組 (`start` の欄 [`link_slot`] と相方 [`link_partner`]) のどちらかに
+    /// もうあれば置き直さない。空いた欄があればそこ (`start` の欄を先に)。二つとも他のブロックが持てば、先に置いた方を
+    /// 入れ替える。ただし組で [`CONTENDED`] 回入れ替えた後は (三つ以上のブロックが組を取り合っている)、[`RETRY`] 回の求めに
+    /// 一度だけ入れ替える: 組の二つのブロックは互いにつながったまま走り、もう走らないブロックも [`RETRY`] 回で欄を明け渡す
+    /// (Ekuma のインラインキャッシュが多くの形を見た所で 64 回に一度だけ入れ替えるのと同じ)。
+    ///
+    /// # 契約
+    /// - 後: 組のどちらかの欄が `start` なら Held。空いた欄があれば (`start` の欄を先に) その欄の Take。二つとも他のブロックが持てば、組の入れ替えが CONTENDED 回より少ないか、取り合われてから断った回数が RETRY に届けば、先に置いた方の欄の Take。それ以外は Wait @test(two_blocks_on_one_slot_both_stay_linked) @test(three_blocks_on_one_set_swap_once_in_a_while) @test(a_block_that_stopped_running_gives_its_slot_up)
+    /// - 変える: self.slots, self.touched
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (欄の式で引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Claim)]
+    pub(super) fn claim(&mut self, start: u32) -> Claim {
+        let primary = link_slot(start);
+        let partner = link_partner(primary);
+        let (first, second) = (self.holder(primary), self.holder(partner));
+        if first == Some(start) || second == Some(start) {
+            return Claim::Held;
+        }
+        if first.is_none() {
+            return Claim::Take(Slot::new(primary));
+        }
+        if second.is_none() {
+            return Claim::Take(Slot::new(partner));
+        }
+        let set = primary >> 1;
+        let Some(cell) = usize::try_from(primary & !1).ok().and_then(|at| self.slots.get_mut(at)) else { return Claim::Wait };
+        let contention = &mut cell.contention;
+        contention.note(&mut self.touched, set);
+        if contention.swaps < CONTENDED {
+            contention.swaps = contention.swaps.saturating_add(1);
+        } else {
+            contention.waits = contention.waits.saturating_add(1);
+            if contention.waits < RETRY {
+                return Claim::Wait;
+            }
+            contention.waits = 0;
+        }
+        Claim::Take(Slot::new((primary & !1) | u32::from(contention.flags & OLDER)))
     }
 
     /// 何もつないでいないか。
@@ -114,18 +218,27 @@ impl Chain {
     ///
     /// # 契約
     /// - 拒む: 欄の番号が表の外なら何もしない
-    /// - 後: 欄 `slot` の持ち主を `start` にし、`start` の命令を `running` として覚え (先頭の順を保つ)、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code)
-    /// - 変える: self.pages, self.running, self.slots, self.used
+    /// - 後: 欄 `slot` の持ち主を `start` にし、組で次に入れ替える欄を組のもう一方にし、`start` の命令を `running` として覚え (先頭の順を保つ)、その頁と対応と保護を頁の並びに足す (重ねない) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(three_blocks_on_one_set_swap_once_in_a_while)
+    /// - 変える: self.pages, self.running, self.slots, self.touched, self.used
     ///
     /// 篩型で絞らない: 欄と番地はどの値でも (表へ置くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, Running) -> ())]
-    pub(super) fn insert(&mut self, slot: u32, start: u32, running: Running) {
+    #[flux_rs::spec(fn(&mut Self, Slot, u32, Running) -> ())]
+    pub(super) fn insert(&mut self, slot: Slot, start: u32, running: Running) {
+        let slot = slot.index();
         if self.slots.is_empty() {
-            self.slots.resize(SLOTS, None);
+            self.slots.resize(SLOTS, SlotCell::default());
         }
         let Some(cell) = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at)) else { return };
-        if cell.replace(start).is_none() {
+        if !cell.occupied {
             self.used.push(slot);
+        }
+        cell.owner = start;
+        cell.occupied = true;
+        // 次に入れ替えるのは、組のもう一方 (今置いた欄より先に置いた方)。
+        if let Some(first) = usize::try_from(slot & !1).ok().and_then(|at| self.slots.get_mut(at)) {
+            let contention = &mut first.contention;
+            contention.note(&mut self.touched, slot >> 1);
+            contention.flags = (contention.flags & !OLDER) | u8::from(slot & 1 == 0);
         }
         match self.running.binary_search_by_key(&start, |(known, _)| *known) {
             Ok(at) => {
@@ -171,12 +284,18 @@ impl Chain {
     /// 何もつないでいない (並びの容量は手放さない)。
     ///
     /// # 契約
-    /// - 後: 何もつないでいない @test(chained_calls_returns_and_jumps_match_at_every_budget)
-    /// - 変える: self.pages, self.running, self.slots, self.used
+    /// - 後: 何もつないでいず、どの組の入れ替えの覚えも初めのまま @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(three_blocks_on_one_set_swap_once_in_a_while)
+    /// - 変える: self.pages, self.running, self.slots, self.touched, self.used
     pub(super) fn clear(&mut self) {
         for slot in self.used.drain(..) {
             if let Some(cell) = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at)) {
-                *cell = None;
+                cell.occupied = false;
+                cell.owner = 0;
+            }
+        }
+        for set in self.touched.drain(..) {
+            if let Some(first) = usize::try_from(set << 1).ok().and_then(|at| self.slots.get_mut(at)) {
+                first.contention = Contention::default();
             }
         }
         self.running.clear();

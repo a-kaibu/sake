@@ -7,6 +7,7 @@
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
     fn host_change(path: *const u8, len: usize, change: u32) -> i32;
+    fn host_relocate(from: *const u8, from_len: usize, to: *const u8, to_len: usize, how: u32) -> i64;
     fn host_list(path: *const u8, len: usize, out: *mut u8, cap: usize) -> i64;
     fn host_close(token: u64);
     fn host_read(token: u64, offset: u64, len: u32, out: *mut u8) -> i64;
@@ -59,6 +60,21 @@ pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
     // SAFETY: JavaScript は `path` の `path.len()` バイトを読むだけである。
     let status = unsafe { host_change(path.as_ptr(), path.len(), change) };
     if status == 0 { Ok(()) } else { Err(status) }
+}
+
+/// 名前を 0 で区切った道筋 `from` を `to` へ移すか写す。`how` は移し方の番号 (1 写す、2 先を置き換える)。
+///
+/// # 契約
+/// - 拒む: JavaScript が移せないか写せなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: 移したか写した後の `to` のファイルの長さ (ディレクトリは 0) @test(the_movecopy_scenario_on_node_matches_windows)
+/// - 失敗: 何も変えない @test(the_movecopy_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Result<u64, i64>)]
+pub fn relocate(from: &[u8], to: &[u8], how: u32) -> Result<u64, i64> {
+    // SAFETY: JavaScript は `from` の `from.len()` バイトと `to` の `to.len()` バイトを読むだけである。
+    let status = unsafe { host_relocate(from.as_ptr(), from.len(), to.as_ptr(), to.len(), how) };
+    u64::try_from(status).map_err(|_| status.saturating_neg())
 }
 
 /// ディレクトリの中を並べた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8、長さ u64)。`path` は名前を 0 で区切った道筋

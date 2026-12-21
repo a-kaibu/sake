@@ -652,9 +652,9 @@ impl Engine for Wasmi {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, &Block) -> Result<(), Failure>)]
-    fn link(&mut self, start: u32, module: &Block) -> Result<(), Failure> {
-        let slot = abi::link_slot(start);
+    #[flux_rs::spec(fn(&mut Self, abi::Slot, u32, &Block) -> Result<(), Failure>)]
+    fn link(&mut self, slot: abi::Slot, start: u32, module: &Block) -> Result<(), Failure> {
+        let slot = slot.index();
         self.state_write(LINK_TAGS.saturating_add(slot.saturating_mul(4)), &start.to_le_bytes())?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(*module.0.func()))).map_err(|error| Failure::Wasmi(Error::from(error)))?;

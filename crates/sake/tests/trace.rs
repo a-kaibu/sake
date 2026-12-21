@@ -10,7 +10,7 @@ use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
-use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
 use sake_wasmi::{Block, Wasmi};
@@ -310,6 +310,23 @@ fn a_directory_change_is_recorded_and_replayed() {
     assert!(matches!(trace::replay(&changed, &mut Reference, FOLDERS, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
+/// 名前を移す・写すやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。移し方を書き換えた記録は、
+/// その位置で食い違う。
+#[test]
+fn a_relocation_is_recorded_and_replayed() {
+    let (outcome, trace) = record(MOVECOPY, Behavior::default(), Options::default());
+    assert_eq!(outcome.end, End::Exited { code: MOVECOPY_EXIT, exception: None });
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Relocate { result: Ok(_), .. })));
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Relocate { result: Err(StorageError::AlreadyExists), .. })));
+    assert_eq!(round_trip(MOVECOPY, &trace, Options::default()), Ok(outcome));
+    let mut changed = trace;
+    let at = changed.events.iter().position(|event| matches!(event, Event::Relocate { .. })).unwrap();
+    if let Some(Event::Relocate { how, .. }) = changed.events.get_mut(at) {
+        how.replace = !how.replace;
+    }
+    assert!(matches!(trace::replay(&changed, &mut Reference, MOVECOPY, Options::default()), Err(ReplayError::Diverged(_))));
+}
+
 /// ディレクトリの中を並べるやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。並べた答えの名前を
 /// 書き換えた記録は、ゲストの出力が変わる。
 #[test]
@@ -341,6 +358,11 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));
     assert!(matches!(text::event("list 61 ok 2 62 file 3 63 dir", 1), Ok(Event::List { result: Ok(listed), .. }) if listed.len() == 2));
     for refused in ["list 61 ok 1 62 link", "list 61 ok 2 62 dir"] {
+        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
+    }
+    assert!(matches!(text::event("relocate 61 62 move replace ok 4", 1), Ok(Event::Relocate { result: Ok(4), .. })));
+    assert!(matches!(text::event("relocate 61 62 copy keep err not-found", 1), Ok(Event::Relocate { result: Err(StorageError::NotFound), .. })));
+    for refused in ["relocate 61 62 rename keep ok 1", "relocate 61 62 move maybe ok 1", "relocate 61 62 copy keep fine", "relocate 61 62 copy keep ok"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));

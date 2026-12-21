@@ -887,6 +887,41 @@ verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.
 
 [[api]]
 module = "kernel32"
+name = "MoveFileA"
+contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::PathWithoutName",
+]
+verified = ["movecopy.golden: move.absent, move.exists, move.missing, move.same, move.case, move.no_dir, move.dir, move.into_dir_name, move.into_dir, move.back, move.open_source, move.open_shared_delete, move.shared_back, move.dir_onto_file, move.dir_onto_dir, move.dir_into_itself, move.dir_back, move.dir_open_inside, move.dir_open_inside_shared_delete, move.temporary"]
+
+[[api]]
+module = "kernel32"
+name = "MoveFileExA"
+contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。"
+unsupported = [
+    "Kernel32Case::MoveFlagsUnmeasured",
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::PathWithoutName",
+    "Kernel32Case::ReplaceClosedAwaitingRequests",
+]
+verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
+
+[[api]]
+module = "kernel32"
+name = "CopyFileA"
+contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::PathWithoutName",
+]
+verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
+
+[[api]]
+module = "kernel32"
 name = "DeleteFileW"
 contract = "DeleteFileA と同じ (名前は UTF-16 で読み、ANSI にできない名前も消せる)。"
 unsupported = [

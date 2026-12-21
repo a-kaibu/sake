@@ -340,15 +340,15 @@ mod tests {
         fn math_matches_the_host_libm_within_an_ulp(x in -1.0f64..1.0, y in -1.0e3f64..1.0e3, big in 1.0e-300f64..1.0e300) {
             prop_assume!(x.abs() > 1.0e-300 && y.abs() > 1.0e-300);
             let e = of(x).exp2_minus_1(Rounding::Nearest).map_or(f64::NAN, f64_of);
-            let want = (x * core::f64::consts::LN_2).exp_m1();
+            let want = libm::expm1(x * core::f64::consts::LN_2);
             prop_assert!(apart(e, want) <= 2, "2^x-1 {} {} {}", x, e, want);
             let l = f64_of(of(big).log2_times(of(y), false, Rounding::Nearest));
-            prop_assert!(apart(l, y * big.log2()) <= 2, "y log2 x {} {} {} {}", y, big, l, y * big.log2());
+            prop_assert!(apart(l, y * libm::log2(big)) <= 2, "y log2 x {} {} {} {}", y, big, l, y * libm::log2(big));
             let p = f64_of(of(x * 0.29).log2_times(of(y), true, Rounding::Nearest));
-            let want = y * (x * 0.29).ln_1p() / core::f64::consts::LN_2;
+            let want = y * libm::log1p(x * 0.29) / core::f64::consts::LN_2;
             prop_assert!(apart(p, want) <= 2, "y log2(x+1) {} {} {} {}", y, x, p, want);
             let a = f64_of(of(x).atan2(of(y), Rounding::Nearest));
-            prop_assert!(apart(a, y.atan2(x)) <= 1, "atan2 {} {} {} {}", y, x, a, y.atan2(x));
+            prop_assert!(apart(a, libm::atan2(y, x)) <= 1, "atan2 {} {} {} {}", y, x, a, libm::atan2(y, x));
         }
     }
 }

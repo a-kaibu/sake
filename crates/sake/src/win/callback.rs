@@ -77,8 +77,8 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 残りの面のアドレス。
-        rest: Vec<u32>,
+        /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
+        rest: Vec<crate::win::ddraw::query::Listed>,
     },
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {

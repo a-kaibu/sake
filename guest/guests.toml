@@ -97,6 +97,11 @@ about = "DirectDraw 7 の照会のゲスト (`guest/ddcaps.c`)。"
 golden = true
 
 [[guest]]
+name = "ddenumref"
+about = "DirectDraw 7 の EnumSurfaces が呼び返しへ渡す面の参照と、呼び返しの中で面を手放したときの列挙のゲスト (`guest/ddenumref.c`)。"
+golden = true
+
+[[guest]]
 name = "ddenum"
 about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。"
 golden = true
@@ -2176,3 +2181,8 @@ name = "pathgridw"
 about = "shlwapi のパスの関数 (W) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgridw.c`、中身は `guest/pathgrid.h`)。約 4 万回の呼び出しで一度の実行が重く (偽のホストの既定で 7 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 behaviors = false
+
+[[guest]]
+name = "movecopy"
+about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
+golden = true

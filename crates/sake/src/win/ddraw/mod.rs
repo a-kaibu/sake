@@ -34,6 +34,8 @@ pub(crate) struct Object {
     pub(crate) refs: u32,
     /// 種類と状態。
     pub(crate) kind: Kind,
+    /// プロセスで作った順の番号 (同じ番地に後から作ったオブジェクトと見分ける。[`query::Listed`])。
+    pub(crate) serial: u64,
 }
 
 /// オブジェクトの種類。
@@ -376,6 +378,8 @@ pub(crate) struct Clipper {
 #[derive(Debug, Default)]
 pub struct Ddraw {
     pub(crate) objects: BTreeMap<u32, Object>,
+    /// 作ったオブジェクトの数 (次のオブジェクトの [`Object::serial`])。
+    pub(crate) made: u64,
 }
 
 pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;

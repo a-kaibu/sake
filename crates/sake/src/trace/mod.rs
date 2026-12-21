@@ -30,7 +30,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Speakers, run_program};
 
 /// 記録の形式の版。
@@ -110,6 +110,17 @@ pub enum Event {
         change: Change,
         /// 応答。
         result: Result<(), StorageError>,
+    },
+    /// [`crate::host::Storage::relocate`]。
+    Relocate {
+        /// 元の道筋。
+        from: HostPath,
+        /// 先の道筋。
+        to: HostPath,
+        /// 移すか写すか。
+        how: Relocation,
+        /// 応答。
+        result: Result<u64, StorageError>,
     },
     /// [`crate::host::Storage::list`]。
     List {
@@ -305,7 +316,7 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);
     // DLL を伴わない実行の値は、実行ファイルだけの値と同じ。DLL は名前の順に、名前と長さと中身を足す。
-    let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
+    let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), &*library.bytes)).collect();
     libraries.sort();
     for (name, bytes) in libraries {
         named_bytes(&mut hasher, &name, bytes);

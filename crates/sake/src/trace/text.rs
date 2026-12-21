@@ -46,6 +46,7 @@
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
 mod listing;
+mod relocation;
 mod outputs;
 
 
@@ -208,6 +209,7 @@ pub fn line(event: &Event) -> String {
             Ok(()) => format!("change {} {} ok", path(p), change(*c)),
             Err(e) => format!("change {} {} err {}", path(p), change(*c), error(*e)),
         },
+        Event::Relocate { from, to, how, result } => relocation::line(&path(from), &path(to), *how, result),
         Event::List { path: p, result } => listing::line(&path(p), result),
         Event::Close { file } => format!("close {}", file.0),
         Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
@@ -603,6 +605,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             Event::Change { path, change, result }
         }
+        "relocate" => relocation::read(&mut words)?,
         "list" => listing::read(&mut words)?,
         "begin" => Event::Begin { instance: words.u64()? },
         "halted" => Event::Halted,

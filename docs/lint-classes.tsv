@@ -60,6 +60,8 @@ jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を�
 jit-tier	意味	
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
+libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
+link-sets	意味	
 link-table-owner	意味	
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
@@ -108,6 +110,7 @@ teb-offsets	意味
 test-budget	方針	試験の上限
 test-targets-unique	意味	
 testfloat-covers	意味	
+then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
 trace-executor	意味	
 translated-sees-all	意味	
 translator-cost	意味	

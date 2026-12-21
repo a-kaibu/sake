@@ -272,5 +272,8 @@ proofs = [
     "sake:path_strip_path_never_panics",
     "sake:path_strip_to_root_never_panics",
     "sake:path_unquote_spaces_never_panics",
+    "sake:move_flags_replace",
+    "sake:move_errors",
+    "sake:copy_errors",
   ],
 ]

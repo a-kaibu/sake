@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
 
@@ -291,6 +291,75 @@ impl Namespace for NativeHost {
     }
 
     /// # 契約
+    /// - 拒む: [`Namespace::relocate`] の順と失敗。ホストの失敗はその失敗 @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 後: 移すなら OS の名前の付け替え (同じ道筋なら最後の名前の綴りを `to` のものに、在るファイルを置き換えるなら置き換えて)、写すなら OS の写し (在る先は同じファイルのまま中身を置き換える)。`to` のファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
+    /// - 変える: 外のファイル
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (rename・copy) か、その後の長さの読み出しが返すもの @test(relocations_agree_between_the_native_and_fake_hosts)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
+    fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        let named = |found: Result<(PathBuf, bool), StorageError>| match found {
+            Err(StorageError::IsDirectory) => Err(StorageError::AccessDenied),
+            other => other,
+        };
+        if from.parts().is_empty() || to.parts().is_empty() {
+            return Err(StorageError::AccessDenied);
+        }
+        let (source, found) = named(self.resolve(from))?;
+        if !found {
+            return Err(StorageError::NotFound);
+        }
+        let directory = source.is_dir();
+        if directory && how.how == Relocate::Copy {
+            return Err(StorageError::IsDirectory);
+        }
+        let (target, exists) = named(self.resolve(to))?;
+        let length = |path: &std::path::Path| -> Result<u64, StorageError> {
+            let metadata = fs::metadata(path).map_err(|error| storage_error(&error))?;
+            Ok(if metadata.is_dir() { 0 } else { metadata.len() })
+        };
+        let (folded_from, folded_to) = (from.folded(), to.folded());
+        if folded_from == folded_to {
+            return match how.how {
+                Relocate::Move => {
+                    let respelled = match (source.parent(), to.parts().last()) {
+                        (Some(dir), Some(last)) => dir.join(os_name(last)),
+                        (None, _) | (_, None) => source.clone(),
+                    };
+                    fs::rename(&source, &respelled).map_err(|error| storage_error(&error))?;
+                    length(&respelled)
+                }
+                Relocate::Copy if how.replace => length(&source),
+                Relocate::Copy => Err(StorageError::AlreadyExists),
+            };
+        }
+        if directory && folded_to.parts().starts_with(folded_from.parts()) {
+            return Err(StorageError::AccessDenied);
+        }
+        if exists && target.is_dir() {
+            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+        }
+        if exists && !how.replace {
+            return Err(StorageError::AlreadyExists);
+        }
+        match how.how {
+            Relocate::Move => {
+                // ディレクトリでファイルを置き換える (Windows の MoveFileExA の REPLACE_EXISTING、guest/movecopy.golden の
+                // ex.dir_onto_file_replace)。OS の rename はディレクトリでファイルを置き換えないので、先に消す。
+                if directory && exists {
+                    fs::remove_file(&target).map_err(|error| storage_error(&error))?;
+                }
+                fs::rename(&source, &target).map_err(|error| storage_error(&error))?;
+            }
+            Relocate::Copy => {
+                fs::copy(&source, &target).map_err(|error| storage_error(&error))?;
+            }
+        }
+        length(&target)
+    }
+
+    /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、WTF-8 でない名前と読めなければ `Failed` かその失敗
     /// - 後: ディレクトリの中の各々の名前と種類 (ファイルは長さも)、名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: なし
@@ -557,8 +626,9 @@ impl sake_meter::recorder::Clock for MeterClock {
 pub struct ProgramFiles {
     /// 実行ファイルの中身。
     pub image: Vec<u8>,
-    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。
-    pub libraries: Vec<(String, Vec<u8>)>,
+    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。中身は実行するもの
+    /// ([`ProgramFiles::with`]) と写さずに分け持つ。
+    pub libraries: Vec<(String, std::rc::Rc<[u8]>)>,
     /// 実行ファイルのファイルの名前。
     pub file: String,
     /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
@@ -585,7 +655,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.to_ascii_lowercase().ends_with(".dll") && entry.path().is_file() {
             let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
-            libraries.push((name, bytes));
+            libraries.push((name, std::rc::Rc::from(bytes)));
         }
     }
     libraries.sort();
@@ -635,7 +705,7 @@ impl ProgramFiles {
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
     /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
     pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
-        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes }).collect();
+        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes: std::rc::Rc::clone(bytes) }).collect();
         let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
         let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
         Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
@@ -666,10 +736,10 @@ mod tests {
         let files = read_program(&dir.join("game.com")).unwrap();
         assert_eq!(files.image, b"MZexe");
         assert_eq!(files.file, "game.com");
-        assert_eq!(files.libraries, vec![("a.dll".to_owned(), b"MZa".to_vec()), ("b.DLL".to_owned(), b"MZb".to_vec())]);
-        // 渡した実行するものは、その名前と DLL を持つ。
-        let seen = files.with(|program| (program.libraries.len(), program.exe.len())).unwrap();
-        assert_eq!(seen, (2, 5));
+        assert_eq!(files.libraries, vec![("a.dll".to_owned(), std::rc::Rc::from(&b"MZa"[..])), ("b.DLL".to_owned(), std::rc::Rc::from(&b"MZb"[..]))]);
+        // 渡した実行するものは、その名前と DLL を持つ。DLL の中身は写さずに分け持つ。
+        let seen = files.with(|program| (program.libraries.len(), program.exe.len(), program.libraries.iter().zip(&files.libraries).all(|(lent, (_, read))| std::rc::Rc::ptr_eq(&lent.bytes, read)))).unwrap();
+        assert_eq!(seen, (2, 5, true));
         // 読めない実行ファイルはパスを書いて拒む。何も書き換えない。
         let missing = read_program(&dir.join("none.com")).unwrap_err();
         assert!(missing.contains("none.com"), "{missing}");

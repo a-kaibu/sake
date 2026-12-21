@@ -206,10 +206,10 @@ mod tests {
     #[test]
     fn large_exponent_differences_reduce_partially() {
         for (x, want) in [(100, 64), (70, 32)] {
-            let r = of(2f64.powi(x)).remainder(of(3.0), false);
-            assert_eq!((r.value.value, r.partial, r.quotient), (of(2f64.powi(want)), true, Some(0)), "2^{x}");
+            let r = of(libm::ldexp(1.0, x)).remainder(of(3.0), false);
+            assert_eq!((r.value.value, r.partial, r.quotient), (of(libm::ldexp(1.0, want)), true, Some(0)), "2^{x}");
         }
-        let r = of(2f64.powi(63)).remainder(of(3.0), false);
+        let r = of(libm::ldexp(1.0, 63)).remainder(of(3.0), false);
         assert_eq!((r.value.value, r.partial), (of(2.0), false), "2^63 mod 3 = 2");
     }
 }

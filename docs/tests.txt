@@ -256,6 +256,7 @@ sake-host-native::native_host native_host::listings_agree_between_the_native_and
 sake-host-native::native_host native_host::lone_surrogate_names_survive_the_native_host
 sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table
 sake-host-native::native_host native_host::opening_follows_the_create_rules
+sake-host-native::native_host native_host::relocations_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
@@ -317,6 +318,7 @@ sake-node::node node::the_folders_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
+sake-node::node node::the_movecopy_scenario_on_node_matches_windows
 sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
@@ -472,6 +474,7 @@ sake-wasm::differential lazy::x87_state_round_trips_through_the_state_memory
 sake-wasm::differential lazy::xmm_crosses_the_state_only_when_simd_is_synced
 sake-wasm::differential limit::every_block_limit_holds_in_every_tier
 sake-wasm::differential limit::random_programs_match_the_reference_under_every_block_limit
+sake-wasm::differential link::a_block_that_stopped_running_gives_its_slot_up
 sake-wasm::differential link::a_chained_block_that_rewrites_itself_runs_the_new_instruction
 sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it
 sake-wasm::differential link::a_chained_store_through_an_alias_unlinks_the_block_it_rewrites
@@ -479,6 +482,8 @@ sake-wasm::differential link::a_gate_stops_chained_blocks
 sake-wasm::differential link::a_miss_at_a_new_address_keeps_the_links
 sake-wasm::differential link::chained_calls_returns_and_jumps_match_at_every_budget
 sake-wasm::differential link::only_the_chain_module_imports_the_link_table
+sake-wasm::differential link::three_blocks_on_one_set_swap_once_in_a_while
+sake-wasm::differential link::two_blocks_on_one_slot_both_stay_linked
 sake-wasm::differential metered::a_metered_run_matches_the_unmetered_run_and_reports_every_step
 sake-wasm::differential metered::any_metered_run_matches_and_counts_every_step
 sake-wasm::differential metered::every_code_has_its_own_block_exit
@@ -769,6 +774,8 @@ sake::guests dddc::any_working_host_matches_windows
 sake::guests dddc::the_default_host_matches_windows
 sake::guests ddenum::any_working_host_matches_windows
 sake::guests ddenum::the_default_host_matches_windows
+sake::guests ddenumref::any_working_host_matches_windows
+sake::guests ddenumref::the_default_host_matches_windows
 sake::guests ddflip::any_working_host_matches_windows
 sake::guests ddflip::the_default_host_matches_windows
 sake::guests ddkey::any_working_host_matches_windows
@@ -1075,6 +1082,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests movecopy::any_working_host_matches_windows
+sake::guests movecopy::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
@@ -1474,6 +1483,7 @@ sake::trace a_listing_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
 sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_record_replays_on_the_other_executors
+sake::trace a_relocation_is_recorded_and_replayed
 sake::trace a_removed_event_is_found
 sake::trace a_run_that_reads_the_wall_clock_is_recorded_and_replayed
 sake::trace a_shape_that_changes_the_end_is_not_taken
