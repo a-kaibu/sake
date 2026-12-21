@@ -3,7 +3,10 @@
  * 作る・書く・置き換える・切り詰める・写す・移す・消して作り直す、の前後で時刻が動くかを確かめる。
  *
  * 時刻は実行のたびに違うので、前の時刻との比べ (same・later・earlier) だけを書く。操作の間は時計の刻みより長く (60 ミリ秒) 眠る。
- * 最後に触れた時刻は、Windows の設定によって動かないので見ない。
+ * 最後に触れた時刻は、Windows の設定によって動かないので見ない。ディレクトリの時刻は、検索では親の一覧に遅れて写るので、
+ * GetFileAttributesExW で見る。
+ *
+ * 消すか移して空いた名前に 15 秒までの間に作るか移したファイルは、前のファイルの作った時刻を継ぐ (NTFS のトンネリング)。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -53,6 +56,8 @@ IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT BOOL WINAPI MoveFileA(LPCSTR from, LPCSTR to);
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
 IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
+IMPORT BOOL WINAPI MoveFileExA(LPCSTR from, LPCSTR to, DWORD flags);
+IMPORT BOOL WINAPI GetFileAttributesExW(const unsigned short *name, DWORD level, void *data);
 
 #define OPEN_ALWAYS 4u
 #define TRUNCATE_EXISTING 5u
@@ -75,6 +80,25 @@ static STAMP seen(const char *name) {
     FindClose(find);
     stamp.creation = found.creation;
     stamp.write = found.write;
+    return stamp;
+}
+
+static STAMP directory(void) {
+    static const unsigned short NAME[] = {'f', 't', '-', 'd', 'i', 'r', 0};
+    struct {
+        DWORD attributes;
+        TIME creation;
+        TIME access;
+        TIME write;
+        DWORD size[2];
+    } data;
+    STAMP stamp = {{0, 0}, {0, 0}};
+    if (!GetFileAttributesExW(NAME, 0, &data)) {
+        put("attributes failed\r\n");
+        return stamp;
+    }
+    stamp.creation = data.creation;
+    stamp.write = data.write;
     return stamp;
 }
 
@@ -143,9 +167,6 @@ void entry(void) {
     /* 作ったばかりの時刻、持っているハンドルと名前の時刻、書いた後。 */
     file = open("ft-a.tmp", CREATE_NEW);
     first = held(file);
-    put("new created_to_written=");
-    put(order(first.creation, first.write));
-    put("\r\n");
     compare("new.name", first, seen("ft-a.tmp"));
     Sleep(PAUSE);
     ReadFile(file, &byte, 1, &count, NULL);
@@ -251,34 +272,62 @@ void entry(void) {
 
     /* ディレクトリの時刻と、中の名前を作る・書く・移す・消す。 */
     CreateDirectoryA("ft-dir", NULL);
-    first = seen("ft-dir");
-    put("directory created_to_written=");
-    put(order(first.creation, first.write));
-    put("\r\n");
+    first = directory();
     Sleep(PAUSE);
     fill("ft-dir\\x.tmp", CREATE_NEW, "", 0);
-    last = seen("ft-dir");
+    last = directory();
     compare("directory.child", first, last);
     Sleep(PAUSE);
+    fill("ft-dir\\x.tmp", OPEN_EXISTING, "xx", 2);
+    now = directory();
+    compare("directory.child_write", last, now);
+    Sleep(PAUSE);
     MoveFileA("ft-dir\\x.tmp", "ft-dir\\y.tmp");
-    now = seen("ft-dir");
-    compare("directory.move", last, now);
+    last = directory();
+    compare("directory.move", now, last);
     Sleep(PAUSE);
     DeleteFileA("ft-dir\\y.tmp");
-    last = seen("ft-dir");
-    compare("directory.delete", now, last);
+    now = directory();
+    compare("directory.delete", last, now);
     RemoveDirectoryA("ft-dir");
     Sleep(PAUSE);
     CreateDirectoryA("ft-dir", NULL);
-    compare("remake.directory", last, seen("ft-dir"));
+    compare("remake.directory", now, directory());
+
+    /* 空でないファイルを TRUNCATE_EXISTING で開く。 */
+    fill("ft-a.tmp", CREATE_ALWAYS, "0123", 4);
+    last = seen("ft-a.tmp");
+    Sleep(PAUSE);
+    file = open("ft-a.tmp", TRUNCATE_EXISTING);
+    CloseHandle(file);
+    compare("truncate_existing.some", last, seen("ft-a.tmp"));
+
+    /* 在る名前の上に移す、消した名前に写す、15 秒を過ぎてから作る。 */
+    source = seen("ft-a.tmp");
+    target = seen("ft-c.tmp");
+    one = number("ft-a.tmp");
+    Sleep(PAUSE);
+    MoveFileExA("ft-a.tmp", "ft-c.tmp", 1);
+    now = seen("ft-c.tmp");
+    compare("move.replace", target, now);
+    compare("move.replace.source", source, now);
+    same_number("move.replace.number", one, number("ft-c.tmp"));
+    DeleteFileA("ft-c.tmp");
+    CopyFileA("ft-d.tmp", "ft-c.tmp", TRUE);
+    compare("copy.over_deleted", now, seen("ft-c.tmp"));
+    target = seen("ft-c.tmp");
+    DeleteFileA("ft-c.tmp");
+    Sleep(17000);
+    fill("ft-c.tmp", CREATE_NEW, "c", 1);
+    compare("remake.late", target, seen("ft-c.tmp"));
 
     /* NULL の受け取り先と、ファイルでないハンドル。 */
-    file = open("ft-a.tmp", OPEN_EXISTING);
+    file = open("ft-c.tmp", OPEN_EXISTING);
     SetLastError(MARK);
     line("null.all", (DWORD)GetFileTime(file, NULL, NULL, NULL));
     line("null.all.error", GetLastError());
     line("null.access", (DWORD)GetFileTime(file, &creation, NULL, &write));
-    last = seen("ft-a.tmp");
+    last = seen("ft-c.tmp");
     now.creation = creation;
     now.write = write;
     compare("null.access", last, now);
