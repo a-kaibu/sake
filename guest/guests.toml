@@ -2203,3 +2203,19 @@ name = "loaderlock"
 about = "DLL の初期化の関数 (DllMain) の途中に、他のスレッドの読み込み・解放・検索・スレッドの作成と終わりが待つかを確かめるゲスト (`guest/loaderlock.c`)。読み込む DLL (plughold・dllbase) は資源に持ち、自分で書き出す。"
 golden = true
 exports = ["/export:loaderlock_held=loaderlock_held"]
+
+[[guest]]
+name = "bootdlg"
+about = "起動のときの設定の窓 (ダイアログの欄を持つゲストのクラス、WS_EX_TOPMOST、WM_CREATE で作る Static・チェックボックス・押しボタン、IsDialogMessageA の回し方) のメッセージの順と形と画素を確かめるゲスト (`guest/bootdlg.c`、体験版 2037)。"
+golden = true
+
+[[guest]]
+name = "ctlpaint"
+about = "ダイアログの上の Static・チェックボックス・押しボタンの画素を、大きさと位置の偶奇と二つのフォントで確かめ、フォーカスとチェックと押す操作で変わる所も確かめるゲスト (`guest/ctlpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "strikes"
+about = "機械のフォントの埋め込みビットマップの字を、10 から 22 画素の大きさで CP932 の文字の全てについて確かめるゲスト (`guest/strikes.c`)。"
+golden = true
+codepage = 1252

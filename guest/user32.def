@@ -160,3 +160,6 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+DefDlgProcA@16
+IsDialogMessageA@8
+GetActiveWindow@0
