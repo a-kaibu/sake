@@ -87,3 +87,16 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
+
+/// 項目を作ると済む一度だけの準備: 棒は両方、Edit とコンボボックスは WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_preparations() {
+    let style: u32 = kani::any();
+    let scrolls = style & 0x0020_0000 != 0;
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.preparations(style), (true, true));
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.preparations(style), (scrolls, false));
+    assert_eq!(Kind::PushButton { default: kani::any() }.preparations(style), (false, false));
+    assert_eq!(Kind::TextStatic.preparations(style), (false, false));
+    assert_eq!(Kind::FrameStatic.preparations(style), (false, false));
+}

@@ -2,7 +2,8 @@
  *
  * ハンドルの値は実行のたびに変わるので、watch で名前をつけたウィンドウは名前で、0 は 0 で、他は other で書く。番地の lParam は
  * 書かずに、指す先の欄 (CREATESTRUCTA・WINDOWPOS・NCCALCSIZE_PARAMS・STYLESTRUCT) を書く。他のプロセスが送る WM_GETOBJECT と lParam のある WM_GETICON、
- * 登録したメッセージ (0xC000 から)、IME の設定で変わる WM_IME_NOTIFY は書かない。 */
+ * 登録したメッセージ (0xC000 から)、IME の設定で変わる WM_IME_NOTIFY、入れ物の番地を渡す
+ * 文書に無い 0x0164 は書かない。WM_SETFOCUS に入ったときの最後のエラーも、入力文脈の準備 (IME の設定で変わる) が替えるので書かない。 */
 #ifndef SAKE_GUEST_WINLOG_H
 #define SAKE_GUEST_WINLOG_H
 
@@ -27,6 +28,8 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 #define MARK 1234u
 #define WM_ACTIVATE 0x0006u
+#define WM_GETTEXT 0x000Du
+#define WM_GETTEXTLENGTH 0x000Eu
 #define WM_SETFOCUS 0x0007u
 #define WM_KILLFOCUS 0x0008u
 #define WM_PAINT 0x000Fu
@@ -55,6 +58,8 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 static int depth;
 static int logging;
+/* 見えるウィンドウを他のプロセスが見に来る間は、その度に変わる最後のエラーと、題名の問い合わせ (WM_GETTEXT・WM_GETTEXTLENGTH) を書かない。 */
+static int watched_by_others;
 /* 画面の座標の長方形から引く点 (置き場が画面の大きさで変わるダイアログでは、そのクライアントの左上)。 */
 static POINT origin;
 static HWND watched[WATCHED];
@@ -127,7 +132,10 @@ static inline void indent(void) {
 }
 
 static inline int unlogged(UINT msg, LPARAM lparam) {
-    return !logging || msg >= 0xC000u || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || (msg == WM_GETICON && lparam != 0);
+    if (watched_by_others && (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH)) {
+        return 1;
+    }
+    return !logging || msg >= 0xC000u || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == 0x0164u || (msg == WM_GETICON && lparam != 0);
 }
 
 /* メッセージの引数を書く。 */
@@ -219,7 +227,9 @@ static inline void enter(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     indent();
     put_window("proc", hwnd);
     put_value(" msg", msg);
-    put_value(" error", error);
+    if (msg != WM_SETFOCUS && !watched_by_others) {
+        put_value(" error", error);
+    }
     put_arguments(msg, wparam, lparam);
     put("\r\n");
     depth++;
@@ -270,7 +280,9 @@ static inline void call_end(const char *name, DWORD result) {
     indent();
     put(name);
     put_value(" result", result);
-    put_value(" error", error);
+    if (!watched_by_others) {
+        put_value(" error", error);
+    }
     put("\r\n");
 }
 

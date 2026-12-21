@@ -668,7 +668,25 @@ fn invalidate_all(window: &mut super::Window) {
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
+        Effect::ShowChild(hwnd) => {
+            let window = user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?;
+            window.visible = true;
+            window.style |= super::api::WS_VISIBLE;
+        }
+        Effect::HideChild(hwnd) => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.visible = false;
+                window.style &= !super::api::WS_VISIBLE;
+            }
+        }
+        Effect::Point { thread, cursor } => {
+            user.cursors.select(thread, Some(cursor));
+        }
+        Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => {
+            if super::family::has_shown_guest_child(user, hwnd) {
+                return Err(crate::win::api::unsupported("ShowWindow", User32Case::ShowWithShownChild));
+            }
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
             invalidate_all(window);

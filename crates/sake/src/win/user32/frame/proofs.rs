@@ -15,8 +15,8 @@ fn history(number: u8) -> History {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_metric_wide_history_scope() {
-    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()) };
-    let after = MetricsOnce { called: initial.called.after_wide(), sized: initial.sized.after_wide() };
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), cued: kani::any() };
+    let after = MetricsOnce { called: initial.called.after_wide(), sized: initial.sized.after_wide(), cued: initial.cued };
     assert_eq!(after.called.after_wide(), after.called);
     assert_eq!(after.sized.after_wide(), after.sized);
     assert_eq!(after.called() == Once::Done, initial.called() == Once::Done);
