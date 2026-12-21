@@ -15,6 +15,9 @@ cases! {
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
         ReallocToZero = "ブロックの大きさ 0 への Realloc",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
+        UnknownClass = "sake が作り手を持たないクラス",
+        UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",
+        UnreadableGuid = "読めない GUID の番地",
         UnwritableOut = "書けない出力先",
     }
 }
