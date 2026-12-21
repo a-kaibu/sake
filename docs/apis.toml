@@ -554,7 +554,7 @@ verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.g
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。"
+contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -574,7 +574,7 @@ unsupported = [
     "Kernel32Case::NameEndsWithDotOrSpace",
     "Kernel32Case::DosDeviceName",
 ]
-verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs"]
+verified = ["filemapro.golden: always:, truncate:, named.exclusive:", "devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs"]
 
 [[api]]
 module = "kernel32"
@@ -876,49 +876,51 @@ verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other", "createdc
 [[api]]
 module = "kernel32"
 name = "DeleteFileA"
-contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。読み取り専用のファイルは ERROR_ACCESS_DENIED で消さない (隠し・システムは消す)。"
+contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。読み取り専用のファイルは ERROR_ACCESS_DENIED で消さない (隠し・システムは消す)。写像が残っていても消し、見え方の中身は残る。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
     "Kernel32Case::OpenedWithShareDelete",
 ]
-verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
+verified = ["filemapro.golden: delete:", "folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
 
 [[api]]
 module = "kernel32"
 name = "MoveFileA"
-contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。移したファイルは FILE_ATTRIBUTE_ARCHIVE を足した属性を持ち、ディレクトリは属性を変えない (読み取り専用のファイルとディレクトリも移す)。"
+contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。移したファイルは FILE_ATTRIBUTE_ARCHIVE を足した属性を持ち、ディレクトリは属性を変えない (読み取り専用のファイルとディレクトリも移す)。写像が残っていても移す。"
 unsupported = [
+    "Kernel32Case::MoveAroundMapping",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["movecopy.golden: move.absent, move.exists, move.missing, move.same, move.case, move.no_dir, move.dir, move.into_dir_name, move.into_dir, move.back, move.open_source, move.open_shared_delete, move.shared_back, move.dir_onto_file, move.dir_onto_dir, move.dir_into_itself, move.dir_back, move.dir_open_inside, move.dir_open_inside_shared_delete, move.temporary"]
+verified = ["filemapro.golden: move:", "movecopy.golden: move.absent, move.exists, move.missing, move.same, move.case, move.no_dir, move.dir, move.into_dir_name, move.into_dir, move.back, move.open_source, move.open_shared_delete, move.shared_back, move.dir_onto_file, move.dir_onto_dir, move.dir_into_itself, move.dir_back, move.dir_open_inside, move.dir_open_inside_shared_delete, move.temporary"]
 
 [[api]]
 module = "kernel32"
 name = "MoveFileExA"
-contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。読み取り専用のファイルは置き換えず ERROR_ACCESS_DENIED (隠しは置き換える)。"
+contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。読み取り専用のファイルは置き換えず ERROR_ACCESS_DENIED (隠しは置き換える)。写像が残るファイルも置き換え、見え方の中身は残る。"
 unsupported = [
+    "Kernel32Case::MoveAroundMapping",
     "Kernel32Case::MoveFlagsUnmeasured",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
     "Kernel32Case::ReplaceClosedAwaitingRequests",
 ]
-verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
+verified = ["filemapro.golden: replace:", "movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
 
 [[api]]
 module = "kernel32"
 name = "CopyFileA"
-contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。"
+contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。ファイルを裏にする写像が残るファイルへは写さず ERROR_USER_MAPPED_FILE で FALSE。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
+verified = ["filemapro.golden: copy_over:, copy_from:", "movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
 
 
 [[api]]
@@ -6207,7 +6209,7 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。"
 unsupported = [
     "Kernel32Case::MappedFileWriteFailed",
     "Kernel32Case::OverlappedGiven",
@@ -6216,14 +6218,14 @@ unsupported = [
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
+verified = ["filemapro.golden: same.view_sees, same.view_sees2, same.shared_page_sees, same.view_sees_past_end", "headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
 
 [[api]]
 module = "kernel32"
 name = "SetEndOfFile"
-contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad"]
+contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。ファイルを裏にする写像が残るファイルを写像の大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。"
+unsupported = ["Kernel32Case::CutBehindMapping", "CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["filemapro.golden: held_mapping, held_view, held_copy_view, shrink:, same_size:, extend:, zero:", "setend.golden: shrink, same, grow, read, readonly, closed, bad"]
 
 [[api]]
 module = "winmm"
@@ -8599,9 +8601,9 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 [[api]]
 module = "kernel32"
 name = "CreateFileMappingA"
-contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。"
+contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。ファイルのハンドルなら、読めるハンドルの PAGE_READONLY・PAGE_WRITECOPY で、ファイルの先頭から指定の大きさ (0 は全体) を見せる写像を作る。最後のページの残りはファイルの続きか 0。WriteFile で書いた内容も見える。空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、読めないハンドルと実行する保護は ERROR_ACCESS_DENIED、無いハンドルとイベントは ERROR_INVALID_HANDLE で NULL。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
-verified = ["filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
+verified = ["filemapro.golden: empty.whole:, empty.sized:, empty.copy:, whole:, smaller:, equal:, larger:, larger.copy:, larger.high:, reserve:, commit:, noaccess:, execute_read:, writer.readonly:, writer.writecopy:, reader.readonly:, reader.writecopy:, reader.readwrite:, reader.execute:, closed.readonly:, event.readonly:, named.create:, named.again:, named.pagefile:", "filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
 
 [[api]]
 module = "kernel32"
@@ -8620,9 +8622,9 @@ verified = ["filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, 
 [[api]]
 module = "kernel32"
 name = "MapViewOfFile"
-contract = "写像の位置 (64 KiB の倍数) から大きさ (0 は写像の終わりまで) をページへ切り上げた見え方を、利用者の範囲の 64 KiB に揃った最も低い空きへ置いて先頭を返し、最後のエラーは変えない。同じ写像の見え方は内容を共有する。アクセス 0 は PAGE_NOACCESS、WRITE (と ALL_ACCESS) は読み書き、READ は読むだけ、COPY だけは書くまで共有 (書いたページだけが自分のものになり、以後は他の見え方の書き込みが見えない)、EXECUTE を組めば実行も。読むだけ・書くまで共有の写像と読むだけのハンドルへの書く見え方、実行できない写像への実行の見え方は ERROR_ACCESS_DENIED。揃っていない位置は ERROR_MAPPED_ALIGNMENT、写像を越える位置か範囲は ERROR_ACCESS_DENIED、NULL のハンドルは ERROR_INVALID_HANDLE で NULL。"
+contract = "写像の位置 (64 KiB の倍数) から大きさ (0 は写像の終わりまで) をページへ切り上げた見え方を、利用者の範囲の 64 KiB に揃った最も低い空きへ置いて先頭を返し、最後のエラーは変えない。同じ写像の見え方は内容を共有する。アクセス 0 は PAGE_NOACCESS、WRITE (と ALL_ACCESS) は読み書き、READ は読むだけ、COPY だけは書くまで共有 (書いたページだけが自分のものになり、以後は他の見え方の書き込みが見えない)、EXECUTE を組めば実行も。読むだけ・書くまで共有の写像と読むだけのハンドルへの書く見え方、実行できない写像への実行の見え方は ERROR_ACCESS_DENIED。揃っていない位置は ERROR_MAPPED_ALIGNMENT、写像を越える位置か範囲は ERROR_ACCESS_DENIED、NULL のハンドルは ERROR_INVALID_HANDLE で NULL。ファイルを裏にする写像では、大きさは切り上げずに確かめる (写像の大きさを越えれば ERROR_ACCESS_DENIED)。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::MapViewOfOtherHandle", "Kernel32Case::UnmeasuredViewAccess", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredViewSpan", "Kernel32Case::AddressOutsideUserRange"]
-verified = ["filemap.golden: view.write:, view.read:, view.copy:, view.offset:, view.offset_page:, view.offset_end:, view.offset_past:, view.too_long:, view.odd_size:, view.zero_access:, view.execute:, view.null_handle:, readonly.write:, readonly.copy:, readonly.read:, writecopy.write:, writecopy.copy:", "filemap2.golden: rw.zero:, rw.all:, rw.read_write:, rw.copy_write:, rw.copy_read:, xrw.read:, xrw.write:, xrw.read_execute:, xrw.write_execute:, xrw.copy:, xrw.copy_execute:, xrw.all:, xr.read:, xr.read_execute:, xr.write:, xr.copy:, wc.read:, wc.all:, open.read.view_write:, open.read.view_copy:, open.read.view_read:, open.copy.view_copy:, open.copy.view_read:"]
+verified = ["filemapro.golden: whole.view:, whole.offset:, whole.part:, whole.past_end_in_page:, whole.page_rounded:, whole.too_long:, whole.offset_past:, whole.write_view:, whole.all:, whole.execute:, whole.copy:, reserve.view:, smaller.view:, same.view_sees, same.private_page_sees, same.view_sees_past_end, same.again.past_end, same.copy_again.forgets, named.after_close:", "filemap.golden: view.write:, view.read:, view.copy:, view.offset:, view.offset_page:, view.offset_end:, view.offset_past:, view.too_long:, view.odd_size:, view.zero_access:, view.execute:, view.null_handle:, readonly.write:, readonly.copy:, readonly.read:, writecopy.write:, writecopy.copy:", "filemap2.golden: rw.zero:, rw.all:, rw.read_write:, rw.copy_write:, rw.copy_read:, xrw.read:, xrw.write:, xrw.read_execute:, xrw.write_execute:, xrw.copy:, xrw.copy_execute:, xrw.all:, xr.read:, xr.read_execute:, xr.write:, xr.copy:, wc.read:, wc.all:, open.read.view_write:, open.read.view_copy:, open.read.view_read:, open.copy.view_copy:, open.copy.view_read:"]
 
 [[api]]
 module = "kernel32"

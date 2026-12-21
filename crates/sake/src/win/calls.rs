@@ -318,7 +318,7 @@ impl Windows {
                 None => return Err(state("記憶域が出していない失敗の番号")),
             },
         };
-        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.backed_by(open.path()).next().is_some()) {
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
         }

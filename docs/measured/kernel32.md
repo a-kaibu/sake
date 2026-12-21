@@ -243,6 +243,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
 
+### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- 大きさ 0 はファイル全体。空のファイルの全体は 1006、ファイルより大きい大きさ (4 GiB 以上も) は 8。成功は最後のエラー 0。
+- 権利: 書くだけのハンドルは 5。読むハンドルの PAGE_READWRITE と、GENERIC_EXECUTE の無いハンドルの PAGE_EXECUTE_READ は 5。閉じたハンドルとイベントは 6。PAGE_NOACCESS は 87、PE でないファイルの SEC_IMAGE は 193、SEC_RESERVE と SEC_COMMIT は成功。
+- 見え方の範囲は切り上げない大きさで確かめる: 0x12345 バイトの写像の位置 0x10000 から 0x2345 は置け、0x2346 は 5。VirtualQuery の大きさはページへ切り上げる。PAGE_READONLY の写像への READ|EXECUTE は 5。
+- 最後のページの写像の大きさの後ろには、ファイルの続きが見える (ファイルの終わりの後ろは 0)。
+- WriteFile の内容は見え方に見える (書くまで共有の見え方の写したページには見えない)。終わりを越えて伸ばした書き込みも、最後のページの中なら見え、写像の大きさは変わらない。
+- 写像か見え方が残る間: 縮める SetEndOfFile・CREATE_ALWAYS・TRUNCATE_EXISTING・先への CopyFileA は 1224 で何も変えない。同じ長さと伸ばす SetEndOfFile・DeleteFileA・MoveFileA・MoveFileExA の置き換え・元からの CopyFileA は成功し、見え方の中身は残る。ファイルのハンドルを閉じた後は、共有を許さずに開くこともできる。
+
 ## MoveFileA・MoveFileExA・CopyFileA (guest/movecopy.golden、808 と CI の Windows、2026-12-21)
 
 - MoveFileA は成功で最後のエラーを変えない。CopyFileA は成功で 0 にする。

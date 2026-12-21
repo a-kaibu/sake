@@ -23,6 +23,8 @@ use crate::win::kernel32::objects::ObjectName;
 use crate::win::{Answered, Outgoing, Pending, Reply, Whole, state};
 use std::collections::BTreeMap;
 
+/// ERROR_USER_MAPPED_FILE
+pub(in crate::win::kernel32) const USER_MAPPED_FILE: WinError = WinError::code::<1224>();
 /// ERROR_FILE_INVALID
 const FILE_INVALID: WinError = WinError::code::<1006>();
 
@@ -33,8 +35,8 @@ pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 #[derive(Debug)]
 pub(in crate::win) struct SectionRead {
     api: &'static str,
-    /// 裏のファイルの道筋。
-    path: HostPath,
+    /// 裏のファイルの道筋 (読む間に消えるか置き換わったら None)。
+    path: Option<HostPath>,
     /// 写像の大きさ。
     len: u32,
     /// 読むバイト数。
@@ -78,35 +80,35 @@ const fn extent(file: u64, asked: u64) -> Extent {
 /// ファイルのハンドル `file` を裏にする写像を作る (大きさは `high` と `low`)。
 ///
 /// # 契約
-/// - 拒む: 疑似ハンドル、ファイルでないハンドル、書ける写像 (書けるハンドルの)、実行の権限か SEC_RESERVE の写像、同じハンドルの読み書きの途中、4 GiB 以上の大きさ、要求か実体を作れないなら `End`
-/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、読めないハンドルか、書けないハンドルの書ける写像は ERROR_ACCESS_DENIED、大きさは [`extent`] の答えで NULL。同じ名前の写像があればその答え。他は中身の読み込みを出してスレッドを待たせ、[`settled`] が答える @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 拒む: 疑似ハンドル、ファイルでもイベントでもないハンドル、書ける写像 (読み書きできるハンドルの)、PAGE_EXECUTE_READWRITE、同じハンドルの読み書きの途中、4 GiB 以上の大きさ、要求か実体を作れないなら `End`
+/// - 後: 無いハンドルとイベントは ERROR_INVALID_HANDLE、読めないハンドル、書けないハンドルの書ける写像、PAGE_EXECUTE_READ は ERROR_ACCESS_DENIED、大きさは [`extent`] の答えで NULL。同じ名前の写像があればその答え。他は中身の読み込みを出してスレッドを待たせ、[`settled`] が答える @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を作った後で待機か発行の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], (SectionProtect, bool), Option<ObjectName>) -> Result<Reply, End>)]
-pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, high, low]: [u32; 3], (protect, reserve): (SectionProtect, bool), name: Option<ObjectName>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], SectionProtect, Option<ObjectName>) -> Result<Reply, End>)]
+pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, high, low]: [u32; 3], protect: SectionProtect, name: Option<ObjectName>) -> Result<Reply, End> {
     pseudo(api, file)?;
     let key = match ctx.core().handles.get(Handle(file)) {
         Some(Object::File(key)) => key,
-        None => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..)) => {
+        None | Some(Object::Event(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..)) => {
             return Err(unsupported(api, Kernel32Case::MappingOfOtherHandle));
         }
     };
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
-    let writes = match protect {
-        SectionProtect::ReadWrite | SectionProtect::ExecuteReadWrite => true,
-        SectionProtect::ReadOnly | SectionProtect::WriteCopy | SectionProtect::ExecuteRead => false,
+    // 開いたハンドルは実行の権利 (GENERIC_EXECUTE) を持たないので、実行する写像は作れない (whole の後の execute_read・reader.execute)。
+    let granted = match protect {
+        SectionProtect::ReadOnly | SectionProtect::WriteCopy => open.readable(),
+        SectionProtect::ReadWrite => open.readable() && open.writable(),
+        SectionProtect::ExecuteRead => false,
+        SectionProtect::ExecuteReadWrite => return Err(unsupported(api, Kernel32Case::UnmeasuredSectionProtect)),
     };
-    if !open.readable() || (writes && !open.writable()) {
+    if !granted {
         return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
-    if writes {
+    if matches!(protect, SectionProtect::ReadWrite) {
         return Err(unsupported(api, Kernel32Case::FileBackedMapping));
-    }
-    if reserve || matches!(protect, SectionProtect::ExecuteRead) {
-        return Err(unsupported(api, Kernel32Case::UnmeasuredSectionProtect));
     }
     if open.busy() {
         return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
@@ -129,7 +131,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api, path, len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { api, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 
@@ -168,7 +170,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
             return Err(state("写像の実体へ書けない"));
         }
     }
-    let handle = publish(ctx, backing, read.len, (read.protect, false), read.name, Some(read.path))?;
+    let handle = publish(ctx, backing, read.len, (read.protect, false), read.name, read.path)?;
     Ok(Answered { value: handle.0, error: WinError::SUCCESS })
 }
 
@@ -200,10 +202,15 @@ fn inside(whole: u64, offset: u64, data: &[u8]) -> Option<&[u8]> {
 pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, offset: u64, data: &Payload) -> Result<(), End> {
     let (dll, core, env) = ctx.parts();
     let path = core.files.get(file).ok_or(state("書くファイルが無い"))?.path();
-    for read in dll.section_reads.values_mut().filter(|read| read.path == *path) {
-        read.writes.push((offset, data.clone()));
+    for read in dll.section_reads.values_mut() {
+        if read.path.as_ref() == Some(path) {
+            read.writes.push((offset, data.clone()));
+        }
     }
-    for section in dll.mappings.backed_by(path) {
+    for section in dll.mappings.sections.values() {
+        if section.file.as_ref() != Some(path) {
+            continue;
+        }
         let whole = align_up(section.len, PAGE).ok_or(state("写像の大きさ"))?;
         if let Some(bytes) = inside(u64::from(whole), offset, data.bytes())
             && !env.write_shared(section.backing, offset, bytes)
@@ -212,6 +219,95 @@ pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, of
         }
     }
     Ok(())
+}
+
+/// 道筋 `path` のファイルを裏にする写像 (読み込みの途中のものも) のうち最も大きいものの大きさ。
+///
+/// # 契約
+/// - 拒む: そのファイルを裏にする写像が無ければ `None`
+/// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &HostPath) -> Option<u32>)]
+pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPath) -> Option<u32> {
+    let dll = ctx.dll();
+    let mut largest = dll.mappings.largest_on(path);
+    for read in dll.section_reads.values() {
+        if read.path.as_ref() == Some(path) {
+            largest = largest.max(Some(read.len));
+        }
+    }
+    largest
+}
+
+/// `path` のディレクトリの下のファイルを裏にする写像があるか。
+///
+/// # 契約
+/// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
+pub(in crate::win::kernel32) fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPath) -> bool {
+    let dll = ctx.dll();
+    let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
+    backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
+        file.parts().len() > path.parts().len() && file.parts().starts_with(path.parts())
+    })
+}
+
+/// 記憶域で `from` のファイルを `to` へ移した (`None` なら消した)。写像はファイルに付いていき、置き換わった `to` のファイルの写像は離れる。
+///
+/// # 契約
+/// - 後: `from` を裏にする写像の裏の道筋は `to`。前に `to` を裏にしていた写像 (`from` と違うとき) は中身を保ってファイルから離れる (guest/filemapro.golden の move・replace・delete の still) @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(in crate::win::kernel32) fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: Option<&HostPath>) {
+    let dll = ctx.dll_mut();
+    for section in dll.mappings.sections.values_mut() {
+        relink(&mut section.file, from, to);
+    }
+    for read in dll.section_reads.values_mut() {
+        relink(&mut read.path, from, to);
+    }
+}
+
+/// `from` のファイルを `to` へ移した (`None` なら消した) 後の、写像の裏の道筋 `file` を直す。
+///
+/// # 契約
+/// - 後: `from` は `to` に、`from` と違う `to` は `None` (置き換わった) になり、他は変わらない @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 変える: file
+fn relink(file: &mut Option<HostPath>, from: &HostPath, to: Option<&HostPath>) {
+    if file.as_ref() == Some(from) {
+        *file = to.cloned();
+    } else if file.as_ref() == to {
+        *file = None;
+    }
+}
+
+/// ファイルを切り詰めようとしたときの答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::kernel32) enum Cut {
+    /// 長さを変えてよい。
+    Free,
+    /// ERROR_USER_MAPPED_FILE ([`USER_MAPPED_FILE`])。
+    Refused,
+    /// 測っていない: 最も大きい写像より長い所までの切り詰め。
+    Unmeasured,
+}
+
+/// 大きさ `file` のファイルを `len` にするとき、最も大きい写像の大きさが `held` (無ければ `None`) なら切り詰めてよいか。
+///
+/// # 契約
+/// - 後: 写像が無いか、縮めないなら Free。写像の大きさより短くするなら Refused、写像を残して縮めるなら Unmeasured (guest/filemapro.golden の shrink・same_size・extend・zero) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(mapped_files_are_not_cut)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<u32>, u64, u64) -> Cut)]
+pub(in crate::win::kernel32) const fn cut(held: Option<u32>, file: u64, len: u64) -> Cut {
+    let Some(held) = held else { return Cut::Free };
+    let [a, b, c, d] = held.to_le_bytes();
+    if len >= file {
+        Cut::Free
+    } else if len < u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0]) {
+        Cut::Refused
+    } else {
+        Cut::Unmeasured
+    }
 }
 
 #[cfg(kani)]

@@ -1,6 +1,6 @@
 //! ファイルを裏にする写像の大きさ。Windows との照合は guest/filemapro.c の縦断試験。
 
-use super::{Extent, extent, inside, len64};
+use super::{Cut, Extent, cut, extent, inside, len64};
 
 /// 決まった大きさは 0 でなくファイルの中に収まり、指定があれば指定どおり。
 #[kani::proof]
@@ -31,5 +31,17 @@ fn mapped_writes_stay_inside_the_backing() {
             assert!(end <= whole && (kept.len() == given || end == whole));
         }
         None => assert!(offset >= whole),
+    }
+}
+
+/// 写像の見せる所を失う切り詰めは必ず拒み、縮めない変更は必ず許す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn mapped_files_are_not_cut() {
+    let (held, file, len): (Option<u32>, u64, u64) = (kani::any(), kani::any(), kani::any());
+    match cut(held, file, len) {
+        Cut::Free => assert!(held.is_none() || len >= file),
+        Cut::Refused => assert!(len < file && held.is_some_and(|held| len < u64::from(held))),
+        Cut::Unmeasured => assert!(len < file && held.is_some_and(|held| len >= u64::from(held))),
     }
 }

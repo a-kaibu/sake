@@ -251,19 +251,19 @@ pub(in crate::win) enum Allowed {
 /// 写像の権限 `section` とハンドルの権利 `rights` で、見え方 `kind` を置けるか。
 ///
 /// # 契約
-/// - 後: 測った組の答え: READWRITE の写像は NOACCESS・読む・読み書き・書くまで共有を許し、実行して読むのは拒む。EXECUTE_READWRITE の写像は NOACCESS の他を許す。EXECUTE_READ の写像は読む・実行して読む・書くまで共有を許し、読み書きを拒む。READONLY と WRITECOPY の写像は読む・書くまで共有を許し、読み書きを拒む。読むだけのハンドルは読む・書くまで共有を許し、読み書きを拒む (guest/filemap.golden の readonly.*・writecopy.*・view.execute、guest/filemap2.golden の rw.*・xrw.*・xr.*・wc.*・open.*)。他は測っていない @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 測った組の答え: READWRITE の写像は NOACCESS・読む・読み書き・書くまで共有を許し、実行して読むのは拒む。EXECUTE_READWRITE の写像は NOACCESS の他を許す。EXECUTE_READ の写像は読む・実行して読む・書くまで共有を許し、読み書きを拒む。READONLY と WRITECOPY の写像は読む・書くまで共有を許し、読み書きを拒み、READONLY は実行して読むのも拒む (guest/filemapro.golden の whole.execute)。読むだけのハンドルは読む・書くまで共有を許し、読み書きを拒む (guest/filemap.golden の readonly.*・writecopy.*・view.execute、guest/filemap2.golden の rw.*・xrw.*・xr.*・wc.*・open.*)。他は測っていない @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 pub(in crate::win) const fn allowed(section: SectionProtect, rights: SectionRights, kind: ViewKind) -> Allowed {
     let by_section = match (section, kind) {
         (SectionProtect::ReadWrite, ViewKind::NoAccess | ViewKind::Read | ViewKind::Write | ViewKind::Copy)
         | (SectionProtect::ExecuteReadWrite, ViewKind::Read | ViewKind::Write | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::Copy | ViewKind::ExecuteCopy)
         | (SectionProtect::ExecuteRead, ViewKind::Read | ViewKind::ExecuteRead | ViewKind::Copy)
         | (SectionProtect::ReadOnly | SectionProtect::WriteCopy, ViewKind::Read | ViewKind::Copy) => Allowed::Yes,
-        (SectionProtect::ReadWrite, ViewKind::ExecuteRead)
+        (SectionProtect::ReadWrite | SectionProtect::ReadOnly, ViewKind::ExecuteRead)
         | (SectionProtect::ExecuteRead | SectionProtect::ReadOnly | SectionProtect::WriteCopy, ViewKind::Write) => Allowed::Denied,
         (SectionProtect::ReadWrite, ViewKind::ExecuteWrite | ViewKind::ExecuteCopy)
         | (SectionProtect::ExecuteReadWrite, ViewKind::NoAccess)
-        | (SectionProtect::ExecuteRead, ViewKind::NoAccess | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy)
-        | (SectionProtect::ReadOnly | SectionProtect::WriteCopy, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
+        | (SectionProtect::ExecuteRead | SectionProtect::ReadOnly, ViewKind::NoAccess | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy)
+        | (SectionProtect::WriteCopy, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
     };
     let by_rights = match (rights, kind) {
         (SectionRights::All, _) | (SectionRights::Read, ViewKind::Read | ViewKind::Copy) => Allowed::Yes,
@@ -288,15 +288,15 @@ pub(in crate::win) enum Span {
     Unmeasured,
 }
 
-/// 大きさ `len` の写像の、位置 `offset` から `size` バイト (0 は終わりまで) の見え方。
+/// 大きさ `len` の写像 (`exact` ならファイルを裏にする) の、位置 `offset` から `size` バイト (0 は終わりまで) の見え方。
 ///
 /// # 契約
 /// - 前: `len` は 0 でない @caller
-/// - 後: 位置が 64 KiB の倍数でなければ MAPPED_ALIGNMENT、写像の大きさを越える位置か範囲は ACCESS_DENIED。長さはページへ切り上げ、0 は写像の終わり (ページへ切り上げた終わり) まで (guest/filemap.golden の view.offset*・view.too_long・view.odd_size、guest/filemap2.golden の odd.*)。揃っていなくて越える位置、写像の終わりちょうどの位置、写像の大きさとページの切り上げの間で終わる範囲は測っていない @kani(view_spans_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 位置が 64 KiB の倍数でなければ MAPPED_ALIGNMENT、写像の大きさを越える位置か範囲は ACCESS_DENIED。長さはページへ切り上げ、0 は写像の終わり (ページへ切り上げた終わり) まで (guest/filemap.golden の view.offset*・view.too_long・view.odd_size、guest/filemap2.golden の odd.*)。写像の大きさとページの切り上げの間で終わる範囲は、ファイルを裏にする写像なら ACCESS_DENIED (guest/filemapro.golden の whole.past_end_in_page)、ページファイルの写像は測っていない。揃っていなくて越える位置と、写像の終わりちょうどの位置は測っていない @kani(view_spans_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32, u32) -> Span)]
-pub(in crate::win) const fn span(len: u32, offset: u32, size: u32) -> Span {
+#[flux_rs::sig(fn(u32, u32, u32, bool) -> Span)]
+pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) -> Span {
     let past = offset > len;
     if !offset.is_multiple_of(VIEW_ALIGN) {
         return if past { Span::Unmeasured } else { Span::Refused(MAPPED_ALIGNMENT) };
@@ -313,7 +313,7 @@ pub(in crate::win) const fn span(len: u32, offset: u32, size: u32) -> Span {
     } else {
         match offset.checked_add(size) {
             Some(end) if end <= len => end,
-            Some(end) if end <= whole => return Span::Unmeasured,
+            Some(end) if end <= whole && !exact => return Span::Unmeasured,
             Some(_) | None => return Span::Refused(WinError::ACCESS_DENIED),
         }
     };
@@ -375,12 +375,22 @@ impl Mappings {
         self.sections.get_mut(&key)
     }
 
-    /// 道筋 `path` のファイルを裏にする写像。
+    /// 道筋 `path` のファイルを裏にする写像のうち最も大きいものの大きさ。
     ///
     /// # 契約
-    /// - 後: 裏のファイルが `path` の写像を鍵の順に @test(sake::guests filemapro::the_default_host_matches_windows)
-    pub(in crate::win) fn backed_by(&self, path: &HostPath) -> impl Iterator<Item = &Section> {
-        self.sections.values().filter(move |section| section.file.as_ref() == Some(path))
+    /// - 拒む: そのファイルを裏にする写像が無ければ `None`
+    /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(&Self, &HostPath) -> Option<u32>)]
+    pub(in crate::win) fn largest_on(&self, path: &HostPath) -> Option<u32> {
+        let mut largest = None;
+        for section in self.sections.values() {
+            if section.file.as_ref() == Some(path) {
+                largest = largest.max(Some(section.len));
+            }
+        }
+        largest
     }
 
     /// 新しい写像を表に入れて鍵を返す。
@@ -496,7 +506,8 @@ fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, sec
         SectionSpec::Valid(page, reserve) => (page, reserve),
     };
     if file != INVALID_HANDLE_VALUE && file != 0 {
-        return create_backed(ctx, api, [file, high, low], spec, name);
+        // ファイルを裏にする写像では SEC_RESERVE は効かない (guest/filemapro.golden の reserve)。
+        return create_backed(ctx, api, [file, high, low], spec.0, name);
     }
     if high != 0 {
         return Err(unsupported(api, Kernel32Case::MappingOver4GiB));
@@ -647,7 +658,7 @@ fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access
     if high != 0 {
         return Err(unsupported(api, Kernel32Case::MappingOver4GiB));
     }
-    let (offset, len) = match span(section.len, low, size) {
+    let (offset, len) = match span(section.len, low, size, section.file.is_some()) {
         Span::Valid(offset, len) => (offset, len),
         Span::Refused(error) => return ctx.fail(error, 0),
         Span::Unmeasured => return Err(unsupported(api, Kernel32Case::UnmeasuredViewSpan)),
@@ -715,6 +726,7 @@ mod proofs;
 
 mod backed;
 pub(in crate::win) use backed::{SectionReads, settled, written};
+pub(in crate::win::kernel32) use backed::{Cut, USER_MAPPED_FILE, cut, follow_move, held, held_below};
 use backed::create_backed;
 
 #[cfg(test)]
@@ -763,13 +775,15 @@ mod tests {
     /// guest/filemap.golden の view.offset*・view.too_long・view.odd_size と guest/filemap2.golden の odd.query の範囲。
     #[test]
     fn view_spans_match_the_golden() {
-        assert_eq!(span(0x21000, 0, 0), Span::Valid(0, 0x21000));
-        assert_eq!(span(0x21000, 0x10000, 0), Span::Valid(0x10000, 0x11000));
-        assert_eq!(span(0x21000, 0x20000, 0), Span::Valid(0x20000, 0x1000));
-        assert_eq!(span(0x21000, 0x1000, 0), Span::Refused(MAPPED_ALIGNMENT));
-        assert_eq!(span(0x21000, 0x30000, 0), Span::Refused(WinError::ACCESS_DENIED));
-        assert_eq!(span(0x21000, 0, 0x22000), Span::Refused(WinError::ACCESS_DENIED));
-        assert_eq!(span(0x21000, 0, 0x1234), Span::Valid(0, 0x2000));
-        assert_eq!(span(0x1001, 0, 0), Span::Valid(0, 0x2000));
+        assert_eq!(span(0x21000, 0, 0, false), Span::Valid(0, 0x21000));
+        assert_eq!(span(0x21000, 0x10000, 0, false), Span::Valid(0x10000, 0x11000));
+        assert_eq!(span(0x21000, 0x20000, 0, false), Span::Valid(0x20000, 0x1000));
+        assert_eq!(span(0x21000, 0x1000, 0, false), Span::Refused(MAPPED_ALIGNMENT));
+        assert_eq!(span(0x21000, 0x30000, 0, false), Span::Refused(WinError::ACCESS_DENIED));
+        assert_eq!(span(0x21000, 0, 0x22000, false), Span::Refused(WinError::ACCESS_DENIED));
+        assert_eq!(span(0x21000, 0, 0x1234, false), Span::Valid(0, 0x2000));
+        assert_eq!(span(0x1001, 0, 0, false), Span::Valid(0, 0x2000));
+        assert_eq!(span(0x12345, 0x10000, 0x2345, true), Span::Valid(0x10000, 0x3000));
+        assert_eq!(span(0x12345, 0x10000, 0x2346, true), Span::Refused(WinError::ACCESS_DENIED));
     }
 }

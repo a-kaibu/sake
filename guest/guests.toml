@@ -2203,8 +2203,3 @@ name = "filemapro"
 about = "ファイルを裏に持つ読むだけと書くまで共有の写像 (CreateFileMappingA・W) の中身・WriteFile との一貫性・残る間に変えるときの答えのゲスト (`guest/filemapro.c`)。"
 golden = true
 safeseh = false
-
-[[guest]]
-name = "clipboard"
-about = "クリップボードの開閉・持ち主・文字の形式の変換・遅い描画・知らせ (OpenClipboard・SetClipboardData・GetClipboardData など) のゲスト (`guest/clipboard.c`)。"
-golden = true

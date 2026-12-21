@@ -1658,6 +1658,12 @@ kani = "mapped_writes_stay_inside_the_backing"
 domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
 
 [[check]]
+apis = ["kernel32!SetEndOfFile"]
+clauses = []
+kani = "mapped_files_are_not_cut"
+domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
+
+[[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
 clauses = []
 kani = "vectored_numbers_are_fresh"

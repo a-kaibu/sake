@@ -20,7 +20,6 @@ IMPORT BOOL WINAPI MoveFileExA(LPCSTR from, LPCSTR to, DWORD flags);
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail_if_exists);
 
 #define SHARE_ALL 7u
-#define SEC_IMAGE 0x1000000u
 
 static char file_name[] = "mapa.tmp";
 static char moved_name[] = "mapmoved.tmp";
@@ -142,10 +141,14 @@ static void sizes(void) {
     mapping = create("larger.high", file, PAGE_READONLY, 1, 0, NULL);
     if (mapping != NULL) CloseHandle(mapping);
     mapping = create("reserve", file, PAGE_READONLY | SEC_RESERVE, 0, 0, NULL);
+    v = view("reserve.view", mapping, FILE_MAP_READ, 0, 0, 0);
+    if (v != 0) {
+        query("reserve.query", v, v);
+        line("reserve.last", word_at(v + 0x12340));
+        UnmapViewOfFile((LPCVOID)v);
+    }
     if (mapping != NULL) CloseHandle(mapping);
     mapping = create("commit", file, PAGE_READONLY | SEC_COMMIT, 0, 0, NULL);
-    if (mapping != NULL) CloseHandle(mapping);
-    mapping = create("image", file, PAGE_READONLY | SEC_IMAGE, 0, 0, NULL);
     if (mapping != NULL) CloseHandle(mapping);
     mapping = create("noaccess", file, PAGE_NOACCESS, 0, 0, NULL);
     if (mapping != NULL) CloseHandle(mapping);

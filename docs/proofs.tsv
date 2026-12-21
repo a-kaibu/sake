@@ -284,3 +284,4 @@ only_minus_one_continues	1	任意の 32 ビットの答え
 vectored_numbers_are_fresh	1	任意の使った範囲 (0 を含まない) と先頭・末尾
 backed_extents_stay_inside_the_file	1	任意の 64 ビットのファイルの大きさと指定した大きさ
 mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
+mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
