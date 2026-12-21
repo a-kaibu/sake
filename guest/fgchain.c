@@ -10,6 +10,10 @@
  * メッセージ (書き方は guest/createvis.c と同じ。他のプロセスのウィンドウとスレッドを指す引数は 0・自分・他の印だけ) と、
  * 待ちの答えと B の終了コード (C が 7 で終われば 5) を書く。C は作る間と後に取り出すメッセージと、前面・活性・焦点か
  * (state) を実行ファイルの隣の fgchain.child.txt に書き、壊して終了コード 7 で終わる。A は最後にそれを写して消す。
+ *
+ * 他のスレッドから送られた WM_GETTEXT・WM_GETTEXTLENGTH (タスクバーなどの外の道具が題を読みに来る。来る数と時と、そのときの
+ * 最後のエラーが実行ごとに違う) は書かず、最後のエラーを戻して答える。取り出したメッセージは自分のウィンドウ宛てのものだけ
+ * 書く (IME のウィンドウなど他のウィンドウ宛ての 0x60・WM_TIMER は来る数が実行ごとに違う)。
  */
 #include "out.h"
 #include "user.h"
@@ -95,6 +99,10 @@ IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
+#define WM_GETTEXT_MESSAGE 0x000Du
+#define WM_GETTEXTLENGTH_MESSAGE 0x000Eu
+
+IMPORT BOOL WINAPI InSendMessage(void);
 #define WM_NCCREATE 0x0081u
 
 static const char *who = "a";
@@ -136,6 +144,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     DWORD entered;
     if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    if ((msg == WM_GETTEXT_MESSAGE || msg == WM_GETTEXTLENGTH_MESSAGE) && InSendMessage()) {
+        entered = GetLastError();
+        result = DefWindowProcA(hwnd, msg, wparam, lparam);
+        SetLastError(entered);
+        return result;
     }
     entered = GetLastError();
     indent();
@@ -216,7 +230,7 @@ static void drain(HWND window) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
+        if (msg.message < 0xC000u && msg.hwnd == window) {
             put(who);
             put_value(" peek", msg.message);
             put_value(" same", msg.hwnd == window);
@@ -426,7 +440,7 @@ void entry(void) {
             break;
         }
         while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
-            if (msg.message < 0xC000u) {
+            if (msg.message < 0xC000u && msg.hwnd == window) {
                 put(who);
                 put_value(" peek", msg.message);
                 put_value(" same", msg.hwnd == window);
