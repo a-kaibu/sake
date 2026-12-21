@@ -160,6 +160,3 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
-SendMessageW@16
-PeekMessageW@20
-DispatchMessageW@4

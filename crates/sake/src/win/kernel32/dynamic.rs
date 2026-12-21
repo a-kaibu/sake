@@ -30,6 +30,7 @@ use crate::guest::Va;
 use crate::pe::Symbol;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::library::Counting;
 use crate::win::kernel32::needs;
 
 /// 後からの読み込みの関数。
@@ -488,21 +489,55 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    if release(ctx, "FreeLibrary", handle)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
+}
+
+/// モジュール `handle` の読み込んだ数を一つ減らす (FreeLibrary と FreeLibraryAndExitThread の共通)。
+///
+/// # 契約
+/// - 拒む: 測っていないクラスだけの DLL の手放しは `api` の `Unsupported`、表の DLL の状態が無ければ `state` の失敗
+/// - 後: 読み込んだモジュールなら真で、表の DLL は読み込んだ数を一つ減らす (ゲストの DLL と実行ファイルは何も変えない)。読み込んでいないハンドルは偽で何も変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<bool, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
     if handle == ctx.core().image_base || ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
-        return Ok(Reply::Return(TRUE));
+        return Ok(true);
     }
     let Some(stem) = needs::table_named(ctx, handle) else {
-        return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
+        return Ok(false);
     };
     if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
-        return Err(unsupported("FreeLibrary", Kernel32Case::ClassDllRelease));
+        return Err(unsupported(api, Kernel32Case::ClassDllRelease));
     }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
     if module.loads == 0 && !module.imported {
-        return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
+        return Ok(false);
     }
     module.loads = module.loads.saturating_sub(1);
-    Ok(Reply::Return(TRUE))
+    Ok(true)
+}
+
+/// 見つけたモジュール `base` を GetModuleHandleExW が数える。
+///
+/// # 契約
+/// - 拒む: import に無い表の DLL を [`Counting::Pinned`] で留めるのは測っていないので `api` の `Unsupported`、数があふれれば `End`
+/// - 後: 表の DLL は [`Counting::Added`] なら読み込んだ数を一つ増やす (guest/modex.golden の count.*)。ゲストの DLL と実行ファイルは初めから放されず、[`Counting::Unchanged`] は数えないので、何も変えない @test(sake::guests modex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<(), End>)]
+pub(super) fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<(), End> {
+    let Some(stem) = needs::table_named(ctx, base) else { return Ok(()) };
+    match counting {
+        Counting::Unchanged => Ok(()),
+        Counting::Added => count_load(ctx.dll_mut(), api, &stem, None).map(|_| ()),
+        Counting::Pinned if ctx.dll().table_modules.get(&stem).is_some_and(|module| module.imported) => Ok(()),
+        Counting::Pinned => Err(unsupported(api, Kernel32Case::PinnedLoadedDll)),
+    }
 }
 
 /// 表の DLL `stem` が、読み込んだクラスだけの DLL ([`CLASS_DLLS`]) が数えた DLL か (riched32 の後の riched20 は読み込んで

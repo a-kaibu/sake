@@ -38,21 +38,47 @@ pub const ARROW: Hcursor = Hcursor(0x0001_0003);
 /// 最初のカーソルのハンドル (奇数で、ウィンドウのハンドルと重ならない範囲)。
 const FIRST_CURSOR: u32 = 0x0003_0001;
 
-/// CreateCursor のカーソル。
+/// カーソルの、AND の面で残した画面に重ねる像。行は上から下へ並べる。
+#[derive(Debug, PartialEq, Eq)]
+pub enum Picture {
+    /// 白黒: XOR の面 (行は 2 バイトの境へ揃える)。
+    Mono(Vec<u8>),
+    /// 256 色: 一画素 1 バイトの番号の並びと、番号の色の表 (0x00RRGGBB)。
+    Indexed {
+        /// 画素の番号 (幅 × 高さ)。
+        pixels: Vec<u8>,
+        /// 色の表 (256 色)。
+        colors: Vec<u32>,
+    },
+}
+
+/// 導いた `Clone` は Flux が止まるので、欄を写して作る。
+impl Clone for Picture {
+    fn clone(&self) -> Picture {
+        match self {
+            Picture::Mono(xor) => Picture::Mono(xor.clone()),
+            Picture::Indexed { pixels, colors } => Picture::Indexed { pixels: pixels.clone(), colors: colors.clone() },
+        }
+    }
+}
+
+/// CreateCursor か資源のカーソル。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Cursor {
     /// ホットスポット。
     pub hot: (i32, i32),
     /// 幅と高さ。
     pub size: (u32, u32),
-    /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
-    pub planes: [Vec<u8>; 2],
+    /// AND の面 (行は上から下へ、2 バイトの境へ揃える)。
+    pub and: Vec<u8>,
+    /// 重ねる像。
+    pub picture: Picture,
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Cursor {
     fn clone(&self) -> Cursor {
-        Cursor { hot: self.hot, size: self.size, planes: self.planes.clone() }
+        Cursor { hot: self.hot, size: self.size, and: self.and.clone(), picture: self.picture.clone() }
     }
 }
 
@@ -200,13 +226,12 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
     let len = crate::guest::host_len(plane_len(width, height));
-    let mut planes = [vec![0u8; len], vec![0u8; len]];
-    let [and_plane, xor_plane] = &mut planes;
-    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), xor_plane));
+    let (mut and_plane, mut xor_plane) = (vec![0u8; len], vec![0u8; len]);
+    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), &mut xor_plane));
     if let Err(reply) = read.or_raise(at)? {
         return Ok(reply);
     }
-    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
+    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), and: and_plane, picture: Picture::Mono(xor_plane) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }

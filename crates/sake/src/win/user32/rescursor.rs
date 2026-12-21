@@ -10,15 +10,15 @@
 //!   して (モジュール, 名前) ごとの共有のハンドルを返す。無い名前と像の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND、
 //!   アイコンの組の名前の LoadCursorA も同じ。DestroyIcon は TRUE を返して最後のエラーを変えず、消えない。
 //!
-//! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
-//! (上から下への行、2 バイトの境) で覚える。
+//! 測った像は 32x32 の白黒か 256 色 (guest/cursor8.golden、資源は guest/cursor8.rc) の一つだけの組 (BITMAPINFOHEADER、色の表、
+//! 像の面、AND の面)。カーソルの形は CreateCursor と同じ形 (上から下への行、2 バイトの境) で覚える。
 
 #[cfg(kani)]
 mod proofs;
 
 use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
-use super::cursor::{Cursor, Hcursor};
+use super::cursor::{Cursor, Hcursor, Picture};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::{Data, Key};
@@ -42,10 +42,10 @@ const GROUP_HEADER: usize = 6;
 const GROUP_ENTRY: usize = 14;
 /// 像の熱点の後の BITMAPINFOHEADER の大きさ。
 const INFO_LEN: usize = 40;
-/// 白黒の色の表の大きさ。
-const PALETTE_LEN: usize = 8;
-/// 読む像の最も大きいバイト数 (測った像の 2 倍)。
-const IMAGE_LIMIT: u32 = 0x400;
+/// 色の表の一色の大きさ (RGBQUAD)。
+const COLOR_LEN: usize = 4;
+/// 読む像の最も大きいバイト数 (256 色の像: 熱点、BITMAPINFOHEADER、256 色の表、1024 画素、AND の面)。
+const IMAGE_LIMIT: u32 = 4 + 40 + 256 * 4 + MEASURED_SIDE * MEASURED_SIDE + MEASURED_SIDE * MEASURED_SIDE / 8;
 
 /// 名前の引数の読み方。
 enum Name {
@@ -372,11 +372,52 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
     Ok(word(group, GROUP_HEADER.saturating_add(12)))
 }
 
-/// RT_CURSOR の内容 (熱点と白黒の DIB) からカーソルの形を作る。
+/// 測った像の色の深さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Depth {
+    /// 1 ビット (2 色の表)。
+    Mono,
+    /// 8 ビット (256 色の表)。
+    Indexed,
+}
+
+impl Depth {
+    /// 一画素のビットの数 `bits` と、使う色の数の欄 `used` の深さ。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない深さと色の数なら `None`
+    /// - 後: 1 ビットは色の数の欄によらず `Mono`、8 ビットで 256 色は `Indexed` @kani(cursor_image_layout)
+    ///
+    /// 篩型で絞らない: 資源に書いた値はどの値でも
+    #[flux_rs::spec(fn(u16, u32) -> Option<Depth>)]
+    const fn of(bits: u16, used: u32) -> Option<Depth> {
+        match (bits, used) {
+            (1, _) => Some(Depth::Mono),
+            (8, 256) => Some(Depth::Indexed),
+            _ => None,
+        }
+    }
+
+    /// 色の表の色の数と、像の面の一行のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 1 ビットは 2 色と 4 バイト、8 ビットは 256 色と 32 バイト (行は 4 バイトの境に揃う) @kani(cursor_image_layout)
+    ///
+    /// 篩型で絞らない: 決まった組を返すだけ
+    #[flux_rs::spec(fn(Self) -> (usize, usize))]
+    const fn layout(self) -> (usize, usize) {
+        match self {
+            Depth::Mono => (2, 4),
+            Depth::Indexed => (256, 32),
+        }
+    }
+}
+
+/// RT_CURSOR の内容 (熱点と DIB) からカーソルの形を作る。
 ///
 /// # 契約
-/// - 拒む: 32x32 の白黒の圧縮の無い DIB でなければ `End`
-/// - 後: 熱点、大きさ、上から下への行の AND と XOR の面 @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: 32x32 の白黒か 256 色の圧縮の無い DIB でなければ `End`
+/// - 後: 熱点、大きさ、上から下への行の AND の面と像 @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Result<Cursor, End>)]
@@ -387,16 +428,17 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
         && dword(image, info.saturating_add(4)) == MEASURED_SIDE
         && dword(image, info.saturating_add(8)) == MEASURED_SIDE.saturating_mul(2)
         && word(image, info.saturating_add(12)) == 1
-        && word(image, info.saturating_add(14)) == 1
         && dword(image, info.saturating_add(16)) == 0;
-    if !fits {
-        return Err(unsupported(API, User32Case::CursorNot32x32Mono));
-    }
-    let row = 4usize;
+    let depth = Depth::of(word(image, info.saturating_add(14)), dword(image, info.saturating_add(32))).filter(|_| fits);
+    let Some(depth) = depth else {
+        return Err(unsupported(API, User32Case::UnmeasuredCursorImage));
+    };
     let rows = 32usize;
-    let xor_start = info.saturating_add(INFO_LEN).saturating_add(PALETTE_LEN);
-    let and_start = xor_start.saturating_add(row.saturating_mul(rows));
-    let plane = |start: usize| -> Option<Vec<u8>> {
+    let (colors, row) = depth.layout();
+    let palette_start = info.saturating_add(INFO_LEN);
+    let picture_start = palette_start.saturating_add(colors.saturating_mul(COLOR_LEN));
+    let and_start = picture_start.saturating_add(row.saturating_mul(rows));
+    let plane = |start: usize, row: usize| -> Option<Vec<u8>> {
         let mut out = Vec::with_capacity(row.saturating_mul(rows));
         for line in (0..rows).rev() {
             let from = start.saturating_add(line.saturating_mul(row));
@@ -404,11 +446,18 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
         }
         Some(out)
     };
-    let (Some(and), Some(xor)) = (plane(and_start), plane(xor_start)) else {
+    let (Some(and), Some(pixels)) = (plane(and_start, 4), plane(picture_start, row)) else {
         return Err(unsupported(API, User32Case::ShortCursorImage));
     };
     let hot = (i32::from(word(image, 0)), i32::from(word(image, 2)));
-    Ok(Cursor { hot, size: (MEASURED_SIDE, MEASURED_SIDE), planes: [and, xor] })
+    let picture = match depth {
+        Depth::Mono => Picture::Mono(pixels),
+        Depth::Indexed => {
+            let color = |at: usize| dword(image, palette_start.saturating_add(at.saturating_mul(COLOR_LEN))) & 0x00FF_FFFF;
+            Picture::Indexed { pixels, colors: (0..colors).map(color).collect() }
+        }
+    };
+    Ok(Cursor { hot, size: (MEASURED_SIDE, MEASURED_SIDE), and, picture })
 }
 
 /// LoadCursorA(モジュール, 名前) の資源のディレクトリのあるモジュール。

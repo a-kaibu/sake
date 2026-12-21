@@ -144,7 +144,7 @@ proofs = [
     "sake:gdi_text_length",
     "sake:gdi_mono_stride",
     "sake:division_brackets_the_quotient",
-    "sake:address_module_reply_is_bounded_to_no_refcount",
+    "sake:module_ex_request_rules",
     "sake:user_ordinary_wide_class_layout",
     "sake:user_ansi_class_gate",
     "sake:user_wide_class_descriptor_words",
@@ -285,5 +285,9 @@ proofs = [
     "sake:set_attributes_by_kind",
     "sake:volume_values_are_consistent",
     "sake:drive_names",
+    "sake:alloc_kinds_keep_every_bit",
+    "sake:top_of_gap_is_the_highest_fit",
+    "sake:policy_answers_by_token",
+    "sake:cursor_image_layout",
   ],
 ]

@@ -3,4 +3,3 @@ EXPORTS
 ImmGetContext@4
 ImmReleaseContext@8
 ImmAssociateContext@8
-ImmGetDefaultIMEWnd@4

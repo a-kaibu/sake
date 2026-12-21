@@ -42,6 +42,8 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// アプリのモデル (kernel.appcore)。
+    Appcore,
     /// コモンコントロール。
     Comctl32,
     /// DirectDraw と Direct3D 7。
@@ -78,7 +80,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 17] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -88,6 +90,7 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
             Dll::Ddraw => "ddraw",
             Dll::Dsound => "dsound",
@@ -118,6 +121,7 @@ impl Dll {
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dsound => &super::dsound::TABLES,

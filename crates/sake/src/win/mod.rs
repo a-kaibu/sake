@@ -32,9 +32,11 @@ pub mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
+mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
+mod peb;
 mod records;
 mod security;
 mod threads;
@@ -125,8 +127,6 @@ impl TlsReason {
         }
     }
 }
-/// プロセス環境の中の位置。
-const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のスレッド (実行ファイルの入口から始まる) の ID。
@@ -340,6 +340,8 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// kernel.appcore の状態 (無い)。
+    appcore: appcore::Appcore,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// ws2_32 の状態 (始めた数)。
@@ -552,6 +554,7 @@ impl Windows {
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
             mpr: mpr::Mpr,
+            appcore: appcore::Appcore,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             shlwapi: shlwapi::Shlwapi::default(),
@@ -592,10 +595,6 @@ impl Windows {
         }
 
         let peb = win.system_page(env)?.map_err(End::Limit)?;
-        abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
-            .map_err(|_| state("プロセス環境へ書けない"))?;
-        win.core.peb = peb;
-
         win.place_process_text(env, program)?.map_err(End::Limit)?;
         kernel32::folders::system_directories(env)?;
 
@@ -603,6 +602,8 @@ impl Windows {
         for (slot, object) in win.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = win.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
+        win.core.peb = peb;
+        peb::fill(process, env, peb, base, win.kernel32.std_handles)?;
 
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。

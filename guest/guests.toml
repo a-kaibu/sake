@@ -2191,3 +2191,33 @@ golden = true
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "secmany"
+about = "1 万 2 千個のクリティカルセクションと、回る回数を固定したセクション・記録を付けないセクションの待ち (`guest/secmany.c`)。体験版 47d8 の手順。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "modex"
+about = "GetModuleHandleExW の旗ごとの答えと読み込んだ数 (`guest/modex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtthread"
+about = "静的に組み込んだ UCRT のスレッドの始まりと終わりが見る物 (PEB の ProcessParameters・AppPolicy・FreeLibraryAndExitThread) を確かめるゲスト (`guest/crtthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "valloctop"
+about = "上から取る確保 (VirtualAlloc の MEM_TOP_DOWN) を確かめるゲスト (`guest/valloctop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor8"
+about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
+golden = true
+codepage = 1252

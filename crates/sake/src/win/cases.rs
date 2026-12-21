@@ -16,6 +16,7 @@ pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
 pub use super::winmm::cases::WinmmCase;
 pub use super::advapi32::cases::Advapi32Case;
+pub use super::appcore::cases::AppcoreCase;
 pub use super::ole32::cases::Ole32Case;
 pub use super::oleaut32::cases::Oleaut32Case;
 pub use super::crt::cases::CrtCase;
@@ -103,6 +104,8 @@ pub enum Case {
     Winmm(WinmmCase),
     /// advapi32 の使い方。
     Advapi32(Advapi32Case),
+    /// kernel.appcore の使い方。
+    Appcore(AppcoreCase),
     /// ole32 の使い方。
     Ole32(Ole32Case),
     /// oleaut32 の使い方。

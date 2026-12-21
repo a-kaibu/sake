@@ -215,9 +215,9 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 [[check]]
 apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
-kani = "address_module_reply_is_bounded_to_no_refcount"
+kani = "module_ex_request_rules"
 test = "sake::moduleowner measured_owner_results_match_windows"
-domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込んだ試験 DLL (実際の基底との比較)、VirtualAlloc の私有領域 (像の外)。戻り値・出力先の等値と前後・最後のエラーを参照実行器と二つの Wasm 段で照合。Kani は旗・アドレス・配置済みの基底の有無から結果を作る純粋な範囲。出力先の未測定な障害を含まない。"
+domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込んだ試験 DLL (実際の基底との比較)、VirtualAlloc の私有領域 (像の外)。日本語版 Windows の実測 (guest/modex.golden) は旗 0 から 8 の名前・アドレス・NULL と読み込んだ数。戻り値・出力先の等値と前後・最後のエラーを参照実行器と二つの Wasm 段で照合。Kani は旗と名前から引く物と数え方を決める純粋な範囲。出力先の未測定な障害を含まない。"
 # Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49887232681/job/153738334995
 # 観測用コミット: e3e8d497b086df02d17da48232422b3f3519c463
 # 観測時の EXE SHA-256: 6cc1221ade3e19eeefd474f55b5cf5e0bfe14b869bfe789262bdd56cf855549c
@@ -1674,3 +1674,31 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["kernel32!VirtualAlloc"]
+clauses = []
+kani = "alloc_kinds_keep_every_bit"
+test = "sake::guests valloctop::the_default_host_matches_windows"
+domain = "MEM_* の全ての 32 ビットの値の解釈"
+
+[[check]]
+apis = ["kernel32!VirtualAlloc"]
+clauses = []
+kani = "top_of_gap_is_the_highest_fit"
+test = "sake::guests valloctop::the_default_host_matches_windows"
+domain = "MEM_TOP_DOWN で一つの空きの中の最も高い先頭を選ぶこと。空きを順に辿ることは縦断試験"
+
+[[check]]
+apis = ["appcore!AppPolicyGetThreadInitializationType", "appcore!AppPolicyGetProcessTerminationMethod"]
+clauses = []
+kani = "policy_answers_by_token"
+test = "sake::guests crtthread::the_default_host_matches_windows"
+domain = "トークンの引数の全ての値の答え"
+
+[[check]]
+apis = ["user32!LoadCursorA"]
+clauses = []
+kani = "cursor_image_layout"
+test = "sake::guests cursor8::the_default_host_matches_windows"
+domain = "受ける像の色の深さと、色の表・画素・AND の面の並びの大きさ"

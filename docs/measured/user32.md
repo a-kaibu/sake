@@ -118,3 +118,8 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## 256 色のカーソルの資源 (guest/cursor8.golden、808、2026-12-21)
+
+- 32x32・8 ビット (256 色の表) の一つだけの組の LoadCursorA は白黒の像と同じ: 最後のエラーを 0 にして共有のハンドルを返し、二度目も同じ。
+  SetCursor と DestroyCursor は最後のエラーを変えず、DestroyCursor の後も同じハンドルが返る。

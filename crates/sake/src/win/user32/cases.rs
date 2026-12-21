@@ -41,7 +41,7 @@ cases! {
         Cp932DoubleByteOrUnmapped = "日本語の設定の、932 の二バイトの文字か文字の無いバイト",
         CreateRefused = "WM_NCCREATE か WM_CREATE が作成を拒む",
         CursorHandlesExhausted = "尽きたカーソルのハンドル",
-        CursorNot32x32Mono = "32x32 の白黒でない資源のカーソル",
+        UnmeasuredCursorImage = "32x32 の白黒か 256 色でない資源のカーソル",
         CursorResourceTooLarge = "大きすぎる資源のカーソル",
         CursorSetMultiImage = "一つでない像のカーソルの組",
         CursorSetWithoutImage = "像の無いカーソルの組",

@@ -274,3 +274,18 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
+
+- クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
+  印のセクションは DebugInfo が -1 のままで記録が付かない。LockSemaphore はどちらも -1 になる。
+- GetModuleHandleExW: 旗 0・1・2 は名前 (NULL は実行ファイル)、4・5・6 はアドレス。3・7・8 と、4・5・6 で NULL のアドレスは 87。無ければ 126
+  (空の名前も)。失敗は出力先に NULL を書く。旗 0 は読み込んだ数を増やし (FreeLibrary が二度要る)、旗 2 は増やさない。成功は最後のエラーを
+  変えない。
+- PEB の ProcessParameters は NULL でなく、Flags は NORMALIZED (1) が立ち一番上のビットは立たない。Length は 0 でなく MaximumLength 以下、
+  StandardOutput は GetStdHandle(STD_OUTPUT_HANDLE) と同じ。sake は構造の長さ・印・標準のハンドルを書き、他の欄は 0。
+- kernel.appcore の AppPolicyGetThreadInitializationType と AppPolicyGetProcessTerminationMethod は -4 と -6 で 0 を書いて 0、-5 で 0 を書いて
+  0xD000007C、NULL は書かずに 87。最後のエラーは変えない。
+- FreeLibraryAndExitThread は NULL でもスレッドを code で終える。読み込んだ数は一つ減る。
+- MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
+  番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
