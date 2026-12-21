@@ -246,3 +246,4 @@ user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_msgwait_masks	5	任意の待つ種類
 user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
+uxtheme_app_themed_answer	1	テーマの有無の問いの答え

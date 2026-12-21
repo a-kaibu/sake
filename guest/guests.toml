@@ -2150,6 +2150,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uxtheme"
+about = "uxtheme.dll の IsAppThemed・IsThemeActive・GetThemeAppProperties を 2 回ずつ問うゲスト (`guest/uxtheme.c`、体験版 c02c の Delphi の Themes)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uxthemev6"
+about = "guest/uxtheme.c と同じ問いを Common-Controls 6 の manifest のある実行ファイルで問うゲスト (`guest/uxthemev6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsux"
+about = "uxtheme.dll が export する名前を全て書くゲスト (`guest/exportsux.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "spianim"
 about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
 golden = true

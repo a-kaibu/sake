@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, ddraw, dsound, kernel32, ole32, oleaut32, state, winmm, ws2_32};
+use super::{Core, Windows, comctl32, ddraw, dsound, kernel32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
 use crate::end::End;
 
 /// 複数のプロセスの、システム全体の覚え。
@@ -56,6 +56,7 @@ pub(super) struct Parked {
     pub(super) oleaut32: oleaut32::Oleaut32,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
+    pub(super) uxtheme: uxtheme::Uxtheme,
 }
 
 impl Parked {
@@ -74,6 +75,7 @@ impl Parked {
             oleaut32: oleaut32::Oleaut32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
+            uxtheme: uxtheme::Uxtheme::default(),
         }
     }
 }
@@ -96,6 +98,7 @@ impl Windows {
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
+        core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
     }
 
     /// `process` を動いているプロセスにする。

@@ -1468,3 +1468,9 @@ apis = ["user32!SystemParametersInfoA"]
 clauses = []
 kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
+
+[[check]]
+apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]
+clauses = []
+kani = "uxtheme_app_themed_answer"
+domain = "テーマの有無の問いと、前に IsAppThemed を呼んだか"

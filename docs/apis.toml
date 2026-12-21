@@ -8195,3 +8195,24 @@ name = "SHAutoComplete"
 contract = "COM を初期化していないスレッドの Edit に SHACF_FILESYS_ONLY で呼ぶと、自動補完のオブジェクトを作れずに何も付けず (手続きを替えず、DLL も読み込まない) E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする。"
 unsupported = ["ShlwapiCase::UnmeasuredAutoCompleteFlags", "ShlwapiCase::UnmeasuredAutoCompleteWindow", "ShlwapiCase::AutoCompleteWithCom", "User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage"]
 verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "comboedit.golden: autocomplete, autocomplete.dialog, autocomplete.proc_same"]
+
+[[api]]
+module = "uxtheme"
+name = "IsAppThemed"
+contract = "プロセスで最初の呼び出しは FALSE、二度目からは TRUE を返し、最後のエラーを 0 にする (Common-Controls 6 の manifest の有無で変わらない)。"
+unsupported = ["UxthemeCase::FirstAppThemedAfterOthers"]
+verified = ["uxtheme.golden: IsAppThemed", "uxthemev6.golden: IsAppThemed"]
+
+[[api]]
+module = "uxtheme"
+name = "IsThemeActive"
+contract = "TRUE を返し、最後のエラーを 0 にする。"
+unsupported = []
+verified = ["uxtheme.golden: IsThemeActive", "uxthemev6.golden: IsThemeActive"]
+
+[[api]]
+module = "uxtheme"
+name = "GetThemeAppProperties"
+contract = "STAP_ALLOW_NONCLIENT | STAP_ALLOW_CONTROLS (3) を返し、最後のエラーを 0 にする。"
+unsupported = []
+verified = ["uxtheme.golden: GetThemeAppProperties", "uxthemev6.golden: GetThemeAppProperties"]

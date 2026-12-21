@@ -565,6 +565,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
@@ -1306,6 +1307,10 @@ sake::guests uilang::the_default_host_matches_windows
 sake::guests uilang_matches_japanese_windows
 sake::guests utf8conv::any_working_host_matches_windows
 sake::guests utf8conv::the_default_host_matches_windows
+sake::guests uxtheme::any_working_host_matches_windows
+sake::guests uxtheme::the_default_host_matches_windows
+sake::guests uxthemev6::any_working_host_matches_windows
+sake::guests uxthemev6::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows

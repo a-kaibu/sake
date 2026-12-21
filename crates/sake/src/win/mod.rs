@@ -25,6 +25,7 @@ pub mod pixels;
 mod mpr;
 mod ws2_32;
 mod imm32;
+mod uxtheme;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
@@ -353,6 +354,8 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
+    uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
     shlwapi: shlwapi::Shlwapi,
     /// shell32 の状態 (無い)。
@@ -518,6 +521,7 @@ impl Windows {
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi,
             shell32: shell32::Shell32,
             version: version::Version,
