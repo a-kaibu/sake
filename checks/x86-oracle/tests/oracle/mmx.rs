@@ -18,7 +18,7 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::{Op, Place, Trap};
 use sake_cpu::sse::Sse;
-use x86_oracle::{Native, PAGE, State};
+use x86_oracle::{Native, PAGE, State, in_child};
 
 use super::{CODE, IMAGE, Rng, all, around_image, compare_rest, intel, keeps_harness_registers, reference, run_between_fx, scratch_memory, simd_operand, simd_regs};
 
@@ -265,9 +265,7 @@ fn native_fault_image(native: &mut Native, bytes: &[u8], image: &[u8; FX_BYTES])
         assert_ne!(shared, libc::MAP_FAILED);
         let shared = shared.cast::<u8>();
         shared.write_bytes(0xEE, PAGE);
-        let child = libc::fork();
-        assert!(child >= 0, "fork できない");
-        if child == 0 {
+        let status = in_child(|| {
             FAULT_IMAGE.set(shared as usize);
             let mut action: libc::sigaction = std::mem::zeroed();
             action.sa_sigaction = save_fault_image as *const () as usize;
@@ -278,10 +276,7 @@ fn native_fault_image(native: &mut Native, bytes: &[u8], image: &[u8; FX_BYTES])
             regs[3] = ebx;
             regs[7] = 8;
             native.run(&program, &mut State { regs, flags: 2 });
-            libc::_exit(1);
-        }
-        let mut status = 0;
-        libc::waitpid(child, &raw mut status, 0);
+        });
         let faulted = libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0;
         let saved = std::slice::from_raw_parts(shared, FX_BYTES).to_vec();
         libc::munmap(shared.cast(), PAGE);
