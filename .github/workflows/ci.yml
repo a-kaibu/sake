@@ -457,4 +457,5 @@ jobs:
       - name: 実機と sake の比較 (guest/*.golden)
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
+          SAKE_GUEST_BUILD_JOBS: '2'
         run: scripts/ci/windows.sh

@@ -192,14 +192,30 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     let list = read_list(&guest)?;
-    for entry in &list {
-        let name = entry.name.as_str();
-        let mut objects = vec![compile(&guest, &out, name)?];
-        objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
-        let exe = out.join(format!("{name}.exe"));
-        let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
-        extra.extend(entry.exports.iter().map(String::as_str));
-        link_exe(&objects, &libs, &exe, &extra)?;
+    // 同じ名前は read_list で拒む。ここでは各 guest の出力だけを作り、共通の .lib は読み取るだけ。
+    let build_guests = |entries: &[Guest]| -> Result<(), String> {
+        for entry in entries {
+            let name = entry.name.as_str();
+            let mut objects = vec![compile(&guest, &out, name)?];
+            objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
+            let exe = out.join(format!("{name}.exe"));
+            let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
+            extra.extend(entry.exports.iter().map(String::as_str));
+            link_exe(&objects, &libs, &exe, &extra)?;
+        }
+        Ok(())
+    };
+    println!("cargo::rerun-if-env-changed=SAKE_GUEST_BUILD_JOBS");
+    if std::env::var("SAKE_GUEST_BUILD_JOBS").as_deref() == Ok("2") {
+        let (left, right) = list.split_at(list.len() / 2);
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| build_guests(left));
+            let second = build_guests(right);
+            first.join().map_err(|_| String::from("ゲストのビルドが中断された"))??;
+            second
+        })?;
+    } else {
+        build_guests(&list)?;
     }
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
