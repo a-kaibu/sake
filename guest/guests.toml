@@ -2447,3 +2447,7 @@ name = "childsnap"
 about = "子のプロセスのいるときのプロセスの一覧の写しを確かめるゲスト (`guest/childsnap.c`): 子の待つ間・終わった後・ハンドルを閉じた後の子の項目と、子から見た自分と親の項目。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "ownedwin"
+about = "持ち主のある重なるウィンドウを隠したまま作って壊すゲスト (`guest/ownedwin.c`、体験版 c02c の Inno Setup の子): 作る間と壊す間のメッセージ、GetParent・GetWindow・GetWindowLongA・IsIconic の答え、持ち主を壊すと持たれたウィンドウも壊れることを確かめる。"
