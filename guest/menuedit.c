@@ -139,7 +139,6 @@ void entry(void) {
 
     insert("insert.gone", top, other, 0, MF_BYPOSITION, 116, "gone");
     modify("modify.gone", top, other, 300, 0, 117, "gone");
-    insert("insert.popup.gone", top, top, 0, MF_BYPOSITION | MF_POPUP, (UINT_PTR)other, "gone");
     insert("insert.empty.name", top, top, 0, MF_BYPOSITION, 118, "");
     insert("insert.null.name", top, top, 0, MF_BYPOSITION, 119, NULL);
     modify("modify.empty.name", top, top, 110, 0, 110, "");

@@ -1,0 +1,60 @@
+waitmany: start
+any.none=0x00000102 error=0x000004d2
+any.timeout=0x00000102 error=0x000004d2
+any.second=0x00000001 error=0x000004d2
+any.second.0=0x00000102
+any.second.1=0x00000102
+any.both=0x00000000 error=0x000004d2
+any.both.0=0x00000102
+any.both.1=0x00000000
+any.manual=0x00000001 error=0x000004d2
+any.manual.1=0x00000000
+any.one=0x00000000 error=0x000004d2
+all.one=0x00000102 error=0x000004d2
+all.one.timeout=0x00000102 error=0x000004d2
+all.one.0=0x00000000
+all.both=0x00000000 error=0x000004d2
+all.both.0=0x00000102
+all.both.1=0x00000102
+any.blocked=0x00000001 error=0x000004d2
+all.blocked=0x00000000 error=0x000004d2
+all.blocked.0=0x00000102
+count.zero=0xffffffff error=0x00000057
+count.zero.all=0xffffffff error=0x00000057
+count.64=0x0000003f error=0x000004d2
+count.65=0xffffffff error=0x00000057
+twice.any=0x00000000 error=0x000004d2
+twice.all=0xffffffff error=0x00000057
+closed.any=0xffffffff error=0x00000006
+null.any=0xffffffff error=0x00000006
+mixed.all=0x00000000 error=0x000004d2
+mixed.semaphore=0x00000102
+mixed.mutex=0x00000001 error=0x000004d2
+mixed.release=0x00000001
+mixed.release.again=0x00000001
+mixed.release.over=0x00000000
+secure=0x00000001 error=0x000004d2
+secure.id=0x00000001
+thread.any=0x00000001 error=0x000004d2
+thread.code=0x00000007
+abandoned.any=0x00000081 error=0x000004d2
+abandoned.release=0x00000001
+priority.first=0x00000000 error=0x000004d2
+priority.set=0x00000001 error=0x000004d2
+priority.after=0x00000002 error=0x000004d2
+priority.idle=0x00000001 error=0x000004d2
+priority.idle.after=0xfffffff1 error=0x000004d2
+priority.critical=0x00000001 error=0x000004d2
+priority.critical.after=0x0000000f error=0x000004d2
+priority.bad=0x00000000 error=0x00000057
+priority.bad.after=0x0000000f error=0x00000057
+priority.exited=0x00000000 error=0x000004d2
+priority.exited.set=0x00000001 error=0x000004d2
+priority.exited.after=0x00000001 error=0x000004d2
+priority.closed=0x7fffffff error=0x00000006
+priority.event=0x7fffffff error=0x00000006
+priority.created=0x00000000 error=0x000004d2
+priority.created.set=0x00000001 error=0x000004d2
+priority.resume=0x00000001
+priority.own=0xffffffff
+waitmany: end

@@ -164,5 +164,3 @@ CreateMenu@0
 CreatePopupMenu@0
 InsertMenuA@20
 ModifyMenuA@20
-IsIconic@4
-ChangeDisplaySettingsA@8
