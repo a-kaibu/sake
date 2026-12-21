@@ -1,0 +1,35 @@
+nothing
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+nothing_keep
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+seven
+  dispatch got=0x00000001 result=0x00000007 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  dispatch got=0x00000001 result=0x00000007 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  dispatch got=0x00000001 result=0x00000007 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+paint
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  dispatch got=0x00000000 result=0x00000000 paints=0x00000000 erases=0x00000000 unerased=0x00000000 order=
+  dispatch got=0x00000000 result=0x00000000 paints=0x00000000 erases=0x00000000 unerased=0x00000000 order=
+  rest got=0x00000000 result=0x00000000 paints=0x00000000 erases=0x00000000 unerased=0x00000000 order=
+update_nothing
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+refused
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  dispatch got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000001 order=P
+update_refused
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000001 unerased=0x00000000 order=PE
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  update got=0x00000001 result=0x00000001 paints=0x00000001 erases=0x00000000 unerased=0x00000000 order=P
+  rest got=0x00000001 result=0x00000000 paints=0x00000001 erases=0x00000000 unerased=0x00000001 order=P
