@@ -60,9 +60,9 @@ const FILE_MAP_EXECUTE: u32 = 0x20;
 /// FILE_MAP_ALL_ACCESS
 const FILE_MAP_ALL_ACCESS: u32 = 0xF_001F;
 /// ERROR_MAPPED_ALIGNMENT
-const MAPPED_ALIGNMENT: WinError = WinError(1132);
+const MAPPED_ALIGNMENT: WinError = WinError::code::<1132>();
 /// ERROR_BAD_EXE_FORMAT
-const BAD_EXE_FORMAT: WinError = WinError(193);
+const BAD_EXE_FORMAT: WinError = WinError::code::<193>();
 /// 見え方の先頭と位置の揃え (確保の粒度)。
 const VIEW_ALIGN: u32 = 0x1_0000;
 

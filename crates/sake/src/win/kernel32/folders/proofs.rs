@@ -73,11 +73,11 @@ fn directory_security_fields() {
 #[kani::unwind(1)]
 fn folders_wide_errors() {
     let code: u32 = kani::any();
-    let mapped = wide_directory_error(WinError(code));
-    if code == WinError::PATH_NOT_FOUND.0 {
+    let mapped = wide_directory_error(WinError::any(code));
+    if code == WinError::PATH_NOT_FOUND.number() {
         assert_eq!(mapped, WinError::INVALID_NAME);
     } else {
-        assert_eq!(mapped, WinError(code));
+        assert_eq!(mapped, WinError::any(code));
     }
     let error = any_storage_error();
     let expected = match error {
