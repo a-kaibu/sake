@@ -7,6 +7,7 @@
  *   他は 0x81 から 0x83・0x88・0x98・0xea): 奇数の大きさと可変の幅の
  *   半角のカナは、字の命令 (TrueType の hinting) が送り幅を変える (docs/measured/gdi32.md)。
  * - clear: 背景を塗らない (TRANSPARENT) 描き方の 10 画素の「g|」の点。行の下端の外の点が切れるか。
+ * - errors: 12 画素で続けて描いた後の最後のエラー (描く前は 0x5A): 同じ字を二度・別の字・空の文字列。
  * - row: 「あ漢A」を描いた 12 画素の点 (# は文字の色)。
  */
 #include "out.h"
@@ -196,6 +197,23 @@ static void clipped(void) {
     DeleteObject(made);
 }
 
+static void errors(void) {
+    static const LOGFONTA FONT = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
+    static const char *const TEXTS[] = {"A", "A", "B", ""};
+    HANDLE made = CreateFontIndirectA(&FONT);
+    HANDLE old = SelectObject(memory, made);
+    int i;
+    put("errors=");
+    for (i = 0; i < 4; i++) {
+        SetLastError(0x5A);
+        TextOutA(memory, 2, 1, TEXTS[i], i == 3 ? 0 : 1);
+        put_hex(GetLastError());
+        put(i == 3 ? "\r\n" : " ");
+    }
+    SelectObject(memory, old);
+    DeleteObject(made);
+}
+
 void entry(void) {
     BITMAPINFO1 info = {40, WIDTH, -HEIGHT, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
     int height;
@@ -210,6 +228,7 @@ void entry(void) {
     face("pgothic", "MS PGothic", 16);
     face("uigothic", "MS UI Gothic", 12);
     clipped();
+    errors();
     put("strikes: exit\r\n");
     ExitProcess(42);
 }

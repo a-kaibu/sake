@@ -356,8 +356,8 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, ba
 /// - 後: 幅と高さと字の像のある行 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Hgdi, &[u16]) -> Result<crate::win::gdi32::text::system::Line, End>)]
-pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, units: &[u16]) -> Result<crate::win::gdi32::text::system::Line, End> {
+#[flux_rs::spec(fn(&Ctx<User>, &str, Hgdi, &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End>)]
+pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, units: &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End> {
     let gdi = &ctx.view().gdi32;
     let font = gdi.dc_ref(dc).ok_or(crate::win::state("コントロールの DC が無い"))?.font;
     crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, units)
@@ -388,8 +388,8 @@ pub(super) fn plot<F: Fn(i32, i32) -> crate::win::gdi32::surface::Rgb>(ctx: &mut
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを描いた後で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (面の外は切る)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, (i32, i32), &crate::win::gdi32::text::system::Line, crate::win::gdi32::surface::Rgb) -> Result<(), End>)]
-pub(super) fn put_line(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: (i32, i32), line: &crate::win::gdi32::text::system::Line, ink: crate::win::gdi32::surface::Rgb) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, (i32, i32), &crate::win::gdi32::text::system::StrikeLine, crate::win::gdi32::surface::Rgb) -> Result<(), End>)]
+pub(super) fn put_line(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: (i32, i32), line: &crate::win::gdi32::text::system::StrikeLine, ink: crate::win::gdi32::surface::Rgb) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::text::strike_draw::put(&mut Ctx::new(win, env, at), api, dc.0, place, line, ink, None)

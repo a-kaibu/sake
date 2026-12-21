@@ -413,11 +413,26 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 /// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_has_no_parent_target)
 /// - 失敗: 何も変えない
 pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
-    let under = user.window_at(pt);
-    match (user.desktop.capture, under) {
-        (Some(hwnd), _) if under.is_some() || button || user.desktop.mk() & BUTTONS != 0 => Ok(Some((hwnd, true))),
-        (Some(_), _) | (None, None) => Ok(None),
-        (None, Some(hwnd)) if over_child(user, hwnd, pt) => Err(unsupported(INPUT, User32Case::MouseOverChild)),
+    let (capture, under) = (user.desktop.capture, user.window_at(pt));
+    let child = capture.is_none() && under.is_some_and(|hwnd| over_child(user, hwnd, pt));
+    aim(capture, under, button || user.desktop.mk() & BUTTONS != 0, child).map_err(|case| unsupported(INPUT, case))
+}
+
+/// マウスのメッセージの宛先を、捕まえたウィンドウ `capture`、点の下のウィンドウ `under`、ボタンの出来事か押している間か (`held`)、
+/// 点が `under` の見える子の上か (`child`) から決める。
+///
+/// # 契約
+/// - 拒む: 捕まえておらず `child` なら MouseOverChild
+/// - 後: 捕まえていて、`under` があるか `held` なら捕まえたウィンドウと `true`。捕まえていなければ `under` と `false`。他は `None` @kani(user_mouse_aim)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, Option<Hwnd>, bool, bool) -> Result<Option<(Hwnd, bool)>, User32Case>)]
+pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwnd>, held: bool, child: bool) -> Result<Option<(Hwnd, bool)>, User32Case> {
+    match (capture, under) {
+        (Some(hwnd), Some(_)) => Ok(Some((hwnd, true))),
+        (Some(hwnd), None) if held => Ok(Some((hwnd, true))),
+        (Some(_) | None, None) => Ok(None),
+        (None, Some(_)) if child => Err(User32Case::MouseOverChild),
         (None, Some(hwnd)) => Ok(Some((hwnd, false))),
     }
 }

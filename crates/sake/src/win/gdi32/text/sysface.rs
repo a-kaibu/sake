@@ -4,8 +4,10 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
+use super::cleartype::Dropout;
 use super::strike::Strikes;
-use super::ttf::{Reader, Tables, character_map, tables_at};
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, outline, tables_at};
+use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -55,7 +57,83 @@ pub struct Face {
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
     /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
-    pub strikes: Option<usize>,
+    pub bitmaps: Option<usize>,
+    /// 目録の位置 (ファイルの頭から)。
+    pub(super) directory: usize,
+    /// グリフの位置の表 (loca) が 4 バイトの形 (head の indexToLocFormat が 1) か。
+    pub(super) long_offsets: bool,
+    /// 大きさごとの描き方 (gasp の (rangeMaxPPEM, rangeGaspBehavior)、表の順)。無ければ空。
+    pub(super) behaviors: Vec<(u16, u16)>,
+    /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
+    pub(super) strikes: Vec<u8>,
+    /// 細い所の標本の補い方の決まり (prep の頭)。測った形の prep でなければ `None`。
+    pub(super) scan_control: Option<ScanControl>,
+}
+
+/// 大きさごとの標本の補い方の決まり: prep の頭の命令が SCANCTRL と SCANTYPE に渡す値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ScanControl {
+    /// 補う大きさの上限 (em の画素の数)。
+    filled: u16,
+    /// そのうち、輪郭の先端も補う (SCANTYPE 0) 大きさの上限。
+    stubs: u16,
+}
+
+impl ScanControl {
+    /// prep の頭から読む。MS ゴシックの三つの面の prep は次の命令で始まる (OpenType の仕様の命令の番号)。
+    ///
+    /// ```text
+    /// SVTCA[0]
+    /// MPPEM <= filled なら { MPPEM <= stubs なら { SCANCTRL 0x1FF, SCANTYPE 0 } 他は { SCANCTRL 0x1FF, SCANTYPE 1 } }
+    /// 他は { SCANCTRL 0 }
+    /// ```
+    ///
+    /// # 契約
+    /// - 拒む: 頭の命令がこの形でなければ `None`
+    /// - 後: 二つの上限 @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+    #[flux_rs::spec(fn(&[u8]) -> Option<ScanControl>)]
+    fn read(prep: &[u8]) -> Option<ScanControl> {
+        let head: &[u8; 34] = prep.first_chunk()?;
+        let limit = |at: usize| Some(u16::from_be_bytes([*head.get(at)?, *head.get(at.checked_add(1)?)?]));
+        let found = ScanControl { filled: limit(3)?, stubs: limit(9)? };
+        (*head == found.program()).then_some(found)
+    }
+
+    /// この上限を持つ prep の頭の命令。
+    ///
+    /// # 契約
+    /// - 後: [`ScanControl::read`] の読む形の 34 バイト @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 上限はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 34])]
+    #[rustfmt::skip]
+    const fn program(self) -> [u8; 34] {
+        const SVTCA: u8 = 0x00;
+        const MPPEM: u8 = 0x4B;
+        const PUSHB: u8 = 0xB0;
+        const PUSHW: u8 = 0xB8;
+        const LTEQ: u8 = 0x51;
+        const IF: u8 = 0x58;
+        const ELSE: u8 = 0x1B;
+        const EIF: u8 = 0x59;
+        const SCANCTRL: u8 = 0x85;
+        const SCANTYPE: u8 = 0x8D;
+        let ([f1, f0], [s1, s0]) = (self.filled.to_be_bytes(), self.stubs.to_be_bytes());
+        [
+            SVTCA,
+            MPPEM, PUSHW, f1, f0, LTEQ, IF,
+                MPPEM, PUSHW, s1, s0, LTEQ, IF,
+                    PUSHW, 0x01, 0xFF, SCANCTRL, PUSHB, 0, SCANTYPE,
+                ELSE,
+                    PUSHW, 0x01, 0xFF, SCANCTRL, PUSHB, 1, SCANTYPE,
+                EIF,
+            ELSE,
+                PUSHB, 0, SCANCTRL,
+            EIF,
+        ]
+    }
 }
 
 impl Face {
@@ -67,6 +145,69 @@ impl Face {
     pub fn line_is_em(&self) -> bool {
         self.win_line == u32::from(self.upm)
     }
+
+    /// em が `ppem` 画素の大きさの輪郭の、細い所の標本の補い方。
+    ///
+    /// # 契約
+    /// - 拒む: prep が測った形でないか、輪郭の先端も補う大きさ (測っていない) なら `None`
+    /// - 後: prep の補う上限までは先端を除いて補い、超えれば補わない @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Dropout>)]
+    pub(super) fn dropout(&self, ppem: u32) -> Option<Dropout> {
+        let control = self.scan_control?;
+        if ppem > u32::from(control.filled) {
+            Some(Dropout::Off)
+        } else if ppem > u32::from(control.stubs) {
+            Some(Dropout::WithoutStubs)
+        } else {
+            None
+        }
+    }
+
+    /// em が `ppem` 画素の大きさを、グリフの命令も埋め込みのビットマップも使わない輪郭で描くか。
+    ///
+    /// # 契約
+    /// - 後: gasp で最初に届く範囲が [`SMOOTH_OUTLINE`] で、EBLC にその大きさが無ければ真 @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
+        let behavior = self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem);
+        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
+    }
+}
+
+/// gasp の GASP_GRIDFIT・GASP_DOGRAY・GASP_SYMMETRIC_SMOOTHING で GASP_SYMMETRIC_GRIDFIT の無い値: ClearType は格子に合わせず縦も平滑化する。
+const SMOOTH_OUTLINE: u16 = 0x000B;
+
+/// gasp の範囲の並び。
+///
+/// # 契約
+/// - 拒む: 範囲の数の分だけ読めなければ `None`
+/// - 後: (rangeMaxPPEM, rangeGaspBehavior) の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u16, u16)>>)]
+fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
+    let range = |index: usize| {
+        let at = index.checked_mul(4)?.checked_add(4)?;
+        Some((gasp.u16(at)?, gasp.u16(at.checked_add(2)?)?))
+    };
+    (0..usize::from(gasp.u16(2)?)).map(range).collect()
+}
+
+/// EBLC の埋め込みのビットマップの大きさ (ppemY) の並び。
+///
+/// # 契約
+/// - 拒む: numSizes の分だけ読めなければ `None`
+/// - 後: BitmapSize の ppemY の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<u8>>)]
+fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
+    let count = usize::try_from(eblc.u32(4)?).ok()?;
+    (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
 }
 
 /// 一つのフォントのファイル: 中身と面。
@@ -76,6 +217,8 @@ pub struct FontFile {
     pub faces: Vec<Face>,
     /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
     pub strikes: Vec<Strikes>,
+    /// 中身 (グリフの輪郭は使うときに [`FontFile::contours`] で読む)。
+    bytes: Rc<[u8]>,
 }
 
 /// TTC の見出しの印。
@@ -187,7 +330,7 @@ impl FontFile {
     #[flux_rs::spec(fn(&[u8]) -> Option<FontFile>)]
     pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
-        let mut strikes = Vec::new();
+        let mut bitmaps = Vec::new();
         for dir in directories(bytes)? {
             let tables = tables_at(bytes, dir)?;
             let (names, english) = family_names(tables.get(*b"name")?)?;
@@ -201,9 +344,31 @@ impl FontFile {
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, strikes: shared_strikes(&tables, &mut strikes) });
+            let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
+            let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
+            let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
+            let long_offsets = head.i16(50)? == 1;
+            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
-        Some(FontFile { faces, strikes })
+        Some(FontFile { faces, strikes: bitmaps, bytes: bytes.into() })
+    }
+
+    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    ///
+    /// # 契約
+    /// - 拒む: loca か glyf を読めないか、複合のグリフなら `None`
+    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
+    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+        let index = usize::from(glyph);
+        let start = glyph_offset(&loca, index, face.long_offsets)?;
+        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+        let bytes = glyf.bytes.get(start..end)?;
+        if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
     }
 }
 

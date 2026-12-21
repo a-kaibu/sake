@@ -2,10 +2,10 @@
 
 use super::Mask;
 use crate::win::gdi32::text::font::Font;
-use crate::win::gdi32::text::system::{Line, SystemFace, strike_line, tests::msgothic};
+use crate::win::gdi32::text::system::{StrikeLine, SystemFace, strike_line, tests::msgothic};
 
 /// msgothic.ttc の面 `face` の 12 画素で並べた行。
-fn line(face: usize, text: &str) -> Line {
+fn line(face: usize, text: &str) -> StrikeLine {
     let codes: Vec<u32> = text.chars().map(u32::from).collect();
     strike_line(&msgothic(), SystemFace { file: 0, face }, &Font::stock_font([12, 0, 0, 0, 400, 0x8000_0000, 0], [0; 32]), &codes).unwrap()
 }

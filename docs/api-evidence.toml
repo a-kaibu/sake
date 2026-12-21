@@ -1752,3 +1752,39 @@ apis = ["gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_hinted"
 domain = "全ての符号位置・面の種類・大きさ"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_text_aligned"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_raised"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_six_windows"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_folded_levels"
+
+[[check]]
+apis = ["gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_system_bold"
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
+kani = "user_mouse_aim"
+domain = "捕まえたウィンドウと点の下のウィンドウの有無と任意のハンドル、ボタン、子の上か否かの全ての組"

@@ -4,11 +4,11 @@
 //! 背景の色で塗る。
 
 use super::font::Font;
-use super::system::{self, Line, LineError, SystemFace};
+use super::system::{self, LineError, StrikeLine, SystemFace, SHIFTJIS_CHARSET};
 use super::strike::StrikeError;
 use super::{sysfont_of, system_error};
 use crate::end::End;
-use crate::win::api::{TRUE, unsupported};
+use crate::win::api::unsupported;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::api::dc_ref_of;
@@ -16,10 +16,8 @@ use crate::win::gdi32::draw::{PATCOPY, Target, draw_target, fill, paint};
 use crate::win::gdi32::surface::{Area, Rgb, to_raw};
 use crate::win::gdi32::{Brush, Gdi, Hgdi, Life, Object};
 use crate::win::kernel32::codepage::drawn_japanese;
-use crate::win::{Reply, state};
+use crate::win::state;
 
-/// SHIFTJIS_CHARSET。
-const SHIFTJIS_CHARSET: u8 = 0x80;
 /// OPAQUE。
 const OPAQUE: u32 = 2;
 
@@ -57,19 +55,18 @@ pub(super) fn strike_font(gdi: &Gdi, dc: u32) -> Option<(SystemFace, &Font)> {
 /// # 契約
 /// - 前: DC のフォントは [`strike_font`] の拒まないもの @caller
 /// - 拒む: SHIFTJIS_CHARSET でないフォント、932 で読めない文字列、文字の間隔・揃えを変えた DC、拡大のある装置、面に無い文字、表せない色なら `End`
-/// - 後: 不透明なら行の範囲を背景の色で塗り、932 の文字の像を文字の色で置いて TRUE。最後のエラーは変えない @test(sake::guests strikes::the_default_host_matches_windows)
+/// - 後: 不透明なら行の範囲を背景の色で塗り、932 の文字の像を文字の色で置く @test(sake::guests strikes::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, at: (i32, i32), (text, len): (u32, u32)) -> Result<Reply, End> {
-    let bytes = super::draw::drawn_bytes(ctx, api, text, len)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), &[u8]) -> Result<(), End>)]
+pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, at: (i32, i32), bytes: &[u8]) -> Result<(), End> {
     let (face, logical) = strike_font(ctx.dll(), dc).ok_or(state("埋め込みビットマップのフォントが無い"))?;
     if logical.charset() != SHIFTJIS_CHARSET {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
-    let units = units_of(api, logical, &bytes)?;
+    let units = units_of(api, logical, bytes)?;
     let line = laid(ctx.dll(), api, face, logical, &units)?;
     let attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     if attributes.extra != 0 || attributes.align != 0 {
@@ -77,8 +74,7 @@ pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, a
     }
     let color = |value: u32, case: Gdi32Case| Rgb::from_colorref(value).ok_or(unsupported(api, case));
     let (ink, back) = (color(attributes.text, Gdi32Case::PaletteTextColor)?, color(attributes.background, Gdi32Case::PaletteBackgroundColor)?);
-    put(ctx, api, dc, at, &line, ink, (attributes.mode == OPAQUE).then_some(back))?;
-    Ok(Reply::Return(TRUE))
+    put(ctx, api, dc, at, &line, ink, (attributes.mode == OPAQUE).then_some(back))
 }
 
 /// 機械のフォント `logical` で描くか測るバイト列の UTF-16 の文字。
@@ -108,8 +104,8 @@ pub(super) fn units_of(api: &'static str, logical: &Font, bytes: &[u8]) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u16]) -> Result<Line, End>)]
-fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, units: &[u16]) -> Result<Line, End> {
+#[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u16]) -> Result<StrikeLine, End>)]
+fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, units: &[u16]) -> Result<StrikeLine, End> {
     let mut codes = Vec::with_capacity(units.len());
     for &unit in units {
         codes.push(u32::from(unit));
@@ -125,8 +121,8 @@ fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, units: &
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Gdi, &str, Hgdi, &[u16]) -> Result<Line, End>)]
-pub(crate) fn font_line(gdi: &Gdi, api: &'static str, font: Hgdi, units: &[u16]) -> Result<Line, End> {
+#[flux_rs::spec(fn(&Gdi, &str, Hgdi, &[u16]) -> Result<StrikeLine, End>)]
+pub(crate) fn font_line(gdi: &Gdi, api: &'static str, font: Hgdi, units: &[u16]) -> Result<StrikeLine, End> {
     match gdi.get(font) {
         Some(Object::Font(logical, Life::Live)) => match logical.bound {
             super::font::Bound::System(face) => laid(gdi, api, face, logical, units),
@@ -145,8 +141,8 @@ pub(crate) fn font_line(gdi: &Gdi, api: &'static str, font: Hgdi, units: &[u16])
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (面の外は切る)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), &Line, Rgb, Option<Rgb>) -> Result<(), End>)]
-pub(crate) fn put(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), line: &Line, ink: Rgb, back: Option<Rgb>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), &StrikeLine, Rgb, Option<Rgb>) -> Result<(), End>)]
+pub(crate) fn put(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), line: &StrikeLine, ink: Rgb, back: Option<Rgb>) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     let (left, top) = target.dc.device(x, y);
     if target.dc.device(x.wrapping_add(1), y.wrapping_add(1)) != (left.wrapping_add(1), top.wrapping_add(1)) {
@@ -168,8 +164,8 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y)
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (面の外は切る)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64), &Line, u32) -> Result<(), End>)]
-fn draw_dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, origin: (i64, i64), line: &Line, raw: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64), &StrikeLine, u32) -> Result<(), End>)]
+fn draw_dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, origin: (i64, i64), line: &StrikeLine, raw: u32) -> Result<(), End> {
     let Some(mask) = Mask::of(line) else { return Ok(()) };
     let area = Area::at(origin.0.wrapping_add(mask.left), origin.1.wrapping_add(mask.top), mask.width, mask.height);
     for part in target.clip.intersect(area).areas() {
@@ -195,8 +191,8 @@ impl Mask {
     /// # 契約
     /// - 拒む: 点を持つ文字が無ければ `None`
     /// - 後: 全ての像を囲む長方形と、その中の灯った点 (重なりはどちらかが灯れば灯る、行の上端と下端の外の点は灯らない。Windows 実機の 10 画素の g と |) @test(the_mask_joins_the_glyph_boxes)
-    #[flux_rs::spec(fn(&Line) -> Option<Mask>)]
-    fn of(line: &Line) -> Option<Mask> {
+    #[flux_rs::spec(fn(&StrikeLine) -> Option<Mask>)]
+    fn of(line: &StrikeLine) -> Option<Mask> {
         let mut bounds: Option<(i64, i64, i64, i64)> = None;
         for (pen, dots) in &line.glyphs {
             if dots.width == 0 || dots.height == 0 {
@@ -275,8 +271,8 @@ impl Mask {
 /// - 後: (ペン + horiBearingX, tmAscent - horiBearingY) @test(the_mask_joins_the_glyph_boxes)
 ///
 /// 篩型で絞らない: 位置はどの値でも (足し引きするだけ)
-#[flux_rs::spec(fn(&Line, i32, &super::strike::Dots) -> (i64, i64))]
-fn glyph_corner(line: &Line, pen: i32, dots: &super::strike::Dots) -> (i64, i64) {
+#[flux_rs::spec(fn(&StrikeLine, i32, &super::strike::Dots) -> (i64, i64))]
+fn glyph_corner(line: &StrikeLine, pen: i32, dots: &super::strike::Dots) -> (i64, i64) {
     (i64::from(pen).wrapping_add(i64::from(dots.left)), i64::from(line.ascent).wrapping_sub(i64::from(dots.top)))
 }
 

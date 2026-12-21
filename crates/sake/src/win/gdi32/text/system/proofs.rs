@@ -93,3 +93,12 @@ fn gdi_system_hinted() {
     let kana = (0xFF61..=0xFF9F).contains(&code);
     assert_eq!(super::hinted(code, fixed, full, ppem), code >= 0x80 && if fixed { full && odd } else { kana });
 }
+
+/// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_bold() {
+    let weight: u32 = kani::any();
+    let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
+    assert_eq!(super::bold(weight), want);
+}
