@@ -44,12 +44,12 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
     with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
 }
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
-        assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
+        let compared = format!("matches_japanese_windows(\"{name}\")");
+        assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
