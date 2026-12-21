@@ -2,15 +2,16 @@
 //! hint.*・guest/devopen.c・guest/widefiles.c の縦断試験。
 
 use super::plain_attributes;
+use crate::svc::attributes::{Attributes, Marks};
 
-/// 扱うのは 0 と、FILE_ATTRIBUTE_NORMAL・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS だけを組み合わせた旗。
+/// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS だけを組み合わせた旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_hint_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(plain_attributes(flags), flags & !(0x80 | 0x20 | 0x100 | 0x0800_0000 | 0x1000_0000) == 0);
-    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180));
-    assert!(!plain_attributes(0x4000_0000) && !plain_attributes(0x2));
+    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000) == 0);
+    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180) && plain_attributes(0x7));
+    assert!(!plain_attributes(0x4000_0000) && !plain_attributes(0x4000) && !plain_attributes(0x8) && !plain_attributes(0x200) && !plain_attributes(0x400));
 }
 
 /// 無いと測ったデバイスは、区切り二つと `.` と区切りの後の名前で決まる (区切りは `\` か `/`、大文字と小文字は区別しない)。
@@ -37,11 +38,44 @@ fn absent_device_names() {
     assert!(!absent_device(b"\\\\.\\SIC") && !absent_device(b"\\\\?\\SICE") && !absent_device(b"C:\\SICE"));
 }
 
-/// 前に無かったファイルと、CREATE_ALWAYS (2) で開いたファイルだけが、渡した属性を持つ。
+/// 前に無かったファイルは渡した属性で作った印、CREATE_ALWAYS (2) で開いたファイルは前の印に足した印、TRUNCATE_EXISTING (5) は
+/// 前の印に ARCHIVE を足した印になり、他は変えない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_replaces_attributes() {
     let existed: bool = kani::any();
     let how: u32 = kani::any();
-    assert_eq!(super::replaces_attributes(existed, how), !existed || how == 2);
+    let flags: u32 = kani::any();
+    let bits: u32 = kani::any();
+    let before = Attributes::set(bits);
+    let after = super::marks_after(Some(Marks::File(before)), existed, how, flags);
+    if !existed {
+        assert_eq!(after, Some(Attributes::created(flags)));
+    } else if how == 2 {
+        assert_eq!(after, Some(before.recreated(flags)));
+    } else if how == 5 {
+        assert_eq!(after, Some(before.archived()));
+    } else {
+        assert_eq!(after, None);
+    }
+    if existed && how == 2 {
+        assert_eq!(super::marks_after(None, true, 2, flags), Some(Attributes::FRESH_FILE.recreated(flags)));
+    }
+}
+
+/// 属性で拒むのは、覚えた印が READONLY で書くか置き換えるとき、HIDDEN・SYSTEM を渡さずに CREATE_ALWAYS で開くときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn create_file_refuses_marked_files() {
+    let bits: u32 = kani::any();
+    let write: bool = kani::any();
+    let how: u32 = kani::any();
+    let flags: u32 = kani::any();
+    let marks = Attributes::set(bits);
+    let readonly = bits & 1 != 0;
+    let hidden_missing = bits & 6 & !flags != 0;
+    let expected = (readonly && (write || how == 2 || how == 5)) || (how == 2 && hidden_missing);
+    assert_eq!(super::refused(Some(Marks::File(marks)), write, how, flags), expected);
+    assert!(!super::refused(None, write, how, flags));
+    assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));
 }
