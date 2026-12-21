@@ -373,7 +373,7 @@ mod tests {
         }
         let mut short = fields;
         short[0] = 44;
-        assert_eq!(wide_input(short, owner, Some(owner)).unwrap().into_class(key), Err(WinError(87)));
+        assert_eq!(wide_input(short, owner, Some(owner)).unwrap().into_class(key), Err(WinError::code::<87>()));
         assert_eq!(user.classes.len(), 1);
         assert_eq!(user.classes.get(&atom), Some(&expected));
         assert_eq!(user.take_atom(), atom.checked_add(1));
