@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::ppem;
+use super::{across, ppem};
 use crate::run::CodePage;
 
 /// 二つのコードページのどちらか。
@@ -101,4 +101,24 @@ fn gdi_system_bold() {
     let weight: u32 = kani::any();
     let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
     assert_eq!(super::bold(weight), want);
+}
+
+/// 任意の幅と縦の大きさで、MS ゴシックの平均の幅 (em の単位 256 の 128) では幅 0 が縦と同じ、正の幅がその 2 倍で、負の幅は断ること。
+/// 平均の幅が 0 か負でも断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_across() {
+    let (width, y): (i32, u32) = (i32::from(kani::any::<i16>()), kani::any());
+    let got = across(width, y, 128, 256);
+    if width < 0 {
+        assert_eq!(got, None);
+    } else if width == 0 {
+        assert_eq!(got, Some(y));
+    } else {
+        assert_eq!(got, Some(width.unsigned_abs() * 2));
+    }
+    let average: i16 = kani::any();
+    if width > 0 && average <= 0 {
+        assert_eq!(across(width, y, average, 256), None);
+    }
 }

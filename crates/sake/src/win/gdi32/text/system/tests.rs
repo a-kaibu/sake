@@ -35,3 +35,13 @@ fn the_pgothic_dialog_font_has_measured_base_units() {
     let missing = gdi.dialog_font(-12, 400, b"No Such Face", CodePage::Western).unwrap();
     assert_eq!(gdi.base_units(missing), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
 }
+
+#[test]
+fn the_linked_middle_dot_is_refused() {
+    let gdi = gdi();
+    let own = |face, code| super::draws_own_glyph(super::face_of(&gdi.system, SystemFace { file: 0, face }).unwrap(), code);
+    // 等幅の MS Gothic (面 0) の半角の中点だけ。隣の字と、幅の変わる MS PGothic (面 2) は自分のグリフを描く。
+    assert!(!own(0, 0xFF65));
+    assert!(own(0, 0xFF64) && own(0, 0xFF66) && own(0, 0x30FB));
+    assert!(own(2, 0xFF65));
+}

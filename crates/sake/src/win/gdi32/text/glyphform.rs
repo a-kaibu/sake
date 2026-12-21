@@ -11,8 +11,10 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
-use super::cleartype::{Dropout, Point, Scan};
-use super::{default_font, hinted, memfont_of, sysfont_of, system, system_error, wire};
+use super::bytecode::Ppem;
+use super::cleartype::{Point, Scan};
+use super::sysface::Hinted;
+use super::{default_font, memfont_of, sysfont_of, system, system_error, wire};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::run::CodePage;
@@ -35,28 +37,28 @@ const GDI_ERROR: u32 = u32::MAX;
 /// MAT2 の単位行列 (FIXED は小数の 16 ビットが先)。
 const IDENTITY: [u32; 4] = [0x0001_0000, 0, 0, 0x0001_0000];
 
-/// em の単位が `upm` の面を em が `ppem` 画素の大きさで `shade` の形に描く規則を確かめたか。
+/// msgothic.ttc の面を em が `size` 画素の大きさで `shade` の形に描く規則を確かめたか。
 ///
-/// msgothic.ttc の prep が SCANTYPE 1 の穴埋めを選ぶ 18 から 64 画素のうち、em の単位の座標が 1/64 画素の整数になる大きさ
-/// (guest/glyphhash.golden の 20・24・36・48・64)。他の大きさは座標の半端の丸めが skrifa と Windows で違う (18 と 33 で測った)。
-/// GGO_BITMAP は、埋め込みのビットマップのある 22 画素までは輪郭の形と違う (20 で測った)。
+/// 濃さの形は guest/glyphsizes.golden・glyphlarge.golden の高さ (命令の働きの変わる 255 と 256 を含む) と、
+/// guest/glyphwidths.golden の高さと幅の組。GGO_BITMAP は、埋め込みのビットマップのある 22 画素までは
+/// 輪郭の形と違い (20 で測った)、幅を指定した形は測っていない。
 ///
 /// # 契約
-/// - 後: `ppem` が 18 から 64 (GGO_BITMAP は 23 から 64) で、64 `ppem` が `upm` で割り切れるなら真 @kani(gdi_form_sizes)
+/// - 後: 濃さの形は縦が 7 から 256 で横が 8 から 256 か縦と同じ、GGO_BITMAP は横と縦が同じ 23 から 64 なら真 @kani(gdi_form_sizes)
 ///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
-#[flux_rs::spec(fn(Shade, u32, u16) -> bool)]
-fn is_measured(shade: Shade, ppem: u32, upm: u16) -> bool {
-    let least = match shade {
-        Shade::Bit => 23,
-        Shade::Of4 | Shade::Of16 | Shade::Of64 => 18,
-    };
-    (least..=64).contains(&ppem) && ppem.saturating_mul(64).checked_rem(u32::from(upm)) == Some(0)
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Shade, Ppem) -> bool)]
+fn is_measured(shade: Shade, size: Ppem) -> bool {
+    let square = size.wide == size.tall;
+    match shade {
+        Shade::Bit => square && (23..=64).contains(&size.tall),
+        Shade::Of4 | Shade::Of16 | Shade::Of64 => (7..=256).contains(&size.tall) && (square || (8..=256).contains(&size.wide)),
+    }
 }
 
 /// 画素の値の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shade {
+pub(super) enum Shade {
     /// GGO_BITMAP: 1 ビット。
     Bit,
     /// GGO_GRAY2_BITMAP: 0 から 4。
@@ -125,7 +127,7 @@ impl Shade {
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
     #[flux_rs::spec(fn(Self, usize) -> usize)]
-    const fn stride(self, width: usize) -> usize {
+    pub(super) const fn stride(self, width: usize) -> usize {
         let per_dword = match self {
             Shade::Bit => 32,
             Shade::Of4 | Shade::Of16 | Shade::Of64 => 4,
@@ -176,20 +178,31 @@ fn clamped(span: (i64, i64), covered: (i64, i64)) -> (i64, i64) {
 
 /// 字の形: 黒い箱の画素の濃さ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Form {
+pub(super) struct Form {
     /// 黒い箱の左の画素。
-    left: i64,
+    pub(super) left: i64,
     /// 行の箱で切った黒い箱の上の縁 (上向き)。
-    top: i64,
+    pub(super) top: i64,
     /// 黒い箱の幅。
-    width: i64,
+    pub(super) width: i64,
     /// 行の箱で切った黒い箱の高さ。
-    height: i64,
+    pub(super) height: i64,
     /// 切らない行ごとの濃さ (上から)。
-    rows: Vec<Vec<u8>>,
+    pub(super) rows: Vec<Vec<u8>>,
 }
 
-/// 命令を実行した輪郭 `contours` ([`hinted::UNITS`] 分の 1 画素) の形。
+/// 命令を実行した輪郭の座標 `units` (1/64 画素) の、1 画素を `samples` に分けた標本の座標 (1/64 の標本)。
+///
+/// # 契約
+/// - 後: `units` の `samples` 倍。32 ビットの座標なら端数も溢れも無く、元の座標へちょうど戻る @kani(gdi_hinted_units)
+///
+/// 篩型で絞らない: 座標はどの値でも (溢れは止める)
+#[flux_rs::spec(fn(i64, i64) -> i64)]
+const fn sampled(units: i64, samples: i64) -> i64 {
+    units.saturating_mul(samples)
+}
+
+/// 命令を実行した輪郭 `glyph` の形。
 ///
 /// # 契約
 /// - 前: `lines` は行の箱の (下の縁, 上の縁)
@@ -197,12 +210,10 @@ struct Form {
 /// - 後: 上の規則の形 @test(the_letters_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
-#[flux_rs::spec(fn(&[Vec<Point>], Shade, bool, (i64, i64)) -> Option<Form>)]
-fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
+#[flux_rs::spec(fn(&Hinted, Shade, bool, (i64, i64)) -> Option<Form>)]
+pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
-    // 1/64 の標本の座標 (真ん中の点の半端は上へ)。
-    let place = |units: i64| floor_div(units.saturating_mul(samples).saturating_mul(64).saturating_add(hinted::UNITS / 2), hinted::UNITS);
-    let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(|point| Point { x: place(point.x), y: place(point.y), on: point.on }).collect()).collect();
+    let placed: Vec<Vec<Point>> = glyph.contours.iter().map(|contour| contour.iter().map(|point| Point { x: sampled(point.x, samples), y: sampled(point.y, samples), on: point.on }).collect()).collect();
     let range = |of: fn(&Point) -> i64| {
         let all = || placed.iter().flatten().map(of);
         all().min().zip(all().max())
@@ -219,7 +230,7 @@ fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) ->
     let height = ceiling.checked_sub(floor).filter(|height| *height > 0)?;
     let mut rows = vec![vec![0u8; usize::try_from(width).ok()?]; usize::try_from(top.checked_sub(bottom)?).ok()?];
     let mut by_row: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for (row, spans) in scan.spans(Dropout::WithoutStubs)? {
+    for (row, spans) in scan.spans(glyph.dropout)? {
         let (row, _) = clamped((row, row.saturating_add(1)), lit_rows);
         by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
     }
@@ -308,7 +319,7 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// 機械のフォントの字の形と進み。
 ///
 /// # 契約
-/// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、面に無い文字は `MissingGlyph`、
+/// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、[`system::draws_own_glyph`] でない文字は `Linked`、面に無い文字は `MissingGlyph`、
 ///   読めないか走査変換できない輪郭は `Undrawable`
 /// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows)
 ///
@@ -317,22 +328,54 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_page: CodePage, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical, code_page)?;
     let found = system::sized(&gdi.system, face, logical)?;
-    if !is_measured(shade, found.ppem, found.face.upm) {
+    if !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
     }
     let glyph = found.glyph(code)?;
     let advance = found.advance(glyph)?;
-    let index = u32::try_from(face.face).map_err(|_| SystemError::NoFace)?;
-    let ppem = u16::try_from(found.ppem).map_err(|_| SystemError::Unsized)?;
-    let contours = hinted::outline(&found.file.bytes, index, glyph, ppem).ok_or(SystemError::Undrawable)?;
+    if !system::draws_own_glyph(found.face, code) {
+        return Err(SystemError::Linked);
+    }
+    let hinted = found.file.hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
     let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
-    if contours.iter().all(Vec::is_empty) {
+    if hinted.contours.iter().all(Vec::is_empty) {
         return Ok((None, advance));
     }
-    Ok((Some(form(&contours, shade, found.bold, lines).ok_or(SystemError::Undrawable)?), advance))
+    Ok((Some(form(&hinted, shade, found.bold, lines).ok_or(SystemError::Undrawable)?), advance))
 }
 
 /// `GetGlyphOutlineW(DC, 文字, 形式, GLYPHMETRICS, 大きさ, バッファ, MAT2)`。
+///
+/// # 契約
+/// - 拒む: [`answered`] の拒むもの、メモリのフォントなら `End`
+/// - 後: [`answered`] の答え @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows) @test(sake::guests glyphlarge::the_default_host_matches_windows) @test(sake::guests glyphwhole::the_default_host_matches_windows) @test(sake::guests glyphdense::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, size, buffer, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    answered(ctx, "GetGlyphOutlineW", code, Asked { dc, format, metrics, size, buffer, matrix })
+}
+
+/// GetGlyphOutline の、文字の他の引数。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Asked {
+    /// DC。
+    pub(super) dc: u32,
+    /// GGO の形式。
+    pub(super) format: u32,
+    /// GLYPHMETRICS の番地。
+    pub(super) metrics: u32,
+    /// バッファの大きさ。
+    pub(super) size: u32,
+    /// バッファの番地。
+    pub(super) buffer: u32,
+    /// MAT2 の番地。
+    pub(super) matrix: u32,
+}
+
+/// 文字 `code` (Unicode の符号位置) の形を答える。
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、メモリのフォント、[`Shade::of`] に無い形式、単位行列でない MAT2、[`drawn`] の拒むもの、輪郭の無い字への空でないバッファ、書けない出力先なら `End`
@@ -342,26 +385,25 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, size, buffer, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetGlyphOutlineW";
-    let shade = Shade::of(format).ok_or(unsupported(API, Gdi32Case::OtherGlyphFormat))?;
-    if !is_identity(ctx, API, matrix)? {
-        return Err(unsupported(API, Gdi32Case::OtherGlyphMatrix));
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Asked) -> Result<Reply, End>)]
+pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32, Asked { dc, format, metrics, size, buffer, matrix }: Asked) -> Result<Reply, End> {
+    let shade = Shade::of(format).ok_or(unsupported(api, Gdi32Case::OtherGlyphFormat))?;
+    if !is_identity(ctx, api, matrix)? {
+        return Err(unsupported(api, Gdi32Case::OtherGlyphMatrix));
     }
     if dc == 0 {
         return Ok(Reply::Return(GDI_ERROR));
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
+    dc_ref_of(ctx.dll(), api, dc)?;
     if memfont_of(ctx.dll(), dc).is_some() {
-        return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
+        return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
     let code_page = ctx.core().code_page;
     let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
-        default_font(ctx, API, dc)?;
+        default_font(ctx, api, dc)?;
         return Ok(Reply::Return(GDI_ERROR));
     };
-    let (form, advance) = drawn(ctx.dll(), face, logical, code_page, code, shade).map_err(|error| system_error(API, error))?;
+    let (form, advance) = drawn(ctx.dll(), face, logical, code_page, code, shade).map_err(|error| system_error(api, error))?;
     let (stride, need) = form.as_ref().map_or((0, 0), |form| {
         let stride = shade.stride(form.rows.first().map_or(0, Vec::len));
         (stride, stride.saturating_mul(form.rows.len()))
@@ -372,17 +414,17 @@ fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, s
         return Ok(Reply::Return(GDI_ERROR));
     }
     if filled && form.is_none() {
-        return Err(unsupported(API, Gdi32Case::BlankGlyphBuffer));
+        return Err(unsupported(api, Gdi32Case::BlankGlyphBuffer));
     }
     let (width, height, left, top) = form.as_ref().map_or((1, 1, 0, 0), |form| (form.width, form.height, form.left, form.top));
     let bytes = wire::glyphmetrics_bytes(width, height, left, top, i64::from(advance));
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(API, Gdi32Case::UnwritableGlyphMetrics)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(api, Gdi32Case::UnwritableGlyphMetrics)?;
     if filled {
         let mut bytes: Vec<u8> = form.iter().flat_map(|form| &form.rows).flat_map(|line| packed(line, shade, stride)).collect();
         bytes.resize(room, 0);
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, Gdi32Case::UnwritableBitmap)?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(api, Gdi32Case::UnwritableBitmap)?;
     }
-    Ok(Reply::Return(u32::try_from(need).map_err(|_| unsupported(API, Gdi32Case::TooWide))?))
+    Ok(Reply::Return(u32::try_from(need).map_err(|_| unsupported(api, Gdi32Case::TooWide))?))
 }
 
 #[cfg(test)]

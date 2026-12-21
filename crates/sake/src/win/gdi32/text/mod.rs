@@ -15,7 +15,7 @@ pub mod ttf;
 pub mod sysface;
 pub mod system;
 mod cleartype;
-mod hinted;
+mod bytecode;
 pub(crate) mod glyphform;
 
 use crate::win::cases::Gdi32Case;
@@ -124,6 +124,7 @@ fn system_error(api: &'static str, error: system::SystemError) -> End {
         system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
         system::SystemError::MissingGlyph => unsupported(api, Gdi32Case::UnmeasuredCharacter),
         system::SystemError::Undrawable => unsupported(api, Gdi32Case::GlyphNotScanConvertible),
+        system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
 }
@@ -656,14 +657,15 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, _mat): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
+    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
+        let code = system::code_of(ch, ctx.core().code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+        return glyphform::answered(ctx, API, code, glyphform::Asked { dc, format, metrics: gm, size, buffer: buf, matrix });
+    };
     if format != 1 {
         return Err(unsupported(API, Gdi32Case::OtherGlyphFormat));
     }
-    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        return Err(unsupported(API, Gdi32Case::NotMemoryFont));
-    };
     if ch > 0xFF {
         return Err(unsupported(API, Gdi32Case::NonAsciiCharacter));
     }

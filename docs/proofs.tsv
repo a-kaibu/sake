@@ -94,6 +94,9 @@ folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・user32 と 7 バイトまでの任意の名前
+gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
+gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
+gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
@@ -113,12 +116,12 @@ gdi_form_covered	1	任意の 32 ビットの両端。真ん中が両端の間に
 gdi_form_packed	13	任意の濃さの 10 画素と四つの形。ビットかバイトの並びと 0 の余り
 gdi_form_pixels	1	任意の 32 ビットの標本の範囲と 1・2・4・8 の標本の数。含む最も狭い画素の範囲
 gdi_form_shades	1	全ての 32 ビットの GGO の番号。1・4・5・6 だけが形を持ち、濃さの上限が標本の数
-gdi_form_sizes	1	四つの形と任意の 32 ビットの大きさと 16 ビットの em の単位。確かめた大きさだけに真
+gdi_form_sizes	1	四つの形と任意の 32 ビットの横と縦の大きさ。確かめた大きさだけに真
 gdi_form_smear	5	任意の濃さの 4 画素と四つの形。元の自分と左の和を上限で止めた値
 gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れる最も少ない DWORD
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_halftone_flags	1	256 の全ての番号
-gdi_hinted_units	1	全ての f32 のビット。答えの 1/128 が元の値とちょうど等しいこと、任意の i16 / 128 には必ず答えること。フォントの命令の実行を除く
+gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
 gdi_map_mode_step	1	u32 の全ての形
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
@@ -136,6 +139,7 @@ gdi_six_raised	1	全ての二つの標本の組
 gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
 gdi_six_windows	7	全ての三つの画素の標本
 gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て。画素の色とゲストへの書き込みを除く
+gdi_system_across	1	任意の 16 ビットの幅と 32 ビットの縦の大きさと 16 ビットの平均の幅。幅 0 は縦と同じ、正は平均の幅の比で、負の幅と正でない平均の幅は断ること
 gdi_system_bold	1	全ての 32 ビットの太さ
 gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること

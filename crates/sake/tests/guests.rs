@@ -76,6 +76,12 @@ fn fontw_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontw"), Ok(()));
 }
 
+/// `guest/glyphbold.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn glyphbold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
+}
+
 /// `guest/charlower.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn charlower_matches_japanese_windows() {
