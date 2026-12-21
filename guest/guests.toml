@@ -2275,6 +2275,10 @@ about = "管理者に上げて起こし直すゲスト (`guest/runas.c`、体験
 golden = true
 
 [[guest]]
+name = "fgchain"
+about = "他のプロセスの見えるウィンドウが前面のときに見えるポップアップを作るゲスト (`guest/fgchain.c`、体験版 c02c の Inno Setup の鎖): 見えるポップアップを出したまま runas で自分を起こし直して待ち、その子が起こした孫が WS_VISIBLE のポップアップを作る間のメッセージ・前面・活性・焦点と、待つ親のウィンドウが受けるメッセージを確かめる。"
+
+[[guest]]
 name = "childclass"
 about = "クラスはプロセスごとのゲスト (`guest/childclass.c`、体験版 c02c の起こし直した起動役): 親が登録したクラスを子の GetClassInfoA が見つけないこと、子が作る親の無い STATIC の手続きの差し替えと WM_SETTEXT・WM_GETTEXTLENGTH を確かめる。"
 golden = true
@@ -2331,3 +2335,8 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "shutblock"
+about = "ShutdownBlockReasonCreate・ShutdownBlockReasonDestroy の戻り値と最後のエラーを書くゲスト (`guest/shutblock.c`、体験版 c02c の Inno Setup の子の終わり際)。"
+codepage = 1252

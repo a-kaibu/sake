@@ -144,7 +144,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     RECT before;
     DWORD entered;
     if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
-        return DefWindowProcA(hwnd, msg, wparam, lparam);
+        entered = GetLastError();
+        result = DefWindowProcA(hwnd, msg, wparam, lparam);
+        SetLastError(entered);
+        return result;
     }
     if ((msg == WM_GETTEXT_MESSAGE || msg == WM_GETTEXTLENGTH_MESSAGE || msg == 0x007Fu) && InSendMessage()) {
         entered = GetLastError();
