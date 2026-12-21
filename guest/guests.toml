@@ -2246,6 +2246,8 @@ golden = true
 [[guest]]
 name = "comdsound"
 about = "CoCreateInstance で作る DirectSound の装置 (引数の行列・Initialize の前後の方法・参照の数) と CoTaskMemAlloc・CoTaskMemFree のゲスト (`guest/comdsound.c`、体験版 7766)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "swpnoz"
