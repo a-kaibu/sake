@@ -1,7 +1,7 @@
 //! SID のバイトの並び (`sid_bytes`・`sid_len`) とトークンの所属 (`token_member`) の性質。ゲストのメモリの読み書きとヒープ、
 //! Windows 実機との照合は guest/sidcheck.c の縦断試験。
 
-use super::{sid_bytes, sid_len, token_member};
+use super::{sid_bytes, sid_len, sub_authority_at, token_member};
 
 /// どの権限・数・部分でも、8 以下なら頭と部分を並べ、9 以上は断る。
 #[kani::proof]
@@ -42,5 +42,18 @@ fn advapi_token_member() {
         (Some(true), true) => assert!(builtin && second == 544),
         (Some(false), true) => unreachable!(),
         (None, true) => assert!(!builtin || second != 544),
+    }
+}
+
+/// 部分の番地は [`sid_len`] の並びと同じく頭の 8 バイトの先に 4 バイトずつ並ぶ (部分の数までの全ての番号)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn advapi_sub_authority() {
+    let sid: u32 = kani::any();
+    let index: u32 = kani::any();
+    let offset = sub_authority_at(sid, index).wrapping_sub(sid);
+    assert_eq!(offset, 8u32.wrapping_add(index.wrapping_mul(4)));
+    if let Ok(count) = u8::try_from(index) {
+        assert_eq!(usize::try_from(offset).unwrap(), sid_len(count));
     }
 }

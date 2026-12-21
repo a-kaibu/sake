@@ -1388,6 +1388,8 @@ sake::guests tmpname::any_working_host_matches_windows
 sake::guests tmpname::the_default_host_matches_windows
 sake::guests token::any_working_host_matches_windows
 sake::guests token::the_default_host_matches_windows
+sake::guests tokenlevel::any_working_host_matches_windows
+sake::guests tokenlevel::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
 sake::guests translateaccel::any_working_host_matches_windows

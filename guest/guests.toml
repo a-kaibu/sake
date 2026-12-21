@@ -2323,6 +2323,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tokenlevel"
+about = "トークンの整合性の水準 (GetTokenInformation の TokenIntegrityLevel) と GetSidSubAuthority のゲスト (`guest/tokenlevel.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
 name = "notify"
 about = "同じスレッドと別のスレッドからの SendNotifyMessageA と、受け手の手続きの中の InSendMessage・InSendMessageEx を書くゲスト (`guest/notify.c`、体験版 c02c の Inno Setup の子が親の窓へ送る知らせ)。"
 golden = true

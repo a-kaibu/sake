@@ -42,3 +42,10 @@
 - 無い値を受け取り先 NULL で尋ねると種類も大きさも 0 になる。受け取り先があれば大きさは変わらない。
 - Windows NT\CurrentVersion の RegisteredOwner と RegisteredOrganization は、どちらの見え方にも無い (ERROR_FILE_NOT_FOUND)。
 - KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は ERROR_INVALID_PARAMETER (0x57) で、受け取り先は NULL。関数の値で返すだけで、最後のエラーはどれも変えない。
+
+## 整合性の水準と GetSidSubAuthority (guest/tokenlevel.golden、808、2026-12-21、2 回同じ、体験版 35b2)
+
+- 管理者に上げていないトークンの TokenIntegrityLevel は S-1-16-0x2000 (中)、属性は 0x60。要る大きさは 20 で、足りなければ何も書かずに ERROR_INSUFFICIENT_BUFFER (0x7A)。
+- SID は置き場の 8 バイト先 (TOKEN_MANDATORY_LABEL の直後) に置かれ、20 バイトより後ろは変わらない。
+- 閉じたハンドルは ERROR_INVALID_HANDLE で、書いた大きさが 0xFFFFFFF8 になる (昇格の種類では変わらない)。
+- GetSidSubAuthority は 8 + 4 × 番号の番地を返すだけで、番号も SID も確かめない。最後のエラーは 0 になる。

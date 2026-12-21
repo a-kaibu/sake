@@ -8526,6 +8526,13 @@ verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
+name = "GetSidSubAuthority"
+contract = "SID の番地から 8 + 4 × 番号だけ先の番地を返し、最後のエラーを 0 にする。部分の数と番号は確かめず、SID も読まない。"
+unsupported = []
+verified = ["tokenlevel.golden: part0, part1, part7, part255, part256"]
+
+[[api]]
+module = "advapi32"
 name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
@@ -8541,9 +8548,9 @@ verified = ["token.golden: open, open.null, close"]
 [[api]]
 module = "advapi32"
 name = "GetTokenInformation"
-contract = "TOKEN_QUERY で開いたトークンの昇格の種類 (TokenElevationType) は 3 (Limited、管理者に上げていない普段の利用者)、昇格したか (TokenElevation) は 0 を書き (ShellExecuteExA の runas で管理者に上げて起こしたプロセスは 2 (Full) と 1)、書いた大きさ 4 と TRUE で最後のエラーを変えない。大きさが 4 未満 (NULL で 0 も) は値を書かずに書いた大きさ 4 と FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE。"
+contract = "TOKEN_QUERY で開いたトークンの昇格の種類 (TokenElevationType) は 3 (Limited、管理者に上げていない普段の利用者)、昇格したか (TokenElevation) は 0 を書き (ShellExecuteExA の runas で管理者に上げて起こしたプロセスは 2 (Full) と 1)、書いた大きさ 4 と TRUE で最後のエラーを変えない。大きさが 4 未満 (NULL で 0 も) は値を書かずに書いた大きさ 4 と FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE。整合性の水準 (TokenIntegrityLevel) は TOKEN_MANDATORY_LABEL と SID S-1-16-0x2000 (管理者に上げたプロセスは 0x3000) の 20 バイトで、20 未満の大きさは何も書かずに書いた大きさ 20 と ERROR_INSUFFICIENT_BUFFER、閉じたハンドルは書いた大きさに 0xFFFFFFF8 を書いて ERROR_INVALID_HANDLE。"
 unsupported = ["Advapi32Case::NotToken", "Advapi32Case::UnmeasuredTokenInformation", "Advapi32Case::UnwritableReceiver"]
-verified = ["token.golden: type, type.again, type.short, type.size, type.long, elevation, closed", "runas.golden: child type"]
+verified = ["token.golden: type, type.again, type.short, type.size, type.long, elevation, closed", "runas.golden: child type", "tokenlevel.golden: size, four, short, exact, more, long, closed"]
 
 [[api]]
 module = "user32"

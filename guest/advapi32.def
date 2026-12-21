@@ -21,4 +21,5 @@ AllocateAndInitializeSid@44
 CheckTokenMembership@12
 FreeSid@4
 GetTokenInformation@20
+GetSidSubAuthority@8
 OpenProcessToken@12

@@ -1680,6 +1680,18 @@ kani = "version_verify_answer"
 domain = "VerifyVersionInfoW の版の比べ"
 
 [[check]]
+apis = ["advapi32!GetTokenInformation"]
+clauses = []
+kani = "advapi_token_label"
+domain = "整合性の水準の答えの語の並び (全ての置き場と水準)"
+
+[[check]]
+apis = ["advapi32!GetSidSubAuthority"]
+clauses = []
+kani = "advapi_sub_authority"
+domain = "全ての SID の番地と番号"
+
+[[check]]
 apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
 clauses = []
 kani = "advapi_token_answer"
