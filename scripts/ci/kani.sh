@@ -159,6 +159,7 @@ register_batch ui-fixed-0 \
     win::user32::proofs::user_shown_move_case \
     win::user32::proofs::user_menu_mark \
     win::user32::proofs::user_hidden_move \
+    win::user32::proofs::user_ime_switch \
     win::user32::proofs::user_timer_reply
 
 register_batch ui-fixed-1 \

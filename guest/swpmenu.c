@@ -172,7 +172,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 static void pump(HWND window) {
     MSG msg;
     int i;
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, WM_PAINT, WM_PAINT, 1); i++) {
         if (msg.message < 0xC000u && msg.hwnd == window) {
             put_value("peek", msg.message);
             put("\r\n");

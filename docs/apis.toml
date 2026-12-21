@@ -791,6 +791,13 @@ unsupported = []
 verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, hide.last"]
 
 [[api]]
+module = "user32"
+name = "WINNLSEnableIME"
+contract = "呼んだスレッドの IME を入れるか切り、前の状態 (初めは TRUE) を返す。状態が変わらなければ何も送らず、最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (引数で指すか NULL) か、フォーカスを失った後の指したウィンドウへ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーを 0 にする。フォーカスの無いスレッドの NULL は何も送らず、スレッドにウィンドウがあれば最後のエラーを 0 にし、無ければ変えない。"
+unsupported = ["User32Case::ImeBeforeFocus", "User32Case::ImeOtherThreadWindow", "User32Case::ImeUnfocusedWindow"]
+verified = ["winnls.golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, hidden.on, hidden.null.off, refocused.on"]
+
+[[api]]
 module = "sake"
 name = "TlsExpand"
 contract = "sake の kernelbase.dll の TlsSetValue だけが、まだ追加の欄の無いスレッドが番号 64 から 1087 へ初めて書くときに呼ぶ。1024 個の欄を取ってスレッド環境の TlsExpansionSlots から指し、値を書いて TRUE。取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"

@@ -4,7 +4,7 @@
  *
  * 呼ぶ前に 1234 を最後のエラーにし、答えと最後のエラーと、呼ぶ間に手続きへ届くメッセージを書く。ウィンドウを作る前の NULL、
  * フォーカスのあるウィンドウ、NULL の順に、FALSE・TRUE を続けて二度ずつ呼ぶ。止めたままウィンドウを隠してフォーカスを外す間の
- * メッセージと、フォーカスの無いスレッドの答えも書く。
+ * メッセージと、フォーカスの無いスレッドの答えと、止めたままフォーカスを戻す間のメッセージも書く。
  */
 #include "out.h"
 #include "user.h"
@@ -96,6 +96,12 @@ void entry(void) {
     inside = FALSE;
     enable("hidden.on", window, TRUE);
     enable("hidden.null.off", NULL, FALSE);
+    put("refocus.call\r\n");
+    inside = TRUE;
+    ShowWindow(window, 5);
+    SetFocus(window);
+    inside = FALSE;
+    enable("refocused.on", window, TRUE);
     DestroyWindow(window);
     put("winnls: end\r\n");
     ExitProcess(42);

@@ -255,6 +255,7 @@ dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_device_query	1	版 2 通り・照会 4 通り
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り
+user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
 user_menu_mark	6	& の続き 0 から 4・他の全ての u16
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
 kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 から 11347 の重ならない番号を持ち、1 バイトの文字は 68 より小さい。

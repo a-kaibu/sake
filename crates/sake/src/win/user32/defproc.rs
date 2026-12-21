@@ -228,7 +228,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_CLOSE => begin_destroy(ctx, hwnd, 0),
         // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
         // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
-        // 付け外しした SetMenu)。
+        // 付け外しした SetMenu)。位置だけなら WM_MOVE だけ (guest/swpmenu.golden)。
         WM_WINDOWPOSCHANGED => {
             let flags = match window_pos_flags(ctx, lparam)? {
                 Ok(flags) => flags,
@@ -241,7 +241,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => vec![Step::Send(origin)],
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
