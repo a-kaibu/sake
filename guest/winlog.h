@@ -55,6 +55,8 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 static int depth;
 static int logging;
+/* 画面の座標の長方形から引く点 (置き場が画面の大きさで変わるダイアログでは、そのクライアントの左上)。 */
+static POINT origin;
 static HWND watched[WATCHED];
 static const char *watched_names[WATCHED];
 
@@ -112,6 +114,11 @@ static inline void put_rect(const char *name, const RECT *rect) {
     put_four(name, rect->left, rect->top, rect->right, rect->bottom);
 }
 
+/* 画面の座標の長方形。 */
+static inline void put_screen_rect(const char *name, const RECT *rect) {
+    put_four(name, rect->left - origin.x, rect->top - origin.y, rect->right - origin.x, rect->bottom - origin.y);
+}
+
 static inline void indent(void) {
     int i;
     for (i = 0; i < depth; i++) {
@@ -128,12 +135,12 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case WM_NCCALCSIZE:
         put_value(" wparam", wparam);
-        put_rect(" rect", (const RECT *)lparam);
+        put_screen_rect(" rect", (const RECT *)lparam);
         if (wparam != 0) {
             const RECT *rects = (const RECT *)lparam;
             const WINDOWPOS *pos = *(const WINDOWPOS *const *)(rects + 3);
-            put_rect(" old_window", rects + 1);
-            put_rect(" old_client", rects + 2);
+            put_screen_rect(" old_window", rects + 1);
+            put_screen_rect(" old_client", rects + 2);
             put_value(" pos_flags", pos->flags);
             put_after(" pos_after", pos->after);
         }
@@ -231,7 +238,7 @@ static inline void leave(HWND hwnd, UINT msg, LPARAM lparam, LRESULT result) {
         put_value(" result", (DWORD)result);
     }
     if (msg == WM_NCCALCSIZE) {
-        put_rect(" after", (const RECT *)lparam);
+        put_screen_rect(" after", (const RECT *)lparam);
     }
     put("\r\n");
     SetLastError(error);
@@ -298,7 +305,7 @@ static inline void put_family(const char *name, HWND hwnd) {
     put_value(" ex_style", (DWORD)GetWindowLongA(hwnd, GWL_EXSTYLE));
     put_value(" visible", (DWORD)IsWindowVisible(hwnd));
     GetWindowRect(hwnd, &rect);
-    put_rect(" window", &rect);
+    put_screen_rect(" window", &rect);
     GetClientRect(hwnd, &rect);
     put_rect(" client", &rect);
     put("\r\n");
@@ -313,14 +320,18 @@ static inline void name_next(int slot, const char *name) {
     naming_name = name;
 }
 
-static inline void name_first(HWND hwnd) {
+static inline int is_watched(HWND hwnd) {
     int i;
     for (i = 0; i < WATCHED; i++) {
-        if (watched[i] == hwnd) {
-            return;
+        if (hwnd != NULL && watched[i] == hwnd) {
+            return 1;
         }
     }
-    if (naming >= 0) {
+    return 0;
+}
+
+static inline void name_first(HWND hwnd) {
+    if (naming >= 0 && !is_watched(hwnd)) {
         watch(naming, hwnd, naming_name);
         naming = -1;
     }
@@ -331,12 +342,13 @@ static inline LRESULT CALLBACK naming_proc(HWND hwnd, UINT msg, WPARAM wparam, L
     return log_proc(hwnd, msg, wparam, lparam);
 }
 
-/* 投函されたメッセージを無くなるまで取り出して書き、配る。 */
+/* 投函されたメッセージを無くなるまで取り出して配り、名前をつけたウィンドウ宛てのものを書く (IME のウィンドウやシステムの時計の宛て先の
+ * ものは、来る順が実行ごとに変わる)。 */
 static inline void drain(void) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE); i++) {
-        if (!unlogged(msg.message, msg.lparam)) {
+        if (is_watched(msg.hwnd) && !unlogged(msg.message, msg.lparam)) {
             put_window("peek", msg.hwnd);
             put_value(" msg", msg.message);
             put_value(" wparam", msg.wparam);

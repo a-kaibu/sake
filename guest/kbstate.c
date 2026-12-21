@@ -17,9 +17,6 @@ IMPORT HANDLE WINAPI CreateThread(LPVOID security, DWORD stack, DWORD(WINAPI *st
 
 #define MARK 1234u
 #define INFINITE 0xFFFFFFFFu
-#define VK_CAPITAL 0x14u
-#define VK_NUMLOCK 0x90u
-#define VK_SCROLL 0x91u
 
 static void result(const char *name, DWORD value) {
     DWORD error = GetLastError();
@@ -40,8 +37,8 @@ static void put_byte(DWORD value) {
     put(pair);
 }
 
-/* 状態を読み直して 0 でないキーを書く。`locks` が偽なら機器で変わる切り替えのキーを除く。 */
-static void show(const char *name, int locks) {
+/* 状態を読み直して 0 でないキーを書く。 */
+static void show(const char *name) {
     BYTE keys[256];
     DWORD i;
     for (i = 0; i < 256; i++) {
@@ -51,7 +48,7 @@ static void show(const char *name, int locks) {
     result(name, (DWORD)GetKeyboardState(keys));
     put("  keys=");
     for (i = 0; i < 256; i++) {
-        if (keys[i] != 0 && (locks || (i != VK_CAPITAL && i != VK_NUMLOCK && i != VK_SCROLL))) {
+        if (keys[i] != 0) {
             put_byte(i);
             put(":");
             put_byte(keys[i]);
@@ -70,14 +67,13 @@ static DWORD WINAPI worker(LPVOID parameter) {
     BYTE keys[256];
     DWORD i;
     (void)parameter;
-    show("worker.state", 0);
     for (i = 0; i < 256; i++) {
         keys[i] = 0;
     }
     keys[0x41] = 0x80;
     SetLastError(MARK);
     result("worker.set", (DWORD)SetKeyboardState(keys));
-    show("worker.after", 1);
+    show("worker.after");
     return 9;
 }
 
@@ -92,7 +88,7 @@ void entry(void) {
     }
     SetLastError(MARK);
     result("set.ramp", (DWORD)SetKeyboardState(keys));
-    show("ramp", 1);
+    show("ramp");
     key("key.00", 0x00);
     key("key.01", 0x01);
     key("key.41", 0x41);
@@ -102,13 +98,13 @@ void entry(void) {
     key("key.ff", 0xFF);
     thread = CreateThread(NULL, 0, worker, NULL, 0, NULL);
     line("worker.wait", WaitForSingleObject(thread, INFINITE));
-    show("main.after_worker", 1);
+    show("main.after_worker");
     for (i = 0; i < 256; i++) {
         keys[i] = 0;
     }
     SetLastError(MARK);
     result("set.zero", (DWORD)SetKeyboardState(keys));
-    show("zero", 1);
+    show("zero");
     key("key.zero.41", 0x41);
     key("key.zero.14", 0x14);
     put("kbstate: end\r\n");

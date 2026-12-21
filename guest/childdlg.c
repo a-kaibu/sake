@@ -4,7 +4,8 @@
  * ウィンドウ (様式 WS_CHILD、題名 NULL、作成の引数つき) を作り、ShowWindow(SW_SHOW) と UpdateWindow を呼ぶ。
  *
  * 作る間・見せる間・壊す間にダイアログと子の手続きに届くメッセージを入れ子の深さをつけて全て書く (guest/winlog.h)。ダイアログは
- * 見せずに WM_INITDIALOG の中で閉じる。書体は guest/sakedlg.h の試験の書体。
+ * 見せずに WM_INITDIALOG の中で閉じる。書体は guest/sakedlg.h の試験の書体。ダイアログの置き場は画面の
+ * 大きさで変わるので、長方形はダイアログのクライアントの左上からの位置で書く。
  */
 #include "winlog.h"
 #include "sakedlg.h"
@@ -15,6 +16,7 @@ IMPORT LRESULT WINAPI DialogBoxParamA(HINSTANCE instance, LPCSTR name, HWND owne
 IMPORT BOOL WINAPI EndDialog(HWND hwnd, LRESULT result);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
+IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 
@@ -37,6 +39,7 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         HWND first;
         HWND second;
         watch(0, hwnd, "dialog");
+        ClientToScreen(hwnd, &origin);
         logging = 1;
         first = child(hwnd, 1, "first");
         put_family("first", first);

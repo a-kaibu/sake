@@ -206,32 +206,51 @@ static void fourcc(const char *text, UINT flags) {
     put("\r\n");
 }
 
+/* 塊の頭 (0x6c) に置いてから、終わりが `end` の親を渡して降りる。 */
+static void bound(const char *name, DWORD end) {
+    MMCKINFO whole;
+    MMCKINFO info;
+    put(name);
+    put(":\r\n");
+    open("  open", (LONG)filled);
+    clear(&whole);
+    descend("  riff", &whole, NULL, 0);
+    ascend("  ascend", &whole);
+    clear(&whole);
+    whole.offset = 0x10;
+    whole.size = end - 0x10;
+    clear(&info);
+    descend("  descend", &info, &whole, 0);
+    read("  read", 4);
+    close("  close");
+}
+
 void entry(void) {
     MMCKINFO riff;
     MMCKINFO info;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("mmiomem: start\r\n");
     build();
-    fourcc("RIFF", MMIO_TOUPPER);
-    fourcc("WAVE", MMIO_TOUPPER);
-    fourcc("fmt ", 0);
-    fourcc("data", 0);
-    fourcc("data", MMIO_TOUPPER);
-    fourcc("ab", 0);
-    fourcc("ab", MMIO_TOUPPER);
-    fourcc("abcdef", MMIO_TOUPPER);
-    fourcc("", 0);
 
     /* 体験版の順。 */
     open("open", (LONG)filled);
     clear(&riff);
     descend("riff", &riff, NULL, 0);
+    fourcc("RIFF", MMIO_TOUPPER);
+    fourcc("WAVE", MMIO_TOUPPER);
+    fourcc("fmt ", 0);
     find("fmt", &info, FOURCC('f', 'm', 't', ' '), NULL, MMIO_FINDCHUNK);
     read("fmt.read", 18);
     ascend("fmt.ascend", &info);
+    fourcc("data", 0);
     find("data", &info, FOURCC('d', 'a', 't', 'a'), NULL, MMIO_FINDCHUNK);
     read("data.read", 10);
     close("close");
+    fourcc("data", MMIO_TOUPPER);
+    fourcc("ab", 0);
+    fourcc("ab", MMIO_TOUPPER);
+    fourcc("abcdef", MMIO_TOUPPER);
+    fourcc("", 0);
 
     /* 塊を順に降りて上がる。奇数の大きさの塊は詰め物の後へ上がる。 */
     open("walk.open", (LONG)filled);
@@ -305,6 +324,65 @@ void entry(void) {
     descend("tiny.descend", &info, NULL, 0);
     read("tiny.read", 4);
     close("tiny.close");
+
+    /* 種類の途中で切れた RIFF。 */
+    open("cut.open", 10);
+    clear(&info);
+    descend("cut.descend", &info, NULL, 0);
+    read("cut.read", 4);
+    close("cut.close");
+    open("cut.find.open", 10);
+    find("cut.find", &info, FOURCC('W', 'A', 'V', 'E'), NULL, MMIO_FINDRIFF);
+    close("cut.find.close");
+
+    /* 飛ばす先が終わりを越える探し方と上がり方。 */
+    open("skip.open", 70);
+    clear(&riff);
+    descend("skip.riff", &riff, NULL, 0);
+    find("skip.find", &info, FOURCC('n', 'o', 'n', 'e'), &riff, MMIO_FINDCHUNK);
+    read("skip.read", 4);
+    close("skip.close");
+    open("up.open", 40);
+    clear(&riff);
+    descend("up.riff", &riff, NULL, 0);
+    find("up.fmt", &info, FOURCC('f', 'm', 't', ' '), &riff, MMIO_FINDCHUNK);
+    read("up.fmt.read", 2);
+    ascend("up.ascend", &info);
+    read("up.read", 2);
+    info.offset = 0x14;
+    info.size = 0xFFFFFFF0u;
+    ascend("up.back", &info);
+    read("up.back.read", 2);
+    info.offset = 0x14;
+    info.size = 0x7FFFFFFFu;
+    ascend("up.large", &info);
+    read("up.large.read", 2);
+    info.offset = 4;
+    info.size = 0xFFFFFFF0u;
+    ascend("up.negative", &info);
+    read("up.negative.read", 2);
+    info.offset = 0x14;
+    info.size = 0xFFFFFFFFu;
+    ascend("up.odd", &info);
+    read("up.odd.read", 2);
+    close("up.close");
+
+    /* 親の塊の終わりの境 (塊の頭は 0x6c、中身は 0x74 から)。 */
+    bound("bound.6c", 0x6c);
+    bound("bound.6d", 0x6d);
+    bound("bound.73", 0x73);
+    bound("bound.74", 0x74);
+    bound("bound.75", 0x75);
+
+    open("read.open", (LONG)filled);
+    read("read.minus", -1);
+    read("read.first", 4);
+    close("read.close");
+    open("empty.open", 0);
+    read("empty.read", 4);
+    clear(&info);
+    descend("empty.descend", &info, NULL, 0);
+    close("empty.close");
 
     mmio = NULL;
     close("null.close");
