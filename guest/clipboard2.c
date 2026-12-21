@@ -12,7 +12,7 @@
  */
 #include "clip.h"
 
-IMPORT HKL WINAPI GetKeyboardLayout(DWORD thread);
+IMPORT HANDLE WINAPI GetKeyboardLayout(DWORD thread);
 
 static HWND first;
 static HWND second;
