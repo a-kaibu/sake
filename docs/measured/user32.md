@@ -41,6 +41,10 @@
 - 壊すときは 0x90 の前に最後のエラーを 0 にし、DialogBoxParamA から戻ったときの最後のエラーは 0。
 - SS_BITMAP の Static への STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返し、最後のエラーを変えない。左上を動かさずにウィンドウとクライアントをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。STM_GETIMAGE は今の像、二度目の STM_SETIMAGE は一度目の像を返す。
 
+## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
+
+- ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
+- 子の GetMenu は子の番号 (ダイアログの項目の番号、見える子 0x67・隠れた子 0x6a) を返す。
 
 ## クラスのメニュー (guest/classmenu.golden は CI の Windows、guest/popmenu.golden、guest/classnomenu.golden は 808、2026-12-20)
 
@@ -53,6 +57,19 @@
 - SetCursor・CharUpperA・SwapMouseButton は、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncesetcursor・oncecharupper・swapbutton.golden: 後の最初の AdjustWindowRect(Ex) が最後のエラーを 0 にする)。三つとも最後のエラーを変えない。
 - SwapMouseButton(FALSE) は入れ替えていない機械で 0 を返す (TRUE はシステムの設定を変えるので測っていない)。
 - WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は AdjustWindowRectEx の長方形を変えず、重なるウィンドウの長方形も拡張の様式 0 と同じ。GetWindowLongA(GWL_EXSTYLE) は渡した値に WS_EX_WINDOWEDGE を足したもの (guest/exbits.golden)。
+
+## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
+
+- riched32.dll を読み込む前の GetClassInfoExA(NULL, "RichEdit") は ERROR_CLASS_DOES_NOT_EXIST で 0。読み込んだ後は RICHEDIT と RichEdit20A が在り (名前は大文字と小文字を区別しない)、様式 0x4088・追加のバイト 4・背景 6 (COLOR_WINDOW + 1)・アイコンとカーソルと小さなアイコンは 0、照会した名前のポインタをそのまま返す。RICHEDIT50W は無い (msftedit は読み込まれない)。
+- 見えないダイアログの WM_INITDIALOG の中で CreateWindowExA("RichEdit", "", 0x50a10844, ...) は作れるが、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を一つ送る。様式は WS_VSCROLL を外した 0x50810844、拡張の様式は WS_EX_CLIENTEDGE、長方形はダイアログの縁の分だけ内に入る。WM_GETFONT は 0、EM_GETLIMITTEXT は 0x7FFF。
+- RICHEDIT への WM_SETFONT は 1 を返して最後のエラーを ERROR_INVALID_HANDLE にし、後の WM_GETFONT は 0 のまま。EM_EXLIMITTEXT(0, 0x400000) は 0 を返し、上限を替える。
+- 見えないダイアログの中の WS_VISIBLE のコントロールの ShowWindow(SW_HIDE) は 0x18、SetWindowPos(..., SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER) で同じ親の子の次へ移すのは TRUE、テンプレートから作った Edit の DestroyWindow は TRUE。どれも最後のエラーを変えず、ダイアログには何も送らない。
+
+## ComboBox の中の Edit と FindWindowExA (guest/comboedit.golden、808、2026-12-20)
+
+- FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
+- 中の Edit は番号 0x3E9、クラス Edit、様式 0x50000380、拡張の様式 0、題は空、ComboBox の中の (3, 3) から右に SM_CXVSCROLL と 3、下に 3 を残す。
+- ダイアログを開くと msctf.dll と uxtheme.dll が読み込まれる (開く前は読み込まれていない)。
 
 ## 太い枠の重なるウィンドウのシステムメニューと枠を変える SetWindowPos (guest/sysmenuthick.golden、808、2026-12-20)
 

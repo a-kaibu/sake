@@ -357,6 +357,7 @@ pub const RULES: &[Rule] = &[
     crate::geom_types::RULE,
     crate::oracle_tests::RULE,
     crate::rounding::RULE,
+    crate::absent_dll::RULE,
     crate::block_limit::RULE,
     crate::decode_once::RULE,
     crate::apc_free::RULE,

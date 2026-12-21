@@ -3,7 +3,8 @@
 //! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
 //! guest/dynamic.c・guest/sysmisc.c の縦断試験。
 
-use super::{After, HandleKind, LOAD_LIBRARY_SEARCH_SYSTEM32, Lookup, Route, ThreadCalls, lookup, search_system32, thread_calls_answer};
+use super::routes::{After, LOAD_LIBRARY_SEARCH_SYSTEM32, Route, search_system32};
+use super::{HandleKind, Lookup, ThreadCalls, lookup, thread_calls_answer};
 use crate::win::error::WinError;
 use super::{PathSource, TablePath, path_source};
 use crate::win::kernel32::library::{Unloaded, unloaded};
@@ -123,5 +124,24 @@ fn full_name_fresh_errors() {
     let got = full_name_fresh(stem);
     if stem != "version" && stem != "user32" {
         assert_eq!(got, FreshError::Unmeasured);
+    }
+}
+
+/// クラスだけの DLL の手放しの規則: 最後の読み込みはいつも止め、数えた DLL は読み込んだクラスだけの DLL があって import に無い
+/// ときだけ止め、実行ファイルが import する DLL と数えていない DLL は止めない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn class_dll_release_rule() {
+    use super::Release;
+    let (last, counted, loaded, imported): (bool, bool, bool, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let refused = Release { class_last: last, counted, class_loaded: loaded, imported }.refused();
+    if last {
+        assert!(refused);
+    }
+    if !last && (imported || !counted || !loaded) {
+        assert!(!refused);
+    }
+    if counted && loaded && !imported {
+        assert!(refused);
     }
 }

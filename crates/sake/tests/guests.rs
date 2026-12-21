@@ -46,7 +46,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "fontfam", "fontfilew", "fontsa", "fontw", "loadstr", "mbcs", "nls", "oemchar", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontsa", "fontw", "loadstr", "mbcs", "nls", "oemchar", "sortkeyja", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
@@ -100,6 +100,12 @@ fn exename_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("exename"), Ok(()));
 }
 
+/// `guest/expandenv.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn expandenv_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("expandenv"), Ok(()));
+}
+
 /// `guest/loadstr.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn loadstr_matches_japanese_windows() {
@@ -122,6 +128,12 @@ fn nls_matches_japanese_windows() {
 #[test]
 fn oemchar_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
+}
+
+/// `guest/sortkeyja.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn sortkeyja_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("sortkeyja"), Ok(()));
 }
 
 /// `guest/uilang.c` は日本語版 Windows 実機 (932) と同じ。

@@ -246,6 +246,22 @@ fn filter_then_filter_map(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 組の形の閉包の filter の行のすぐ次の行が組の形の閉包の map の行である位置 (BTreeMap の iter を選んで写す形。Windows の
+/// DLL の読み込みの unmeasured_loads で projections.rs の impossible case reached)。
+///
+/// # 契約
+/// - 後: map の行の位置 (0 から) の並び
+fn tuple_filter_then_map(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, pair) in lines.windows(2).enumerate() {
+        let (Some(first), Some(second)) = (pair.first(), pair.get(1)) else { continue };
+        if first.trim_start().starts_with(".filter(|(") && second.trim_start().starts_with(".map(|(") {
+            found.push(at.saturating_add(1));
+        }
+    }
+    found
+}
+
 /// 整数を並べる trait object の繰り返しの型を書いた行か (`dyn Iterator<Item = u16>` など)。
 ///
 /// # 契約
@@ -290,6 +306,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         }
         for at in borrowed_in_loop(&lines) {
             report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
+        }
+        for at in tuple_filter_then_map(&lines) {
+            report.add(path, at.saturating_add(1), "組の形の閉包の filter の次の行に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文で集める)");
         }
         for at in filter_then_filter_map(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
@@ -417,6 +436,13 @@ fn filter_then_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 表の組を filter と map の行に分けて選んで写す。
+fn filter_then_map_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
+        format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Vec<u32> {{\n    rows.iter()\n        {}_, kept)| *kept)\n        {}row, _)| *row)\n        .collect()\n}}\n", ".filter(|(", ".map(|(")
+    });
+}
+
 /// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
 fn filtered_flat_map(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier.rs", |text| {
@@ -531,7 +557,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 37] = [flattened_copy, self_field_call, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 38] = [flattened_copy, self_field_call, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

@@ -38,9 +38,12 @@ sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
+sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
+sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
 sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
@@ -53,11 +56,13 @@ sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
 sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windows
 sake win::kernel32::sortkey::tests::single_byte_keys_match_the_general_encoder
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
+sake win::kernel32::tempname::tests::every_temp_number_uses_short_uppercase_hex
 sake win::kernel32::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
 sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
 sake win::kernel32::vm::tests::spans_count_both_ends
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
+sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
@@ -71,6 +76,7 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
+sake win::user32::control::order::tests::control_moves_right_after_the_sibling
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
 sake win::user32::dialog::tests::the_trial_startdlg_template_parses
 sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
@@ -90,6 +96,8 @@ sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
+sake win::user32::richedit::tests::only_the_measured_creation_is_taken
+sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
@@ -628,6 +636,8 @@ sake::guests charprev_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
+sake::guests childmenu::any_working_host_matches_windows
+sake::guests childmenu::the_default_host_matches_windows
 sake::guests childproc::any_working_host_matches_windows
 sake::guests childproc::the_default_host_matches_windows
 sake::guests classexa::any_working_host_matches_windows
@@ -642,6 +652,8 @@ sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
+sake::guests comboedit::any_working_host_matches_windows
+sake::guests comboedit::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
@@ -818,6 +830,7 @@ sake::guests exbits::the_default_host_matches_windows
 sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
+sake::guests expandenv_matches_japanese_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -1073,6 +1086,8 @@ sake::guests nls_matches_japanese_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
 sake::guests oemchar_matches_japanese_windows
+sake::guests oleinit::any_working_host_matches_windows
+sake::guests oleinit::the_default_host_matches_windows
 sake::guests olepicture::any_working_host_matches_windows
 sake::guests olepicture::the_default_host_matches_windows
 sake::guests onceadjust::any_working_host_matches_windows
@@ -1157,6 +1172,10 @@ sake::guests resetevent::any_working_host_matches_windows
 sake::guests resetevent::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
 sake::guests resicon::the_default_host_matches_windows
+sake::guests richctl::any_working_host_matches_windows
+sake::guests richctl::the_default_host_matches_windows
+sake::guests richedit::any_working_host_matches_windows
+sake::guests richedit::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows
 sake::guests rootfind::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
@@ -1217,6 +1236,7 @@ sake::guests slots::any_working_host_matches_windows
 sake::guests slots::the_default_host_matches_windows
 sake::guests sortkey::any_working_host_matches_windows
 sake::guests sortkey::the_default_host_matches_windows
+sake::guests sortkeyja_matches_japanese_windows
 sake::guests spi::any_working_host_matches_windows
 sake::guests spi::the_default_host_matches_windows
 sake::guests spianim::any_working_host_matches_windows

@@ -85,6 +85,8 @@ impl WinError {
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
+    /// ERROR_CHILD_WINDOW_MENU
+    pub const CHILD_WINDOW_MENU: WinError = WinError(1436);
     /// ERROR_MENU_ITEM_NOT_FOUND
     pub const MENU_ITEM_NOT_FOUND: WinError = WinError(1456);
     /// ERROR_INVALID_CURSOR_HANDLE

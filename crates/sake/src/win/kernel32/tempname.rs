@@ -49,14 +49,17 @@ fn temp_name(dir: &[u8], prefix: &[u8], number: u16) -> Vec<u8> {
         name.push(b'\\');
     }
     name.extend(prefix.iter().take(PREFIX_CHARS));
-    let mut started = false;
-    for shift in [12u32, 8, 4, 0] {
+    let hex = [12u32, 8, 4, 0].map(|shift| {
         let digit = usize::from(number.wrapping_shr(shift) & 0xF);
-        if digit != 0 || started || shift == 0 {
-            started = true;
-            name.push(DIGITS.get(digit).copied().unwrap_or(b'0'));
-        }
-    }
+        DIGITS.get(digit).copied().unwrap_or(b'0')
+    });
+    let digits: &[u8] = match number {
+        0..=0xF => &hex[3..],
+        0x10..=0xFF => &hex[2..],
+        0x100..=0xFFF => &hex[1..],
+        _ => &hex,
+    };
+    name.extend_from_slice(digits);
     name.extend_from_slice(EXTENSION);
     name
 }
@@ -164,4 +167,19 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(u32::from(number)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::temp_name;
+
+    #[test]
+    fn every_temp_number_uses_short_uppercase_hex() {
+        for number in 0..=u16::MAX {
+            let expected = format!("C:\\T\\abc{number:X}.tmp");
+            for dir in [b"C:\\T".as_slice(), b"C:\\T\\".as_slice()] {
+                assert_eq!(temp_name(dir, b"abcd", number), expected.as_bytes());
+            }
+        }
+    }
 }

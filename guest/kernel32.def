@@ -215,3 +215,4 @@ OpenMutexW@12
 CreateProcessA@40
 GetExitCodeProcess@8
 OpenEventA@12
+ExpandEnvironmentStringsA@12

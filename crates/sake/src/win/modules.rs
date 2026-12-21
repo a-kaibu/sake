@@ -20,6 +20,15 @@ const KNOWN_DLLS: [&str; 34] = [
     "ws2_32.dll", "wow64.dll",
 ];
 
+/// Windows 実機 (808、Windows 11 26300) で 32 ビットのプロセスが名前だけで探す C:\Windows\SysWOW64 と C:\Windows に
+/// ある DLL のファイルの名前 (小文字、一行に一つ、バイト順、2364 個)。docs/measured/kernel32.md の「実在する DLL の一覧」。
+const SYSTEM_DLLS: &str = include_str!("system_dlls.txt");
+
+/// 名前の DLL が Windows 実機のシステムのディレクトリに無いことの証。[`Windows::absent_dll`] だけが作り、
+/// LoadLibrary の ERROR_MOD_NOT_FOUND はこれを受け取る関数だけが返す (実在する DLL を「無い」と答えない)。
+#[derive(Debug)]
+pub(in crate::win) struct AbsentDll(());
+
 /// 読み込んだ DLL。
 #[derive(Debug)]
 pub(super) struct Module {
@@ -135,6 +144,15 @@ impl Windows {
     /// - 後: KnownDLLs に挙げた名前で、C のランタイムでないか
     pub(super) fn known_dll(name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
+    }
+
+    /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに無いなら、その証。
+    ///
+    /// # 契約
+    /// - 拒む: [`SYSTEM_DLLS`] の行にある名前 (Windows では読める DLL) は `None`
+    /// - 後: 行に無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names)
+    pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
+        (!SYSTEM_DLLS.lines().any(|line| line == name)).then_some(AbsentDll(()))
     }
 
     /// # 契約
@@ -386,7 +404,19 @@ impl crate::win::Core {
 
 #[cfg(test)]
 mod tests {
-    use super::containing_image;
+    use super::{containing_image, SYSTEM_DLLS};
+
+    /// 808 で測った一覧 (PowerShell が名前を改行でつないだ ASCII の SHA-256 と数) をそのまま持ち、バイト順で一つずつ並ぶ。
+    #[test]
+    fn system_dlls_are_the_measured_sorted_names() {
+        let names: Vec<&str> = SYSTEM_DLLS.lines().collect();
+        assert_eq!(names.len(), 2364);
+        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
+        assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
+        for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
+            assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
+        }
+    }
 
     #[test]
     fn first_guest_image_contains_only_its_mapped_span() {

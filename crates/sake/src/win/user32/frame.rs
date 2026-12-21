@@ -687,7 +687,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
+/// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。子のウィンドウは子の番号。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests childmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -696,7 +696,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
     match window_or_fail(ctx, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
         Err(reply) => Ok(reply),
     }
 }

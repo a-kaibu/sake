@@ -379,13 +379,25 @@ domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommo
 apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
 clauses = []
 kani = "sort_key_shape_and_case"
-domain = "並べ方のキー sort_key の長さ 1 の全バイト × IGNORECASE。CompareStringA・lstrcmpiA の比較と LCMapStringA の LCMAP_SORTKEY の作り方の部品。ゲストの文字列の読み書き、長さ 2 以上の並べ方は guest/sortkey.c の縦断試験。"
+domain = "一文字の重み char_weight とキーに足すもの part の一バイトの全ての値 × 地域 × IGNORECASE。キーの組み立て (欄の並び) と長さ 2 以上の並べ方、ゲストの文字列の読み書きは guest/sortkey.c と guest/sortkeyja.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
 clauses = []
 kani = "sort_order_follows_primary_weights"
-domain = "2 文字の測った ASCII の全組でキーの順が主の重みの順に従う。他の長さ・文字コードは guest/sortkey.c の縦断試験。"
+domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpiA"]
+clauses = []
+kani = "kana_extra_shape"
+domain = "日本語の地域のかなの余りの重み kana_extra の空の列と任意のかな一つ。二つ以上のかなの列と文字ごとの重みの値は guest/sortkeyja.c の縦断試験 (808 の日本語版 Windows)。"
+
+[[check]]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpiA"]
+clauses = []
+kani = "trailing_weights_trim"
+domain = "キーの区別・大文字と小文字・かなの余りの重みの欄の、終わりの既定の重みを除く Trailing の三つまでの任意の列。"
 
 [[check]]
 apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetTempPathA"]
@@ -1040,6 +1052,16 @@ kani = "user_letter_units"
 domain = "CharLowerW・CharUpperW の一つの単位"
 
 [[check]]
+apis = ["user32!SetMenu"]
+clauses = []
+kani = "user_child_window_menu"
+
+[[check]]
+apis = ["user32!GetMenu"]
+clauses = []
+kani = "user_get_menu_field"
+
+[[check]]
 apis = ["kernel32!GetPrivateProfileStringA", "kernel32!GetPrivateProfileIntA"]
 clauses = []
 kani = "profile_names_match_ascii_case"
@@ -1112,6 +1134,48 @@ kani = "wait_alertable_without_apcs"
 domain = "警告可能な待ちの割り込みの受け方"
 
 [[check]]
+apis = ["kernel32!ExpandEnvironmentStringsA"]
+clauses = []
+kani = "expand_fit_rule"
+domain = "ExpandEnvironmentStringsA の書き先の大きさと答え (UTF-16 の単位の数・ANSI のバイトの数・大きさの全ての値)"
+
+[[check]]
+apis = ["kernel32!FreeLibrary"]
+clauses = []
+kani = "class_dll_release_rule"
+domain = "FreeLibrary の riched32 の後の測っていない手放しの規則"
+
+[[check]]
+apis = ["shlwapi!SHAutoComplete"]
+clauses = []
+kani = "autocomplete_refusals"
+domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
+
+[[check]]
+apis = ["user32!DestroyWindow"]
+clauses = []
+kani = "control_removal_rule"
+domain = "DestroyWindow の見えないダイアログの中のコントロールをメッセージなしで壊せる形"
+
+[[check]]
+apis = ["user32!FindWindowExA"]
+clauses = []
+kani = "find_child_start"
+domain = "FindWindowExA の見始める子の位置"
+
+[[check]]
+apis = ["user32!GetClassInfoExA"]
+clauses = []
+kani = "rich_class_info_words"
+domain = "GetClassInfoExA の RichEdit のクラスの WNDCLASSEXA の欄"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "reorder_index"
+domain = "SetWindowPos の重ね順の入れ直しの位置"
+
+[[check]]
 apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA"]
 clauses = []
 kani = "file_attribute_bits_of_files"
@@ -1122,6 +1186,18 @@ apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
 clauses = []
 kani = "create_file_replaces_attributes"
 domain = "作ったファイルの属性"
+
+[[check]]
+apis = ["ole32!OleUninitialize"]
+clauses = []
+kani = "ole_release_rule"
+domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!OleInitialize", "ole32!CoInitialize"]
+clauses = []
+kani = "init_step_rule"
+domain = "COM の初期化の回数の全ての値での次の回数と答え。最後のエラーと OLE の回数は guest/oleinit.c と guest/coinit.c の縦断試験。"
 
 [[check]]
 apis = ["user32!GetSystemMenu"]

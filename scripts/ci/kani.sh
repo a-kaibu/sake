@@ -151,6 +151,34 @@ register_batch io-clock-1 \
     win::dsound::proofs::dsound_notification_distance \
     win::kernel32::clock::proofs::performance_count_is_monotonic_and_never_zero
 
+register_batch ui-fixed-0 \
+    win::user32::proofs::user_control_extra_bytes \
+    win::user32::proofs::user_letter_units \
+    win::user32::proofs::user_move_window_case \
+    win::user32::proofs::user_nc_destroy_target \
+    win::user32::proofs::user_shown_move_case \
+    win::user32::proofs::user_timer_reply
+
+register_batch ui-fixed-1 \
+    win::user32::proofs::user_style_change_asks \
+    win::user32::proofs::user_accept_files_style \
+    win::user32::proofs::user_screen_window \
+    win::user32::proofs::user_cursor_shown_after \
+    win::user32::proofs::user_changing_sizes \
+    win::user32::proofs::user_window_proc_target
+
+register_batch ui-window-0 \
+    win::user32::proofs::user_popup_default_placement \
+    win::user32::proofs::user_popup_frame \
+    win::user32::proofs::user_overlapped_style
+
+register_batch ui-window-1 \
+    win::user32::proofs::user_measured_system_menu_style \
+    win::user32::proofs::user_system_menu_items \
+    win::user32::proofs::user_insert_menu_item_shape \
+    win::user32::proofs::user_char_prev_offset \
+    win::user32::proofs::user_frame_request
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1

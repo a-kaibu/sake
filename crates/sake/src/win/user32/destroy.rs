@@ -16,7 +16,8 @@ use crate::win::{Reply, state};
 ///
 /// # 契約
 /// - 拒む: 作成か破棄の途中のウィンドウなら `End`
-/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の知らせない子の
+///   コントロール ([`super::control::remove::removable`]) は何も送らず最後のエラーも変えずに忘れて `done`。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
 /// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
@@ -36,6 +37,13 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     match window.life {
         Life::Alive => {}
         Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
+    }
+    // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
+    if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
+        && super::control::remove::removable(ctx.dll(), control)
+    {
+        super::control::remove::remove(ctx, control)?;
+        return Ok(Reply::Return(done));
     }
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;

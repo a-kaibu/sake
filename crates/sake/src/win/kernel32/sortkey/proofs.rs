@@ -1,7 +1,8 @@
-//! 並べ方のキー (`sort_key`・`compare_keys`) の、全ての一文字・二文字の列と両方の地域についての性質。重みの値と Windows 実機との照合は
-//! guest/sortkey.c と guest/trialmisc.c の縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
+//! 並べ方のキーの部品 (一文字の重み `char_weight`、キーに足すもの `part`、終わりの既定の重みを除く `Trailing`、かなの余りの重み
+//! `kana_extra`) の性質。キーの組み立てと重みの値の Windows 実機との照合は guest/sortkey.c・guest/sortkeyja.c・guest/trialmisc.c の
+//! 縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
 
-use super::{Weight, compare_full_keys, sort_key, weight};
+use super::{EXTRA_END, EXTRA_MARK, HIRAGANA, NORMAL_KANA, Part, Trailing, char_weight, part, Kana, KanaSize, MARKED_KANA, Script, Voicing, Weight, kana_extra, script_weight, size_weight, weight};
 use crate::run::CodePage;
 
 fn any_code_page() -> CodePage {
@@ -13,40 +14,96 @@ fn lower(byte: u8) -> u8 {
     if byte.is_ascii_uppercase() { byte | 0x20 } else { byte }
 }
 
+/// 一バイトの文字は 0x01 から 0x7F だけが測った文字 (両方の地域。日本語の地域の先頭のバイトだけの列も測っていない)。
+/// NORM_IGNORECASE では大文字は小文字と同じものをキーに足し、区別の重みと大文字と小文字の重みは 02・05・12・03 のどれか。
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(3)]
 fn sort_key_shape_and_case() {
-    let text: [u8; 1] = kani::any();
+    let byte: u8 = kani::any();
     let code_page = any_code_page();
-    let key = sort_key(&text, false, code_page);
-    let measured = text.iter().all(|&byte| byte != 0 && byte < 0x80);
-    assert_eq!(key.is_some(), measured);
-    if let Some(key) = key {
-        // 終わりは 00、主の重みの後に区切りが 4 つ。
-        assert_eq!(key.last(), Some(&0));
-        assert!(key.iter().filter(|&&byte| byte == 1).count() >= 4);
-        // NORM_IGNORECASE のキーは大文字を小文字にした列のキーと同じ。
-        let folded = [lower(text[0])];
-        assert_eq!(sort_key(&text, true, code_page), sort_key(&folded, true, code_page));
+    let found = char_weight(&[byte], 0, code_page);
+    assert_eq!(found.is_some(), byte != 0 && byte < 0x80);
+    let Some((weight, len)) = found else { return };
+    assert_eq!(len, 1);
+    let Some((folded, _)) = char_weight(&[lower(byte)], 0, code_page) else { panic!("小文字が測っていない") };
+    assert_eq!(part(weight, true), part(folded, true));
+    match part(weight, false) {
+        Part::Unmeasured => panic!("測った文字が Unmeasured"),
+        Part::Special(_) => {}
+        Part::Counted { mark, case, kana, .. } => {
+            assert!(mark == 0x02 || mark == 0x05);
+            assert!(case == 0x02 || case == 0x12 || case == 0x03);
+            assert!(kana.is_none());
+        }
     }
 }
 
+/// 主の重みだけの一文字は、区別の重みと大文字と小文字の重みが既定 (02) で余りの重みも無く、キーに足すものは主の重みだけで
+/// 違う (キーは主の重みの欄から始まるので、その順に並ぶ。キーの全体の形は guest/sortkey.c の縦断試験)。大文字の重みは小文字と
+/// 同じ主の重みを持つ。
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(3)]
 fn sort_order_follows_primary_weights() {
-    // 主の重みだけの一文字どうしは、主の重みの順に並ぶ。
-    let (first, second): (u8, u8) = (kani::any(), kani::any());
-    let code_page = any_code_page();
-    if let (Weight::Primary(a), Weight::Primary(b)) = (weight(first & 0x7F, code_page), weight(second & 0x7F, code_page)) {
-        assert_eq!(compare_full_keys(&[first & 0x7F], &[second & 0x7F], true, code_page), Some(a.cmp(&b)));
-    }
-    // 大文字の重みは小文字と同じ主の重みを持つ。
     let byte: u8 = kani::any();
-    kani::assume(byte.is_ascii_uppercase());
-    match (weight(byte, code_page), weight(byte | 0x20, code_page)) {
+    let code_page = any_code_page();
+    if let Weight::Primary(primary) = weight(byte & 0x7F, code_page) {
+        assert_eq!(part(Weight::Primary(primary), kani::any()), Part::Counted { primary, mark: 0x02, case: 0x02, kana: None });
+    }
+    let upper: u8 = kani::any();
+    kani::assume(upper.is_ascii_uppercase());
+    match (weight(upper, code_page), weight(upper | 0x20, code_page)) {
         (Weight::Upper(upper), Weight::Primary(lower)) => assert_eq!(upper, lower),
         _ => panic!("大文字の重みの形が違う"),
     }
+}
+
+fn any_kana() -> Kana {
+    Kana {
+        primary: kani::any(),
+        voicing: if kani::any() { Voicing::Voiced } else { Voicing::Plain },
+        size: if kani::any() { KanaSize::Small } else { KanaSize::Normal },
+        script: if kani::any() { Script::Katakana } else { Script::Hiragana },
+    }
+}
+
+/// かなの余りの重みは、かなが無ければ空。かな一つなら「小さければ C4、FF、02、カタカナなら C4、FF、FF」で、普通の大きさの
+/// ひらがなは FF 02 FF FF (guest/sortkeyja.ja-golden のし・た、ォは C4 FF 02 C4 FF FF)。濁点と主の重みは余りの重みに出ない。
+#[kani::proof]
+#[kani::unwind(8)]
+fn kana_extra_shape() {
+    assert!(kana_extra(Trailing::new(NORMAL_KANA), Trailing::new(HIRAGANA)).is_empty());
+    let kana = any_kana();
+    let (mut sizes, mut scripts) = (Trailing::new(NORMAL_KANA), Trailing::new(HIRAGANA));
+    sizes.push(size_weight(kana.size));
+    scripts.push(script_weight(kana.script));
+    let extra = kana_extra(sizes, scripts);
+    let (small, katakana) = (kana.size == KanaSize::Small, kana.script == Script::Katakana);
+    let expected: &[u8] = match (small, katakana) {
+        (false, false) => &[EXTRA_END, EXTRA_MARK, EXTRA_END, EXTRA_END],
+        (false, true) => &[EXTRA_END, EXTRA_MARK, MARKED_KANA, EXTRA_END, EXTRA_END],
+        (true, false) => &[MARKED_KANA, EXTRA_END, EXTRA_MARK, EXTRA_END, EXTRA_END],
+        (true, true) => &[MARKED_KANA, EXTRA_END, EXTRA_MARK, MARKED_KANA, EXTRA_END, EXTRA_END],
+    };
+    assert_eq!(extra.as_slice(), expected);
+}
+
+/// 既定の重みは後ろに既定でない重みが来たときだけ書く: 三つまでの任意の重みの列で、書いた列は元の列から終わりの既定の
+/// 重みを除いたもの。
+#[kani::proof]
+#[kani::unwind(5)]
+fn trailing_weights_trim() {
+    let default: u8 = kani::any();
+    let weights: [u8; 3] = kani::any();
+    let count: usize = kani::any();
+    kani::assume(count <= weights.len());
+    let Some(weights) = weights.get(..count) else { return };
+    let mut trailing = Trailing::new(default);
+    for &weight in weights {
+        trailing.push(weight);
+    }
+    let kept = weights.iter().rposition(|weight| *weight != default).map_or(0, |at| at + 1);
+    assert_eq!(trailing.bytes.as_slice(), weights.get(..kept).unwrap_or_default());
+    assert_eq!(trailing.pending, count - kept);
 }
 
 /// 932 の文字の問う順の番号は 0 から 11347 の重ならない番号で、932 の文字でない値は番号を持たない。

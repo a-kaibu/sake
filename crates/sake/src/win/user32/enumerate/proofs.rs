@@ -21,3 +21,16 @@ fn findwin_title_fold() {
         assert!(folded.is_some_and(|units| units.len() == 2));
     }
 }
+
+/// FindWindowExA の見始める位置: NULL は最初の子、子はその次で、自分を見直さない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn find_child_start() {
+    use super::search_start;
+    assert_eq!(search_start(None), Some(0));
+    let at: usize = kani::any();
+    match search_start(Some(at)) {
+        Some(start) => assert!(start == at + 1 && start > at),
+        None => assert_eq!(at, usize::MAX),
+    }
+}
