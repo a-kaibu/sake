@@ -2235,6 +2235,46 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childwin"
+about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childdlg"
+about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "formsys"
+about = "大きさを変える枠の無いフォームのシステムメニューの項目のゲスト (`guest/formsys.c`、体験版 b502・9ecf)。"
+golden = true
+
+[[guest]]
+name = "childlate"
+about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "classcursor"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理のゲスト (`guest/classcursor.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "childdlgerr"
+about = "隠れたダイアログの WM_CHANGEUISTATE の前の、プロセスで一度だけの準備のゲスト (`guest/childdlgerr.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "ownedform"
+about = "持ち主つきのフォームを作って見せて壊すゲスト (`guest/ownedform.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "ownedtool"
+about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true

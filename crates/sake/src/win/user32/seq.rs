@@ -213,6 +213,24 @@ pub enum Effect {
     Show(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
+    /// 見えない親の子に WS_VISIBLE を立てる (描くところが無いので描き直しは要らない)。
+    ShowChild(Hwnd),
+    /// 見えない親の子から WS_VISIBLE を下ろす。
+    HideChild(Hwnd),
+    /// スレッドの今のカーソルを替える (WM_SETCURSOR の既定の処理)。
+    Point {
+        /// スレッド。
+        thread: ThreadId,
+        /// 新しいカーソル。
+        cursor: super::cursor::Hcursor,
+    },
+    /// 子を兄弟の並びの端へ動かす。
+    Reorder {
+        /// 子。
+        hwnd: Hwnd,
+        /// 並びのどちらの端か。
+        end: super::child::Edge,
+    },
     /// 活性のウィンドウにし、Z 順の先頭に置く。
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。

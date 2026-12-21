@@ -396,17 +396,23 @@ impl Kind {
         }
     }
 
-    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
-    /// dlgrich.golden・oncedialog.golden)。
+    /// 様式 `style` のダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・
+    /// dlgcombo.golden・dlgrich.golden・childdlgerr.golden・oncedialog.golden)。最初の SM_CXSIZE の準備は、縦のスクロールバーを
+    /// 作る子が済ませる。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、WS_VSCROLL のある Edit・コンボボックス・RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows) @kani(user_control_preparations)
+    ///
+    /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
     #[must_use]
-    pub const fn prepares(&self) -> super::frame::dialog::Prepares {
+    #[flux_rs::spec(fn(&Self, u32) -> super::frame::dialog::Prepares)]
+    pub const fn prepares(&self, style: u32) -> super::frame::dialog::Prepares {
         match self {
             Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
-            Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
+            Self::Edit { .. } | Self::ComboBox { .. } | Self::RichEdit { .. } => {
+                if style & WS_VSCROLL == 0 { super::frame::dialog::Prepares::Nothing } else { super::frame::dialog::Prepares::Size }
+            }
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } => super::frame::dialog::Prepares::Nothing,
         }
     }
 

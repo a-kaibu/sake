@@ -214,6 +214,39 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
     bytes
 }
 
+/// 画面の座標の長方形 `rect` の左上の、家族の位置 `family` のウィンドウが WM_MOVE と WINDOWPOS で使う座標。
+///
+/// # 契約
+/// - 拒む: 子の親が無ければ `None`
+/// - 後: 子は親のクライアントの左上からの位置 (32 ビットで回る。guest/childwin.golden の WM_MOVE)、他は画面の座標のまま @test(sake::guests childwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (引くだけ)
+#[flux_rs::spec(fn(&User, Family, super::Rect) -> Option<super::Point>)]
+pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option<super::Point> {
+    let corner = super::Point { x: rect.left, y: rect.top };
+    match family {
+        Family::Child { parent, .. } => user.window(parent.0).map(|parent| parent.client.to_client(corner)),
+        Family::Top | Family::Owned { .. } => Some(corner),
+    }
+}
+
+/// ウィンドウ `hwnd` の子に、WS_VISIBLE のゲストのクラスのウィンドウがあるか (コントロールの描き直しは [`super::control`] が扱う)。
+///
+/// # 契約
+/// - 後: 上の答え。無いウィンドウは偽 @test(sake::guests childdlg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
+    let Some(window) = user.windows.get(&hwnd) else { return false };
+    for child in &window.children {
+        if user.windows.get(child).is_some_and(|child| child.visible && child.role == Role::Guest) {
+            return true;
+        }
+    }
+    false
+}
+
 /// `hwnd` が持ち主のウィンドウの一つと、その他にもあるか。
 ///
 /// # 契約

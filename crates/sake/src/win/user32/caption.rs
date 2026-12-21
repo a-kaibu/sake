@@ -73,26 +73,28 @@ pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
     [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
 }
 
-/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 前と後の様式が同じなら尋ねない。違うなら、測った形 (拡張様式
-/// (GWL_EXSTYLE) の変化、題名の欄があってメニューの無いウィンドウ) で、まだ尋ねていないウィンドウだけが尋ねる。
+/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 拡張様式 (GWL_EXSTYLE) では、題名の欄があってメニューの無いウィンドウが、値が
+/// 変わらなくても、まだ尋ねていなければ尋ねる (guest/ownedform.golden の exstyle・dragaccept.golden の on)。様式 (GWL_STYLE) は
+/// 値が変わらなければ尋ねない (guest/sdlwindow.golden の setstyle)。
 ///
 /// # 契約
-/// - 拒む: 様式が変わり、拡張様式でない (GWL_STYLE など) か、題名の欄が無いかメニューのあるウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 上の答え @kani(user_style_change_asks)
+/// - 拒む: 様式 (GWL_STYLE など) が変わるか、題名の欄の無いウィンドウの拡張様式が変わるか、メニューのあるウィンドウの拡張様式が変わるかまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests ownedform::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<bool, User32Case>)]
 pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<bool, User32Case> {
-    if old == new {
-        return Ok(false);
-    }
+    let same = old == new;
     if index != GWL_EXSTYLE {
-        return Err(User32Case::StyleChangedOtherIndex);
+        return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
-    if !captioned || menu {
-        return Err(User32Case::StyleChangedOtherWindow);
+    if !captioned {
+        return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
+    }
+    if menu {
+        return if same && asked { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
     }
     Ok(!asked)
 }
