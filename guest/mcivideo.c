@@ -8,18 +8,13 @@
  * 各呼び出しの答えと最後のエラー、呼び出しの間に二つのウィンドウへ届いたメッセージ、映すウィンドウのクラス・様式・
  * 長方形・スレッドを書く。実行のたびに変わる値 (番地、ハンドル、時刻) は書かず、ハンドルはどのウィンドウかを書く。
  */
-#include "out.h"
-#include "user.h"
+#include "winlog.h"
 
 IMPORT DWORD WINAPI mciSendCommandA(DWORD id, UINT msg, DWORD flags, DWORD param);
-IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT command);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
-IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
-IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT HANDLE WINAPI FindResourceA(HINSTANCE module, LPCSTR name, LPCSTR type);
 IMPORT HANDLE WINAPI LoadResource(HINSTANCE module, HANDLE info);
 IMPORT void *WINAPI LockResource(HANDLE data);
@@ -27,10 +22,8 @@ IMPORT DWORD WINAPI SizeofResource(HINSTANCE module, HANDLE info);
 IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HWND WINAPI GetForegroundWindow(void);
-IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
 
-#define MARK 1234u
 #define CLIP "mciclip.mpg"
 #define MM_MCINOTIFY 0x03B9u
 
@@ -44,95 +37,23 @@ typedef struct {
 
 static HWND top;
 static HWND child;
-static HWND screen;
 static DWORD device;
 static int notified;
-static int logging;
-
-static const char *who(HWND hwnd) {
-    return hwnd == top ? "top" : (hwnd == child ? "child" : "new");
-}
-
-/* ほかのプロセスや合成器の都合で届くことも届かないこともあるメッセージ (WM_GETTEXT・WM_GETTEXTLENGTH・WM_GETOBJECT・
- * WM_GETICON・WM_SYNCPAINT・0x164)。 */
-static int foreign(UINT msg) {
-    return msg == 0x000Du || msg == 0x000Eu || msg == 0x003Du || msg == 0x007Fu || msg == 0x0088u || msg == 0x0164u;
-}
-
-/* 引数のハンドルがどのウィンドウか。 */
-static void put_who(DWORD value) {
-    HWND hwnd = (HWND)value;
-    if (value < 2) {
-        put_hex(value);
-        return;
-    }
-    if (hwnd == top || hwnd == child || hwnd == screen) {
-        put(hwnd == top ? "top" : (hwnd == child ? "child" : "screen"));
-        return;
-    }
-    put("other");
-}
-
-/* 実行のたびに変わらない引数 (番地は書かず、ハンドルはどのウィンドウか)。 */
-static void details(UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (msg == 0x0046u || msg == 0x0047u) {
-        const DWORD *pos = (const DWORD *)lparam;
-        DWORD i;
-        put(" pos=");
-        for (i = 2; i < 7; i++) {
-            put_hex(pos[i]);
-            put(i == 6 ? "" : ",");
-        }
-        put(" after=");
-        put_who(pos[1]);
-        return;
-    }
-    if (msg == 0x0014u || msg == 0x000Fu) {
-        return;
-    }
-    put(" wparam=");
-    if (msg == 0x0007u || msg == 0x0008u) {
-        put_who(wparam);
-    } else {
-        put_hex(msg == 0x0085u ? (wparam < 2 ? wparam : 2u) : wparam);
-    }
-    if (msg == 0x001Cu) {
-        put(" lparam_null=");
-        put_hex(lparam == 0);
-    } else if (msg == 0x0006u || msg == 0x0086u) {
-        put(" lparam=");
-        put_who((DWORD)lparam);
-    } else {
-        put(" lparam=");
-        put_hex((DWORD)lparam);
-    }
-}
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == MM_MCINOTIFY) {
         notified++;
-        put("notify to=");
-        put(who(hwnd));
-        put(" wparam=");
-        put_hex(wparam);
-        put(" same_device=");
-        put_hex((DWORD)lparam == device);
-        put(" default=");
-        put_hex((DWORD)DefWindowProcA(hwnd, msg, wparam, lparam));
+        put_window("notify to", hwnd);
+        put_value(" wparam", wparam);
+        put_value(" same_device", (DWORD)lparam == device);
+        put_value(" default", (DWORD)DefWindowProcA(hwnd, msg, wparam, lparam));
         put("\r\n");
         return 0;
-    } else if (logging && msg < 0xC000u && !foreign(msg)) {
-        put("  to=");
-        put(who(hwnd));
-        put(" msg=");
-        put_hex(msg);
-        details(msg, wparam, lparam);
-        put("\r\n");
     }
-    return DefWindowProcA(hwnd, msg, wparam, lparam);
+    return log_proc(hwnd, msg, wparam, lparam);
 }
 
-static void drain(const char *name, DWORD span) {
+static void settle(const char *name, DWORD span) {
     DWORD start = GetTickCount();
     MSG msg;
     if (name != NULL) {
@@ -162,24 +83,13 @@ static DWORD send(const char *name, UINT msg, DWORD flags, void *param) {
     return result;
 }
 
-static void put_rect(const char *name, const RECT *rect) {
-    put(name);
-    put_hex((DWORD)rect->left);
-    put(",");
-    put_hex((DWORD)rect->top);
-    put(",");
-    put_hex((DWORD)rect->right);
-    put(",");
-    put_hex((DWORD)rect->bottom);
-}
-
 /* 子のウィンドウの中の映すウィンドウ。 */
 static void inner(const char *name) {
     char text[64];
     RECT rect;
     RECT base;
     HWND video = GetWindow(child, 5);
-    screen = video;
+    watch(2, video, "screen");
     put(name);
     put(".inner found=");
     put_hex(video != NULL);
@@ -209,21 +119,18 @@ static void inner(const char *name) {
     rect.right -= base.left;
     rect.top -= base.top;
     rect.bottom -= base.top;
-    put_rect(" rect=", &rect);
+    put_rect(" rect", &rect);
     GetClientRect(video, &rect);
-    put_rect(" client=", &rect);
+    put_rect(" client", &rect);
     put("\r\n");
 }
 
 /* 前面・活性・フォーカスのウィンドウ。 */
 static void standing(const char *name) {
     put(name);
-    put(".standing foreground=");
-    put_who((DWORD)GetForegroundWindow());
-    put(" active=");
-    put_who((DWORD)GetActiveWindow());
-    put(" focus=");
-    put_who((DWORD)GetFocus());
+    put(".standing");
+    put_window(" foreground", GetForegroundWindow());
+    put_window(" focus", GetFocus());
     put("\r\n");
 }
 
@@ -275,10 +182,10 @@ static void play(const char *name, DWORD wait) {
     start = GetTickCount();
     if (send("play", 0x806, 5, from) == 0) {
         inner("play");
-        InvalidateRect(GetWindow(child, 5), NULL, 1);
+        line("invalidate", (DWORD)InvalidateRect(GetWindow(child, 5), NULL, 1));
         put("playing.drain\r\n");
         while (notified == 0 && GetTickCount() - start < wait) {
-            drain(NULL, 200);
+            settle(NULL, 200);
         }
         start = GetTickCount() - start;
         line("early", start < 1200);
@@ -288,11 +195,11 @@ static void play(const char *name, DWORD wait) {
     }
     param = 0;
     send("stop", 0x808, 2, &param);
-    drain("stop", 100);
+    settle("stop", 100);
     standing("stop");
     close_clip("close");
     standing("close");
-    drain("close", 100);
+    settle("close", 100);
     inner("close");
 }
 
@@ -325,7 +232,10 @@ void entry(void) {
     child = CreateWindowExA(0, "SakeMciVideo", "MpgMovie", 0x42000020u, 0, 0, 160, 120, top, NULL, module, NULL);
     line("windows", top != NULL && child != NULL);
     ShowWindow(top, 5);
-    drain("shown", 100);
+    settle("shown", 100);
+    watch(0, top, "top");
+    watch(1, child, "child");
+    watched_by_others = 1;
     logging = 1;
     open_clip("missing", "mpegvideo", "nothere.mpg");
     open_clip("type", "nosuchtype", CLIP);

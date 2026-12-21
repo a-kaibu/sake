@@ -44,9 +44,9 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", dialog_box_param_a),
-    api!(User32, "EndDialog", end_dialog),
-    api!(User32, "DefDlgProcA", def_dlg_proc_a),
+    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::SIZED),
+    api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::SIZED),
+    api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::SIZED),
 ];
 
 /// RT_DIALOG。
@@ -489,9 +489,9 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
-    // ダイアログを作ると、プロセスで最初の GetSystemMetrics と SM_CXSIZE の準備が済み (後の GetSystemMetrics は最後のエラーを
-    // 変えない)、WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。
-    ctx.dll_mut().metrics.done(true);
+    // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (最初の SM_CXSIZE の準備は項目による。[`Kind::preparations`])、
+    // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。
+    ctx.dll_mut().metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
@@ -500,7 +500,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
 ///
 /// # 契約
 /// - 拒む: 測っていない項目 ([`control::plan`] の拒むもの、追加のバイト、番号の文字) なら `End`
-/// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚える @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚え、項目の済ませる一度だけの準備を済ませる @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
@@ -534,6 +534,13 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
         let created_error = kind.created_error();
+        let (sized, cued) = kind.preparations(item.style);
+        if sized {
+            ctx.dll_mut().metrics.done(true);
+        }
+        if cued {
+            ctx.dll_mut().metrics.cue();
+        }
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
@@ -569,7 +576,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、WM_INITDIALOG の後で終わっていない (見せる) ダイアログ、WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え、
-///   EndDialog が済んでいれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
+///   EndDialog が済んでいれば、プロセスで最初なら最後のエラーを 0 にして ([`super::frame::MetricsOnce::cue`]) WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作るか壊し始める途中で止まる
 /// - 順序: WM_SETFONT → 子 → WM_INITDIALOG → WM_CHANGEUISTATE → 壊す
@@ -597,6 +604,9 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
                 return Err(unsupported(API, User32Case::DialogShow));
+            }
+            if ctx.dll_mut().metrics.cue() {
+                ctx.set_last_error(WinError::SUCCESS)?;
             }
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
             control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, Then::Dialog { hwnd, step: DialogStep::UiState })
@@ -711,7 +721,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
     const API: &str = "DefDlgProcA";
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     match message {
-        control::WM_SETFONT | WM_INITDIALOG | super::richedit::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
+        control::WM_SETFONT | WM_INITDIALOG | super::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         control::WM_GETFONT => Ok(Reply::Return(modal.font)),
         DM_GETDEFID => match modal.def_id {
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),

@@ -1,0 +1,175 @@
+mcivideo: start
+clip=0x00011000
+windows=0x00000001
+shown.drain
+missing.call
+missing=0x00000113 error=0x00000000
+missing.device=0x00000001
+type.call
+type=0x00000107 error=0x00000000
+type.device=0x00000000
+open.call
+open=0x00000000 error=0x00000000
+open.device=0x00000001
+open.inner found=0x00000000 child_style=0x42000020
+window.call
+window=0x00000000 error=0x00000000
+window.inner found=0x00000001 child_style=0x42000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+put.call
+put=0x00000000 error=0x00000000
+put.inner found=0x00000001 child_style=0x42000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+play.call
+proc=child msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+ret=child msg=0x00000018 result=0x00000000
+proc=child msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+ret=child msg=0x00000046 result=0x00000000
+proc=top msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=top msg=0x00000014 result=0x00000000
+proc=child msg=0x00000085 whole=0x00000001
+ret=child msg=0x00000085 result=0x00000000
+proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=child msg=0x00000014 result=0x00000000
+proc=child msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000a0,0x00000078 flags=0x00001857 after=0x00000000
+ret=child msg=0x00000047 result=0x00000000
+play=0x00000000 error=0x00000000
+play.inner found=0x00000001 child_style=0x52000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+invalidate=0x00000001
+playing.drain
+proc=top msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=top msg=0x0000000f result=0x00000000
+proc=child msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x0000000f result=0x00000000
+notify to=child wparam=0x00000001 same_device=0x00000001 default=0x00000000
+early=0x00000000
+late=0x00000000
+played.inner found=0x00000001 child_style=0x52000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+played.standing foreground=top focus=top
+stop.call
+stop=0x00000000 error=0x00000000
+stop.drain
+stop.standing foreground=top focus=top
+close.call
+proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=child msg=0x00000014 result=0x00000000
+proc=top msg=0x00000086 wparam=0x00000000 lparam=screen
+ret=top msg=0x00000086 result=0x00000001
+proc=top msg=0x00000006 wparam=0x00000000 window=screen
+ret=top msg=0x00000006 result=0x00000000
+proc=top msg=0x0000001c wparam=0x00000000
+ret=top msg=0x0000001c result=0x00000000
+proc=top msg=0x00000008 window=screen lparam=0x00000000
+ret=top msg=0x00000008 result=0x00000000
+proc=top msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+ret=top msg=0x00000281 result=0x00000000
+proc=top msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+ret=top msg=0x00000046 result=0x00000000
+proc=top msg=0x00000047 wparam=0x00000000 pos=0x00000064,0x00000050,0x000000b0,0x0000009f flags=0x00001803 after=other
+ret=top msg=0x00000047 result=0x00000000
+proc=top msg=0x0000001c wparam=0x00000001
+ret=top msg=0x0000001c result=0x00000000
+proc=top msg=0x00000086 wparam=0x00000001 lparam=screen
+ret=top msg=0x00000086 result=0x00000001
+proc=top msg=0x00000006 wparam=0x00000001 window=screen
+  proc=top msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  ret=top msg=0x00000281 result=0x00000000
+  proc=top msg=0x00000007 window=screen lparam=0x00000000
+  ret=top msg=0x00000007 result=0x00000000
+ret=top msg=0x00000006 result=0x00000000
+close=0x00000000 error=0x00000000
+close.standing foreground=top focus=top
+close.drain
+proc=child msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x0000000f result=0x00000000
+close.inner found=0x00000000 child_style=0x52000020
+again.call
+again=0x00000000 error=0x00000000
+again.device=0x00000001
+again.inner found=0x00000000 child_style=0x52000020
+window.call
+proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=child msg=0x00000014 result=0x00000000
+proc=child msg=0x00000018 wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x00000018 result=0x00000000
+proc=child msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+ret=child msg=0x00000046 result=0x00000000
+proc=top msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=top msg=0x00000014 result=0x00000000
+proc=child msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000a0,0x00000078 flags=0x00001897 after=0x00000000
+ret=child msg=0x00000047 result=0x00000000
+window=0x00000000 error=0x00000000
+window.inner found=0x00000001 child_style=0x42000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+put.call
+put=0x00000000 error=0x00000000
+put.inner found=0x00000001 child_style=0x42000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+play.call
+proc=child msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+ret=child msg=0x00000018 result=0x00000000
+proc=child msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+ret=child msg=0x00000046 result=0x00000000
+proc=top msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=top msg=0x00000014 result=0x00000000
+proc=child msg=0x00000085 whole=0x00000001
+ret=child msg=0x00000085 result=0x00000000
+proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=child msg=0x00000014 result=0x00000000
+proc=child msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000a0,0x00000078 flags=0x00001857 after=0x00000000
+ret=child msg=0x00000047 result=0x00000000
+play=0x00000000 error=0x00000000
+play.inner found=0x00000001 child_style=0x52000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+invalidate=0x00000001
+playing.drain
+proc=top msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=top msg=0x0000000f result=0x00000000
+proc=child msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x0000000f result=0x00000000
+notify to=child wparam=0x00000001 same_device=0x00000001 default=0x00000000
+early=0x00000000
+late=0x00000000
+played.inner found=0x00000001 child_style=0x52000020
+  class=VideoRenderer style=0x50000000 ex=0x00000000 same_thread=0x00000000 parent=0x00000001 more=0x00000000 rect=0x00000000,0x00000000,0x000000a0,0x00000078 client=0x00000000,0x00000000,0x000000a0,0x00000078
+played.standing foreground=top focus=top
+stop.call
+stop=0x00000000 error=0x00000000
+stop.drain
+stop.standing foreground=top focus=top
+close.call
+proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=child msg=0x00000014 result=0x00000000
+proc=top msg=0x00000086 wparam=0x00000000 lparam=screen
+ret=top msg=0x00000086 result=0x00000001
+proc=top msg=0x00000006 wparam=0x00000000 window=screen
+ret=top msg=0x00000006 result=0x00000000
+proc=top msg=0x0000001c wparam=0x00000000
+ret=top msg=0x0000001c result=0x00000000
+proc=top msg=0x00000008 window=screen lparam=0x00000000
+ret=top msg=0x00000008 result=0x00000000
+proc=top msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+ret=top msg=0x00000281 result=0x00000000
+proc=top msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+ret=top msg=0x00000046 result=0x00000000
+proc=top msg=0x00000047 wparam=0x00000000 pos=0x00000064,0x00000050,0x000000b0,0x0000009f flags=0x00001803 after=other
+ret=top msg=0x00000047 result=0x00000000
+proc=top msg=0x0000001c wparam=0x00000001
+ret=top msg=0x0000001c result=0x00000000
+proc=top msg=0x00000086 wparam=0x00000001 lparam=screen
+ret=top msg=0x00000086 result=0x00000001
+proc=top msg=0x00000006 wparam=0x00000001 window=screen
+  proc=top msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  ret=top msg=0x00000281 result=0x00000000
+  proc=top msg=0x00000007 window=screen lparam=0x00000000
+  ret=top msg=0x00000007 result=0x00000000
+ret=top msg=0x00000006 result=0x00000000
+close=0x00000000 error=0x00000000
+close.standing foreground=top focus=top
+close.drain
+proc=child msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x0000000f result=0x00000000
+close.inner found=0x00000000 child_style=0x52000020
+mcivideo: end

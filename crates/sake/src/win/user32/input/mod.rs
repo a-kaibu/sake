@@ -146,6 +146,9 @@ pub struct Desktop {
     /// 積んでいないウィンドウ。Windows 実機では、ポインタの下の他のアプリがその動きを受け、離れの知らせは
     /// このアプリのウィンドウが次にマウスのメッセージを受ける前に届く (guest/track.golden)。
     pub leaving: Option<Hwnd>,
+    /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
+    /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
+    pub partner: Option<Hwnd>,
     serial: u64,
 }
 
@@ -162,6 +165,7 @@ impl Default for Desktop {
             tracking: None,
             capture: None,
             leaving: None,
+            partner: None,
             serial: 0,
         }
     }
@@ -190,6 +194,20 @@ impl Desktop {
         }
         if self.last_active == Some(hwnd) {
             self.last_active = None;
+        }
+    }
+
+    /// フォーカスのやりとりの相手 ([`Desktop::partner`]) の番号。
+    ///
+    /// # 契約
+    /// - 後: 相手がいればその番号、いなければ 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn partner_word(&self) -> u32 {
+        match self.partner {
+            Some(partner) => partner.0,
+            None => 0,
         }
     }
 
@@ -235,17 +253,39 @@ impl Desktop {
 }
 
 impl super::User {
-    /// 画面の点の下の、見えるウィンドウ (Z 順の前から)。
+    /// 画面の点の下の、マウスのメッセージを受ける見えるウィンドウ (Z 順の前から)。
+    ///
+    /// 見えるゲストのクラスの子が点を含めば、その最も奥の子。動画を映すウィンドウ ([`super::screen`]) が点を含めば、メッセージは
+    /// 動画のスレッドへ届いてそこで捨てられるので、受けるゲストのウィンドウは無い。
     ///
     /// # 契約
-    /// - 拒む: 点の下に見えるウィンドウが無ければ `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のもの @test(the_input_scenario_matches_windows)
+    /// - 拒む: 点の下に見えるウィンドウが無いか、動画を映すウィンドウがあれば `None`
+    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の見えるゲストのクラスの子 (無ければそれ自身) @test(the_input_scenario_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        self.desktop.zorder.iter().copied().find(|hwnd| {
-            self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y))
-        })
+        let holds = |hwnd: Hwnd| self.window(hwnd.0).filter(|window| window.visible && window.window.contains(pt.x, pt.y));
+        let mut at = self.desktop.zorder.iter().copied().find(|hwnd| holds(*hwnd).is_some())?;
+        loop {
+            let inner = self.window(at.0)?.children.iter().copied().find_map(|child| match holds(child)?.role {
+                super::Role::Guest => Some(Under::Guest(child)),
+                super::Role::Screen => Some(Under::Screen),
+                super::Role::Control(_) | super::Role::Dialog(_) => None,
+            });
+            match inner {
+                Some(Under::Guest(child)) => at = child,
+                Some(Under::Screen) => return None,
+                None => return Some(at),
+            }
+        }
     }
+}
+
+/// 点の下の子のウィンドウ。
+enum Under {
+    /// ゲストのクラスの子。
+    Guest(Hwnd),
+    /// 動画を映すウィンドウ。
+    Screen,
 }
 
 impl super::User {
@@ -663,12 +703,41 @@ fn invalidate_all(window: &mut super::Window) {
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
+        Effect::ShowChild(hwnd) => {
+            let window = user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?;
+            window.visible = true;
+            window.style |= super::api::WS_VISIBLE;
+            if super::family::shown(user, hwnd) {
+                invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?);
+            }
+        }
+        Effect::HideChild(hwnd) => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.visible = false;
+                window.update = Region::default();
+                window.erase = false;
+                window.style &= !super::api::WS_VISIBLE;
+            }
+        }
+        Effect::Uncover { hwnd, rect } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.uncover(rect);
+            }
+        }
+        Effect::Partner(partner) => user.desktop.partner = partner,
+        Effect::Point { thread, cursor } => {
+            user.cursors.select(thread, Some(cursor));
+        }
+        Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => {
+            if super::family::has_shown_guest_child(user, hwnd) {
+                return Err(crate::win::api::unsupported("ShowWindow", User32Case::ShowWithShownChild));
+            }
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
             invalidate_all(window);

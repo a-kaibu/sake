@@ -65,10 +65,9 @@ const SWP_PLACED: u32 = 0x1000_1142;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_NCPAINT: u32 = 0x0085;
 const WM_ERASEBKGND: u32 = 0x0014;
-/// WM_STYLECHANGING・WM_STYLECHANGED と、その wParam (GWL_STYLE)。
+/// WM_STYLECHANGING・WM_STYLECHANGED。
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
-const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、Windows 実機で測った枠を変える形 (113f の体験版がシステムメニューに
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
@@ -113,6 +112,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     {
         super::control::order::reorder(ctx, parent, control, sibling)?;
         return Ok(Reply::Return(TRUE));
+    }
+    if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
+        return super::child::reorder(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
     }
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
@@ -394,23 +396,24 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
     }
 }
 
-/// SetWindowLongA の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
-/// WM_STYLECHANGED を送る)。
+/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
+/// WM_STYLECHANGED を送る)。題名の欄のあるウィンドウの拡張の様式は、まだ題名の欄のアイコンを尋ねていなければ、WM_STYLECHANGED の
+/// 既定の処理が、同じ値でも尋ねる (guest/ownedform.golden の exstyle)。
 ///
 /// # 契約
 /// - 拒む: 今と違う様式なら `End`
-/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (`index`、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
+pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
+    let old = ctx.dll().window(hwnd.0).map_or(0, |window| if index == super::caption::GWL_EXSTYLE { window.ex_style } else { window.style });
     if old != value {
         return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
     }
-    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
+    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, value]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
 }

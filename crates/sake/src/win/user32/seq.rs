@@ -213,6 +213,33 @@ pub enum Effect {
     Show(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
+    /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
+    ShowChild(Hwnd),
+    /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。
+    HideChild(Hwnd),
+    /// 上にあったウィンドウが消えたか現れた長方形 (画面の座標) の、下のウィンドウの描き直しを求める。
+    Uncover {
+        /// 下のウィンドウ。
+        hwnd: Hwnd,
+        /// 長方形 (画面の座標)。
+        rect: super::Rect,
+    },
+    /// 活性化とフォーカスのやりとりの相手の、別のスレッドのウィンドウ ([`input::Desktop::partner`]) を替える。
+    Partner(Option<Hwnd>),
+    /// スレッドの今のカーソルを替える (WM_SETCURSOR の既定の処理)。
+    Point {
+        /// スレッド。
+        thread: ThreadId,
+        /// 新しいカーソル。
+        cursor: super::cursor::Hcursor,
+    },
+    /// 子を兄弟の並びの端へ動かす。
+    Reorder {
+        /// 子。
+        hwnd: Hwnd,
+        /// 並びのどちらの端か。
+        end: super::child::Edge,
+    },
     /// 活性のウィンドウにし、Z 順の先頭に置く。
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
@@ -587,7 +614,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`super::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -600,8 +627,9 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
+            let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
-            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
+            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
             if super::needs::ime_detached(ctx, hwnd) {
                 return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
             }
@@ -613,11 +641,12 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
 ///
 /// # 契約
-/// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
+/// - 後: 焦点があれば外し、WM_KILLFOCUS (wParam は [`super::input::Desktop::partner`]) と WM_IME_SETCONTEXT を送る段。無ければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
-    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
+    let partner = ctx.dll().desktop.partner_word();
+    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, partner, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
 /// フォーカスを WM_KILLFOCUS を送らずに外す段。

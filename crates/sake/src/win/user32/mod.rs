@@ -52,11 +52,16 @@ pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod create;
 mod destroy;
 pub(in crate::win) mod screen;
+pub mod child;
+mod form;
 mod usage;
 mod richedit;
+mod timer;
 pub use class::class_key;
+pub use timer::Timer;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -387,38 +392,21 @@ impl Window {
         let height = i32::try_from(height).ok()?;
         crate::win::gdi32::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi32::surface::Depth::Rgb32)
     }
-}
 
-/// タイマ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Timer {
-    /// 持ち主のスレッド。
-    pub thread: ThreadId,
-    /// ウィンドウ (0 ならスレッドのタイマ)。
-    pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
-    /// 周期 (ナノ秒)。
-    pub period: NonZeroU64,
-    /// 次の期限。
-    pub due: Instant,
-    /// TIMERPROC (0 なら無し)。
-    pub proc_addr: u32,
-    /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
-    /// Windows 実機の guest/timerorder.golden)。
-    pub order: u64,
-}
-
-impl Timer {
-    /// 期限を、`now` より後になるまで周期の倍数だけ進める。
+    /// 上にあったウィンドウが消えたか現れた長方形 `rect` (画面の座標) の描き直しを求める。
     ///
     /// # 契約
-    /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
-    /// - 変える: self.due
-    pub fn restart(&mut self, now: Instant) {
-        let late = now.nanos().saturating_sub(self.due.nanos());
-        let periods = (late / self.period).saturating_add(1);
-        self.due = Instant::from_nanos(self.due.nanos().saturating_add(periods.saturating_mul(self.period.get())));
+    /// - 後: `rect` のクライアントの中の部分を更新の領域に足し、空でなければ消去を求める @test(sake::guests mcivideo::the_default_host_matches_windows)
+    /// - 変える: self.erase, self.update
+    pub(super) fn uncover(&mut self, rect: Rect) {
+        let client = self.client;
+        let area = |rect: Rect| {
+            let side = |value: i32, origin: i32| i64::from(value) - i64::from(origin);
+            crate::win::gdi32::surface::Area { left: side(rect.left, client.left), top: side(rect.top, client.top), right: side(rect.right, client.left), bottom: side(rect.bottom, client.top) }
+        };
+        let area = area(rect).intersect(area(client));
+        self.update.add(area);
+        self.erase |= !area.is_empty();
     }
 }
 

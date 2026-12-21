@@ -21,6 +21,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
+use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, is_captioned_popup};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -34,6 +35,30 @@ pub static APIS: [Api; 4] = [
     api!(User32, "SetClassLongA", set_class_long_a),
     api!(User32, "GetClassLongA", get_class_long_a),
 ];
+
+/// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
+const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
+
+/// 大きさを変える枠の無い、題名の欄とシステムメニューの重なるウィンドウ (Delphi のフォーム) と、最小化のボタン、最小化と最大化のボタンのあるもの。
+const FORM_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS;
+const FORM_WINDOW_MINIMIZE: u32 = FORM_WINDOW | WS_MINIMIZEBOX;
+const FORM_WINDOW_BOXES: u32 = FORM_WINDOW_MINIMIZE | WS_MAXIMIZEBOX;
+
+/// システムメニューを Windows 実機で測った様式か。
+///
+/// 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
+/// 重なるウィンドウ (guest/sysmenuthick.golden)、題名の欄とシステムメニューの、大きさを変える枠の無い重なるウィンドウ (最小化のボタンか、
+/// 最小化と最大化のボタンはあってもなくても。guest/formsys.golden)。WS_CLIPCHILDREN はあってもなくてもよい。どれも項目は同じ 7 つ。
+///
+/// # 契約
+/// - 後: [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+#[must_use]
+pub const fn has_measured_system_menu(style: u32) -> bool {
+    is_captioned_popup(style) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES)
+}
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
 pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
@@ -74,7 +99,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
-    if !crate::win::user32::frame::has_measured_system_menu(window.style) {
+    if !has_measured_system_menu(window.style) {
         return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
     }
     if let Some(menu) = window.system_menu {

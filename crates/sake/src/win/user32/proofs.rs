@@ -213,7 +213,8 @@ fn user_measured_system_menu_style() {
     let rest = style & !0x0200_0000;
     let popup = rest == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
-    assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
+    let form = matches!(rest, 0x04C8_0000 | 0x04CA_0000 | 0x04CB_0000);
+    assert_eq!(crate::win::user32::menu::system::has_measured_system_menu(style), popup || overlapped || form);
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
@@ -409,12 +410,12 @@ fn user_style_change_asks() {
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
-    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
+    let extended = index == crate::win::user32::caption::GWL_EXSTYLE;
     match answer {
-        Ok(true) => assert!(old != new && measured && !asked),
-        Ok(false) => assert!(old == new || (measured && asked)),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Ok(true) => assert!(extended && captioned && !menu && !asked),
+        Ok(false) => assert!((old == new && (!extended || !captioned)) || (extended && captioned && asked && (!menu || old == new))),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !extended),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(extended && ((!captioned && old != new) || (captioned && menu && (old != new || !asked)))),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -565,4 +566,15 @@ fn user_timer_reply() {
         assert!(got == id);
     }
     assert!(hwnd == 0 || got != 0);
+}
+
+/// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、
+/// 拡張の様式が WS_EX_TOOLWINDOW (と WS_EX_WINDOWEDGE) だけのとき。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_tool_window() {
+    let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
+    let form = style | 0x1600_0000 == 0x16C8_0000;
+    let tool = ex_style == 0x80 || ex_style == 0x180;
+    assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }

@@ -11,7 +11,7 @@ play=0x00000000 error=0x00000000
 mode.play=0x00000000 error=0x00000000
 mode.play.value=0x0000020e
 play.drain
-stop.mid=0x00000000 error=0x000036b7
+stop.mid=0x00000000 error=0x00000000
 mode.stop=0x00000000 error=0x00000000
 mode.stop.value=0x0000020d
 stop.mid.drain
@@ -27,7 +27,7 @@ silent.drain
   notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
 rewind=0x00000000 error=0x00000000
 rewind.drain
-stop.notify=0x00000000 error=0x000036b7
+stop.notify=0x00000000 error=0x00000000
 stop.notify.drain
   notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
   notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000

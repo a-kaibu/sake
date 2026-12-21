@@ -2213,7 +2213,53 @@ measured_only = true
 
 [[guest]]
 name = "mcistop"
-about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。映す先のウィンドウの親は見せない。"
+about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。"
+golden = true
+
+[[guest]]
+name = "mcivideo"
+about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childwin"
+about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childdlg"
+about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "formsys"
+about = "大きさを変える枠の無いフォームのシステムメニューの項目のゲスト (`guest/formsys.c`、体験版 b502・9ecf)。"
+golden = true
+
+[[guest]]
+name = "childlate"
+about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "classcursor"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理のゲスト (`guest/classcursor.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "childdlgerr"
+about = "隠れたダイアログの WM_CHANGEUISTATE の前の、プロセスで一度だけの準備のゲスト (`guest/childdlgerr.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "ownedform"
+about = "持ち主つきのフォームを作って見せて壊すゲスト (`guest/ownedform.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "ownedtool"
+about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
 
 [[guest]]
 name = "ownedpop"

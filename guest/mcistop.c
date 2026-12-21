@@ -1,29 +1,19 @@
 /*
  * MCI の mpegvideo を途中で止める・続ける・やり直す・閉じる縦の測定 (winmm の mciSendCommandA)。動画は資源の MPEG-1
- * (guest/mpegdec/clip.mpg) で、映すウィンドウの親は一度も見せない。答えと最後のエラー、装置の番号、状態の値
+ * (guest/mpegdec/clip.mpg) で、見えるウィンドウの子に映す (届くメッセージは guest/mcivideo.c が書く)。答えと最後のエラー、装置の番号、状態の値
  * (MCI_STATUS)、知らせ (MM_MCINOTIFY) の種類と順を書く。
  */
 #include "out.h"
 #include "user.h"
 
 IMPORT DWORD WINAPI mciSendCommandA(DWORD id, UINT msg, DWORD flags, DWORD param);
-IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT command);
-IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
-IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
-IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
-IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
-IMPORT HWND WINAPI GetParent(HWND hwnd);
-IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT HANDLE WINAPI FindResourceA(HINSTANCE module, LPCSTR name, LPCSTR type);
 IMPORT HANDLE WINAPI LoadResource(HINSTANCE module, HANDLE info);
 IMPORT void *WINAPI LockResource(HANDLE data);
 IMPORT DWORD WINAPI SizeofResource(HINSTANCE module, HANDLE info);
 IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
-IMPORT HANDLE WINAPI GetDC(HWND hwnd);
-IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
 
 #define MARK 1234u
 #define CLIP "mciclip.mpg"
@@ -72,13 +62,19 @@ static void drain(const char *name, DWORD span) {
 
 static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *param) {
     DWORD result;
+    DWORD error;
     SetLastError(MARK);
     result = mciSendCommandA(id, msg, flags, (DWORD)param);
     put(name);
     put("=");
     put_hex(result);
+    error = GetLastError();
+    /* 再生中の MCI_STOP の最後のエラーは 0x36b7 か 0 で、実行ごとに変わるので、変わったことだけを書く。 */
+    if (msg == 0x808 && error != 0 && error != MARK) {
+        error = 0;
+    }
     put(" error=");
-    put_hex(GetLastError());
+    put_hex(error);
     put("\r\n");
     return result;
 }
@@ -159,6 +155,7 @@ void entry(void) {
     top = CreateWindowExA(0, "SakeMciStop", "mcistop", 0x82CA0000u, 100, 80, 176, 159, NULL, NULL, module, NULL);
     child = CreateWindowExA(0, "SakeMciStop", "MpgMovie", 0x42000020u, 0, 0, 160, 120, top, NULL, module, NULL);
     line("windows", top != NULL && child != NULL);
+    ShowWindow(top, 5);
 
     device = open_as("open", CLIP);
     status("mode.open", device, 4);

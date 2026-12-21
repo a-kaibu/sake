@@ -323,8 +323,8 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れたウィンドウなら `End`
-/// - 後: 矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
+/// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れた親の無いウィンドウなら `End`
+/// - 後: 動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
 ///
@@ -335,6 +335,10 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     const API: &str = "InvalidateRect";
     if hwnd == 0 {
         return Err(unsupported(API, User32Case::AllWindows));
+    }
+    // 動画を映すウィンドウの描き直しは、動画のスレッドが今の絵を描き直すので、絵は変わらない (Windows 実機 guest/mcivideo.golden)。
+    if ctx.dll().window(hwnd).is_some_and(|window| window.role == super::Role::Screen) {
+        return Ok(Reply::Return(TRUE));
     }
     own(ctx, API, hwnd)?;
     let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
@@ -348,9 +352,12 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         let given = Rect::from_bytes(bytes);
         Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
     };
+    let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if !window.visible {
-        return Err(unsupported(API, User32Case::HiddenWindow));
+    let child = !super::family::listed(window.family);
+    if !shown {
+        // 見えない子は更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
+        return if child { Ok(Reply::Return(TRUE)) } else { Err(unsupported(API, User32Case::HiddenWindow)) };
     }
     window.update.add(area);
     if erase != 0 && !area.is_empty() {

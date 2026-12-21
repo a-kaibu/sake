@@ -1765,6 +1765,41 @@ clauses = []
 kani = "winmm_mmio_readable"
 
 [[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_child_insets"
+
+[[check]]
+apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
+clauses = []
+kani = "user_child_notify"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_child_rect"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_child_reorder_edge"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_tool_window"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_pointed_cursor"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_control_preparations"
+
+[[check]]
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
 clauses = []
 kani = "user_class_usage"

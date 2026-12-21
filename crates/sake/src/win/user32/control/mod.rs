@@ -399,6 +399,26 @@ impl Kind {
         }
     }
 
+    /// 様式 `style` のダイアログの項目として作ると済む、プロセスで一度だけの準備: 最初の SM_CXSIZE の準備と、ダイアログの
+    /// WM_INITDIALOG の後の準備 ([`super::frame::MetricsOnce::cue`])。
+    ///
+    /// Windows 実機で、項目を一つずつ替えた最初のダイアログ (guest/oncedialog.rc の PROGRESSDLG・COMBODLG など) を測った: 進み具合の棒は
+    /// 両方を、WS_VSCROLL のある Edit とコンボボックスは SM_CXSIZE の準備だけを済ませ、他は済ませない。
+    ///
+    /// # 契約
+    /// - 後: 進み具合の棒は (真, 真)、Edit とコンボボックスは (WS_VSCROLL があるか, 偽)、他は (偽, 偽) @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @kani(user_control_preparations)
+    ///
+    /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> (bool, bool))]
+    pub const fn preparations(&self, style: u32) -> (bool, bool) {
+        match self {
+            Self::Progress { .. } => (true, true),
+            Self::Edit { .. } | Self::ComboBox { .. } => (style & WS_VSCROLL != 0, false),
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::RichEdit { .. } => (false, false),
+        }
+    }
+
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
     ///
     /// # 契約

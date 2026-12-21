@@ -302,3 +302,10 @@ user_iconic_style	1	全ての 32 ビットの様式
 winmm_mmio_handles	1	全ての 32 ビットの次の番号
 winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
 winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
+user_child_insets	1	任意の様式と拡張の様式
+user_child_notify	1	任意の知らせと番号
+user_child_rect	1	任意の左上・位置・大きさ
+user_child_reorder_edge	1	任意の後ろの窓と旗
+user_tool_window	1	任意の様式と拡張の様式
+user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
+user_control_preparations	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
