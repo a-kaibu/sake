@@ -99,7 +99,7 @@ mod files {
 
     impl Stamped {
         fn fresh(&mut self, at: &[&'static str], created: u64, now: u64) -> (u64, u64, u64) {
-            self.last += 1;
+            self.last = self.last.saturating_add(1);
             self.known.insert(at.to_vec(), (created, now, self.last));
             (created, now, self.last)
         }
@@ -189,9 +189,9 @@ mod files {
     }
 
     /// ファイルの道筋。ディレクトリ d と e の下のものは、ディレクトリを移しても同じ表の中の道筋になる。
-    const PATHS: [&[&'static str]; 6] = [&["a"], &["b"], &["d", "a"], &["d", "b"], &["e", "a"], &["e", "b"]];
+    const PATHS: [&[&str]; 6] = [&["a"], &["b"], &["d", "a"], &["d", "b"], &["e", "a"], &["e", "b"]];
     /// ディレクトリの道筋。
-    const DIRS: [&[&'static str]; 2] = [&["d"], &["e"]];
+    const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
 
     fn named(parts: &[&str]) -> HostPath {
         HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect())

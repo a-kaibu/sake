@@ -5,17 +5,19 @@ use crate::win::kernel32::folders::Chars;
 
 /// 名前と種類だけに答え、どれも終わりの 0 を含めて 14 文字に収まる ASCII。
 #[kani::proof]
-#[kani::unwind(15)]
+#[kani::unwind(1)]
 fn user_object_texts() {
     let index: u32 = kani::any();
-    for named in [Named::Desktop, Named::Station] {
-        match named.text(index) {
-            Some(text) => {
-                assert!(index == NAME || index == TYPE);
-                assert!(text.len() < 14 && text.is_ascii());
-            }
-            None => assert!(index != NAME && index != TYPE),
+    let named = if kani::any() { Named::Desktop } else { Named::Station };
+    match named.text(index) {
+        Some(text) => {
+            assert!(index == NAME || index == TYPE);
+            assert!(text.len() < 14);
+            let at: usize = kani::any();
+            kani::assume(at < text.len());
+            assert!(matches!(text.as_bytes()[at], 1..=0x7F));
         }
+        None => assert!(index != NAME && index != TYPE),
     }
 }
 

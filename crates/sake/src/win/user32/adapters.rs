@@ -67,20 +67,37 @@ const MONITOR: Device = Device {
 /// cb の後の欄 (`device` が無ければ全て 0)。
 ///
 /// # 契約
-/// - 後: 名前・説明・旗・識別・鍵を欄の頭に置き、残りは 0 @kani(display_device_fields) @test(sake::guests deskname::the_default_host_matches_windows)
+/// - 後: 各番地の [`field_byte`] @test(sake::guests deskname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 装置の表は定数 (写すだけ)
 #[flux_rs::spec(fn(Option<&Device>) -> [u8; _])]
 fn body(device: Option<&Device>) -> [u8; BODY] {
     let mut bytes = [0; BODY];
-    let Some(device) = device else { return bytes };
-    let flags = device.flags.to_le_bytes();
-    for (at, field) in [(0usize, device.name), (32, device.text), (160, &flags[..]), (164, device.id), (292, device.key)] {
-        for (slot, byte) in bytes.iter_mut().skip(at).zip(field) {
-            *slot = *byte;
+    if let Some(device) = device {
+        for (at, slot) in bytes.iter_mut().enumerate() {
+            *slot = field_byte(device, at);
         }
     }
     bytes
+}
+
+/// `device` の、cb の後の `at` バイト目。
+///
+/// # 契約
+/// - 後: 名前・説明・旗・識別・鍵を欄の頭に置いたときのバイト。欄の残りは 0 @kani(display_device_fields)
+///
+/// 篩型で絞らない: 位置はどの値でも (欄の外は 0)
+#[flux_rs::spec(fn(&Device, usize) -> u8)]
+fn field_byte(device: &Device, at: usize) -> u8 {
+    let flags = device.flags.to_le_bytes();
+    let (start, field) = match at {
+        ..32 => (0, device.name),
+        32..160 => (32, device.text),
+        160..164 => (160, &flags[..]),
+        164..292 => (164, device.id),
+        _ => (292, device.key),
+    };
+    field.get(at.saturating_sub(start)).copied().unwrap_or(0)
 }
 
 /// `EnumDisplayDevicesA(装置の名前, 番号, 受け取り先, 旗)`。

@@ -118,3 +118,11 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## デスクトップ・画面の装置 (guest/deskname.golden、808)
+
+- GetThreadDesktop と GetProcessWindowStation は何度呼んでも同じハンドルで、最後のエラーを変えない。スレッドの番号 0 は NULL。
+- 名前は Default と WinSta0、種類は Desktop と WindowStation。入らなければ ERROR_INSUFFICIENT_BUFFER (122) で、要る大きさは A 版でも UTF-16 の大きさ。
+  足りるときの大きさは A 版なら ANSI の大きさ。
+- EnumDisplayDevicesA の装置の名前は大文字と小文字を区別しない。外れた番号と知らない名前は、cb の他を全て 0 にして FALSE (最後のエラーは変えない)。
+- shcore の GetDpiForMonitor (MDT_EFFECTIVE_DPI): DPI を知らないプロセスは 96・96。画面でない値は 0x80070006 で何も書かない。

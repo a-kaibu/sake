@@ -64,7 +64,7 @@ fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u3
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    if let Name::MissingDirectory = name {
+    if matches!(name, Name::MissingDirectory) {
         return ctx.fail(WinError::PATH_NOT_FOUND, 0);
     }
     let name = name.given(api)?;

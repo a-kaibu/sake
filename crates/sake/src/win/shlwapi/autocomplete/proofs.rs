@@ -17,7 +17,7 @@ fn autocomplete_refusals() {
         Err(ShlwapiCase::UnmeasuredAutoCompleteFlags) => assert!(flags != SHACF_FILESYS_ONLY),
         Err(ShlwapiCase::UnmeasuredAutoCompleteWindow) => assert!(flags == SHACF_FILESYS_ONLY && !edit),
         Err(ShlwapiCase::AutoCompleteWithCom) => assert!(flags == SHACF_FILESYS_ONLY && edit && com),
-        Err(ShlwapiCase::LongPath | ShlwapiCase::UnmeasuredFirstAnsiPathCall | ShlwapiCase::UnmeasuredNullPath | ShlwapiCase::UnreadablePath | ShlwapiCase::UnwritablePath) => {
+        Err(ShlwapiCase::LongPath | ShlwapiCase::UnmeasuredVerbatimUnc | ShlwapiCase::UnmeasuredFirstAnsiPathCall | ShlwapiCase::UnmeasuredNullPath | ShlwapiCase::UnreadablePath | ShlwapiCase::UnwritablePath) => {
             panic!("SHAutoComplete はパスの関数の使い方で拒まない")
         }
     }

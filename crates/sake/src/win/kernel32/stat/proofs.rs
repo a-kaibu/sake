@@ -6,7 +6,7 @@ use crate::svc::stamps::Stamp;
 
 /// 欄はどれも元の値の半分で、時刻は下の半分が、長さと番号は上の半分が先に並ぶ。
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(53)]
 fn stat_fields() {
     let stamp = Stamp { created: kani::any(), written: kani::any(), number: kani::any() };
     let (attributes, len): (u32, u64) = (kani::any(), kani::any());

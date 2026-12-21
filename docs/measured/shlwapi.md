@@ -20,3 +20,9 @@
 - PathAddBackslash は長さ 259 以上で NULL。PathQuoteSpaces は長さ + 3 が 260 以上で FALSE。PathAddExtension の NULL の拡張子は `.exe`。
 - PathRemoveArgs: `"` の外の初めの空白を 0 にし、引数があれば引数の前までの空白を全て 0 にする (`   ` は初めだけ 0)。
 - PathIsUNCServer は `\\?` を偽、W の `\\?\UNC\server` を真とする。
+
+## PathCanonicalizeW・PathFileExistsW (guest/pathcanon.golden・attrex.golden、808)
+
+- 結果が空なら `\`、`X:` だけなら `X:\`。終わりの点は `*` の後でなければ落とす。`\\?\X:` の `\\?\` は外す。
+- 260 単位以上の結果は空の文字列と FALSE、ERROR_FILENAME_EXCED_RANGE (0xCE)。どちらかが NULL なら ERROR_INVALID_PARAMETER。
+- PathFileExistsW の NULL は FALSE で最後のエラーを変えない。他は GetFileAttributesW と同じエラー。

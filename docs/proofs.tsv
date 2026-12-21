@@ -287,7 +287,7 @@ argv_separators	1	全ての UTF-16 の単位の、引数の間の空きとプロ
 argv_split_never_grows	6	argument の、長さ 3 の全ての UTF-16 の単位の列。
 canon_roots	5	is_root と part_of の、長さ 4 までの全ての UTF-16 の単位の列。
 create_file_rights	1	CreateFile の全ての u32 のアクセスの権利。
-display_device_fields	421	画面の装置とモニターと無い装置の 420 バイトの欄。
+display_device_fields	1	field_byte の、画面の装置とモニターの 420 バイトの全ての位置。
 duplicate_options	1	options_of の全ての u32 の旗。
 full_path_parts	6	upper の全ての単位と、inner_len・last_len の長さ 4 までの全ての列。
 object_name_directories	11	missing_directory の長さ 0..9 の全ての UTF-16 の単位の列。dropped_prefix の受け取る名前と重ならないこと。
@@ -296,9 +296,9 @@ seek_position	1	moved の全ての u64 の元の位置と全ての i64 の距離
 semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
 stamp_access_time	1	全ての u64 の書いた時刻と今の時刻。
 stamp_tunnel	1	全ての u64 の消した時刻と作り直す時刻。
-stat_fields	8	times・attribute_data・handle_information の全ての属性・時刻・番号・長さ。
+stat_fields	53	times・attribute_data・handle_information の全ての属性・時刻・番号・長さ。
 user_object_sizes	1	sized の全ての u32 の入れ物の大きさと 2^30 より短い長さ、A と W。
-user_object_texts	15	デスクトップとウィンドウステーションの、全ての u32 の番号。
+user_object_texts	1	デスクトップとウィンドウステーションの、全ての u32 の番号。
 dpi_of_monitors	1	of_monitor の全ての u32 のハンドル。
 handle_information_flags	1	information の継ぐハンドルと継がないハンドル。
 refused_opens	1	refused の記憶域の失敗の全ての種類。

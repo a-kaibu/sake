@@ -8,3 +8,9 @@
   初期化していないスレッドの呼び出しは最後のエラーを変えない
 - FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
   OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
+
+## スレッドの種類 (guest/winrtinit.golden、808)
+
+- CoInitializeEx と RoInitialize は同じ回数を数える。同じ種類なら S_FALSE、違う種類は RPC_E_CHANGED_MODE (0x80010106) で数えない。
+- RoInitialize の 0 は一本、1 は複数。他の値は初期化していないスレッドで E_INVALIDARG。
+- 余分な CoUninitialize・RoUninitialize は何もしない。

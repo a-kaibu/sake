@@ -274,3 +274,22 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## ファイルの時刻と番号 (guest/filetimes.golden・fileinfo.golden・attrex.golden、808)
+
+- 消すか移して空いた名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ (番号は新しい)。ディレクトリも別に引き継ぐ。時刻を比べる計測を 15 秒の中に
+  もう一度走らせると答えが変わる。
+- 書いた時刻は WriteFile (0 バイトを除く)・CREATE_ALWAYS・長さを変える SetEndOfFile で動く。空のファイルの TRUNCATE_EXISTING は動かさない。
+- CopyFile の先は元の書いた時刻を持ち、在った先なら作った時刻と番号を保つ。MoveFileEx の置き換えは移した方の番号。
+- 中の名前を作る・消す・移すと、親のディレクトリの書いた時刻が動く。
+- SetFilePointerEx の失敗は位置を動かさず、位置は 2^63 - 1 まで。
+
+## ハンドルの複製 (guest/dupself.golden、808)
+
+- 疑似ハンドルの複製は本物のハンドル。受け取り先が NULL で DUPLICATE_CLOSE_SOURCE なら元を閉じるだけで TRUE。
+- プロセスのハンドルが無効なら ERROR_INVALID_HANDLE。
+
+## GetFullPathNameW (guest/fullpathw.golden、808)
+
+- 途中の部分は終わりの点を一つだけ落とし、終わりの部分は点と空白を全て落とす。装置の名前 (`nul`・`con`・`com1`) は `\\.\` の付いた名前で、`NUL.txt` はただのファイルの名前。
+- `\\?\` の名前も `.` と `..` を畳む。NULL と空の名前は 0 と ERROR_INVALID_NAME (123)。
