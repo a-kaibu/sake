@@ -42,6 +42,6 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 - `scripts/ci/windows.sh` が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体
 - golden は `guest/<名前>.golden`、実機での終了コードは 42 (例外は guest/guests.toml の exit)
-- 設計規則は `cargo run -q --locked -p sake-lint`、API 台帳は docs/apis.toml、CRT 台帳は docs/crt.toml
+- 設計規則は `cargo run -q --locked --profile test -p sake-lint` (最適化した試験のビルドを使う)、API 台帳は docs/apis.toml、CRT 台帳は docs/crt.toml
 - ゲストの登録: `guest/guests.toml` に `[[guest]]` を一つ (定数・`sake-guest`・windows.sh の一覧と、golden と比べる試験
   `crates/sake/tests/guests.rs` はそこから作られる)。docs/tests.txt に `sake::guests <名前>::...` の 2 行を足す

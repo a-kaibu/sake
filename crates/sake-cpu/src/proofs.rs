@@ -2,7 +2,7 @@
 //! そのまま書くため)。その代わり、演算と解読が全ての入力で止まらない (panic しない) こと、
 //! 結果が幅に収まることを、ここで全ての入力について確かめる。
 //!
-//! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.sh` が照合する。
+//! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
 
 use crate::alu::{self, DivideError, Shift};
 use crate::decode::parts;

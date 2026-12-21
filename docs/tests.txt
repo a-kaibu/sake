@@ -121,6 +121,7 @@ sake-bench codegen::tests::the_census_sorts_each_operator_into_its_kind
 sake-bench codegen::tests::the_ssa_census_tells_flag_work_from_the_rest
 sake-bench codegen::tests::x87_blocks_use_only_counted_operators
 sake-bench command::tests::a_table_directory_round_trips
+sake-bench command::tests::counts_follow_the_order_of_names
 sake-bench tests::a_broken_contract_reports_one_json_line
 sake-bench tests::a_clean_table_keeps_every_contract
 sake-bench tests::a_table_round_trips_and_refuses_bad_rows
