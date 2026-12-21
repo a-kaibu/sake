@@ -1,5 +1,6 @@
 //! ole32 の関数と、その状態。
 
+pub(super) mod activate;
 pub mod cases;
 pub(super) mod clsid;
 pub(super) mod coinit;
@@ -37,7 +38,8 @@ impl crate::win::ctx::DllState for Ole32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ole32`] の [`crate::win::api::Dll::tables`])。win/ole32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 4] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 5] = [
+    &activate::APIS,
     &clsid::APIS,
     &coinit::APIS,
     &malloc::APIS,

@@ -252,7 +252,7 @@ gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 user_overlapped_style	1	u32 の全ての様式
 user_window_proc_target	1	任意の番地と文字種
 user_nc_destroy_target	1	任意の番号
-dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域・版 2 通り
+dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_device_query	1	版 2 通り・照会 4 通り
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
@@ -272,6 +272,10 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
+ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
+dsound_stage	1	装置の段 2 通り
+user_framed_call	1	見え方・形の全ての組と全ての表示の指定
+ole32_task_free	1	全ての番地と解放できたか
 local_and_utc_round_trip	1	任意の u64 の FILETIME と i32 のずれ (分)
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
 attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
