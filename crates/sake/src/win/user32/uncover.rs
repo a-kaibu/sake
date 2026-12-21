@@ -37,7 +37,7 @@ impl Window {
     /// # 契約
     /// - 後: 四辺からクライアントの左上を引いた範囲 @test(sake::guests childshow::the_default_host_matches_windows)
     fn local(&self, rect: Rect) -> Area {
-        let side = |value: i32, origin: i32| i64::from(value) - i64::from(origin);
+        let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
         let (left, top) = (self.client.left, self.client.top);
         Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
     }
