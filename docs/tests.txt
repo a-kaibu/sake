@@ -63,6 +63,7 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
+sake win::kernel32::seh::vectored::tests::numbers_are_never_reused_and_keep_the_order
 sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windows
 sake win::kernel32::sortkey::tests::single_byte_keys_match_the_general_encoder
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
@@ -1329,6 +1330,8 @@ sake::guests uilang::the_default_host_matches_windows
 sake::guests uilang_matches_japanese_windows
 sake::guests utf8conv::any_working_host_matches_windows
 sake::guests utf8conv::the_default_host_matches_windows
+sake::guests vectored::any_working_host_matches_windows
+sake::guests vectored::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows

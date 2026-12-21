@@ -126,6 +126,10 @@ GetFileAttributesA@4
 GetFullPathNameA@16
 RaiseException@16
 RtlUnwind@16
+AddVectoredExceptionHandler@8
+RemoveVectoredExceptionHandler@4
+AddVectoredContinueHandler@8
+RemoveVectoredContinueHandler@4
 MulDiv@12
 GetStringTypeW@16
 LCMapStringEx@36

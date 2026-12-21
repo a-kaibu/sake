@@ -2191,3 +2191,9 @@ golden = true
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "vectored"
+about = "ベクタ化された例外のハンドラと続ける時のハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の順・答え・取り外しのゲスト (`guest/vectored.c`)。"
+golden = true
+safeseh = false

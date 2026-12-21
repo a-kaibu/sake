@@ -5828,6 +5828,34 @@ verified = ["window.golden: timer.set, timer.thread", "timerzero.golden: zero.se
 
 [[api]]
 module = "kernel32"
+name = "AddVectoredExceptionHandler"
+contract = "ベクタ化された例外のハンドラを、first が 0 なら一覧の末尾、他は先頭へ足し、外すための番号 (0 でない) を返す。最後のエラーは変えない。例外の配送は連なり (FS:[0]) より先に一覧を順に handler(EXCEPTION_POINTERS) で呼び (同じ関数は足した数だけ)、-1 (EXCEPTION_CONTINUE_EXECUTION) なら続けられない例外でも残りと連なりを飛ばして続け、他の値は次へ進む。呼ばれている間に足したものは順の後ろなら同じ例外で呼ばれ、外したものは呼ばれない。"
+unsupported = []
+verified = ["vectored.golden: order.trail, order.nonzero, twice.trail, answer.value, context.trail, final.vectored, final.vectored_trail, change.late_trail, nest.trail"]
+
+[[api]]
+module = "kernel32"
+name = "RemoveVectoredExceptionHandler"
+contract = "番号の例外のハンドラを一覧から外して TRUE、NULL・外した番号・続ける時のハンドラの番号は FALSE。最後のエラーは変えない。呼ばれている間に自分も他も外せる。"
+unsupported = []
+verified = ["vectored.golden: order.b_again.removed, order.null.removed, order.without_b, continue.crossed.removed, change.self_trail, change.next_trail, change.before_trail"]
+
+[[api]]
+module = "kernel32"
+name = "AddVectoredContinueHandler"
+contract = "続ける時のハンドラを、first が 0 なら一覧の末尾、他は先頭へ足し、外すための番号 (0 でない) を返す。最後のエラーは変えない。例外のハンドラ・連なりのハンドラ・未処理の例外の関数が続けると答えたとき、CONTEXT で続ける前に一覧を順に handler(EXCEPTION_POINTERS) で呼び、-1 なら残りを呼ばずに続ける。連なりのハンドラが巻き戻して抜け出せば呼ばない。"
+unsupported = []
+verified = ["vectored.golden: continue.chain, continue.vectored, continue.unhandled, continue.stopped, continue.escape, context.after"]
+
+[[api]]
+module = "kernel32"
+name = "RemoveVectoredContinueHandler"
+contract = "番号の続ける時のハンドラを一覧から外して TRUE、NULL・外した番号・例外のハンドラの番号は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["vectored.golden: continue.crossed.continue_removed, continue.stop_again.continue_removed, continue.null.continue_removed"]
+
+[[api]]
+module = "kernel32"
 name = "SetUnhandledExceptionFilter"
 contract = "置いた関数を覚え、前に置いた関数 (初めは NULL) を返す。例外の配送がスレッドの連なりの底の登録に着けば、その関数を EXCEPTION_POINTERS を渡して呼び、負の答え (EXCEPTION_CONTINUE_EXECUTION) なら CONTEXT で続け、他の答えか関数が無ければ底まで巻き戻して (内側のハンドラを STATUS_UNWIND で呼んで) プロセスを例外の番号で終える。底に届く前に連なりが終わるか壊れていれば (呼べないハンドラ、NO_SEH の像、SafeSEH の表に無いハンドラ)、関数を呼ばずにプロセスを例外の番号で終える。"
 unsupported = []

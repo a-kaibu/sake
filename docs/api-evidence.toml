@@ -1646,6 +1646,18 @@ kani = "drive_names"
 domain = "3 バイトまでの全ての名前"
 
 [[check]]
+apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "vectored_numbers_are_fresh"
+domain = "任意の使った範囲 (0 を含まない) と先頭・末尾"
+
+[[check]]
+apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "only_minus_one_continues"
+domain = "任意の 32 ビットの答え"
+
+[[check]]
 apis = ["kernel32!SetFileAttributesA"]
 clauses = []
 kani = "set_attributes_by_kind"

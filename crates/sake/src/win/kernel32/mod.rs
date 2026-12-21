@@ -109,6 +109,8 @@ pub struct Kernel32 {
     pub(in crate::win) console: console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub(in crate::win) top_filter: u32,
+    /// ベクタ化された例外のハンドラと続ける時のハンドラ。
+    pub(in crate::win) vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
@@ -149,6 +151,7 @@ impl Kernel32 {
             environment: environ::Environment::default(),
             console: console::Console::default(),
             top_filter: 0,
+            vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),

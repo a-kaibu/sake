@@ -1,18 +1,25 @@
-//! 未処理の例外の関数 (kernel32 の `SetUnhandledExceptionFilter`)。
+//! 未処理の例外の関数 (kernel32 の `SetUnhandledExceptionFilter`) と、ベクタ化されたハンドラの登録
+//! (`AddVectoredExceptionHandler`・`AddVectoredContinueHandler` と取り外し。[`crate::win::kernel32::seh::vectored`])。
 //!
 //! 置いた関数を覚え、前の関数を返す (初めは NULL)。関数が置いてあるときに例外がどのハンドラにも
 //! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::kernel32::seh`]、guest/modules.golden・
 //! guest/seh.golden・guest/sehunhandled.golden)。
 
-use crate::win::api::{Api, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
 use crate::end::End;
+use crate::win::state;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::seh::vectored::{List, Place};
 
-/// 未処理の例外の関数。
-pub static APIS: [Api; 1] = [
+/// 未処理の例外の関数とベクタ化されたハンドラ。
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "SetUnhandledExceptionFilter", set_unhandled_exception_filter),
+    api!(Kernel32, "AddVectoredExceptionHandler", add_vectored_exception_handler),
+    api!(Kernel32, "RemoveVectoredExceptionHandler", remove_vectored_exception_handler),
+    api!(Kernel32, "AddVectoredContinueHandler", add_vectored_continue_handler),
+    api!(Kernel32, "RemoveVectoredContinueHandler", remove_vectored_continue_handler),
 ];
 
 /// 関数を置き、前の関数を返す。
@@ -28,4 +35,88 @@ pub static APIS: [Api; 1] = [
 fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (u32,)) -> Result<Reply, End> {
     let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter);
     Ok(Reply::Return(previous))
+}
+
+/// 例外のハンドラの一覧へ `handler` を足す。
+///
+/// # 契約
+/// - 拒む: 登録の番号が尽きれば `End`
+/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (u32, u32)) -> Result<Reply, End> {
+    add(ctx, List::Exceptions, first, handler)
+}
+
+/// 例外のハンドラの一覧から番号 `number` の登録を外す。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 一覧にあれば外して TRUE、無ければ (NULL、外した番号、他の一覧の番号) FALSE。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn remove_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (u32,)) -> Result<Reply, End> {
+    Ok(remove(ctx, List::Exceptions, number))
+}
+
+/// 続ける時のハンドラの一覧へ `handler` を足す。
+///
+/// # 契約
+/// - 拒む: 登録の番号が尽きれば `End`
+/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn add_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (u32, u32)) -> Result<Reply, End> {
+    add(ctx, List::Continues, first, handler)
+}
+
+/// 続ける時のハンドラの一覧から番号 `number` の登録を外す。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 一覧にあれば外して TRUE、無ければ (NULL、外した番号、他の一覧の番号) FALSE。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn remove_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (u32,)) -> Result<Reply, End> {
+    Ok(remove(ctx, List::Continues, number))
+}
+
+/// 一覧 `list` へ `handler` を足し、番号を返す。
+///
+/// # 契約
+/// - 拒む: 登録の番号が尽きれば `End`
+/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32, u32) -> Result<Reply, End>)]
+fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) -> Result<Reply, End> {
+    let place = if first == 0 { Place::Last } else { Place::First };
+    let number = ctx.dll_mut().vectored.add(list, place, handler).ok_or(state("ベクタ化されたハンドラの番号が尽きた"))?;
+    Ok(Reply::Return(number))
+}
+
+/// 一覧 `list` から番号 `number` の登録を外す。
+///
+/// # 契約
+/// - 後: 一覧にあれば外して TRUE、無ければ FALSE
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32) -> Reply)]
+fn remove(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, number: u32) -> Reply {
+    Reply::Return(if ctx.dll_mut().vectored.remove(list, number) { TRUE } else { FALSE })
 }

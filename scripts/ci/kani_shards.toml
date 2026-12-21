@@ -283,6 +283,8 @@ proofs = [
     "sake:create_file_refuses_marked_files",
     "sake:copied_marks",
     "sake:set_attributes_by_kind",
+    "sake:only_minus_one_continues",
+    "sake:vectored_numbers_are_fresh",
     "sake:volume_values_are_consistent",
     "sake:drive_names",
   ],

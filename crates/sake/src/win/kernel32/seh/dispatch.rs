@@ -116,6 +116,21 @@ impl Windows {
         if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
             return self.terminate(env, record);
         }
+        self.vectored_after(env, thread, at, block, record, None)
+    }
+
+    /// ベクタ化された例外のハンドラがどれも処理しなかった: 連なりの先頭から配る。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 連なりの先頭 (FS:[0]) から探す @test(sake::guests seh::the_default_host_matches_windows)
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — 配送の状態を書いた後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord) -> Result<(), End>)]
+    pub(super) fn search_chain(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
         self.search(env, thread, at, block, record, head)
     }
@@ -299,7 +314,7 @@ impl Windows {
     fn finish(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, next: Next) -> Result<(), End> {
         match next {
             Next::Search(reg) => self.search(env, thread, at, block, record, reg),
-            Next::Continue => self.continue_from(env, thread, block.context),
+            Next::Continue => self.continue_through(env, thread, at, block),
             Next::Unhandled => self.terminate(env, record),
             Next::Raise(code) => self.raise_nested(env, thread, at, &block, &record, code),
         }
@@ -444,8 +459,10 @@ impl Windows {
         let Some((at, block)) = found else {
             return self.raise(env, thread, violation(gate, gate, Touch::Execute));
         };
-        let [head, _, _] = block.frame;
-        self.set_exception_list(env, thread, head)?;
+        if matches!(block.stage, Stage::Handler | Stage::Filter) {
+            let [head, _, _] = block.frame;
+            self.set_exception_list(env, thread, head)?;
+        }
         let read = abi::read_value::<[u8; 80]>(self.core.process, env, Va::new(block.record)).or_fault()?;
         let record = read.map(|bytes| ExceptionRecord::from_bytes(&bytes)).map_err(|_| state("配送の記録を読めない"))?;
         let disposition = Disposition::of(cpu.reg(Reg::Eax));
@@ -462,6 +479,8 @@ impl Windows {
             (Kind::Unwind | Kind::Final, Stage::Handler) => self.unwind_returned(env, thread, at, block, record, disposition),
             (Kind::Unwind | Kind::Final, Stage::Filter) => Err(state("巻き戻しが未処理の例外の関数を呼んだ")),
             (Kind::Called, Stage::Handler) => Err(state("底のハンドラの呼び出しがハンドラを呼んだ")),
+            (_, Stage::Vectored) => self.vectored_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
+            (_, Stage::Continuing) => self.continuing_returned(env, thread, at, block, cpu.reg(Reg::Eax)),
         }
     }
 
