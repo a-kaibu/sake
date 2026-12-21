@@ -2232,3 +2232,8 @@ name = "dxmenu"
 about = "見えるモーダルのダイアログの作り方・コンボボックスと印のボタン・描画・押下のゲスト (`guest/dxmenu.c`、体験版 4907 の起動メニュー)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dxsound"
+about = "音の圧縮の駆動部の列挙 (msacm32) と、ウィンドウへ知らせるミキサー (mixerOpen の CALLBACK_WINDOW) のゲスト (`guest/dxsound.c`、体験版 4907)。"
+golden = true
