@@ -659,11 +659,25 @@ fn invalidate_all(window: &mut super::Window) {
     window.erase = true;
 }
 
+/// 見えるウィンドウだけを Z 順の先頭に置く (隠れたウィンドウは見せるときに置く。SetWindowPos は隠れたウィンドウも活性にする)。
+///
+/// # 契約
+/// - 後: 見えるウィンドウなら Z 順の先頭、隠れたか無いウィンドウなら何も変えない @test(sake::guests swpmenu::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd))]
+fn raise_shown(user: &mut User, hwnd: Hwnd) {
+    if user.window(hwnd.0).is_some_and(|window| window.visible) {
+        user.desktop.raise(hwnd);
+    }
+}
+
 /// 状態を変える段を処理する。
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、大きさを変えずに移す先へ動かす、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -686,12 +700,12 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Activate(hwnd) => {
             user.desktop.active = Some(hwnd);
             user.desktop.behind = false;
-            user.desktop.raise(hwnd);
+            raise_shown(user, hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.active = Some(hwnd);
             user.desktop.behind = true;
-            user.desktop.raise(hwnd);
+            raise_shown(user, hwnd);
         }
         Effect::Foreground => user.desktop.behind = false,
         Effect::Deactivate => {
@@ -711,6 +725,15 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             if let Some(entry) = user.menus.get_mut(menu) {
                 entry.bar.inactive = inactive;
             }
+        }
+        Effect::Shift(hwnd) => {
+            let target = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
+            window.window = target;
+            let client = window.client;
+            let [left, top, right, bottom] = super::rects::offset([client.left, client.top, client.right, client.bottom], dx, dy);
+            window.client = super::Rect { left, top, right, bottom };
         }
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);

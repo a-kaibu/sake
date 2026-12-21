@@ -1,0 +1,11 @@
+menupairs: start
+screen=0x00000001
+class=0x00000001
+chars=0x0000005e
+kanji=0x00000000
+text TeTeTeTeTe width=0x00000041 off=+0
+text AVAVAVAVAV width=0x0000004b off=+0
+text LTLTLTLTLT width=0x00000041 off=+0
+text To. Ty, Yo width=0x00000035 off=+0
+text WAVE width=0x00000020 off=+0
+text Text width=0x00000016 off=+0

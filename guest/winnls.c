@@ -1,0 +1,102 @@
+/*
+ * WINNLSEnableIME を問うゲスト (user32)。体験版 4025deebff58 はウィンドウを見せてフォーカスを移した後に
+ * WINNLSEnableIME(ウィンドウ, FALSE) で IME を止め、終わるときに TRUE で戻す。
+ *
+ * 呼ぶ前に 1234 を最後のエラーにし、答えと最後のエラーと、呼ぶ間に手続きへ届くメッセージを書く。ウィンドウを作る前の NULL、
+ * フォーカスのあるウィンドウ、NULL の順に、FALSE・TRUE を続けて二度ずつ呼ぶ。止めたままウィンドウを隠してフォーカスを外す間の
+ * メッセージと、フォーカスの無いスレッドの答えも書く。
+ */
+#include "out.h"
+#include "user.h"
+
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
+IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
+
+#define MARK 1234u
+
+static BOOL inside;
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT result;
+    if (!inside || msg >= 0xC000u || msg == 0x003Du) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    put("  proc msg=");
+    put_hex(msg);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" wparam=");
+    put_hex(wparam);
+    if (msg != 0x0046u && msg != 0x0047u && msg != 0x001Cu) {
+        put(" lparam=");
+        put_hex((DWORD)lparam);
+    }
+    put("\r\n");
+    result = DefWindowProcA(hwnd, msg, wparam, lparam);
+    put("  ret msg=");
+    put_hex(msg);
+    put(" result=");
+    put_hex((DWORD)result);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    return result;
+}
+
+static void enable(const char *name, HWND window, BOOL on) {
+    BOOL answer;
+    SetLastError(MARK);
+    inside = TRUE;
+    answer = WINNLSEnableIME(window, on);
+    inside = FALSE;
+    put(name);
+    put("=");
+    put_hex((DWORD)answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+void entry(void) {
+    WNDCLASSA wc;
+    HWND window;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("winnls: start\r\n");
+    enable("first.null.off", NULL, FALSE);
+    enable("first.null.on", NULL, TRUE);
+    wc.style = 0;
+    wc.proc = proc;
+    wc.class_extra = 0;
+    wc.window_extra = 0;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.icon = NULL;
+    wc.cursor = NULL;
+    wc.background = NULL;
+    wc.menu_name = NULL;
+    wc.class_name = "SakeWinnls";
+    RegisterClassA(&wc);
+    window = CreateWindowExA(0, "SakeWinnls", "SakeWinnls", 0x82CB0000u, 0, 0, 320, 240, NULL, NULL, wc.instance, NULL);
+    ShowWindow(window, 5);
+    put("focused=");
+    put_hex(SetFocus(window) == window);
+    put("\r\n");
+    enable("window.off", window, FALSE);
+    enable("window.off.again", window, FALSE);
+    enable("window.on", window, TRUE);
+    enable("window.on.again", window, TRUE);
+    enable("window.off.later", window, FALSE);
+    enable("null.off", NULL, FALSE);
+    enable("null.on", NULL, TRUE);
+    enable("null.on.again", NULL, TRUE);
+    enable("window.off.last", window, FALSE);
+    put("unfocus.call\r\n");
+    inside = TRUE;
+    ShowWindow(window, 0);
+    inside = FALSE;
+    enable("hidden.on", window, TRUE);
+    enable("hidden.null.off", NULL, FALSE);
+    DestroyWindow(window);
+    put("winnls: end\r\n");
+    ExitProcess(42);
+}

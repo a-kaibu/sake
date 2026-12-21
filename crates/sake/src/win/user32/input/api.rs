@@ -41,6 +41,8 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 const SWP_SHOWN: u32 = 0x1000_1843;
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden。Z 順は変わらない)。
+const SWP_SHOWN_ACTIVE: u32 = 0x5000_1847;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -219,7 +221,7 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 ///
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
-/// - 拒む: SW_SHOWDEFAULT の他、見えるウィンドウ、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、送った後の大きさのあるメニューの行の無いウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
+/// - 拒む: SW_SHOWDEFAULT と、活性のウィンドウへの SW_SHOW ([`show_active`]) の他、見えるウィンドウ、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、送った後の大きさのあるメニューの行の無いウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
 /// - 後: 上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
@@ -229,6 +231,9 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
+    if command == SW_SHOW && ctx.dll().desktop.active == Some(handle) {
+        return show_active(ctx, handle);
+    }
     if command != SW_SHOWDEFAULT {
         return Err(unsupported(API, User32Case::OtherShowForFramed));
     }
@@ -292,6 +297,44 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     steps.extend(menu_bar.then_some(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT))));
     steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
     steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
+/// もう活性の、メニューの行のある隠れたウィンドウを SW_SHOW で見せる (体験版 4025。隠れたままの SetWindowPos が活性にした)。
+/// Windows 実機 (guest/swpmenu.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、
+/// WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、WM_UAHINITMENU。活性化は済んでいるので送らない。
+///
+/// # 契約
+/// - 前: `handle` は呼んだスレッドの、活性の枠つきのウィンドウ @caller
+/// - 拒む: 見えるウィンドウ、メニューの行の無いウィンドウ、WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    let at = ctx.at();
+    const API: &str = "ShowWindow";
+    let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
+    if window.visible {
+        return Err(unsupported(API, User32Case::ShowVisibleFramed));
+    }
+    if window.menu.is_none() || window.size_pending {
+        return Err(unsupported(API, User32Case::ShowActiveOtherForm));
+    }
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN_ACTIVE }, Check::Nothing),
+        send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)),
+        Step::Effect(Effect::Arranged),
+    ];
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 

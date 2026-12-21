@@ -129,6 +129,7 @@ proofs = [
     "sake:dsound_buffer8",
     "sake:user_shown_move_case",
     "sake:user_menu_mark",
+    "sake:user_hidden_move",
     "sake:kernel_sort_ordinal_932",
     "sake:user_timer_reply",
   ],

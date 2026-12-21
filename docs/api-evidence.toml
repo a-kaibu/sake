@@ -1518,6 +1518,12 @@ kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
 [[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_hidden_move"
+domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHANGED の旗"
+
+[[check]]
 apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
 clauses = []
 kani = "user_menu_mark"
