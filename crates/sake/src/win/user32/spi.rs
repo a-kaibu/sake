@@ -184,15 +184,23 @@ pub(in crate::win::user32) const fn saver(action: u32, param: u32, null: bool, f
 /// スクリーンセーバーの設定の結果 `saver` の答え。
 ///
 /// # 契約
-/// - 拒む: 表に SPI_GETSCREENSAVEACTIVE の行が無ければ `None`
-/// - 後: 読めば表の今の設定の語を書く TRUE、書く先が無ければ ERROR_NOACCESS の FALSE、変えれば何も書かず最後のエラーを変えない成否 @test(sake::guests spisaver::the_default_host_matches_windows)
-fn saver_answer(saver: Saver) -> Option<Answer> {
-    let quiet = |ok| Answer { offset: 0, words: &[], ok, error: None };
+/// - 拒む: 表に SPI_GETSCREENSAVEACTIVE の行が無いか、kome の失敗なら `End`
+/// - 後: 読めば表の今の設定の語を書く TRUE、書く先が無ければ触れられなかったバッファのエラーの FALSE、変えれば何も書かず最後のエラーを変えない成否 @test(sake::guests spisaver::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く先を確かめる途中で止まる
+fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End> {
+    let quiet = |ok, error| Answer { offset: 0, words: &[], ok, error };
     match saver {
-        Saver::Read => SPI_SIMPLE.iter().find(|simple| simple.action == SAVER_GET).map(|simple| Answer { offset: 0, words: simple.words, ok: true, error: None }),
-        Saver::NoPlace => Some(Answer { offset: 0, words: &[], ok: false, error: Some(WinError::NOACCESS) }),
-        Saver::Accepted => Some(quiet(true)),
-        Saver::Refused => Some(quiet(false)),
+        Saver::Read => {
+            let row = SPI_SIMPLE.iter().find(|simple| simple.action == SAVER_GET).ok_or(state("SPI_GETSCREENSAVEACTIVE の行が無い"))?;
+            Ok(Answer { offset: 0, words: row.words, ok: true, error: None })
+        }
+        Saver::NoPlace => {
+            let written = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(0), &[0; 4]).or_fault()?;
+            Ok(quiet(false, written.err().map(WinError::of_buffer)))
+        }
+        Saver::Accepted => Ok(quiet(true, None)),
+        Saver::Refused => Ok(quiet(false, None)),
     }
 }
 
@@ -278,7 +286,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
     let answer = match saver(action, param, out == 0, flags).map_err(|case| unsupported(API, case))? {
-        Some(saver) => saver_answer(saver).ok_or(state("SPI_GETSCREENSAVEACTIVE の行が無い"))?,
+        Some(saver) => saver_answer(ctx, saver)?,
         None => flagged(ctx, action, param, out, flags)?,
     };
     let once = ctx.dll().metrics;

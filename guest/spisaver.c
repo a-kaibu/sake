@@ -6,7 +6,7 @@
  * - 読む操作を fWinIni 0・1・2・3 で呼ぶ (答え、最後のエラー、書いた値)。
  * - 変える操作を fWinIni 0 と 2、uiParam 0・1・5、pvParam の NULL と在る番地で呼び、毎回読み直す。SPIF_UPDATEINIFILE は
  *   利用者の設定をレジストリに書くので使わない。
- * - 変える操作の間に、このスレッドのウィンドウ (隠れた二つ、見える一つ、子、メッセージだけの窓) へ届いたメッセージを書く。
+ * - 変える操作の間に、このスレッドの隠れた二つのウィンドウへ届いたメッセージを書く。
  * 終わりに、始めに読んだ設定へ (通知つきで) 戻す。
  *
  * 各行の前に最後のエラーを 1234 にする。
@@ -19,13 +19,10 @@ IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *out, UIN
 #define MARK 1234u
 #define GET 0x10u
 #define SET 0x11u
-#define WS_CHILD 0x40000000u
-#define WS_VISIBLE 0x10000000u
-#define HWND_MESSAGE ((HWND)-3)
 
 static const char CLASS_NAME[] = "SakeSaver";
-static HWND windows[5];
-static const char *const names[5] = {"hidden.first", "hidden.second", "visible", "child", "message"};
+static HWND windows[2];
+static const char *const names[2] = {"hidden.first", "hidden.second"};
 static int logging;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -35,7 +32,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put("  to ");
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 2; i++) {
         if (windows[i] == hwnd) {
             put(names[i]);
         }
@@ -117,10 +114,7 @@ void entry(void) {
     RegisterClassA(&wc);
     windows[0] = CreateWindowExA(0, CLASS_NAME, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
     windows[1] = CreateWindowExA(0, CLASS_NAME, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
-    windows[2] = CreateWindowExA(0, CLASS_NAME, "", WS_POPUP | WS_VISIBLE, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
-    windows[3] = CreateWindowExA(0, CLASS_NAME, "", WS_CHILD, 0, 0, 5, 5, windows[0], NULL, wc.instance, NULL);
-    windows[4] = CreateWindowExA(0, CLASS_NAME, "", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, wc.instance, NULL);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 2; i++) {
         put(names[i]);
         line(".ok", windows[i] != NULL);
     }

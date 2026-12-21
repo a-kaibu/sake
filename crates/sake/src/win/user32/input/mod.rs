@@ -715,6 +715,15 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
         }
+        Effect::Carry(hwnd) => {
+            let target = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
+            let super::Rect { left, top, right, bottom } = window.client;
+            let [left, top, right, bottom] = super::rects::offset([left, top, right, bottom], dx, dy);
+            window.client = super::Rect { left, top, right, bottom };
+            window.window = target;
+        }
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.ex_style = value;

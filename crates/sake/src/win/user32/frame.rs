@@ -33,7 +33,7 @@ pub static APIS: [Api; 8] = [
 /// WS_POPUP。
 pub const WS_POPUP: u32 = 0x8000_0000;
 /// WS_VISIBLE。
-const WS_VISIBLE: u32 = 0x1000_0000;
+pub(super) const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
 pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
@@ -352,8 +352,8 @@ impl Insets {
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
-/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] は幅を変えない @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows)
+/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] と、枠の無い様式の WS_EX_TOOLWINDOW 以外の拡張の様式など) は `api` の `End`
+/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -362,7 +362,8 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX) != 0 {
+    let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;

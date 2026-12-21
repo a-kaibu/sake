@@ -2,6 +2,7 @@
 
 use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
 use crate::host::Vk;
+use crate::win::cases::User32Case;
 
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
@@ -169,21 +170,46 @@ fn user_popup_default_placement() {
     }
 }
 
-/// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
+/// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOOLWINDOW) と、題名の欄・システムメニュー・最小化のボタンに
+/// 最大化のボタンと大きさを変える枠を足したもの (拡張の様式は 0) だけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを
+/// 変える枠があるときだけ WM_GETMINMAXINFO を送る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_popup_frame() {
-    let style: u32 = kani::any();
+    let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
-    match crate::win::user32::frame::popup_frame(style) {
-        Some((0, false)) => assert_eq!(body, 0),
-        Some((0x100, thick)) => {
-            assert_eq!(body & !(0x0001_0000 | 0x0004_0000), 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
+    let captioned = body & !(0x0001_0000 | 0x0004_0000) == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000;
+    match crate::win::user32::frame::popup_frame(style, ex_style) {
+        Ok((0x100, thick)) => {
+            assert!(captioned && ex_style == 0);
             assert_eq!(thick, body & 0x0004_0000 != 0);
         }
-        Some(_) => panic!("測っていない拡張の様式"),
-        None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
+        Ok((kept, min_max)) => {
+            assert!(body == 0 && !min_max && kept == ex_style);
+            assert!(kept == 0 || kept == 0x80);
+        }
+        Err(User32Case::ExtendedStyle) => assert!(ex_style != 0 && (body != 0 || ex_style != 0x80)),
+        Err(case) => assert!(case == User32Case::OtherThanHiddenPopup && ex_style == 0 && body != 0 && !captioned),
+    }
+}
+
+/// スクリーンセーバーの設定の操作 (0x10・0x11) は測った引数だけを受け、読む・断る・受けるを引数だけで決める。任意の引数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_saver() {
+    use crate::win::user32::spi::{Saver, saver};
+    let (action, param, null, flags): (u32, u32, bool, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    match saver(action, param, null, flags) {
+        Ok(None) => assert!(action != 0x10 && action != 0x11),
+        Ok(Some(Saver::Read)) => assert!(action == 0x10 && param == 0 && !null && flags <= 3),
+        Ok(Some(Saver::NoPlace)) => assert!(action == 0x10 && param == 0 && null && flags == 0),
+        Ok(Some(Saver::Accepted)) => assert!(action == 0x11 && param <= 1 && (flags == 0 || flags == 2)),
+        Ok(Some(Saver::Refused)) => assert!(action == 0x11 && param == 5 && (flags == 0 || flags == 2)),
+        Err(User32Case::UnmeasuredUiParam) => assert!((action == 0x10 && param != 0) || (action == 0x11 && param > 1 && param != 5)),
+        Err(case) => {
+            assert!(case == User32Case::UnmeasuredWinIni);
+            assert!((action == 0x10 && (flags > 3 || (null && flags != 0))) || (action == 0x11 && flags & !2 != 0));
+        }
     }
 }
 
@@ -376,8 +402,8 @@ fn user_style_change_asks() {
     match answer {
         Ok(true) => assert!(old != new && measured && !asked),
         Ok(false) => assert!(old == new || (measured && asked)),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Err(User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -425,24 +451,91 @@ fn user_changing_sizes() {
     } else if style & 0xC000_0000 == 0x8000_0000 {
         Ok(false)
     } else {
-        Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
+        Err(User32Case::WindowPosSizeOtherStyle)
     };
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 
-/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、形だけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
-    use crate::win::cases::User32Case;
     let visible: bool = kani::any();
     let style: u32 = kani::any();
-    let repaint: bool = kani::any();
-    let result = crate::win::user32::place::move_window_case(visible, style, repaint);
-    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    let result = crate::win::user32::place::move_window_case(visible, style);
+    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     assert_eq!(result.is_ok(), measured);
     if visible {
         assert_eq!(result, Err(User32Case::MoveVisibleWindow));
+    }
+}
+
+/// 隠れたウィンドウの動かし方の旗: 変わらない位置と大きさに SWP_NOMOVE・SWP_NOSIZE とクライアントの印を足し、大きさが変わる
+/// ときだけ WM_NCCALCSIZE を送る。全ての組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_move() {
+    use crate::win::user32::place::{HiddenMove, hidden_move};
+    let (moved, sized): (bool, bool) = (kani::any(), kani::any());
+    let keep = |kept: bool, bits: u32| if kept { bits } else { 0 };
+    let expected = 0x1C | keep(!sized, 0x0801) | keep(!moved, 0x1002);
+    match hidden_move(moved, sized) {
+        HiddenMove::Same => assert!(!moved && !sized),
+        HiddenMove::Moved { placed } => assert!(moved && !sized && placed == expected),
+        HiddenMove::Sized { calc, placed } => assert!(sized && placed == expected && calc == placed | 0x1800),
+    }
+}
+
+/// 活性にせずに見せる測った形: 題名の欄・システムメニュー・最小化のボタンのある、メニューも大きさも無いポップアップで、他に
+/// 見えるウィンドウが無い。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_quiet_show_case() {
+    let style: u32 = kani::any();
+    let (menu, empty, alone): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let result = crate::win::user32::place::quiet_show_case(style, menu, empty, alone);
+    let popup = style & !0x1200_0000 == 0x84CA_0000;
+    assert_eq!(result.is_ok(), popup && !menu && empty && alone);
+    if !popup || menu {
+        assert_eq!(result, Err(User32Case::QuietShowOtherStyle));
+    }
+}
+
+/// RedrawWindow は隠れたウィンドウの全体への二つの旗だけを通す。任意の旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_redraw_hidden() {
+    let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
+    let measured = crate::win::user32::paint::redraws_nothing(visible, whole, flags);
+    assert_eq!(measured, !visible && whole && (flags == 0x485 || flags == 0x585));
+}
+
+/// スクロールの範囲: 中身の無い範囲を片方に置くと、もう片方も空なら範囲の入れ物ごと無くなる。置いた側の大きさは 1 以下。
+/// 任意の範囲と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_scroll_set_empty() {
+    use crate::win::user32::scroll::{Bar, Bars, Side, set_empty};
+    let any = || Bar { min: kani::any(), max: kani::any(), page: kani::any(), pos: kani::any() };
+    let old = if kani::any() { Some(Bars { horizontal: any(), vertical: any() }) } else { None };
+    let side = if kani::any() { Side::Horizontal } else { Side::Vertical };
+    let page: u32 = kani::any();
+    let other = |bars: Bars| match side {
+        Side::Horizontal => bars.vertical,
+        Side::Vertical => bars.horizontal,
+    };
+    let kept = old.map_or(Bar { min: 0, max: 100, page: 0, pos: 0 }, other);
+    match set_empty(old, side, page) {
+        None => assert!(kept.min == 0 && kept.max == 0),
+        Some(bars) => {
+            assert_eq!(other(bars), kept);
+            assert!(kept.min != 0 || kept.max != 0);
+            let set = match side {
+                Side::Horizontal => bars.horizontal,
+                Side::Vertical => bars.vertical,
+            };
+            assert_eq!(set, Bar { min: 0, max: 0, page: if page == 0 { 0 } else { 1 }, pos: 0 });
+        }
     }
 }
 
@@ -457,8 +550,8 @@ fn user_window_proc_target() {
             assert_eq!(target, proc);
             assert!(proc != 0 && !wide);
         }
-        Err(crate::win::cases::User32Case::NullWindowProc) => assert_eq!(proc, 0),
-        Err(crate::win::cases::User32Case::WideClass) => assert!(proc != 0 && wide),
+        Err(User32Case::NullWindowProc) => assert_eq!(proc, 0),
+        Err(User32Case::WideClass) => assert!(proc != 0 && wide),
         Err(_) => panic!("測っていない理由"),
     }
 }
@@ -482,7 +575,6 @@ fn user_nc_destroy_target() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_shown_move_case() {
-    use crate::win::cases::User32Case;
     let style: u32 = kani::any();
     let visible: bool = kani::any();
     let menu: bool = kani::any();

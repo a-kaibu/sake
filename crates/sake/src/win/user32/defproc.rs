@@ -28,6 +28,9 @@ pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
 pub(super) const WM_GETICON: u32 = 0x007F;
 const WM_SETICON: u32 = 0x0080;
+/// WM_SETFONT・WM_GETFONT (既定の処理は字体を持たず、何もせず 0。Windows 実機 guest/flatsb.golden)。
+const WM_SETFONT: u32 = 0x0030;
+const WM_GETFONT: u32 = 0x0031;
 pub(super) const ICON_SMALL: u32 = 0;
 pub(super) const ICON_BIG: u32 = 1;
 pub(super) const ICON_SMALL2: u32 = 2;
@@ -226,7 +229,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
         }
         WM_CLOSE => begin_destroy(ctx, hwnd, 0),
-        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
+        // クライアントの大きさが変われば WM_SIZE、位置が変われば WM_MOVE を送る (Windows 実機 guest/sdlwindow.golden・flatsb.golden)。位置と大きさが共に
         // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
         // 付け外しした SetMenu)。
         WM_WINDOWPOSCHANGED => {
@@ -241,7 +244,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => vec![Step::Send(origin)],
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
@@ -307,7 +310,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
-        WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
+        WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
         | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),

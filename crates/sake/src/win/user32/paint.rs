@@ -218,7 +218,7 @@ pub struct Painting {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
-fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
+pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -378,4 +378,37 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
     let send = Send { hwnd: Hwnd(hwnd), message: WM_PAINT, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Nothing };
     seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(TRUE))
+}
+
+/// 測った、隠れたウィンドウの全体への RedrawWindow の旗: RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME と、それに
+/// RDW_UPDATENOW を足したもの (Windows 実機 guest/flatsb.golden の redraw)。
+const REDRAW_FLAGS: [u32; 2] = [0x0485, 0x0585];
+
+/// RedrawWindow が何もしないと測った形か: 隠れた (`visible` が偽) ウィンドウの全体 (`whole`) への [`REDRAW_FLAGS`]。
+///
+/// # 契約
+/// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_redraw_hidden)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
+pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
+    let [plain, now] = REDRAW_FLAGS;
+    !visible && whole && (flags == plain || flags == now)
+}
+
+/// # 契約
+/// - 拒む: 呼んだスレッドのウィンドウでない、[`redraws_nothing`] でない形なら `End`
+/// - 後: 隠れたウィンドウには描き直すものが無いので、何も送らず最後のエラーを変えずに TRUE @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "RedrawWindow";
+    own(ctx, API, hwnd)?;
+    if !redraws_nothing(super::family::shown(ctx.dll(), Hwnd(hwnd)), rect == 0 && region == 0, flags) {
+        return Err(unsupported(API, User32Case::RedrawForm));
+    }
+    Ok(Reply::Return(TRUE))
 }

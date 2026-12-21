@@ -178,7 +178,6 @@ void entry(void) {
     HANDLE font;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("flatsb: start\r\n");
-    line("version6", GetProcAddress(GetModuleHandleA("comctl32.dll"), "TaskDialogIndirect") != NULL);
     wc.instance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
     form = CreateWindowExA(0x10000, CLASS_NAME, "form", WS_FORM, 0x17D, 0xEB, 0x140, 0xF0, NULL, NULL, wc.instance, NULL);

@@ -7,11 +7,14 @@
 //! フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (既定の処理が WM_SIZE を送る) の順に
 //! 送る。DWM の WM_DWMNCRENDERINGCHANGED は作ったときに投函してある。
 //!
-//! 隠れた枠つきの重なるウィンドウへの MoveWindow (e155 の体験版。guest/movewin.golden) は、WM_WINDOWPOSCHANGING
-//! (SWP_NOZORDER | SWP_NOACTIVATE。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が変わらなければそれで終える。
-//! 変われば WM_NCCALCSIZE (wParam 1。WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を
-//! 足したもの)、WM_WINDOWPOSCHANGED (隠れているので SWP_NOREDRAW を足す。既定の処理が WM_MOVE と WM_SIZE を送る) を送り、
+//! 隠れた枠つきの重なるウィンドウへの MoveWindow (e155 の体験版。guest/movewin.golden) と SetWindowPos(SWP_NOZORDER |
+//! SWP_NOACTIVATE) (b502 の体験版。guest/flatsb.golden) は、WM_WINDOWPOSCHANGING (SWP_NOZORDER | SWP_NOACTIVATE。既定の処理が
+//! WM_GETMINMAXINFO を送る) を送り、長方形が変わらなければそれで終える。変わればその後の列は [`hidden_move`] の通りで、
 //! まだ題名の欄のアイコンを尋ねていないウィンドウなら尋ねる ([`super::caption::ask_icons`])。
+//!
+//! 大きさ 0 の隠れた題名の欄のあるポップアップを、活性にせずに見せる SetWindowPos ([`SHOW_QUIET`]。Delphi の TApplication を
+//! 見せる b502 の体験版。guest/toolpopup.golden) は WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED だけを送り、アイコンを
+//! まだなら尋ねる。もう一度呼べば WM_WINDOWPOSCHANGING だけを送る。
 //!
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
@@ -90,8 +93,8 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Opt
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、(見えない親の同じ親のコントロール同士の重ね順と枠を変える組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`move_hidden`]・[`show_quiet`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
+/// - 後: 見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は [`move_hidden`]、[`SHOW_QUIET`] は [`show_quiet`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -116,8 +119,12 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }
-    if flags == SWP_NOZORDER {
-        return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
+    let given = [x, y, cx, cy].map(u32::cast_signed);
+    match flags {
+        SWP_NOZORDER => return move_shown(ctx, hwnd, given),
+        MOVE_FLAGS => return move_hidden(ctx, API, hwnd, given),
+        SHOW_QUIET => return show_quiet(ctx, hwnd, given),
+        _ => {}
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if after != HWND_NOTOPMOST {
@@ -138,7 +145,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
-    let requested = [x, y, cx, cy].map(u32::cast_signed);
+    let requested = given;
     let steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(requested, flags), Check::Nothing),
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
@@ -256,69 +263,189 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<
 /// WS_CHILD。
 const WS_CHILD: u32 = 0x4000_0000;
 /// MoveWindow の WM_WINDOWPOSCHANGING の旗 (SWP_NOZORDER | SWP_NOACTIVATE。Windows 実機 guest/movewin.golden)。
-const MOVE_FLAGS: u32 = SWP_NOZORDER | 0x0010;
+const MOVE_FLAGS: u32 = SWP_NOZORDER | SWP_NOACTIVATE;
+/// SWP_NOSIZE・SWP_NOACTIVATE。
+const SWP_NOSIZE: u32 = 0x0001;
+const SWP_NOACTIVATE: u32 = 0x0010;
 /// 隠れたウィンドウを動かした WM_WINDOWPOSCHANGED の旗 (MOVE_FLAGS に SWP_NOREDRAW)。
 const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
-/// 隠れたウィンドウを動かす WM_NCCALCSIZE の WINDOWPOS の旗 (MOVED_HIDDEN に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE)。
-const MOVE_CALC: u32 = MOVED_HIDDEN | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
+/// 活性にせずに見せる SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
+const SHOW_QUIET: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+/// [`SHOW_QUIET`] で見せた WM_WINDOWPOSCHANGED の旗 (SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE と、見えるようになった印。Windows 実機)。
+const SHOWN_QUIET: u32 = SHOW_QUIET | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | 0x1000_0000;
 
-/// MoveWindow で動かせると測ったウィンドウか: 隠れた、題名の欄があり親の無い (重なる) ウィンドウを、描き直しを求めて
-/// (`repaint` が真) 動かす形。
+/// 隠れたウィンドウの長方形の変わり方と、送る WINDOWPOS の旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum HiddenMove {
+    /// 変わらない: 他には何も送らない。
+    Same,
+    /// 位置だけが変わる: WM_NCCALCSIZE を送らずに WM_WINDOWPOSCHANGED (旗 `placed`)。
+    Moved {
+        /// WM_WINDOWPOSCHANGED の旗。
+        placed: u32,
+    },
+    /// 大きさが変わる: WM_NCCALCSIZE (旗 `calc`) と WM_WINDOWPOSCHANGED (旗 `placed`)。
+    Sized {
+        /// WM_NCCALCSIZE の WINDOWPOS の旗。
+        calc: u32,
+        /// WM_WINDOWPOSCHANGED の旗。
+        placed: u32,
+    },
+}
+
+/// 隠れたウィンドウの長方形が、位置 (`moved`) と大きさ (`sized`) のどちらを変えるかから、変わり方と旗。
 ///
 /// # 契約
-/// - 拒む: 見える、題名の欄が無い、ポップアップか子、描き直しを求めないなら、その場合 @kani(user_move_window_case)
+/// - 拒む: なし
+/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は [`MOVED_HIDDEN`] に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE と SWP_NOCLIENTMOVE を足したもの。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place) @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_hidden_move)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool, bool) -> HiddenMove)]
+pub(in crate::win::user32) const fn hidden_move(moved: bool, sized: bool) -> HiddenMove {
+    match (moved, sized) {
+        (false, false) => HiddenMove::Same,
+        (true, false) => HiddenMove::Moved { placed: MOVED_HIDDEN | SWP_NOSIZE | seq::SWP_NOCLIENTSIZE },
+        (false, true) => {
+            let placed = MOVED_HIDDEN | SWP_NOMOVE | seq::SWP_NOCLIENTMOVE;
+            HiddenMove::Sized { calc: placed | seq::SWP_NOCLIENTSIZE, placed }
+        }
+        (true, true) => HiddenMove::Sized { calc: MOVED_HIDDEN | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed: MOVED_HIDDEN },
+    }
+}
+
+/// 活性にせずに見せる SetWindowPos ([`SHOW_QUIET`]) で測ったウィンドウか: 題名の欄がありメニューの無い (`menu` が偽)、
+/// 大きさ 0 の (`empty`) ポップアップで、他に見えるウィンドウが無い (`alone`)。
+///
+/// # 契約
+/// - 拒む: 題名の欄の無いかポップアップでないかメニューのあるウィンドウ、大きさのあるウィンドウ、他に見えるウィンドウがあるときは、その場合 @kani(user_quiet_show_case)
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn move_window_case(visible: bool, style: u32, repaint: bool) -> Result<(), User32Case> {
+#[flux_rs::spec(fn(u32, bool, bool, bool) -> Result<(), User32Case>)]
+pub(in crate::win::user32) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: bool) -> Result<(), User32Case> {
+    if !super::frame::is_captioned_popup(style & !super::frame::WS_VISIBLE) || menu {
+        return Err(User32Case::QuietShowOtherStyle);
+    }
+    if !empty {
+        return Err(User32Case::QuietShowWithArea);
+    }
+    if !alone {
+        return Err(User32Case::QuietShowAmongVisible);
+    }
+    Ok(())
+}
+
+/// SetWindowPos([`SHOW_QUIET`]) でウィンドウを活性にせずに見せる。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、[`quiet_show_case`] の拒む形なら `End`
+/// - 後: WM_WINDOWPOSCHANGING (渡した位置と大きさ `given`) を送り、見えていればそれで終えて最後のエラーを変えない。隠れていれば見せて WM_WINDOWPOSCHANGED を送り、まだならアイコンを尋ねる。どちらも TRUE @test(sake::guests toolpopup::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4]) -> Result<Reply, End>)]
+fn show_quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4]) -> Result<Reply, End> {
+    const API: &str = "SetWindowPos";
+    let at = ctx.at();
+    let handle = Hwnd(hwnd);
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let alone = ctx.dll().windows.iter().all(|(other, state)| *other == handle || !state.visible);
+    quiet_show_case(window.style, window.menu.is_some(), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
+    let (visible, asked) = (window.visible, window.caption_icons_asked);
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
+    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect: given, flags: SHOW_QUIET }))];
+    if !visible {
+        steps.push(Step::Effect(Effect::Show(handle)));
+        steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: SHOWN_QUIET }));
+        if !asked {
+            steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
+        }
+    }
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// MoveWindow と SetWindowPos([`MOVE_FLAGS`]) で動かせると測ったウィンドウか: 隠れた、題名の欄があり親の無い (重なる) ウィンドウ。
+///
+/// # 契約
+/// - 拒む: 見える、題名の欄が無い、ポップアップか子なら、その場合 @kani(user_move_window_case)
+/// - 後: 測った形なら `Ok(())`
+///
+/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
+#[flux_rs::spec(fn(bool, u32) -> Result<(), User32Case>)]
+pub(in crate::win::user32) const fn move_window_case(visible: bool, style: u32) -> Result<(), User32Case> {
     if visible {
         return Err(User32Case::MoveVisibleWindow);
     }
     if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
         return Err(User32Case::MoveOtherStyle);
     }
-    if !repaint {
-        return Err(User32Case::MoveWithoutRepaint);
-    }
     Ok(())
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`move_window_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
-/// - 後: 移す先の長方形を覚えて WM_WINDOWPOSCHANGING を送り、長方形が今と同じならそれで終え、違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、まだならアイコンを尋ねる段を送る列を始めて TRUE。最後のエラーはアイコンを尋ねる段の他は変えない (Windows 実機 guest/movewin.golden) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、描き直しを求めない、[`move_hidden`] の拒むものなら `End`
+/// - 後: [`move_hidden`] の列を始めて TRUE (Windows 実機 guest/movewin.golden) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
-/// - 順序: 移す先を覚えてから列を始める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "MoveWindow";
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
+    if window.thread != ctx.at().thread {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
-    move_window_case(window.visible, window.style, repaint != 0).map_err(|case| unsupported(API, case))?;
-    let [left, top, width, height] = [x, y, cx, cy].map(u32::cast_signed);
-    let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
-    let limits = super::frame::min_max(super::frame::window_insets(API, window)?);
-    if super::frame::track(target, &limits) != Some(target) {
-        return Err(unsupported(API, User32Case::MoveTracked));
+    if repaint == 0 {
+        return Err(unsupported(API, User32Case::MoveWithoutRepaint));
     }
-    let unchanged = target == window.window;
+    move_hidden(ctx, API, hwnd, [x, y, cx, cy].map(u32::cast_signed))
+}
+
+/// 隠れたウィンドウを `rect` (左、上、幅、高さ) に置く (MoveWindow と SetWindowPos([`MOVE_FLAGS`]) の `api`)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、[`move_window_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
+/// - 後: 移す先の長方形を覚えて WM_WINDOWPOSCHANGING を送り、[`hidden_move`] の列と、変わったときはまだならアイコンを尋ねる段を始めて TRUE。最後のエラーはアイコンを尋ねる段の他は変えない (Windows 実機 guest/movewin.golden・flatsb.golden) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
+/// - 順序: 移す先を覚えてから列を始める
+///
+/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, [i32; 4]) -> Result<Reply, End>)]
+fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, rect: [i32; 4]) -> Result<Reply, End> {
+    let at = ctx.at();
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    move_window_case(window.visible, window.style).map_err(|case| unsupported(api, case))?;
+    let [left, top, width, height] = rect;
+    let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
+    let limits = super::frame::min_max(super::frame::window_insets(api, window)?);
+    if super::frame::track(target, &limits) != Some(target) {
+        return Err(unsupported(api, User32Case::MoveTracked));
+    }
+    let now = window.window;
+    let change = hidden_move((now.left, now.top) != (left, top), now.size() != target.size());
     let asked = window.caption_icons_asked;
     let handle = Hwnd(hwnd);
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect: [left, top, width, height], flags: MOVE_FLAGS }), Check::Nothing)];
-    if unchanged {
-        steps.push(Step::Effect(Effect::Unplace(handle)));
-        return seq::run(ctx, at.thread, steps, Done::Value(TRUE));
+    let changed = |flags| send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags }, Check::Nothing);
+    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: MOVE_FLAGS }), Check::Nothing)];
+    match change {
+        HiddenMove::Same => {
+            steps.push(Step::Effect(Effect::Unplace(handle)));
+            return seq::run(ctx, at.thread, steps, Done::Value(TRUE));
+        }
+        HiddenMove::Moved { placed } => {
+            steps.push(Step::Effect(Effect::Carry(handle)));
+            steps.push(changed(placed));
+        }
+        HiddenMove::Sized { calc, placed } => {
+            steps.push(send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: calc }, Check::CalcSize(handle)));
+            steps.push(changed(placed));
+        }
     }
-    steps.push(send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: MOVE_CALC }, Check::CalcSize(handle)));
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: MOVED_HIDDEN }, Check::Nothing));
     if !asked {
         steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
     }

@@ -820,7 +820,6 @@ unsupported = [
     "User32Case::ResourceIdTitle",
     "User32Case::NameOver256Bytes",
     "User32Case::DestroyDyingWindow",
-    "User32Case::ClientMoveOnly",
     "User32Case::ActivateInactiveWindow",
     "Gdi32Case::ClassBrushSystemColor",
     "Gdi32Case::ClassBrushNotBrush",

@@ -3,6 +3,7 @@
  * 有効にせずに見せる SetWindowPos。体験版 b502b06fe9f1 (QLIE、Delphi の Forms の AllocateHWnd) は、既定の手続きのクラス
  * TPUtilWindow をこの様式で持ち主なしに作り、SetWindowLongA(GWL_WNDPROC) で手続きを替え、アプリのウィンドウ (様式 0x84CA0000、
  * 大きさ 0) を SetWindowPos (NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | SHOWWINDOW) で見せる。
+ * 終わりに同じ様式のウィンドウを ShowWindow で活性にし、GetActiveWindow がそれを返し、壊せば NULL に戻ることを見る。
  *
  * 手続きは受けたときの最後のエラーを保つ (書き出しが変えないように)。それぞれの答え、最後のエラー (前に 1234)、届いたメッセージ、長方形と様式を書く。
  */
@@ -15,6 +16,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 
 #define MARK 1234u
 #define GWL_WNDPROC (-4)
@@ -161,6 +163,11 @@ void entry(void) {
     SetLastError(MARK);
     end("app.destroy", (DWORD)DestroyWindow(app));
     logging = 0;
+    app = CreateWindowExA(0, "SakeTool", "app", 0x84CA0000u, 0x200, 0x180, 0, 0, NULL, NULL, wc.instance, NULL);
+    ShowWindow(app, 10);
+    state("app.activated", app);
+    DestroyWindow(app);
+    end("active.after", (DWORD)GetActiveWindow());
     put("toolpopup: exit\r\n");
     ExitProcess(42);
 }

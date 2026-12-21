@@ -236,6 +236,9 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
+    /// 移す先の長方形 ([`super::User::placing`]) へ、クライアントの大きさを変えずにウィンドウを運び、移す先を忘れる
+    /// (位置だけを変える MoveWindow は WM_NCCALCSIZE を送らない。Windows 実機 guest/flatsb.golden)。
+    Carry(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。

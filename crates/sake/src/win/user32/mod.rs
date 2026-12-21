@@ -32,6 +32,7 @@ pub(super) mod bitmap;
 pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
+pub(crate) mod scroll;
 pub(crate) mod spi;
 pub(crate) mod monitors;
 pub(crate) mod atoms;
@@ -362,6 +363,8 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
+    /// 標準のスクロールバーの範囲 (一度も置いていないか、両方が空になったら無い)。
+    pub scroll: Option<scroll::Bars>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -802,7 +805,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -833,6 +836,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &rects::APIS,
     &resource::APIS,
     &bitmap::APIS,
+    &scroll::APIS,
     &spi::APIS,
     &syscolor::APIS,
     &wintext::APIS,

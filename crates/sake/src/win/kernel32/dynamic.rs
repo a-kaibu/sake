@@ -542,7 +542,7 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// 関数のアドレスを返す。
 ///
 /// # 契約
-/// - 拒む: 表の DLL の序数は `Unsupported`
+/// - 拒む: 表の DLL の序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前は `Unsupported`
 /// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -602,6 +602,8 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     let target = match table_symbol(&stem, &text) {
         Lookup::Api(spec) => GateTarget::Api(spec),
         Lookup::Missing => GateTarget::Missing { module: module_file(&stem), symbol: text },
+        // コモンコントロール版 6 は 5.82 に無い関数 (TaskDialogIndirect など) も export する。その表は測っていない。
+        Lookup::Absent if stem == "comctl32" && needs::common_controls_6(ctx)? => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
         Lookup::Absent => return ctx.fail(PROC_NOT_FOUND, 0),
         Lookup::Unmeasured => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
     };
