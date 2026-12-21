@@ -40,19 +40,16 @@ fn dsound_notification_distance() {
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
 }
 
-/// DSBUFFERDESC の大きさは 0x14 がどちらの版でも短い形、0x24 は 8 の装置だけが算法つきの形、他は止める。
+/// DSBUFFERDESC の大きさは 0x14 が短い形、0x24 が算法つきの形、他は止める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
-    use super::Version;
     use super::version::{DescShape, desc_shape};
     let size: u32 = kani::any();
-    let eight: bool = kani::any();
-    let version = if eight { Version::Eight } else { Version::Seven };
-    let shape = desc_shape(version, size);
+    let shape = desc_shape(size);
     assert_eq!(shape == Some(DescShape::Short), size == 0x14);
-    assert_eq!(shape == Some(DescShape::WithAlgorithm), eight && size == 0x24);
-    assert_eq!(shape.is_none(), size != 0x14 && !(eight && size == 0x24));
+    assert_eq!(shape == Some(DescShape::WithAlgorithm), size == 0x24);
+    assert_eq!(shape.is_none(), size != 0x14 && size != 0x24);
 }
 
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。

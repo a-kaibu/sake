@@ -1,6 +1,7 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{CharRange, FontFile, Panose};
+use super::{CharRange, FontFile, Panose, ScanControl};
+use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
 fn gothic() -> FontFile {
@@ -55,4 +56,44 @@ fn the_pgothic_advances_follow_hmtx() {
     );
     let gothic_letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.faces[0].advances[usize::from(glyph(&file, 0, ch))])).sum();
     assert_eq!(gothic_letters, 6656);
+}
+
+#[test]
+fn the_outlines_keep_their_control_points() {
+    let file = gothic();
+    let read = |ch: char| -> Vec<Vec<(i16, i16, bool)>> {
+        let contours = file.contours(&file.faces[0], glyph(&file, 0, ch)).unwrap();
+        contours.iter().map(|contour| contour.iter().map(|point| (point.x, point.y, point.on)).collect()).collect()
+    };
+    assert_eq!(read('|'), [[(74, 220, true), (74, -35, true), (54, -35, true), (54, 220, true)]]);
+    let paren = [(68, 26, false), (18, -23, true), (7, -12, true), (53, 31, false), (53, 92, true), (53, 153, false), (7, 196, true), (18, 207, true), (68, 158, false), (68, 92, true)];
+    assert_eq!(read(')'), [paren]);
+    assert_eq!(read(' '), Vec::<Vec<(i16, i16, bool)>>::new());
+}
+
+#[test]
+fn the_small_sizes_use_bitmaps_and_instructions() {
+    for face in &gothic().faces {
+        assert_eq!(face.behaviors, [(9, 9), (20, 5), (65535, 11)]);
+        assert_eq!(face.strikes, (7..=22).collect::<Vec<u8>>());
+        assert!((1..23).all(|ppem| !face.draws_plain_outlines(ppem)));
+        assert!((23..300).all(|ppem| face.draws_plain_outlines(ppem)));
+    }
+}
+
+#[test]
+fn the_scan_control_comes_from_the_prep_program() {
+    for face in &gothic().faces {
+        assert_eq!(face.scan_control, Some(ScanControl { filled: 64, stubs: 17 }));
+        assert_eq!([17, 18, 64, 65].map(|ppem| face.dropout(ppem)), [None, Some(Dropout::WithoutStubs), Some(Dropout::WithoutStubs), Some(Dropout::Off)]);
+    }
+    let program = ScanControl { filled: 0x1234, stubs: 0x56 }.program();
+    assert_eq!(ScanControl::read(&program), Some(ScanControl { filled: 0x1234, stubs: 0x56 }));
+    // 一つでも違う命令や短い prep は断る。
+    for at in (0..program.len()).filter(|at| !matches!(at, 3 | 4 | 9 | 10)) {
+        let mut other = program;
+        other[at] ^= 0x04;
+        assert_eq!(ScanControl::read(&other), None, "{at}");
+    }
+    assert_eq!(ScanControl::read(&program[..33]), None);
 }
