@@ -38,7 +38,7 @@ jobs:
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: trials
+          shared-key: sake-release
           cache-on-failure: true
           save-if: false
       - name: store
