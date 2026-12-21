@@ -184,3 +184,23 @@ fn x87_carried_c1_reads_the_values_before_the_homes_change() {
         }
     }
 }
+
+/// x87 FADD のメモリ入力が SNaN なら、ST0 の QNaN を選んで IE を立てる。
+/// 同じ入力の quiet bit だけを立てると、大きい payload の方を選び、IE は立てない。
+/// AMD EPYC 9V74 の x87 命令で、結果の全ビットと IE を確かめた。
+#[test]
+fn x87_memory_signaling_nan_keeps_the_quiet_operand_payload() {
+    use sake_cpu::f80::F80;
+
+    let quiet = 0x7FF8_0000_0000_0001_u64;
+    let quiet_larger = 0x7FF8_0000_0000_0100_u64;
+    let signaling_larger = 0x7FF0_0000_0000_0100_u64;
+    let body = [0xDC, 0x44, 0x24, 0xF8]; // fadd qword [esp-8]
+    for (source, expected, invalid) in [(signaling_larger, quiet, 1), (quiet_larger, quiet_larger, 0)] {
+        let data = source.to_le_bytes();
+        let (ram, cpu) = entry(&body, &[(8, &data)], &[f64::from_bits(quiet)], 0x037F, 0);
+        let (_, got) = super::harness::same_for(&mut super::harness::direct(), &ram, cpu, None, 1);
+        assert_eq!(got.fpu.st(0), Some(F80::from_f64_bits(expected).value));
+        assert_eq!(got.fpu.status() & 0x3F, invalid);
+    }
+}
