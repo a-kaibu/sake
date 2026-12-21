@@ -142,7 +142,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    let answer = token_answer(access, class, length, ctx.core().elevated).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
+    let answer = token_answer(access, class, length, ctx.core().start.elevated).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
     match answer {
         Answer::Value(value) => abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?,
         Answer::Short => {}

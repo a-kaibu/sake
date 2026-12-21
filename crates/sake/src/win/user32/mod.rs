@@ -46,6 +46,7 @@ mod changes;
 pub(crate) mod msgwait;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
+mod shown;
 pub use self::queue::{Queue, Queues};
 pub(crate) mod sent;
 #[cfg(kani)]

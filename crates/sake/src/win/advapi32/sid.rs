@@ -141,7 +141,7 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
     let mut bytes = [0u8; 16];
     abi::read_into(ctx.process(), ctx.env(), Va::new(sid), &mut bytes).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
     let [h0, h1, h2, h3, h4, h5, h6, h7, f0, f1, f2, f3, t0, t1, t2, t3] = bytes;
-    let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]), ctx.core().elevated)
+    let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]), ctx.core().start.elevated)
         .ok_or(unsupported(API, Advapi32Case::UnmeasuredMembership))?;
     abi::write_u32(ctx.process(), ctx.env(), Va::new(member_out), u32::from(member)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))

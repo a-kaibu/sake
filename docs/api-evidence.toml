@@ -1805,3 +1805,9 @@ apis = ["kernel32!CopyFileA"]
 clauses = []
 kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user32_shown"
+domain = "user32 window activation"

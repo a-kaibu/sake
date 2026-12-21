@@ -523,9 +523,7 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
     const API: &str = "CreateWindowExA";
     // WS_VISIBLE で作るウィンドウは、作る列の後で ShowWindow(SW_SHOW) と同じ列を送る (guest/createvis.golden)。
     let visible = ctx.dll().creating.get(&hwnd).is_some_and(|args| args.get(3).is_some_and(|style| style & super::frame::WS_VISIBLE != 0));
-    if visible && (!ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some()) {
-        return Err(unsupported(API, User32Case::VisibleUnderOtherForeground));
-    }
+    let shown = if visible { Some(visible_shown(ctx).ok_or(unsupported(API, User32Case::VisibleUnderOtherForeground))?) } else { None };
     let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.life = Life::Alive;
@@ -538,10 +536,33 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
         let (user, _, env) = ctx.parts();
         super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
     }
-    if visible {
-        return super::seq::run(ctx, thread, super::input::api::empty_popup_steps(hwnd), super::seq::Done::Value(hwnd.0));
+    if let Some(shown) = shown {
+        return super::seq::run(ctx, thread, super::input::api::empty_popup_steps(hwnd, shown), super::seq::Done::Value(hwnd.0));
     }
     Ok(Reply::Return(hwnd.0))
+}
+
+/// 今のプロセスが WS_VISIBLE で作るウィンドウの見せ方 ([`super::shown::shown`])。測っていない組なら `None`。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: ホストのフォーカス、活性のウィンドウ (無い・他のプロセスの前面でないもの・他)、プロセスが前面を取れるかで決めた見せ方 @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>) -> Option<super::shown::Shown>)]
+fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> Option<super::shown::Shown> {
+    let (focused, behind, active) = (ctx.dll().desktop.focused, ctx.dll().desktop.behind, ctx.dll().desktop.active);
+    let (process, foreground) = (ctx.core().process, ctx.core().start.foreground);
+    let active = match active {
+        None => super::shown::Active::None,
+        Some(active) => {
+            let thread = ctx.dll().windows.get(&active).map(|window| window.thread);
+            let owner = thread.and_then(|thread| ctx.env().kernel.process_of(thread).ok());
+            if behind && owner.is_some_and(|owner| owner != process) { super::shown::Active::OtherBehind } else { super::shown::Active::Other }
+        }
+    };
+    super::shown::shown(focused, active, foreground)
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。

@@ -23,11 +23,11 @@ impl Core {
     ///
     /// # 契約
     /// - 後: kome のプロセス `process`、ゲストに見せるプロセス ID `pid` の、スレッドもハンドルも
-    ///   モジュールも無い核 (管理者に上げたかは `elevated`)。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///   モジュールも無い核 (起こされ方の権利は `start`)。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, u32, u32, crate::run::CodePage, modules::Libraries, bool) -> Core)]
-    pub(super) fn fresh(process: ProcessId, pid: u32, stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries, elevated: bool) -> Core {
+    #[flux_rs::spec(fn(ProcessId, u32, u32, crate::run::CodePage, modules::Libraries, super::Rights) -> Core)]
+    pub(super) fn fresh(process: ProcessId, pid: u32, stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
         Core {
             process,
             pid,
@@ -53,7 +53,7 @@ impl Core {
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
             message_filter: user32::filter::MessageFilter::default(),
-            elevated,
+            start,
         }
     }
 }
@@ -150,7 +150,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]), launch.elevated);
+        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated, foreground: launch.elevated || self.core.start.foreground });
         let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);

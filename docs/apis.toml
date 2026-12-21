@@ -848,7 +848,6 @@ unsupported = [
     "Gdi32Case::ClassBrushSystemColor",
     "Gdi32Case::ClassBrushNotBrush",
     "User32Case::NcActivateHiddenWithMenu",
-    "User32Case::FirstNcActivateActive",
     "User32Case::PartialNcPaintWithMenu",
     "User32Case::NcPaintInactiveWithMenu",
     "User32Case::DrawWithoutMenuBar",

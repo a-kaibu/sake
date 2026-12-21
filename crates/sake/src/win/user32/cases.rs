@@ -104,7 +104,6 @@ cases! {
         FirstCallUnmeasuredAction = "測っていない操作のプロセスで最初の呼び出し",
         FirstCallUnmeasuredIndex = "測っていない番号のプロセスで最初の呼び出し",
         FirstFrameChangeInProcess = "プロセスで最初に枠を変える SetWindowPos(SWP_FRAMECHANGED)",
-        FirstNcActivateActive = "題名の欄のあるウィンドウで最初の WM_NCACTIVATE が活性にする (wParam が 0 でない)",
         FirstNonClientMetricsAfterUnmeasured = "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS",
         FirstSharedMetricsCall = "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し",
         FocusFromOtherWindow = "別のウィンドウからのフォーカスの移動",
