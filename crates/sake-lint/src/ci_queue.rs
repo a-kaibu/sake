@@ -35,6 +35,8 @@ const MUTANTS_PY: &str = "scripts/ci/mutants.py";
 const KANI_PY: &str = "scripts/ci/kani.py";
 /// CI が全ての証明を解く段と、その照合の自己試験の段。
 const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
+/// 全ての PR が足す台帳が名前の順であることを確かめる段 (末尾に足すと PR どうしが必ず衝突し、CI をやり直す)。
+const LEDGER_ORDER: &str = "        run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check\n";
 /// crate ごとに一度の `cargo kani` の呼び方。
 const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// PR の CI に置かない、shard に分ける変異試験の段。
@@ -117,6 +119,9 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     drafts(&found, report);
+    if !ci.contains(LEDGER_ORDER) {
+        report.add(CI, 1, format!("CI が `{}` を走らせていない (台帳の末尾に足す PR どうしが衝突する)", LEDGER_ORDER.trim()));
+    }
     for step in SHARDED {
         if let Some(at) = ci.lines().position(|row| row.contains(step)) {
             report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
@@ -192,6 +197,11 @@ fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
 /// 自己試験: rust-cache より前に kikizake を target/ の下へ置く。
 fn checkout_before_cache(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen("      # 鍵が部分一致のとき、", "      - run: git clone kikizake target/kikizake-src\n      # 鍵が部分一致のとき、", 1));
+}
+
+/// 自己試験: 台帳の並びを確かめない。
+fn ledgers_unordered(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(LEDGER_ORDER, "        run: true\n"));
 }
 
 /// 自己試験: closed を受けない。
@@ -293,7 +303,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は target/ の下を使う前に戻す",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };
