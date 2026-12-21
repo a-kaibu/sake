@@ -4446,7 +4446,7 @@ module = "user32"
 name = "KillTimer"
 contract = "タイマを消して TRUE。無ければ FALSE で、最後のエラーは変えない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
-verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error, timer.thread.kill"]
+verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error, timer.thread.kill", "timerzero.golden: zero.kill, zero.kill2"]
 
 [[api]]
 module = "kernel32"
@@ -5670,9 +5670,9 @@ verified = ["semaphore.golden: thread.priority, priority.bad, priority.bad.error
 [[api]]
 module = "user32"
 name = "SetTimer"
-contract = "周期 (USER_TIMER_MINIMUM から USER_TIMER_MAXIMUM へ丸める) のタイマを置いて番号を返す。同じウィンドウと番号のタイマは置き換える。hwnd が NULL なら、既存のスレッドのタイマの番号でなければ新しい番号を作る。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::OtherThreadWindowTimer", "User32Case::WindowTimerZero"]
-verified = ["window.golden: timer.set, timer.thread"]
+contract = "周期 (USER_TIMER_MINIMUM から USER_TIMER_MAXIMUM へ丸める) のタイマを置いて番号を返す。同じウィンドウと番号のタイマは置き換える。ウィンドウのタイマの番号 0 は番号 0 のまま置いて 1 を返す。hwnd が NULL なら、既存のスレッドのタイマの番号でなければ新しい番号を作る。成功では最後のエラーを変えない。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::OtherThreadWindowTimer"]
+verified = ["window.golden: timer.set, timer.thread", "timerzero.golden: zero.set, zero.0x00000000, again2.set, again.0x00000001, proczero.0x00000000, one.set"]
 
 [[api]]
 module = "kernel32"

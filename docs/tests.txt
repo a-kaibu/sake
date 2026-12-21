@@ -1250,6 +1250,8 @@ sake::guests timecaps::any_working_host_matches_windows
 sake::guests timecaps::the_default_host_matches_windows
 sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
+sake::guests timerzero::any_working_host_matches_windows
+sake::guests timerzero::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
 sake::guests tmpattr::any_working_host_matches_windows

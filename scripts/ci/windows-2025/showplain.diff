@@ -1,0 +1,8 @@
+--- guest/showplain.golden
++++ windows-2025/showplain
+@@ -32,2 +31,0 @@
+-      proc msg=0x00000282 error=0x00000000 wparam=0x00000002 lparam=0x00000000
+-      ret msg=0x00000282 result=0x00000000
+@@ -65,2 +62,0 @@
+-  proc msg=0x00000282 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+-  ret msg=0x00000282 result=0x00000000
