@@ -281,3 +281,21 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - LCMapStringA (LCMAP_LOWERCASE・LCMAP_UPPERCASE) は成功すると、UTF-16 で 128 文字までの列は最後のエラーを変えず、長い列は 0 にする。足りない入れ物は入る文字まで書いて (二バイトの文字は分けない) ERROR_INSUFFICIENT_BUFFER。1252 の ƒ の大文字 U+0191 は 0x83 に戻る。
 - InterlockedCompareExchange は 4 の倍数でない番地でも動き、最後のエラーを変えない。
 - FindFirstFileW は FindFirstFileA と同じ型紙・順・誤り。WIN32_FIND_DATAW の dwReserved0・dwReserved1 には触れない (A は 0 を書く)。
+
+## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
+
+- CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
+- 最初は番号 0 の "[System Process]" (親 0、優先度 0)、次は番号 4 の "System" (親 0、優先度 8)。普通の優先度の自分は 8 (CI の windows-2025 は低めの優先度で動くので 6)。
+- Process32First・Process32Next は成功して最後のエラーを変えない。dwSize と、szExeFile の終わりの 0 の後は書かない。まだ読んでいない写しの Process32Next は最初の項目。写しごとに位置を持つ。
+- 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
+- WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
+- 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
+
+- KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
+- 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
+
+- 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。
