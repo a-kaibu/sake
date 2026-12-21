@@ -42,13 +42,19 @@ fn packed_rle_rules() {
     let mut indexes = [None; 6];
     expand_rle(&code, nibbles, 3, 2, &mut indexes);
     if code[0] == 0 && code[1] == 1 {
-        assert!(indexes.iter().all(Option::is_none));
+        assert_eq!(indexes, [None; 6]);
     }
     if code[0] > 0 {
         let first = if nibbles { code[1] >> 4 } else { code[1] };
         assert_eq!(indexes[0], Some(first));
     }
     if !nibbles {
-        assert!(indexes.iter().all(|slot| slot.is_none_or(|value| code.contains(&value))));
+        let [a, b, c, d, e, f] = code;
+        let from_code = |slot: Option<u8>| match slot {
+            None => true,
+            Some(value) => value == a || value == b || value == c || value == d || value == e || value == f,
+        };
+        let [p0, p1, p2, p3, p4, p5] = indexes;
+        assert!(from_code(p0) && from_code(p1) && from_code(p2) && from_code(p3) && from_code(p4) && from_code(p5));
     }
 }
