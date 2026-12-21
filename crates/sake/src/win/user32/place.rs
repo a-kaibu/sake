@@ -143,24 +143,53 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
-    let requested = [x, y, cx, cy].map(u32::cast_signed);
-    let steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(requested, flags), Check::Nothing),
+    let mut steps = vec![
+        changing(handle, [x, y, cx, cy].map(u32::cast_signed), flags),
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
         Step::Effect(Effect::Show(handle)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_ZORDER), Check::Nothing),
-        Step::Effect(Effect::ActivateBehind(handle)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
+    ];
+    steps.extend(activation_behind(handle));
+    steps.extend([
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
         Step::Effect(Effect::Arranged),
-    ];
+    ]);
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// 後ろの窓を他のアプリのウィンドウにした WM_WINDOWPOSCHANGING (`rect` は左、上、幅、高さ) の段。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `handle` への段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形と旗はどの値でも (段に写すだけ)
+#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Step)]
+const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
+    let pos = Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
+    Step::Send(Send { hwnd: handle, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing })
+}
+
+/// `handle` を、他のアプリを前面に残したまま活性にする段: Z 順の WM_WINDOWPOSCHANGING と、WM_ACTIVATEAPP・WM_NCACTIVATE (0)・
+/// WM_ACTIVATE・フォーカス。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 上の順の段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (段に写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> [Step; 6])]
+fn activation_behind(handle: Hwnd) -> [Step; 6] {
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
+    [
+        changing(handle, [0; 4], SWP_ZORDER),
+        Step::Effect(Effect::ActivateBehind(handle)),
+        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD)),
+        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
+        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
+        Step::FocusIfNone(handle),
+    ]
 }
 
 /// SetWindowPos の SWP_NOZORDER で動かせると測ったウィンドウか: 見えて活性の (`presence`)、題名の欄がありメニューの

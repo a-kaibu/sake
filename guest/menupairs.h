@@ -214,7 +214,6 @@ static BOOL report(const char *name, unsigned short code, int off) {
 /* 文字を集め、漢字でない文字を一文字ずつ計る。 */
 static void prepare(const char *title) {
     WNDCLASSA wc;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put(title);
     /* AppendMenuA の後の最初の GetSystemMetrics の準備は問わないので、先に済ませる。 */
     line("screen", GetSystemMetrics(0) != 0);

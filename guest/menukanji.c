@@ -11,6 +11,7 @@
 
 void entry(void) {
     DWORD j;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare("menukanji: start\r\n");
     alone(kanji, kanji_widths, kanjis);
     report("kanji.all", NO_CODE, runs(NO_CODE, 0, kanji, kanji_widths, kanjis));

@@ -129,5 +129,7 @@ pub(in crate::win::user32) const fn drawn(after_mark: bool, unit: u16) -> (bool,
     (mark, !mark)
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

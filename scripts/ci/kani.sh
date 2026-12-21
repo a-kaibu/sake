@@ -157,10 +157,10 @@ register_batch ui-fixed-0 \
     win::user32::proofs::user_move_window_case \
     win::user32::proofs::user_nc_destroy_target \
     win::user32::proofs::user_shown_move_case \
-    win::user32::proofs::user_menu_mark \
-    win::user32::proofs::user_hidden_move \
-    win::user32::proofs::user_menu_joins \
-    win::user32::proofs::user_ime_switch \
+    win::user32::menu::font::proofs::user_menu_mark \
+    win::user32::place::hidden::proofs::user_hidden_move \
+    win::user32::menu::font::proofs::user_menu_joins \
+    win::user32::ime::proofs::user_ime_switch \
     win::user32::proofs::user_timer_reply
 
 register_batch ui-fixed-1 \

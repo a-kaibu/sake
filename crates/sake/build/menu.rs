@@ -223,7 +223,7 @@ fn pairs(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<
             }
         }
     }
-    if ascii != 95 { Err(format!("0x20 から 0x7E の幅が {ascii} 文字しか無い")) } else { Ok(()) }
+    if ascii == 95 { Ok(()) } else { Err(format!("0x20 から 0x7E の幅が {ascii} 文字しか無い")) }
 }
 
 /// guest/menukanji.txt の、漢字と他の文字の組に字詰めが無いことを確かめる。

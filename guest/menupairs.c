@@ -66,6 +66,7 @@ static const char *const texts[] = {
 void entry(void) {
     DWORD i;
     DWORD j;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare("menupairs: start\r\n");
     put("ascii");
     for (i = 0; i < ASCII; i++) {

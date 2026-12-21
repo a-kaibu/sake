@@ -105,8 +105,8 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair
 sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused
-sake win::user32::menu::font::tests::an_ampersand_needs_a_measured_mark_rule
 sake win::user32::menu::font::tests::the_tables_are_sorted
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
@@ -1056,6 +1056,9 @@ sake::guests menu_matches_japanese_windows
 sake::guests menuchars_matches_japanese_windows
 sake::guests menuicon::any_working_host_matches_windows
 sake::guests menuicon::the_default_host_matches_windows
+sake::guests menupairs::any_working_host_matches_windows
+sake::guests menupairs::the_default_host_matches_windows
+sake::guests menupairs_matches_japanese_windows
 sake::guests menusep::any_working_host_matches_windows
 sake::guests menusep::the_default_host_matches_windows
 sake::guests menustate::any_working_host_matches_windows
@@ -1290,6 +1293,8 @@ sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
 sake::guests swapbutton::any_working_host_matches_windows
 sake::guests swapbutton::the_default_host_matches_windows
+sake::guests swpmenu::any_working_host_matches_windows
+sake::guests swpmenu::the_default_host_matches_windows
 sake::guests swpmove::any_working_host_matches_windows
 sake::guests swpmove::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
@@ -1355,6 +1360,9 @@ sake::guests windir::any_working_host_matches_windows
 sake::guests windir::the_default_host_matches_windows
 sake::guests window::any_working_host_matches_windows
 sake::guests window::the_default_host_matches_windows
+sake::guests winnls::any_working_host_matches_windows
+sake::guests winnls::the_default_host_matches_windows
+sake::guests winnls_matches_japanese_windows
 sake::guests wintext::any_working_host_matches_windows
 sake::guests wintext::the_default_host_matches_windows
 sake::guests wndthread::any_working_host_matches_windows

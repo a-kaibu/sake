@@ -401,34 +401,6 @@ fn user_screen_window() {
     assert_eq!(crate::win::user32::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
 }
 
-/// WINNLSEnableIME は、指したウィンドウか、NULL ならフォーカスのあるウィンドウへだけ送る。任意のハンドルとフォーカスと状態。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_ime_switch() {
-    use crate::win::user32::ime::{Switch, switch};
-    let hwnd: u32 = kani::any();
-    let focus = if kani::any() { Some(crate::win::user32::Hwnd(kani::any())) } else { None };
-    let windows: bool = kani::any();
-    match switch(hwnd, focus, windows) {
-        Ok(Switch::Announce(target)) => assert!(focus == Some(target) && (hwnd == 0 || hwnd == target.0)),
-        Ok(Switch::Untouched) => assert!(hwnd == 0 && focus.is_none() && !windows),
-        Err(User32Case::ImeUnfocusedThread) => assert!(hwnd == 0 && focus.is_none() && windows),
-        Err(User32Case::ImeUnfocusedWindow) => assert!(hwnd != 0 && focus.is_none_or(|focus| focus.0 != hwnd)),
-        Err(_) => unreachable!(),
-    }
-}
-
-/// メニューの書体の合字は ff・fi・fl だけ。任意の二文字。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_menu_joins() {
-    let before: u16 = kani::any();
-    let unit: u16 = kani::any();
-    let pairs = [('f', 'f'), ('f', 'i'), ('f', 'l')].map(|(first, second)| u32::from(first) << 16 | u32::from(second));
-    let pair = u32::from(before) << 16 | u32::from(unit);
-    assert_eq!(crate::win::user32::menu::font::joins(before, unit), pair == pairs[0] || pair == pairs[1] || pair == pairs[2]);
-}
-
 /// ShowCursor の表示の数は見せれば 1 増え、隠せば 1 減る (32 ビットで回る)。任意の数。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -556,63 +528,4 @@ fn user_timer_reply() {
         assert!(got == id);
     }
     assert!(hwnd == 0 || got != 0);
-}
-
-/// メニューの名前の `&` の続き (四つまで) は二つごとに一つ描き、続きの終わりが下線の印になるのは奇数個のときだけ。他の文字は
-/// いつも描き、印を消す。
-#[kani::proof]
-#[kani::unwind(6)]
-fn user_menu_mark() {
-    use crate::win::user32::menu::font::{AMPERSAND, drawn};
-    let count: u8 = kani::any();
-    kani::assume(count <= 4);
-    let (mut mark, mut shown) = (false, 0u8);
-    for _ in 0..count {
-        let (next, draws) = drawn(mark, AMPERSAND);
-        mark = next;
-        shown += u8::from(draws);
-    }
-    assert!(shown == count / 2);
-    assert!(mark == (count % 2 == 1));
-    let unit: u16 = kani::any();
-    kani::assume(unit != AMPERSAND);
-    assert!(drawn(mark, unit) == (false, true));
-}
-
-/// 隠れたウィンドウを動かす SetWindowPos (旗 0) の形と、その WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/swpmenu.golden の
-/// 0x8・0xc・0x80d・0x100e): 任意の様式・活性・長方形で、変わらない位置と大きさだけに印が付き、いつも SWP_NOREDRAW が付く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_hidden_move() {
-    use crate::win::user32::Rect;
-    use crate::win::user32::place::hidden::{HiddenMove, Standing, hidden_move};
-    let style: u32 = kani::any();
-    let visible: bool = kani::any();
-    let menu: bool = kani::any();
-    let standing = match kani::any::<u8>() % 3 {
-        0 => Standing::Active,
-        1 => Standing::Unclaimed,
-        _ => Standing::Elsewhere,
-    };
-    let rect = || Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let (from, to) = (rect(), rect());
-    let measured = !visible && menu && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000;
-    match hidden_move(visible, style, menu, standing, from, to) {
-        Err(_) => assert!(!measured || standing != Standing::Active),
-        Ok(form) => {
-            assert!(measured && standing != Standing::Elsewhere);
-            match (form, form.changed_flags()) {
-                (HiddenMove::Same, flags) => assert!(flags.is_none() && from == to && standing == Standing::Active),
-                (HiddenMove::Placed { moved, sized, activates }, Some(flags)) => {
-                    assert!(from != to && (moved || sized));
-                    assert!(activates == (standing == Standing::Unclaimed));
-                    assert!(!activates || flags == 0x8);
-                    assert!(flags & 0x1002 == if moved { 0 } else { 0x1002 });
-                    assert!(flags & 0x0801 == if sized { 0 } else { 0x0801 });
-                    assert!(flags & !0x1803 == if activates { 0x8 } else { 0xc });
-                }
-                (HiddenMove::Placed { .. }, None) => unreachable!(),
-            }
-        }
-    }
 }

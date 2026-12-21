@@ -5,11 +5,14 @@
 //! 大きさが変われば活性化の前に WM_NCCALCSIZE を、長方形が変われば最後に WM_WINDOWPOSCHANGED (既定の処理が WM_MOVE と WM_SIZE を
 //! 送る) とメニューの行の WM_UAHINITMENU を送る。活性のウィンドウの長方形が変わらなければ WM_WINDOWPOSCHANGING だけを送る。
 
+#[cfg(kani)]
+mod proofs;
+
 use super::super::frame::{WS_CAPTION, WS_POPUP};
 use super::super::input::api::OTHER_APP_WINDOW;
-use super::super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use super::super::input::WM_WINDOWPOSCHANGED;
 use super::super::menu::{INIT_RESULT, WM_UAHINITMENU};
-use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WindowPos};
+use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step};
 use super::super::{Hwnd, Rect, User};
 use super::{SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, WS_CHILD};
 use crate::end::End;
@@ -49,7 +52,8 @@ impl HiddenMove {
     /// WM_WINDOWPOSCHANGED の旗: 変わらないものの印に、隠れているので SWP_NOREDRAW、Z 順が変わらない (活性にしない) なら SWP_NOZORDER。
     ///
     /// # 契約
-    /// - 後: 上の旗。長方形が変わらなければ `None` @kani(user_hidden_move) @test(sake::guests swpmenu::the_default_host_matches_windows)
+    /// - 拒む: 長方形が変わらなければ `None` @kani(user_hidden_move)
+    /// - 後: 上の旗 @kani(user_hidden_move) @test(sake::guests swpmenu::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 真偽の組だけ
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
@@ -120,8 +124,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
     let form = hidden_move(window.visible, window.style, window.menu.is_some(), standing, window.window, target).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
-    let mut steps = vec![Step::Succeed, send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(rect, 0), Check::Nothing)];
+    let mut steps = vec![Step::Succeed, super::changing(handle, rect, 0)];
     let (HiddenMove::Placed { sized, activates, .. }, Some(flags)) = (form, form.changed_flags()) else {
         steps.push(Step::Effect(Effect::Unplace(handle)));
         return seq::run(ctx, at.thread, steps, Done::Value(TRUE));
@@ -133,14 +136,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
         Step::Effect(Effect::Shift(handle))
     });
     if activates {
-        steps.extend([
-            send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_ZORDER), Check::Nothing),
-            Step::Effect(Effect::ActivateBehind(handle)),
-            send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-            send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
-            send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-            Step::FocusIfNone(handle),
-        ]);
+        steps.extend(super::activation_behind(handle));
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));
     steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)));

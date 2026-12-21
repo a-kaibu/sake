@@ -7,6 +7,9 @@
 //! WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0 になる。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも
 //! 変えない。切ったままでも、フォーカスの移りは入っているときと同じ WM_IME_SETCONTEXT を送る。
 
+#[cfg(kani)]
+mod proofs;
+
 use std::collections::BTreeSet;
 
 use kome::ThreadId;
@@ -22,7 +25,9 @@ use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETC
 use crate::win::user32::{Hwnd, User};
 
 /// IME の入り切りの関数。
-pub static APIS: [Api; 1] = [api!(User32, "WINNLSEnableIME", winnls_enable_ime)];
+pub static APIS: [Api; 1] = [
+    api!(User32, "WINNLSEnableIME", winnls_enable_ime),
+];
 
 /// スレッドごとの IME の入り切り。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
