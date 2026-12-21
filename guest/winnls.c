@@ -4,7 +4,8 @@
  *
  * 呼ぶ前に 1234 を最後のエラーにし、答えと最後のエラーと、呼ぶ間に手続きへ届くメッセージを書く。ウィンドウを作る前の NULL、
  * フォーカスのあるウィンドウ、NULL の順に、FALSE・TRUE を続けて二度ずつ呼ぶ。IME を止めたままウィンドウを壊し、次のウィンドウを
- * 見せてフォーカスを移す間のメッセージも書く。
+ * 見せてフォーカスを移す間のメッセージも書く。機械の IME で変わる WM_IME_NOTIFY と WM_SETFOCUS の間の
+ * エラーは書かない。
  */
 #include "out.h"
 #include "user.h"
@@ -15,18 +16,22 @@ IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
 
 #define MARK 1234u
+#define WM_IME_NOTIFY 0x0282u
+#define WM_SETFOCUS 0x0007u
 
 static BOOL inside;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (!inside || msg >= 0xC000u || msg == 0x003Du) {
+    if (!inside || msg >= 0xC000u || msg == 0x003Du || msg == WM_IME_NOTIFY) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put("  proc msg=");
     put_hex(msg);
-    put(" error=");
-    put_hex(GetLastError());
+    if (msg != WM_SETFOCUS) {
+        put(" error=");
+        put_hex(GetLastError());
+    }
     /* WM_ERASEBKGND の wParam は DC。 */
     if (msg != 0x0014u) {
         put(" wparam=");
@@ -42,8 +47,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put_hex(msg);
     put(" result=");
     put_hex((DWORD)result);
-    put(" error=");
-    put_hex(GetLastError());
+    if (msg != WM_SETFOCUS) {
+        put(" error=");
+        put_hex(GetLastError());
+    }
     put("\r\n");
     return result;
 }

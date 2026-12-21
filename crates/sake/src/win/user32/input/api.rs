@@ -42,7 +42,9 @@ const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 const SWP_SHOWN: u32 = 0x1000_1843;
 /// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden。Z 順は変わらない)。
-const SWP_SHOWN_ACTIVE: u32 = 0x5000_1847;
+const SWP_SHOWN_ACTIVE: u32 = 0x1000_1847;
+/// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
+const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -323,6 +325,7 @@ fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> 
     if window.menu.is_none() || window.size_pending {
         return Err(unsupported(API, User32Case::ShowActiveOtherForm));
     }
+    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.behind { 0 } else { SWP_SHOWN_FOREGROUND };
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
@@ -331,7 +334,7 @@ fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> 
         Step::Effect(Effect::Show(handle)),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN_ACTIVE }, Check::Nothing),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: shown }, Check::Nothing),
         send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)),
         Step::Effect(Effect::Arranged),
     ];

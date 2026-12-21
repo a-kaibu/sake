@@ -55,6 +55,9 @@ static DWORD single_of(unsigned char byte) {
     return i < total ? single[i] : 0;
 }
 
+/* texts の終わりの、タブのある名前の数 (932 だけで計る。1252 のタブの幅は問わない)。 */
+#define TABBED 2
+
 static const char *const texts[] = {
     "TeTeTeTeTe", "AVAVAVAVAV", "LTLTLTLTLT", "To. Ty, Yo", "WAVE", "Text", "T&ext", "&Text", "Te&xt", "A&V", "T&&e", "T e", "File", "&File", "Tools", "&Tools", "View", "&View",
     "ff", "fff", "ffff", "fffff", "ffi", "ffl", "fffi", "fi", "fl", "fif", "ff.", "Tff", "f&f", "f&i", "ff&i", "f&fi", "Offline", "Effi&cient", "Pro&file", "T\te", "F\t.",
@@ -75,7 +78,7 @@ void entry(void) {
     for (i = 0; i < ASCII; i++) {
         pairs("pair.", i, ASCII);
     }
-    for (i = 0; i < sizeof texts / sizeof texts[0]; i++) {
+    for (i = 0; i < sizeof texts / sizeof texts[0] - (GetACP() == 932 ? 0 : TABBED); i++) {
         DWORD width = width_of(texts[i]);
         DWORD sum = 0;
         const char *at;

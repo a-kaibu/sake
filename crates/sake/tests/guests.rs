@@ -47,7 +47,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "menu", "menuchars", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "menu", "menuchars", "menupairs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang", "winnls"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
@@ -69,6 +69,18 @@ fn menu_matches_japanese_windows() {
 #[test]
 fn menuchars_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("menuchars"), Ok(()));
+}
+
+/// `guest/menupairs.c` (メニューの隣り合う文字の組の字詰め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menupairs_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menupairs"), Ok(()));
+}
+
+/// `guest/winnls.c` (IME の入り切り) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn winnls_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("winnls"), Ok(()));
 }
 
 /// `guest/fontfilew.c` は日本語版 Windows 実機 (932) と同じ。

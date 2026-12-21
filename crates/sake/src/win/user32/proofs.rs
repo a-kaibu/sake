@@ -418,6 +418,17 @@ fn user_ime_switch() {
     }
 }
 
+/// メニューの書体の合字は ff・fi・fl だけ。任意の二文字。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_menu_joins() {
+    let before: u16 = kani::any();
+    let unit: u16 = kani::any();
+    let pairs = [('f', 'f'), ('f', 'i'), ('f', 'l')].map(|(first, second)| u32::from(first) << 16 | u32::from(second));
+    let pair = u32::from(before) << 16 | u32::from(unit);
+    assert_eq!(crate::win::user32::menu::font::joins(before, unit), pair == pairs[0] || pair == pairs[1] || pair == pairs[2]);
+}
+
 /// ShowCursor の表示の数は見せれば 1 増え、隠せば 1 減る (32 ビットで回る)。任意の数。
 #[kani::proof]
 #[kani::unwind(1)]

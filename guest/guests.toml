@@ -2162,7 +2162,7 @@ exit = 42
 
 [[guest]]
 name = "swpmenu"
-about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetForegroundWindow・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
+about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
 codepage = 1252
 

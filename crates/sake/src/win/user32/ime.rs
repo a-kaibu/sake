@@ -1,8 +1,11 @@
 //! スレッドの IME の入り切り (user32 の WINNLSEnableIME)。
 //!
-//! Windows 実機 (guest/winnls.golden) の規則: スレッドの IME は初め入っている。WINNLSEnableIME は前の状態を返す。状態が
+//! 1252 の Windows (CI、guest/winnls.golden) は IME を持たず、いつも FALSE と ERROR_CALL_NOT_IMPLEMENTED で何も送らない。
+//!
+//! 日本語版 Windows (808、guest/winnls.ja-golden) の規則: スレッドの IME は初め入っている。WINNLSEnableIME は前の状態を返す。状態が
 //! 変わらなければ何も送らず、最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (引数で指すか NULL) へ
-//! WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0 になる。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。
+//! WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0 になる。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも
+//! 変えない。切ったままでも、フォーカスの移りは入っているときと同じ WM_IME_SETCONTEXT を送る。
 
 use std::collections::BTreeSet;
 
@@ -10,9 +13,11 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::run::CodePage;
+use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT};
 use crate::win::user32::{Hwnd, User};
 
@@ -57,7 +62,7 @@ pub(in crate::win::user32) const fn switch(hwnd: u32, focus: Option<Hwnd>, windo
 ///
 /// # 契約
 /// - 拒む: 状態が変わるときに [`switch`] の拒む形なら `End`
-/// - 後: 前の状態 (初めは TRUE) を返す。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows)
+/// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests winnls_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を変えた後で列を始める途中で止まる
 /// - 順序: 状態を変えてからメッセージを送る
@@ -65,6 +70,10 @@ pub(in crate::win::user32) const fn switch(hwnd: u32, focus: Option<Hwnd>, windo
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+    match ctx.core().code_page {
+        CodePage::Western => return ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
+        CodePage::Japanese => {}
+    }
     let thread = ctx.at().thread;
     let user = ctx.dll();
     let was = !user.ime.off.contains(&thread);

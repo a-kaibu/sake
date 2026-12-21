@@ -60,8 +60,8 @@ fn chars_items(rc: &str) -> Result<BTreeMap<u32, Vec<u16>>, String> {
 struct Font {
     /// 文字 (UTF-16) と幅。
     chars: BTreeMap<u16, u32>,
-    /// 隣り合う文字 (UTF-16) の組と、字詰めで狭くなる幅。
-    pairs: BTreeMap<(u16, u16), u32>,
+    /// 隣り合う文字 (UTF-16) の組と、字詰めで変わる幅 (負なら狭い)。
+    pairs: BTreeMap<(u16, u16), i16>,
     /// 項目の幅から文字の幅の和を引いた幅・項目の高さ・文字の高さ。
     item: [u32; 3],
     /// 既定の処理の前の高さ。
@@ -215,10 +215,10 @@ fn pairs(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<
             Some(_) | None => continue,
         };
         for one in rest.split(' ') {
-            let (unit, closer) = one.split_once(":-").ok_or_else(|| format!("字詰めで狭くならない組: {line}"))?;
-            let closer: u32 = closer.parse().map_err(|error| format!("{one}: {error}"))?;
+            let (unit, kern) = one.split_once(':').ok_or_else(|| format!("差が無い: {one}"))?;
+            let kern: i16 = kern.parse().map_err(|error| format!("{one}: {error}"))?;
             let pair = (before, char_of(unit)?);
-            if *font.pairs.entry(pair).or_insert(closer) != closer {
+            if *font.pairs.entry(pair).or_insert(kern) != kern {
                 return Err(format!("組 {pair:#06x?} の字詰めが測るたびに違う"));
             }
         }
@@ -247,10 +247,10 @@ fn write_font(out: &mut String, name: &str, source: &str, font: &Font) {
         out.put(format_args!("({unit:#06x}, {width}),"));
     }
     out.push_str("];\n");
-    out.line(format_args!("/// メニューの隣り合う文字の組と、字詰めで狭くなる幅 ({source})。組の順。"));
-    out.put(format_args!("static {name}_PAIRS: [((u16, u16), u16); {}] = [", font.pairs.len()));
-    for ((before, unit), closer) in &font.pairs {
-        out.put(format_args!("(({before:#06x}, {unit:#06x}), {closer}),"));
+    out.line(format_args!("/// メニューの隣り合う文字の組と、字詰めで変わる幅 ({source})。組の順。"));
+    out.put(format_args!("static {name}_PAIRS: [((u16, u16), i16); {}] = [", font.pairs.len()));
+    for ((before, unit), kern) in &font.pairs {
+        out.put(format_args!("(({before:#06x}, {unit:#06x}), {kern}),"));
     }
     out.push_str("];\n");
     let before = font.height_before;

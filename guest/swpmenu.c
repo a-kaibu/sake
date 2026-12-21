@@ -1,6 +1,6 @@
 /*
  * メニューと題名の欄のある隠れたポップアップを、SetWindowPos(HWND_NOTOPMOST, .., 旗 0) で動かして大きさを変え、
- * ShowWindow(SW_SHOW)・SetForegroundWindow・SetFocus で見せる縦断シナリオ (user32)。体験版 4025deebff58 (看護戦隊
+ * ShowWindow(SW_SHOW)・SetFocus で見せる縦断シナリオ (user32)。体験版 4025deebff58 (看護戦隊
  * ナースレンジャー) は CS_HREDRAW | CS_VREDRAW・追加の 4 バイト・黒いブラシのクラスで、様式 0x82CB0000 のメニューつきの
  * ウィンドウを 800x600 で作り、DirectDraw の用意の前に枠とメニューの分だけ広げて画面の中央へ動かし、用意の後で見せる。
  *
@@ -8,7 +8,7 @@
  * 後のウィンドウとクライアントの長方形を書く。隠れたまま同じ長方形・位置だけ・大きさだけへ動かすことも問う。
  *
  * 機械の IME で変わるもの (WM_IME_NOTIFY の時、WM_SETFOCUS の入口のエラー) と、時によって変わるもの (他のウィンドウ宛ての
- * 取り出したメッセージ、0x164) は書かない。WM_UAHINITMENU・WM_UAHDRAWMENU は lParam の旗だけを、WM_UAHDRAWMENUITEM は旗・項目の状態・位置・長方形を書く。
+ * 取り出したメッセージ、0x164) は書かない。前面を取れるかも機械によるので SetForegroundWindow は呼ばない。WM_UAHINITMENU・WM_UAHDRAWMENU は lParam の旗だけを、WM_UAHDRAWMENUITEM は旗・項目の状態・位置・長方形を書く。
  */
 #include "out.h"
 #include "user.h"
@@ -29,7 +29,6 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
-IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HMENU WINAPI LoadMenuA(HINSTANCE instance, LPCSTR name);
 IMPORT BOOL WINAPI AdjustWindowRect(RECT *rect, DWORD style, BOOL menu);
@@ -172,6 +171,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 static void pump(HWND window) {
     MSG msg;
     int i;
+    /* 取り出す間に最後のエラーが変わるかは問わない。 */
+    SetLastError(0);
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, WM_PAINT, WM_PAINT, 1); i++) {
         if (msg.message < 0xC000u && msg.hwnd == window) {
             put_value("peek", msg.message);
@@ -262,7 +263,6 @@ void entry(void) {
     pos_call("back", window, 100, 50, want.right - want.left, want.bottom - want.top);
     pump(window);
     CALL("show", ShowWindow(window, SW_SHOW));
-    CALL("foreground", SetForegroundWindow(window));
     CALL("focus", SetFocus(window) == window);
     put_rects("shown", window);
     pump(window);
