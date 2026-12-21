@@ -169,10 +169,10 @@ impl SetIndex {
 
 /// どのクラスだけの DLL の組の数も [`SetIndex`] に収まる。
 const _: () = {
-    let mut at = 0;
-    while at < CLASS_DLLS.len() {
-        assert!(CLASS_DLLS[at].sets.len() <= 256, "測った組の数が SetIndex (u8) に収まらない");
-        at += 1;
+    let mut rest: &[ClassDll] = &CLASS_DLLS;
+    while let Some((class, after)) = rest.split_first() {
+        assert!(class.sets.len() <= 256, "測った組の数が SetIndex (u8) に収まらない");
+        rest = after;
     }
 };
 
