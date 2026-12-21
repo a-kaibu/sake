@@ -159,6 +159,30 @@ pub fn absent_device(name: &[u8]) -> bool {
     separator(first) && separator(second) && dot == b'.' && separator(third) && ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
 }
 
+/// 名前の終わり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// 名前の部分か、根の区切りで終わる (`C:\`)、または終わり方を問わない名前。
+    Name,
+    /// 名前の部分の後の区切り (`\`・`/`) で終わる。
+    Separator,
+}
+
+/// 名前の UTF-16 の単位の並び `units` の終わり方。
+///
+/// # 契約
+/// - 後: 終わりの単位が `\` か `/` なら `Separator`、他は `Name` @test(sake::guests fileattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (終わりを見るだけ)
+#[flux_rs::spec(fn(&[u16]) -> Ending)]
+#[must_use]
+pub const fn ending_of(units: &[u16]) -> Ending {
+    match units.last() {
+        Some(&(0x5C | 0x2F)) => Ending::Separator,
+        Some(_) | None => Ending::Name,
+    }
+}
+
 /// Win32 のファイル名を解釈する。
 ///
 /// # 契約
@@ -169,6 +193,19 @@ pub fn absent_device(name: &[u8]) -> bool {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<HostPath, PathError>)]
 pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
+    resolve_ending(name, code_page, current).map(|(path, _)| path)
+}
+
+/// Win32 のファイル名を解釈し、文字にした名前の終わり方も答える (区切りの 0x5C を後ろのバイトに持つ 932 の文字を区切りと見ない)。
+///
+/// # 契約
+/// - 拒む: `resolve` と同じ
+/// - 後: `resolve` の道筋と、文字にした名前の終わり方 ([`ending_of`]) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<(HostPath, Ending), PathError>)]
+pub fn resolve_ending(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<(HostPath, Ending), PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
@@ -176,7 +213,7 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    resolve_units(&decoded, current)
+    Ok((resolve_units(&decoded, current)?, ending_of(&decoded)))
 }
 
 /// UTF-16 の名前 `text` (W 版の関数) を、現在のディレクトリ `current` から解釈する。名前は単位の並びのまま

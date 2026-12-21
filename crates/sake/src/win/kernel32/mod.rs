@@ -31,6 +31,8 @@ pub(super) mod localename;
 pub(super) mod lstr;
 pub(in crate::win) mod mapping;
 mod relocate;
+mod marks;
+mod volume;
 pub(super) mod memory;
 pub(super) mod memstatus;
 pub(super) mod message;
@@ -214,6 +216,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &priority::APIS,
     &processor::APIS,
     &relocate::APIS,
+    &marks::APIS,
+    &volume::APIS,
     &process::APIS,
     &seek::APIS,
     &seh::unwind::APIS,

@@ -10,7 +10,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve, resolve_wide};
+use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, ending_of, full_name, resolve, resolve_ending, resolve_wide};
 use crate::win::{Env, Reply, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
@@ -19,6 +19,7 @@ use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::Wtf8;
 use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
+use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
 pub static APIS: [Api; 17] = [
@@ -75,30 +76,53 @@ pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
 }
 
 /// ディレクトリの属性。
-pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
-/// ファイルの属性。sake の記憶域は属性を持たないので、どのファイルも Windows で新しく作ったファイルと同じ
-/// 属性 (アーカイブ) にする。
-pub(in crate::win) const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
 
-/// ファイルの属性: いつも FILE_ATTRIBUTE_ARCHIVE で、FILE_ATTRIBUTE_TEMPORARY で作ったファイルはそれも持つ
-/// (guest/tmpattr.golden: TEMPORARY・TEMPORARY | NORMAL・TEMPORARY | ARCHIVE のどれで作っても 0x120)。
+/// 覚えている印 `marks` の名前を `change` で消すと、読み取り専用で拒まれるか。
 ///
 /// # 契約
-/// - 後: `temporary` なら 0x120、他は 0x20 @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
+/// - 後: ファイルを消すときファイルの印が READONLY を持つか、ディレクトリを消すときディレクトリの印が READONLY を持つか @test(sake::guests fileattr::the_default_host_matches_windows) @kani(read_only_refuses_removal)
+#[flux_rs::sig(fn(Option<Marks>, Change) -> bool)]
+pub(in crate::win) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
+    match (marks, change) {
+        (Some(Marks::File(marks)), Change::RemoveFile) | (Some(Marks::Directory(marks)), Change::RemoveDirectory) => marks.any(attributes::READONLY),
+        (Some(Marks::File(_) | Marks::Directory(_)) | None, Change::CreateDirectory | Change::RemoveFile | Change::RemoveDirectory) => false,
+    }
+}
+
+/// 覚えている印 `marks` の名前をファイルとして見た GetFileAttributesA の答え。覚えていなければ作った直後のファイルと同じ
+/// ARCHIVE (guest/tmpattr.golden・guest/fileattr.golden)。
 ///
-/// 篩型で絞らない: 真偽はどちらでも
-#[flux_rs::sig(fn(bool) -> u32)]
-pub(in crate::win) const fn file_attribute_bits(temporary: bool) -> u32 {
-    if temporary { FILE_ATTRIBUTE_ARCHIVE | crate::win::kernel32::open::FILE_ATTRIBUTE_TEMPORARY } else { FILE_ATTRIBUTE_ARCHIVE }
+/// # 契約
+/// - 後: ファイルの印なら [`Attributes::file_bits`]、他は 0x20 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
+///
+/// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
+#[flux_rs::sig(fn(Option<Marks>) -> u32)]
+pub(in crate::win) const fn file_bits(marks: Option<Marks>) -> u32 {
+    Marks::file_or(marks, Attributes::FRESH_FILE).file_bits()
+}
+
+/// 覚えている印 `marks` の名前をディレクトリとして見た GetFileAttributesA の答え。覚えていなければ DIRECTORY だけ。
+///
+/// # 契約
+/// - 後: ディレクトリの印なら [`Attributes::directory_bits`]、他は 0x10 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
+///
+/// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
+#[flux_rs::sig(fn(Option<Marks>) -> u32)]
+pub(in crate::win) const fn directory_bits(marks: Option<Marks>) -> u32 {
+    match marks {
+        Some(Marks::Directory(marks)) => marks.directory_bits(),
+        Some(Marks::File(_)) | None => Attributes::FRESH_DIRECTORY.directory_bits(),
+    }
 }
 /// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
 const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
 /// FILE_ATTRIBUTE_HIDDEN。
-const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+const FILE_ATTRIBUTE_HIDDEN: u32 = attributes::HIDDEN;
 /// FILE_ATTRIBUTE_SYSTEM。
-const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
+const FILE_ATTRIBUTE_SYSTEM: u32 = attributes::SYSTEM;
 /// 属性を得られなかった。
-const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
+pub(in crate::win) const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 
 /// 記憶域の変更の失敗を、その変更をする関数の Windows のエラーにする。
 ///
@@ -142,54 +166,65 @@ pub(crate) enum Chars {
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。
 ///
 /// # 契約
-/// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 拒む: `read_path_ending` の拒むもの
+/// - 後: `read_path_ending` の道筋 (終わり方は捨てる) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
 pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
-    let at = ctx.at();
-    if chars == Chars::Ansi {
-        return read_path(ctx, api, name);
-    }
-    if name == 0 {
-        return Err(unsupported(api, Kernel32Case::NullName));
-    }
-    let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
-        Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
-    };
-    match resolve_wide(&text, &ctx.dll().current_dir) {
-        Ok(path) => Ok(Named::Path(path)),
-        Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
-        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
-    }
+    Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
-/// ANSI 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋と名前の終わり方にする。
 ///
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests folders::the_default_host_matches_windows)
+/// - 後: 道筋と、名前 (文字にしたもの) が名前の部分の後の区切りで終わるか。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Named, End>)]
-pub(crate) fn read_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Named, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
+pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
     let at = ctx.at();
-    let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(Named::Raise(reply)),
+    let resolved = match chars {
+        Chars::Ansi => {
+            let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
+                Ok(text) => text,
+                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
+            };
+            resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)
+        }
+        Chars::Wide => {
+            if name == 0 {
+                return Err(unsupported(api, Kernel32Case::NullName));
+            }
+            let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
+                Ok(Some(text)) => text,
+                Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
+                Err(fault) => return Ok((Named::Raise(Reply::Raise(access_violation(at.eip, fault))), Ending::Name)),
+            };
+            resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))
+        }
     };
-    match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
-        Ok(path) => Ok(Named::Path(path)),
-        Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
+    match resolved {
+        Ok((path, ending)) => {
+            let ending = if path_has_parts(&path) { ending } else { Ending::Name };
+            Ok((Named::Path(path), ending))
+        }
+        Err(PathError::Guest(error)) => Ok((Named::Fail(error), Ending::Name)),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
     }
+}
+
+/// 道筋が根でないか。
+///
+/// # 契約
+/// - 後: 部分が一つ以上あるか @test(sake::guests fileattr::the_default_host_matches_windows)
+fn path_has_parts(path: &HostPath) -> bool {
+    !path.parts().is_empty()
 }
 
 /// ANSI 版のファイルの関数 `api` の名前の引数 `name` のバイト (終わりの 0 を含めない)。
@@ -248,10 +283,14 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
             return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
         }
     }
+    // 読み取り専用のファイルとディレクトリは消さない (guest/fileattr.golden の attr.readonly.delete・rodir.remove)。
+    if read_only(ctx.core().files.marks(&path.folded()), change) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
-            if matches!(change, Change::RemoveFile) {
-                ctx.parts().1.files.set_temporary(path.folded(), false);
+            if matches!(change, Change::RemoveFile | Change::RemoveDirectory) {
+                ctx.parts().1.files.unmark(&path.folded());
             }
             Ok(Reply::Return(TRUE))
         }
@@ -422,22 +461,49 @@ fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    let path = match read_path_in(ctx, api, name, chars)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        Named::Raise(reply) => return Ok(reply),
+    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
+        (Named::Path(path), ending) => (path, ending),
+        (Named::Fail(error), _) => return ctx.fail(error, INVALID_FILE_ATTRIBUTES),
+        (Named::Raise(reply), _) => return Ok(reply),
     };
     if path.parts().is_empty() {
         return Ok(Reply::Return(ROOT_ATTRIBUTES));
     }
-    match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+    match kind_of(ctx, &path, ending)? {
+        Ok(Kind::File) => Ok(Reply::Return(file_bits(ctx.core().files.marks(&path.folded())))),
+        Ok(Kind::Directory) => Ok(Reply::Return(directory_bits(ctx.core().files.marks(&path.folded())))),
+        Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
+    }
+}
+
+/// 名前の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Kind {
+    /// ファイル。
+    File,
+    /// ディレクトリ。
+    Directory,
+}
+
+/// 記憶域で開いて、道筋 `path` がファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
+///
+/// # 契約
+/// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
+    match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {
             ctx.env().host.close(opened.file);
-            Ok(Reply::Return(file_attribute_bits(ctx.core().files.temporary(&path.folded()))))
+            Ok(match ending {
+                Ending::Name => Ok(Kind::File),
+                Ending::Separator => Err(WinError::DIRECTORY),
+            })
         }
-        Err(StorageError::IsDirectory) => Ok(Reply::Return(FILE_ATTRIBUTE_DIRECTORY)),
-        Err(StorageError::NotFound) => ctx.fail(WinError::FILE_NOT_FOUND, INVALID_FILE_ATTRIBUTES),
-        Err(StorageError::PathNotFound) => ctx.fail(WinError::PATH_NOT_FOUND, INVALID_FILE_ATTRIBUTES),
+        Err(StorageError::IsDirectory) => Ok(Ok(Kind::Directory)),
+        Err(StorageError::NotFound) => Ok(Err(WinError::FILE_NOT_FOUND)),
+        Err(StorageError::PathNotFound) => Ok(Err(WinError::PATH_NOT_FOUND)),
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
     }
 }

@@ -30,6 +30,22 @@ fn entry_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
     HostPath::new(parts).folded()
 }
 
+/// 見つけた名前 `entry` の属性を覚えている道筋 (`.` はディレクトリ `dir` そのもの、`..` はその親)。
+///
+/// # 契約
+/// - 後: `.` なら `dir`、`..` なら `dir` の親 (根なら根)、他は [`entry_path`] (どれも大文字と小文字の違いを除いた形) @test(sake::guests fileattr::the_default_host_matches_windows)
+fn marked_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
+    let mut parts = dir.parts().to_vec();
+    if *entry == Wtf8::from(".") {
+        return HostPath::new(parts).folded();
+    }
+    if *entry == Wtf8::from("..") {
+        parts.pop();
+        return HostPath::new(parts).folded();
+    }
+    entry_path(dir, entry)
+}
+
 #[cfg(kani)]
 mod proofs;
 use crate::win::cases::Kernel32Case;
@@ -38,7 +54,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{FILE_ATTRIBUTE_DIRECTORY, file_attribute_bits, read_name};
+use crate::win::kernel32::folders::{directory_bits, file_bits, read_name};
 use crate::win::kernel32::path::{PathError, encode_name, matches, ntfs_order, search};
 use crate::text::Wtf8;
 use crate::win::Reply;
@@ -186,9 +202,10 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
             continue;
         }
         let name = encode_name(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
+        let marks = ctx.core().files.marks(&marked_path(&wanted.dir, &entry));
         let (attributes, len) = match kind {
-            ListedKind::File { len } => (file_attribute_bits(ctx.core().files.temporary(&entry_path(&wanted.dir, &entry))), len),
-            ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
+            ListedKind::File { len } => (file_bits(marks), len),
+            ListedKind::Directory => (directory_bits(marks), 0),
         };
         found.push(Found { name, attributes, len });
     }
