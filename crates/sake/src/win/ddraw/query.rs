@@ -149,7 +149,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Result<[u8; 0x7c], End>)]
+#[flux_rs::spec(fn(u32, u32, u32) -> Result<[u8; 124], End>)]
 fn mode_desc(width: u32, height: u32, bpp: u32) -> Result<[u8; 0x7c], End> {
     laid_out(&[(0, 0x7c), (4, 0x4100e), (8, height), (12, width), (0x48, 0x20), (0x4c, 0x40), (0x54, bpp)])
 }
