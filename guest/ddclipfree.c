@@ -90,6 +90,8 @@ static HWND framed(int x, int y) {
     HWND window = CreateWindowExA(0, "SakeClipFree", "SakeClipFree", WS_FRAMED, x, y, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
     line("show", (DWORD)ShowWindow(window, SW_SHOWDEFAULT));
+    /* 開く動き (と、前のウィンドウの閉じる動き) の間に主面へ写すと、混ざった画素のまま残る (CI の Windows)。終わるまで待つ。 */
+    Sleep(1000);
     return window;
 }
 
