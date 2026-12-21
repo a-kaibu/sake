@@ -157,11 +157,14 @@ fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Re
 ///
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
-/// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
+/// - 後: 木を初めて使うなら作って、キーの番号。開いていないハンドルとキーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
-fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+    ctx.dll_mut().registry.prepare();
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
         HKEY_LOCAL_MACHINE => return Ok(Some(MACHINE_ROOT)),
@@ -180,10 +183,12 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
-fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(id)),
@@ -196,10 +201,12 @@ fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、値を知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
-fn readable_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All | Known::Values => Ok(Some(id)),
@@ -207,19 +214,16 @@ fn readable_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Res
     }
 }
 
-/// 値を扱えるキー (書き換えられる形)。
+/// 確かめたキー `id` (書き換えられる形)。
 ///
 /// # 契約
-/// - 拒む: [`known_key`] の拒むキーなら `End`
-/// - 後: キーを書き換えられる形で返す (自らは変えない)。キーでないハンドルは `None`
-/// - 変える: ctx
+/// - 拒む: キーが無ければ内部の不変条件の違反
+/// - 後: キーを書き換えられる形で返す (自らは変えない)
+/// - 変える: advapi
 /// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<&mut Node>, End>)]
-fn known_node_mut<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<&'a mut Node>, End> {
-    let Some(id) = known_key(ctx, api, key)? else { return Ok(None) };
-    ctx.dll_mut().registry.node_mut(id).map(Some).ok_or(state("レジストリのキー"))
+#[flux_rs::spec(fn(&mut Advapi32, KeyId) -> Result<&mut Node, End>)]
+fn found_node(advapi: &mut Advapi32, id: KeyId) -> Result<&mut Node, End> {
+    advapi.registry.node_mut(id).ok_or(state("レジストリのキー"))
 }
 
 /// キーを開いたハンドルを作り、`*result` に書く。
@@ -508,7 +512,8 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
     abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(API, kind, bytes)?;
-    let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = found_node(ctx.dll_mut(), id)?;
     match node.value_index(&name) {
         Some(index) => {
             if let Some(value) = node.values.get_mut(index) {
@@ -523,8 +528,8 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
@@ -648,7 +653,8 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
 fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
     let name = read_name(ctx, API, name)?;
-    let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = found_node(ctx.dll_mut(), id)?;
     let Some(index) = node.value_index(&name) else {
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };

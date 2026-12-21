@@ -98,6 +98,8 @@ pub enum Create {
 pub enum Change {
     /// ディレクトリを作る。
     CreateDirectory,
+    /// ディレクトリを、上の無いディレクトリごと作る。
+    CreateTree,
     /// ディレクトリを消す (空のときだけ)。
     RemoveDirectory,
     /// ファイルを消す。

@@ -103,39 +103,44 @@ pub(super) fn folded(name: &str) -> String {
 }
 
 /// プロセスのレジストリ (キーの番号から引くキーの集まり)。
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(in crate::win) struct Registry {
     nodes: BTreeMap<KeyId, Node>,
     next: u64,
 }
 
-impl Default for Registry {
-    fn default() -> Registry {
-        let mut registry = Registry { nodes: BTreeMap::new(), next: MACHINE_ROOT_64.0 };
+impl Registry {
+    /// 初めて使うときに、測った初めの木を作る (使わないゲストの起動は木の確保をしない)。
+    ///
+    /// # 契約
+    /// - 後: 木が空なら初めの形のキーと値を作り、あれば何もしない @test(sake::guests regopen::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn prepare(&mut self) {
+        if !self.nodes.is_empty() {
+            return;
+        }
+        self.next = MACHINE_ROOT_64.0;
         for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
-            registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
-            let software = registry.add(root, "Software", Known::Names);
+            self.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
+            let software = self.add(root, "Software", Known::Names);
             for vendor in vendors {
-                let id = registry.add(software, vendor, Known::Partial);
+                let id = self.add(software, vendor, Known::Partial);
                 if root == MACHINE_ROOT && *vendor == "Microsoft" {
                     // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
-                    let direct3d = registry.add(id, "Direct3D", Known::All);
+                    let direct3d = self.add(id, "Direct3D", Known::All);
                     for child in DIRECT3D_KEYS {
-                        registry.add(direct3d, child, Known::Partial);
+                        self.add(direct3d, child, Known::Partial);
                     }
-                    windows::add(&mut registry, id, &windows::VALUES_32);
+                    windows::add(self, id, &windows::VALUES_32);
                 }
             }
         }
-        registry.nodes.insert(MACHINE_ROOT_64, Node { name: "HKEY_LOCAL_MACHINE".to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
-        let software = registry.add(MACHINE_ROOT_64, "Software", Known::Partial);
-        let microsoft = registry.add(software, "Microsoft", Known::Partial);
-        windows::add(&mut registry, microsoft, &windows::VALUES_64);
-        registry
+        self.nodes.insert(MACHINE_ROOT_64, Node { name: "HKEY_LOCAL_MACHINE".to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
+        let software = self.add(MACHINE_ROOT_64, "Software", Known::Partial);
+        let microsoft = self.add(software, "Microsoft", Known::Partial);
+        windows::add(self, microsoft, &windows::VALUES_64);
     }
-}
 
-impl Registry {
     /// 番号のキー。
     ///
     /// # 契約
