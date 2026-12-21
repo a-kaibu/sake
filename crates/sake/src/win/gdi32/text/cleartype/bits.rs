@@ -142,21 +142,25 @@ pub(super) const fn level(sum: u32) -> u8 {
     }
 }
 
-/// 三色の濃さの組の写し: 灯りの数え方で生じる 123 組のうち、四つだけが近い組になる。
+/// 三色の濃さの組の写し: 灯りの数え方で生じる 123 組のうち、四つは近い組になり、五つは測った文字 (MS ゴシックの 932 の全ての文字の
+/// 24 と 60 画素、23 から 200 画素の抜き取り) に現れない。
 ///
 /// # 契約
+/// - 拒む: 現れない五つの組は測っていないので `None`
 /// - 後: (0, 1, 0) は (0, 0, 0)、(6, 5, 6) は (5, 5, 6)、(5, 4, 6) は (4, 4, 6)、(6, 4, 5) は (5, 4, 5)、他はそのまま @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さは比べるだけ
-#[flux_rs::spec(fn([u8; 3]) -> [u8; 3])]
-pub(super) const fn folded(levels: Levels) -> Levels {
-    match levels {
+#[flux_rs::spec(fn([u8; 3]) -> Option<[u8; 3]>)]
+pub(super) const fn folded(levels: Levels) -> Option<Levels> {
+    let near = match levels {
+        [0, 2, 1] | [1, 2, 0] | [1, 3, 1] | [2, 4, 2] | [5, 3, 5] => return None,
         [0, 1, 0] => [0, 0, 0],
         [6, 5, 6] => [5, 5, 6],
         [5, 4, 6] => [4, 4, 6],
         [6, 4, 5] => [5, 4, 5],
         [red, green, blue] => [red, green, blue],
-    }
+    };
+    Some(near)
 }
 
 /// 画素の三色の濃さ (赤, 緑, 青)。
@@ -167,6 +171,8 @@ pub(in crate::win::gdi32::text) type Levels = [u8; 3];
 pub(super) struct Samples {
     /// 左端の画素の列。
     left: i64,
+    /// 右端の次の画素の列。
+    right: i64,
     /// 上端の画素の行。
     top: i64,
     /// 一行の画素の数。
@@ -179,30 +185,41 @@ impl Samples {
     /// 行ごとの灯りの範囲 (行は上向き、0 は基線のすぐ上) の像。灯りの外に、太字の `spread` 画素と色の窓の 1 画素の余白を持つ。
     ///
     /// # 契約
+    /// - 前: `rows` は行の番号の順
     /// - 拒む: 灯りが無ければ `None`
     /// - 後: 範囲の標本だけが灯る像 @test(the_samples_keep_every_lit_column)
     ///
     /// 篩型で絞らない: 番号は割って写すだけ
     #[flux_rs::spec(fn(&[(i64, Vec<(i64, i64)>)], i64) -> Option<Samples>)]
     pub(super) fn of(rows: &[(i64, Vec<Span>)], spread: i64) -> Option<Samples> {
-        let lit = || rows.iter().filter(|(_, spans)| !spans.is_empty());
-        let ends = || lit().flat_map(|(_, spans)| spans);
-        let left = floor_div(ends().map(|span| span.0).min()?, ACROSS).saturating_sub(1);
-        let right = ceil_div(ends().map(|span| span.1).max()?, ACROSS).saturating_add(spread).saturating_add(1);
+        let mut spans = rows.iter().flat_map(|(_, spans)| spans);
+        let first = *spans.next()?;
+        let mut ends = first;
+        for span in spans {
+            ends = (ends.0.min(span.0), ends.1.max(span.1));
+        }
+        let mut lit = Vec::new();
+        for (row, spans) in rows {
+            if !spans.is_empty() {
+                lit.push(*row);
+            }
+        }
+        let left = floor_div(ends.0, ACROSS).saturating_sub(1);
+        let right = ceil_div(ends.1, ACROSS).saturating_add(spread).saturating_add(1);
         // 上向きの行 k は、上から数えると -1 - k。
         let down = |row: i64| row.saturating_neg().saturating_sub(1);
-        let top = floor_div(down(lit().map(|(row, _)| *row).max()?), DOWN).saturating_sub(1);
-        let bottom = floor_div(down(lit().map(|(row, _)| *row).min()?), DOWN).saturating_add(1);
+        let top = floor_div(down(*lit.last()?), DOWN).saturating_sub(1);
+        let bottom = floor_div(down(*lit.first()?), DOWN).saturating_add(1);
         let mut cells = Vec::new();
         for row in top.saturating_mul(DOWN)..bottom.saturating_mul(DOWN) {
-            let spans = rows.iter().find(|(at, _)| *at == down(row)).map_or(&[][..], |(_, spans)| spans);
+            let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map_or(&[][..], |(_, spans)| spans);
             for column in left..right {
                 let from = column.saturating_mul(ACROSS);
                 let here = |span: &Span| Six::span(span.0.saturating_sub(from), span.1.saturating_sub(from));
                 cells.push(spans.iter().map(here).fold(Six::default(), Six::or));
             }
         }
-        Some(Samples { left, top, width: usize::try_from(right.saturating_sub(left)).ok()?, cells })
+        Some(Samples { left, right, top, width: usize::try_from(right.saturating_sub(left)).ok()?, cells })
     }
 
     /// 太字の合成: 横に `right` 画素重ねてから、縦に `up` 標本の行だけ上へ重ねる。
@@ -210,7 +227,7 @@ impl Samples {
     /// # 契約
     /// - 前: 像は右に `right` 画素、上に `up` 標本の余白を持つ
     /// - 後: 画素ごとに左の `right` 個の画素の標本を重ねた ([`Six::smeared`]) 後、`up` 回、行ごとに下の行を重ねた
-    ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_rise_unless_the_sides_oppose)
+    ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_take_the_larger_number)
     ///
     /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
     #[flux_rs::spec(fn(Samples, usize, usize) -> Samples)]
@@ -235,11 +252,12 @@ impl Samples {
     /// 画素ごとの三色の濃さ。
     ///
     /// # 契約
+    /// - 拒む: [`folded`] の拒む組があれば `None`
     /// - 後: 灯りのある画素ごとに、三色の窓の 5 行の数を [`WEIGHTS`] で重み付けして [`level`] に丸め、[`folded`] で写した濃さ @test(a_full_pixel_colors_its_neighbours)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Samples) -> Image)]
-    pub(super) fn levels(&self) -> Image {
+    #[flux_rs::spec(fn(&Samples) -> Option<Image>)]
+    pub(super) fn levels(&self) -> Option<Image> {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -252,10 +270,10 @@ impl Samples {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
                 }
-                levels.push(folded(sums.map(level)));
+                levels.push(folded(sums.map(level))?);
             }
         }
-        Image { left: self.left, top: self.top, width: self.width, levels }
+        Some(Image { left: self.left, right: self.right, top: self.top, width: self.width, levels })
     }
 }
 
@@ -264,6 +282,8 @@ impl Samples {
 pub(in crate::win::gdi32::text) struct Image {
     /// 左端の画素の列。
     left: i64,
+    /// 右端の次の画素の列。
+    right: i64,
     /// 上端の画素の行。
     top: i64,
     /// 一行の画素の数。
@@ -281,7 +301,7 @@ impl Image {
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Image) -> (i64, i64))]
     pub(in crate::win::gdi32::text) fn columns(&self) -> (i64, i64) {
-        (self.left, self.left.saturating_add(i64::try_from(self.width).unwrap_or(i64::MAX)))
+        (self.left, self.right)
     }
 
     /// 灯る画素 ((列, 行), 濃さ) の並び。
@@ -303,3 +323,9 @@ impl Image {
         out
     }
 }
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(kani)]
+mod proofs;

@@ -50,12 +50,12 @@ fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 /// グリフの輪郭 `contours` (em が `upm` 単位) の、em が `ppem` 画素の大きさの濃さの像。
 ///
 /// # 契約
-/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か濃さ ([`bits::Samples::levels`]) か、走査する大きさの補い方を `dropout` が答えなければ `None`
 /// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像 @test(the_letters_match_the_measured_pixels)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[flux_rs::spec(fn<F>(&[Vec<OutlinePoint>], u16, u32, bool, F) -> Option<Image>)]
-pub(super) fn image(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, bold: bool, dropout: impl Fn(u32) -> Dropout) -> Option<Image> {
+pub(super) fn image(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, bold: bool, dropout: impl Fn(u32) -> Option<Dropout>) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
     let mut scan = Scan::default();
@@ -67,9 +67,9 @@ pub(super) fn image(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, bold: b
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    let Some(samples) = Samples::of(&scan.spans(dropout(size))?, i64::from(right)) else { return Some(Image::default()) };
+    let Some(samples) = Samples::of(&scan.spans(dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
     let samples = if bold { samples.bold(usize::try_from(right).ok()?, usize::try_from(up).ok()?) } else { samples };
-    Some(samples.levels())
+    samples.levels()
 }
 
 #[cfg(test)]

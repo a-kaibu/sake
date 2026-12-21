@@ -91,3 +91,6 @@ pub(in crate::win::gdi32::text) fn mix(ink: Rgb, under: Rgb, levels: Levels) -> 
         [red, green, blue] => Rgb { red: mixed(ink.red, under.red, red), green: mixed(ink.green, under.green, green), blue: mixed(ink.blue, under.blue, blue) },
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -259,6 +259,36 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     Some((bbox, contours.into_iter().map(on).collect()))
 }
 
+/// 一つの軸の座標の列: 点ごとの印 `flags` の (1 バイトの差か, 正か前と同じか) の二つのビット `marks` で差を読んで足していく。
+///
+/// # 契約
+/// - 拒む: 差を読めなければ `None`
+/// - 後: 点ごとの座標と、読み終えた位置 @test(sysface::tests::the_outlines_keep_their_control_points)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&Reader, usize, &[u8], (u8, u8)) -> Option<(Vec<i16>, usize)>)]
+fn coordinates(r: &Reader<'_>, mut at: usize, flags: &[u8], marks: (u8, u8)) -> Option<(Vec<i16>, usize)> {
+    let mut out = Vec::with_capacity(flags.len());
+    let mut value = 0i16;
+    for flag in flags {
+        let same = flag & marks.1 != 0;
+        let delta = if flag & marks.0 != 0 {
+            let size = i16::from(*r.bytes.get(at)?);
+            at = at.checked_add(1)?;
+            if same { size } else { size.checked_neg()? }
+        } else if same {
+            0
+        } else {
+            let wide = r.i16(at)?;
+            at = at.checked_add(2)?;
+            wide
+        };
+        value = value.wrapping_add(delta);
+        out.push(value);
+    }
+    Some((out, at))
+}
+
 /// 単純なグリフの輪郭の点を復元する。
 ///
 /// # 契約
@@ -302,49 +332,10 @@ pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
             flags.push(flag);
         }
     }
+    flags.truncate(points);
     at = read;
-    // x の差の列。
-    let mut xs = Vec::new();
-    let mut x = 0i16;
-    for i in 0..points {
-        let flag = flags.get(i).copied()?;
-        let short = flag & 2 != 0;
-        let same = flag & 0x10 != 0;
-        let delta = if short {
-            let v = i16::from(*bytes.get(at)?);
-            at = at.checked_add(1)?;
-            if same { v } else { v.checked_neg()? }
-        } else if same {
-            0
-        } else {
-            let v = r.i16(at)?;
-            at = at.checked_add(2)?;
-            v
-        };
-        x = x.wrapping_add(delta);
-        xs.push(x);
-    }
-    // y の差の列。
-    let mut ys = Vec::new();
-    let mut y = 0i16;
-    for i in 0..points {
-        let flag = flags.get(i).copied()?;
-        let short = flag & 4 != 0;
-        let same = flag & 0x20 != 0;
-        let delta = if short {
-            let v = i16::from(*bytes.get(at)?);
-            at = at.checked_add(1)?;
-            if same { v } else { v.checked_neg()? }
-        } else if same {
-            0
-        } else {
-            let v = r.i16(at)?;
-            at = at.checked_add(2)?;
-            v
-        };
-        y = y.wrapping_add(delta);
-        ys.push(y);
-    }
+    let (xs, at) = coordinates(&r, at, &flags, (0x02, 0x10))?;
+    let (ys, _) = coordinates(&r, at, &flags, (0x04, 0x20))?;
     let mut out = Vec::new();
     let mut start = 0usize;
     for end in &ends {

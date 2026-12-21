@@ -1,68 +1,91 @@
-use super::*;
+//! MS ゴシックの字の濃さの像を CI の Windows の画素 (24 画素の「あ」) と比べる。
+
+use super::{image, placed};
 use crate::win::gdi32::text::sysface::FontFile;
 
 #[test]
-fn probe_compare() {
-    use std::collections::BTreeMap;
+fn the_coordinates_round_halves_up() {
+    // 1/64 画素の 1/2 は大きい方へ (256 単位の em)。
+    assert_eq!(placed(2, 1, 256), 1);
+    assert_eq!(placed(-2, 1, 256), 0);
+    assert_eq!(placed(-6, 1, 256), -1);
+    assert_eq!(placed(220, 24, 256), 1320);
+    assert_eq!(placed(1000, 60, 1000), 3840);
+}
+
+/// 濃さの数字の行の絵 (左端の画素の列 0 から、行 0 は基線の 21 行上)。
+fn picture(bold: bool) -> Vec<String> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    let d = std::fs::read("/tmp/p3/out.bin").unwrap();
-    const LEV: [u8; 7] = [0, 58, 102, 144, 182, 219, 255];
-    let w16 = |i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
-    let mut i = 0;
-    let mut sets = Vec::new();
-    while i < d.len() {
-        let (h, wt, n, w, hh) = (w16(i), w16(i + 2), w16(i + 6) as usize, w16(i + 8) as usize, w16(i + 10) as usize);
-        i += 12;
-        sets.push((h, wt, n, w, hh, i));
-        i += n * (2 + w * hh * 3);
+    let file = FontFile::parse(&bytes).unwrap();
+    let face = &file.faces[0];
+    let (_, glyph) = face.cmap.iter().find(|(code, _)| *code == u32::from('あ')).unwrap();
+    let image = image(&file.contours(face, *glyph).unwrap(), face.upm, 24, bold, |ppem| face.dropout(ppem)).unwrap();
+    let mut rows = vec![vec![0u8; 3 * 28]; 24];
+    for ((column, row), levels) in image.lit() {
+        let at = 3 * usize::try_from(column).unwrap();
+        rows[usize::try_from(row + 21).unwrap()][at..at + 3].copy_from_slice(&levels);
     }
-    let only = std::env::var("ONLY").ok();
-    let out = std::sync::Mutex::new(Vec::new());
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|s| {
-        for _ in 0..4 {
-            s.spawn(|| { let file = FontFile::parse(&bytes).unwrap(); let face = &file.faces[0]; let cmap: BTreeMap<u32, u16> = face.cmap.iter().copied().collect(); loop {
-                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(&(h, wt, n, w, hh, at)) = sets.get(k) else { break };
-                if only.as_ref().is_some_and(|o| *o != format!("{h}/{wt}")) { continue; }
-                let (mut badg, mut badp, mut missing, mut lines) = (0, 0, 0, Vec::new());
-                let mut trip: BTreeMap<([u8; 3], [u8; 3]), usize> = BTreeMap::new();
-                for g in 0..n {
-                    let p = at + g * (2 + w * hh * 3);
-                    let code = w16(p);
-                    let b = if code > 255 { vec![(code >> 8) as u8, code as u8] } else { vec![code as u8] };
-                    let Some(u) = crate::win::kernel32::codepage::wide(&b, crate::run::CodePage::Japanese) else { missing += 1; continue };
-                    let Some(&gl) = cmap.get(&u32::from(u[0])) else { missing += 1; continue };
-                    let im = image(&file.contours(face, gl).unwrap(), face.upm, u32::from(h), wt == 700, |p| if p <= 64 { Dropout::WithoutStubs } else { Dropout::Off }).expect("draw");
-                    let asc = (220 * i64::from(h) + 128) / 256;
-                    let mut m = vec![[0u8; 3]; w * hh];
-                    for ((x, y), l) in im.lit() {
-                        let (x, y) = (x + 5, y + asc);
-                        if y < 0 || y >= asc + (36 * i64::from(h) + 128) / 256 { continue; }
-                        if x >= 0 && (x as usize) < w { m[(y as usize + 4) * w + x as usize] = l; }
-                    }
-                    let px = &d[p + 2..p + 2 + w * hh * 3];
-                    let mut bad = 0;
-                    for (q, (l, o)) in m.iter().zip(px.chunks(3)).enumerate() {
-                        let ol = [0, 1, 2].map(|c| LEV.iter().position(|v| *v == o[c]).unwrap_or(9) as u8);
-                        *trip.entry((*l, ol)).or_default() += 1;
-                        if *l != ol { bad += 1; if lines.len() < 6 { lines.push(format!("{code:04x} ({},{}) {l:?} {ol:?}", q % w, q / w)); } }
-                    }
-                    if bad > 0 { badg += 1; badp += bad; }
-                }
-                let off: Vec<_> = trip.iter().filter(|((a, b), _)| a != b).map(|(k, n)| (k.0, k.1, *n)).take(400).collect();
-                let kinds: std::collections::BTreeSet<_> = trip.keys().map(|k| k.0).collect();
-                out.lock().unwrap().push((h, wt, n, missing, badg, badp, lines, off, kinds));
-            }});
-        }
-    });
-    let mut o = out.into_inner().unwrap();
-    o.sort_by_key(|x| (x.1, x.0));
-    let mut all = std::collections::BTreeSet::new();
-    for (h, wt, n, missing, badg, badp, lines, off, kinds) in o {
-        if h <= 100 || wt == 400 { all.extend(kinds); }
-        if badg > 0 || missing > 0 || n > 100 { println!("SET {h}/{wt} n={n} missing={missing} badg={badg} badp={badp} {lines:?} {:?}", &off[..off.len().min(12)]); }
-    }
-    println!("KINDS {} {all:?}", all.len());
+    rows.iter().map(|row| row.iter().map(u8::to_string).collect::<String>().trim_end_matches('0').to_owned()).collect()
 }
+
+#[test]
+fn the_letters_match_the_measured_pixels() {
+    assert_eq!(picture(false), REGULAR);
+    assert_eq!(picture(true), BOLD);
+}
+
+/// 合成した太字の濃さ。
+const BOLD: [&str; 24] = [
+    "",
+    "000000000000000000000000011222222221",
+    "000000000000000000000000024666666642",
+    "000000000000000000000000135666666531",
+    "000000000000000000000000135666666531000000000000000001111",
+    "00000000000001111111111123566666654334444445555666666666531",
+    "00000000000135666666666666666666666666666666666666666666642",
+    "00000000000024555555555566666666653222222222111111",
+    "000000000000000000000000246666666420000001233332221",
+    "0000000000000000000000013566666653100000135666666642",
+    "000000000000000000000001356666666666666666666666666655543211",
+    "0000000000000000000001245666666666666666666666666666666666666531",
+    "0000000000000000012456666666666664200013566666664311245666666666531",
+    "000000000000001246666666666666666420002466666664200000002466666666531",
+    "0000000000001356666666532356666665310246666666420000000000246666666642",
+    "00000000001356666666420002466666665445666666642000000000001356666666531",
+    "00000000013566666653100000246666666666666665310000000000000246666666531",
+    "00000000024666666531000000135666666666666531000000000000001356666666531",
+    "0000000002466666642000000001356666666665310000000000000001356666666642",
+    "000000000246666665310000124566666666666531000000000000013566666666531",
+    "0000000000246666666555566666666666666653100000011234556666666666531",
+    "0000000000002456666666666666542111110000024666666666666666665431",
+    "00000000000000001222222211000000000000000002466666666543211",
+    "",
+];
+/// 標準の太さの濃さ。
+const REGULAR: [&str; 24] = [
+    "",
+    "000000000000000000000000011222221",
+    "000000000000000000000000024666642",
+    "000000000000000000000000135666531",
+    "000000000000000000000000135666531000000000000000000001",
+    "00000000000001111111111123566654322234444445555666666531",
+    "00000000000135666666666666666666666666666666666666666642",
+    "00000000000024555555555555666653222222222111111",
+    "000000000000000000000000246666420000000001232221",
+    "0000000000000000000000013566653100000000135666642",
+    "000000000000000000000001356666545556666666666666655543211",
+    "0000000000000000000001245666666666666556666666666666666666531",
+    "0000000000000000012456666666664200000013566664200011245666666531",
+    "000000000000001246666654345666420000002466664200000000002466666531",
+    "0000000000001356666531001356665310000246666420000000000000246666642",
+    "00000000001356666420000002466665310135666642000000000000001356666531",
+    "00000000013566653100000000246666433566665310000000000000000246666531",
+    "00000000024666531000000000135666666666531000000000000000001356666531",
+    "0000000002466642000000000001356666665310000000000000000001356666642",
+    "000000000246665310000000124566666666531000000000000000013566666531",
+    "0000000000246666544445566666654456653100000000011234556666666531",
+    "0000000000002456666666666542100000000000024666666666666665431",
+    "00000000000000001222211000000000000000000002466666543211",
+    "",
+];

@@ -103,6 +103,9 @@ impl Lines {
     /// # 契約
     /// - 拒む: 灯り始めと灯り終えの数が合わない番号があれば `None`
     /// - 後: 番号ごとに、並べた灯り始めと灯り終えを順に組にしたもの (空や逆の組も)
+    ///
+    /// 篩型で絞らない: 番号は写すだけ
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
     fn pairs(&self) -> Option<Vec<(i64, Vec<Span>)>> {
         let pair = |(line, crossings): (&i64, &Crossings)| {
             let (mut on, mut off) = (crossings.on.clone(), crossings.off.clone());
@@ -217,6 +220,9 @@ impl Axis {
     ///
     /// # 契約
     /// - 後: 次の真ん中の番号に向きのずれを足した番号
+    ///
+    /// 篩型で絞らない: 番号は足すだけ
+    #[flux_rs::spec(fn(&Self) -> i64)]
     const fn crossing(&self) -> i64 {
         self.at.wrapping_add(self.shift)
     }
@@ -226,6 +232,9 @@ impl Axis {
     /// # 契約
     /// - 後: 三つの長さを (値 + 2^(`by` - 1)) >> `by` にした。`by` が 0 なら変えない
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 桁はずらすだけ
+    #[flux_rs::spec(fn(&mut Self, usize))]
     fn shrink(&mut self, by: usize) {
         if by == 0 {
             return;
@@ -345,7 +354,7 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 片が真ん中を横切る行と列ごとに一度、交わりを足した。行は上向き、列は左向きが灯り始め @test(the_worked_pieces_cross_the_measured_columns)
-    /// - 変える: self, rows, columns
+    /// - 変える: rows, columns
     fn trace(mut self, rows: &mut Lines, columns: &mut Lines) {
         let (up, left) = (self.y.step > 0, self.x.step < 0);
         while !self.x.done() && !self.y.done() {
@@ -545,6 +554,9 @@ impl Scan {
     /// # 契約
     /// - 拒む: 灯り始めと灯り終えの数が合わない行か列があれば `None`
     /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲と、`dropout` の補う標本 ([`Scan::filled`])。範囲は重なることもある @test(straight_edges_light_the_centers_on_both_sides)
+    ///
+    /// 篩型で絞らない: 番号は写すだけ
+    #[flux_rs::spec(fn(&Self, Dropout) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
     pub(super) fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
         let mut lit: BTreeMap<i64, Vec<Span>> = pairs.iter().map(|(row, spans)| (*row, spans.iter().copied().filter(|(start, end)| start < end).collect())).collect();
@@ -560,8 +572,11 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、行を先に、番号の一つ前の標本を灯した @test(a_thin_stroke_keeps_a_sample)
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、番号の一つ前の標本を灯した。行を先に番号の順で、列は後に上から順に調べ、足した標本も灯りとして見る @test(a_thin_stroke_keeps_a_sample)
     /// - 変える: lit
+    ///
+    /// 篩型で絞らない: 番号は比べるだけ
+    #[flux_rs::spec(fn(&Self, &[(i64, Vec<(i64, i64)>)], &mut BTreeMap<i64, Vec<(i64, i64)>>) -> Option<()>)]
     fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>) -> Option<()> {
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
         // 行 (列) `line` の番号 `at` の所から、隣の行 (列) へ続く輪郭があるか。
@@ -579,7 +594,7 @@ impl Scan {
             }
         }
         for (column, spans) in self.columns.pairs()? {
-            for (at, _) in spans.iter().filter(|(start, end)| start == end) {
+            for (at, _) in spans.iter().rev().filter(|(start, end)| start == end) {
                 let below = at.wrapping_sub(1);
                 if !is_lit(lit, below, column) && !is_lit(lit, *at, column) && goes_on(&self.columns, &self.rows, column, *at) {
                     lit.entry(below).or_default().push((column, column.wrapping_add(1)));
@@ -620,3 +635,6 @@ fn extremum(from: At, control: At, before: (Units, Units), after: (Units, Units)
     let at = left + over((right - left) * before.0, whole);
     (from.0 + over(before.0 * before.0, whole), left, at, right)
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,6 +4,7 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
+use super::cleartype::Dropout;
 use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, outline, tables_at};
 use std::rc::Rc;
 
@@ -62,6 +63,74 @@ pub struct Face {
     pub(super) behaviors: Vec<(u16, u16)>,
     /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
     pub(super) strikes: Vec<u8>,
+    /// 細い所の標本の補い方の決まり (prep の頭)。測った形の prep でなければ `None`。
+    pub(super) scan_control: Option<ScanControl>,
+}
+
+/// 大きさごとの標本の補い方の決まり: prep の頭の命令が SCANCTRL と SCANTYPE に渡す値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ScanControl {
+    /// 補う大きさの上限 (em の画素の数)。
+    filled: u16,
+    /// そのうち、輪郭の先端も補う (SCANTYPE 0) 大きさの上限。
+    stubs: u16,
+}
+
+impl ScanControl {
+    /// prep の頭から読む。MS ゴシックの三つの面の prep は次の命令で始まる (OpenType の仕様の命令の番号)。
+    ///
+    /// ```text
+    /// SVTCA[0]
+    /// MPPEM <= filled なら { MPPEM <= stubs なら { SCANCTRL 0x1FF, SCANTYPE 0 } 他は { SCANCTRL 0x1FF, SCANTYPE 1 } }
+    /// 他は { SCANCTRL 0 }
+    /// ```
+    ///
+    /// # 契約
+    /// - 拒む: 頭の命令がこの形でなければ `None`
+    /// - 後: 二つの上限 @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+    #[flux_rs::spec(fn(&[u8]) -> Option<ScanControl>)]
+    fn read(prep: &[u8]) -> Option<ScanControl> {
+        let head: &[u8; 34] = prep.first_chunk()?;
+        let limit = |at: usize| Some(u16::from_be_bytes([*head.get(at)?, *head.get(at.checked_add(1)?)?]));
+        let found = ScanControl { filled: limit(3)?, stubs: limit(9)? };
+        (*head == found.program()).then_some(found)
+    }
+
+    /// この上限を持つ prep の頭の命令。
+    ///
+    /// # 契約
+    /// - 後: [`ScanControl::read`] の読む形の 34 バイト @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 上限はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 34])]
+    #[rustfmt::skip]
+    const fn program(self) -> [u8; 34] {
+        const SVTCA: u8 = 0x00;
+        const MPPEM: u8 = 0x4B;
+        const PUSHB: u8 = 0xB0;
+        const PUSHW: u8 = 0xB8;
+        const LTEQ: u8 = 0x51;
+        const IF: u8 = 0x58;
+        const ELSE: u8 = 0x1B;
+        const EIF: u8 = 0x59;
+        const SCANCTRL: u8 = 0x85;
+        const SCANTYPE: u8 = 0x8D;
+        let ([f1, f0], [s1, s0]) = (self.filled.to_be_bytes(), self.stubs.to_be_bytes());
+        [
+            SVTCA,
+            MPPEM, PUSHW, f1, f0, LTEQ, IF,
+                MPPEM, PUSHW, s1, s0, LTEQ, IF,
+                    PUSHW, 0x01, 0xFF, SCANCTRL, PUSHB, 0, SCANTYPE,
+                ELSE,
+                    PUSHW, 0x01, 0xFF, SCANCTRL, PUSHB, 1, SCANTYPE,
+                EIF,
+            ELSE,
+                PUSHB, 0, SCANCTRL,
+            EIF,
+        ]
+    }
 }
 
 impl Face {
@@ -72,6 +141,25 @@ impl Face {
     #[must_use]
     pub fn line_is_em(&self) -> bool {
         self.win_line == u32::from(self.upm)
+    }
+
+    /// em が `ppem` 画素の大きさの輪郭の、細い所の標本の補い方。
+    ///
+    /// # 契約
+    /// - 拒む: prep が測った形でないか、輪郭の先端も補う大きさ (測っていない) なら `None`
+    /// - 後: prep の補う上限までは先端を除いて補い、超えれば補わない @test(the_scan_control_comes_from_the_prep_program)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Dropout>)]
+    pub(super) fn dropout(&self, ppem: u32) -> Option<Dropout> {
+        let control = self.scan_control?;
+        if ppem > u32::from(control.filled) {
+            Some(Dropout::Off)
+        } else if ppem > u32::from(control.stubs) {
+            Some(Dropout::WithoutStubs)
+        } else {
+            None
+        }
     }
 
     /// em が `ppem` 画素の大きさを、グリフの命令も埋め込みのビットマップも使わない輪郭で描くか。
@@ -231,8 +319,9 @@ impl FontFile {
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
             let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
+            let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes });
+            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
         }
         Some(FontFile { faces, bytes: bytes.into() })
     }

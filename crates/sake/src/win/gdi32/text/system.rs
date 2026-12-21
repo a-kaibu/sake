@@ -326,7 +326,7 @@ const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 ///
 /// # 契約
 /// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、ClearType でない品質か、命令か埋め込みのビットマップを使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 [`Line::below`] の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
@@ -341,10 +341,11 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     for &code in codes {
         let glyph = found.glyph(code)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        let image = cleartype::image(&contours, found.face.upm, found.ppem, found.bold, |_| cleartype::Dropout::Off).ok_or(SystemError::Undrawable)?;
+        let image = cleartype::image(&contours, found.face.upm, found.ppem, found.bold, |size| found.face.dropout(size)).ok_or(SystemError::Undrawable)?;
         glyphs.push((found.advance(glyph)?, image));
     }
-    Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
+    let descent = found.face.win_line.checked_sub(u32::from(found.face.win_ascent)).and_then(|units| scaled(units, found.ppem, found.face.upm));
+    Ok(Line { ascent: metrics.ascent, height: metrics.height, below: descent.ok_or(SystemError::Unsized)?, glyphs })
 }
 
 /// 描く文字の並び ([`line`])。
@@ -353,6 +354,8 @@ pub(super) struct Line {
     pub(super) ascent: i32,
     /// tmHeight。
     pub(super) height: i32,
+    /// 画素を描く基線から下の行の数: usWinDescent を [`scaled`] で大きさにした値 (丸めのため tmDescent より 1 行多いことがある)。
+    pub(super) below: i32,
     /// 文字ごとの (送り幅, 濃さの像)。
     pub(super) glyphs: Vec<(i32, Image)>,
 }

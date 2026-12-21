@@ -174,7 +174,7 @@ fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, cps: &[u32], extra:
 ///
 /// # 契約
 /// - 拒む: 文字の間隔が 0 でないか、[`system::line`] の拒むもの、和の溢れなら `End`
-/// - 後: 送り幅で並べたグリフの濃さ (行の高さの外は除く) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: 送り幅で並べたグリフの濃さ (基線から tmAscent 上・[`system::Line::below`] 下の外は除く) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
@@ -185,12 +185,13 @@ fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: 
     }
     let line = system::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
+    let bottom = ascent.saturating_add(i64::from(line.below));
     let mut blended: BTreeMap<(i64, i64), Vec<Levels>> = BTreeMap::new();
     let (mut pen, mut left, mut right) = (0i64, -1i64, 0i64);
     for (step, image) in &line.glyphs {
         for ((column, row), levels) in image.lit() {
             let y = row.saturating_add(ascent);
-            if (0..height).contains(&y) {
+            if (0..bottom).contains(&y) {
                 blended.entry((pen.saturating_add(column), y)).or_default().push(levels);
             }
         }
