@@ -124,13 +124,17 @@ fn execute(args: &Args) -> Result<u8, String> {
         let generated = codegen::measure(&mut measured, *fixture)?;
         listings.push((*fixture, codegen::listing(*fixture, &generated)));
     }
+    // Cachegrind の下の実行 (ほぼ全ての時間) は別のプロセスなので CPU の数だけ同時に動かす。計測器つきの実行は
+    // その後で順に測る: 確保を数える計測器はプロセスの全てのスレッドの確保を数えるので、子を動かすスレッドの確保と
+    // 重なると数が揺れる。
+    let names: Vec<&str> = scenarios.iter().map(|scenario| scenario.name).collect();
+    let counted = if args.instructions { instructions(&names)? } else { Vec::new() };
     for scenario in &scenarios {
         measure(&mut measured, *scenario)?;
-        if args.instructions {
-            let count = instructions(scenario.name)?;
-            measured.insert((scenario.name.to_owned(), INSTRUCTIONS.to_owned()), count);
-        }
         eprintln!("sake bench: {} を測った", scenario.name);
+    }
+    for (name, count) in names.iter().zip(counted) {
+        measured.insert(((*name).to_owned(), INSTRUCTIONS.to_owned()), count);
     }
     let verdicts = evaluate(&measured);
     if let Some(out) = &args.contracts {
@@ -225,28 +229,71 @@ fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
     file.write_all(text.as_bytes()).map_err(|error| format!("{}: {error}", out.display()))
 }
 
-/// シナリオ `name` を Cachegrind の下で動かした、ホストの CPU の命令の数。
+/// シナリオ `names` のそれぞれを Cachegrind の下で動かした、ホストの CPU の命令の数。CPU の数だけ同時に動かす
+/// (一つずつ動かすと bench のジョブの大半がこの待ちになる)。一つだけを数える関数は置かない。
 ///
 /// # 契約
-/// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由
-/// - 後: 自分を `bench --run-one name` で Cachegrind の下で動かした命令の数 (Ir)
+/// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由 (最初に見つかったもの)
+/// - 後: `names` と同じ順の、自分を `bench --run-one <名前>` で Cachegrind の下で動かした命令の数 (Ir) @test(counts_follow_the_order_of_names)
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
-fn instructions(name: &str) -> Result<u64, String> {
+fn instructions(names: &[&str]) -> Result<Vec<u64>, String> {
+    instructions_with(names, |me, out, name| {
+        Command::new("valgrind")
+            .args(["--tool=cachegrind", "--cache-sim=no", "--branch-sim=no", "--quiet"])
+            .arg(format!("--cachegrind-out-file={}", out.display()))
+            .arg(me)
+            .args([COMMAND, "--run-one", name])
+            .status()
+            .map_err(|error| format!("valgrind を動かせない ({error})。--no-instructions で命令の数を数えずに測れる"))
+    })
+}
+
+/// [`instructions`] の本体。`run` が自分 `me` のシナリオ `name` を、出力ファイル `out` へ数えて動かす。
+///
+/// # 契約
+/// - 拒む: `run` の拒む理由、失敗した終了、数を読めなければ、その理由 (最初に見つかったもの)
+/// - 後: `names` と同じ順の、`out` の summary の数 @test(counts_follow_the_order_of_names)
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
+fn instructions_with(names: &[&str], run: impl Fn(&Path, &Path, &str) -> Result<std::process::ExitStatus, String> + Sync) -> Result<Vec<u64>, String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     let me = std::env::current_exe().map_err(|error| format!("自分の実行ファイル: {error}"))?;
     let scratch = Scratch::new("bench").map_err(|error| format!("一時ディレクトリ: {error}"))?;
-    let out = scratch.join(format!("{name}.cachegrind"));
-    let status = Command::new("valgrind")
-        .args(["--tool=cachegrind", "--cache-sim=no", "--branch-sim=no", "--quiet"])
-        .arg(format!("--cachegrind-out-file={}", out.display()))
-        .arg(&me)
-        .args([COMMAND, "--run-one", name])
-        .status()
-        .map_err(|error| format!("valgrind を動かせない ({error})。--no-instructions で命令の数を数えずに測れる"))?;
-    if !status.success() {
-        return Err(format!("{name}: Cachegrind の下の実行が失敗した ({status})"));
-    }
-    summary(&out)
+    let next = AtomicUsize::new(0);
+    let workers = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(names.len().max(1));
+    let one = |name: &str| -> Result<u64, String> {
+        let out = scratch.join(format!("{name}.cachegrind"));
+        let status = run(&me, &out, name)?;
+        if !status.success() {
+            return Err(format!("{name}: Cachegrind の下の実行が失敗した ({status})"));
+        }
+        summary(&out)
+    };
+    let mut counts: Vec<Option<Result<u64, String>>> = names.iter().map(|_| None).collect();
+    std::thread::scope(|scope| {
+        let pulled: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut got = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(name) = names.get(at) else { break };
+                        got.push((at, one(name)));
+                    }
+                    got
+                })
+            })
+            .collect();
+        for worker in pulled {
+            for (at, count) in worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)) {
+                if let Some(slot) = counts.get_mut(at) {
+                    *slot = Some(count);
+                }
+            }
+        }
+    });
+    counts.into_iter().zip(names).map(|(count, name)| count.unwrap_or_else(|| Err(format!("{name}: 数えられなかった")))).collect()
 }
 
 /// Cachegrind の出力ファイルの `summary:` の行の数。
@@ -319,6 +366,21 @@ fn write_dir(dir: &Path, table: &Table) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_follow_the_order_of_names() {
+        // 同時に動かしても、数は名前と同じ順に並び、拒んだものは最初の理由で拒む。
+        let names = ["a", "bb", "ccc", "dddd", "eeeee", "ffffff", "g", "hh", "iii"];
+        let fake = |_: &Path, out: &Path, name: &str| {
+            std::fs::write(out, format!("events: Ir\nsummary: {}\n", name.len() * 100)).map_err(|error| error.to_string())?;
+            Ok(std::process::ExitStatus::default())
+        };
+        let counts = instructions_with(&names, fake).unwrap();
+        assert_eq!(counts, names.iter().map(|name| u64::try_from(name.len() * 100).unwrap()).collect::<Vec<_>>());
+        let failing = |me: &Path, out: &Path, name: &str| if name == "ccc" { Err("ccc は動かない".to_owned()) } else { fake(me, out, name) };
+        assert_eq!(instructions_with(&names, failing), Err("ccc は動かない".to_owned()));
+        assert_eq!(instructions_with(&[], fake), Ok(Vec::new()));
+    }
 
     #[test]
     fn a_table_directory_round_trips() {

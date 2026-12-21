@@ -85,11 +85,17 @@ const option = (name) => {
   const at = args.indexOf(name);
   return at < 0 ? undefined : args[at + 1];
 };
-const positional = args.filter((arg, at) => !arg.startsWith("--") && args[at - 1] !== "--against");
+const VALUED = ["--against", "--measured", "--ab-only"];
+const positional = args.filter((arg, at) => !arg.startsWith("--") && !VALUED.includes(args[at - 1]));
 const [wasm, dir] = positional;
 const against = option("--against");
-if (wasm === undefined || dir === undefined || (args.includes("--against") && against === undefined)) {
-  process.stderr.write("使い方: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ>] [--update]\n");
+// `--measured <result.json>`: シナリオを動かさず、前の実行が書いた target/bench/result.json の値で契約と基準を確かめる
+// (scripts/ci/bench.sh がゲートの効き目を、基準や予算を変えた写しで確かめるのに使う。測り直すと一回 7 秒かかる)。
+const measuredPath = option("--measured");
+// `--ab-only <シナリオ>`: 前後の比較をこのシナリオだけで測る (前後の比較の効き目を確かめるのに使う)。
+const abOnly = option("--ab-only");
+if (wasm === undefined || dir === undefined || VALUED.some((name) => args.includes(name) && option(name) === undefined) || (measuredPath !== undefined && args.includes("--update"))) {
+  process.stderr.write("使い方: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ> [--ab-only <シナリオ>]] [--measured <result.json> | --update]\n");
   process.exit(2);
 }
 const update = args.includes("--update");
@@ -165,8 +171,11 @@ function probe(scenario) {
   return JSON.parse(out.trim().split("\n").pop());
 }
 
-const measured = {};
-for (const [name, scenario] of Object.entries(bench.scenarios)) {
+const measured = measuredPath === undefined ? {} : JSON.parse(fs.readFileSync(measuredPath, "utf8"));
+for (const name of Object.keys(bench.scenarios)) {
+  if (measuredPath !== undefined && measured[name] === undefined) throw new Error(`${measuredPath} に ${name} の値が無い`);
+}
+for (const [name, scenario] of measuredPath === undefined ? Object.entries(bench.scenarios) : []) {
   const results = [];
   for (let at = 0; at < bench.repeat; at++) results.push(await once(Sake, wasm, scenario, slowdown));
   for (const result of results) {
@@ -235,7 +244,8 @@ for (const { fast, slow, min } of bench.speedups) {
 if (against !== undefined) {
   const pairs = (name) => async () =>
     JSON.parse(execFileSync(process.execPath, ["--single-threaded", new URL(import.meta.url).pathname, "--ab", wasm, dir, against, name, String(bench.ab.pairs)], { encoding: "utf8" }).trim().split("\n").pop());
-  for (const name of Object.keys(bench.scenarios)) {
+  if (abOnly !== undefined && bench.scenarios[abOnly] === undefined) throw new Error(`--ab-only: 知らないシナリオ ${abOnly}`);
+  for (const name of abOnly === undefined ? Object.keys(bench.scenarios) : [abOnly]) {
     const { medians, slower } = await verdict(await pairs(name)(), pairs(name), bench.ab.max_ratio);
     const shown = medians.map((value) => value.toFixed(3)).join(" → 測り直して ");
     process.stdout.write(`${name}.cpu: 変更後 / 変更前 の CPU 時間の比の中央値 ${shown} (上限 ${bench.ab.max_ratio})\n`);
@@ -243,9 +253,11 @@ if (against !== undefined) {
   }
 }
 
-const out = path.join(repository, "target/bench");
-fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, "result.json"), `${JSON.stringify(measured, null, 2)}\n`);
+if (measuredPath === undefined) {
+  const out = path.join(repository, "target/bench");
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, "result.json"), `${JSON.stringify(measured, null, 2)}\n`);
+}
 
 if (update) {
   if (contracts.length > 0) {

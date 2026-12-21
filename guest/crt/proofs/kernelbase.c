@@ -1,5 +1,5 @@
 /*
- * guest/crt/kernelbase.c の関数の証明 (CBMC。scripts/ci/kani.sh が Kani に同梱の cbmc で一つずつ動かし、
+ * guest/crt/kernelbase.c の関数の証明 (CBMC。scripts/ci/kani.py が Kani に同梱の cbmc で一つずつ動かし、
  * docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする DLL と同じ本体を取り込み、スレッド環境 (TEB) と
  * 互換層の口 (SectionWait・SectionWake・TlsExpand・PeekMessageHost・CrtUnsupported) だけをここで置く。
  *
