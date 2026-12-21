@@ -21,3 +21,12 @@
 - SetNotificationPositions は count 0/NULL を許し、非 0 count の NULL、末尾ちょうどか範囲外の位置、NULL/不正イベント、重複位置を E_INVALIDARG。DSBPN_OFFSETSTOP は有効。同じイベントを複数の位置に使える。再生中の設定・解除は DSERR_INVALIDCALL。
 - 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。ループでは折り返しを数えて毎周 signal する。再生開始位置と同じ位置 (0 を含む) も再生開始で signal され、再生中に前へ位置を飛ばすと飛び越えた位置も signal される。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を signal する。非ループ再生の自然な終わりでは signal されず、終わった後の Stop でも signal されない。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
 - 通知イベントは DirectSound が保持しない。登録したハンドルを閉じると最後のハンドルならイベントは消え、通知の時刻を過ぎても合図されない。名前つきイベントを開き直しても新しいイベントになる (clv-*)。後ろへ位置を戻すと同じ通知は進み直したとき再度合図される (back-*)。通知の interface を全部手放しても登録は残り、通知は合図される (norel-*)。バッファを先に手放しても Notify は使え、最後の Notify を手放すとバッファも外れる (life-*・use-*)。二度目の QueryInterface は同じポインタで、参照を 0 まで手放して引き直しても実機では同じポインタだった。
+
+## DirectSoundCreate8 (guest/dsound8.golden、808 実機、体験版 f5b8)
+
+- 作成の行列は DirectSoundCreate と同じ: 出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION (出力先は 0)。
+- 照会: IID_IDirectSound8 と IID_IDirectSound は同じポインタ、IID_IUnknown は別のポインタ、IID_IDirectSoundBuffer は E_NOINTERFACE。
+- VerifyCertification は DS_UNCERTIFIED (1) を書いて DS_OK。
+- DSBUFFERDESC は 0x14 と 0x24 のどちらも受ける。0x24 で guid3DAlgorithm が 0 でないのに DSBCAPS_CTRL3D が無いと、一次・二次とも E_INVALIDARG で出力先は 0。
+- 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
+- 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。

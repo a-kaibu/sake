@@ -262,7 +262,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
 /// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
-pub static ORDINALS: [(Dll, u16, &str); 5] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
+pub static ORDINALS: [(Dll, u16, &str); 6] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
 
 /// import の記号 (名前か序数) の関数。
 ///

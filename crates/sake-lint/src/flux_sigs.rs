@@ -122,6 +122,9 @@ pub(crate) enum Signed {
     Lifetime,
     /// 関数が `a::B` と道で書いた型を、注釈が最後の名前 `B` だけで書いた (`B` が使われていなければ Flux は E0999 「cannot find type」で止まる)。
     Unqualified,
+    /// 注釈が型を `super::super::` と二段以上の親から辿って書いた。Flux はその道を解けず「not found in this scope」で止まる
+    /// (`use` で入れた名前で書く)。
+    Ancestor,
     /// 注釈がある。
     Yes,
     /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
@@ -134,6 +137,9 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
         let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
         if written.contains('\'') {
             return Signed::Lifetime;
+        }
+        if written.replace(' ', "").contains("super::super::") {
+            return Signed::Ancestor;
         }
         if unqualified(sig, &written) {
             return Signed::Unqualified;
@@ -468,6 +474,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が、関数が道 (`kome::Instant` など) で書いた型を最後の名前だけで書いた (Flux は E0999 「cannot find type」で止まる。関数と同じ道で書く)"));
                 continue;
             }
+            Signed::Ancestor => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈が型を `super::super::` から辿って書いた (Flux は解けず「not found in this scope」で止まる。`use` で入れた名前で書く)"));
+                continue;
+            }
             Signed::Lifetime => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈に寿命 ('static など) がある (Flux は読めず構文の誤りになる。`&[u8]` のように寿命を書かない)"));
                 continue;
@@ -541,8 +551,13 @@ fn unqualified_type(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(Duration) -> u64)]\npub const fn added_with_unqualified_type(a: core::time::Duration) -> u64 {\n    a.as_secs()\n}\n");
 }
 
+/// 二段上の親から辿った型の注釈を足す。
+fn ancestor_path(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\nmod added_outer {\n    pub struct Held(pub u64);\n    mod added_inner {\n        /// 足した関数。\n        ///\n        /// 篩型で絞らない: 足した関数\n        #[flux_rs::spec(fn(&super::super::added_outer::Held) -> u64)]\n        pub const fn added_with_ancestor_path(held: &super::super::added_outer::Held) -> u64 {\n            held.0\n        }\n    }\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 9] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type];
+pub(crate) const BREAKS: [fn(&mut Repo); 10] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -584,11 +599,14 @@ fn short(now: kome::Instant) -> u64 { 0 }
 /// 篩型で絞らない: 時刻のまま。
 #[flux_rs::spec(fn(kome::Instant) -> u64)]
 fn spelled(now: kome::Instant) -> u64 { 0 }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(super::super::Clock) -> u64)]
+fn climbed(now: super::super::Clock) -> u64 { 0 }
 ").unwrap();
         let mut functions = Functions::default();
         functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor)]);
     }
 }

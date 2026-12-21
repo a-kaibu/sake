@@ -7,8 +7,8 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use crate::win::cases::DsoundCase;
-use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
-use super::{Kind, Play, playback};
+use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::{Kind, Play, Version, playback};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -64,11 +64,12 @@ fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this:
 }
 
 /// バッファの QueryInterface — 実機: 自身は同じポインタ、IUnknown は別のポインタ、
-/// notify・他は E_NOINTERFACE (dsound.golden の buf-qi-*)。
+/// notify・他は E_NOINTERFACE (dsound.golden の buf-qi-*)。8 の装置の二次バッファは IDirectSoundBuffer8 も
+/// 同じポインタ (dsound8.golden の second-qi-dsb8-same)。
 ///
 /// # 契約
-/// - 拒む: 読めない IID・書けない出力先なら `End`
-/// - 後: 実機の行列通りに出力先を埋めて返す
+/// - 拒む: 読めない IID・書けない出力先、8 の装置の一次バッファや facade への IDirectSoundBuffer8 の照会 (Windows で測っていない) なら `End`
+/// - 後: 実機の行列通りに出力先を埋めて返す @test(sake::guests dsound8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やすか facade を作るか書く途中で止まる
 ///
@@ -76,9 +77,15 @@ fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this:
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted = dread(ctx, API, iid, 16)?;
-    let is_buffer = matches!(dobject(ctx, API, this)?, Kind::Buffer(_));
-    if is_buffer {
-        if wanted == IID_IDIRECTSOUNDBUFFER {
+    let shape = match dobject(ctx, API, this)? {
+        Kind::Buffer(buffer) => Some((buffer.version == Version::Eight, buffer.primary)),
+        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => None,
+    };
+    if let Some((eight, primary)) = shape {
+        if wanted == IID_IDIRECTSOUNDBUFFER8 && eight && primary {
+            return Err(unsupported(API, DsoundCase::PrimaryBuffer8Query));
+        }
+        if wanted == IID_IDIRECTSOUNDBUFFER || (wanted == IID_IDIRECTSOUNDBUFFER8 && eight) {
             dretain(ctx, API, this)?;
             dwrite(ctx, API, out, &this.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
@@ -108,6 +115,9 @@ pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
         }
     } else if let Kind::BufferUnknown { buffer: target } = dobject(ctx, API, this)? {
         let target = *target;
+        if wanted == IID_IDIRECTSOUNDBUFFER8 {
+            return Err(unsupported(API, DsoundCase::UnmeasuredFacadeQuery));
+        }
         if wanted == IID_IUNKNOWN {
             dretain(ctx, API, this)?;
             dwrite(ctx, API, out, &this.to_le_bytes())?;

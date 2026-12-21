@@ -1266,3 +1266,21 @@ apis = ["user32!DestroyWindow"]
 clauses = []
 kani = "user_nc_destroy_target"
 domain = "DestroyWindow の WM_NCDESTROY の送り先"
+
+[[check]]
+apis = ["dsound!DirectSoundCreate8", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_desc_shape"
+domain = "DirectSoundCreate8 の装置の DSBUFFERDESC の形"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::QueryInterface", "dsound!IDirectSound8::VerifyCertification"]
+clauses = []
+kani = "dsound_buffer8"
+domain = "IDirectSoundBuffer8 の表と照会"
+
+[[check]]
+apis = ["dsound!IDirectSound::QueryInterface", "dsound!IDirectSound::DuplicateSoundBuffer"]
+clauses = []
+kani = "dsound_device_query"
+domain = "装置の照会と複製の版"
