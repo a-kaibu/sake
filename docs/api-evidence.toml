@@ -1674,3 +1674,48 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
+clauses = []
+kani = "affinity_placement"
+
+[[check]]
+apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
+clauses = []
+kani = "user_family_get_parent"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_captioned_style"
+
+[[check]]
+apis = ["user32!SetKeyboardState"]
+clauses = []
+kani = "user_set_keyboard_state_bits"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_words"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_find_accepts"
+
+[[check]]
+apis = ["winmm!mmioAscend", "winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_end"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_beyond_parent"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA"]
+clauses = []
+kani = "winmm_fourcc_padding"

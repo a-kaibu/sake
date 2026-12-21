@@ -262,6 +262,9 @@ impl MemoryFile {
     /// - 後: 塊の頭を順に読み (途中で切れていれば読めた分だけ欄に書いて MMIOERR_CHUNKNOTFOUND)、中身の始まりを書き、親の終わりより後ろなら MMIOERR_CHUNKNOTFOUND、種類 (RIFF・LIST は次の 4 バイト、他は 0) を書き、探すものなら 0。違えば塊の後へ移り、入れ物の終わりを越えれば MMIOERR_CANNOTSEEK @test(sake::guests mmiomem::the_default_host_matches_windows)
     /// - 変える: self, env, chunk
     /// - 失敗: 変えうる self, env, chunk — 途中の塊まで進んで止まる
+    ///
+    /// 篩型で絞らない: 塊の欄はどの値でも (ゲストの入れ物が決める)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, &mut Env, &mut Chunk, Option<Chunk>, Find) -> Result<u32, End>)]
     fn descend(&mut self, process: ProcessId, env: &mut Env<'_>, chunk: &mut Chunk, parent: Option<Chunk>, find: Find) -> Result<u32, End> {
         const API: &str = "mmioDescend";
         loop {
@@ -297,6 +300,9 @@ impl MemoryFile {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 /// プロセスで初めての mmio の呼び出しなら、最後のエラーを 0 にする。
 ///

@@ -194,7 +194,8 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
     match aimed(ctx, API, handle)? {
         Aimed::Live(thread) => {
             let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
-            match placement(ctx, id)?.confine(mask) {
+            let placement = ctx.parts().1.records.placement(id).ok_or(state("動いているスレッドに記録が無い"))?;
+            match placement.confine(mask) {
                 Some(previous) => Ok(Reply::Return(previous)),
                 None => ctx.fail(WinError::INVALID_PARAMETER, 0),
             }
@@ -203,20 +204,6 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
         Aimed::NotThread if mask == 0 || mask & !PROCESSORS != 0 => Err(unsupported(API, Kernel32Case::MaskForNonThread)),
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, 0),
     }
-}
-
-/// スレッド `id` を走らせる CPU。
-///
-/// # 契約
-/// - 拒む: 記録が無ければ内部の不変条件の違反
-/// - 後: スレッドの記録の [`Placement`]
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<&mut Placement, End>)]
-fn placement<'c>(ctx: &'c mut Ctx<'_, '_, Kernel32>, id: u32) -> Result<&'c mut Placement, End> {
-    ctx.parts().1.records.placement(id).ok_or(state("スレッドのハンドルに記録が無い"))
 }
 
 /// # 契約
@@ -241,7 +228,8 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
             }
         }
     };
-    match placement(ctx, id)?.prefer(processor) {
+    let placement = ctx.parts().1.records.placement(id).ok_or(state("スレッドのハンドルに記録が無い"))?;
+    match placement.prefer(processor) {
         Some(previous) => Ok(Reply::Return(previous)),
         None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }

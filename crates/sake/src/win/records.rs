@@ -144,6 +144,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば走らせる CPU、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]

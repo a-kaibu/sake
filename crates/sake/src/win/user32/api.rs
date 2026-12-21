@@ -362,7 +362,7 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], Family) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], super::Family) -> Result<Reply, End>)]
 fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Family) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateWindowExA";

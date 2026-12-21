@@ -121,22 +121,25 @@ pub(super) const fn parent_word(family: Family) -> u32 {
 /// GetParent の答え: 様式 `style` のウィンドウの親か持ち主。
 ///
 /// # 契約
-/// - 後: 子は親の番号。持ち主のあるウィンドウは、WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0 (guest/ownedform.golden の parent)。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
+/// - 後: 子は親の番号。持ち主のあるウィンドウは、WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
 ///
 /// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(Family, u32) -> u32)]
 pub(super) const fn parent_answer(family: Family, style: u32) -> u32 {
     match family {
-        Family::Owned { .. } if style & super::frame::WS_POPUP == 0 => 0,
-        Family::Owned { .. } | Family::Child { .. } | Family::Top => parent_word(family),
+        Family::Owned { owner } => {
+            if style & super::frame::WS_POPUP == 0 { 0 } else { owner.0 }
+        }
+        Family::Child { .. } | Family::Top => parent_word(family),
     }
 }
 
 /// GetWindow の GW_OWNER の答え。
 ///
 /// # 契約
-/// - 後: 持ち主のあるウィンドウは持ち主、子と持ち主の無いウィンドウは `None` (Windows 実機 guest/ownedpop.golden・childwin.golden の owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
+/// - 拒む: 持ち主が無ければ `None`
+/// - 後: 持ち主のあるウィンドウは持ち主、子と持ち主の無いウィンドウは `None` (Windows 実機 guest/ownedpop.golden の owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
