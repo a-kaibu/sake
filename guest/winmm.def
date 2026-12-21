@@ -29,3 +29,9 @@ mixerGetLineControlsA@12
 mixerGetControlDetailsA@12
 mixerSetControlDetails@12
 mciSendStringA@16
+mmioOpenA@12
+mmioClose@8
+mmioRead@12
+mmioDescend@16
+mmioAscend@12
+mmioStringToFOURCCA@8
