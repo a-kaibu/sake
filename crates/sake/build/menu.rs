@@ -1,5 +1,6 @@
-//! Windows 実機で測ったメニューの行の項目の大きさ (1252 の CI の guest/menu.golden と、932 の日本語版 Windows の
-//! guest/menu.ja-golden・guest/menuchars.ja-golden) から、sake の表 (`OUT_DIR/menu_table.rs`) を作る。
+//! Windows 実機で測ったメニューの行の項目の大きさから、sake の表 (`OUT_DIR/menu_table.rs`) を作る。
+//!
+//! 読むのは 1252 の CI の guest/menu.golden と、932 の日本語版 Windows の guest/menu.ja-golden・guest/menuchars.ja-golden。
 //! 表の形は crates/sake/src/win/user32/menu/font.rs と同じ。
 //!
 //! guest/menu.golden の `proc msg=0x00000094 ... item=0x... ... before=... after=...` の行は WM_UAHMEASUREMENUITEM の

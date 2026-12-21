@@ -1474,6 +1474,7 @@ sake::sjispath sjispath::shift_jis_names_decode_like_windows
 sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
 sake::sjispath sjispath::western_names_follow_the_1252_table
 sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ
+sake::tables tables::the_menu_table_refuses_missing_or_conflicting_widths
 sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul
 sake::tickcount64 native_clock_invariants_match_windows
 sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap

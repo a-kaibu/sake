@@ -15,6 +15,10 @@ pub mod oem;
 pub mod menu;
 
 #[cfg(test)]
+#[path = "../build/cp932.rs"]
+pub mod cp932;
+
+#[cfg(test)]
 #[path = "../build/mixer.rs"]
 pub mod mixer;
 
@@ -30,6 +34,38 @@ mod tables {
     const DEVCAPS: &str = include_str!("../../../guest/devcaps.golden");
     /// Windows 実機の、ビットマップを選んだメモリ DC の GetDeviceCaps の golden。
     const DIBCAPS: &str = include_str!("../../../guest/dibcaps.golden");
+
+    /// 932 の全ての文字のメニューの項目の幅 (日本語版 Windows 実機)。
+    const MENU_CHARS: &str = include_str!("../../../guest/menuchars.ja-golden");
+
+    /// `japanese_chars` を 932 の文字の幅の出力として、メニューの書体の表を作る。
+    fn menu_table(japanese_chars: &str) -> Result<String, String> {
+        let sources = super::menu::Sources {
+            western: include_str!("../../../guest/menu.golden"),
+            japanese: include_str!("../../../guest/menu.ja-golden"),
+            japanese_chars,
+            rc: include_str!("../../../guest/menu.rc"),
+        };
+        super::menu::generate(&sources, &super::cp932::decoded(include_str!("../../../guest/cp932.golden"))?)
+    }
+
+    /// 測ったメニューの文字の幅からは表を作り、行の欠けた出力・二度測って違う幅・形の違う項目・余白の違う項目は拒む。
+    #[test]
+    fn the_menu_table_refuses_missing_or_conflicting_widths() {
+        assert!(menu_table(MENU_CHARS).is_ok());
+        let cases = [
+            ("row.97 40-7e:0c", "row.97 41-7e:0c", "0x9740 の幅が無い"),
+            ("single 20-21:03", "single 20-21:04", "の幅が測るたびに違う"),
+            ("menuchars: end", "odd.8140 item=0x0000001b", "一文字の項目の形が他と違う"),
+            ("text.tab item=0x0000001d", "text.tab item=0x0000001e", "項目の大きさが guest/menu.ja-golden と違う"),
+        ];
+        for (measured, broken, reason) in cases {
+            let golden = MENU_CHARS.replacen(measured, broken, 1);
+            assert_ne!(golden, MENU_CHARS, "{measured}");
+            let refused = menu_table(&golden);
+            assert!(refused.as_ref().is_err_and(|error| error.contains(reason)), "{broken}: {:?}", refused.err());
+        }
+    }
 
     /// 測ったミキサーからは表を作り、名前の 0 の後ろを Windows が書いた golden (sake はそこを書かない) は拒む。
     #[test]
