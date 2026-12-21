@@ -14,7 +14,8 @@
  * 他のスレッドから送られた WM_GETTEXT・WM_GETTEXTLENGTH・WM_GETICON (タスクバーなどの外の道具が題やアイコンを読みに来る。UAC の確認を待つ間は
  * 続けて来る。来る数と時と、そのときの
  * 最後のエラーが実行ごとに違う) は書かず、最後のエラーを戻して答える。取り出したメッセージは自分のウィンドウ宛てのものだけ
- * 書く (IME のウィンドウなど他のウィンドウ宛ての 0x60・WM_TIMER は来る数が実行ごとに違う)。
+ * 書く (IME のウィンドウなど他のウィンドウ宛ての 0x60・WM_TIMER は来る数が実行ごとに違う。書かないものを渡した後は、
+ * 最後のエラーを戻す)。
  */
 #include "out.h"
 #include "user.h"
@@ -233,6 +234,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 
 static void drain(HWND window) {
     MSG msg;
+    DWORD entered;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
         if (msg.message < 0xC000u && msg.hwnd == window) {
@@ -241,9 +243,13 @@ static void drain(HWND window) {
             put_value(" same", msg.hwnd == window);
             put("\r\n");
         }
+        entered = GetLastError();
         depth++;
         DispatchMessageA(&msg);
         depth--;
+        if (msg.hwnd != window) {
+            SetLastError(entered);
+        }
     }
 }
 

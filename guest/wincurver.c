@@ -2,7 +2,8 @@
  * HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion の値 (advapi32 の RegOpenKeyExA・RegQueryValueExA)。体験版
  * c02c の Inno Setup の子は、32 ビットの見え方でこのキーを開き、ProgramFilesDir と CommonFilesDir を読む。
  *
- * キーを開く答えと、値ごとの戻り値・種類・大きさ (受け取り先 NULL と、足りる入れ物) と中身を書く。無い値も問う。子のキーは
+ * キーを開く答えと、値ごとの戻り値・種類・大きさ (受け取り先 NULL と、足りる入れ物) と中身を書く。無い値も問う。値の全てを
+ * RegEnumValueA で番号の順に並べる。子のキーは
  * 開けるかだけを書く (中身は機械ごとに違う)。呼ぶ前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -12,6 +13,8 @@ typedef HANDLE HKEY;
 
 IMPORT LSTATUS WINAPI RegOpenKeyExA(HKEY key, LPCSTR name, DWORD options, DWORD access, HKEY *result);
 IMPORT LSTATUS WINAPI RegQueryValueExA(HKEY key, LPCSTR name, DWORD *reserved, DWORD *type, unsigned char *data, DWORD *size);
+IMPORT LSTATUS WINAPI RegEnumValueA(HKEY key, DWORD index, char *name, DWORD *name_size, DWORD *reserved, DWORD *type, unsigned char *data,
+                                    DWORD *size);
 IMPORT LSTATUS WINAPI RegCloseKey(HKEY key);
 
 #define MARK 1234u
@@ -71,6 +74,42 @@ static void query(HKEY key, const char *name) {
     put("]\r\n");
 }
 
+/* 全ての値を番号の順に書く。 */
+static void every(HKEY key) {
+    DWORD index;
+    for (index = 0; index < 64; index++) {
+        char name[BIG];
+        unsigned char data[BIG];
+        DWORD name_size = BIG;
+        DWORD type = 0x55u;
+        DWORD size = BIG;
+        LSTATUS status;
+        name[0] = 0;
+        data[0] = 0;
+        SetLastError(MARK);
+        status = RegEnumValueA(key, index, name, &name_size, NULL, &type, data, &size);
+        put("enum.");
+        put_hex(index);
+        put("=");
+        put_hex(status);
+        put(" error=");
+        put_hex(GetLastError());
+        if (status != 0) {
+            put("\r\n");
+            break;
+        }
+        put(" type=");
+        put_hex(type);
+        put(" bytes=");
+        put_hex(size);
+        put(" name=[");
+        put(name);
+        put("] text=[");
+        put(type == 1 || type == 2 ? (const char *)data : "");
+        put("]\r\n");
+    }
+}
+
 void entry(void) {
     HKEY key;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -85,6 +124,7 @@ void entry(void) {
     query(key, "ProgramFilesPath");
     query(key, "MediaPathUnexpanded");
     query(key, "SakeMissingValue");
+    every(key);
     put("close=");
     put_hex(RegCloseKey(key));
     put("\r\n");
