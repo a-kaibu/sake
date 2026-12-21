@@ -7532,6 +7532,28 @@ verified = ["dsound.golden: create-null-out, create, create-outer, create2, same
 
 [[api]]
 module = "dsound"
+name = "DirectSoundCreate8"
+contract = "規定の装置の IDirectSound8 を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。IDirectSound8 と IDirectSound の照会は同じポインタ。 @test(sake::guests dsound8::the_default_host_matches_windows)"
+unsupported = [
+    "DsoundCase::OtherDeviceGuid",
+    "DsoundCase::UnwritableOut",
+]
+verified = ["dsound8.golden: create-null-out, create-outer, create"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound8::VerifyCertification"
+contract = "DS_UNCERTIFIED (1) を書いて DS_OK。 @test(sake::guests dsound8::the_default_host_matches_windows)"
+unsupported = [
+    "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
+    "DsoundCase::NullCertificationOut",
+    "DsoundCase::UnwritableOut",
+]
+verified = ["dsound8.golden: verify"]
+
+[[api]]
+module = "dsound"
 name = "DirectSoundEnumerateA"
 contract = "callback が NULL なら E_INVALIDARG。実機の出力装置 (既定・NVIDIA・Steam の二つ) を順に呼び返し、FALSE で止められる。最後でも FALSE でも DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = []
@@ -7545,8 +7567,9 @@ unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
+    "DsoundCase::UnmeasuredFacadeQuery",
 ]
-verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same"]
+verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same", "dsound8.golden: qi-ds8, qi-ds, qi-unknown, qi-dsb, qi-ds8-same, qi-ds-same, qi-unk-same"]
 
 [[api]]
 module = "dsound"
@@ -7599,8 +7622,10 @@ unsupported = [
     "DsoundCase::BufferDescNot0x14",
     "DsoundCase::NonPcmFormat",
     "DsoundCase::SoundBufferTooLarge",
+    "DsoundCase::NotDevice",
+    "DsoundCase::Ctrl3dAlgorithm",
 ]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop"]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg"]
 
 [[api]]
 module = "dsound"
@@ -7610,6 +7635,7 @@ unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::DuplicateNonBuffer",
     "DsoundCase::UnwritableOut",
+    "DsoundCase::DuplicateVersion8",
 ]
 verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out"]
 
@@ -7730,8 +7756,10 @@ unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
+    "DsoundCase::PrimaryBuffer8Query",
+    "DsoundCase::UnmeasuredFacadeQuery",
 ]
-verified = ["dsound.golden: buf-qi-self, buf-qi-unknown, buf-qi-notify, buf-qi-bogus, buf-self-same, buf-unk-same"]
+verified = ["dsound.golden: buf-qi-self, buf-qi-unknown, buf-qi-notify, buf-qi-bogus, buf-self-same, buf-unk-same", "dsound8.golden: second-qi-dsb8, second-qi-dsb, second-qi-dsb8-same, second14-qi-dsb8"]
 
 [[api]]
 module = "dsound"
@@ -7760,7 +7788,7 @@ unsupported = [
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: buf-getcaps-hr, buf-caps-flags, buf-caps-bytes"]
+verified = ["dsound.golden: buf-getcaps-hr, buf-caps-flags, buf-caps-bytes", "dsound8.golden: primary-caps, second-caps, second14-caps"]
 
 [[api]]
 module = "dsound"
@@ -7782,7 +7810,7 @@ unsupported = [
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits"]
+verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
 
 [[api]]
 module = "dsound"

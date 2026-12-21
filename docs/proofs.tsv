@@ -225,3 +225,6 @@ gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 user_overlapped_style	1	u32 の全ての様式
 user_window_proc_target	1	任意の番地と文字種
 user_nc_destroy_target	1	任意の番号
+dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域・版 2 通り
+dsound_buffer8	1	版 2 通り・一次か否か 2 通り
+dsound_device_query	1	版 2 通り・照会 4 通り

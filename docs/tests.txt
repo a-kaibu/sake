@@ -801,6 +801,8 @@ sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
+sake::guests dsound8::any_working_host_matches_windows
+sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
 sake::guests dsound::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows

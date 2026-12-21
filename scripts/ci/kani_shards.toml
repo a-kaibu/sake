@@ -113,6 +113,7 @@ proofs = [
     "sake:gdi_font_padded",
     "sake:user_overlapped_style",
     "sake:user_nc_destroy_target",
+    "sake:dsound_buffer8",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -230,5 +231,7 @@ proofs = [
     "sake:event_mark_counts",
     "sake:gdi_system_wide_chars",
     "sake:user_window_proc_target",
+    "sake:dsound_desc_shape",
+    "sake:dsound_device_query",
   ],
 ]

@@ -9,6 +9,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::Role;
+use super::super::frame::Placement;
 use super::{Control, Kind, SystemClass, TEXT_LIMIT};
 
 /// CreateWindowExA で作る親の無い Static (クラス名 STATIC) を、作成のメッセージを送らずに作る。手続きは ControlProc の入口で、
@@ -28,8 +29,8 @@ use super::{Control, Kind, SystemClass, TEXT_LIMIT};
 /// - 失敗: 変えうる ctx — 準備の印を付けるか、ウィンドウを作った後で最後のエラーを書くか投函する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, super::super::frame::Placement, u32, u32, u32, u32) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, placement: super::super::frame::Placement, style: u32, ex_style: u32, title: u32, instance: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Placement, u32, u32, u32, u32) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, placement: Placement, style: u32, ex_style: u32, title: u32, instance: u32) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let at = ctx.at();
     if style != 0 || ex_style != 0 || !placement.overlapped {

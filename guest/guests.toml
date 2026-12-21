@@ -2106,3 +2106,9 @@ name = "oncecharprev"
 about = "プロセスで最初の GetSystemMetrics の準備を CharPrevA が済ませないか (CharPrevA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharprev.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dsound8"
+about = "DirectSoundCreate8 の作成・照会・VerifyCertification・0x24 バイトの DSBUFFERDESC・IDirectSoundBuffer8 のゲスト (`guest/dsound8.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252
