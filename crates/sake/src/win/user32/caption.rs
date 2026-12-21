@@ -6,10 +6,9 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
 
 use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
@@ -81,9 +80,9 @@ pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captione
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let styles = match abi::read_value::<[u32; 2]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
+    let styles = match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam))? {
         Ok(styles) => styles,
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(reply) => return Ok(reply),
     };
     let Some((style, menu, asked)) = ctx.dll().window(handle.0).map(|window| (window.style, window.menu.is_some(), window.caption_icons_asked)) else {
         return Ok(Reply::Return(0));

@@ -196,6 +196,30 @@ impl Repo {
     pub fn remove(&mut self, path: &str) {
         self.files.remove(path);
     }
+
+    /// `prefix` の下の Rust のファイル (`except` を除く) の一行ずつの、パス・行番号 (1 から)・註釈を除いた部分。
+    pub(crate) fn code_lines<'a>(&'a self, prefix: &'a str, except: &'a [&'a str]) -> impl Iterator<Item = (&'a str, usize, &'a str)> {
+        self.under(prefix, ".rs").filter(move |(path, _)| !except.contains(path)).flat_map(|(path, text)| code_lines(text).map(move |(line, code)| (path, line, code)))
+    }
+
+    /// `prefix` の下の Rust のファイル (`except` を除く) で、註釈の外に `needle` を書いた行を `message` の違反にする。
+    pub(crate) fn forbid(&self, report: &mut Report, prefix: &str, except: &[&str], needle: &str, message: &str) {
+        for (path, line, code) in self.code_lines(prefix, except) {
+            if code.contains(needle) {
+                report.add(path, line, message);
+            }
+        }
+    }
+}
+
+/// 行 `line` の註釈 (`//` から後) を除いた部分。
+pub(crate) fn code(line: &str) -> &str {
+    line.split("//").next().unwrap_or("")
+}
+
+/// 一行ずつの、行番号 (1 から) と註釈を除いた部分。
+pub(crate) fn code_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.lines().enumerate().map(|(at, line)| (at.saturating_add(1), code(line)))
 }
 
 /// 見つけた違反。

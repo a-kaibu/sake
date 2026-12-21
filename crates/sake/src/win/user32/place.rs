@@ -360,7 +360,6 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     match super::api::window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => Ok(Reply::Return(super::family::parent_word(window.family))),
         Err(reply) => Ok(reply),

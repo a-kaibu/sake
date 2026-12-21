@@ -498,6 +498,17 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     cpu
 }
 
+/// 別名の頁への書き込みを挟んだ同じ番地の二つの読み出し: `mov eax, [load]`、`mov [store], ecx`、`mov edx, [load]`
+/// (`store` を `load` の頁の別名の頁に置くと、二度目の読み出しが書いた値を返す)。
+///
+/// # 契約
+/// - 後: 三つの命令の 17 バイト @test(a_store_through_an_alias_is_seen_by_the_next_load) @test(a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks)
+#[must_use]
+pub fn aliased_loads(load: u32, store: u32) -> Vec<u8> {
+    let (load, store) = (load.to_le_bytes(), store.to_le_bytes());
+    [[0xA1].as_slice(), &load, &[0x89, 0x0D], &store, &[0x8B, 0x15], &load].concat()
+}
+
 /// 命令の列 `code` の後に、列の先頭へ戻る短い分岐 (`jmp rel8`) を足した列 (同じ命令を何周もして、最適化の段の周の繰り返しを
 /// 通る)。
 ///

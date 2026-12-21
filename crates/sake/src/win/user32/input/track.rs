@@ -51,9 +51,9 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
         TME_QUERY => {
             let tracked = ctx.dll().desktop.tracking;
             let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
-            let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-            if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), base, &bytes).or_fault()? {
-                return Ok(Reply::Raise(access_violation(at.eip, fault)));
+            let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+            if let Err(reply) = ctx.write_or_raise(base, &bytes)? {
+                return Ok(reply);
             }
             Ok(Reply::Return(TRUE))
         }

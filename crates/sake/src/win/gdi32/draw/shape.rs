@@ -23,8 +23,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
-    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
     // 逆なら正規化する。幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
     let (l, r) = if r < l { (r, l) } else { (l, r) };
     let (t, b) = if b < t { (b, t) } else { (t, b) };
@@ -56,6 +55,31 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     Ok(Reply::Return(TRUE))
 }
 
+/// 外接の矩形と始点・終点 (論理の座標) の弧を、DC の弧の向きに合わせて作る。時計回り (2) なら
+/// 終点から始点へ作って、平坦化した点を逆に並べる。
+///
+/// # 契約
+/// - 拒む: `arc_geometry` の拒むもの
+/// - 後: 装置の座標の矩形が空 (右が左以下か下が上以下) なら `None`、さもなければ弧
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&str, &crate::win::gdi32::DcState, [u32; 8]) -> Result<Option<arc::ArcGeometry>, End>)]
+fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, right, bottom, sx, sy, ex, ey]: [u32; 8]) -> Result<Option<arc::ArcGeometry>, End> {
+    let [(l, t), (r, b), start, end] = dc.devices([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
+    if r <= l || b <= t {
+        return Ok(None);
+    }
+    let clockwise = dc.attributes.arc_direction == 2;
+    let (arc_start, arc_end) = if clockwise { (end, start) } else { (start, end) };
+    let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
+    if clockwise {
+        geometry.flattened.reverse();
+    }
+    Ok(Some(geometry))
+}
+
 /// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
 /// # 契約
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
@@ -71,20 +95,11 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, api, dc)?;
-    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
-    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
-    let (xs, ys) = target.dc.device(sx.cast_signed(), sy.cast_signed());
-    let (xe, ye) = target.dc.device(ex.cast_signed(), ey.cast_signed());
-    if r <= l || b <= t {
+    let Some(geometry) = directed_arc(api, &target.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
-    }
+    };
     let frame = pen_frame(ctx, api, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
-    let (arc_start, arc_end) = if target.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
-    let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
-    if target.dc.attributes.arc_direction == 2 {
-        geometry.flattened.reverse();
-    }
     let mut outline = geometry.flattened.clone();
     if kind == 2 {
         outline.push(geometry.center);
@@ -137,18 +152,9 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
         return Ok(Reply::Return(FALSE));
     }
     let target0 = draw_target(ctx, API, dc)?;
-    let (l, t) = target0.dc.device(left.cast_signed(), top.cast_signed());
-    let (r, b) = target0.dc.device(right.cast_signed(), bottom.cast_signed());
-    let (xs, ys) = target0.dc.device(sx.cast_signed(), sy.cast_signed());
-    let (xe, ye) = target0.dc.device(ex.cast_signed(), ey.cast_signed());
-    if r <= l || b <= t {
+    let Some(geometry) = directed_arc(API, &target0.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
-    }
-    let (arc_start, arc_end) = if target0.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
-    let mut geometry = arc::arc_geometry(API, l, t, r, b, arc_start, arc_end)?;
-    if target0.dc.attributes.arc_direction == 2 {
-        geometry.flattened.reverse();
-    }
+    };
     if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc)? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.device(pos[0], pos[1]);
@@ -301,27 +307,6 @@ pub(super) fn ellipse_points_fixed(l: i64, t: i64, r: i64, b: i64) -> Option<[(i
     Some(points.map(|(x, y)| (i64::from(x), i64::from(y))))
 }
 
-/// 楕円の 4 つのベジェを平坦化し、最初の点を含む閉じた折れ線にする。
-///
-/// # 契約
-/// - 前: `points` は `ellipse_points_fixed` の 13 点
-/// - 拒む: `bezier_flatten_hfd` の拒むものは `End`
-/// - 後: 最初の点と各ベジェの終点までの点をつないだ列
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, [(i64, i64); 13]) -> Result<Vec<(i64, i64)>, End>)]
-pub(super) fn flatten_ellipse_fixed(api: &'static str, points: [(i64, i64); 13]) -> Result<Vec<(i64, i64)>, End> {
-    let mut out = vec![points[0]];
-    for curve in 0usize..4 {
-        let at = curve.checked_mul(3).ok_or(state("楕円のベジェ"))?;
-        let point = |index: usize| points.get(index).copied().ok_or(state("楕円のベジェ"));
-        let q = [point(at)?, point(at.saturating_add(1))?, point(at.saturating_add(2))?, point(at.saturating_add(3))?];
-        out.extend(bezier_flatten_hfd(api, q)?);
-    }
-    Ok(out)
-}
 
 
 /// 28.4 の多角形の水平でない辺。
@@ -549,8 +534,7 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let (l0, t0) = target.dc.device(left.cast_signed(), top.cast_signed());
-    let (r0, b0) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let [(l0, t0), (r0, b0)] = target.dc.devices([(left, top), (right, bottom)]);
     let (l, r) = (l0.min(r0), l0.max(r0));
     let (t, b) = (t0.min(b0), t0.max(b0));
     let width = r.checked_sub(l).ok_or(state("楕円の大きさ"))?;
@@ -578,7 +562,7 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
     let Some(points) = ellipse_points_fixed(l, t, r, b) else {
         return Ok(Reply::Return(TRUE));
     };
-    let line = flatten_ellipse_fixed(API, points)?;
+    let line = flatten_polybezier(API, &points)?;
     fill_and_stroke_fixed(ctx, API, &target, &line, brush, frame)?;
     Ok(Reply::Return(TRUE))
 }
@@ -604,8 +588,7 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let target = draw_target(ctx, API, dc)?;
-    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
-    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }

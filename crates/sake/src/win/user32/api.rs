@@ -159,6 +159,25 @@ pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, valu
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }
 
+/// 呼んだスレッドのウィンドウ `hwnd` か確かめる。無ければ ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え。
+///
+/// # 契約
+/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 呼んだスレッドのウィンドウなら `Ok(())`。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして 0 を返す答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<(), Reply>, End>)]
+pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
+    let thread = ctx.thread();
+    match window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) if window.thread != thread => Err(unsupported(api, User32Case::OtherThreadsWindow)),
+        Ok(_) => Ok(Ok(())),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
+
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
 ///
 /// # 契約
@@ -182,7 +201,6 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     let found = match name(ctx, "UnregisterClassA", class_name)? {
         Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
@@ -225,7 +243,6 @@ fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "GetClassInfoA";
     if instance == 0 {
         return Err(unsupported(API, User32Case::NullModuleSystemClass));
@@ -250,7 +267,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
-    let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassA));
     }
@@ -279,7 +296,7 @@ const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
 #[flux_rs::spec(fn(&[u32; 12]) -> Vec<u8>)]
 fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;
-    [param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style].iter().flat_map(|word| word.to_le_bytes()).collect()
+    crate::guest::le_bytes(&[param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style])
 }
 
 /// # 契約
@@ -571,7 +588,6 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     super::destroy::begin_destroy(ctx, hwnd, TRUE)
 }
 
@@ -609,7 +625,6 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if hwnd == desktop::DESKTOP {
         return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported("GetWindowLongA", User32Case::UnmeasuredDesktopLong));
     }
@@ -655,7 +670,6 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "SetWindowLongA";
     if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);

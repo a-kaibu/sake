@@ -11,7 +11,7 @@
 //!
 //! 表は実機の出力だけから作る。行が欠けたり形が違ったりすれば、ビルドを失敗させる。
 
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// `0x` で始まる 16 進の 32 ビット。
 pub fn word(text: &str) -> Result<u32, String> {
@@ -51,10 +51,10 @@ pub fn generate(golden: &str) -> Result<String, String> {
     let mut out = String::new();
     for (name, prefix) in [("OEM_TO_CHAR", "oem."), ("CHAR_TO_OEM", "char.")] {
         let found = table(golden, prefix)?;
-        writeln!(out, "/// guest/oemchar.golden の {prefix}0x.. の行 (バイトごとの写し)。").map_err(|error| error.to_string())?;
-        write!(out, "pub(super) static {name}: [u8; 256] = [").map_err(|error| error.to_string())?;
+        out.line(format_args!("/// guest/oemchar.golden の {prefix}0x.. の行 (バイトごとの写し)。"));
+        out.put(format_args!("pub(super) static {name}: [u8; 256] = ["));
         for byte in found {
-            write!(out, "{byte:#04x},").map_err(|error| error.to_string())?;
+            out.put(format_args!("{byte:#04x},"));
         }
         out.push_str("];\n");
     }

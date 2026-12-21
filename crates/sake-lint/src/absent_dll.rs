@@ -37,7 +37,7 @@ fn absent_dll(repo: &Repo, report: &mut Report) {
             continue;
         };
         for (line, content) in (first..).zip(lines) {
-            if content.split("//").next().unwrap_or("").contains("MOD_NOT_FOUND") {
+            if crate::code(content).contains("MOD_NOT_FOUND") {
                 report.add(path, line, format!("{name} が ERROR_MOD_NOT_FOUND を直に返す: Windows では読める DLL を無いと答えうる。unserved_or_missing を通す"));
             }
         }

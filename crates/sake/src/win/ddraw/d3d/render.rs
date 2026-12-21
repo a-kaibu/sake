@@ -13,28 +13,28 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
+/// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。
 ///
 /// # 契約
-/// - 拒む: 頂点の数を超える索引なら `End`
+/// - 拒む: 読めない索引、頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<T>(&str, &[u8], u32, &[T]) -> Result<Vec<T>, End>)]
-pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[T]) -> Result<Vec<T>, End> {
+/// 篩型で絞らない: 番地や数はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn<T>(&mut Ctx<Ddraw>, &str, Option<(u32, u32)>, Vec<T>) -> Result<Vec<T>, End>)]
+pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, indices: Option<(u32, u32)>, verts: Vec<T>) -> Result<Vec<T>, End> {
+    let Some((indices, index_count)) = indices else {
+        return Ok(verts);
+    };
+    let idx_bytes = super::super::api::read_in(ctx, api, indices, index_count.checked_mul(2).ok_or(state("索引の大きさ"))?)?;
     let mut remapped = Vec::new();
-    for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
-        let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
-        let pair = idx_bytes.get(low..low.checked_add(2).ok_or(state("索引の大きさ"))?).ok_or(state("索引の読み"))?;
-        let mut two = [0u8; 2];
-        two.copy_from_slice(pair);
-        let pick = usize::from(u16::from_le_bytes(two));
+    for pair in idx_bytes.as_chunks::<2>().0 {
+        let pick = usize::from(u16::from_le_bytes(*pair));
         remapped.push(*verts.get(pick).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?);
     }
     Ok(remapped)
 }
-
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 ///

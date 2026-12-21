@@ -57,6 +57,17 @@ impl Scratch {
     pub fn join(&self, name: impl AsRef<Path>) -> PathBuf {
         self.dir.join(name)
     }
+
+    /// ディレクトリの中に、名前と中身の組 `files` のファイルを書く。
+    ///
+    /// # Errors
+    /// 書けないファイルがあれば、その誤り (先のファイルは書いたまま)。
+    pub fn write(&self, files: &[(&str, &[u8])]) -> io::Result<()> {
+        for (name, bytes) in files {
+            std::fs::write(self.dir.join(name), bytes)?;
+        }
+        Ok(())
+    }
 }
 
 impl Drop for Scratch {

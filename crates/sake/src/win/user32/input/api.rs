@@ -12,7 +12,6 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
@@ -26,7 +25,7 @@ use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Reply, access_violation, state};
+use crate::win::{Reply, state};
 
 /// SW_HIDE・SW_SHOWNORMAL・SW_SHOW・SW_SHOWDEFAULT。
 const SW_HIDE: u32 = 0;
@@ -483,7 +482,6 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     let cursor = ctx.dll().desktop.cursor;
     crate::win::user32::frame::write_point(ctx, point, [cursor.x, cursor.y])
 }
@@ -615,7 +613,6 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "SendInput";
     if size != INPUT_LEN || count == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -626,9 +623,9 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
     let mut events = Vec::new();
     for index in 0..count {
         let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match abi::read_value::<[u32; 7]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
+        let words = match ctx.read_or_raise::<[u32; 7]>(Va::new(addr))? {
             Ok(words) => words,
-            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+            Err(reply) => return Ok(reply),
         };
         events.push(input_event(words)?);
     }

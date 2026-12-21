@@ -81,8 +81,7 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimi
 #[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
 fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
     let mut b = Builder::default();
-    let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
-    let flags = b.push(Node::Input(Input::Flags));
+    let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };

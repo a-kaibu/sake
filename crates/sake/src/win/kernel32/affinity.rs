@@ -91,7 +91,6 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     const API: &str = "SetThreadAffinityMask";
     let allowed = mask != 0 && mask & !PROCESSORS == 0;
     match aimed(ctx, API, handle)? {

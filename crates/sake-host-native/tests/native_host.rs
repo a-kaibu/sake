@@ -113,10 +113,7 @@ mod native_host {
     #[test]
     fn names_are_matched_with_the_measured_upper_table() {
         let dir = Scratch::new("native-fold").unwrap();
-        std::fs::write(dir.join("ＤＡＴＡ.txt"), b"wide").unwrap();
-        std::fs::write(dir.join("É.txt"), b"accent").unwrap();
-        std::fs::write(dir.join("k.txt"), b"k").unwrap();
-        std::fs::write(dir.join("ß.txt"), b"sharp").unwrap();
+        dir.write(&[("ＤＡＴＡ.txt", b"wide".as_slice()), ("É.txt", b"accent".as_slice()), ("k.txt", b"k".as_slice()), ("ß.txt", b"sharp".as_slice())]).unwrap();
         let mut host = NativeHost::new(dir.path().to_path_buf());
         opens_existing(&mut host, &["ｄａｔａ.TXT", "é.txt", "K.txt"]);
         let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };

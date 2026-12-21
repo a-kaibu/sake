@@ -6,7 +6,6 @@
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::win::api::{Api, api, read_rect_16, unsupported};
 use crate::win::gdi32::surface::{Area, Region};
@@ -290,7 +289,6 @@ const RGNDATA_HEADER: u32 = 32;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetRegionData";
     if rgn == 0 {
         return Ok(Reply::Return(0));
@@ -318,7 +316,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
     }
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(data), &bytes).or_raise(at)?.is_err() {
+    if ctx.write_or_raise(Va::new(data), &bytes)?.is_err() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
     Ok(Reply::Return(size))
@@ -333,7 +331,6 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetRgnBox";
     if rgn == 0 || rect == 0 {
         return Ok(Reply::Return(0));
@@ -344,7 +341,7 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_raise(at)?.is_err() {
+    if ctx.write_or_raise(Va::new(rect), &bytes)?.is_err() {
         return Err(unsupported(API, Gdi32Case::UnwritableRect));
     }
     Ok(Reply::Return(complexity(&region)))
@@ -359,7 +356,6 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreatePolygonRgn";
     if points == 0 || count < 2 {
         return Ok(Reply::Return(0));
@@ -372,7 +368,7 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let Ok(bytes) = abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(Va::new(addr))? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let region = Region::of_sorted(polygon_rows(&verts, winding));
@@ -405,7 +401,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
         
-        let Ok(bytes) = abi::read_value::<[u8; 24]>(ctx.core().process, ctx.env(), Va::new(xform)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadableXform)) };
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 24]>(Va::new(xform))? else { return Err(unsupported(API, Gdi32Case::UnreadableXform)) };
         let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
         let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
         if !identity {
@@ -413,7 +409,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
         }
     }
     
-    let Ok(header) = abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadableData)) };
+    let Ok(header) = ctx.read_or_raise::<[u8; 32]>(Va::new(data))? else { return Err(unsupported(API, Gdi32Case::UnreadableData)) };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));

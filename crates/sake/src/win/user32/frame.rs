@@ -418,7 +418,7 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
         MAX_TRACK.0,
         MAX_TRACK.1,
     ];
-    words.iter().flat_map(|word| word.to_le_bytes()).collect()
+    crate::guest::le_bytes(&words)
 }
 
 /// # 契約
@@ -493,13 +493,12 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Insets) -> Result<Reply, End>)]
 fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
-    let at = ctx.at();
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
-        Ok(fields) => fields.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    let rect = match ctx.read_or_raise::<Rect>(Va::new(addr))? {
+        Ok(rect) => rect,
+        Err(reply) => return Ok(reply),
     };
     let at = ctx.at();
-    write_rect(ctx, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
+    write_rect(ctx, at, addr, insets.window(rect), TRUE)
 }
 
 /// `addr` へ長方形 `rect` を書き、`value` を返す。書けなければ `at` の呼び出しの例外。
@@ -596,7 +595,6 @@ fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     put_rect(ctx, hwnd, rect, |window| window.window)
 }
 
@@ -609,7 +607,6 @@ fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     put_rect(ctx, hwnd, rect, |window| {
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
@@ -625,7 +622,6 @@ fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     move_point(ctx, hwnd, point, Rect::to_screen)
 }
 
@@ -638,7 +634,6 @@ fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     move_point(ctx, hwnd, point, Rect::to_client)
 }
 
@@ -653,14 +648,13 @@ fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> R
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(Rect, Point) -> Point) -> Result<Reply, End>)]
 fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
-    let at = ctx.at();
     let client = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window.client,
         Err(reply) => return Ok(reply),
     };
-    let [x, y] = match abi::read_value::<[u32; 2]>(ctx.core().process, ctx.env(), Va::new(point)).or_fault()? {
+    let [x, y] = match ctx.read_or_raise::<[u32; 2]>(Va::new(point))? {
         Ok(words) => words.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(reply) => return Ok(reply),
     };
     let moved = convert(client, Point { x, y });
     write_point(ctx, point, [moved.x, moved.y])
@@ -678,7 +672,7 @@ fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Re
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 2]) -> Result<Reply, End>)]
 pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
-    let bytes: Vec<u8> = point.iter().flat_map(|value| value.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&point);
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -694,7 +688,6 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let _at = ctx.at();
     match window_or_fail(ctx, hwnd, 0)? {
         Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
         Err(reply) => Ok(reply),

@@ -68,15 +68,12 @@ fn tables_listed(repo: &Repo, report: &mut Report) {
 /// 表の行は、その DLL のディレクトリの下にあり、その DLL の表に並ぶ。
 fn dll_layout(repo: &Repo, report: &mut Report) {
     tables_listed(repo, report);
-    for (path, text) in repo.under(WIN, ".rs") {
+    for (path, line, code) in repo.code_lines(WIN, &[]) {
         let inside = path.trim_start_matches(WIN);
-        for (at, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("");
-            for (module, _) in crate::apis::api_rows(code) {
-                let directory = directory(&module);
-                if !inside.starts_with(&format!("{directory}/")) && inside != format!("{directory}.rs") {
-                    report.add(path, at.saturating_add(1), format!("{module} の関数の表の行が win/{directory}/ の外にある"));
-                }
+        for (module, _) in crate::apis::api_rows(code) {
+            let directory = directory(&module);
+            if !inside.starts_with(&format!("{directory}/")) && inside != format!("{directory}.rs") {
+                report.add(path, line, format!("{module} の関数の表の行が win/{directory}/ の外にある"));
             }
         }
     }

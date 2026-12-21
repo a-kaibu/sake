@@ -5,16 +5,16 @@ use crate::win::cases::User32Case;
 
 /// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn user_dialog_units_to_pixels() {
     let units: [i32; 4] = [i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>()), i32::from(kani::any::<i16>())];
     let across = i32::from(kani::any::<u8>());
     let down = i32::from(kani::any::<u8>());
     let got = to_pixels(units, (across, down));
-    assert_eq!(got[0], mul_div(units[0], across, 4));
-    assert_eq!(got[1], mul_div(units[1], down, 8));
-    assert_eq!(got[2], mul_div(units[2], across, 4));
-    assert_eq!(got[3], mul_div(units[3], down, 8));
+    for side in 0..4 {
+        let (scale, base) = if side % 2 == 0 { (across, 4) } else { (down, 8) };
+        assert_eq!(got[side], mul_div(units[side], scale, base));
+    }
 }
 
 /// 真ん中に置いた箱の左右の余りの差は 0 か 1。

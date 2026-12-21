@@ -10,9 +10,9 @@
 //! 幅の和であることを確かめ、違えばビルドを失敗させる。
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use crate::oem::word;
+use crate::emit::Lines;
 
 /// 行の `name=` の後の、`,` で区切った語。
 pub fn field(line: &str, name: &str) -> Result<Vec<u32>, String> {
@@ -108,16 +108,15 @@ pub fn generate(golden: &str, rc: &str) -> Result<String, String> {
         }
     }
     let mut out = String::new();
-    let error = |error: std::fmt::Error| error.to_string();
-    writeln!(out, "/// メニューの文字 (UTF-16) と幅 (guest/menu.golden の SAKECHARS の一文字の項目。文字の順)。").map_err(error)?;
-    write!(out, "static MENU_CHARS: [(u16, u16); {}] = [", chars.len()).map_err(error)?;
+    out.line(format_args!("/// メニューの文字 (UTF-16) と幅 (guest/menu.golden の SAKECHARS の一文字の項目。文字の順)。"));
+    out.put(format_args!("static MENU_CHARS: [(u16, u16); {}] = [", chars.len()));
     for (unit, width) in &chars {
-        write!(out, "({unit:#06x}, {width}),").map_err(error)?;
+        out.put(format_args!("({unit:#06x}, {width}),"));
     }
     out.push_str("];\n");
-    writeln!(out, "/// 項目の幅から文字の幅の和を引いた幅 (guest/menu.golden)。\npub const ITEM_PAD: i32 = {pad};").map_err(error)?;
-    writeln!(out, "/// 項目と行の高さ (guest/menu.golden)。\npub const ITEM_HEIGHT: i32 = {height};").map_err(error)?;
-    writeln!(out, "/// メニューの文字の高さ (guest/menu.golden)。\nconst TEXT_HEIGHT: i32 = {text_height};").map_err(error)?;
-    writeln!(out, "/// 既定の処理の前の UAHMEASUREMENUITEM の高さ (guest/menu.golden)。\nconst HEIGHT_BEFORE: i32 = {height_before};").map_err(error)?;
+    out.line(format_args!("/// 項目の幅から文字の幅の和を引いた幅 (guest/menu.golden)。\npub const ITEM_PAD: i32 = {pad};"));
+    out.line(format_args!("/// 項目と行の高さ (guest/menu.golden)。\npub const ITEM_HEIGHT: i32 = {height};"));
+    out.line(format_args!("/// メニューの文字の高さ (guest/menu.golden)。\nconst TEXT_HEIGHT: i32 = {text_height};"));
+    out.line(format_args!("/// 既定の処理の前の UAHMEASUREMENUITEM の高さ (guest/menu.golden)。\nconst HEIGHT_BEFORE: i32 = {height_before};"));
     Ok(out)
 }

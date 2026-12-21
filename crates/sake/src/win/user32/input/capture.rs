@@ -75,7 +75,6 @@ fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, En
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let _at = ctx.at();
     change(ctx, None, TRUE)
 }
 

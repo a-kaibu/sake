@@ -179,6 +179,28 @@ register_batch ui-window-1 \
     win::user32::proofs::user_char_prev_offset \
     win::user32::proofs::user_frame_request
 
+register_batch gdi-device-0 \
+    win::gdi32::proofs::gdi_deleted_font_object \
+    win::gdi32::proofs::gdi_map_mode_step \
+    win::gdi32::proofs::gdi_dib_section_rest \
+    win::gdi32::text::system::proofs::gdi_system_ppem \
+    win::gdi32::text::system::proofs::gdi_system_scaled \
+    win::gdi32::text::system::proofs::gdi_system_pitch_and_family
+
+register_batch gdi-device-1 \
+    win::gdi32::display::proofs::gdi_display_transitions \
+    win::gdi32::proofs::gdi_dib_usage \
+    win::gdi32::proofs::gdi_halftone_flags \
+    win::gdi32::text::fontfile::proofs::gdi_font_file_flags
+
+register_batch kernel-lookup-1 \
+    win::kernel32::dynamic::proofs::proc_lookup_decision \
+    win::kernel32::dynamic::proofs::module_lookup_decisions \
+    win::kernel32::event::proofs::event_mark_counts \
+    win::kernel32::find::proofs::find_dot_entries \
+    win::kernel32::fls::proofs::fls_index_rules \
+    win::kernel32::folders::proofs::directory_name_answer
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1

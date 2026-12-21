@@ -591,15 +591,19 @@ mod tests {
         assert_eq!(widths.map(Width::bytes), [1, 2, 4]);
         assert_eq!(widths.map(Width::mask), [0xFF, 0xFFFF, 0xFFFF_FFFF]);
         assert_eq!(widths.map(Width::sign), [0x80, 0x8000, 0x8000_0000]);
-        assert_eq!(widths.map(|width| width.sign_extend(0x1234_5680)), [0xFFFF_FF80, 0x5680, 0x1234_5680]);
         // 符号の広げ方は幅ごとに、正 (最上位が 0)・負 (最上位が 1)・境界と上位のゴミを広げる。
-        assert_eq!(widths.map(|width| width.sign_extend(0x7F)), [0x7F, 0x7F, 0x7F]);
-        assert_eq!(widths.map(|width| width.sign_extend(0x80)), [0xFFFF_FF80, 0x80, 0x80]);
-        assert_eq!(widths.map(|width| width.sign_extend(0xFF)), [0xFFFF_FFFF, 0xFF, 0xFF]);
-        assert_eq!(widths.map(|width| width.sign_extend(0x7FFF)), [0xFFFF_FFFF, 0x7FFF, 0x7FFF]);
-        assert_eq!(widths.map(|width| width.sign_extend(0x8000)), [0, 0xFFFF_8000, 0x8000]);
-        assert_eq!(widths.map(|width| width.sign_extend(0xFFFF)), [0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF]);
-        assert_eq!(widths.map(|width| width.sign_extend(0xABCD_0000)), [0, 0, 0xABCD_0000]);
+        for (value, extended) in [
+            (0x1234_5680, [0xFFFF_FF80, 0x5680, 0x1234_5680]),
+            (0x7F, [0x7F, 0x7F, 0x7F]),
+            (0x80, [0xFFFF_FF80, 0x80, 0x80]),
+            (0xFF, [0xFFFF_FFFF, 0xFF, 0xFF]),
+            (0x7FFF, [0xFFFF_FFFF, 0x7FFF, 0x7FFF]),
+            (0x8000, [0, 0xFFFF_8000, 0x8000]),
+            (0xFFFF, [0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF]),
+            (0xABCD_0000, [0, 0, 0xABCD_0000]),
+        ] {
+            assert_eq!(widths.map(|width| width.sign_extend(value)), extended, "{value:#x}");
+        }
         for (at, reg) in Reg::ALL.into_iter().enumerate() {
             assert_eq!(Reg::from_bits(u8::try_from(at).unwrap() | 8), reg);
             assert_eq!(usize::try_from(reg.number()).unwrap(), at);
