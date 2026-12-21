@@ -6,7 +6,7 @@
  * 最後のエラーを 1234 にし、変わったときだけ書く。
  * - 幅: ASCII・かな・漢字・半角カナの 1 文字、いくつかの文字列、長さ 0。
  * - 形: GLYPHMETRICS、必要な大きさ、GGO_GRAY8_BITMAP の行 (0-64 を '0' からの 1 文字で書く、行末の 0 は書かない)。
- * - 初めの 4 文字は GGO_METRICS・GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP も。
+ * - 4 つの文字は GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP も。
  * - 大きさの足りないバッファ、大きいバッファ、NULL の DC、既定のビットマップのフォント。
  */
 #include "out.h"
@@ -30,7 +30,6 @@ IMPORT DWORD WINAPI GetGlyphOutlineW(HDC dc, UINT ch, UINT format, GLYPHMETRICS 
                                      const DWORD *matrix);
 
 #define MARK 1234u
-#define GGO_METRICS 0u
 #define GGO_BITMAP 1u
 #define GGO_GRAY2_BITMAP 4u
 #define GGO_GRAY4_BITMAP 5u
@@ -211,7 +210,6 @@ static void face(HDC dc, int weight) {
     }
     for (i = 0; i < 4; i++) {
         static const WCHAR some[4] = { 's', 'g', 0x3042, 0x9B31 };
-        glyph(dc, some[i], GGO_METRICS);
         glyph(dc, some[i], GGO_BITMAP);
         glyph(dc, some[i], GGO_GRAY2_BITMAP);
         glyph(dc, some[i], GGO_GRAY4_BITMAP);

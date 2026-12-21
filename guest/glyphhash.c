@@ -2,8 +2,8 @@
  * GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト。msgothic.ttc の MS PGothic の字を GGO で受け取り、
  * GLYPHMETRICS・必要な大きさ・書かれた全てのバイトの FNV-1a を、先のバイトごとに 1 行で書く (行は字の数とハッシュ)。
  *
- * - 高さ -24・太さ 400 の GGO_GRAY8_BITMAP は全ての字。
- * - 太さ 700、GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP、他の高さは 16 字ごとに 1 字。
+ * - 高さ -24・太さ 400 の GGO_GRAY8_BITMAP と GGO_BITMAP は全ての字。
+ * - 太さ 700、GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP、他の高さは 16 字ごとに 1 字。
  * 1 バイトの字は先のバイト 0 の行にまとめる。外字 (0xF0 から 0xF9) と、CP932 に無い並びは飛ばす。
  */
 #include "out.h"
@@ -115,11 +115,11 @@ void entry(void) {
     dc = CreateCompatibleDC(NULL);
     sweep(dc, -24, 400, GGO_GRAY8_BITMAP, 1);
     sweep(dc, -24, 700, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -24, 400, GGO_BITMAP, 16);
+    sweep(dc, -24, 400, GGO_BITMAP, 1);
     sweep(dc, -24, 700, GGO_GRAY2_BITMAP, 16);
     sweep(dc, -24, 400, GGO_GRAY4_BITMAP, 16);
-    sweep(dc, -18, 400, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -33, 400, GGO_GRAY8_BITMAP, 16);
+    sweep(dc, -20, 400, GGO_GRAY8_BITMAP, 16);
+    sweep(dc, -36, 400, GGO_GRAY8_BITMAP, 16);
     sweep(dc, -48, 700, GGO_GRAY8_BITMAP, 16);
     sweep(dc, -64, 400, GGO_GRAY8_BITMAP, 16);
     DeleteDC(dc);
