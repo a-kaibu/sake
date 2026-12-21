@@ -2118,3 +2118,14 @@ name = "swpmove"
 about = "見せた題名の欄のあるポップアップを SetWindowPos (SWP_NOZORDER) で動かして大きさを変えるゲスト (`guest/swpmove.c`、体験版 f5b8)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "lstrcmpa"
+about = "lstrcmpA の大文字と小文字を区別する順・最初の呼び出しの最後のエラー・NULL を確かめるゲスト (`guest/lstrcmpa.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontfam"
+about = "書体の家族の列挙 EnumFontFamiliesA を日本語版 Windows (932) と比べるゲスト (`guest/fontfam.c`、体験版 f5b8)。"
+exit = 42

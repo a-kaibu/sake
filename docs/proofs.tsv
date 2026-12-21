@@ -229,3 +229,4 @@ dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域・版 2 通り
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_device_query	1	版 2 通り・照会 4 通り
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
+gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL

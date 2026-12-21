@@ -845,6 +845,7 @@ sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
 sake::guests fontenum::the_default_host_matches_windows
+sake::guests fontfam_matches_japanese_windows
 sake::guests fontfile::any_working_host_matches_windows
 sake::guests fontfile::the_default_host_matches_windows
 sake::guests fontfilew_matches_japanese_windows
@@ -998,6 +999,8 @@ sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
+sake::guests lstrcmpa::any_working_host_matches_windows
+sake::guests lstrcmpa::the_default_host_matches_windows
 sake::guests lstrw::any_working_host_matches_windows
 sake::guests lstrw::the_default_host_matches_windows
 sake::guests mapmode::any_working_host_matches_windows

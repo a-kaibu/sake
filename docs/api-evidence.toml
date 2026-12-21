@@ -376,13 +376,13 @@ kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
 clauses = []
 kani = "sort_key_shape_and_case"
 domain = "一文字の重み char_weight とキーに足すもの part の一バイトの全ての値 × 地域 × IGNORECASE。キーの組み立て (欄の並び) と長さ 2 以上の並べ方、ゲストの文字列の読み書きは guest/sortkey.c と guest/sortkeyja.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
 clauses = []
 kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
@@ -1366,3 +1366,9 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
+
+[[check]]
+apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA"]
+clauses = []
+kani = "gdi_font_name_matches"
+domain = "書体の列挙の名前の照合"

@@ -222,6 +222,13 @@ verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime
 
 [[api]]
 module = "kernel32"
+name = "lstrcmpA"
+contract = "二つの列を大文字と小文字を区別する並べ方のキーの順に比べ -1・0・1 を返す (CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。 @test(sake::guests lstrcmpa::the_default_host_matches_windows)"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["lstrcmpa.golden: first, second, lstrcmpA, compare-2, null-first, null-second, null-both, null-empty"]
+
+[[api]]
+module = "kernel32"
 name = "lstrcmpiA"
 contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
@@ -1003,8 +1010,20 @@ verified = ["screen.golden: current, mode, mode.end"]
 
 [[api]]
 module = "gdi32"
+name = "EnumFontFamiliesA"
+contract = "名前 NULL は EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に、置き換えの名前 (Arial CE など) を元の書体の直後に渡す。名前があればその家族の形ごとに文字集合 0 の行と置き換えの名前の行 (名前の大文字と小文字は区別しない)。呼び戻しは (ENUMLOGFONTA、NEWTEXTMETRICA か TEXTMETRICA、FontType、lParam)。0 を返すと止めて 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1。DC の種類は答えを変えない。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/fontfam.ja-golden)。 @test(sake::guests fontfam_matches_japanese_windows)"
+unsupported = [
+    "Gdi32Case::NotDc",
+    "Gdi32Case::UnreadableName",
+    "Gdi32Case::NameWithoutNul",
+    "Gdi32Case::UnmeasuredCharsetAndName",
+]
+verified = ["fontfam.ja-golden: all, empty, arial, upper, missing, stop.first, stop.third, screen.all, answer.five"]
+
+[[api]]
+module = "gdi32"
 name = "EnumFontFamiliesExA"
-contract = "LOGFONTA の文字集合と名前の組ごとに Windows 実機で測った順に、書体を呼び戻し (ENUMLOGFONTEXA、NEWTEXTMETRICEXA か TEXTMETRICA、FontType、lParam) へ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の組の全て、文字集合と空の名前はその文字集合を扱う書体、名前があればその書体の形と文字集合の組 (名前の大文字と小文字は区別しない)。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。DC の種類・dwFlags・LOGFONTA の他の欄は答えを変えない。最後のエラーは変えない。1252 の設定は CI の Windows、932 の設定は日本語の Windows 11 の PC で測った一覧 (guest/fontenum.932.txt、名前は CP932 のバイト)。"
+contract = "LOGFONTA の文字集合と名前の組ごとに Windows 実機で測った順に、書体を呼び戻し (ENUMLOGFONTEXA、NEWTEXTMETRICEXA か TEXTMETRICA、FontType、lParam) へ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の組の全て、文字集合と空の名前はその文字集合を扱う書体、名前があればその書体の形と文字集合の組 (名前の大文字と小文字は区別しない)。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。DC の種類・dwFlags・LOGFONTA の他の欄は答えを変えない。最後のエラーは変えない。1252 の設定は CI の Windows、932 の設定は日本語の Windows 11 の 808 の PC で測った一覧 (guest/fontenum.932.txt、名前は CP932 のバイト)。"
 unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::UnreadableLogFont",
