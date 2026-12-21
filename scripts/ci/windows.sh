@@ -11,8 +11,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Quiet Cargo output hides where the time between comparison loops goes.
+build_timed() {
+    local phase="$1" started=$SECONDS status=0
+    shift
+    "$@" || status=$?
+    printf 'windows comparison: %s took %ss (exit %s)\n' "$phase" "$((SECONDS - started))" "$status" >&2
+    return "$status"
+}
+
 out="target/guest"
-cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
+build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
@@ -31,7 +40,7 @@ if [ "${#guests[@]}" -eq 0 ]; then
     exit 1
 fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
-cargo build -q --locked -p sake-testkit --bin exit-code
+build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
 
 # CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
@@ -95,9 +104,9 @@ for name in "${guests[@]}"; do
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
-cargo build -q --locked --release -p sake-cli
+build_timed sake-release-build cargo build -q --locked --release -p sake-cli
 # rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。
-cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
+build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
