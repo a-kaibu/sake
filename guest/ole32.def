@@ -10,3 +10,5 @@ OleInitialize@4
 OleUninitialize@0
 CLSIDFromString@8
 CoCreateInstance@20
+CoTaskMemAlloc@4
+CoTaskMemFree@4

@@ -454,7 +454,7 @@ kani = "processor_level_revision"
 domain = "GetSystemInfo の wProcessorLevel・wProcessorRevision の組み立て (全 u32 の署名)。構造体の他の欄と書き込みは guest/sysmisc.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc"]
+apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
 clauses = []
 kani = "heap_block_rules"
 domain = "HeapAlloc・HeapReAlloc の容量の決め方 (全 u32) と受け付ける旗 (全 u32)。ブロックの置き場所、伸縮、写し、0 埋め、HEAP_GENERATE_EXCEPTIONS のヒープの失敗の扱いは heapcreate・heap の縦断試験。"
@@ -1626,6 +1626,30 @@ apis = ["kernel32!CopyFileA"]
 clauses = []
 kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
+
+[[check]]
+apis = ["ole32!CoCreateInstance"]
+clauses = []
+kani = "ole32_activation"
+domain = "CoCreateInstance の初期化の有無・出力先の NULL・全ての文脈・集約の組で、作る前に決まる答え。クラスの作成と最後のエラーは guest/comdsound.c の縦断試験。"
+
+[[check]]
+apis = ["dsound!IDirectSound::Initialize", "dsound!IDirectSound::Compact", "dsound!IDirectSound::GetCaps", "dsound!IDirectSound::GetSpeakerConfig", "dsound!IDirectSound::SetSpeakerConfig", "dsound!IDirectSound::SetCooperativeLevel", "dsound!IDirectSound::CreateSoundBuffer", "dsound!IDirectSound::DuplicateSoundBuffer"]
+clauses = []
+kani = "dsound_stage"
+domain = "装置の全ての段での、Initialize を要る方法の拒みと Initialize の答えと次の段"
+
+[[check]]
+apis = ["user32!ShowWindow"]
+clauses = []
+kani = "user_framed_call"
+domain = "枠つきのウィンドウの全ての見え方・形・表示の指定での、することと拒み"
+
+[[check]]
+apis = ["ole32!CoTaskMemFree", "ole32!IMalloc::Free"]
+clauses = []
+kani = "ole32_task_free"
+domain = "解放を受ける番地 (全ての番地と、ブロックとして解放できたか)"
 
 [[check]]
 apis = ["kernel32!CompareFileTime"]
