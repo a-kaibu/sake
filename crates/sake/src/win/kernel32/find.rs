@@ -114,8 +114,19 @@ impl Finds {
     /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn closed(&self, handle: u32) -> bool {
-        (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
+        given(handle, self.next) && !self.open.contains_key(&handle)
     }
+}
+
+/// `handle` が、次に渡す番号が `next` の表の、前に渡した検索のハンドルか。
+///
+/// # 契約
+/// - 後: 最初の番号から `next` の前までの、間隔に合う番号だけ真。INVALID_HANDLE_VALUE は渡さないので偽 @kani(find_handles_given) @test(sake::guests findfile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+const fn given(handle: u32, next: u32) -> bool {
+    FIRST_HANDLE <= handle && handle < next && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP)
 }
 
 /// 見つけた一つを WIN32_FIND_DATAA にして `out` へ書く。

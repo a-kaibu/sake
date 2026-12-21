@@ -161,3 +161,10 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
 - 808 のメイリオと Meiryo UI の ntmFlags は 0x40 (前に guest/fontenum.932.txt を取った PC は 0x240040)。fontenum.932.txt はこの 36 行を 808 の値にして、808 の出力と同じバイト列にした。
+
+## SetDIBitsToDevice の色の変換と、画素の無い CreateDIBSection (dibdevice.golden、2026-12-21、日本語版 Windows 808)
+
+- 24 ビットと 8 ビットの DIB を 32 ビットの DIB セクションへ写せる。biClrUsed が 10 の 8 ビットの DIB の、10 以上の番号の画素は黒。
+- 高さが負の DIB を全部の走査線で渡すと、像は上下が逆になる。
+- CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
+- SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。

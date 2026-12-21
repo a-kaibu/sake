@@ -280,3 +280,13 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+gdi_dib_without_pixels	1	全ての 32 ビットの幅と高さ
+watch_kinds	1	通知のフィルタの任意の 32 ビットの組
+watch_requests	1	待っている要求の任意の 32 ビットの数と溜まった変化の有無
+change_filter	1	任意の 32 ビットのフィルタ、ファイルとディレクトリ
+replaced_file_kinds	1	任意の 64 ビットの長さ
+wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+find_handles_given	1	任意の 32 ビットのハンドルと、渡した数
+cursor_image_parts	1	白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+gdi_scan_lines	1	任意の 32 ビットの始め・高さ・バッファの始めと行数、写す走査線の任意の組、両方の向き
+gdi_select_choice	1	任意の 32 ビットのハンドルと、消した DC・フォントの全ての組

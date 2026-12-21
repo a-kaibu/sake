@@ -416,11 +416,8 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8]) -> Result<Cursor, User32Cas
     let (Some(xor), Some(mask), true) = (Layout::new(side, side, depth), Layout::new(side, side, Depth::Indexed1), fits) else {
         return Err(User32Case::CursorNot32x32Mono);
     };
-    let colors = 4usize.saturating_mul(1 << depth.bits());
-    let (Some(table), Some(planes)) = (dib.get(INFO_LEN..INFO_LEN.saturating_add(colors)), dib.get(INFO_LEN.saturating_add(colors)..)) else {
-        return Err(User32Case::ShortCursorImage);
-    };
-    let (Some(xor_plane), Some(and_plane)) = (planes.get(..host_len(xor.bytes())), planes.get(host_len(xor.bytes())..host_len(xor.bytes().saturating_add(mask.bytes())))) else {
+    let parts = image_parts(xor, mask);
+    let (Some(table), Some(xor_plane), Some(and_plane)) = (dib.get(parts.table), dib.get(parts.xor), dib.get(parts.and)) else {
         return Err(User32Case::ShortCursorImage);
     };
     let xor = if depth == Depth::Indexed1 {
@@ -429,6 +426,26 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8]) -> Result<Cursor, User32Cas
         Xor::Color(colors_from_top(xor_plane, xor, table).ok_or(User32Case::ShortCursorImage)?)
     };
     Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: from_top(and_plane, mask), xor })
+}
+
+/// カーソルの DIB の中の、色表と二つの面の範囲。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ImageParts {
+    table: std::ops::Range<usize>,
+    xor: std::ops::Range<usize>,
+    and: std::ops::Range<usize>,
+}
+
+/// XOR の面の並び `xor` と AND の面の並び `mask` のカーソルの DIB の、色表と面の範囲。
+///
+/// # 契約
+/// - 後: 見出しの後に、色表 (ビット数の色を 4 バイトずつ)、XOR の面、AND の面が隙間なく続く @kani(cursor_image_parts) @test(sixteen_color_cursor_files_keep_their_pixels)
+#[flux_rs::spec(fn(Layout, Layout) -> ImageParts)]
+fn image_parts(xor: Layout, mask: Layout) -> ImageParts {
+    let table = INFO_LEN.saturating_add(4usize.saturating_mul(1 << xor.depth().bits().min(8)));
+    let planes = table.saturating_add(host_len(xor.bytes()));
+    let end = planes.saturating_add(host_len(mask.bytes()));
+    ImageParts { table: INFO_LEN..table, xor: table..planes, and: planes..end }
 }
 
 /// 下の行から並ぶ面 `plane` を、上の行から並べ直す。

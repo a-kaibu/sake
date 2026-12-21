@@ -27,8 +27,6 @@ pub static APIS: [Api; 3] = [
     api!(Kernel32, "FindCloseChangeNotification", find_close_change_notification),
 ];
 
-
-
 /// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChangeWatch {
@@ -211,6 +209,9 @@ pub(in crate::win) fn written(core: &mut Core, env: &mut Env<'_>, written: Optio
 /// - 後: 通知があり、`path` にファイルがあればその長さ。他は `None` @test(sake::guests chgkinds::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 長さはどの値でも (返すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Option<u64>, End>)]
 pub(in crate::win) fn length_before(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Option<u64>, End> {
     if ctx.core().watches.is_empty() {
         return Ok(None);
@@ -261,13 +262,11 @@ fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subt
     };
     let core = ctx.parts().1;
     let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree != 0, filter, signal), signal };
-    match core.handles.insert(Object::Change(watch)) {
-        Some(handle) => Ok(Reply::Return(handle.0)),
-        None => {
-            release(ctx, watch)?;
-            Err(End::Limit(kome::Resource::HostMemory))
-        }
-    }
+    let Some(handle) = core.handles.insert(Object::Change(watch)) else {
+        release(ctx, watch)?;
+        return Err(End::Limit(kome::Resource::HostMemory));
+    };
+    Ok(Reply::Return(handle.0))
 }
 
 /// 通知 `watch` を表から消し、合図を放す。CloseHandle と FindCloseChangeNotification、作る途中で止まるときに使う。

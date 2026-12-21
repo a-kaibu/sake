@@ -1,0 +1,77 @@
+//! .cur と .ico のファイルの中身から作るカーソルの画素。Windows 実機との照合は guest/curfile.c (画素は GetIconInfo を
+//! 持たない sake では見えないので、ここで確かめる)。
+
+use super::parse;
+use crate::win::cases::User32Case;
+use crate::win::user32::cursor::Xor;
+
+/// 項目の像の位置 (ICONDIR と一つの ICONDIRENTRY の後)。
+const IMAGE: u32 = 22;
+
+/// 色表の `index` 番の BGR と予約。
+const fn quad(index: u8) -> [u8; 4] {
+    [index, 0x40 + index, 0x80 + index, 0]
+}
+
+/// 種類 `kind`、熱点 (3, 5) の、32x32 の 16 色の像が一つのファイル。上から `y` 行、左から `x` 桁の画素は色 `(x + 2y) % 16`、
+/// AND のビットは `(x + y) % 3 == 0`。
+fn sixteen_colors(kind: u16) -> Vec<u8> {
+    let mut dib = Vec::new();
+    for field in [40u32, 32, 64, 1 | 4 << 16, 0, 0, 0, 0, 0, 0] {
+        dib.extend(field.to_le_bytes());
+    }
+    for index in 0..16 {
+        dib.extend(quad(index));
+    }
+    for y in (0..32u32).rev() {
+        for x in (0..32u32).step_by(2) {
+            let pixel = |x: u32| u8::try_from((x + 2 * y) % 16).unwrap();
+            dib.push(pixel(x) << 4 | pixel(x + 1));
+        }
+    }
+    for y in (0..32u32).rev() {
+        dib.extend(mask_row(y));
+    }
+    let mut file = Vec::new();
+    for field in [0, kind, 1] {
+        file.extend(field.to_le_bytes());
+    }
+    file.extend([32, 32, 16, 0]);
+    file.extend([3u16, 5].into_iter().flat_map(u16::to_le_bytes));
+    file.extend(u32::try_from(dib.len()).unwrap().to_le_bytes());
+    file.extend(IMAGE.to_le_bytes());
+    file.extend(dib);
+    file
+}
+
+/// 上から `y` 行の AND の面の 4 バイト。
+fn mask_row(y: u32) -> [u8; 4] {
+    (0..32u32).filter(|x| (x + y).is_multiple_of(3)).fold(0u32, |row, x| row | 0x8000_0000 >> x).to_be_bytes()
+}
+
+/// 16 色の像は、上の行から色表の色と AND の面になる。熱点はカーソルなら項目の欄、アイコンなら中央。
+#[test]
+fn sixteen_color_cursor_files_keep_their_pixels() {
+    for (kind, hot) in [(2, (3, 5)), (1, (16, 16))] {
+        let cursor = parse(&sixteen_colors(kind)).unwrap().unwrap();
+        assert_eq!((cursor.hot, cursor.size), (hot, (32, 32)));
+        let expected: Vec<u32> = (0..32u32)
+            .flat_map(|y| (0..32u32).map(move |x| (x + 2 * y) % 16))
+            .map(|index| {
+                let [blue, green, red, _] = quad(u8::try_from(index).unwrap());
+                u32::from_be_bytes([0, red, green, blue])
+            })
+            .collect();
+        assert_eq!(cursor.xor, Xor::Color(expected));
+        assert_eq!(cursor.and, (0..32).flat_map(mask_row).collect::<Vec<u8>>());
+    }
+}
+
+/// どの長さで切っても、NULL になるか扱わない使い方になり、カーソルにはならない。
+#[test]
+fn cut_cursor_files_make_no_cursor() {
+    let file = sixteen_colors(2);
+    for len in 0..file.len() {
+        assert!(matches!(parse(file.get(..len).unwrap()), Ok(None) | Err(User32Case::ShortCursorImage)), "{len}");
+    }
+}

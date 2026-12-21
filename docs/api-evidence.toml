@@ -1674,3 +1674,51 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["gdi32!SelectObject"]
+clauses = []
+kani = "gdi_select_choice"
+domain = "任意の 32 ビットのハンドルと、消した DC・フォントの全ての組。オブジェクトを選ぶ処理を除く"
+
+[[check]]
+apis = ["gdi32!SetDIBitsToDevice"]
+clauses = []
+kani = "gdi_scan_lines"
+domain = "任意の 32 ビットの走査線の範囲。画素の変換と転送を除く"
+
+[[check]]
+apis = ["gdi32!CreateDIBSection"]
+clauses = []
+kani = "gdi_dib_without_pixels"
+domain = "全ての 32 ビットの幅と高さ"
+
+[[check]]
+apis = ["kernel32!FindClose"]
+clauses = []
+kani = "find_handles_given"
+domain = "任意の 32 ビットのハンドルと、渡した数"
+
+[[check]]
+apis = ["kernel32!FindFirstChangeNotificationA"]
+clauses = []
+kani = "change_filter"
+domain = "任意の 32 ビットのフィルタ"
+
+[[check]]
+apis = ["kernel32!FindFirstChangeNotificationA", "kernel32!FindNextChangeNotification", "kernel32!FindCloseChangeNotification"]
+clauses = []
+kani = "watch_requests"
+domain = "待っている要求の任意の 32 ビットの数と溜まった変化の有無"
+
+[[check]]
+apis = ["user32!LoadCursorA", "user32!LoadCursorFromFileA"]
+clauses = []
+kani = "cursor_image_parts"
+domain = "白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB の、色表と面の範囲"
+
+[[check]]
+apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessionNotification"]
+clauses = []
+kani = "wts_registrations"
+domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"

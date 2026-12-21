@@ -30,3 +30,25 @@ fn gdi_device_pixels_spare() {
         _ => panic!("装置のビットマップの描画先が契約の外"),
     }
 }
+
+/// SetDIBitsToDevice の写す走査線はどれも画像の範囲とバッファの範囲に入り、バッファの行は範囲の中で走査線ごとに違う。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_scan_lines() {
+    use super::dib_blit::{buffer_row, scan_lines};
+    let (ys, height, start, lines): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let scan = scan_lines((ys, height), (start, lines));
+    assert!(scan.answer <= lines);
+    let (one, other): (u32, u32) = (kani::any(), kani::any());
+    let flipped: bool = kani::any();
+    let inside = |line: u32| scan.first <= line && line < scan.end;
+    if inside(one) {
+        assert!(one >= ys && one - ys < height);
+        let Some(row) = buffer_row(one, (start, lines), flipped) else { panic!("写す走査線がバッファに無い") };
+        assert!(row < lines);
+        if inside(other) && one < other {
+            let Some(next) = buffer_row(other, (start, lines), flipped) else { panic!("写す走査線がバッファに無い") };
+            assert_eq!(if flipped { row.checked_sub(next) } else { next.checked_sub(row) }, Some(other - one));
+        }
+    }
+}

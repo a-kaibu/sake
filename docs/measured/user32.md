@@ -118,3 +118,9 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## LoadCursorFromFileA (curfile.golden、2026-12-21、日本語版 Windows 808)
+
+- 32x32 の 16 色と白黒の .cur は新しいハンドルになり (同じファイルを二度読めば別のハンドル)、最後のエラーは 0。.ico も読める。読んだ直後にファイルを消せる。
+- 無いファイルも、途中のディレクトリの無い道筋も ERROR_FILE_NOT_FOUND。共有を許さずに開いてあるファイルは ERROR_SHARING_VIOLATION。空のファイルは ERROR_FILE_INVALID。
+- 4 バイト、像の無い見出し、像に 1 バイト足りないもの、カーソルでない中身は NULL で、最後のエラーは 0。

@@ -235,6 +235,37 @@ pub const fn no_pixels(width: i32, height: i32) -> bool {
     width <= 0 || height == 0
 }
 
+/// SelectObject の、DC とオブジェクトの中身を見る前に決まること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// 最後のエラーを書いて NULL を返す。
+    Fail(WinError),
+    /// 生きている DC なら、何も選ばず最後のエラーも変えずに NULL を返す。
+    Nothing,
+    /// オブジェクトを DC に選ぶ。
+    Select,
+}
+
+/// DC `dc` (`dead` は DeleteDC で消したもの) へオブジェクト `object` (`font` はフォント) を選ぶときに、先に決まること。
+///
+/// # 契約
+/// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(u32, bool, u32, bool) -> Choice)]
+#[must_use]
+pub const fn choice(dc: u32, dead: bool, object: u32, font: bool) -> Choice {
+    if dc == 0 && font {
+        Choice::Fail(WinError::INVALID_HANDLE)
+    } else if dead {
+        Choice::Fail(WinError::INVALID_PARAMETER)
+    } else if object == 0 {
+        Choice::Nothing
+    } else {
+        Choice::Select
+    }
+}
+
 /// CreateDIBSection の使い方 (iUsage)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DibUsage {
@@ -364,17 +395,13 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
-    // NULL の DC にフォントを選ぶと ERROR_INVALID_HANDLE で NULL (guest/fontselect.golden の null.dc)。
-    if dc == 0 && matches!(ctx.dll().get(Hgdi(object)), Some(Object::Font(..))) {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    // DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL (guest/fontselect.golden の dead.dc)。
-    if ctx.dll().is_dead_dc(Hgdi(dc)) {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    let font = matches!(ctx.dll().get(Hgdi(object)), Some(Object::Font(..)));
+    let choice = choice(dc, ctx.dll().is_dead_dc(Hgdi(dc)), object, font);
+    if let Choice::Fail(error) = choice {
+        return ctx.fail(error, 0);
     }
     dc_ref_of(ctx.dll(), API, dc)?;
-    // NULL のオブジェクトは何も選ばず、最後のエラーも変えない (guest/dibdevice.golden の select.null)。
-    if object == 0 {
+    if choice == Choice::Nothing {
         return Ok(Reply::Return(0));
     }
     let (object, dc) = (Hgdi(object), Hgdi(dc));

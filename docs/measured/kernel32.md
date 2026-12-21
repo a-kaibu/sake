@@ -274,3 +274,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## FindFirstChangeNotificationA と、ファイルの操作の起こす変化 (chgnotif.golden・chgkinds.golden、2026-12-21、日本語版 Windows 808)
+
+- 無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY、フィルタが空か知らないビットは ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE。成功は最後のエラーを変えない。FindCloseChangeNotification(INVALID_HANDLE_VALUE) は TRUE。FindClose(INVALID_HANDLE_VALUE) は FALSE と ERROR_INVALID_HANDLE。
+- 合図は待っても消えず、FindNextChangeNotification が消す。前の合図の後に変化があれば、消さずに TRUE。待っている要求が複数あれば、変化は一つずつ終える。
+- 書き込みは閉じるまで伝わらない (閉じると書いた時刻、伸びていれば大きさ)。0 バイトの書き込みと、書かずに閉じたときは何も起きない。SetEndOfFile は同じ長さでもすぐ書いた時刻の変化になる。
+- CREATE_ALWAYS は属性と書いた時刻 (中身があれば大きさも)、TRUNCATE_EXISTING は中身があるときだけ大きさと書いた時刻。
+- CopyFileA は、作る (名前と親の書いた時刻) か空にする変化、中身を書く変化、書いた時刻を合わせる変化の順。MoveFileA は同じディレクトリなら名前の変化が一つ (ARCHIVE が新しく付けば属性も)、違うディレクトリなら元と先に一つずつ。
+- 名前が増えたディレクトリ自身は、上のディレクトリから見て書いた時刻が変わる。減ったときは伝わらない。
+- 見張るディレクトリの名前を変えても見張り続ける。消すと、どのフィルタの通知も合図され、FindNextChangeNotification は ERROR_ACCESS_DENIED で FALSE。
+- 触れた時刻 (0x20) と作った時刻 (0x40) の変化は、同じ操作でも実行ごとに変わったので正解データに入れない。sake はこの二つとセキュリティのフィルタを受けない。

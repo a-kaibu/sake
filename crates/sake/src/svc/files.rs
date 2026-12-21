@@ -304,7 +304,7 @@ impl Files {
     /// 他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら書いた印を付けて道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
@@ -314,8 +314,9 @@ impl Files {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
-        // 0 バイトの書き込みは、書いた時刻も変えない (guest/chgkinds.golden の write.empty)。
-        file.wrote |= wrote && advance > 0;
+        // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
+        let wrote = wrote && advance > 0;
+        file.wrote |= wrote;
         if wrote && let Some(len) = self.lengths.get_mut(&file.path) {
             file.grew |= file.position > *len;
             *len = (*len).max(file.position);
@@ -326,6 +327,7 @@ impl Files {
     /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
     ///
     /// # 契約
+    /// - 拒む: 無い鍵なら `None`
     /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足して、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.marks, self.open
     ///
@@ -360,6 +362,7 @@ impl Files {
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
+    /// - 拒む: 無い鍵か、このハンドルで書いていなければ `None` (伝える変化が無い)
     /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.open, self.marks, storage
     #[must_use]

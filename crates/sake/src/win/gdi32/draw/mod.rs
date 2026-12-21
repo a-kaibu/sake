@@ -7,6 +7,7 @@
 mod blit;
 mod clip;
 mod curve;
+mod dib_blit;
 mod line;
 mod pixel;
 mod polygon;
@@ -22,6 +23,7 @@ pub(super) use region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use blit::*;
 pub(super) use clip::*;
 pub(super) use curve::*;
+pub(super) use dib_blit::*;
 pub(super) use line::*;
 pub(super) use pixel::*;
 pub(super) use polygon::*;

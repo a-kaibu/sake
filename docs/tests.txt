@@ -91,6 +91,8 @@ sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
 sake win::user32::control::order::tests::control_moves_right_after_the_sibling
+sake win::user32::curfile::tests::cut_cursor_files_make_no_cursor
+sake win::user32::curfile::tests::sixteen_color_cursor_files_keep_their_pixels
 sake win::user32::dialog::tests::templates_round_trip_through_the_encoder
 sake win::user32::dialog::tests::the_trial_startdlg_template_parses
 sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
@@ -656,6 +658,10 @@ sake::guests charprev_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
+sake::guests chgkinds::any_working_host_matches_windows
+sake::guests chgkinds::the_default_host_matches_windows
+sake::guests chgnotif::any_working_host_matches_windows
+sake::guests chgnotif::the_default_host_matches_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
 sake::guests classexa::any_working_host_matches_windows
@@ -703,6 +709,8 @@ sake::guests curdir::any_working_host_matches_windows
 sake::guests curdir::the_default_host_matches_windows
 sake::guests curdirw::any_working_host_matches_windows
 sake::guests curdirw::the_default_host_matches_windows
+sake::guests curfile::any_working_host_matches_windows
+sake::guests curfile::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
@@ -825,6 +833,8 @@ sake::guests dialog::any_working_host_matches_windows
 sake::guests dialog::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
+sake::guests dibdevice::any_working_host_matches_windows
+sake::guests dibdevice::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -1358,6 +1368,8 @@ sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests wsastart::any_working_host_matches_windows
 sake::guests wsastart::the_default_host_matches_windows
+sake::guests wtsnotif::any_working_host_matches_windows
+sake::guests wtsnotif::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows
@@ -1657,6 +1669,7 @@ sake::user_values user_values::tick_counts_never_run_ahead_and_step_with_the_clo
 sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
 sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows
+sake::watches watches::watches_follow_the_measured_requests
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run

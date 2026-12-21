@@ -502,7 +502,7 @@ verified = ["gdipat.golden: brush, brush.nullbits, null"]
 [[api]]
 module = "gdi32"
 name = "CreateDIBSection"
-contract = "使い方 (iUsage) が 2 以上なら *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。DIB_PAL_COLORS は色表の無いビット数 (16・24・32) なら DIB_RGB_COLORS と同じ。BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
+contract = "使い方 (iUsage) が 2 以上なら *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。幅が 0 以下か高さが 0 なら *ppvBits へ NULL を書いて NULL (最後のエラーは変えない)。DIB_PAL_COLORS は色表の無いビット数 (16・24・32) なら DIB_RGB_COLORS と同じ。BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
 unsupported = [
     "Gdi32Case::DibPalColors",
     "Gdi32Case::FileMapping",
@@ -516,7 +516,7 @@ unsupported = [
     "Gdi32Case::ColorsBeyondBitCount",
     "Gdi32Case::UnwritableBitsPointer",
 ]
-verified = ["dibpal.golden: pal32, pal24, pal16, rgb16, usage2", "gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
+verified = ["dibpal.golden: pal32, pal24, pal16, rgb16, usage2", "gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel", "dibdevice.golden: section.zero, section.zero32, section.zero_width, section.zero_height, section.negative_width"]
 
 [[api]]
 module = "kernel32"
@@ -1295,9 +1295,9 @@ verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 [[api]]
 module = "kernel32"
 name = "FindClose"
-contract = "開いている検索を閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS。"
+contract = "開いている検索を閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS、INVALID_HANDLE_VALUE は FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::UnknownValue"]
-verified = ["findfile.golden: close, close.error, list.close, list.close.again, list.close.again.error"]
+verified = ["findfile.golden: close, close.error, list.close, list.close.again, list.close.again.error", "chgnotif.golden: findclose.invalid"]
 
 [[api]]
 module = "kernel32"
@@ -4653,9 +4653,9 @@ verified = ["keyboard.golden: load.us, load.activate"]
 [[api]]
 module = "kernel32"
 name = "LoadLibraryA"
-contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。"
+contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0、wtsapi32.dll では ERROR_FILE_NOT_FOUND にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost"]
-verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "wtsnotif.golden: load, load.error"]
 
 [[api]]
 module = "kernel32"
@@ -5472,7 +5472,7 @@ verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped", "gdirgn
 [[api]]
 module = "gdi32"
 name = "SelectObject"
-contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。"
+contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::BitmapSelectedInOtherDc",
@@ -5481,7 +5481,7 @@ unsupported = [
     "Gdi32Case::DeletedSelectedPen",
     "Gdi32Case::BitmapIntoWindowDc",
 ]
-verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc"]
+verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc", "dibdevice.golden: select.null, select.null.error, select.kept"]
 
 [[api]]
 module = "gdi32"
@@ -5643,9 +5643,9 @@ verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
 [[api]]
 module = "gdi32"
 name = "SetDIBitsToDevice"
-contract = "メモリの DIB を伸縮せず DC に写す。走査線は画像の下から数え、写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもの。バッファのメモリの行 j は走査線 start+j を持つ。戻り値は min(start+行数, ys+高さ) - start (0 未満なら 0)。DC が NULL なら 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::Other32BitCompression", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadablePixels"]
-verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
+contract = "BI_RGB の 8・24・32 ビットのメモリの DIB を伸縮せず DC に写す。走査線は画像の下から数え、写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもの。バッファのメモリの行 j は走査線 start+j を持つ。戻り値は min(start+行数, ys+高さ) - start (0 未満なら 0)。高さが負 (上の行から) の DIB は全部の走査線を渡すときだけ扱い、行は逆に並ぶ。8 ビットの色表は biClrUsed 個 (0 なら 256) で、その外の番号の画素は黒。DC が NULL なら 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherCompression", "Gdi32Case::OtherBitCount", "Gdi32Case::DibBadSize", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::BltOutsideSourceBitmap", "Gdi32Case::TopDownScanLines", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadablePixels"]
+verified = ["gditodev.golden: copy, part, start, null.dc, zero.w", "dibdevice.golden: rgb24.all, rgb24.moved, rgb24.part, rgb24.band, rgb24.clipped, rgb24.negative, rgb24.topdown, index8.all, index8.part, index8.used256, index8.used10"]
 
 [[api]]
 module = "kernel32"
@@ -8601,3 +8601,45 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "kernel32"
+name = "FindFirstChangeNotificationA"
+contract = "在るディレクトリ (大文字と小文字を区別しない) の、直ぐ下か下の全ての変化を見張る通知のハンドルを返す (最後のエラーは変えない)。フィルタはファイルの名前・ディレクトリの名前・属性・大きさ・書いた時刻の組。変化が起きると合図され、待っても消えない。フィルタが空か知らないビットを含めば ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY で INVALID_HANDLE_VALUE。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::ChangeFilterUnmeasured", "Kernel32Case::ChangeUnderMissingDirectory"]
+verified = ["chgnotif.golden: first.missing, first.no_filter, first.bad_filter, first.file, first.all, quiet.all, create.all, create.names, create.deep, create.dirs, sub.deep, sub.names, mkdir.dirs, mkdir.names", "chgkinds.golden: create, write, close.written, set_end, truncate, hide, copy, copy.over, move, move.over, move.down, sub.create, mvdir, own.signaled"]
+
+[[api]]
+module = "kernel32"
+name = "FindNextChangeNotification"
+contract = "次の変化の要求を出して TRUE (最後のエラーは変えない)。前の合図の後に変化が溜まっていれば合図のまま、無ければ合図を消す。見張るディレクトリが消えていれば合図を消して FALSE と ERROR_ACCESS_DENIED、INVALID_HANDLE_VALUE と閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::OtherHandleAsChange"]
+verified = ["chgnotif.golden: create.all.next, create.all.again, delete.all.next, delete.all.kept, closed.next, next.invalid", "chgkinds.golden: own.next, own.next.error, eager.once, eager.twice, eager.many"]
+
+[[api]]
+module = "kernel32"
+name = "FindCloseChangeNotification"
+contract = "変化の通知を閉じて TRUE。INVALID_HANDLE_VALUE は何も閉じずに TRUE (どちらも最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::OtherHandleAsChange"]
+verified = ["chgnotif.golden: close.names, closed.close, close.all, close.deep, close.invalid"]
+
+[[api]]
+module = "wtsapi32"
+name = "WTSRegisterSessionNotification"
+contract = "ウィンドウの登録を一つ増やして TRUE (その範囲が初めてなら最後のエラーを 0 にし、既に在れば変えない)。NULL か壊したウィンドウと、2 以上の種類は FALSE と ERROR_INVALID_PARAMETER。メッセージは送らない。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow", "Wtsapi32Case::RegisteredAfterMixedRemoval", "Wtsapi32Case::RegistrationsRunOut"]
+verified = ["wtsnotif.golden: register.null, register.flags2, register.this, register.again, register.all, register.left, register.destroyed"]
+
+[[api]]
+module = "wtsapi32"
+name = "WTSUnRegisterSessionNotification"
+contract = "ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["wtsnotif.golden: unregister.before, unregister, unregister.again, unregister.third, unregister.fourth, unregister.null, unregister.destroyed"]
+
+[[api]]
+module = "user32"
+name = "LoadCursorFromFileA"
+contract = "一つだけの 32x32 の白黒か 16 色の像の .cur か .ico のファイルから新しいカーソル (DestroyCursor で消せる) を作り、最後のエラーを 0 にして返す。初めの語が 0 でないか像に足りない中身は NULL (最後のエラーは 0)。無いファイルと途中の無い道筋は ERROR_FILE_NOT_FOUND、共有できないファイルは ERROR_SHARING_VIOLATION、空のファイルは ERROR_FILE_INVALID で NULL。読んだ後はファイルを開いたままにしない。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::UnmeasuredCursorFileName", "User32Case::UnopenableCursorFile", "User32Case::CursorFileReadFailed", "User32Case::AnimatedCursorFile", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorHandlesExhausted"]
+verified = ["curfile.golden: missing, missing.directory, color16, color16.again, delete_file, set.previous, destroy.current, destroy.other, destroy.other.again, mono, icon, empty, four, no_image, one_short, not_cursor, exclusive, write_open"]

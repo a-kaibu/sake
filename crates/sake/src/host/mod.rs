@@ -228,7 +228,10 @@ impl FoldedPath {
     ///
     /// # 契約
     /// - 後: 根からの、畳んだ名前の列 @test(folding_ignores_case_like_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (欄を返すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[Wtf8])]
     pub fn parts(&self) -> &[Wtf8] {
         self.0.parts()
     }

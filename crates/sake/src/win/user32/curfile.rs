@@ -113,3 +113,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, User>, file: FileKey, outcom
     core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value: handle, error: WinError::SUCCESS })
 }
+
+#[cfg(test)]
+mod tests;
