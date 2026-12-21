@@ -8745,3 +8745,63 @@ name = "GetLogicalDriveStringsA"
 contract = "ドライブの根 (C:\\ と 0) のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さを、他は含めた長さを返す。最後のエラーは変えない。 @test(sake::guests drivestr::the_default_host_matches_windows)"
 unsupported = []
 verified = ["drivestr.golden: ordered, has_c, some, length_is_four_each, ends_after_one_nul, exact.result, exact.error, exact.touched, sizes.other_error, sizes.other_result, sizes.other_length, sizes.other_root"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXAssembleShader"
+contract = "ps_1_0 (ps.1.0・ps_1_0) の文の def・tex・mov・add・sub・mul・dp3 を版 1.1 の語に組み立て、語と知らせの文 (終わりの 0 まで) の ID3DXBuffer を書いて S_OK。失敗は語の出力先に NULL を書き、文法の誤りと命令の誤りは D3DXERR_INVALIDDATA、文の終わりの誤りは E_FAIL。NULL の文は空の文と同じ、NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::DefinesOrInclude",
+    "D3dx9Case::OtherFlags",
+    "D3dx9Case::SkippedErrors",
+    "D3dx9Case::UnmeasuredErrors",
+    "D3dx9Case::UnmeasuredSource",
+    "D3dx9Case::UnreadableSource",
+]
+verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, comment, numbers, all_ops, mask.a, mask.rgba, bad.name, bad.register, bad.count, no_version, version_only, empty, two_constants, unread, end.tab, end.partial, end.partial_alpha, read.partial, read.masked, read.alpha, read.dp3, read.two, read.twice, read.texture, write.temp2, write.constant, write.texture, read.constant7, read.constant8, read.color2, tex.texture4, tex.late, tex.twice, tex.order, dp3.alpha, eight, nine, def.late, def.twice, def.short, no_comma, extra, mask.rb, swizzle.rgb, swizzle.b, version.late, no_version.late, number.many, number.small, number.dot, simple.with_nul, simple.short, simple.no_messages, simple.no_shader, simple.skip_validation, bad.no_messages, null"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::QueryInterface"
+contract = "IUnknown と ID3DXBuffer は参照を増やし同じポインタを書いて S_OK。他の IID は NULL を書いて E_NOINTERFACE。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+    "D3dx9Case::NullInterfaceOut",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::Release"
+contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::GetBufferPointer"
+contract = "中身の先頭の番地を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::GetBufferSize"
+contract = "中身のバイト数 (知らせの文は終わりの 0 を含む) を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: gray, tint"]

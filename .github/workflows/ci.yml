@@ -437,6 +437,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/system-fonts.ps1
+      - name: D3DX 9 の 35 版 (d3dx9_35.dll、guest/asmps10.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/d3dx9.ps1
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |

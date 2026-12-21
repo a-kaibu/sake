@@ -295,3 +295,7 @@ dinput_enumeration	1	任意の 32 ビットの種類と旗
 ole_reference_added	1	参照の数の全ての u32
 dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
 dinput_device_guids	17	GUID の全ての 16 バイト
+d3dx_register_words	1	全ての登録と印
+d3dx_reads_of_a_source	1	全ての印と選び方
+d3dx_written_registers	4	任意の登録と印への三つの書き込み
+d3dx_blob_answers	1	任意の番地と長さ

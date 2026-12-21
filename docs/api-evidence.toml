@@ -1748,7 +1748,7 @@ kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -1766,7 +1766,31 @@ kani = "dinput_device_guids"
 domain = "GUID の全ての 16 バイト"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "d3dx9!ID3DXBuffer::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_register_words"
+domain = "全ての登録と印"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_reads_of_a_source"
+domain = "全ての印と選び方"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_written_registers"
+domain = "任意の登録と印への三つの書き込み"
+
+[[check]]
+apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
+clauses = []
+kani = "d3dx_blob_answers"
+domain = "任意の番地と長さ"
