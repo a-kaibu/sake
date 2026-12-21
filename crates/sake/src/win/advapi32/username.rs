@@ -29,7 +29,9 @@ impl DllState for Account {
 impl SetsLastError for Account {}
 
 /// 利用者の名前の関数。
-pub static APIS: [Api; 1] = [api!(Advapi32, "GetUserNameA", get_user_name_a)];
+pub static APIS: [Api; 1] = [
+    api!(Advapi32, "GetUserNameA", get_user_name_a),
+];
 
 /// 利用者の名前 (終わりの 0 を含む)。
 const USER_NAME: [u8; 5] = *b"sake\0";

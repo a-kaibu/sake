@@ -171,6 +171,8 @@ pub(super) const fn step(count: usize, next: usize, first: bool) -> Stepped {
 ///
 /// # 契約
 /// - 後: 使われない欄は 0 で、番号・スレッドの数・親・優先度と、[`NAME_LEN`] に収まる名前と終わりの 0 @test(sake::guests toolhelp::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号と数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Running) -> Vec<u8>)]
 fn entry_bytes(process: &Running) -> Vec<u8> {
     let mut bytes = crate::guest::le_bytes(&[0, process.id, 0, 0, process.threads, process.parent, process.priority, 0]);
