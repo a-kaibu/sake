@@ -22,6 +22,9 @@
 //!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
 //! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
 //!   PR の run が自分の ref にだけ残し、他の PR からは見えず、毎回 1 分作っていた)。
+//! - Swatinem/rust-cache は、他のリポジトリを取り出す前に置く。鍵の一部だけが合うキャッシュを戻すと target の知らない
+//!   中身を消し、target の下に取り出した kikizake の .git も消えた (2026-12-21、Cargo.lock を変えた PR だけが落ちた)。
+//!   取り出した Cargo.toml や rust-toolchain.toml は鍵にも入り、保存した側と鍵が合わなくなる。
 
 use crate::{Repo, Report, Rule};
 
@@ -49,6 +52,9 @@ const READY: &str = "!github.event.pull_request.draft";
 const LIGHT: [&str; 4] = ["lint", "test_shards", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 2] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh"];
+/// target を戻す段と、他のリポジトリを取り出す段の行。
+const CACHE: &str = "Swatinem/rust-cache@";
+const OTHER_REPO: &str = "          repository: ";
 const PREBUILT: &str = "\ninstall_prebuilt ";
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
@@ -114,6 +120,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     drafts(&found, report);
+    cache_first(&found, report);
     if !ci.contains(LINTER) {
         report.add(CI, 1, format!("CI が `{}` を走らせていない", LINTER.trim()));
     }
@@ -157,6 +164,19 @@ fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
             (false, false) => report.add(CI, *line, format!("重いジョブ {name} が下書きの PR でも走る (`{READY}`)")),
             (true, true) => report.add(CI, *line, format!("早いジョブ {name} が下書きの PR で走らない")),
             (false, true) | (true, false) => {}
+        }
+    }
+}
+
+/// target を戻す段が、他のリポジトリを取り出す段より前にある。
+fn cache_first(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
+    for (name, line, body) in found {
+        let cache = body.iter().position(|row| row.contains(CACHE));
+        let other = body.iter().position(|row| row.starts_with(OTHER_REPO));
+        if let (Some(cache), Some(other)) = (cache, other)
+            && other < cache
+        {
+            report.add(CI, *line, format!("ジョブ {name} が他のリポジトリを取り出した後で rust-cache を戻す (鍵の合わないキャッシュを戻すと target の中の取り出した物が消える)"));
         }
     }
 }
@@ -277,11 +297,16 @@ fn kani_picked(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(KANI_STEPS[0], &format!("{}      - run: cargo kani -p sake --harness user_rect_geometry\n", KANI_STEPS[0])));
 }
 
+/// 自己試験: 他のリポジトリを取り出した後で rust-cache を戻す。
+fn cache_late(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen("      # target を戻すのは", "      - uses: actions/checkout@v4\n        with:\n          repository: komodaru/kikizake\n      # target を戻すのは", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解く",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は他のリポジトリを取り出す前に戻す",
     check: ci_queue,
-    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
+    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, cache_late],
 };

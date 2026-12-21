@@ -825,7 +825,6 @@ unsupported = [
     "Gdi32Case::ClassBrushSystemColor",
     "Gdi32Case::ClassBrushNotBrush",
     "User32Case::NcActivateHiddenWithMenu",
-    "User32Case::FirstNcActivateActive",
     "User32Case::PartialNcPaintWithMenu",
     "User32Case::NcPaintInactiveWithMenu",
     "User32Case::DrawWithoutMenuBar",
@@ -7688,7 +7687,7 @@ unsupported = [
     "DsoundCase::OtherDeviceGuid",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object"]
+verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "comdsound.golden: create.cold.made, create.warm.made"]
 
 [[api]]
 module = "dsound"
@@ -7729,7 +7728,7 @@ unsupported = [
     "DsoundCase::UnwritableOut",
     "DsoundCase::UnmeasuredFacadeQuery",
 ]
-verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same", "dsound8.golden: qi-ds8, qi-ds, qi-unknown, qi-dsb, qi-ds8-same, qi-ds-same, qi-unk-same"]
+verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same", "dsound8.golden: qi-ds8, qi-ds, qi-unknown, qi-dsb, qi-ds8-same, qi-ds-same, qi-unk-same", "comdsound.golden: seven.raw_ds, seven.raw_ds.same, seven.raw_unknown, seven.raw_buffer, eight.raw_ds, eight.raw_ds.same, eight.raw_unknown, eight.raw_buffer"]
 
 [[api]]
 module = "dsound"
@@ -7747,94 +7746,102 @@ contract = "参照の数を一つ減らし、残りの数を返す。0 ならオ
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
 ]
-verified = ["dsound.golden: rel-main, rel-fresh-1, rel-second, rel-third-only"]
+verified = ["dsound.golden: rel-main, rel-fresh-1, rel-second, rel-third-only", "comdsound.golden: unknown.release, seven.last, eight.last"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::GetCaps"
-contract = "DSCAPS に実機の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。DSCAPS に実機の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
     "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
     "DsoundCase::CapsTooSmall",
 ]
-verified = ["dsound.golden: getcaps, caps-size, caps-flags, caps-minrate, caps-maxrate"]
+verified = ["dsound.golden: getcaps, caps-size, caps-flags, caps-minrate, caps-maxrate", "comdsound.golden: seven.caps, seven.caps.flags, eight.caps, eight.caps.flags"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::SetCooperativeLevel"
-contract = "NULL の窓かレベル 1-4 の外は E_INVALIDARG。1-4 は覚えて DS_OK。据え直せる。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL の窓かレベル 1-4 の外は E_INVALIDARG。1-4 は覚えて DS_OK。据え直せる。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
-    "DsoundCase::CooperativeLevelNotDevice",
+    "DsoundCase::NotDevice",
 ]
-verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coop-win-4, coop-win-0, coop-win-5, coop-win-ff, coop-back-2"]
+verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coop-win-4, coop-win-0, coop-win-5, coop-win-ff, coop-back-2", "comdsound.golden: seven.coop, eight.coop"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
-contract = "実機の行列どおり一次・二次バッファを作る。一次は PRIMARY のみ・bytes 0・形式 NULL。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は PRIMARY のみ・bytes 0・形式 NULL。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
     "DsoundCase::BufferDescNot0x14",
+    "DsoundCase::AlgorithmOnVersion7",
     "DsoundCase::NonPcmFormat",
     "DsoundCase::SoundBufferTooLarge",
     "DsoundCase::NotDevice",
     "DsoundCase::Ctrl3dAlgorithm",
 ]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg"]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::DuplicateSoundBuffer"
-contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL のバッファは出力に触れずに E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
     "DsoundCase::DuplicateNonBuffer",
     "DsoundCase::UnwritableOut",
     "DsoundCase::DuplicateVersion8",
 ]
-verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out"]
+verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out", "comdsound.golden: seven.duplicate, seven.duplicate.null, eight.duplicate, eight.duplicate.null"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::Compact"
-contract = "何もせず DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。何もせず DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
 ]
-verified = ["dsound.golden: compact"]
+verified = ["dsound.golden: compact", "comdsound.golden: seven.compact, eight.compact"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::GetSpeakerConfig"
-contract = "実機のこの環境の値 0x00140004 を返す。SetSpeakerConfig では変わらない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機のこの環境の値 0x00140004 を返し、最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。SetSpeakerConfig では変わらない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: getspk-hr, spk0, getspk2-hr, spk-after0, getspk3-hr, spk-afterff"]
+verified = ["dsound.golden: getspk-hr, spk0, getspk2-hr, spk-after0, getspk3-hr, spk-afterff", "comdsound.golden: seven.get_speaker, seven.get_speaker.kept, eight.get_speaker, eight.get_speaker.kept, create.cold.speaker, create.cold.speaker_again"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::SetSpeakerConfig"
-contract = "0 は DS_OK だが値は変わらない。0xffffffff は E_INVALIDARG。他の値は未測定。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。0 は DS_OK だが値は変わらない。0xffffffff は E_INVALIDARG。他の値は未測定。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
 ]
-verified = ["dsound.golden: setspk-0, spk-after0, setspk-ff, spk-afterff"]
+verified = ["dsound.golden: setspk-0, spk-after0, setspk-ff, spk-afterff", "comdsound.golden: seven.set_speaker, eight.set_speaker"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSound::Initialize"
-contract = "作成済みの装置なので DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "CoCreateInstance で作ったままの装置は、NULL の GUID で使えるようにして DS_OK と最後のエラー 0。使える装置は DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
+    "DsoundCase::NotDevice",
+    "DsoundCase::OtherDeviceGuid",
 ]
-verified = ["dsound.golden: init-null"]
+verified = ["dsound.golden: init-null", "comdsound.golden: seven.initialize, seven.initialize_again, eight.initialize, eight.initialize_again"]
 
 [[api]]
 module = "dsound"
@@ -8639,3 +8646,29 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "ole32"
+name = "CoCreateInstance"
+contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
+unsupported = [
+    "Ole32Case::UnknownClass",
+    "Ole32Case::UnmeasuredActivation",
+    "Ole32Case::UnreadableGuid",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after"]
+
+[[api]]
+module = "ole32"
+name = "CoTaskMemAlloc"
+contract = "プロセスのヒープのブロックを取って先頭を返す (IMalloc::Alloc と同じ)。取れなければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["comdsound.golden: alloc"]
+
+[[api]]
+module = "ole32"
+name = "CoTaskMemFree"
+contract = "CoTaskMemAlloc のブロックを解放する (IMalloc::Free と同じ)。NULL は何もしない。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotHeapBlock"]
+verified = ["comdsound.golden: free.error, free_null.error"]
