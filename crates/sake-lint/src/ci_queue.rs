@@ -22,6 +22,9 @@
 //!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
 //! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
 //!   PR の run が自分の ref にだけ残し、他の PR からは見えず、毎回 1 分作っていた)。
+//! - Swatinem/rust-cache は、target/ の下を使う段 (他のリポジトリの取り出しなど) の前に置く。鍵の一部だけが合うキャッシュを戻すと target の知らない
+//!   中身を消し、target の下に取り出した kikizake の .git も消えた (2026-12-21、Cargo.lock を変えた PR だけが落ちた)。
+//!   取り出した Cargo.toml や rust-toolchain.toml は鍵にも入り、保存した側と鍵が合わなくなる。
 
 use crate::{Repo, Report, Rule};
 
