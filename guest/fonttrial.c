@@ -43,7 +43,7 @@ static const DWORD IDENTITY[4] = { 0x00010000u, 0, 0, 0x00010000u };
 static const WCHAR WIDE[] = {
     0x3000, 0x3001, 0x3002, 0x300C, 0x300D, 0x3042, 0x3044, 0x3046, 0x3048, 0x304A, 0x3057, 0x3066, 0x306E, 0x3093,
     0x30A2, 0x30AF, 0x30B7, 0x30C3, 0x30E3, 0x30F3, 0x30FC, 0x4E00, 0x4EBA, 0x65E5, 0x672C, 0x5370, 0x9451, 0x8A9E,
-    0x9B31, 0x2026, 0xFF01, 0xFF21, 0xFF71, 0xFF9F, 0x00A9, 0x00E9, 0xE000, 0xFFFF,
+    0x9B31, 0x2026, 0xFF01, 0xFF21, 0xFF71, 0xFF9F, 0x00A9, 0x00E9,
 };
 
 static BYTE buffer[ROOM];
@@ -158,6 +158,7 @@ static void sized(HDC dc, const char *name, DWORD size, int with_metrics) {
     GLYPHMETRICS metrics;
     DWORD got;
     DWORD touched = 0;
+    DWORD beyond = 0;
     int i;
     clear(&metrics);
     SetLastError(MARK);
@@ -174,6 +175,12 @@ static void sized(HDC dc, const char *name, DWORD size, int with_metrics) {
     }
     put(" touched=");
     put_hex(touched);
+    /* 形の後ろ (s の形は 0x84 バイト) に書いた 0 でないバイトの数。 */
+    for (i = 0x84; i < (int)touched; i++) {
+        beyond += buffer[i] != 0;
+    }
+    put(" beyond=");
+    put_hex(beyond);
     put("\r\n");
 }
 

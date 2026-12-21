@@ -12,6 +12,8 @@ IMPORT HGDIOBJ WINAPI CreateFontA(int h, int w, int esc, int orient, int weight,
                                   DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality,
                                   DWORD pitch, const char *face);
 IMPORT UINT WINAPI GetOutlineTextMetricsA(HDC dc, UINT size, void *metrics);
+IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
+IMPORT BOOL WINAPI GetTextMetricsW(HDC dc, void *metrics);
 
 #define MARK 1234u
 #define ROOM 1024
@@ -73,6 +75,26 @@ static void dump(UINT bytes) {
     put("\r\n");
 }
 
+/* GetTextMetricsA の 53 バイト (otmTextMetrics と同じか) と GetTextMetricsW の文字と形の欄。 */
+static void plain(HDC dc) {
+    static BYTE wide[64];
+    BYTE metrics[60];
+    DWORD differ = 0;
+    int i;
+    GetTextMetricsA(dc, metrics);
+    for (i = 0; i < 53; i++) {
+        differ += metrics[i] != buffer[4 + i];
+    }
+    line(" plain.differ", differ);
+    if (GetTextMetricsW(dc, wide)) {
+        put(" wide=");
+        for (i = 44; i < 57; i++) {
+            put_byte(wide[i]);
+        }
+        put("\r\n");
+    }
+}
+
 static void font(HDC dc, const char *name, int height, int weight, DWORD italic, DWORD charset, const char *face) {
     HGDIOBJ font = CreateFontA(height, 0, 0, 0, weight, italic, 0, 0, charset, 0, 0, 0, 0, face);
     HGDIOBJ old = SelectObject(dc, font);
@@ -82,12 +104,17 @@ static void font(HDC dc, const char *name, int height, int weight, DWORD italic,
     need = ask(dc, " size", 0, 1);
     ask(dc, " exact", need, 0);
     dump(need);
+    plain(dc);
     ask(dc, " short", need - 1, 0);
     dump(FIXED_BYTES);
     ask(dc, " fixed", FIXED_BYTES, 0);
     dump(FIXED_BYTES);
     ask(dc, " small", 60, 0);
     dump(60);
+    ask(dc, " most", FIXED_BYTES - 1, 0);
+    dump(FIXED_BYTES - 1);
+    ask(dc, " three", 3, 0);
+    dump(3);
     ask(dc, " large", ROOM, 0);
     ask(dc, " null.sized", need, 1);
     ask(dc, " zero.buffer", 0, 0);
@@ -104,8 +131,6 @@ void entry(void) {
     dc = CreateCompatibleDC(NULL);
     ask(NULL, "null.dc", 0, 1);
     ask(NULL, "null.dc.buffer", ROOM, 0);
-    ask(dc, "stock", 0, 1);
-    ask(dc, "stock.buffer", ROOM, 0);
     font(dc, "p24", -24, 400, 0, 0x80, pgothic);
     font(dc, "p24b", -24, 700, 0, 0x80, pgothic);
     font(dc, "p24.english", -24, 400, 0, 0x80, "MS PGothic");
@@ -113,6 +138,9 @@ void entry(void) {
     font(dc, "p17", -17, 0, 0, 0x80, pgothic);
     font(dc, "g24", -24, 400, 0, 0x80, gothic);
     font(dc, "u24", -24, 400, 0, 0x80, "MS UI Gothic");
+    font(dc, "p24.ansi", -24, 400, 0, 0, pgothic);
+    font(dc, "g24.ansi", -24, 400, 0, 0, gothic);
+    font(dc, "u12.ansi", -12, 400, 0, 0, "MS UI Gothic");
     DeleteDC(dc);
     put("outlinetm: end\r\n");
     ExitProcess(42);
