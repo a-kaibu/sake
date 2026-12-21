@@ -163,3 +163,4 @@ CallWindowProcA@20
 LoadCursorFromFileA@4
 CreatePopupMenu@0
 InSendMessage@0
+wvsprintfA@12
