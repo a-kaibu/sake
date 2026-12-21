@@ -15,7 +15,7 @@ use super::device::Front;
 /// # 契約
 /// - 後: 前面のウィンドウと、変わるたびに進む版 @test(sake::guests dinputfg::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>) -> Front {
+pub(super) const fn front(ctx: &Ctx<'_, '_, Dinput8>) -> Front {
     let activation = &ctx.view().user32.desktop.activation;
     Front { hwnd: activation.foreground(), epoch: activation.epoch() }
 }
@@ -28,7 +28,7 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>) -> Front {
 ///
 /// 篩型で絞らない: 数はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&Ctx<Dinput8>) -> u64)]
-pub(super) fn key_events(ctx: &Ctx<'_, '_, Dinput8>) -> u64 {
+pub(super) const fn key_events(ctx: &Ctx<'_, '_, Dinput8>) -> u64 {
     ctx.view().user32.desktop.scans.events()
 }
 

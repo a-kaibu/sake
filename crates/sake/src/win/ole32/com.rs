@@ -339,6 +339,18 @@ pub(in crate::win) enum Released {
     Last,
 }
 
+/// `refs` 個の参照に一つ足した後 (IUnknown::AddRef の数え方)。
+///
+/// # 契約
+/// - 拒む: u32 の上限を越えるなら `None`
+/// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
+///
+/// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
+    refs.checked_add(1)
+}
+
 /// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。
 ///
 /// # 契約

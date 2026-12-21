@@ -294,5 +294,8 @@ proofs = [
     "sake:dinput_keyboard_format",
     "sake:dinput_version",
     "sake:dinput_enumeration",
+    "sake:ole_reference_added",
+    "sake:dinput_wanted_faces",
+    "sake:dinput_device_guids",
   ],
 ]

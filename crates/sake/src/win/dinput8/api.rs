@@ -9,12 +9,13 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Dinput8Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
+use crate::win::ole32::com::Interface;
 use crate::win::user32::Hwnd;
 
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, version_failure};
 use super::device::{DI_OK, DIERR_INVALIDPARAM, Device, LevelAnswer, level};
+use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
 use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, STATE_LEN, header, is_key};
 use super::object::{Dropped, Face, Kind};
 use super::{needs, vtables};
@@ -30,57 +31,6 @@ const E_POINTER: u32 = 0x8000_4003;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DIERR_DEVICENOTREG。
 const DIERR_DEVICENOTREG: u32 = 0x8004_0154;
-
-/// IID_IDirectInput8A。
-const IID_INPUT_A: [u8; 16] = guid(0xBF79_8030, 0x483A, 0x4DA2, [0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00]);
-/// IID_IDirectInput8W。
-const IID_INPUT_W: [u8; 16] = guid(0xBF79_8031, 0x483A, 0x4DA2, [0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00]);
-/// IID_IDirectInputDevice8A。
-const IID_DEVICE_A: [u8; 16] = guid(0x54D4_1080, 0xDC15, 0x4833, [0xA4, 0x1B, 0x74, 0x8F, 0x73, 0xA3, 0x81, 0x79]);
-/// IID_IDirectInputDevice8W。
-const IID_DEVICE_W: [u8; 16] = guid(0x54D4_1081, 0xDC15, 0x4833, [0xA4, 0x1B, 0x74, 0x8F, 0x73, 0xA3, 0x81, 0x79]);
-/// GUID_SysKeyboard。
-const KEYBOARD: [u8; 16] = system_device(0x6F1D_2B61);
-/// GUID_Key。
-const KEY: [u8; 16] = guid(0x5572_8220, 0xD33C, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00]);
-/// システムのキーボードの他の、dinput.h の決まった装置の GUID の最初の語 (GUID_SysMouse・GUID_Joystick・GUID_SysMouseEm・
-/// GUID_SysMouseEm2・GUID_SysKeyboardEm・GUID_SysKeyboardEm2)。
-const OTHER_DEVICES: [u32; 6] = [0x6F1D_2B60, 0x6F1D_2B70, 0x6F1D_2B80, 0x6F1D_2B81, 0x6F1D_2B82, 0x6F1D_2B83];
-
-/// 最初の語が `data1` の、dinput.h の決まった装置の GUID。
-///
-/// # 契約
-/// - 後: `data1` の他は決まった装置に共通の GUID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
-const fn system_device(data1: u32) -> [u8; 16] {
-    guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
-}
-
-/// `kind` のオブジェクトへの照会 `iid` が求める面。
-///
-/// # 契約
-/// - 拒む: そのオブジェクトの持たないインターフェイスなら `None`
-/// - 後: IUnknown、A、W の面 @test(sake::guests dinput8::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Kind, [u8; 16]) -> Option<Face>)]
-fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
-    let (ansi, wide) = match kind {
-        Kind::Input => (IID_INPUT_A, IID_INPUT_W),
-        Kind::Keyboard(_) => (IID_DEVICE_A, IID_DEVICE_W),
-    };
-    if iid == ansi {
-        Some(Face::Ansi)
-    } else if iid == wide {
-        Some(Face::Wide)
-    } else if iid == IID_IUNKNOWN {
-        Some(Face::Unknown)
-    } else {
-        None
-    }
-}
 
 /// `kind` のオブジェクトの `face` の仮想関数の表。
 ///
@@ -206,13 +156,12 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
         Err(reply) => return Ok(reply),
     };
     let Some(face) = wanted_face(kind, wanted) else { return refused(ctx, out, E_NOINTERFACE) };
-    let addr = match ctx.dll().objects.face(this, face) {
-        Some(addr) => addr,
-        None => {
-            let addr = ctx.com_object(interface(kind, face))?;
-            ctx.dll_mut().objects.add_face(this, face, addr)?;
-            addr
-        }
+    let addr = if let Some(addr) = ctx.dll().objects.face(this, face) {
+        addr
+    } else {
+        let addr = ctx.com_object(interface(kind, face))?;
+        ctx.dll_mut().objects.add_face(this, face, addr)?;
+        addr
     };
     ctx.dll_mut().objects.add_ref(this, unsupported(API, Dinput8Case::NotObject))?;
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
@@ -280,15 +229,17 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    if wanted == KEYBOARD {
-        let face = if ctx.dll().objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi };
-        return made(ctx, out, face, Kind::Keyboard(Device::NEW));
+    match device_of(wanted) {
+        DeviceGuid::Keyboard => {
+            let face = if ctx.dll().objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi };
+            made(ctx, out, face, Kind::Keyboard(Device::NEW))
+        }
+        DeviceGuid::OtherSystem => Err(unsupported(API, Dinput8Case::OtherDevice)),
+        DeviceGuid::Unknown => {
+            ctx.set_last_error(WinError::SUCCESS)?;
+            refused(ctx, out, DIERR_DEVICENOTREG)
+        }
     }
-    if OTHER_DEVICES.into_iter().any(|data1| wanted == system_device(data1)) {
-        return Err(unsupported(API, Dinput8Case::OtherDevice));
-    }
-    ctx.set_last_error(WinError::SUCCESS)?;
-    refused(ctx, out, DIERR_DEVICENOTREG)
 }
 
 /// IDirectInput8A::EnumDevices — つながった装置で呼び返しを呼ぶ。sake の機械にはゲームコントローラーがつながっていない。

@@ -118,3 +118,7 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
+
+- 0x37 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE・SWP_FRAMECHANGED) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも同じ列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送り、WINDOWPOS の後ろの窓は渡した値のまま。重ね順も WS_EX_TOPMOST も変えず、最後のエラーも変えない。

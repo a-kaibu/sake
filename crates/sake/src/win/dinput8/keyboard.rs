@@ -49,7 +49,8 @@ pub(super) const fn header(words: [u32; 6]) -> Header {
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u8, [u32; 3]) -> bool)]
-pub(super) const fn is_key(index: u8, words: [u32; 3]) -> bool {
+pub(super) fn is_key(index: u8, words: [u32; 3]) -> bool {
     let [offset, kind, flags] = words;
-    offset == index as u32 && kind == OPTIONAL_BUTTON | ((index as u32) << 8) && flags == 0
+    let number = u32::from(index);
+    offset == number && kind == OPTIONAL_BUTTON | (number << 8) && flags == 0
 }

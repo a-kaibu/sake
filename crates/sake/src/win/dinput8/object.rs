@@ -9,7 +9,7 @@ use kome::Resource;
 
 use super::device::Device;
 use crate::end::End;
-use crate::win::ole32::com::{Released, released};
+use crate::win::ole32::com::{Released, added, released};
 use crate::win::state;
 
 /// オブジェクトのポインタの種類。
@@ -169,7 +169,7 @@ impl Inputs {
     pub(crate) fn add_ref(&mut self, addr: u32, missing: End) -> Result<u32, End> {
         let Some(id) = self.owners.get(&addr) else { return Err(missing) };
         let Some(body) = self.bodies.get_mut(id) else { return Err(missing) };
-        body.refs = body.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        body.refs = added(body.refs).ok_or(End::Limit(Resource::Objects))?;
         Ok(body.refs)
     }
 

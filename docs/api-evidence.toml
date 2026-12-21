@@ -1728,3 +1728,27 @@ apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_epoch"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
+
+[[check]]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef"]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create"]
+clauses = []
+kani = "dinput_wanted_faces"
+domain = "GUID の全ての 16 バイトと二つの種類"
+
+[[check]]
+apis = ["dinput8!IDirectInput8::CreateDevice"]
+clauses = []
+kani = "dinput_device_guids"
+domain = "GUID の全ての 16 バイト"
+
+[[check]]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release"]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"

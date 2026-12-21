@@ -289,3 +289,6 @@ dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版�
 dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
 dinput_version	1	任意の 32 ビットの版
 dinput_enumeration	1	任意の 32 ビットの種類と旗
+ole_reference_added	1	参照の数の全ての u32
+dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
+dinput_device_guids	17	GUID の全ての 16 バイト

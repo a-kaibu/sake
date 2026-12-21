@@ -274,3 +274,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## ドライブの並び (guest/drivestr.golden、体験版 e155)
+
+- GetLogicalDriveStringsA は、それぞれ 0 で終わる根の並びと終わりの 0 を書く。終わりの 0 まで収まれば終わりを除いた長さ、収まらなければ終わりを含む長さを返し、最後のエラーは変えない。大きさが並びの長さちょうど (終わりの 0 だけ足りない) でも並びと終わりの 0 を書く。それより小さければ何も書かない。

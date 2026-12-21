@@ -156,7 +156,7 @@ impl Device {
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
-    pub(crate) fn set_format(&mut self, front: Front) -> u32 {
+    pub(crate) const fn set_format(&mut self, front: Front) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return DIERR_ACQUIRED;
         }
@@ -172,7 +172,7 @@ impl Device {
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front, Level) -> u32)]
-    pub(crate) fn set_level(&mut self, front: Front, level: Level) -> u32 {
+    pub(crate) const fn set_level(&mut self, front: Front, level: Level) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return DIERR_ACQUIRED;
         }
@@ -218,7 +218,7 @@ impl Device {
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
-    pub(crate) fn unacquire(&mut self, front: Front) -> u32 {
+    pub(crate) const fn unacquire(&mut self, front: Front) -> u32 {
         let held = matches!(self.standing(front), Standing::Acquired { .. });
         self.hold = Hold::Idle;
         if held { DI_OK } else { S_FALSE }

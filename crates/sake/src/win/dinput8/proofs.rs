@@ -2,7 +2,9 @@
 
 use super::create::{Enumeration, enumeration, version_failure};
 use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
+use super::ids::{DeviceGuid, device_of, wanted_face};
 use super::keyboard::{Header, header, is_key};
+use super::object::{Face, Kind};
 use crate::win::user32::Hwnd;
 
 /// 旗の全ての値: 測った旗だけの組は、排他と前面のそれぞれちょうど一つのときだけ据わり、他は失敗。
@@ -146,4 +148,44 @@ fn dinput_enumeration() {
     let answer = enumeration(kind, flags);
     assert_eq!(answer == Enumeration::Nothing, (kind, flags) == (4, 1));
     assert_eq!(answer == Enumeration::Invalid, kind == 4 && flags | 0x0007_0101 != 0x0007_0101);
+}
+
+/// GUID の全ての値: 面を持つ照会は、種類ごとの A・W と IUnknown の三つだけ。参照は一つの 128 ビットの値で書く。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dinput_wanted_faces() {
+    let iid: [u8; 16] = kani::any();
+    let value = u128::from_be_bytes(iid);
+    let (kind, ansi, wide) = if kani::any() {
+        (Kind::Input, 0x3080_79BF_3A48_A24D_AA99_5D64_ED36_9700, 0x3180_79BF_3A48_A24D_AA99_5D64_ED36_9700)
+    } else {
+        (Kind::Keyboard(Device::NEW), 0x8010_D454_15DC_3348_A41B_748F_73A3_8179, 0x8110_D454_15DC_3348_A41B_748F_73A3_8179)
+    };
+    let expected = if value == ansi {
+        Some(Face::Ansi)
+    } else if value == wide {
+        Some(Face::Wide)
+    } else if value == 0xC000_0000_0000_0046 {
+        Some(Face::Unknown)
+    } else {
+        None
+    };
+    assert_eq!(wanted_face(kind, iid), expected);
+}
+
+/// GUID の全ての値: 装置は最初の語だけが違う決まった GUID で、キーボードはその一つ。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dinput_device_guids() {
+    let wanted: [u8; 16] = kani::any();
+    let value = u128::from_be_bytes(wanted);
+    let known = |first: u128| (first << 96) | 0xA0D5_CF11_BFC7_4445_5354_0000;
+    let expected = if value == known(0x612B_1D6F) {
+        DeviceGuid::Keyboard
+    } else if [0x602B_1D6F, 0x702B_1D6F, 0x802B_1D6F, 0x812B_1D6F, 0x822B_1D6F, 0x832B_1D6F].into_iter().any(|first| value == known(first)) {
+        DeviceGuid::OtherSystem
+    } else {
+        DeviceGuid::Unknown
+    };
+    assert_eq!(device_of(wanted), expected);
 }
