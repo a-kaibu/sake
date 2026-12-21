@@ -245,6 +245,8 @@ sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
 sake-harness::scratch leftover_names_are_skipped_and_kept
+sake-host-native disk::tests::reading_past_the_end_is_empty_at_any_offset
+sake-host-native disk::tests::the_written_bytes_are_read_back
 sake-host-native tests::a_program_is_read_with_the_dlls_beside_it
 sake-host-native tests::machine_fonts_are_read_from_their_directory
 sake-host-native tests::the_meter_clock_moves_forward

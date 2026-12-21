@@ -211,3 +211,4 @@
 - C を壊すときは、非活性化のメッセージは WM_IME_SETCONTEXT (0) だけ。
 - A のウィンドウは何も受けず、見えるまま、フォーカスも持ったまま。
 - WM_IME_NOTIFY は利用者の IME の設定で来るかどうかが違うので、ゲストは書かない。
+- モニターの StateFlags は 808 が 2、CI の仮想機 (windows-2025) が 3 (scripts/ci/windows-2025/deskname.diff)。
