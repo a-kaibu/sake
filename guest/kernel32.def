@@ -227,3 +227,6 @@ LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20
 GetDiskFreeSpaceExA@16
 SetFileAttributesA@8
+FindFirstChangeNotificationA@12
+FindNextChangeNotification@4
+FindCloseChangeNotification@4

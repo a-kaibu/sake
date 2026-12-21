@@ -2191,3 +2191,23 @@ golden = true
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "curfile"
+about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒の .cur・無いファイル・壊れたファイル・開いているファイルごとの答えを確かめるゲスト (`guest/curfile.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "chgnotif"
+about = "ディレクトリの変化の通知 (FindFirstChangeNotificationA・FindNextChangeNotification・FindCloseChangeNotification) と FindClose(INVALID_HANDLE_VALUE)を確かめるゲスト (`guest/chgnotif.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "wtsnotif"
+about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "menuinfo"
+about = "メニューの項目の名前・状態・サブメニューを書き換える SetMenuItemInfoA (MIIM_TYPE・MIIM_STATE・MIIM_SUBMENU)を確かめるゲスト (`guest/menuinfo.c`、体験版 a3fd)。"
+
+[[guest]]
+name = "dibdevice"
+about = "24 ビットと 8 ビットの画素を 32 ビットの DIB へ写す SetDIBitsToDevice と、大きさ 0 の CreateDIBSectionを確かめるゲスト (`guest/dibdevice.c`、体験版 a3fd)。"

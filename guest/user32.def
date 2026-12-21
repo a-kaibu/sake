@@ -160,3 +160,5 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+LoadCursorFromFileA@4
+CreatePopupMenu@0
