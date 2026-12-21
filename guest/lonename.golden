@@ -1,0 +1,46 @@
+lonename: start
+mkdir.lndir=0x00000001 error=0x000004d2
+open.high_new opened=0x00000001 error=0x00000000 wrote=0x00000004
+attr.high=0x00000020 error=0x000004d2
+attr.high_upper=0x00000020 error=0x000004d2
+attr.low=0xffffffff error=0x00000002
+attr.half=0xffffffff error=0x00000002
+attr.pair=0xffffffff error=0x00000002
+open.high_read opened=0x00000001 error=0x00000000 read=lone
+open.upper_read opened=0x00000001 error=0x00000000 read=lone
+open.upper_new opened=0x00000000 error=0x00000050
+open.low_missing opened=0x00000000 error=0x00000002
+open.low_new opened=0x00000001 error=0x00000000 wrote=0x00000003
+open.low_read opened=0x00000001 error=0x00000000 read=low
+open.high_again opened=0x00000001 error=0x00000000 read=lone
+open.pair_new opened=0x00000001 error=0x00000000 wrote=0x00000004
+open.reversed_missing opened=0x00000000 error=0x00000002
+open.reversed_new opened=0x00000001 error=0x00000000 wrote=0x00000003
+open.pair_read opened=0x00000001 error=0x00000000 read=pair
+open.reversed_read opened=0x00000001 error=0x00000000 read=rev
+attr.half_after=0xffffffff error=0x00000002
+mkdir.lone_dir=0x00000001 error=0x000004d2
+mkdir.lone_again=0x00000000 error=0x000000b7
+attr.lone_dir=0x00000010 error=0x000004d2
+cd.lone_dir=0x00000001 error=0x000004d2
+open.inner_new opened=0x00000001 error=0x00000000 wrote=0x00000002
+cd.back=0x00000001 error=0x000004d2
+attr.inner=0x00000020 error=0x000004d2
+open.inner_read opened=0x00000001 error=0x00000000 read=in
+open.plain_new opened=0x00000001 error=0x00000000 wrote=0x00000005
+find.dat found=0x00000001 error=0x000004d2 plain.dat
+find.none found=0x00000000 error=0x00000002
+rmdir.lone_full=0x00000000 error=0x00000091
+del.inner=0x00000001 error=0x000004d2
+rmdir.lone=0x00000001 error=0x000004d2
+attr.lone_dir_gone=0xffffffff error=0x00000002
+del.high=0x00000001 error=0x000004d2
+attr.high_gone=0xffffffff error=0x00000002
+attr.low_kept=0x00000020 error=0x000004d2
+del.high_again=0x00000000 error=0x00000002
+del.low=0x00000001 error=0x000004d2
+del.pair=0x00000001 error=0x000004d2
+del.reversed=0x00000001 error=0x000004d2
+del.plain=0x00000001 error=0x000004d2
+rmdir.lndir=0x00000001 error=0x000004d2
+lonename: exit

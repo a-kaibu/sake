@@ -1111,6 +1111,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lonename"
+about = "対になっていないサロゲートを含む名前の W 版のファイルの関数の縦断シナリオのゲスト (`guest/lonename.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wndthread"
 about = "ウィンドウの持ち主のスレッドとプロセス (GetWindowThreadProcessId) の縦断シナリオのゲスト (`guest/wndthread.c`)。"
 golden = true

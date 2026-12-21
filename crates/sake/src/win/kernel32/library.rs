@@ -182,26 +182,13 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
-    let mut text = String::new();
-    let mut addr = name;
-    loop {
-        if text.len() > MAX_NAME {
-            return Err(unsupported(api, Kernel32Case::NameOver260Chars));
-        }
-        let mut unit = [0u8; 2];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {
-            return Ok(Err(Reply::Raise(access_violation(at.eip, fault))));
-        }
-        let unit = u16::from_le_bytes(unit);
-        if unit == 0 {
-            return Ok(Ok(text));
-        }
-        match u8::try_from(unit).ok().filter(u8::is_ascii) {
-            Some(byte) => text.push(char::from(byte)),
-            None => return Err(unsupported(api, Kernel32Case::NonAsciiName)),
-        }
-        addr = addr.wrapping_add(2);
-    }
+    let text = match abi::read_wide(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOver260Chars)),
+        Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
+    };
+    let ascii = text.ascii().ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
+    Ok(Ok(ascii.into_iter().map(char::from).collect()))
 }
 
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。

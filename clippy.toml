@@ -78,6 +78,12 @@ disallowed-methods = [
     # Windows の名前・文字列の写しは測った表 (sake::host::fold_name、kernel32 ctype) を、ASCII だけの写しは to_ascii_* を使う。
     { path = "str::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "str::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_uppercase を使う" },
-    { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_char・kernel32 ctype) か to_ascii_lowercase を使う" },
-    { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_char・kernel32 ctype) か to_ascii_uppercase を使う" },
+    { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_lowercase を使う" },
+    { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_uppercase を使う" },
+    # ゲストの UTF-16 (W 版の関数の文字列) は対になっていないサロゲートも正しい値。String へ変えると拒むか U+FFFD に
+    # 変えて別の名前になる。単位の並びのまま sake::text::Wide で持ち、ホストへは sake::text::Wtf8 で渡す (sake-lint の guest-text)。
+    { path = "std::string::String::from_utf16", reason = "対になっていないサロゲートを拒む。sake::text::Wide のまま持つか sake::text::Wtf8 にする" },
+    { path = "std::string::String::from_utf16_lossy", reason = "対になっていないサロゲートを U+FFFD にして別の文字列にする。sake::text::Wtf8 を使う" },
+    { path = "char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
+    { path = "core::char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
 ]
