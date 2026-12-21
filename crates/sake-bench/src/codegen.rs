@@ -177,6 +177,9 @@ pub fn listing(fixture: Fixture, generated: &Generated) -> String {
 /// - 後: 同じなら None、違えば最初に違う行の番号と前後の行 @test(listings_are_deterministic)
 #[must_use]
 pub fn first_difference(recorded: &str, now: &str) -> Option<String> {
+    // 記録は作業副本から読むので Windows では CRLF になる — 行の比較が台に依らないよう LF に揃える
+    let recorded = &*recorded.replace("\r\n", "\n");
+    let now = &*now.replace("\r\n", "\n");
     if recorded == now {
         return None;
     }

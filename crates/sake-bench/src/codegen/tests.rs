@@ -88,6 +88,8 @@ fn listings_are_deterministic() {
             assert!(first_difference(&once, &changed).unwrap().contains("行目"));
         }
         assert!(first_difference(&once, &format!("{once}x\n")).unwrap().contains("(終わり)"));
+        // Windows の作業副本では記録は CRLF — 行の内容が同じなら違いは無い
+        assert_eq!(first_difference(&once.replace('\n', "\r\n"), &once), None);
     }
 }
 
