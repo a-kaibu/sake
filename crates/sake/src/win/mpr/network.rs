@@ -42,5 +42,5 @@ fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer
         return Err(unsupported(API, MprCase::PathNotOnDriveCRoot));
     }
     let error = WinError::NOT_CONNECTED;
-    ctx.fail(error, error.0)
+    ctx.fail(error, error.number())
 }
