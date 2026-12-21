@@ -1,0 +1,8 @@
+deskdc: start
+get=0x00000001 error=0x000004d2
+caps bits=0x00000020 planes=0x00000001 technology=0x00000001 error=0x000004d2
+release=0x00000001 error=0x000004d2
+release.again=0x00000000 error=0x000004d2
+get.again=0x00000001 error=0x000004d2
+release.null=0x00000001 error=0x000004d2
+deskdc: end

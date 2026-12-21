@@ -15,6 +15,12 @@ pub struct Os2 {
     pub win_descent: u16,
     /// ulCodePageRange1 の bit 17 (cp932) が立っているか。
     pub cp932: bool,
+    /// usWeightClass。
+    pub weight: u16,
+    /// PANOSE の bFamilyType と bSerifStyle。
+    pub panose: super::sysface::Panose,
+    /// usFirstCharIndex と usLastCharIndex。
+    pub char_range: super::sysface::CharRange,
 }
 
 /// 読んだフォント。
@@ -45,10 +51,6 @@ pub struct Ttf {
     pub cmap: Vec<(u32, u16)>,
     /// 名前 1 (ファミリ。UTF-16 のまま保持)。
     pub family: Vec<u16>,
-    /// プラットフォーム 3 の全ての言語の名前 1 (ファミリ。UTF-16 のまま保持。0x409 のものは family と同じ)。
-    pub families: Vec<Vec<u16>>,
-    /// EBLC/EBDT の埋め込みのビットマップの打ち込み (あれば)。
-    pub bitmaps: Option<super::ebdt::Bitmaps>,
 }
 
 impl Clone for Ttf {
@@ -64,8 +66,6 @@ impl Clone for Ttf {
             glyphs: self.glyphs.clone(),
             cmap: self.cmap.clone(),
             family: self.family.clone(),
-            families: self.families.clone(),
-            bitmaps: self.bitmaps.clone(),
         }
     }
 }
@@ -82,6 +82,9 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u16>)]
     pub(super) fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(u16::from_be_bytes(pair))
@@ -92,7 +95,10 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
-    fn i16(&self, at: usize) -> Option<i16> {
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<i16>)]
+    pub(super) fn i16(&self, at: usize) -> Option<i16> {
         Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
     }
 
@@ -101,6 +107,9 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(u32::from_be_bytes(quad))
@@ -108,16 +117,19 @@ impl Reader<'_> {
 }
 
 /// 表のバイト列はフォント本体から借りる。一覧の順序は重複したタグの選択に使う。
-struct Tables<'a> {
-    entries: Vec<([u8; 4], &'a [u8])>,
+pub(super) struct Tables<'a> {
+    entries: Vec<([u8; 4], usize, &'a [u8])>,
 }
 
 impl Tables<'_> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
-    fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
-        for &(key, bytes) in &self.entries {
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
+    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
+        for &(key, _, bytes) in &self.entries {
             if key == tag {
                 return Some(Reader { bytes });
             }
@@ -126,54 +138,39 @@ impl Tables<'_> {
     }
 }
 
-/// フォントの面の位置の並び。ただの TrueType なら [0]、TTC なら各面の位置。
-///
-/// 篩型で絞らない: バイト列は任意のファイルの並び
-///
-/// # 契約
-/// - 拒む: 見出しを読めなければ `None`
-/// - 後: TrueType なら [0]。TTC (ttcf) なら面ごとのディレクトリの位置の並び
-/// - 変える: なし
-/// - 失敗: 何も変えない
-#[flux_rs::sig(fn(&[u8]) -> Option<Vec<usize>>)]
-fn face_offsets(bytes: &[u8]) -> Option<Vec<usize>> {
-    let r = Reader { bytes };
-    if r.u32(0)? == 0x0001_0000 {
-        return Some(vec![0]);
-    }
-    if r.u32(0)? != 0x7474_6366 {
-        return None;
-    }
-    let count = usize::try_from(r.u32(8)?).ok()?;
-    let mut offsets = Vec::new();
-    for i in 0..count {
-        offsets.push(usize::try_from(r.u32(12usize.checked_add(i.checked_mul(4)?)?)?).ok()?);
-    }
-    Some(offsets)
-}
-
 /// 表の一覧: (タグ、表のバイト列) の並び。
 ///
-/// 篩型で絞らない: バイト列は任意のファイルの並び
+/// # 契約
+/// - 拒む: ヘッダか一覧を読めなければ `None`
+/// - 後: 表のタグとバイト列の並び
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Tables>)]
+fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
+    tables_at(bytes, 0)
+}
+
+/// `dir` の位置の表の目録 (TTC の面は目録をファイルの途中に持ち、表の位置はファイルの頭から数える) の表の一覧。
 ///
 /// # 契約
-/// - 前: `base` はフォントの面のディレクトリの位置 (ただの TrueType なら 0)
-/// - 拒む: ヘッダか一覧を読めなければ `None`
-/// - 後: 表のタグとバイト列の並び。表の位置はファイルの先頭から (TTC でも絶対)
-#[flux_rs::sig(fn(&[u8], usize) -> Option<Tables>)]
-fn tables_at(bytes: &[u8], base: usize) -> Option<Tables<'_>> {
+/// - 拒む: 版 0x00010000 の目録か一覧を読めなければ `None`
+/// - 後: 表のタグとバイト列 (ファイルの頭から数えた位置) の並び @test(the_collection_faces_are_named_in_every_language)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも、位置はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<Tables>)]
+pub(super) fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
     let r = Reader { bytes };
-    if r.u32(base)? != 0x0001_0000 {
+    if r.u32(dir)? != 0x0001_0000 {
         return None;
     }
-    let count = usize::from(r.u16(base.checked_add(4)?)?);
+    let count = usize::from(r.u16(dir.checked_add(4)?)?);
     let mut out = Vec::new();
     for i in 0..count {
-        let at = base.checked_add(12usize.checked_add(i.checked_mul(16)?)?)?;
+        let at = dir.checked_add(12)?.checked_add(i.checked_mul(16)?)?;
         let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
-        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?));
+        out.push((tag, offset, bytes.get(offset..offset.checked_add(length)?)?));
     }
     Some(Tables { entries: out })
 }
@@ -184,6 +181,9 @@ fn tables_at(bytes: &[u8], base: usize) -> Option<Tables<'_>> {
 /// - 前: `bytes` は形式 4 の部分表
 /// - 拒む: 読めなければ `None`
 /// - 後: 対応の並び (符号位置順)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<(u32, u16)>>)]
 fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
     let r = Reader { bytes };
     if r.u16(0)? != 4 {
@@ -236,6 +236,9 @@ fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
 /// - 前: `bytes` はグリフのバイト列 (複合でない)
 /// - 拒む: 複合、読めない並び、繰り返しや 8 ビットや曲線の印なら `None`
 /// - 後: 境界の矩形と輪郭ごとの点の並び
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Glyph>)]
 fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     let r = Reader { bytes };
     let contours = r.i16(0)?;
@@ -338,6 +341,9 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// - 前: hhea と hmtx は同じフォントの表
 /// - 拒む: 幅の数又は使う幅を読めなければ `None`
 /// - 後: グリフごとの送り幅。幅の末尾を繰り返す。幅が一つもなければ 0
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Reader, Reader, u16) -> Option<Vec<u16>>)]
 fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
     let metrics = hhea.u16(34)?.min(count);
     let mut widths = Vec::with_capacity(usize::from(count));
@@ -353,6 +359,9 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
 /// - 前: loca はグリフの位置の表
 /// - 拒む: 表から位置を読めなければ `None`
 /// - 後: 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Reader, usize, bool) -> Option<usize>)]
 fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
     if long {
         usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
@@ -365,6 +374,9 @@ fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
 /// - 前: long は head の indexToLocFormat が 1 か
 /// - 拒む: 位置、範囲又は輪郭が読めなければ `None`
 /// - 後: 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Tables, u16, bool) -> Option<Vec<Option<Glyph>>>)]
 fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
     let count = usize::from(count);
     let (Some(loca), Some(glyf)) = (list.get(*b"loca"), list.get(*b"glyf")) else {
@@ -390,42 +402,11 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 /// # 契約
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::guests gdifont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Ttf>)]
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
-    parse_face(bytes, 0)
-}
-
-/// フォントのバイト列の面のファミリ名の並び (TTC の面の選択に使う)。
-///
-/// 篩型で絞らない: バイト列は任意のファイルの並び
-///
-/// # 契約
-/// - 拒む: 見出しか名前表を読めなければ `None`
-/// - 後: 面ごとのファミリ名 (全ての言語) の並び @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
-#[flux_rs::sig(fn(&[u8]) -> Option<Vec<Vec<Vec<u16>>>>)]
-pub fn face_families(bytes: &[u8]) -> Option<Vec<Vec<Vec<u16>>>> {
-    let mut out = Vec::new();
-    for offset in face_offsets(bytes)? {
-        let list = tables_at(bytes, offset)?;
-        let names = match list.get(*b"name") {
-            Some(name) => family_names(name)?.into_iter().map(|(_, units)| units).collect(),
-            None => Vec::new(),
-        };
-        out.push(names);
-    }
-    Some(out)
-}
-
-/// フォントのバイト列の `face` 番目の面を読む。
-///
-/// 篩型で絞らない: バイト列は任意のファイルの並び
-///
-/// # 契約
-/// - 拒む: TrueType でない、面が無い、読めない表、複合のグリフがあれば `None`
-/// - 後: 読んだフォント @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
-#[flux_rs::sig(fn(&[u8], usize) -> Option<Ttf>)]
-pub fn parse_face(bytes: &[u8], face: usize) -> Option<Ttf> {
-    let offset = *face_offsets(bytes)?.get(face)?;
-    let list = tables_at(bytes, offset)?;
+    let list = tables(bytes)?;
     let head = list.get(*b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
@@ -444,7 +425,15 @@ pub fn parse_face(bytes: &[u8], face: usize) -> Option<Ttf> {
         _ => (0, Vec::new()),
     };
     let os2 = match list.get(*b"OS/2") {
-        Some(os2) => Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 }),
+        Some(os2) => Some(Os2 {
+            avg: os2.i16(2)?,
+            win_ascent: os2.u16(74)?,
+            win_descent: os2.u16(76)?,
+            cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0,
+            weight: os2.u16(4)?,
+            panose: super::sysface::Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? },
+            char_range: super::sysface::CharRange { first: os2.u16(64)?, last: os2.u16(66)? },
+        }),
         None => None,
     };
     let fixed_pitch = match list.get(*b"post") {
@@ -452,62 +441,25 @@ pub fn parse_face(bytes: &[u8], face: usize) -> Option<Ttf> {
         None => false,
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
-    let named = match list.get(*b"name") {
-        Some(name) => family_names(name)?,
+    let family = match list.get(*b"name") {
+        Some(name) => super::sysface::family_names(name)?.1,
         None => Vec::new(),
     };
-    let family = named.iter().find(|(language, _)| *language == 0x409).map_or_else(Vec::new, |(_, units)| units.clone());
-    let families = named.into_iter().map(|(_, units)| units).collect();
     let cmap = match list.get(*b"cmap") {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
-    let bitmaps = match (list.get(*b"EBLC"), list.get(*b"EBDT")) {
-        (Some(eblc), Some(ebdt)) => super::ebdt::parse(eblc.bytes, ebdt.bytes),
-        _ => None,
-    };
-    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family, families, bitmaps })
-}
-
-/// 篩型で絞らない: 名前表は任意のバイト列
-///
-/// # 契約
-/// - 前: name は名前表
-/// - 拒む: レコードまたは名前を読み取れなければ `None`
-/// - 後: (3, 1, 言語, 1) に一致するファミリ名を (言語, 名前) で言語ごとに集めた並び (同じ言語は最後のもの)。無ければ空
-#[flux_rs::sig(fn(Reader) -> Option<Vec<(u16, Vec<u16>)>>)]
-fn family_names(name: Reader<'_>) -> Option<Vec<(u16, Vec<u16>)>> {
-    let mut by_language: Vec<(u16, Vec<u16>)> = Vec::new();
-    let count = usize::from(name.u16(2)?);
-    let storage = usize::from(name.u16(4)?);
-    for i in 0..count {
-        let at = 6usize.checked_add(i.checked_mul(12)?)?;
-        let platform = name.u16(at)?;
-        let encoding = name.u16(at.checked_add(2)?)?;
-        let language = name.u16(at.checked_add(4)?)?;
-        let id = name.u16(at.checked_add(6)?)?;
-        if (platform, encoding, id) == (3, 1, 1) {
-            let length = usize::from(name.u16(at.checked_add(8)?)?);
-            let offset = usize::from(name.u16(at.checked_add(10)?)?);
-            let base = storage.checked_add(offset)?;
-            let mut units = Vec::new();
-            for k in 0..length.checked_div(2)? {
-                units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
-            }
-            match by_language.iter_mut().find(|(lang, _)| *lang == language) {
-                Some((_, kept)) => *kept = units,
-                None => by_language.push((language, units)),
-            }
-        }
-    }
-    Some(by_language)
+    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
 }
 
 /// # 契約
 /// - 前: cmap は文字対応表
 /// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
 /// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
-fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
+pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     let subs = usize::from(cmap.u16(2)?);
     let mut cands: Vec<(u16, usize)> = Vec::new();
     for i in 0..subs {
@@ -541,6 +493,9 @@ fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 ///
 /// # 契約
 /// - 後: cmap にあればその番号、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ttf, u32) -> u16)]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
 }

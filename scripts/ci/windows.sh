@@ -11,17 +11,29 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+scripts/ci/fonts.sh
+# Quiet Cargo output hides where the time between comparison loops goes.
+build_timed() {
+    local phase="$1" started=$SECONDS status=0
+    shift
+    "$@" || status=$?
+    printf 'windows comparison: %s took %ss (exit %s)\n' "$phase" "$((SECONDS - started))" "$status" >&2
+    return "$status"
+}
+
 out="target/guest"
-cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
+build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
 guests=()
-declare -A files=() exits=() options=()
-while IFS=$'\t' read -r name file exit codepage _stderr; do
+declare -A files=() exits=() options=() on_sake=()
+while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     guests+=("$name")
+    on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
     if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
@@ -31,7 +43,7 @@ if [ "${#guests[@]}" -eq 0 ]; then
     exit 1
 fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
-cargo build -q --locked -p sake-testkit --bin exit-code
+build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
 
 # CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
@@ -43,6 +55,27 @@ matches_stdout() {
     else
         cmp -s "$got" "$golden"
     fi
+}
+
+# 失敗した実機の時計テストだけ、同じ runner で追加の二標本を採る。
+# 追加標本が一致しても、最初の失敗は成功にしない。
+sample_native_sleepgrid() {
+    local sample stdout stderr code
+    for sample in 1 2; do
+        stdout="target/windows-sleepgrid-sample-$sample.txt"
+        stderr="target/windows-sleepgrid-sample-$sample.err"
+        if code=$(timeout 10 target/debug/exit-code "$(exe_of sleepgrid)" "$stdout" "$stderr"); then
+            echo "Windows sleepgrid sample $sample (exit=$code):" >&2
+            if diff -u guest/sleepgrid.golden "$stdout" >&2; then
+                echo "  stdout matches the reference" >&2
+            fi
+            if [ -s "$stderr" ]; then
+                cat "$stderr" >&2
+            fi
+        else
+            echo "Windows sleepgrid sample $sample: timed out or failed to launch" >&2
+        fi
+    done
 }
 
 check() {
@@ -57,6 +90,13 @@ check() {
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2
+        if [[ "$who" == "Windows 実機" && "$name" == sleepgrid ]]; then
+            sample_native_sleepgrid
+        fi
+        if [ -s "$err" ]; then
+            echo "($who の $name の標準エラー:)" >&2
+            cat "$err" >&2
+        fi
         failed=1
         return
     fi
@@ -95,17 +135,20 @@ for name in "${guests[@]}"; do
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
-cargo build -q --locked --release -p sake-cli
+build_timed sake-release-build cargo build -q --locked --release -p sake-cli
 # rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。
-cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
+build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
         continue
     fi
+    # 実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
+    if [ "${on_sake[$name]}" != sake ]; then continue; fi
     set +e
+    # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
     # shellcheck disable=SC2086
-    timeout 120 target/release/sake run "$(exe_of "$name")" ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+    timeout 120 target/release/sake run "$(exe_of "$name")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
     code=$?
     set -e
     check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"

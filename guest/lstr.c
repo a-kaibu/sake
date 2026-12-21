@@ -1,5 +1,5 @@
 /*
- * kernel32 の文字列の関数の縦断シナリオ (lstrcpyA・lstrcpynA・lstrlenA):
+ * kernel32 の文字列の関数の縦断シナリオ (lstrcpyA・lstrcpynA・lstrlenA・lstrcatA):
  *
  * - 写す・長さを数える普通の使い方。
  * - NULL や読めない・書けないアドレス (例外を関数の中で捕まえて 0 を返すか)。
@@ -16,6 +16,7 @@ typedef char *LPSTR;
 IMPORT LPSTR WINAPI lstrcpyA(LPSTR to, LPCSTR from);
 IMPORT LPSTR WINAPI lstrcpynA(LPSTR to, LPCSTR from, int max);
 IMPORT int WINAPI lstrlenA(LPCSTR text);
+IMPORT LPSTR WINAPI lstrcatA(LPSTR to, LPCSTR from);
 
 #define MARK 1234u
 #define MEM_COMMIT 0x1000u
@@ -176,6 +177,69 @@ void entry(void) {
     SetLastError(MARK);
     copied("cpyn.edge_fits", lstrcpynA(edge, "abcdef", 3), edge);
     bytes("cpyn.edge_fits", edge, 3);
+
+    fill(buf, sizeof buf);
+    buf[0] = 'a';
+    buf[1] = 'b';
+    buf[2] = 0;
+    SetLastError(MARK);
+    copied("cat.ok", lstrcatA(buf, "cde"), buf);
+    bytes("cat.ok", buf, 8);
+    fill(buf, sizeof buf);
+    buf[0] = 0;
+    SetLastError(MARK);
+    copied("cat.into_empty", lstrcatA(buf, "xy"), buf);
+    bytes("cat.into_empty", buf, 4);
+    fill(buf, sizeof buf);
+    buf[0] = 'q';
+    buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.empty_from", lstrcatA(buf, ""), buf);
+    bytes("cat.empty_from", buf, 4);
+    SetLastError(MARK);
+    copied("cat.null_to", lstrcatA(NULL, "x"), NULL);
+    fill(buf, sizeof buf);
+    buf[0] = 'q';
+    buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.null_from", lstrcatA(buf, NULL), buf);
+    bytes("cat.null_from", buf, 4);
+    fill(buf, sizeof buf);
+    buf[0] = 'q';
+    buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.bad_from", lstrcatA(buf, (LPCSTR)0x10), buf);
+    bytes("cat.bad_from", buf, 4);
+    SetLastError(MARK);
+    copied("cat.readonly", lstrcatA((LPSTR)constant, "x"), constant);
+    bytes("cat.readonly", constant, 16);
+    edge[0] = 'a';
+    edge[1] = 0;
+    edge[2] = 'Z';
+    SetLastError(MARK);
+    copied("cat.edge", lstrcatA(edge, "bcdef"), edge);
+    bytes("cat.edge", edge, 3);
+    edge[0] = 'a';
+    edge[1] = 0;
+    edge[2] = 'Z';
+    SetLastError(MARK);
+    copied("cat.edge_fits", lstrcatA(edge, "b"), edge);
+    bytes("cat.edge_fits", edge, 3);
+    edge[0] = 'a';
+    edge[1] = 'b';
+    edge[2] = 'c';
+    SetLastError(MARK);
+    copied("cat.edge_unterminated", lstrcatA(edge, "d"), edge);
+    bytes("cat.edge_unterminated", edge, 3);
+    edge[0] = 'a';
+    edge[1] = 'b';
+    edge[2] = 'c';
+    fill(buf, sizeof buf);
+    buf[0] = 'q';
+    buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.edge_from", lstrcatA(buf, edge), buf);
+    bytes("cat.edge_from", buf, 6);
 
     counted("len.ok", "hello");
     counted("len.empty", "");

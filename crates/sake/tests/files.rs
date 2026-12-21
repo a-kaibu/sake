@@ -78,7 +78,7 @@ mod files {
     }
 
     fn path(index: usize) -> HostPath {
-        HostPath::new(vec![format!("f{index}")])
+        HostPath::new(vec![sake::text::Wtf8::from(format!("f{index}"))])
     }
 
     /// `share` が、読み `read` と書き `write` を求めるアクセスを許すか。

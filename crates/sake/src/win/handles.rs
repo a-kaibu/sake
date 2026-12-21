@@ -35,6 +35,8 @@ pub enum Object {
     Process(u32),
     /// DOS のデバイス (NUL など — 読めば終端、書けば捨てる)。
     Device,
+    /// 待機可能タイマ。
+    Timer(super::kernel32::waitable::WaitableTimer),
 }
 
 /// ハンドルの表。
@@ -49,6 +51,9 @@ impl Handles {
     /// # 契約
     /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
     /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Handle) -> Option<usize>)]
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
     }
@@ -119,6 +124,9 @@ impl Handles {
     /// # 契約
     /// - 後: 開いているハンドルの数 @test(handles_follow_the_map_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }

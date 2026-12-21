@@ -16,6 +16,7 @@ mod proofs;
 #[cfg(test)]
 mod cursor_tests;
 pub mod vtables;
+mod version;
 
 use std::collections::BTreeMap;
 
@@ -63,9 +64,22 @@ pub(crate) enum Kind {
     },
 }
 
+/// 装置を作った関数の版 (DirectSoundCreate は 7、DirectSoundCreate8 は 8)。8 の装置は IDirectSound8 の照会と
+/// VerifyCertification と 0x24 バイトの DSBUFFERDESC を受け、その装置のバッファは IDirectSoundBuffer8 の照会を受ける
+/// (Windows 実機 guest/dsound8.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Version {
+    /// DirectSoundCreate の装置。
+    Seven,
+    /// DirectSoundCreate8 の装置。
+    Eight,
+}
+
 /// IDirectSound の状態。
 #[derive(Debug)]
 pub(crate) struct Device {
+    /// 作った関数の版。
+    pub(crate) version: Version,
     /// 協調レベル (0 はまだ据えていない)。
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。
@@ -95,6 +109,8 @@ pub(crate) struct Notification {
 /// IDirectSoundBuffer の状態。
 #[derive(Debug)]
 pub(crate) struct Buffer {
+    /// 作った装置の版。
+    pub(crate) version: Version,
     /// 一次バッファか。
     pub(crate) primary: bool,
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
@@ -147,6 +163,9 @@ pub(crate) struct Buffer {
 ///
 /// # 契約
 /// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u64, bool) -> u32)]
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
     let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
@@ -165,6 +184,9 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 再生の一秒のサンプル数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn frequency(&self) -> u32 {
         if self.freq == 0 { self.rate } else { self.freq }
     }
@@ -174,6 +196,9 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 再生の一秒のバイト数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub(crate) fn bytes_per_second(&self) -> u64 {
         u64::from(self.frequency()).saturating_mul(u64::from(self.align))
     }
@@ -183,6 +208,9 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 経過した時間に再生の速度を掛けたバイト数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Play, Instant) -> u64)]
     fn advanced(&self, play: Play, now: Instant) -> u64 {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
@@ -195,6 +223,9 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 再生位置 (バイト)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn position(&self, now: Instant) -> u32 {
         match self.playing {
             Some(play) => {

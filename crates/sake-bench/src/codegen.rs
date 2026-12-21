@@ -2,8 +2,8 @@
 //!
 //! 決まった命令の列 (fixture) を、実行の統括と同じ道 ([`sake_wasm::tier::prepare`] と
 //! [`sake_wasm::tier::module`]) で Guest SSA と最適化の段の Wasm にして、その中身を種類ごとに数える。
-//! 数は表のファイル docs/perf-counts/codegen.<名前>.tsv に、生成物そのもの (SSA と Wasm の一覧) は
-//! docs/codegen/<名前>.txt に記録し、どちらも記録と一致しなければ落ちる。数が変わったときは、
+//! 数は表のファイル `<dir>/codegen.<名前>.tsv` に、生成物そのもの (SSA と Wasm の一覧) は
+//! `<dir>/codegen/<名前>.txt` に書き、変更前を測った表より数が増えれば落ちる。数が変わったときは、
 //! 一覧の差分で何が増えた・減ったかを読める。
 //!
 //! Wasm は二通りに数える: 関数の全ての命令 (`wasm.*`) と、抜け道を通らない筋の命令 (`path.*`: 出口の
@@ -74,6 +74,12 @@ pub const FIXTURES: &[Fixture] = &[
         insts: 8,
     },
     Fixture { name: "sse-packed", about: "movaps xmm0, xmm3; divps xmm0, xmm2; mulps xmm0, xmm2; addps xmm0, xmm2; addps xmm1, xmm0; movups [esp-32], xmm1; movups xmm1, [esp-32]; dec ecx; jnz 先頭: SSE のパックの浮動小数点のループ", code: &crate::synth::PACKED_BODY, insts: 9 },
+    Fixture {
+        name: "x87-loop",
+        about: "mov [esp-8], ecx; fild dword [esp-8]; fmul st0, st0; fdiv st0, st2; faddp st1, st0; fst qword [esp-16]; fld qword [esp-16]; fstp st0; dec ecx; jnz 先頭: x87 の浮動小数点のループ",
+        code: &[0x89, 0x4C, 0x24, 0xF8, 0xDB, 0x44, 0x24, 0xF8, 0xD8, 0xC8, 0xD8, 0xF2, 0xDE, 0xC1, 0xDD, 0x54, 0x24, 0xF0, 0xDD, 0x44, 0x24, 0xF0, 0xDD, 0xD8, 0x49, 0x75, 0xE5],
+        insts: 10,
+    },
     Fixture { name: "sse-move", about: "movaps xmm0, [esi]; xorps xmm1, xmm1; movdqu [edi], xmm0; movd eax, xmm2; jmp: 128 ビットの読み書きとビットの演算", code: &[0x0F, 0x28, 0x06, 0x0F, 0x57, 0xC9, 0xF3, 0x0F, 0x7F, 0x07, 0x66, 0x0F, 0x7E, 0xD0, 0xEB, 0x10], insts: 5 },
 ];
 
@@ -148,7 +154,7 @@ pub fn measure(table: &mut Table, fixture: Fixture) -> Result<Generated, String>
     Ok(generated)
 }
 
-/// 生成物の一覧 (docs/codegen/<名前>.txt の中身)。
+/// 生成物の一覧 (`<dir>/codegen/<名前>.txt` の中身)。
 ///
 /// # 契約
 /// - 後: 命令の列の説明とバイト、SSA の一覧、Wasm の一覧を並べた文字列 @test(listings_are_deterministic)

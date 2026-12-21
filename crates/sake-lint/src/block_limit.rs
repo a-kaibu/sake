@@ -17,17 +17,13 @@ const DISPATCH: &str = "crates/sake-wasm/src/dispatch";
 /// 上限の既定値を翻訳の形の外で使わず、統括のコンパイラは翻訳の形の上限を受け取る。
 fn block_limit(repo: &Repo, report: &mut Report) {
     for scope in SCOPES {
-        for (path, text) in repo.under(scope, ".rs") {
-            for (at, line) in text.lines().enumerate() {
-                let code = line.split("//").next().unwrap_or("");
-                let line_no = at.saturating_add(1);
-                if code.contains("BlockLimit::MAX") && !DEFAULTS.iter().any(|(file, part)| path == *file && code.contains(part)) {
-                    report.add(path, line_no, "既定の上限 BlockLimit::MAX を使っている (翻訳の形の block_limit を受け取る)");
-                }
-                let compiler = code.contains("Compiler::default()") || code.contains("Compiler::new(");
-                if path.starts_with(DISPATCH) && compiler && !code.contains(".with_limit(") {
-                    report.add(path, line_no, "実行の統括が上限を渡さずにコンパイラを作る (.with_limit(翻訳の形の block_limit))");
-                }
+        for (path, line_no, code) in repo.code_lines(scope, &[]) {
+            if code.contains("BlockLimit::MAX") && !DEFAULTS.iter().any(|(file, part)| path == *file && code.contains(part)) {
+                report.add(path, line_no, "既定の上限 BlockLimit::MAX を使っている (翻訳の形の block_limit を受け取る)");
+            }
+            let compiler = code.contains("Compiler::default()") || code.contains("Compiler::new(");
+            if path.starts_with(DISPATCH) && compiler && !code.contains(".with_limit(") {
+                report.add(path, line_no, "実行の統括が上限を渡さずにコンパイラを作る (.with_limit(翻訳の形の block_limit))");
             }
         }
     }

@@ -1,4 +1,4 @@
-//! カーソル: CreateCursor・DestroyCursor・GetCursor・SetCursor と、ポインタの位置を比べる PtInRect。
+//! カーソル: CreateCursor・DestroyCursor・GetCursor・SetCursor・ShowCursor と、ポインタの位置を比べる PtInRect。
 //!
 //! 今のカーソルはスレッドごとに持つ (guest/cursor.golden の Windows 実機: 始めの GetCursor は NULL で
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
@@ -16,14 +16,15 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
 
 /// カーソルの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "CreateCursor", create_cursor),
+    api!(User32, "ShowCursor", show_cursor),
     api!(User32, "DestroyCursor", destroy_cursor),
     api!(User32, "GetCursor", get_cursor),
-    api!(User32, "SetCursor", set_cursor),
+    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
     api!(User32, "PtInRect", pt_in_rect),
 ];
 
@@ -71,6 +72,23 @@ pub struct Cursors {
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
+    /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
+    shown: BTreeMap<ThreadId, i32>,
+}
+
+/// カーソルの表示の数の始め (Windows 実機 guest/showcursor.golden: 最初の ShowCursor(FALSE) は -2)。
+pub const FIRST_SHOWN: i32 = -1;
+
+/// ShowCursor の後の表示の数: 見せるなら 1 増やし、隠すなら 1 減らす (32 ビットで回る)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `show` なら `count + 1`、他は `count - 1` (32 ビットで回る) @kani(user_cursor_shown_after)
+///
+/// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
+#[flux_rs::spec(fn(i32, bool) -> i32)]
+pub const fn shown_after(count: i32, show: bool) -> i32 {
+    if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
 
 impl Cursors {
@@ -93,6 +111,9 @@ impl Cursors {
     /// - 拒む: その組にまだ振っていなければ `None`
     /// - 後: その組に [`Cursors::insert_icon`] が振ったハンドル @test(the_resicon_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, &crate::pe::Key) -> Option<Hcursor>)]
     pub fn shared_icon(&self, module: u32, name: &crate::pe::Key) -> Option<Hcursor> {
         self.icons.get(&(module, name.clone())).copied()
     }
@@ -113,6 +134,9 @@ impl Cursors {
     /// - 後: 次の奇数のハンドルを (モジュール, 名前) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
     /// - 変える: self.icons, self.next
     /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key) -> Option<Hcursor>)]
     pub fn insert_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
         let handle = self.take()?;
         self.icons.insert((module, name), handle);
@@ -155,6 +179,9 @@ impl Cursors {
 ///
 /// # 契約
 /// - 後: 2 バイトへ揃えた行の長さ × 高さ (あふれは飽和) @test(the_cursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
@@ -164,6 +191,9 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 /// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateCursor";
@@ -187,6 +217,9 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
 /// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
     if handle == ARROW {
@@ -209,6 +242,21 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
 
 /// # 契約
 /// - 拒む: なし
+/// - 後: 呼んだスレッドの表示の数を [`shown_after`] で変えて新しい数を返す。最後のエラーは変えない (Windows 実機 guest/showcursor.golden) @test(sake::guests showcursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let count = ctx.dll_mut().cursors.shown.entry(at.thread).or_insert(FIRST_SHOWN);
+    *count = shown_after(*count, show != 0);
+    Ok(Reply::Return(count.cast_unsigned()))
+}
+
+/// # 契約
+/// - 拒む: なし
 /// - 後: 呼んだスレッドの今のカーソル (無ければ NULL)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -222,6 +270,9 @@ fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let next = (cursor != 0).then_some(Hcursor(cursor));
@@ -250,16 +301,17 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
 /// - 後: 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 長方形を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(rect)).or_fault()? {
-        Ok(words) => words.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    let area = match ctx.read_or_raise::<super::Rect>(Va::new(rect))? {
+        Ok(rect) => rect,
+        Err(reply) => return Ok(reply),
     };
-    let area = super::Rect { left, top, right, bottom };
     let point = super::Point { x: x.cast_signed(), y: y.cast_signed() };
     Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
 }

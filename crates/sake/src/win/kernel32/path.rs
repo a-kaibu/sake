@@ -11,9 +11,11 @@
 //! 決まっているものはそれを、決めていないものは対応範囲の外であることを返す。
 
 use crate::win::cases::Kernel32Case;
-use crate::host::HostPath;
+use crate::host::{HostPath, fold_code_point};
+use crate::text::{CodePoint, Wide, Wtf8};
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
+use crate::win::kernel32::codepage::{western, western_unit};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。
@@ -28,22 +30,73 @@ pub enum PathError {
 /// 名前として使えない文字。
 ///
 /// # 契約
-/// - 後: `c` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
-const fn forbidden(c: char) -> bool {
-    matches!(c, '\u{0}'..='\u{1F}' | '<' | '>' | '"' | '|' | '?' | '*')
+/// - 後: UTF-16 の単位 `unit` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::sig(fn(u16) -> bool)]
+const fn forbidden(unit: u16) -> bool {
+    matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
+}
+
+/// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
+const BACKSLASH: u16 = 0x5C;
+const SLASH: u16 = 0x2F;
+const COLON: u16 = 0x3A;
+const DOT: u16 = 0x2E;
+const SPACE: u16 = 0x20;
+const LESS: u16 = 0x3C;
+const GREATER: u16 = 0x3E;
+const QUOTE: u16 = 0x22;
+const BAR: u16 = 0x7C;
+const QUESTION: u16 = 0x3F;
+const STAR: u16 = 0x2A;
+
+/// 区切り (`\` か `/`) の単位か。
+///
+/// # 契約
+/// - 後: 0x5C か 0x2F なら真 @test(names_fold_dots_like_the_model)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::sig(fn(u16) -> bool)]
+const fn separator(unit: u16) -> bool {
+    unit == BACKSLASH || unit == SLASH
+}
+
+/// ASCII の文字の単位の並び。
+///
+/// # 契約
+/// - 後: 各々のバイトを単位にした並び @test(names_fold_dots_like_the_model)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u16>)]
+fn ascii_units(text: &[u8]) -> Vec<u16> {
+    text.iter().map(|byte| u16::from(*byte)).collect()
+}
+
+/// 単位の並び `units` が ASCII の `text` と、ASCII の大文字と小文字を区別せずに同じか。
+///
+/// # 契約
+/// - 後: 長さが同じで、各々の単位が ASCII の大文字と小文字を区別せずに `text` のバイトと同じなら真 @test(names_fold_dots_like_the_model)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u16], &[u8]) -> bool)]
+fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
+    units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
 
 /// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でないバイトは扱わない
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
-fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
+/// - 拒む: 932 の置き換える変換が失敗するか、表の文字がサロゲートなら `Unsupported` (1252 は拒まない)
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は MultiByteToWideChar(1252, 0) と同じ表の文字 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, PathError>)]
+fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
     match code_page {
-        CodePage::Western if name.is_ascii() => Ok(name.iter().map(|byte| char::from(*byte)).collect()),
-        CodePage::Western => Err(PathError::Unsupported(Kernel32Case::NameNonAsciiIn1252)),
+        CodePage::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
         CodePage::Japanese => {
-            let mut text = String::with_capacity(name.len());
+            let mut text = Vec::with_capacity(name.len());
             let mut rest = name;
             while let Some((first, tail)) = rest.split_first() {
                 // 終わりの先頭のバイトだけの文字は、Windows のファイルの関数が捨てる (MultiByteToWideChar は
@@ -53,7 +106,10 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
                 }
                 let (unit, next) = decode_one(*first, tail, Invalid::Replace).map_err(|_| PathError::Unsupported(Kernel32Case::NameUnreadableIn932))?;
                 // 932 の表の文字は全て基本多言語面のサロゲートでない文字である。
-                text.push(char::from_u32(u32::from(unit)).ok_or(PathError::Unsupported(Kernel32Case::SurrogateIn932Table))?);
+                if crate::text::is_surrogate(u32::from(unit)) {
+                    return Err(PathError::Unsupported(Kernel32Case::SurrogateIn932Table));
+                }
+                text.push(unit);
                 rest = next;
             }
             Ok(text)
@@ -64,23 +120,45 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
 /// 名前が、DOS のデバイスの名前か。
 ///
 /// # 契約
-/// - 後: 後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か — 拡張子のある名前は含まない (実機は nul.txt・lpt9.txt を普通のファイルとして作る。devprobe プローブ)
-pub(crate) fn is_device(part: &str) -> bool {
+/// - 後: 後ろの空白を除いた名前 (UTF-16 の単位の並び) が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か — 拡張子のある名前は含まない (実機は nul.txt・lpt9.txt を普通のファイルとして作る。devprobe プローブ) @test(names_fold_dots_like_the_model)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn is_device(part: &[u16]) -> bool {
     // 実機は拡張子つきの名前をデバイスに行かせず普通のファイルにするので、拡張子を剥がさず正確な裸の名前だけを見る。
-    let stem = part.trim_end_matches(' ');
-    const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
-    if FIXED.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
+    let mut stem = part;
+    while let Some((&SPACE, rest)) = stem.split_last() {
+        stem = rest;
+    }
+    const FIXED: [&[u8]; 6] = [b"CON", b"PRN", b"AUX", b"NUL", b"CONIN$", b"CONOUT$"];
+    if FIXED.iter().any(|name| ascii_eq(stem, name)) {
         return true;
     }
-    // 名前は ASCII でない文字も含むので、バイトの位置ではなく文字で切る。
-    let (head, digit) = stem.char_indices().nth(3).map_or((stem, ""), |(at, _)| stem.split_at(at));
-    (head.eq_ignore_ascii_case("COM") || head.eq_ignore_ascii_case("LPT"))
-        && digit.len() == 1
-        && digit.bytes().all(|byte| byte.is_ascii_digit() && byte != b'0')
+    let (head, digit) = stem.split_at_checked(3).unwrap_or((stem, &[]));
+    (ascii_eq(head, b"COM") || ascii_eq(head, b"LPT")) && matches!(digit, [0x31..=0x39])
 }
 
 /// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
 pub const MAX_PATH_CHARS: usize = 259;
+
+/// Windows 実機で無いと測ったデバイスの名前 (SoftICE などのデバッガと監視の道具のドライバー、guest/devopen.golden・
+/// guest/devshare.golden)。ASCII の大文字で書く。
+const ABSENT_DEVICES: [&[u8]; 12] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b"ICEEXT", b"DBXSTAND", b"EXSTAND", b"TRW", b"FILEVXD", b"FILEMON", b"REGVXD", b"REGMON"];
+
+/// 名前 `name` がデバイスの名前空間 (`\\.\`、区切りは `\` か `/`) の、Windows 実機で無いと測ったデバイスか。
+///
+/// # 契約
+/// - 後: 区切り二つと `.` と区切りの後が [`ABSENT_DEVICES`] のどれか (ASCII の大文字と小文字を区別しない) なら真 @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows) @kani(absent_device_names)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::sig(fn(&[u8]) -> bool)]
+#[must_use]
+pub fn absent_device(name: &[u8]) -> bool {
+    // 残りの切れ端の型紙 (`[first, second, b'.', third, rest @ ..]`) は Flux が扱えないので、位置で読む。
+    let separator = |byte: u8| byte == b'\\' || byte == b'/';
+    let (Some(&first), Some(&second), Some(&dot), Some(&third), Some(rest)) = (name.first(), name.get(1), name.get(2), name.get(3), name.get(4..)) else { return false };
+    separator(first) && separator(second) && dot == b'.' && separator(third) && ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
+}
 
 /// Win32 のファイル名を解釈する。
 ///
@@ -88,6 +166,9 @@ pub const MAX_PATH_CHARS: usize = 259;
 /// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
 /// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<HostPath, PathError>)]
 pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
@@ -96,37 +177,40 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    resolve_text(&decoded, current)
+    resolve_units(&decoded, current)
 }
 
-/// UTF-16 の名前 (W 版の関数) を文字にした `text` を、現在のディレクトリ `current` から解釈する。
+/// UTF-16 の名前 `text` (W 版の関数) を、現在のディレクトリ `current` から解釈する。名前は単位の並びのまま
+/// 読み、対になっていないサロゲートもそのまま名前の一部にする (guest/lonename.golden)。
 ///
 /// # 契約
 /// - 拒む: 空の名前は PATH_NOT_FOUND。他は `resolve` と同じ
-/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests lonename::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests widefiles::the_default_host_matches_windows)
-pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
+pub fn resolve_wide(text: &Wide, current: &HostPath) -> Result<HostPath, PathError> {
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    resolve_text(text, current)
+    resolve_units(text.units(), current)
 }
 
-/// 文字にした空でない名前 `text` を、現在のディレクトリ `current` から解釈する。
+/// 空でない名前 (UTF-16 の単位の並び) `text` を、現在のディレクトリ `current` から解釈する。区切りと意味を持つ
+/// 文字は ASCII なので、単位の並びのまま分ける (サロゲートの対を分けない)。
 ///
 /// # 契約
 /// - 拒む: `resolve` と同じ (使えない文字は INVALID_NAME、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
 /// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない
-fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
-    let separator = |c: char| c == '\\' || c == '/';
-    if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u16], &HostPath) -> Result<HostPath, PathError>)]
+fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError> {
+    if text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator) {
         return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
     }
-    // 残りの切れ端の型紙 (`[drive, b':', tail @ ..]`) は Flux が扱えないので、位置で読む。
-    let bytes = text.as_bytes();
-    let rest = match (bytes.first(), bytes.get(1)) {
-        (Some(drive), Some(b':')) if drive.is_ascii_alphabetic() => {
+    // 残りの切れ端の型紙 (`[drive, COLON, tail @ ..]`) は Flux が扱えないので、位置で読む。
+    let rest = match (text.first().and_then(|unit| u8::try_from(*unit).ok()), text.get(1)) {
+        (Some(drive), Some(&COLON)) if drive.is_ascii_alphabetic() => {
             if !drive.eq_ignore_ascii_case(&b'C') {
                 return Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC));
             }
@@ -134,15 +218,15 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
         }
         _ => text,
     };
-    let mut parts: Vec<String> = if rest.starts_with(separator) { Vec::new() } else { current.parts().to_vec() };
-    for part in rest.split(separator) {
+    let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
+    for part in rest.split(|unit| separator(*unit)) {
         match part {
-            "" | "." => {}
-            ".." => {
+            [] | [DOT] => {}
+            [DOT, DOT] => {
                 parts.pop();
             }
             _ => {
-                if part.chars().any(forbidden) {
+                if part.iter().any(|unit| forbidden(*unit)) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
                 if part.ends_with(['.', ' ']) {
@@ -159,7 +243,7 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
                 if colons >= 2 {
                     return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
                 }
-                parts.push(part.to_owned());
+                parts.push(Wtf8::from_units(part));
             }
         }
     }
@@ -175,18 +259,23 @@ pub struct FullName {
     pub part: Option<usize>,
 }
 
-/// 文字を既定の ANSI コードページ `code_page` のバイトにする。
+/// UTF-16 の単位の並び `text` を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: そのコードページに無い文字は扱わない
-/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
-pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+/// - 拒む: そのコードページに無い文字 (サロゲートを含む) は扱わない (最も近い文字への置き換えは測っていない)
+/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は表のそのままの対応 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
+///
+/// 篩型で絞らない: 単位はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&[u16], CodePage) -> Result<Vec<u8>, PathError>)]
+pub fn encode_units(text: &[u16], code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let mut out = Vec::with_capacity(text.len());
-    for c in text.chars() {
+    for &unit in text {
         match code_page {
-            CodePage::Western => out.push(u8::try_from(c).ok().filter(u8::is_ascii).ok_or(PathError::Unsupported(Kernel32Case::Non1252AsciiChar))?),
+            CodePage::Western => out.push(western(unit).ok_or(PathError::Unsupported(Kernel32Case::CharNotIn1252))?),
             CodePage::Japanese => {
-                let unit = u16::try_from(u32::from(c)).map_err(|_| PathError::Unsupported(Kernel32Case::CharOutsideBmp))?;
+                if crate::text::is_surrogate(u32::from(unit)) {
+                    return Err(PathError::Unsupported(Kernel32Case::CharOutsideBmp));
+                }
                 match encode(unit, false) {
                     Encoded::One(byte) => out.push(byte),
                     Encoded::Two(lead, trail) => out.extend([lead, trail]),
@@ -198,28 +287,45 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
     Ok(out)
 }
 
+/// 名前 `name` (WTF-8) を既定の ANSI コードページ `code_page` のバイトにする。
+///
+/// # 契約
+/// - 拒む: [`encode_units`] と同じ
+/// - 後: 名前の UTF-16 の単位の並びを [`encode_units`] にしたバイト @test(western_names_follow_the_1252_table)
+///
+/// 篩型で絞らない: 名前はどの長さでも (コードページの表で引くだけ)
+#[flux_rs::spec(fn(&Wtf8, CodePage) -> Result<Vec<u8>, PathError>)]
+pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    encode_units(&name.to_units(), code_page)
+}
+
 /// `name` の、現在のディレクトリ `current` での完全な名前。
 ///
 /// # 契約
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
-/// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
 pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
     let path = resolve(name, code_page, current)?;
     let Some((last, parents)) = path.parts().split_last() else {
         return Err(PathError::Unsupported(Kernel32Case::RootFullName));
     };
-    let trailing = decode(name, code_page)?.ends_with(['\\', '/']);
-    let mut text = String::from("C:\\");
+    let decoded = decode(name, code_page)?;
+    let trailing = decoded.last().copied().is_some_and(separator);
+    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
+    let mut text = ascii_units(if decoded.starts_with(&ascii_units(b"c:")) { b"c:\\" } else { b"C:\\" });
     for parent in parents {
-        text.push_str(parent);
-        text.push('\\');
+        text.extend(parent.to_units());
+        text.push(BACKSLASH);
     }
-    let before = encode_text(&text, code_page)?.len();
-    text.push_str(last);
+    let before = encode_units(&text, code_page)?.len();
+    text.extend(last.to_units());
     if trailing {
-        text.push('\\');
+        text.push(BACKSLASH);
     }
-    Ok(FullName { bytes: encode_text(&text, code_page)?, part: (!trailing).then_some(before) })
+    Ok(FullName { bytes: encode_units(&text, code_page)?, part: (!trailing).then_some(before) })
 }
 
 /// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
@@ -227,9 +333,18 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 /// # 契約
 /// - 拒む: `code_page` に無い文字は扱わない
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
-    let text = format!("C:\\{}", current.parts().join("\\"));
-    encode_text(&text, code_page)
+    let mut text = ascii_units(b"C:\\");
+    for (at, part) in current.parts().iter().enumerate() {
+        if at > 0 {
+            text.push(BACKSLASH);
+        }
+        text.extend(part.to_units());
+    }
+    encode_units(&text, code_page)
 }
 
 /// FindFirstFileA の名前を分けた結果: 探すディレクトリと、最後の部分の型紙。
@@ -238,7 +353,7 @@ pub struct Search {
     /// 探すディレクトリ。
     pub dir: HostPath,
     /// 最後の部分 (`*` と `?` を含みうる)。
-    pub pattern: String,
+    pub pattern: Wtf8,
 }
 
 /// FindFirstFileA の名前 `name` を、探すディレクトリと型紙に分ける。
@@ -247,6 +362,9 @@ pub struct Search {
 /// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<Search, PathError>)]
 pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Search, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
@@ -255,32 +373,35 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    let separator = |c: char| c == '\\' || c == '/';
-    let (dir, pattern) = match text.rfind(separator) {
-        Some(at) => {
-            let (head, tail) = text.split_at(at);
-            (resolve_text(&format!("{head}\\"), current)?, tail.get(1..).unwrap_or_default())
+    // 最後の区切りの後ろが型紙、前がディレクトリ (区切りが無ければ全てが型紙)。
+    let mut split = text.rsplitn(2, |unit| separator(*unit));
+    let pattern = split.next().unwrap_or_default();
+    let dir = match split.next() {
+        Some(head) => {
+            let mut dir = head.to_vec();
+            dir.push(BACKSLASH);
+            resolve_units(&dir, current)?
         }
-        None if text.chars().nth(1) == Some(':') => return Err(PathError::Unsupported(Kernel32Case::DriveWithoutSeparator)),
-        None => (current.clone(), text.as_str()),
+        None if text.get(1) == Some(&COLON) => return Err(PathError::Unsupported(Kernel32Case::DriveWithoutSeparator)),
+        None => current.clone(),
     };
     if pattern.is_empty() {
         return Err(PathError::Guest(WinError::INVALID_PARAMETER));
     }
-    if pattern.chars().any(|c| c != '*' && c != '?' && forbidden(c)) || pattern.contains(':') {
+    if pattern.iter().any(|unit| *unit != STAR && *unit != QUESTION && forbidden(*unit)) || pattern.contains(&COLON) {
         return Err(PathError::Unsupported(Kernel32Case::UnusablePatternChar));
     }
-    if pattern.ends_with(['.', ' ']) {
+    if matches!(pattern.last(), Some(&(DOT | SPACE))) {
         return Err(PathError::Unsupported(Kernel32Case::PatternEndsWithDotOrSpace));
     }
-    Ok(Search { dir, pattern: pattern.to_owned() })
+    Ok(Search { dir, pattern: Wtf8::from_units(pattern) })
 }
 
 /// 型紙の一文字 (Windows の FindFirstFile が NT の型紙へ変えたもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Glob {
-    /// 普通の文字 (大文字と小文字を区別しない)。
-    Char(char),
+    /// 普通の符号点 (大文字と小文字を区別しない)。
+    Char(CodePoint),
     /// `*`: 何文字でも。
     Star,
     /// `*` の後が `.` (DOS_STAR): 名前の最後の `.` の手前までの何文字でも。
@@ -295,60 +416,63 @@ enum Glob {
 ///
 /// # 契約
 /// - 後: 各々の文字を変えた型紙 @test(dos_wildcards_match_like_windows)
-fn globs(pattern: &str) -> Vec<Glob> {
-    if pattern == "*.*" {
+fn globs(pattern: &Wtf8) -> Vec<Glob> {
+    let codes: Vec<CodePoint> = pattern.code_points();
+    if codes.iter().map(|code| code.ascii()).eq([Some(b'*'), Some(b'.'), Some(b'*')]) {
         return vec![Glob::Star];
     }
-    let chars: Vec<char> = pattern.chars().collect();
-    let mut out = Vec::with_capacity(chars.len());
-    for (at, c) in chars.iter().enumerate() {
-        let next = chars.get(at.saturating_add(1)).copied();
-        out.push(match (*c, next) {
-            ('?', _) => Glob::DosQm,
-            ('.', Some('?' | '*')) => Glob::DosDot,
-            ('*', Some('.')) => Glob::DosStar,
-            ('*', _) => Glob::Star,
-            (other, _) => Glob::Char(other),
+    let mut out = Vec::with_capacity(codes.len());
+    for (at, code) in codes.iter().enumerate() {
+        let next = codes.get(at.saturating_add(1)).and_then(|next| next.ascii());
+        out.push(match (code.ascii(), next) {
+            (Some(b'?'), _) => Glob::DosQm,
+            (Some(b'.'), Some(b'?' | b'*')) => Glob::DosDot,
+            (Some(b'*'), Some(b'.')) => Glob::DosStar,
+            (Some(b'*'), _) => Glob::Star,
+            (_, _) => Glob::Char(*code),
         });
     }
     out
 }
 
-/// 一文字を大文字にした形 (NTFS の大文字の表の照合)。
+/// 符号点が ASCII の `byte` か。
 ///
 /// # 契約
-/// - 後: 大文字が一文字ならその大文字、他はそのまま @test(dos_wildcards_match_like_windows)
-fn upper(c: char) -> char {
-    let mut upper = c.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(one), None) => one,
-        (Some(_), Some(_)) | (None, _) => c,
-    }
+/// - 後: ASCII の文字 `byte` の符号点なら真 @test(dos_wildcards_match_like_windows)
+///
+/// 篩型で絞らない: 符号点とバイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(CodePoint, u8) -> bool)]
+fn is_ascii(code: CodePoint, byte: u8) -> bool {
+    code.ascii() == Some(byte)
 }
 
-/// NT の型紙 `globs` が名前 `name` に合うか。
+/// NT の型紙 `globs` が名前 `name` (符号点の並び) に合うか。
 ///
 /// # 契約
-/// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 @test(dos_wildcards_match_like_windows)
-fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
+/// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 (普通の符号点は名前の照合の大文字の表 [`fold_code_point`] で比べる) @test(dos_wildcards_match_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[Glob], &[CodePoint]) -> bool)]
+fn glob_matches(globs: &[Glob], name: &[CodePoint]) -> bool {
     let Some((first, rest)) = globs.split_first() else { return name.is_empty() };
     match first {
         Glob::Star => (0..=name.len()).any(|at| glob_matches(rest, name.get(at..).unwrap_or_default())),
         Glob::DosStar => {
-            let limit = name.iter().rposition(|c| *c == '.').unwrap_or(name.len());
+            let limit = name.iter().rposition(|code| is_ascii(*code, b'.')).unwrap_or(name.len());
             (0..=limit).any(|at| glob_matches(rest, name.get(at..).unwrap_or_default()))
         }
         Glob::DosQm => match name.split_first() {
-            None | Some(('.', _)) => glob_matches(rest, name),
+            None => glob_matches(rest, name),
+            Some((code, _)) if is_ascii(*code, b'.') => glob_matches(rest, name),
             Some((_, after)) => glob_matches(rest, after),
         },
         Glob::DosDot => match name.split_first() {
             None => glob_matches(rest, name),
-            Some(('.', after)) => glob_matches(rest, after),
+            Some((code, after)) if is_ascii(*code, b'.') => glob_matches(rest, after),
             Some(_) => false,
         },
         Glob::Char(c) => match name.split_first() {
-            Some((got, after)) => upper(*got) == upper(*c) && glob_matches(rest, after),
+            Some((got, after)) => fold_code_point(*got) == fold_code_point(*c) && glob_matches(rest, after),
             None => false,
         },
     }
@@ -359,17 +483,20 @@ fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
 /// # 契約
 /// - 後: 型紙を NT の型紙にして名前に合えば真 (guest/findfile.golden の all・txt・five・dotted・none) @test(dos_wildcards_match_like_windows)
 #[must_use]
-pub fn matches(pattern: &str, name: &str) -> bool {
-    let name: Vec<char> = name.chars().collect();
+#[flux_rs::spec(fn(&Wtf8, &Wtf8) -> bool)]
+pub fn matches(pattern: &Wtf8, name: &Wtf8) -> bool {
+    let name: Vec<CodePoint> = name.code_points();
     glob_matches(&globs(pattern), &name)
 }
 
 /// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
 ///
 /// # 契約
-/// - 後: 各々の文字を大文字にした UTF-16 の単位の並び @test(dos_wildcards_match_like_windows)
+/// - 後: 各々の UTF-16 の単位を測った大文字の表で写した並び @test(dos_wildcards_match_like_windows)
 #[must_use]
-pub fn ntfs_order(name: &str) -> Vec<u16> {
-    let upper: String = name.chars().map(upper).collect();
-    upper.encode_utf16().collect()
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&Wtf8) -> Vec<u16>)]
+pub fn ntfs_order(name: &Wtf8) -> Vec<u16> {
+    name.to_units().into_iter().map(crate::host::fold_unit).collect()
 }

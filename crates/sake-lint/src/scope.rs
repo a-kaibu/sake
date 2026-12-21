@@ -108,6 +108,10 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !flux.contains(FLUX_BREAK) || flux.contains("& 31") {
         report.add(FLUX_SH, 1, format!("検査器の効き目を、実際に桁あふれする変更 (`{FLUX_BREAK}`) で確かめていない"));
     }
+    // 全ての crate を一度の cargo flux で検査する (crate ごとに呼ぶと features の組が変わり、共通の依存を何度も検査し直す)。
+    if !flux.contains("cargo flux \"${packages[@]}\"") || flux.contains("cargo flux -p \"$") {
+        report.add(FLUX_SH, 1, "cargo flux を crate ごとに呼んでいる (全ての crate を一度に `cargo flux \"${packages[@]}\"` で検査する)");
+    }
     let alu = repo.text(ALU_RS).replace("\r\n", "\n");
     if !alu.contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
         report.add(ALU_RS, 1, "flux.sh が壊す shift の回数 0 の扱いが無い (壊す変更を合わせる)");
@@ -190,6 +194,35 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
         }
     }
     scenario_tests_listed(repo, report, &lines);
+    unit_tests_listed(repo, report, &lines);
+}
+
+/// crates/sake/src のファイルの、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
+/// モジュールのパス (`win::pixels::tests`)。試験のモジュールでなければ `None`。
+fn unit_test_module(path: &str, text: &str) -> Option<String> {
+    let relative = path.strip_prefix("crates/sake/src/")?.strip_suffix(".rs")?;
+    if let Some(parent) = relative.strip_suffix("/tests") {
+        return Some(format!("{}::tests", parent.replace('/', "::")));
+    }
+    if !text.lines().any(|line| line == "mod tests {") {
+        return None;
+    }
+    let module = relative.strip_suffix("/mod").unwrap_or(relative);
+    if module == "lib" {
+        return Some(String::from("tests"));
+    }
+    Some(format!("{}::tests", module.replace('/', "::")))
+}
+
+/// crates/sake の単体試験 (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数) も、どれも
+/// docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
+    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+        let Some(module) = unit_test_module(path, text) else { continue };
+        // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
+        let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
+        unlisted_tests(report, listed, path, text, start, &format!("sake {module}"));
+    }
 }
 
 /// 結合試験の binary (`<crate>::<名前>`、crates/<crate>/tests/<名前>.rs) に関数があるか。`#[path = "..."]` で
@@ -217,17 +250,22 @@ fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
             continue;
         }
         let Some(module) = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {"))) else { continue };
-        let lines: Vec<&str> = text.lines().collect();
-        for (at, line) in lines.iter().enumerate() {
-            if line.trim() != "#[test]" {
-                continue;
-            }
-            let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
-            let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
-            let wanted = format!("sake::{file} {module}::{name}");
-            if !listed.contains(&wanted.as_str()) {
-                report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
-            }
+        unlisted_tests(report, listed, path, text, 0, &format!("sake::{file} {module}"));
+    }
+}
+
+/// `text` の `start` 行目より後の `#[test]` の関数のうち、`<prefix>::<名前>` が docs/tests.txt に無いものを報告する。
+fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, start: usize, prefix: &str) {
+    let lines: Vec<&str> = text.lines().collect();
+    for (at, line) in lines.iter().enumerate().skip(start) {
+        if line.trim() != "#[test]" {
+            continue;
+        }
+        let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
+        let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+        let wanted = format!("{prefix}::{name}");
+        if !listed.contains(&wanted.as_str()) {
+            report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
         }
     }
 }
@@ -235,7 +273,7 @@ fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
-    for profile in ["[profile.default]", "[profile.ci]"] {
+    for profile in ["[profile.default]", "[profile.ci]", "[profile.mutants]"] {
         let section = nextest.split(profile).nth(1).map_or("", |rest| rest.split("\n[").next().unwrap_or(""));
         if !section.contains("terminate-after") {
             report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
@@ -308,7 +346,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
     kind: crate::Kind::Ledger,
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、縦断シナリオの試験と crates/sake の単体試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -316,6 +354,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.ci]\n", "[profile.ci]\ntest-threads = 8\n", 1)),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.mutants]\nslow-timeout = { period = \"10s\", terminate-after = 3 }", "[profile.mutants]\nslow-timeout = \"10s\"", 1)),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
@@ -323,6 +362,8 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
         |repo| repo.append("crates/sake/tests/atoms.rs", "#[test]\nfn new_scenario_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
+        |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("out.push_str(CHECK);", "out.push_str(\"(check-sat)\\n\");")),
@@ -333,6 +374,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
 /// 自己試験の壊し方。
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+        |repo| repo.edit(FLUX_SH, |text| text.replace("RUSTFLAGS=\"-L $lib\" cargo flux \"${packages[@]}\"", "for name in \"${crates[@]}\"; do RUSTFLAGS=\"-L $lib\" cargo flux -p \"$name\"; done")),
         |repo| repo.edit(FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
         |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
         |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),

@@ -56,6 +56,9 @@ const TEXTS: [(u32, &str); 25] = [
 /// # 契約
 /// - 拒む: 文の無い番号なら `None`
 /// - 後: 番号の文 @test(sake::guests wavetext::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<&str>)]
 fn text_of(error: u32) -> Option<&'static str> {
     TEXTS.iter().find(|(code, _)| *code == error).map(|(_, text)| *text)
 }
@@ -65,6 +68,9 @@ fn text_of(error: u32) -> Option<&'static str> {
 /// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::guests wavetext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
 fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
     if size == 0 {
         return Ok(Reply::Return(MMSYSERR_NOERROR));

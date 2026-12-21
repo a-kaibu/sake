@@ -1,0 +1,23 @@
+// guest/menusep.c の資源: 区切り (名前の空の項目) を含むメニュー。LiLiM の体験版 (sfa11.exe) のメニューは
+// ポップアップの中に MENUITEM SEPARATOR を置き、段の最後の項目が区切りのこともある。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SEPS MENU
+BEGIN
+    POPUP "P"
+    BEGIN
+        MENUITEM "A", 10
+        MENUITEM SEPARATOR
+        MENUITEM "", 11
+        MENUITEM "B", 12, GRAYED
+        MENUITEM "C", 13, CHECKED
+        POPUP ""
+        BEGIN
+            MENUITEM "D", 14
+            MENUITEM SEPARATOR
+        END
+        MENUITEM SEPARATOR
+    END
+    MENUITEM "E", 15
+END

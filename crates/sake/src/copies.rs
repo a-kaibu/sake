@@ -1,7 +1,7 @@
-//! イメージの書き込める節のページの、最初の書き込みまでの写し (Windows の copy-on-write)。
+//! イメージのページの、最初の書き込みまでの写し (Windows の copy-on-write)。
 //!
-//! Windows はイメージの書き込める節を、書くまで共有の写し (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY) として
-//! 置き、最初の書き込み (ゲストの命令でも、関数がゲストのバッファへ書くのでも、同じ値でも) でそのページを
+//! Windows はイメージのページを、書くまで共有の写しとして置き (書ける権限のページは PAGE_WRITECOPY・
+//! PAGE_EXECUTE_WRITECOPY と見せ、VirtualProtect で後から書ける権限にしたページも同じ。guest/vprotimg.golden)、最初の書き込み (ゲストの命令でも、関数がゲストのバッファへ書くのでも、同じ値でも) でそのページを
 //! 私有の PAGE_READWRITE・PAGE_EXECUTE_READWRITE に変える (guest/imgwrite.golden)。
 //!
 //! sake はそのページを kome では書いた後の権限で置き、まだ書いていないページをここに覚える。ページへの
@@ -28,6 +28,9 @@ pub struct Shown {
 /// # 契約
 /// - 後: 実行を許せば 0x80、そうでなければ 0x08 @test(sake::guests imgwrite::the_default_host_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Prot) -> u32)]
 pub const fn copy_protect(prot: Prot) -> u32 {
     if prot.allows(Access::Execute) { 0x80 } else { 0x08 }
 }
@@ -48,6 +51,9 @@ impl Image {
     ///
     /// # 契約
     /// - 後: そのページのビットが立っているか (表の外は偽)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> bool)]
     fn has(&self, index: usize) -> bool {
         self.unwritten.get(index / 64).is_some_and(|word| word >> (index % 64) & 1 != 0)
     }
@@ -65,9 +71,12 @@ impl Copies {
     /// ビットが立ったページの番号) を覚える。写しのページが無ければ何も覚えない。
     ///
     /// # 契約
-    /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
+    /// - 前: 立ったビットのページはイメージの置いたページ @caller
     /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.images
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, BackingId, u32, Vec<u64>))]
     pub fn defer(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         if unwritten.iter().any(|bits| *bits != 0) {
             self.images.push(Image { process, backing, base, unwritten });
@@ -79,6 +88,9 @@ impl Copies {
     /// # 契約
     /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::guests imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
     /// - 変える: self.images
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, BackingId, u64, usize))]
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
         let Some(image) = self.images.iter_mut().find(|image| image.backing == backing) else { return };
         let first = offset >> PAGE_BITS;
@@ -97,6 +109,9 @@ impl Copies {
     /// - 前: `at` はページの先頭 @caller
     /// - 後: `at` が書いていない写しなら、そこから続く書いていない写しのページの終わり。そうでなければ次の書いていない写しのページの先頭。どちらも `end` で切る @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, ProcessId, u32, u32) -> (bool, u32))]
     pub fn unwritten_run(&self, process: ProcessId, at: u32, end: u32) -> (bool, u32) {
         let Some(image) = self.images.iter().find(|image| image.process == process && at >= image.base && at.wrapping_sub(image.base) / PAGE < pages(image)) else {
             return (false, end);
@@ -124,6 +139,9 @@ impl Copies {
 ///
 /// # 契約
 /// - 後: ビットの並びの長さの 64 倍 (上限で止まる)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Image) -> u32)]
 fn pages(image: &Image) -> u32 {
     u32::try_from(image.unwritten.len().saturating_mul(64)).unwrap_or(u32::MAX)
 }

@@ -24,6 +24,9 @@ impl Va {
     /// # 契約
     /// - 後: 数値 `value` のアドレス @test(addresses_follow_wide_arithmetic)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32) -> Va)]
     pub const fn new(value: u32) -> Va {
         Va(value)
     }
@@ -33,6 +36,9 @@ impl Va {
     /// # 契約
     /// - 後: ゲストのアドレスとしての数値 @test(addresses_follow_wide_arithmetic)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -42,6 +48,9 @@ impl Va {
     /// # 契約
     /// - 後: `by` バイト先 (2^32 で割った余り) @test(addresses_follow_wide_arithmetic)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u32) -> Va)]
     pub const fn wrapping_add(self, by: u32) -> Va {
         Va(self.0.wrapping_add(by))
     }
@@ -52,6 +61,9 @@ impl Va {
     /// - 拒む: アドレス空間の終わりを越えるなら `None`
     /// - 後: `by` バイト先 @test(addresses_follow_wide_arithmetic)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u32) -> Option<Va>)]
     pub const fn checked_add(self, by: u32) -> Option<Va> {
         match self.0.checked_add(by) {
             Some(value) => Some(Va(value)),
@@ -86,6 +98,9 @@ impl Va {
     /// - 拒む: `len` が 0 (か範囲が終わりを越える) なら `None`
     /// - 後: ここから `len` バイトの範囲 @test(ranges_start_at_the_address)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u64) -> Option<GuestRange>)]
     pub const fn range(self, len: u64) -> Option<GuestRange> {
         GuestRange::new(self.kome(), len)
     }
@@ -98,6 +113,9 @@ impl Va {
 /// - 拒む: 32 ビットで表せなければ `None`
 /// - 後: `value` 以上で一番小さい `align` の倍数 @test(alignment_picks_the_nearest_multiple)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub const fn align_up(value: u32, align: u32) -> Option<u32> {
     let mask = align.wrapping_sub(1);
     match value.checked_add(mask) {
@@ -112,6 +130,9 @@ pub const fn align_up(value: u32, align: u32) -> Option<u32> {
 /// - 前: `align` は 2 の冪 @caller
 /// - 後: `value` 以下で一番大きい `align` の倍数 @test(alignment_picks_the_nearest_multiple)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub const fn align_down(value: u32, align: u32) -> u32 {
     value & !align.wrapping_sub(1)
 }
@@ -121,6 +142,9 @@ pub const fn align_down(value: u32, align: u32) -> u32 {
 /// # 契約
 /// - 後: 64 ビットの長さ (収まらなければ u64::MAX) @test(lengths_convert_without_loss)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize) -> u64)]
 pub fn len64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
@@ -131,6 +155,9 @@ pub fn len64(len: usize) -> u64 {
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 32 ビットの長さ @test(lengths_convert_without_loss)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize) -> Option<u32>)]
 pub fn len32(len: usize) -> Option<u32> {
     u32::try_from(len).ok()
 }
@@ -144,6 +171,51 @@ const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビ�
 /// # 契約
 /// - 後: 同じ値のホストの `usize` @test(lengths_convert_without_loss)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> usize)]
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
+}
+
+/// ゲストのメモリに小さい端のバイトで並べる整数。
+pub trait Little: Copy {
+    /// 小さい端のバイトを `out` の後ろに足す。
+    ///
+    /// # 契約
+    /// - 後: `out` の後ろに `self` の `to_le_bytes` が足された @test(little_endian_lists_join_their_bytes)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 値はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
+    fn extend_le(self, out: &mut Vec<u8>);
+}
+
+/// 整数の型ごとの [`Little`]。
+macro_rules! little {
+    ($($int:ty),*) => {$(
+        impl Little for $int {
+            fn extend_le(self, out: &mut Vec<u8>) {
+                out.extend_from_slice(&self.to_le_bytes());
+            }
+        }
+    )*};
+}
+
+little!(u16, u32, i32, i64);
+
+/// 整数の列を、ゲストのメモリに置く小さい端のバイト列にする (構造の欄、UTF-16 の文字列など)。
+///
+/// # 契約
+/// - 後: 各値の小さい端のバイトを順につないだ列 @test(little_endian_lists_join_their_bytes)
+#[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn<T>(&[T]) -> Vec<u8>)]
+pub fn le_bytes<T: Little>(values: &[T]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(core::mem::size_of_val(values));
+    for &value in values {
+        value.extend_le(&mut out);
+    }
+    out
 }

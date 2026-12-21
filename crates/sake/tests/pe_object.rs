@@ -194,7 +194,7 @@ mod pe_object {
         }
         if present(IMAGE_DIRECTORY_ENTRY_RESOURCE) { match resources(&pe, file) {
             Some(theirs) => {
-                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
+                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|((kind, name), data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
                 same("資源", format!("{ours:?}"), format!("{theirs:?}"));
             }
             None => unread.push("資源"),
@@ -210,14 +210,15 @@ mod pe_object {
     fn key(key: &Key) -> String {
         match key {
             Key::Id(id) => format!("#{id}"),
-            Key::Name(units) => String::from_utf16_lossy(units),
+            // 名前は単位の並びのまま比べる (対になっていないサロゲートを U+FFFD に潰すと別の名前が同じに見える)。
+            Key::Name(units) => format!("{:?}", sake::text::Wtf8::from_units(units)),
         }
     }
 
     fn object_key(entry: object::pe::ImageResourceDirectoryEntry, directory: ResourceDirectory<'_>) -> Option<String> {
         match entry.name_or_id() {
             ResourceNameOrId::Id(id) => Some(format!("#{id}")),
-            ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| String::from_utf16_lossy(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>())),
+            ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| format!("{:?}", sake::text::Wtf8::from_units(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>()))),
         }
     }
 
@@ -273,7 +274,7 @@ mod pe_object {
         }
         let exports: usize = DLLS.iter().map(|(_, file)| read(file, true).map_or(0, |image| image.exports.entries.len())).sum();
         assert!(exports > 0, "DLL に export が無い (比べたことにならない)");
-        let resources: usize = EXES.iter().map(|(_, file)| read(file, false).and_then(|image| image.resources).map_or(0, |resources| resources.all().count())).sum();
+        let resources: usize = EXES.iter().map(|(_, file)| read(file, false).and_then(|image| image.resources).map_or(0, |resources| resources.all().len())).sum();
         assert!(resources > 0, "資源を持つゲストが無い (比べたことにならない)");
     }
 

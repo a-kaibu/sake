@@ -10,7 +10,8 @@
 //! | `games/<sha256>/` | 展開した中身 (終えたら `.sake-done` を置く) |
 //!
 //! 目録とファイルは curl で取る (プロキシと証明書は curl の設定のまま)。ZIP は unzip (名前は CP932)、
-//! 他の書庫は 7z (7zz・7za) で展開する。
+//! 他の書庫は 7z (7zz・7za) で展開する。展開した名前は全て UTF-8 にする (ホストの記憶域は UTF-8 の名前で
+//! ゲストの名前と照らす。UTF-8 でない名前は CP932 として読み直す)。
 
 use std::fs::File;
 use std::io::{BufReader, Read as _};
@@ -149,7 +150,8 @@ pub fn extract(cache: &Path, entry: &Entry, file: &Path) -> Result<PathBuf, Stri
     }
     std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     match Archive::of(&entry.filename) {
-        Archive::Zip => run(Command::new("unzip").args(["-q", "-o", "-O", "CP932"]).arg(file).arg("-d").arg(&dir))?,
+        // unzip は地域の設定が UTF-8 でなければ、CP932 から直した名前を `#Uxxxx` に崩す。
+        Archive::Zip => run(Command::new("unzip").env("LC_ALL", "C.UTF-8").args(["-q", "-o", "-O", "CP932"]).arg(file).arg("-d").arg(&dir))?,
         Archive::SevenZip => {
             let tool = seven_zip().ok_or_else(|| format!("{} の展開に 7z (7zz・7za) が要る。落としたファイルは {}", entry.filename, file.display()))?;
             run(Command::new(tool).args(["x", "-y", "-bso0", "-bsp0"]).arg(format!("-o{}", dir.display())).arg(file))?;
@@ -159,8 +161,64 @@ pub fn extract(cache: &Path, entry: &Entry, file: &Path) -> Result<PathBuf, Stri
             std::fs::copy(file, dir.join(name)).map_err(|error| format!("{}: {error}", dir.display()))?;
         }
     }
+    utf8_names(&dir)?;
     std::fs::write(dir.join(DONE), &entry.sha256).map_err(|error| format!("{}: {error}", dir.display()))?;
     Ok(dir)
+}
+
+/// 名前のバイト列を UTF-8 の名前にする: UTF-8 ならそのまま、そうでなければ CP932 として読む。
+///
+/// # 契約
+/// - 拒む: UTF-8 でも CP932 でもない列なら `None` @test(names_become_utf8_from_cp932)
+/// - 後: UTF-8 の列ならその文字列、他は CP932 (Windows 実機の表) で読んだ文字列 @test(names_become_utf8_from_cp932)
+#[must_use]
+pub fn utf8_name(bytes: &[u8]) -> Option<String> {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return Some(text.to_owned());
+    }
+    let units = sake::win::kernel32::codepage::cp932::decode(bytes, sake::win::kernel32::codepage::cp932::Invalid::Fail).ok()?;
+    // CP932 の表の文字は基本多言語面のサロゲートでない文字なので、名前はいつも文字列になる。
+    sake::text::Wtf8::from_units(&units).as_str().map(str::to_owned)
+}
+
+/// unzip が地域の設定で表せない文字を崩した `#U` と 16 進 4 桁の並びを含む。
+///
+/// # 契約
+/// - 後: `#U` の後に 16 進の数字が 4 つ続く所があれば真 @test(names_become_utf8_from_cp932)
+fn mangled(name: &str) -> bool {
+    name.as_bytes().windows(6).any(|run| run.starts_with(b"#U") && run.get(2..).is_some_and(|hex| hex.iter().all(u8::is_ascii_hexdigit)))
+}
+
+/// `dir` の下 (深さを問わない) の UTF-8 でない名前を、CP932 として読んだ UTF-8 の名前に付け替える。
+///
+/// # 契約
+/// - 拒む: 読めないディレクトリ、UTF-8 でも CP932 でもない名前、unzip が `#Uxxxx` に崩した名前、付け替えられない名前があれば理由 @test(names_become_utf8_from_cp932)
+/// - 後: `dir` の下の全ての名前が UTF-8 @test(names_become_utf8_from_cp932)
+/// - 変える: 外のファイル (名前)
+/// - 失敗: 変えうる 外のファイル — 途中までの名前は付け替えたまま
+pub fn utf8_names(dir: &Path) -> Result<(), String> {
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let read = std::fs::read_dir(&current).map_err(|error| format!("{}: {error}", current.display()))?;
+        for item in read {
+            let item = item.map_err(|error| format!("{}: {error}", current.display()))?;
+            let name = item.file_name();
+            let path = match name.to_str() {
+                Some(text) if mangled(text) => return Err(format!("{}: 展開の道具が名前を `#Uxxxx` に崩した (unzip を UTF-8 の地域の設定で動かす)", item.path().display())),
+                Some(_) => item.path(),
+                None => {
+                    let fixed = utf8_name(name.as_encoded_bytes()).ok_or_else(|| format!("{}: UTF-8 でも CP932 でもない名前", item.path().display()))?;
+                    let target = current.join(fixed);
+                    std::fs::rename(item.path(), &target).map_err(|error| format!("{}: {error}", target.display()))?;
+                    target
+                }
+            };
+            if path.is_dir() {
+                pending.push(path);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// ディレクトリの下の実行ファイル (拡張子 exe) を大きい順に。
@@ -185,4 +243,35 @@ pub fn executables(dir: &Path) -> Vec<(PathBuf, u64)> {
     }
     found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     found
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    /// 展開した書庫の CP932 の名前は UTF-8 に付け替わり、UTF-8 の名前はそのまま、どちらでもない名前は拒む。
+    #[test]
+    fn names_become_utf8_from_cp932() {
+        use std::os::unix::ffi::OsStrExt as _;
+        use super::{utf8_name, utf8_names};
+        // 「体験版」「ゲーム」の CP932 の列。
+        let trial = b"\x91\xcc\x8c\xb1\x94\xc5";
+        let game = b"\x83\x51\x81\x5b\x83\x80.exe";
+        assert_eq!(utf8_name(trial).as_deref(), Some("体験版"));
+        assert_eq!(utf8_name("体験版".as_bytes()).as_deref(), Some("体験版"));
+        // 先頭のバイトだけで終わる列は CP932 でも読めない。
+        assert_eq!(utf8_name(b"\x81"), None);
+        let scratch = sake_harness::Scratch::new("utf8-names").unwrap();
+        let dir = scratch.join(std::ffi::OsStr::from_bytes(trial));
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join(std::ffi::OsStr::from_bytes(game)), b"MZ").unwrap();
+        std::fs::write(scratch.join("そのまま.txt"), b"").unwrap();
+        utf8_names(scratch.path()).unwrap();
+        assert_eq!(std::fs::read(scratch.join("体験版").join("ゲーム.exe")).unwrap(), b"MZ");
+        assert!(scratch.join("そのまま.txt").is_file());
+        std::fs::write(scratch.join(std::ffi::OsStr::from_bytes(b"\x81")), b"").unwrap();
+        assert!(utf8_names(scratch.path()).unwrap_err().contains("UTF-8 でも CP932 でもない"));
+        // C の地域の設定の unzip が崩した名前も拒む (展開し直させる)。
+        let mangled = sake_harness::Scratch::new("utf8-mangled").unwrap();
+        std::fs::write(mangled.join("#U4f53#U9a13.exe"), b"").unwrap();
+        assert!(utf8_names(mangled.path()).unwrap_err().contains("#Uxxxx"));
+    }
 }

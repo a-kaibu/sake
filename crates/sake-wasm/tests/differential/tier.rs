@@ -6,7 +6,7 @@ use proptest::prelude::*;
 
 use sake_cpu::Reg;
 
-use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for, sse_case};
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, mmx_case, same_for, sse_case, x87_case};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -56,6 +56,44 @@ fn sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
     }
     assert!(total.optimized > 500, "最適化の段へ上げたブロックが {} 個", total.optimized);
     assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// x87 の命令の列 (特別な値・制御語の精度と丸めと隠し・スタックの誤り・揃っていない番地・頁を跨ぐアクセスを含み、
+/// 先頭へ戻って何周もする) を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態 (レジスタ・TOP・空き・
+/// 状態語・C1・FIP・制御語)・メモリまで等しい。速い経路 (Wasm の f64) と参照実行器へ抜ける道の両方を通る。
+#[test]
+fn x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
+    let mut total = sake_meter::jit::Stats::default();
+    for seed in 0..3000u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 12).unwrap());
+        compare_case(seed, x87_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, x87_case(seed, count), &mut translator).unwrap();
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+    }
+    assert!(total.optimized > 1000, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// x87 と MMX の命令を混ぜた列を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態 (MM レジスタが重なる
+/// レジスタの 80 ビット・TOP・空きの印・状態語)・XMM・メモリまで等しい。MMX の命令はブロックを止めて参照実行器が実行し、
+/// その前後の x87 のブロックは最適化の段の f64 の値の持ち方を通る。
+#[test]
+fn mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
+    let mut total = sake_meter::jit::Stats::default();
+    for seed in 0..2000u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 12).unwrap());
+        compare_case(seed, mmx_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, mmx_case(seed, count), &mut translator).unwrap();
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+    }
+    assert!(total.optimized > 300, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 5_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
 }
 
 /// 整数への変換の範囲の境の値 (2^31 - 0.5 は偶数への丸めで範囲の外、-2^31 - 0.5 は中、NaN・無限大) で、
@@ -311,7 +349,7 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     // 作り直すブロックは置く前に捨てる: 置き場が二つでも、作り直したブロックが古いブロックの分の場所を
     // とって追い出し合わず、最適化したブロックが走り続ける (3 回の 444 命令のうち 400 より多く)。
     let tight = sake_wasm::dispatch::Limits { blocks: 2, ..sake_wasm::dispatch::Limits::DEFAULT };
-    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, tight);
+    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 }, tight);
     thrice(&mut translator);
     assert!(translator.stats().optimized_steps > 400, "作り直しで最適化したブロックを追い出した: {:?}", translator.stats());
 }
@@ -322,10 +360,8 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
 /// 書き込みを越えない)。
 #[test]
 fn a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks() {
-    let [d0, d1, d2, d3] = DATA.wrapping_add(0x10).to_le_bytes();
-    let [a0, a1, a2, a3] = ALIAS.wrapping_add(0x10).to_le_bytes();
     // inc ecx、dec ebx、jnz 先頭、hlt。
-    let code = [0xA1, d0, d1, d2, d3, 0x89, 0x0D, a0, a1, a2, a3, 0x8B, 0x15, d0, d1, d2, d3, 0x41, 0x4B, 0x75, 0xEB, 0xF4];
+    let code = [sake_harness::aliased_loads(DATA.wrapping_add(0x10), ALIAS.wrapping_add(0x10)).as_slice(), &[0x41, 0x4B, 0x75, 0xEB, 0xF4]].concat();
     let (mut ram, mut cpu) = program(&code);
     ram.alias = Some(sake_harness::Alias { page: ALIAS, of: DATA });
     cpu.set_reg(Reg::Ebx, 20);

@@ -17,7 +17,8 @@ mod sjispath {
     use sake::run::CodePage;
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
-    use sake::win::kernel32::path::{FullName, PathError, full_name, resolve};
+    use sake::win::kernel32::path::{FullName, PathError, encode_units, full_name, resolve};
+    use sake::text::Wtf8;
     use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 
     #[test]
@@ -28,30 +29,46 @@ mod sjispath {
     /// 日本語版 Windows 実機で測った名前の読み方。
     #[test]
     fn shift_jis_names_decode_like_windows() {
-        let parts = |name: &[u8]| resolve(name, CodePage::Japanese, &HostPath::new(Vec::new())).map(|path| path.parts().to_vec());
+        let parts = |name: &[u8]| resolve(name, CodePage::Japanese, &HostPath::new(Vec::new())).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
         // ソフト\表.txt: 2 バイト目の 0x5C (ソ 83 5C・表 95 5C) は区切りでない。
-        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95\x5c.txt"), Ok(vec!["ソフト".to_owned(), "表.txt".to_owned()]));
+        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95\x5c.txt"), Ok(vec![Some("ソフト".to_owned()), Some("表.txt".to_owned())]));
         // 終わりの先頭のバイトだけの文字は捨てる。
-        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95"), Ok(vec!["ソフト".to_owned()]));
+        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95"), Ok(vec![Some("ソフト".to_owned())]));
         assert_eq!(parts(b"\x83"), Err(PathError::Guest(sake::win::error::WinError::PATH_NOT_FOUND)));
         // 変換できない組は ・ (U+30FB) の名前になる。
         assert_eq!(parts(b"\x81\x7f.txt"), parts(b"\x81\x45.txt"));
         assert_eq!(parts(b"\x95\x20x.txt"), parts(b"\x81\x45x.txt"));
-        // 1252 では ASCII だけを扱う。
-        assert!(matches!(resolve(b"\x95\x5c.txt", CodePage::Western, &HostPath::new(Vec::new())), Err(PathError::Unsupported(_))));
         // 完全な名前。
         assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\..\\\x95\x5c.txt", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(FullName { bytes: b"C:\\\x95\x5c.txt".to_vec(), part: Some(3) }));
         assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(FullName { bytes: b"C:\\\x83\x5c\x83\x74\x83\x67\\".to_vec(), part: None }));
+    }
+
+    /// 1252 の名前は MultiByteToWideChar(1252, 0) と WideCharToMultiByte(1252, 0) の表のそのままの対応 (guest/exename の
+    /// `naïve_é.exe` を Windows 実機と sake の両方で同じ根の一覧に出す)。表に無い文字は最も近い文字に置き換えず拒む。
+    #[test]
+    fn western_names_follow_the_1252_table() {
+        let root = HostPath::new(Vec::new());
+        let parts = |name: &[u8]| resolve(name, CodePage::Western, &root).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
+        assert_eq!(parts(b"na\xefve_\xe9.exe"), Ok(vec![Some("naïve_é.exe".to_owned())]));
+        // 0x80 から 0x9F は表の文字 (0x95 は •)、0x5C は区切り。
+        assert_eq!(parts(b"\x80\x95\\x.txt"), Ok(vec![Some("€•".to_owned()), Some("x.txt".to_owned())]));
+        assert_eq!(full_name(b"na\xefve_\xe9.exe", CodePage::Western, &root), Ok(FullName { bytes: b"C:\\na\xefve_\xe9.exe".to_vec(), part: Some(3) }));
+        assert_eq!(full_name(b"\x80\x95", CodePage::Western, &root), Ok(FullName { bytes: b"C:\\\x80\x95".to_vec(), part: Some(3) }));
+        assert!(matches!(encode_units(&[0x100], CodePage::Western), Err(PathError::Unsupported(_))));
+        assert_eq!(encode_units(&"naïve_é".encode_utf16().collect::<Vec<u16>>(), CodePage::Western), Ok(b"na\xefve_\xe9".to_vec()));
+        // 対になっていないサロゲートはどのコードページにも無い。
+        assert!(matches!(encode_units(&[0x61, 0xD800], CodePage::Western), Err(PathError::Unsupported(_))));
+        assert!(matches!(encode_units(&[0x61, 0xDC00], CodePage::Japanese), Err(PathError::Unsupported(_))));
     }
 
     /// 日本語版 Windows 実機が同じ名前と見なした組 (guest/sjispath.ja-golden の case.* と open.large_a)。
     #[test]
     fn measured_cases_fold_together() {
         for (small, large) in [("ａ.txt", "Ａ.txt"), ("α.txt", "Α.txt"), ("а.txt", "А.txt"), ("ⅰ.txt", "Ⅰ.txt"), ("abc", "ABC")] {
-            assert_eq!(HostPath::new(vec![small.to_owned()]).folded(), HostPath::new(vec![large.to_owned()]).folded(), "{small} {large}");
+            assert_eq!(HostPath::new(vec![Wtf8::from(small)]).folded(), HostPath::new(vec![Wtf8::from(large)]).folded(), "{small} {large}");
         }
         // 平仮名と片仮名は大文字と小文字ではない。
-        assert_ne!(HostPath::new(vec!["あ".to_owned()]).folded(), HostPath::new(vec!["ア".to_owned()]).folded());
+        assert_ne!(HostPath::new(vec![Wtf8::from("あ")]).folded(), HostPath::new(vec![Wtf8::from("ア")]).folded());
     }
 
     proptest! {
@@ -63,10 +80,10 @@ mod sjispath {
         fn any_shift_jis_name_is_plain_parts_or_refused(name in proptest::collection::vec(any::<u8>(), 1..24)) {
             if let Ok(path) = resolve(&name, CodePage::Japanese, &HostPath::new(Vec::new())) {
                 let units = decode(&name, Invalid::Replace).unwrap_or_default();
-                let text = String::from_utf16_lossy(&units);
                 for part in path.parts() {
-                    prop_assert!(!part.is_empty() && !part.contains(['\\', '/']));
-                    prop_assert!(text.contains(part.as_str()), "{:02x?} → {:?}", name, path.parts());
+                    let part = part.to_units();
+                    prop_assert!(!part.is_empty() && !part.contains(&0x5C) && !part.contains(&0x2F));
+                    prop_assert!(units.windows(part.len()).any(|window| window == part.as_slice()), "{:02x?} → {:?}", name, path.parts());
                 }
             }
         }

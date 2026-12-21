@@ -5,18 +5,19 @@
 
 use crate::ieee::Size;
 use crate::inst::MemRef;
-use crate::state::RegRef;
+use crate::state::{RegBits, RegRef};
 
 /// XMM レジスタかメモリのオペランド (ModRM の r/m の側)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Xmm {
     /// XMM0 から XMM7。
-    Reg(u8),
+    Reg(RegBits),
     /// メモリ。
     Mem(MemRef),
 }
 
 /// 浮動小数点の欄の並び。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lanes {
     /// 最下位の単精度一つ (SS)。
@@ -47,6 +48,7 @@ impl Lanes {
     /// # 契約
     /// - 後: SS・SD は 1、PS は 4、PD は 2 @test(sse_instructions_match_the_cpu)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@l]) -> u32[if l == Lanes::Ps { 4 } else if l == Lanes::Pd { 2 } else { 1 }])]
     pub const fn count(self) -> u32 {
         match self {
             Lanes::Ss | Lanes::Sd => 1,
@@ -60,6 +62,7 @@ impl Lanes {
     /// # 契約
     /// - 後: SS は 4、SD は 8、PS・PD は 16 @test(sse_instructions_match_the_cpu)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@l]) -> u8[if l == Lanes::Ss { 4 } else if l == Lanes::Sd { 8 } else { 16 }])]
     pub const fn bytes(self) -> u8 {
         match self {
             Lanes::Ss => 4,
@@ -123,6 +126,7 @@ pub enum Convert {
 }
 
 /// 整数の欄の幅。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lane {
     /// 8 ビット。
@@ -141,6 +145,7 @@ impl Lane {
     /// # 契約
     /// - 後: 8・16・32・64 @test(sse_instructions_match_the_cpu)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@l]) -> u32[if l == Lane::B { 8 } else if l == Lane::W { 16 } else if l == Lane::D { 32 } else { 64 }])]
     pub const fn bits(self) -> u32 {
         match self {
             Lane::B => 8,
@@ -259,7 +264,7 @@ impl Way {
     /// # 契約
     /// - 後: `Load` なら (`xmm`, `other`)、`Store` なら (`other`, `xmm`) @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub const fn ends(self, xmm: u8, other: Xmm) -> (Xmm, Xmm) {
+    pub const fn ends(self, xmm: RegBits, other: Xmm) -> (Xmm, Xmm) {
         match self {
             Way::Load => (Xmm::Reg(xmm), other),
             Way::Store => (other, Xmm::Reg(xmm)),
@@ -291,7 +296,7 @@ pub enum Sse {
         /// 向き (`xmm` へ読むか、`other` へ書くか)。
         way: Way,
         /// ModRM の reg の XMM。
-        xmm: u8,
+        xmm: RegBits,
         /// ModRM の r/m (XMM かメモリ)。
         other: Xmm,
     },
@@ -302,7 +307,7 @@ pub enum Sse {
         /// 向き (`xmm` へ読むか、`other` へ書くか)。
         way: Way,
         /// ModRM の reg の XMM。
-        xmm: u8,
+        xmm: RegBits,
         /// ModRM の r/m (XMM かメモリ)。
         other: Xmm,
     },
@@ -311,14 +316,14 @@ pub enum Sse {
         /// 形。
         half: Half,
         /// XMM レジスタ。
-        xmm: u8,
+        xmm: RegBits,
         /// 相手 (読み書きするメモリか、MOVHLPS・MOVLHPS の二つ目のレジスタ)。
         other: Xmm,
     },
     /// MOVD xmm, r/m32 (上を 0)。
     MoveToXmm {
         /// 書く XMM。
-        xmm: u8,
+        xmm: RegBits,
         /// 読む 32 ビットのレジスタかメモリ。
         src: crate::inst::Place,
     },
@@ -327,14 +332,14 @@ pub enum Sse {
         /// 書く 32 ビットのレジスタかメモリ。
         dst: crate::inst::Place,
         /// 読む XMM。
-        xmm: u8,
+        xmm: RegBits,
     },
     /// MOVQ xmm, xmm/m64 (下位 64 ビット、上を 0) と MOVQ xmm/m64, xmm (メモリへは 64 ビット、レジスタへは上を 0)。
     MoveQuad {
         /// 向き (`xmm` へ読むか、`other` へ書くか)。
         way: Way,
         /// ModRM の reg の XMM。
-        xmm: u8,
+        xmm: RegBits,
         /// ModRM の r/m (XMM かメモリ)。
         other: Xmm,
     },
@@ -352,7 +357,7 @@ pub enum Sse {
         /// 欄の並び。
         lanes: Lanes,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -361,7 +366,7 @@ pub enum Sse {
         /// 演算。
         op: Bits,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -372,7 +377,7 @@ pub enum Sse {
         /// 欄の並び。
         lanes: Lanes,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -383,7 +388,7 @@ pub enum Sse {
         /// 静かな NaN でも無効な演算 (COMIS)。
         signaling: bool,
         /// 一つ目。
-        a: u8,
+        a: RegBits,
         /// 二つ目。
         b: Xmm,
     },
@@ -392,7 +397,7 @@ pub enum Sse {
         /// 変換。
         kind: Convert,
         /// 書く XMM。
-        dst: u8,
+        dst: RegBits,
         /// 読む元。
         src: Xmm,
     },
@@ -401,7 +406,7 @@ pub enum Sse {
         /// 大きさ。
         size: Size,
         /// 書く XMM。
-        dst: u8,
+        dst: RegBits,
         /// 読む 32 ビットのレジスタかメモリ。
         src: crate::inst::Place,
     },
@@ -423,7 +428,7 @@ pub enum Sse {
         /// 欄の幅。
         lane: Lane,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -432,7 +437,7 @@ pub enum Sse {
         /// 演算。
         op: Mix,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -443,7 +448,7 @@ pub enum Sse {
         /// 欄の幅。
         lane: Lane,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 量。
         count: Count,
     },
@@ -452,7 +457,7 @@ pub enum Sse {
         /// 左へずらす。
         left: bool,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// バイト数。
         count: u8,
     },
@@ -463,7 +468,7 @@ pub enum Sse {
         /// 即値。
         order: u8,
         /// 一つ目のオペランドと結果。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランド。
         src: Xmm,
     },
@@ -474,21 +479,21 @@ pub enum Sse {
         /// 書くレジスタ。
         dst: RegRef,
         /// 読む XMM。
-        src: u8,
+        src: RegBits,
     },
     /// PEXTRW: 16 ビットの欄 (即値の下位 3 ビット) を 32 ビットのレジスタへ (上は 0)。
     ExtractWord {
         /// 書くレジスタ。
         dst: RegRef,
         /// 読む XMM。
-        src: u8,
+        src: RegBits,
         /// 欄。
         index: u8,
     },
     /// PINSRW: 32 ビットのレジスタの下位 16 ビットかメモリの 16 ビットを欄 (即値の下位 3 ビット) へ。
     InsertWord {
         /// 書く XMM。
-        dst: u8,
+        dst: RegBits,
         /// 読むレジスタかメモリ。
         src: crate::inst::Place,
         /// 欄。
@@ -498,9 +503,9 @@ pub enum Sse {
     /// 番地の幅に従う) へ書く。
     MaskedStore {
         /// 書くバイト。
-        src: u8,
+        src: RegBits,
         /// 選ぶ印。
-        mask: u8,
+        mask: RegBits,
         /// 書く先 (基底 EDI のメモリのオペランド)。
         at: MemRef,
     },

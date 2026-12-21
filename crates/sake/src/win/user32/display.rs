@@ -60,6 +60,9 @@ const DEPTHS: [u32; 3] = [32, 16, 8];
 /// # 契約
 /// - 拒む: 39 個より後の番号なら `None`
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<(u32, (u32, u32))>)]
 fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     let count = u32::try_from(SIZES.len()).ok()?;
     let depth = DEPTHS.get(usize::try_from(index.checked_div(count)?).ok()?)?;
@@ -72,6 +75,9 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 /// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
@@ -86,7 +92,7 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
             None => return Ok(Reply::Return(FALSE)),
         }
     };
-    let bytes = |words: &[u32]| -> Vec<u8> { words.iter().flat_map(|word| word.to_le_bytes()).collect() };
+    let bytes = |words: &[u32]| -> Vec<u8> { crate::guest::le_bytes(words) };
     let head = bytes(&[DEVMODE_SIZE, fields]);
     let union = bytes(&[0, 0, 0, 0]);
     let tail = bytes(&[bits, width, height, 0, FREQUENCY]);

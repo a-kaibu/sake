@@ -8,6 +8,7 @@
  * - SHGetSpecialFolderPathA: CSIDL_PERSONAL・CSIDL_APPDATA の答え・最後のエラーと、道筋の形 (C:\Users\ で始まり
  *   \Documents・\AppData\Roaming で終わる。利用者の名前は機械ごとなので出さない)。
  * - WNetGetUniversalNameA: 手元の道筋 (在る・無い) の答えと最後のエラーと大きさの出力。
+ * - GetFileVersionInfoSizeA のハンドルの出力が NULL のとき (自分の実行ファイル・無いファイル) の大きさと最後のエラー。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -168,6 +169,21 @@ void entry(void) {
 
     universal("unc.windows", "C:\\Windows");
     universal("unc.missing", "C:\\sake-missing-folder");
+
+    SetLastError(MARK);
+    size = GetFileVersionInfoSizeA(path, NULL);
+    put("null_handle.size=");
+    put_hex(size);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    size = GetFileVersionInfoSizeA("sake-missing.exe", NULL);
+    put("null_handle.missing=");
+    put_hex(size);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
     put("krkrpaths: exit\r\n");
     ExitProcess(42);
 }

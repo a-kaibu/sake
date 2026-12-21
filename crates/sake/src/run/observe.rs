@@ -31,6 +31,20 @@ pub(super) struct Observed {
     starved_total: u64,
     /// 停止の出来事を伝えた。
     stop_noted: bool,
+    /// 最後に取ったゲストの呼び出しの連なりの標本 ([`super::metered`] の標本の間隔を守る)。
+    pub(super) last_sample: Option<LastSample>,
+}
+
+/// 最後に取った標本。実行は API の出入りごとに短く分かれるので、標本は実行の区切りごとではなく、同じ
+/// スレッドが間隔の命令を実行するたびに取り直す。間の実行は最後の標本の連なりの枠に入れる。
+#[derive(Debug)]
+pub(super) struct LastSample {
+    /// 標本を取ったスレッド。
+    pub(super) thread: ThreadId,
+    /// 標本を取ってから、そのスレッドが実行した命令の数。
+    pub(super) since: u64,
+    /// 読んだ呼び出しの連なり (外側から)。
+    pub(super) frames: Vec<sake_meter::Frame>,
 }
 
 /// 引数を読んだ API の呼び出し (戻り方を見るまで持つ)。
@@ -66,6 +80,9 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// # 契約
 /// - 拒む: 音の流れを閉じた出力なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+///
+/// 篩型で絞らない: 時刻はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&Output, u64) -> Option<(u64, Event)>)]
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),
@@ -84,6 +101,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 後: 計測する実行器なら計測器へ伝える。他は何もしない @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn note_at(&mut self, at_ns: u64, event: Event) {
         if !X::METERED {
             return;
@@ -170,6 +190,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 拒む: 計測しない、API の入口でない、計測器が求めない、スタックを読めなければ `None`
     /// - 後: API のモジュールと名前、戻り先、すぐ戻ったときの ESP、スタックの引数 @test(captured_calls_carry_arguments_and_results)
     /// - 変える: self.backings, self.executor, self.region
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &Windows, &Cpu, u32) -> Option<Captured>)]
     pub(super) fn call_begin(&mut self, win: &Windows, cpu: &Cpu, addr: u32) -> Option<Captured> {
         if !X::METERED {
             return None;
@@ -229,6 +252,21 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         self.observed.stop_noted = true;
     }
 
+    /// 位置と呼び出しの連なりの無い停止を伝える。起動 (イメージと DLL を置く・結ぶ) で止まった実行は互換層が
+    /// できる前なのでこれで伝え (記録の終わり方を「記録に無い」にしない)、停止を伝えずに終えた実行も終わりにこれで伝える。
+    ///
+    /// # 契約
+    /// - 後: 計測する実行器なら、位置 0 と呼び出しの連なり無しで停止を伝え、伝えた印を付ける @test(a_start_failure_is_the_end_of_the_profile) @test(missing_imports_are_listed_before_the_first_one_is_called)
+    /// - 変える: self.executor, self.observed
+    pub(super) fn note_bare_stop(&mut self, end: &End) {
+        if !X::METERED {
+            return;
+        }
+        let at_ns = self.kernel.now().nanos();
+        self.note_at(at_ns, Event::Stop { eip: 0, reason: format!("{end:?}"), stack: Vec::new() });
+        self.observed.stop_noted = true;
+    }
+
     /// 実行を終える前に、最後の資源の量、(まだなら) 停止、実装していない import、翻訳の数と実行の数を伝える。
     ///
     /// # 契約
@@ -241,9 +279,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         // 終了したプロセスは資源を返し終えているので、最後の資源の量は終了の前の標本のまま (漏れを読めるように)。
         self.note_progress(win, !matches!(end, End::Exited { .. }));
         if !self.observed.stop_noted {
-            let at_ns = self.kernel.now().nanos();
-            self.note_at(at_ns, Event::Stop { eip: 0, reason: format!("{end:?}"), stack: Vec::new() });
-            self.observed.stop_noted = true;
+            self.note_bare_stop(end);
         }
         let called = if let End::Unsupported(Unsupported::Import { module, symbol }) = end { Some((module.as_str(), symbol.as_str())) } else { None };
         let counts = self.executor.counts();

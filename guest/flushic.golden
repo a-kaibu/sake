@@ -1,0 +1,11 @@
+flushic: start
+flush.self_null returned=0x00000001 error=0x000004d2
+flush.self_null_size returned=0x00000001 error=0x000004d2
+flush.self_code returned=0x00000001 error=0x000004d2
+flush.self_unmapped returned=0x00000001 error=0x000004d2
+flush.self_kernel returned=0x00000001 error=0x000004d2
+flush.self_huge returned=0x00000001 error=0x000004d2
+flush.null_handle returned=0x00000001 error=0x000004d2
+flush.bogus_handle returned=0x00000001 error=0x000004d2
+flush.thread_pseudo returned=0x00000001 error=0x000004d2
+flushic: end

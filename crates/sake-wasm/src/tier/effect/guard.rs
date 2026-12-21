@@ -8,6 +8,7 @@ use sake_ssa::ir::{Arith, Step};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;
+use super::packed::{splat32, splat64};
 use crate::abi::Code;
 
 /// 番人を比べる形。
@@ -17,6 +18,65 @@ pub(super) enum Shape {
     Scalar(Size),
     /// パックの全ての欄 (v128 の欄ごとのマスク)。
     Packed(Size),
+}
+
+/// 形ごとの、大きさを比べる命令と定数 (パックは全ての欄に同じ定数)。
+struct Compare {
+    abs: Instruction<'static>,
+    ge: Instruction<'static>,
+    lt: Instruction<'static>,
+    eq: Instruction<'static>,
+    /// 最小の正規化数。
+    min_normal: Instruction<'static>,
+    /// 無限大。
+    infinity: Instruction<'static>,
+    /// 0。
+    zero: Instruction<'static>,
+}
+
+/// 形 `shape` の比べる命令と定数。
+///
+/// # 契約
+/// - 後: スカラーの単精度は f32、倍精度は f64、パックの単精度は f32x4、倍精度は f64x2 の命令と定数
+fn compare(shape: Shape) -> Compare {
+    match shape {
+        Shape::Scalar(Size::Single) => Compare {
+            abs: Instruction::F32Abs,
+            ge: Instruction::F32Ge,
+            lt: Instruction::F32Lt,
+            eq: Instruction::F32Eq,
+            min_normal: Instruction::F32Const(f32::MIN_POSITIVE.into()),
+            infinity: Instruction::F32Const(f32::INFINITY.into()),
+            zero: Instruction::F32Const(0.0f32.into()),
+        },
+        Shape::Scalar(Size::Double) => Compare {
+            abs: Instruction::F64Abs,
+            ge: Instruction::F64Ge,
+            lt: Instruction::F64Lt,
+            eq: Instruction::F64Eq,
+            min_normal: Instruction::F64Const(f64::MIN_POSITIVE.into()),
+            infinity: Instruction::F64Const(f64::INFINITY.into()),
+            zero: Instruction::F64Const(0.0f64.into()),
+        },
+        Shape::Packed(Size::Single) => Compare {
+            abs: Instruction::F32x4Abs,
+            ge: Instruction::F32x4Ge,
+            lt: Instruction::F32x4Lt,
+            eq: Instruction::F32x4Eq,
+            min_normal: Instruction::V128Const(splat32(f32::MIN_POSITIVE.to_bits())),
+            infinity: Instruction::V128Const(splat32(f32::INFINITY.to_bits())),
+            zero: Instruction::V128Const(0),
+        },
+        Shape::Packed(Size::Double) => Compare {
+            abs: Instruction::F64x2Abs,
+            ge: Instruction::F64x2Ge,
+            lt: Instruction::F64x2Lt,
+            eq: Instruction::F64x2Eq,
+            min_normal: Instruction::V128Const(splat64(f64::MIN_POSITIVE.to_bits())),
+            infinity: Instruction::V128Const(splat64(f64::INFINITY.to_bits())),
+            zero: Instruction::V128Const(0),
+        },
+    }
 }
 
 /// 結果が 0 で正確なのはどの入力が 0 のときか (それ以外の 0 は下に溢れた結果)。
@@ -48,40 +108,59 @@ pub(super) struct Operands {
 }
 
 impl Tier<'_> {
-    /// 局所変数 `local` が 0 か最小の正規化数以上の大きさか (非正規化数と NaN は偽) を積む。
+    /// 局所変数 `local` が 0 か最小の正規化数以上の大きさか (非正規化数と NaN は偽) を積む。無限大の入力は結果が
+    /// 無限大か NaN か 0 になり、0 は 0 の入力 (割られる数) からのときだけ正確なので、結果の条件が見分ける。
     ///
     /// # 契約
-    /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
+    /// - 後: |x| が最小の正規化数以上か x が 0 なら真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_not_denormal(&mut self, shape: Shape, local: u32) {
-        match shape {
-            Shape::Scalar(size) => self.not_denormal(size, local),
-            Shape::Packed(size) => self.lanes_not_denormal(size, local),
-        }
+        let c = compare(shape);
+        self.op(Instruction::LocalGet(local));
+        self.op(c.abs);
+        self.op(c.min_normal);
+        self.op(c.ge);
+        self.shape_zero(shape, local);
+        self.shape_join(shape, false);
     }
 
     /// 局所変数 `local` が正規化数か (NaN は偽) を積む。
     ///
     /// # 契約
-    /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
+    /// - 後: |x| が最小の正規化数以上で無限大より小さければ真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_normal(&mut self, shape: Shape, local: u32) {
-        match shape {
-            Shape::Scalar(size) => self.normal(size, local),
-            Shape::Packed(size) => self.lanes_normal(size, local),
-        }
+        let c = compare(shape);
+        self.op(Instruction::LocalGet(local));
+        self.op(c.abs.clone());
+        self.op(c.min_normal);
+        self.op(c.ge);
+        self.op(Instruction::LocalGet(local));
+        self.op(c.abs);
+        self.op(c.infinity);
+        self.op(c.lt);
+        self.shape_join(shape, true);
     }
 
     /// 局所変数 `local` が 0 (+0 か -0) かを積む。
     ///
     /// # 契約
-    /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
+    /// - 後: x == 0 なら真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_zero(&mut self, shape: Shape, local: u32) {
-        match shape {
-            Shape::Scalar(size) => self.zero(size, local),
-            Shape::Packed(size) => self.lanes_zero(size, local),
-        }
+        let c = compare(shape);
+        self.op(Instruction::LocalGet(local));
+        self.op(c.zero);
+        self.op(c.eq);
     }
 
     /// スタックの上の二つの条件の論理積 (`and`) か論理和を積む。
@@ -107,6 +186,9 @@ impl Tier<'_> {
     /// - 前: 局所変数 `operands` の a・b・r は計算してある @caller
     /// - 後: 確かめる条件があれば、成り立たないときに `before` で Interpret で抜ける命令を足す。無ければ何も足さない @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Shape, Arith, Operands, Option<Step>, u32) -> ())]
     pub(super) fn guard(&mut self, shape: Shape, op: Arith, operands: Operands, before: Option<Step>, step: u32) {
         let Operands { a, b, r, a_known, b_known, same } = operands;
         let checks: [(bool, u32); 2] = match op {

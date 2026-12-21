@@ -3,7 +3,7 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
-use sake_ssa::ir::{Block, Node, Stop, Value};
+use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
 use sake_ssa::simplify::simplify;
@@ -12,7 +12,7 @@ use sake_cpu::{Reg, Width};
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Effect, Float, Input, Span, State, Step};
 
-use super::harness::{CODE, Ram, case, compare, sse_case, stack_case};
+use super::harness::{CODE, Ram, case, compare, sse_case, stack_case, x87_case};
 
 /// 一つの命令で `effects` を行い、全てを値 0 にするブロック。
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
@@ -89,6 +89,19 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
     assert!(stops[0] > 100 && stops[1] > 100, "終わり方が偏っている: {stops:?}");
 }
 
+/// 種 `seed` の場合 `case` を持ち上げたブロックが約束を満たし、それと簡約・重複ロードの削減をしたブロックが参照実行器と
+/// 同じに動く。持ち上げたブロックを返す。
+fn rewrites_match(seed: u64, case: &super::harness::Case) -> Block {
+    let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+    assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
+    compare(&block, case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
+    let simple = simplify(&block);
+    compare(&simple, case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
+    let deduped = simplify(&dedupe_loads(&simple));
+    compare(&deduped, case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
+    block
+}
+
 /// SSE の命令の列 (特別な浮動小数点の値・MXCSR の隠し・揃っていない番地・頁とメモリの終わりを跨ぐアクセス) を
 /// 持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く (#XM で止まるときの MXCSR の
 /// フラグまで)。
@@ -97,14 +110,8 @@ fn sse_blocks_match_the_reference() {
     let (mut steps, mut simd, mut faults) = (0usize, 0usize, 0usize);
     for seed in 0..3000u64 {
         let case = sse_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
-        assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
+        let block = rewrites_match(seed, &case);
         steps = steps.wrapping_add(block.steps.len());
-        compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
-        let simple = simplify(&block);
-        compare(&simple, &case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
-        let deduped = simplify(&dedupe_loads(&simple));
-        compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
         match eval(&block, &case.cpu, &mut case.ram.clone()).unwrap().fault {
             Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::SimdError(_))) => simd = simd.wrapping_add(1),
             Some(_) => faults = faults.wrapping_add(1),
@@ -113,6 +120,40 @@ fn sse_blocks_match_the_reference() {
     }
     assert!(steps > 10_000, "命令が {steps} 個しか無い");
     assert!(simd > 100 && faults > 100, "#XM {simd} 回、他の失敗 {faults} 回 (偏っている)");
+}
+
+/// x87 の命令の列 (特別な値・80 ビットだけの値・空きのレジスタ・隠していない例外・待っている例外・精度と丸めの制御・頁と
+/// メモリの終わりを跨ぐアクセス) を持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く
+/// (#MF で止まるとき、隠していない例外の FOP・FDP まで)。
+#[test]
+fn x87_blocks_match_the_reference() {
+    let (mut steps, mut x87, mut traps, mut faults, mut unmasked) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for seed in 0..4000u64 {
+        let case = x87_case(seed, 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
+        let block = rewrites_match(seed, &case);
+        steps = steps.wrapping_add(block.steps.len());
+        x87 = x87.wrapping_add(block.effects.iter().filter(|effect| matches!(effect, sake_ssa::ir::Effect::X87(_))).count());
+        // EFLAGS を読むのは FCMOVcc だけ (ほかの命令に入口の EFLAGS を渡すと、最適化の段が遅延したフラグを毎回作る)。
+        for effect in &block.effects {
+            if let sake_ssa::ir::Effect::X87(step) = *effect
+                && !matches!(step.op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
+            {
+                let node = block.nodes.get(usize::try_from(step.flags.0).unwrap()).copied();
+                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", step.op.get());
+            }
+        }
+        let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();
+        match ran.fault {
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::FloatError(_))) => traps = traps.wrapping_add(1),
+            Some(_) => faults = faults.wrapping_add(1),
+            None => {}
+        }
+        if ran.cpu.fpu.pending() && !case.cpu.fpu.pending() {
+            unmasked = unmasked.wrapping_add(1);
+        }
+    }
+    assert!(x87 > 20_000, "x87 の命令が {x87} 個しか無い (命令は {steps} 個)");
+    assert!(traps > 100 && faults > 100 && unmasked > 100, "#MF {traps} 回、他の失敗 {faults} 回、隠していない例外 {unmasked} 回 (偏っている)");
 }
 
 /// 命令の数の上限 (渡したもの) でブロックが終わり、その次から続けられる。
@@ -175,29 +216,31 @@ fn malformed_blocks_are_refused() {
     breaks.push(dangling);
     // 作用の無い読み出しの値。
     let mut orphan = block;
-    orphan.nodes.push(Node::Load(u32::MAX));
+    orphan.nodes.push(Node::Load(EffectId(u32::MAX)));
     breaks.push(orphan);
     // 読み出しの番地が、その読み出しの値を使う。
     let own = Effect::Load { width: Width::W32, addr: Value(1) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(0)], vec![own]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![own]));
     // 命令の書き込みの後に読み出しがある (命令の途中でメモリが変わる)。
     let store = Effect::Store { width: Width::W8, addr: Value(0), value: Value(0) };
     let load = Effect::Load { width: Width::W8, addr: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![store, load]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![store, load]));
     // 前に広い読み出しの無い欄の読み出し。
-    let lane = Effect::LoadLane { of: 0, lane: 0 };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![load, lane]));
+    let lane = Effect::LoadLane { of: EffectId(0), lane: 0 };
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![load, lane]));
     // 広い読み出しの欄の数の外の欄。
     let wide = Effect::LoadWide { addr: Value(0), span: Span::Eight };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![wide, Effect::LoadLane { of: 0, lane: 2 }]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![wide, Effect::LoadLane { of: EffectId(0), lane: 2 }]));
     // XMM を書いた後に止まりうる作用 (命令が途中で止まると XMM の書き込みが残る)。
     let xmm = Effect::XmmStore { xmm: 1, lane: 0, value: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![xmm, load]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![xmm, load]));
     // メモリへの書き込みの後の XMM の書き込み (書き込みが実行中の命令を変えると、最適化の段はその場で抜ける)。
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![store, xmm]));
     // 浮動小数点の作用 (XMM へ書く) の後の浮動小数点の作用。
     let float = Effect::Float(Float::FromInt { size: Size::Double, dst: 0, value: Value(0) });
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![float, float]));
+    // 値を返さない作用 (書き込み) の値を読む。
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![store]));
     for (at, broken) in breaks.iter().enumerate() {
         assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");

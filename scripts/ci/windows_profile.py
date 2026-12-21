@@ -4,16 +4,6 @@ from difflib import unified_diff
 from pathlib import Path
 import re
 import sys
-from uuid import UUID
-
-
-def endpoint(match):
-    # Scream の新規インストールごとに変わる ID。GUID とモジュール名が同じ装置を指すこと。
-    guid = UUID(bytes_le=bytes.fromhex(match[1]))
-    module = bytes.fromhex(match[3])
-    if guid.int == 0 or module != f"{{0.0.0.00000000}}.{{{guid}}}".encode("ascii"):
-        raise ValueError("音声装置の GUID とモジュール名が対応しない")
-    return f"guid<Scream>{match[2]}<Scream>"
 
 
 def rows(data):
@@ -24,12 +14,6 @@ def rows(data):
 
 def difference(name, golden, native):
     actual = rows(native)
-    if name == "dsound":
-        pattern = r"guid([0-9a-f]{32})(,deschex=[0-9a-f]+,modulehex=)([0-9a-f]+)"
-        text, count = re.subn(pattern, endpoint, "\n".join(actual))
-        if count != 1:
-            raise ValueError("Scream の列挙が 1 件ではない")
-        actual = text.split("\n")
     if name == "ddver":
         # GetScanLine は垂直帰線中に DDERR_VERTICALBLANKINPROGRESS を返す。
         actual = [re.sub(r"^(dd[24]-scanline=)0x88760219$", r"\g<1>0x00000000", line) for line in actual]

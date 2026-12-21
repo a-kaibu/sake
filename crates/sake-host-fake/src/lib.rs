@@ -14,6 +14,7 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
+use sake::text::Wtf8;
 
 mod namespace;
 
@@ -77,7 +78,7 @@ impl Default for Behavior {
 
 impl Behavior {
     /// 既定の時刻 0 の壁時計: 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
-    pub const WALL: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
+    pub const WALL: WallClock = WallClock::FIXED;
 }
 
 #[derive(Debug)]
@@ -132,7 +133,7 @@ pub struct FakeHost {
     /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
     directories: BTreeSet<HostPath>,
     /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
-    spelled: BTreeMap<HostPath, String>,
+    spelled: BTreeMap<HostPath, Wtf8>,
     open: BTreeMap<FileToken, HostPath>,
     next_token: u64,
     /// 受けた順。
@@ -213,6 +214,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: `/` で区切った道筋の、大文字と小文字の違いを除いた形のファイルの内容を `contents` にする (あれば置き換える) @test(the_fake_host_follows_the_model)
     /// - 変える: self.files, self.spelled
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
         self.files.insert(spelled_path(path).folded(), contents.to_vec());
@@ -249,6 +253,9 @@ impl FakeHost {
     /// - 拒む: その道筋のファイルが無ければ `None` @test(the_fake_host_follows_the_model)
     /// - 後: 大文字と小文字を区別せずに探したファイルの内容 @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&Self, &str) -> Option<&[u8]>)]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
         self.files.get(&spelled_path(path).folded()).map(Vec::as_slice)
     }
@@ -267,6 +274,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 標準出力へ書かれた内容 (書かれた順) @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn stdout(&self) -> &[u8] {
         &self.out
     }
@@ -276,6 +286,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 標準エラー出力へ書かれた内容 (書かれた順) @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn stderr(&self) -> &[u8] {
         &self.err
     }
@@ -285,6 +298,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 開いて閉じていないファイルの数 @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn open_files(&self) -> usize {
         self.open.len()
     }
@@ -294,6 +310,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた転送の要求の数 @test(sake::headless the_same_inputs_give_the_same_run)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn submitted(&self) -> u64 {
         self.submitted
     }
@@ -303,6 +322,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた取消の要求の数 @test(a_process_exit_cancels_a_pending_read)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn cancels(&self) -> u64 {
         self.cancels
     }
@@ -330,8 +352,11 @@ impl FakeHost {
     }
 
     /// # 契約
-    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量
+    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0
     /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (記録を辿るだけ)
+    #[flux_rs::spec(fn(&mut Self, &Transfer) -> (IoOutcome, Vec<u8>))]
     fn transfer(&mut self, transfer: &Transfer) -> (IoOutcome, Vec<u8>) {
         if let Some(error) = self.behavior.fail {
             return (IoOutcome::Failed { error: error.code(), transferred: 0 }, Vec::new());
@@ -352,10 +377,8 @@ impl FakeHost {
                 };
                 // 短い転送: 一度に `chunk` バイトまでしか書かない。
                 let data = data.bytes();
-                let data = match self.behavior.chunk {
-                    Some(chunk) => data.get(..host_len(chunk).min(data.len())).unwrap_or(data),
-                    None => data,
-                };
+                let end = self.behavior.chunk.map_or(data.len(), |chunk| host_len(chunk).min(data.len()));
+                let data = data.get(..end).unwrap_or(data);
                 let start = usize::try_from(*offset).unwrap_or(usize::MAX);
                 let end = start.saturating_add(data.len());
                 if contents.len() < end {
@@ -366,6 +389,14 @@ impl FakeHost {
                     None => return failed,
                 }
                 (IoOutcome::Done { transferred: len64(data.len()) }, Vec::new())
+            }
+            Transfer::Resize { file, len } => {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                    return failed;
+                };
+                let Ok(len) = usize::try_from(*len) else { return failed };
+                contents.resize(len, 0);
+                (IoOutcome::Done { transferred: 0 }, Vec::new())
             }
         }
     }
@@ -471,6 +502,9 @@ impl Clock for FakeHost {
     /// # 契約
     /// - 後: 命令の数に `steps` を足し、仮想の時刻を一つの命令の時間の `steps` 倍だけ (あふれれば進めずに) 進める @test(the_fake_host_follows_the_model)
     /// - 変える: self.now, self.ran
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
     fn ran(&mut self, steps: u64) {
         self.ran = self.ran.saturating_add(steps);
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
@@ -484,6 +518,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 空回りした待ちの数 @test(unannounced_completions_give_the_same_run_without_idle_waits)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn idle_awaits(&self) -> u64 {
         self.idle_awaits
     }
@@ -493,6 +530,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた音と画面 (受けた順に混ぜて) @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[Output])]
     pub fn outputs(&self) -> &[Output] {
         &self.outputs
     }
@@ -532,6 +572,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: 流れがあれば、その列の先頭から `out` を埋め (足りない分は無音) 真。無ければ何も書かず偽 @test(the_fake_host_follows_the_model)
     /// - 変える: out, self.rings
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+    #[flux_rs::spec(fn(&mut Self, SoundStream, &mut [u8]) -> bool)]
     pub fn pull(&mut self, stream: SoundStream, out: &mut [u8]) -> bool {
         match self.rings.get_mut(&stream) {
             Some(ring) => {
@@ -562,7 +605,7 @@ fn spelled_path(path: &str) -> HostPath {
     let mut parts = Vec::new();
     for part in path.split('/') {
         if !part.is_empty() {
-            parts.push(String::from(part));
+            parts.push(Wtf8::from(part));
         }
     }
     HostPath::new(parts)
@@ -608,6 +651,9 @@ impl Console for FakeHost {
     /// - 後: 標準出力か標準エラー出力の終わりに足す @test(the_fake_host_follows_the_model)
     /// - 変える: self.err, self.out
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         match stream {
             Stream::Out => self.out.extend_from_slice(bytes),
@@ -632,6 +678,9 @@ impl FakeHost {
     /// # 契約
     /// - 後: まだ届けていない入力の数 @test(the_fake_host_follows_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn pending_inputs(&self) -> usize {
         self.inputs.len()
     }

@@ -47,6 +47,9 @@ impl Emit {
     /// # 契約
     /// - 後: 命令の前の状態から `place` の幅 `width` の値を読む命令を足し、値の局所変数を返す。メモリの読み出しが失敗したら Fault と `eip` で抜ける
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Place, u32) -> Local)]
     fn read(&mut self, width: Width, place: Place, eip: u32) -> Local {
         match place {
             Place::Reg(reg) => {
@@ -63,6 +66,9 @@ impl Emit {
     /// # 契約
     /// - 後: 相手 `value` の値 (即値は定数) の局所変数を返す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Value, u32) -> Local)]
     fn value(&mut self, width: Width, value: Value, eip: u32) -> Local {
         match value {
             Value::Place(place) => self.read(width, place, eip),
@@ -78,6 +84,9 @@ impl Emit {
     /// # 契約
     /// - 後: `value` を `place` へ書く命令を足す (レジスタは影へ、メモリはその命令のただ一度の書き込み)
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Place, Local, u32) -> ())]
     fn write(&mut self, width: Width, place: Place, value: Local, eip: u32) {
         match place {
             Place::Reg(reg) => self.set_part(reg, value),
@@ -118,6 +127,9 @@ impl Emit {
     /// # 契約
     /// - 後: ESP を 4 減らした所へ `value` を書き、ESP の影を進める命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Local, u32) -> ())]
     fn push(&mut self, value: Local, eip: u32) {
         self.next_reg(Reg::Esp);
         self.konst(4);
@@ -132,6 +144,9 @@ impl Emit {
     /// # 契約
     /// - 後: ESP から読んだ値の局所変数を返し、ESP の影を 4 進める命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Local)]
     fn pop(&mut self, eip: u32) -> Local {
         self.next_reg(Reg::Esp);
         let esp = self.keep();
@@ -167,6 +182,9 @@ impl Emit {
     /// # 契約
     /// - 後: 影を写してから、`taken` が 0 でなければ `then` の EIP、0 なら `next` の EIP で Next で抜ける命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Local, Local, u32) -> ())]
     fn branch(&mut self, taken: Local, then: Local, next: u32) {
         self.commit();
         self.get(taken);
@@ -183,6 +201,9 @@ impl Emit {
 /// - 前: `next` は命令 `op` の次の命令のアドレス @caller
 /// - 後: 命令 `op` の作用を参照実行器と同じ意味で書く (x87・SSE の命令は Interpret で抜け、分岐は抜ける)。命令の終わりで影を写して命令の数を増やす @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, u32, Op) -> ())]
 pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
     match op {
         Op::Alu { op, width, dst, src } => arith::alu(e, eip, op, width, dst, src),
@@ -226,6 +247,6 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),
         // x87 の状態はブロックの外 (参照実行器) にある。命令の前で抜けて、参照実行器が実行する。
-        Op::X87(_) | Op::Sse(_) | Op::Cpuid => e.exit(Code::Interpret, eip),
+        Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid | Op::Rdtsc => e.exit(Code::Interpret, eip),
         }
 }

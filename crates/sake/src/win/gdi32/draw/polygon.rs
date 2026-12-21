@@ -29,6 +29,9 @@ impl ScanEdge {
     /// - 前: `top.1 < bottom.1`。`down` は多角形の頂点の順でこの辺が下へ進むなら真
     /// - 後: 上端の走査線の x を持つ辺
     /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn((i64, i64), (i64, i64), bool) -> ScanEdge)]
     fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
         let dy = bottom.1.saturating_sub(top.1);
         let dx = bottom.0.saturating_sub(top.0);
@@ -77,6 +80,9 @@ pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
 /// # 契約
 /// - 後: x 順の重ならない区間
 /// - 変える: spans
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>))]
 pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
     spans.retain(|&(l, r)| l < r);
     spans.sort_unstable();
@@ -99,6 +105,9 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// - 後: 測った規則で loop を塗る @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern, bool) -> Result<(), End>)]
 pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
     let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
     let mut ymax = i64::MIN;
@@ -176,21 +185,23 @@ pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Ve
     Ok(())
 }
 
-/// loop の辺をペンで引く (閉じる辺も)。破線は最初の頂点から位相 0 で始まり、線分の間だけ連続する。
+/// loop の辺をペンで引く (閉じる辺も)。
 ///
 /// # 契約
 /// - 前: `verts` は装置の座標
-/// - 拒む: `draw_styled_line` の拒むものは `End`
+/// - 拒む: `draw_line` の拒むものは `End`
 /// - 後: 辺を引く @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — `draw_styled_line` に従う
-pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], pen: &PenDraw) -> Result<(), End> {
+/// - 失敗: 変えうる ctx — `draw_line` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], u32) -> Result<(), End>)]
+pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
     let n = verts.len();
-    let mut phase = 0u32;
     for i in 0..n {
         let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
         let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
-        phase = draw_styled_line(ctx, target, from, to, pen, phase)?;
+        draw_line(ctx, target, from, to, color)?;
     }
     Ok(())
 }
@@ -204,10 +215,13 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが count だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。破線の枠は最初の頂点から位相 0 で始まり線分の間だけ連続する。DC が NULL、頂点が 2 つより少ないなら FALSE
+/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polygon";
     if dc == 0 {
@@ -218,26 +232,15 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     }
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
-    let Some(verts) = read_points(ctx, &target, points, count)? else {
-        return Ok(Reply::Return(FALSE));
-    };
-    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    if pen.width > 1 {
-        return Err(unsupported(API, Gdi32Case::WidePen));
-    }
-    if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::GeometricPen));
-    }
+    let verts = read_points(ctx, API, &target, points, count)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
-    if pen.style != 5 {
-        // 実機: 破線のペンの枠は最初の頂点から位相 0 で始まり、頂点の順に連続する
-        // (membad プローブの dashpoly2/dashpolyr)。
-        draw_loop(ctx, &target, &verts, &pen)?;
+    if let Some(color) = frame {
+        draw_loop(ctx, &target, &verts, color)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -246,10 +249,13 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。破線の枠は多角形ごとに位相 0 で始まり線分の間だけ連続する。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
     if dc == 0 {
@@ -272,7 +278,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, &target, points, total)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+    let all = read_points(ctx, API, &target, points, total)?;
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;
@@ -281,21 +287,15 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    if pen.width > 1 {
-        return Err(unsupported(API, Gdi32Case::WidePen));
-    }
-    if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::GeometricPen));
-    }
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
-    if pen.style != 5 {
+    if let Some(color) = frame {
         for verts in &loops {
-            draw_loop(ctx, &target, verts, &pen)?;
+            draw_loop(ctx, &target, verts, color)?;
         }
     }
     Ok(Reply::Return(TRUE))

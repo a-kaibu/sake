@@ -1,0 +1,182 @@
+//! CI の待ち行列を詰まらせない (2026-12-19、PR が少ないのに Actions の待ちが 30〜40 分になった)。
+//!
+//! - PR の run は、新しい push と閉じた (マージした) PR が実行中のものを取り消す: `pull_request` は `closed` も受け、
+//!   concurrency は PR のときだけ cancel-in-progress。closed の run は全てのジョブを動かさない (取り消すためだけの run)。
+//!   PR の concurrency の組は PR の番号で分ける。マージで閉じた PR の run の `github.ref` は合流先の main になるので、
+//!   ref の組だと main の push の run を取り消す (2026-12-20、main の run が全て取り消されていた)。push の組はコミット
+//!   ごとに分ける: concurrency は組ごとに待ちを一つしか持たず、ref の組だと待っている古いコミットの run を新しい push が
+//!   取り消し、そのコミットを確かめないまま次へ進む。
+//! - 取り消された run でジョブを始めない: ジョブの条件に `always()` を書かない (`!cancelled()` を使う)。
+//! - PR ごとの変異試験は一つのジョブ (差分の変異 30 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
+//!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
+//!   夜間バッチでもいい」。PR ごとの 8 個の shard が枠を塞いでいた)。
+//! - Windows のジョブは、ツールチェーン・cargo のキャッシュ・一時ファイルを速い D: (RUNNER_TEMP) に置く。既定の
+//!   C: はネットワーク越しの遅いディスク。
+//! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
+//!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
+//!   一から作り直し、一件 260 秒かかっていた)。
+
+use crate::{Repo, Report, Rule};
+
+const CI: &str = ".github/workflows/ci.yml";
+const WEEKLY: &str = ".github/workflows/weekly.yml";
+const NIGHTLY: &str = ".github/workflows/nightly.yml";
+const MUTANTS_PY: &str = "scripts/ci/mutants.py";
+/// PR の CI に置かない、shard に分ける変異試験の段。
+const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
+
+/// closed の run でジョブを動かさない条件。
+const OPEN: &str = "github.event.action != 'closed'";
+/// PR の受ける種類。
+const TYPES: &str = "    types: [opened, synchronize, reopened, closed]\n";
+/// PR だけ実行中の run を取り消す。
+const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
+/// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。push の run は
+/// コミットごとの組 (concurrency は組ごとに待ちを一つしか持たず、ref の組だと待っている古いコミットの run を新しい
+/// push が取り消す)。
+const GROUP: &str = "  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}@{1}', github.ref, github.sha) }}\n";
+/// 夜間の差分の変異の shard を変異の数から決める。
+const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n";
+/// Windows のジョブが D: に移す環境変数 (GITHUB_ENV に書く行)。
+const D_DRIVE: [&str; 4] = ["echo \"CARGO_HOME=$root\\\\cargo\"", "echo \"RUSTUP_HOME=$root\\\\rustup\"", "echo \"TEMP=$root\\\\tmp\"", "echo \"TMP=$root\\\\tmp\""];
+/// 変異試験の子のプロセスに渡す増分ビルド。
+const INCREMENTAL: &str = "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"1\"";
+
+/// `jobs:` の下のジョブ: (名前, 行番号, 中身の行)。
+fn jobs(text: &str) -> Vec<(&str, usize, Vec<&str>)> {
+    let mut found: Vec<(&str, usize, Vec<&str>)> = Vec::new();
+    let mut inside = false;
+    for (at, line) in text.lines().enumerate() {
+        if line == "jobs:" {
+            inside = true;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        if let Some(name) = line.strip_prefix("  ").and_then(|rest| rest.strip_suffix(':'))
+            && !name.starts_with(' ')
+            && !name.starts_with('#')
+        {
+            found.push((name, at.saturating_add(1), Vec::new()));
+        } else if let Some((_, _, body)) = found.last_mut() {
+            body.push(line);
+        }
+    }
+    found
+}
+
+/// CI の待ち行列の約束。
+pub fn ci_queue(repo: &Repo, report: &mut Report) {
+    let ci = repo.text(CI).replace("\r\n", "\n");
+    if !ci.contains(TYPES) {
+        report.add(CI, 1, "pull_request が closed を受けない (閉じた・マージした PR の run が最後まで走り続ける)");
+    }
+    if !ci.contains(CANCEL) {
+        report.add(CI, 1, "PR の concurrency が実行中の run を取り消さない (古い push の run が枠を塞ぐ)");
+    }
+    if !ci.contains(GROUP) {
+        report.add(CI, 1, "concurrency の組が PR の番号とコミットで分かれていない (マージで閉じた PR の run や新しい push が main の push の run を取り消す)");
+    }
+    let found = jobs(&ci);
+    if found.is_empty() {
+        report.add(CI, 1, "ジョブが無い");
+    }
+    for (name, line, body) in &found {
+        let condition = body.iter().find_map(|row| row.strip_prefix("    if: "));
+        match condition {
+            Some(text) if text.contains(OPEN) => {}
+            _ => report.add(CI, *line, format!("ジョブ {name} の条件が closed の run を除かない (`{OPEN}`)")),
+        }
+        if condition.is_some_and(|text| text.contains("always()")) {
+            report.add(CI, *line, format!("ジョブ {name} が always() で取り消された run でも始まる (`!cancelled()` を使う)"));
+        }
+    }
+    for step in SHARDED {
+        if let Some(at) = ci.lines().position(|row| row.contains(step)) {
+            report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
+        }
+    }
+    if !repo.text(NIGHTLY).contains(PLANNED) {
+        report.add(NIGHTLY, 1, "夜間の mutants diff の shard を plan が変異の数から決めていない");
+    }
+    for line in D_DRIVE {
+        if !ci.contains(line) {
+            report.add(CI, 1, format!("Windows のジョブが `{line}` で D: に置いていない (C: は遅いディスク)"));
+        }
+    }
+    for workflow in [CI, WEEKLY, NIGHTLY] {
+        for (at, row) in repo.text(workflow).lines().enumerate() {
+            if row.trim() == "CARGO_INCREMENTAL: \"1\"" {
+                report.add(workflow, at.saturating_add(1), "ワークフローの env の CARGO_INCREMENTAL=1 は rust-cache の GITHUB_ENV に負けて効かない (scripts/ci/mutants.py が渡す)");
+            }
+        }
+    }
+    if !repo.text(MUTANTS_PY).contains(INCREMENTAL) {
+        report.add(MUTANTS_PY, 1, "変異試験の子のプロセスに CARGO_INCREMENTAL=1 を渡していない (変異ごとに一から作り直す)");
+    }
+}
+
+/// 自己試験: closed を受けない。
+fn no_closed(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(TYPES, ""));
+}
+
+/// 自己試験: PR でも実行中の run を取り消さない。
+fn no_cancel(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(CANCEL, "  cancel-in-progress: false\n"));
+}
+
+/// 自己試験: concurrency の組を ref だけで作る。
+fn ref_group(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(GROUP, "  group: ${{ github.workflow }}-${{ github.ref }}\n"));
+}
+
+/// 自己試験: push の組を ref だけにする (待っている main の古いコミットの run が取り消される)。
+fn main_shared(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("format('{0}@{1}', github.ref, github.sha)", "github.ref"));
+}
+
+/// 自己試験: 一つのジョブの条件から closed を除く条件を外す。
+fn open_job(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), "", 1));
+}
+
+/// 自己試験: 取り消された run でも始まる集約のジョブ。
+fn always_job(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen("!cancelled() &&", "always() &&", 1));
+}
+
+/// 自己試験: 夜間の差分の変異を固定の 8 個の shard に戻す。
+fn fixed_shards(repo: &mut Repo) {
+    repo.edit(NIGHTLY, |text| text.replace(PLANNED, "        shard: [0, 1, 2, 3, 4, 5, 6, 7]\n"));
+}
+
+/// 自己試験: PR の CI に shard に分けた変異試験を戻す。
+fn sharded_pr(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("run: python3 scripts/ci/mutants.py pr \"$BASE\"", "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8"));
+}
+
+/// 自己試験: 効かないジョブの env で増分ビルドを指定し、スクリプトからは外す。
+fn env_incremental(repo: &mut Repo) {
+    repo.edit(WEEKLY, |text| text.replacen("    runs-on: ubuntu-24.04\n", "    runs-on: ubuntu-24.04\n    env:\n      CARGO_INCREMENTAL: \"1\"\n", 1));
+}
+
+/// 自己試験: Windows の一時ファイルを C: のままにする。
+fn temp_on_c(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(D_DRIVE[2], "true"));
+}
+
+/// 自己試験: 変異試験の子のプロセスに増分ビルドを渡さない。
+fn script_incremental(repo: &mut Repo) {
+    repo.edit(MUTANTS_PY, |text| text.replace(INCREMENTAL, "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"0\""));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "ci-queue",
+    kind: crate::Kind::Structure,
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置く",
+    check: ci_queue,
+    breaks: &[no_closed, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c],
+};

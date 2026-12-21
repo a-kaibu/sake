@@ -8,7 +8,9 @@ ARCH003-real-time	番人	実時間はホストの Clock の口で渡す。規則
 ARCH004-mutable-globals	意味	
 ARCH005-unsafe	意味	
 ARCH006-test-isolation	意味	
+absent-dll	番人	無いことの証 AbsentDll (modules.rs の外で作れない) を通す。規則は読み込みの関数が ERROR_MOD_NOT_FOUND を直に返すことを止める
 agents-env	体裁	AGENTS.md の節の形
+apc-free	意味	
 api-ledger	意味	
 api-shadow	番人	処理の関数は名前を引数 api で受ける。規則は同じ名前を const API で書き直すことを止める
 architecture-doc	意味	
@@ -16,11 +18,13 @@ backing-removes	意味
 bench-gate	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
+ci-queue	方針	CI の待ち行列 (取り消し・PR の変異試験は一つのジョブで残りは夜間・増分ビルド)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
+crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
@@ -44,6 +48,7 @@ golden-on-windows	意味
 guards-tested	方針	Pin を試験へ移した約束
 guest-seh	意味	
 guest-stdout	体裁	ゲストの書き方の決まり
+guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guests-listed	意味	
 host-impls	番人	ホストの境界は trait。規則は実行時の中にホストの実装を書くことを止める
 hot-path	意味	
@@ -55,9 +60,10 @@ jit-tier	意味
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 link-table-owner	意味	
+links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
-menu-draw	意味	
+merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験
@@ -72,15 +78,16 @@ no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
 oracle-tests	意味	
+own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める
-pins-frozen	方針	Pin を増やさない (2026-12-17 のレビュー)
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
 proofs-listed	意味	
 query-scan	意味	
+quiet-ended	意味	
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
@@ -94,18 +101,20 @@ simd-exact	意味
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
+teb-offsets	意味	
 test-budget	方針	試験の上限
+test-targets-unique	意味	
 testfloat-covers	意味	
 trace-executor	意味	
 translated-sees-all	意味	
 translator-cost	意味	
 trials-cross	意味	
+trials-store	方針	体験版は GitHub Packages の固定した層だけから取り、継続ベンチの基準を体験版ごとに持つ (こた 2026-12-20)
 typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列の処理で読むことを止める
 unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い入口を止める
 unsafe-outside-workspace	意味	
 user-default	意味	
 user-queue-writes	番人	列への書き込みは msg::queue。規則はその外で書くことと黙って捨てることを止める
-v8-first-call	意味	
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 weekly-checks	方針	週次の検査

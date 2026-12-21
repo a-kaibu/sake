@@ -20,6 +20,9 @@ use crate::win::{Reply, state};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作る途中で止まる。オブジェクトは覚えない
 /// - 順序: メモリを用意してからオブジェクトを覚える
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
     let device = d3d7_device(ctx, API, this)?;
@@ -49,6 +52,9 @@ const E_INVALIDARG_VB: u32 = 0x8007_0057;
 ///   DD_OK (d3d7vb.golden の lock-twice) — 状態は持たない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Lock";
     let vb = vertex_buffer(ctx.dll(), API, this)?;
@@ -65,6 +71,9 @@ pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags,
 /// - 後: なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Unlock";
     vertex_buffer(ctx.dll(), API, this)?;
@@ -77,6 +86,9 @@ pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 ///   0 のまま残る)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::GetVertexBufferDesc";
     let vb = vertex_buffer(ctx.dll(), API, this)?;
@@ -95,6 +107,9 @@ pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, de
 /// # 契約
 /// - 拒む: 失敗しない
 /// - 後: (diffuse, specular, uv) の位置。無いものは `None`
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> (Option<usize>, Option<usize>, usize))]
 pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
     let position = match fvf & 0x0e {
         0x02 => 3usize,
@@ -130,6 +145,9 @@ struct ProcessedVertex {
 /// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, src, src_idx, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
     let dst = vertex_buffer(ctx.dll(), API, this)?;
@@ -195,14 +213,9 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map_or(0.0, f32::from);
-    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map_or(0.0, f32::from);
-    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map_or(0.0, f32::from);
-    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let screen = super::clip::Screen::of(&viewport);
     let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
     let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
-    // 実機の出力は 2^-20 だけ上へずれる (d3d7pv.golden — 8→8+2^-20、0→2^-20、-2→-2+2^-20)。
-    let subpixel = f32::from_bits(0x3580_0000);
     let mut processed = Vec::new();
     for vertex in &transformed {
         if !vertex.w.is_finite() || vertex.w == 0.0 {
@@ -212,9 +225,10 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
         let ndc_x = vertex.x / vertex.w;
         let ndc_y = vertex.y / vertex.w;
         let ndc_z = vertex.z / vertex.w;
+        let (x, y) = screen.place(ndc_x, ndc_y);
         processed.push(ProcessedVertex {
-            x: vpx + (ndc_x + 1.0) * vpw / 2.0 + subpixel,
-            y: vpy + (1.0 - ndc_y) * vph / 2.0 + subpixel,
+            x,
+            y,
             z: minz + ndc_z * (maxz - minz),
             rhw,
             color: vertex.color,
@@ -293,6 +307,9 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, data, fvf, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
     let dst = vertex_buffer(ctx.dll(), API, this)?;
@@ -305,22 +322,27 @@ pub(in crate::win::ddraw) fn process_vertices_strided(ctx: &mut Ctx<'_, '_, Ddra
     process_vertices_core(ctx, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf: build_fvf })
 }
 
-/// 頂点バッファの描画に入る前の検査の結果。
-enum VbDraw {
-    /// 描ける: (頂点の数, メモリの番地, FVF)。
-    Ready(u32, u32, u32),
-    /// すぐ返す HRESULT。
-    Reply(u32),
+/// 頂点バッファのどの頂点を描くか。
+#[derive(Clone, Copy)]
+enum VbTake {
+    /// バッファの `start` 番目から `count` 個。
+    Run { start: u32, count: u32 },
+    /// ゲストの番地 `indices` の 16 ビットの索引 `count` 個 (バッファの先頭からの位置)。
+    Indexed { indices: u32, count: u32 },
 }
 
-/// 頂点バッファの描画に共通の検査。`items` は頂点か索引の数。
+/// 頂点バッファで描く。DrawPrimitiveVB と DrawIndexedPrimitiveVB に共通。
 ///
 /// # 契約
-/// - 拒む: 装置か頂点バッファの種類が違う、NULL のバッファ、D3DFVF_TLVERTEX でないなら `End`
-/// - 後: 描けるならバッファの値。未知の種類は E_FAIL、数 0 は DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, primtype: u32, items: u32) -> Result<VbDraw, End> {
+/// - 拒む: 装置か頂点バッファの種類が違う、NULL のバッファ、D3DFVF_TLVERTEX でも
+///   位置だけの FVF でもない、読めない頂点や索引、頂点の数を超える索引なら `End`
+/// - 後: 未知の種類は E_FAIL、数 0 は DD_OK。範囲を外れた頂点は描かない。それ以外は描いて DD_OK
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 頂点か索引の読み書きの途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, u32, VbTake) -> Result<Reply, End>)]
+fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, primtype: u32, flags: u32, take: VbTake) -> Result<Reply, End> {
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
@@ -334,15 +356,33 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
     let buffer = vertex_buffer(ctx.dll(), api, vb)?;
     let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        return Ok(VbDraw::Reply(E_FAIL));
+        return Ok(Reply::Return(E_FAIL));
     }
+    let (VbTake::Run { count: items, .. } | VbTake::Indexed { count: items, .. }) = take;
     if items == 0 {
-        return Ok(VbDraw::Reply(DD_OK));
+        return Ok(Reply::Return(DD_OK));
     }
     if fvf != D3DFVF_TLVERTEX && fvf & 0x0e != 0x02 {
         return Err(unsupported(api, DdrawCase::DrawVertexBufferOtherFvf));
     }
-    Ok(VbDraw::Ready(numverts, memory, fvf))
+    // (最初の頂点の番地, 読む頂点の数, 索引)。
+    let (first, vertices, indices) = match take {
+        VbTake::Run { start, count } => {
+            let drawing = count.min(numverts.saturating_sub(start));
+            if drawing == 0 {
+                return Ok(Reply::Return(DD_OK));
+            }
+            let stride = if fvf == D3DFVF_TLVERTEX { 32 } else { fvf_stride(fvf) };
+            (memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?, drawing, None)
+        }
+        VbTake::Indexed { indices, count } => (memory, numverts, Some((indices, count))),
+    };
+    if fvf != D3DFVF_TLVERTEX {
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count: vertices, flags, indices });
+    }
+    let bytes = read_in(ctx, api, first, vertices.checked_mul(32).ok_or(state("頂点の大きさ"))?)?;
+    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, vertices)?)?;
+    render(ctx, api, this, primtype, &verts, Some(vb))
 }
 
 /// # 契約
@@ -355,27 +395,11 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
 ///   (d3d7vb.golden の drawvb-zero・drawvb-overrun)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::DrawPrimitiveVB";
-    let (numverts, memory, fvf) = match vb_draw_parts(ctx, API, this, vb, primtype, count)? {
-        VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
-        VbDraw::Reply(code) => return Ok(Reply::Return(code)),
-    };
-    let available = numverts.saturating_sub(start);
-    let drawing = count.min(available);
-    if drawing == 0 {
-        return Ok(Reply::Return(DD_OK));
-    }
-    let stride = if fvf == 0x1c4 { 32 } else { fvf_stride(fvf) };
-    let first = memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
-    if fvf != 0x1c4 {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: first, count: drawing, indices: None });
-    }
-    let bytes_len = drawing.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(ctx, API, first, bytes_len)?;
-    let verts = parse_vertices(&bytes, drawing)?;
-    let _ = flags;
-    render(ctx, API, this, primtype, &verts, Some(vb))
+    draw_vb(ctx, "IDirect3DDevice7::DrawPrimitiveVB", this, vb, primtype, flags, VbTake::Run { start, count })
 }
 
 /// # 契約
@@ -386,29 +410,22 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 ///   未知の種類は E_FAIL。索引の数 0 は DD_OK (d3d7vb.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
-    let (numverts, memory, fvf) = match vb_draw_parts(ctx, API, this, vb, primtype, index_count)? {
-        VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
-        VbDraw::Reply(code) => return Ok(Reply::Return(code)),
-    };
-    if fvf != 0x1c4 {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices: memory, count: numverts, indices: Some((indices, index_count)) });
-    }
-    let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(ctx, API, memory, bytes_len)?;
-    let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-    let idx_bytes = read_in(ctx, API, indices, idx_len)?;
-    let verts = parse_vertices(&bytes, numverts)?;
-    let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
-    let _ = (start, count, flags);
-    render(ctx, API, this, primtype, &remapped, Some(vb))
+    // 実機は索引をバッファの先頭から数える: start と count は描く頂点を決めない (d3d7vb.golden)。
+    let _ = (start, count);
+    draw_vb(ctx, "IDirect3DDevice7::DrawIndexedPrimitiveVB", this, vb, primtype, flags, VbTake::Indexed { indices, count: index_count })
 }
 /// # 契約
 /// - 拒む: 頂点バッファか装置のオブジェクトでないなら `End`
 /// - 後: フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ
 ///   E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags)
 /// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn optimize(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Optimize";
     const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;

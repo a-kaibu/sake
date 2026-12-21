@@ -19,11 +19,9 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// スレッドごとの記憶域の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "TlsAlloc", tls_alloc),
     api!(Kernel32, "TlsFree", tls_free),
-    api!(Kernel32, "TlsGetValue", tls_get_value),
-    api!(Kernel32, "TlsSetValue", tls_set_value),
 ];
 
 /// スレッド環境の TlsSlots の位置。
@@ -56,6 +54,9 @@ enum Cell {
 /// # 契約
 /// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
 /// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
+///
+/// 篩型で絞らない: 添字はどの値でも (届かなければ None)
+#[flux_rs::spec(fn(Va, u32) -> Option<Cell>)]
 const fn cell(teb: Va, index: u32) -> Option<Cell> {
     if index < DIRECT {
         Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
@@ -78,24 +79,6 @@ impl Windows {
         Ok((entry.teb, entry.expansion))
     }
 
-    /// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、番号が範囲の外、または読めなければ `End`
-    /// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-    pub(in crate::win) fn read_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<u32, End> {
-        let (teb, expansion) = self.slot_area(thread)?;
-        let at = match (cell(teb, index), expansion) {
-            (Some(Cell::Direct(at)), _) => at,
-            (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
-            (Some(Cell::Expansion(_)), None) => return Ok(0),
-            (None, _) => return Err(state("TLS の番号の範囲")),
-        };
-        abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map_err(|_| state("TLS の値を読めない"))
-    }
-
     /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
     ///
     /// # 契約
@@ -104,6 +87,9 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取ってスレッド環境へ書いた後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+    ///
+    /// 篩型で絞らない: 添字と語はどの値でも (書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, u32) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
@@ -131,6 +117,9 @@ impl Windows {
 /// - 後: 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let Some(index) = (0..ALL).find(|index| !ctx.dll().slots.used.contains(index)) else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
@@ -145,6 +134,9 @@ fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 /// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番号を放して一部のスレッドの値を 0 にした後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll_mut().slots.used.remove(&index) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -160,32 +152,26 @@ fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, 
     Ok(Reply::Return(TRUE))
 }
 
+/// `TlsExpand(index, value)`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドでまだ追加の欄が無い
+/// 番号 (64 から 1087) へ初めて書くときに呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指し、値を書く。
+///
+/// 篩型で絞らない: ゲストが渡す番号と値はどれでもありうる (範囲の外は本体が拒む)。
+///
 /// # 契約
-/// - 拒む: 欄を読めない、または最後のエラーを書けなければ `End`
-/// - 後: 範囲の外なら INVALID_PARAMETER で 0。そうでなければ呼んだスレッドの値を返し、最後のエラーを 0 にする
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn tls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
-    if index >= ALL {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    let value = needs::read_slot(ctx, ctx.thread(), index)?;
-    // 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(value))
-}
-
-/// # 契約
-/// - 拒む: 欄へ書けなければ `End`
-/// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ呼んだスレッドの値を書いて TRUE。追加の欄を取れなければ NOT_ENOUGH_MEMORY で FALSE
+/// - 拒む: 番号が追加の欄の範囲 (64 から 1087) の外、または欄へ書けなければ `End`
+/// - 後: 呼んだスレッドの番号の値を書いて TRUE。追加の欄を取れなければ NOT_ENOUGH_MEMORY で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
-fn tls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value): (u32, u32)) -> Result<Reply, End> {
-    if index >= ALL {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value): (u32, u32)) -> Result<Reply, End> {
+    if !matches!(cell(Va::new(0), index), Some(Cell::Expansion(_))) {
+        return Err(state("TlsExpand の番号は追加の欄の範囲"));
     }
     match needs::write_slot(ctx, ctx.thread(), index, value)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

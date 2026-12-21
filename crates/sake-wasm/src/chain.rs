@@ -16,7 +16,25 @@
 //! EFLAGS を作る。式は sake-ssa の [`sake_ssa::lazy::materialize`] (持ち上げと同じ式) をそのまま Wasm にした
 //! もので、EFLAGS を読むブロックが入口で呼ぶ。
 //!
-//! import: 記憶 `env.state` (ブロックと同じ状態の記憶) と表 `env.links`。export: `chain` と `flags`。
+//! 三つ目の export `call(module, state, budget) -> code` は呼び口: ホストの Wasm (sake_node.wasm) がブロックを、
+//! 言語の境 (JavaScript) を越えずに呼ぶ ([`CALL_EXPORT`])。ホストの Wasm はブロックの `run` を直に呼べない
+//! (ブロックは別の Instance で、呼び先は実行の途中で増える)。JavaScript で受けて呼ぶと、ブロックに入るたびに
+//! Wasm → JavaScript → Wasm と境を越え、実行量 (i64) は BigInt に、状態の記憶は JavaScript の配列の写しになる。
+//! `call` は、ブロックの `run` を置いた表 `env.blocks` の欄 `module` が表の外か空なら [`MISSING`] を返し (何も写さない)、
+//! そうでなければホストの記憶 `env.guest` の `state` から [`abi::STATE_BYTES`] バイトを状態の記憶の 0 へ写し、欄の関数を
+//! `run(budget)` として呼び、状態の記憶を `state` へ写し戻して返る理由の番号を返す。
+//!
+//! 四つ目の export `warm(module) -> 1 か 0` は初回呼び出し ([`WARM_EXPORT`]): V8 は関数を初めて呼ぶときにコンパイルする
+//! (遅延コンパイル、`WebAssembly.Module`・`Instance` の時間には出ない)。ホストは読み込んだブロックを表に置いた直後に
+//! `warm` を呼び、その費用を読み込みに数える (最初の実行やつなぎの呼び出しの中に紛れさせない)。`warm` は状態の記憶の
+//! EFLAGS を TF だけにし遅延したフラグを消して ([`abi::LAZY_OP`] を 0)、欄の関数を `run(1)` として呼ぶ。ブロックは入口で
+//! TF を見て何もせずに Interpret で返る (emit.rs と tier.rs の入口)。Interpret で返れば 1、他の理由なら 0 (ブロックが
+//! 命令を実行した)、欄が表の外か空なら [`MISSING`]。状態の記憶は呼び口 `call` が呼ぶたびにホストの記憶から写し直すので、
+//! 書き戻さない。
+//!
+//! import: 記憶 `env.state` (記憶 0、ブロックと同じ状態の記憶)、記憶 `env.guest` (記憶 1、ホストの記憶)、
+//! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`・`warm`。
+//! 表を import するのはこの module だけ (lint link-table-owner)。
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
@@ -41,6 +59,43 @@ pub const FLAGS_PARAMS: [ValType; 4] = [ValType::I32; 4];
 pub const FLAGS_RESULTS: [ValType; 1] = [ValType::I32];
 /// `flags` の型の番号 (この module の中)。
 const FLAGS_TYPE: u32 = 2;
+
+/// 呼び口の export の名前。
+pub const CALL_EXPORT: &str = "call";
+/// `call` の型 (ブロックの番号, ホストの記憶の中の状態の記憶の位置, 実行量) -> 返る理由の番号 (欄が無ければ [`MISSING`])。
+pub const CALL_PARAMS: [ValType; 3] = [ValType::I32, ValType::I32, ValType::I64];
+/// `call` の結果の型。
+pub const CALL_RESULTS: [ValType; 1] = [ValType::I32];
+/// `call` が、欄が表の外か空のときに返す番号。
+pub const MISSING: i32 = -1;
+/// `call` の型の番号 (この module の中)。
+const CALL_TYPE: u32 = 3;
+/// `call` の引数: ブロックの番号 (i32)。
+const CALL_MODULE: u32 = 0;
+/// `call` の引数: ホストの記憶の中の状態の記憶の位置 (i32)。
+const CALL_STATE: u32 = 1;
+/// `call` の引数: 実行量 (i64)。
+const CALL_BUDGET: u32 = 2;
+/// `call` の局所変数: 返る理由の番号 (i32)。
+const CALL_CODE: u32 = 3;
+/// 初回呼び出しの export の名前。
+pub const WARM_EXPORT: &str = "warm";
+/// `warm` の型 (ブロックの番号) -> Interpret で返れば 1、他なら 0 (欄が無ければ [`MISSING`])。
+pub const WARM_PARAMS: [ValType; 1] = [ValType::I32];
+/// `warm` の結果の型。
+pub const WARM_RESULTS: [ValType; 1] = [ValType::I32];
+/// `warm` の型の番号 (この module の中)。
+const WARM_TYPE: u32 = 4;
+/// `warm` の引数: ブロックの番号 (i32)。
+const WARM_MODULE: u32 = 0;
+/// 状態の記憶 (記憶の番号)。
+const STATE_MEMORY: u32 = 0;
+/// ホストの記憶 (記憶の番号)。
+const GUEST_MEMORY: u32 = 1;
+/// つなぎの表 (表の番号)。
+const LINKS: u32 = 0;
+/// ブロックの `run` を置く表 (表の番号)。
+const BLOCKS: u32 = 1;
 
 /// `chain` の型の番号 (この module の中)。
 const CHAIN_TYPE: u32 = 0;
@@ -68,6 +123,118 @@ pub fn table_type() -> TableType {
     TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }
 }
 
+/// ブロックの `run` を置く表の型 (ホストが作る表と、この module の import が同じ型であること)。
+///
+/// # 契約
+/// - 後: funcref の表 (初めの大きさ 0、上限なし。ホストが欄を足すたびに伸ばす) @test(the_caller_copies_the_state_around_the_block_it_calls)
+#[must_use]
+pub const fn blocks_table_type() -> TableType {
+    TableType { element_type: RefType::FUNCREF, table64: false, minimum: 0, maximum: None, shared: false }
+}
+
+/// `call` が欄の無いときに返す: [`MISSING`]。
+///
+/// # 契約
+/// - 後: MISSING を返す命令を書く
+/// - 変える: body
+fn missing(body: &mut Function) {
+    body.instruction(&Instruction::I32Const(MISSING));
+    body.instruction(&Instruction::Return);
+}
+
+/// 表 `env.blocks` の欄 (局所変数 `module`) が表の外か空なら [`MISSING`] を返す命令。
+///
+/// # 契約
+/// - 後: 欄が表の外か空なら MISSING を返し、そうでなければ何もしない命令を書く
+/// - 変える: body
+///
+/// 篩型で絞らない: 局所変数の番号はどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(&mut Function, u32) -> ())]
+fn refuse_missing(body: &mut Function, module: u32) {
+    // 表の外なら呼ばない。
+    body.instruction(&Instruction::LocalGet(module));
+    body.instruction(&Instruction::TableSize(BLOCKS));
+    body.instruction(&Instruction::I32GeU);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    missing(body);
+    body.instruction(&Instruction::End);
+    // 欄が空なら呼ばない。
+    body.instruction(&Instruction::LocalGet(module));
+    body.instruction(&Instruction::TableGet(BLOCKS));
+    body.instruction(&Instruction::RefIsNull);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    missing(body);
+    body.instruction(&Instruction::End);
+}
+
+/// 状態の記憶の 0 からの欄 `offset` に `value` を書く命令。
+///
+/// # 契約
+/// - 後: 状態の記憶の `offset` の語を `value` にする命令を書く
+/// - 変える: body
+///
+/// 篩型で絞らない: 欄と語はどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
+fn store_state_word(body: &mut Function, offset: u32, value: u32) {
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::I32Const(value.cast_signed()));
+    body.instruction(&Instruction::I32Store(crate::emit::at(offset, 2)));
+}
+
+/// 初回呼び出し `warm` の本体。
+///
+/// # 契約
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶の EFLAGS を TF だけ、LAZY_OP を 0 にして欄の関数を `run(1)` として呼び、Interpret で返れば 1、他なら 0 を返す本体 @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(the_first_call_answers_zero_when_the_block_runs_instructions) @test(the_first_call_answers_missing_for_an_empty_or_outside_slot)
+fn warm_body() -> Function {
+    let mut body = Function::new([]);
+    refuse_missing(&mut body, WARM_MODULE);
+    store_state_word(&mut body, abi::LAZY_OP, 0);
+    store_state_word(&mut body, abi::FLAGS, sake_cpu::Flags::TF);
+    body.instruction(&Instruction::I64Const(1));
+    body.instruction(&Instruction::LocalGet(WARM_MODULE));
+    body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
+    body.instruction(&Instruction::I32Const(Code::Interpret.number()));
+    body.instruction(&Instruction::I32Eq);
+    body.instruction(&Instruction::End);
+    body
+}
+
+/// 状態の記憶の [`abi::STATE_BYTES`] バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
+///
+/// # 契約
+/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で STATE_LEN バイトを写す命令を書く
+/// - 変える: body
+fn copy_state(body: &mut Function, to_block: bool) {
+    if to_block {
+        body.instruction(&Instruction::I32Const(0));
+        body.instruction(&Instruction::LocalGet(CALL_STATE));
+    } else {
+        body.instruction(&Instruction::LocalGet(CALL_STATE));
+        body.instruction(&Instruction::I32Const(0));
+    }
+    body.instruction(&Instruction::I32Const(abi::STATE_BYTES.cast_signed()));
+    let (dst_mem, src_mem) = if to_block { (STATE_MEMORY, GUEST_MEMORY) } else { (GUEST_MEMORY, STATE_MEMORY) };
+    body.instruction(&Instruction::MemoryCopy { src_mem, dst_mem });
+}
+
+/// 呼び口 `call` の本体。
+///
+/// # 契約
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体 @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot)
+fn call_body() -> Function {
+    let mut body = Function::new([(1, ValType::I32)]);
+    refuse_missing(&mut body, CALL_MODULE);
+    copy_state(&mut body, true);
+    body.instruction(&Instruction::LocalGet(CALL_BUDGET));
+    body.instruction(&Instruction::LocalGet(CALL_MODULE));
+    body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
+    body.instruction(&Instruction::LocalSet(CALL_CODE));
+    copy_state(&mut body, false);
+    body.instruction(&Instruction::LocalGet(CALL_CODE));
+    body.instruction(&Instruction::End);
+    body
+}
+
 /// つながらないときに返す: Next。
 ///
 /// # 契約
@@ -81,22 +248,33 @@ fn give_up(body: &mut Function) {
 /// つなぎの module。
 ///
 /// # 契約
-/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(chained_calls_returns_and_jumps_match_at_every_budget)
+/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
 #[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function(PARAMS, RESULTS);
     types.ty().function([ValType::I64], [ValType::I32]);
     types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
+    types.ty().function(CALL_PARAMS, CALL_RESULTS);
+    types.ty().function(WARM_PARAMS, WARM_RESULTS);
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
+    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
     imports.import("env", "links", EntityType::Table(table_type()));
+    imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
     let mut functions = FunctionSection::new();
     functions.function(CHAIN_TYPE);
     functions.function(FLAGS_TYPE);
+    functions.function(CALL_TYPE);
+    functions.function(WARM_TYPE);
     let mut exports = ExportSection::new();
     exports.export(EXPORT, ExportKind::Func, 0);
     exports.export(FLAGS_EXPORT, ExportKind::Func, 1);
+    exports.export(CALL_EXPORT, ExportKind::Func, 2);
+    exports.export(WARM_EXPORT, ExportKind::Func, 3);
     let mut body = Function::new([(1, ValType::I32)]);
     // 実行量が尽きていれば移らない。
     body.instruction(&Instruction::LocalGet(REMAINING));
@@ -121,18 +299,20 @@ pub fn module() -> Vec<u8> {
     body.instruction(&Instruction::End);
     // 欄が空なら移らない。
     body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::TableGet(0));
+    body.instruction(&Instruction::TableGet(LINKS));
     body.instruction(&Instruction::RefIsNull);
     body.instruction(&Instruction::If(BlockType::Empty));
     give_up(&mut body);
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::LocalGet(REMAINING));
     body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: 0 });
+    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });
     body.instruction(&Instruction::End);
     let mut code = CodeSection::new();
     code.function(&body);
     code.raw(FLAGS_BODY);
+    code.function(&call_body());
+    code.function(&warm_body());
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()
@@ -146,6 +326,9 @@ pub fn module() -> Vec<u8> {
 /// - 前: 局所変数 `flags` は記憶の EFLAGS の欄の値 @caller
 /// - 後: 遅延していれば、局所変数 `flags` と記憶の EFLAGS の欄を作った EFLAGS にし、LAZY_OP を 0 にする命令を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: body.bytes, body.depth
+///
+/// 篩型で絞らない: 局所変数と関数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
+#[flux_rs::spec(fn(&mut crate::body::Body, u32, u32) -> ())]
 pub(crate) fn materialize(body: &mut crate::body::Body, flags: u32, function: u32) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Load(crate::emit::at(abi::LAZY_OP, 2)));

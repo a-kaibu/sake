@@ -1,0 +1,105 @@
+dragaccept: start
+class=0x00000001
+window=0x00000001 exstyle=0x00000100
+on.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000002 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000001 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+  ret msg=0x0000007d result=0x00000000
+on error=0x00000000 exstyle=0x00000110 error=0x000004d2
+on.again.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000110 new=0x00000110
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000110 new=0x00000110
+  ret msg=0x0000007d result=0x00000000
+on.again error=0x000004d2 exstyle=0x00000110 error=0x000004d2
+off.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000110 new=0x00000100
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000110 new=0x00000100
+  ret msg=0x0000007d result=0x00000000
+off error=0x000004d2 exstyle=0x00000100 error=0x000004d2
+off.again.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000100
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000100
+  ret msg=0x0000007d result=0x00000000
+off.again error=0x000004d2 exstyle=0x00000100 error=0x000004d2
+destroy=0x00000001
+framed window=0x00000001
+framed.drawmenubar.call
+  proc msg=0x00000046 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000046 result=0x00000000
+  proc msg=0x00000083 error=0x000004d2 wparam=0x00000001
+  ret msg=0x00000083 result=0x00000000
+  proc msg=0x00000047 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000047 result=0x00000000
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000002 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+framed.drawmenubar result=0x00000001 error=0x000004d2
+framed.on.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007d result=0x00000000
+framed.on error=0x000004d2 exstyle=0x00000110 error=0x000004d2
+destroy=0x00000001
+activated window=0x00000001
+activated.ncactivate.call
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000002 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+  proc msg=0x0000007f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret msg=0x0000007f result=0x00000000
+activated.ncactivate result=0x00000001 error=0x000004d2
+activated.drawmenubar.call
+  proc msg=0x00000046 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000046 result=0x00000000
+  proc msg=0x00000083 error=0x000004d2 wparam=0x00000001
+  ret msg=0x00000083 result=0x00000000
+  proc msg=0x00000047 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000047 result=0x00000000
+activated.drawmenubar result=0x00000001 error=0x000004d2
+activated.on.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007d result=0x00000000
+activated.on error=0x000004d2 exstyle=0x00000110 error=0x000004d2
+destroy=0x00000001
+styled window=0x00000001
+styled.on.call
+  proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+  ret msg=0x0000007c result=0x00000000
+  proc msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000110
+    proc msg=0x0000007f error=0x000004d2 wparam=0x00000002 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+    proc msg=0x0000007f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+    proc msg=0x0000007f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+    ret msg=0x0000007f result=0x00000000
+  ret msg=0x0000007d result=0x00000000
+styled.on error=0x000004d2 exstyle=0x00000110 error=0x000004d2
+styled.ncactivate.call
+styled.ncactivate result=0x00000001 error=0x000004d2
+styled.drawmenubar.call
+  proc msg=0x00000046 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000046 result=0x00000000
+  proc msg=0x00000083 error=0x000004d2 wparam=0x00000001
+  ret msg=0x00000083 result=0x00000000
+  proc msg=0x00000047 error=0x000004d2 wparam=0x00000000
+  ret msg=0x00000047 result=0x00000000
+styled.drawmenubar result=0x00000001 error=0x000004d2
+destroy=0x00000001
+dragaccept: end

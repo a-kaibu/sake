@@ -3,7 +3,7 @@
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::global;
+use crate::win::kernel32::{global, heap};
 
 use super::Ole32;
 
@@ -14,6 +14,9 @@ use super::Ole32;
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(u32, u32), End>)]
 pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
@@ -27,8 +30,75 @@ pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str,
 /// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(), End>)]
 pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+}
+
+/// プロセスのヒープから `size` バイトのブロックを取る (IMalloc::Alloc)。
+///
+/// # 契約
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// プロセスのヒープの使っているブロック `start` の頼まれた大きさ (IMalloc::GetSize・DidAlloc)。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `None`
+/// - 後: ブロックに最後に頼まれた大きさ @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Option<u32>)]
+pub(super) fn heap_size(ctx: &mut Ctx<'_, '_, Ole32>, start: u32) -> Option<u32> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::size_of(&Ctx::new(win, env, at), start)
+}
+
+/// プロセスのヒープの使っているブロック `start` を `size` バイトへ伸縮する (IMalloc::Realloc)。
+///
+/// # 契約
+/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
+/// - 拒む: 確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す) @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Ole32>, start: u32, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::resize_bytes(&mut Ctx::new(win, env, at), start, size, false, true)
+}
+
+/// プロセスのヒープの使っているブロック `start` を解放する (IMalloc::Free)。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを解放して `true` @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> bool)]
+pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Ole32>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }

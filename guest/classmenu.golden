@@ -1,0 +1,32 @@
+classmenu: start
+register=0x00000001
+overlapped.msg=0x00000024
+overlapped.msg=0x00000081
+overlapped.msg=0x00000083
+overlapped.msg=0x00000093
+overlapped.msg=0x00000094
+overlapped.msg=0x00000094
+overlapped.msg=0x00000001
+overlapped.made=0x00000001 menu=0x00000001
+overlapped.window=0x00000000,0x00000000,0x00000280,0x000001e0
+overlapped.client=0x00000000,0x00000000,0x00000270,0x000001a5
+overlapped.style=0x04ca0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+popup.msg=0x00000081
+popup.msg=0x00000083
+popup.msg=0x00000093
+popup.msg=0x00000094
+popup.msg=0x00000094
+popup.msg=0x00000001
+popup.msg=0x00000005
+popup.msg=0x00000003
+popup.made=0x00000001 menu=0x00000001
+popup.window=0x00000000,0x00000000,0x00000280,0x000001e0
+popup.client=0x00000000,0x00000000,0x00000270,0x000001a5
+popup.style=0x86ca0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+classmenu: exit

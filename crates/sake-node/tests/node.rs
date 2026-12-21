@@ -3,8 +3,9 @@
 //! 等しく、縦断シナリオは Windows 実機の出力 (`guest/headless.golden`) と同じであることを
 //! 確かめる。
 //!
-//! sake_node.wasm は scripts/ci/test.sh が試験の前に作る
-//! (`cargo build -p sake-node --target wasm32-unknown-unknown --release`)。
+//! sake_node.wasm は試験が今のソースから作り直す (`cargo build -p sake-node --target wasm32-unknown-unknown --release`。
+//! scripts/ci/test.sh が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
+//! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
 
 #[cfg(test)]
 mod node {
@@ -20,8 +21,15 @@ mod node {
     }
 
     fn wasm() -> PathBuf {
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        let status = Command::new(cargo)
+            .current_dir(repository())
+            .args(["build", "-q", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown", "--release"])
+            .status()
+            .unwrap();
+        assert!(status.success(), "sake_node.wasm を作れない ({status})。rustup target add wasm32-unknown-unknown が要る");
         let path = repository().join("target/wasm32-unknown-unknown/release/sake_node.wasm");
-        assert!(path.exists(), "{} が無い。scripts/ci/test.sh で作る", path.display());
+        assert!(path.exists(), "{} が無い", path.display());
         path
     }
 
@@ -29,7 +37,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -104,7 +112,7 @@ mod node {
                 .arg(wasm())
                 .arg(dir.join("headless.exe"))
                 .arg(&dir)
-                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--fresh-blocks", "--args", "kernel32!Write*", "--args-limit", "1"])
+                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--args", "kernel32!Write*", "--args-limit", "1"])
                 .args(extra)
                 .output()
                 .unwrap();
@@ -134,12 +142,12 @@ mod node {
         }
     }
 
-    /// ブロックの module のバイト列を毎回違えても (性能のゲートの測り方、V8 が機械語を使い回さない)、
-    /// 出力は Windows 実機と同じで、読み込んだ module はどれも初回呼び出しを済ませ、全て返る。
+    /// 同じプロセスで繰り返しても (ブロックの module のバイト列はいつも違え、V8 が機械語を使い回さない)、出力は
+    /// Windows 実機と同じで、読み込んだ module の関数はどれも初回呼び出し (つなぎの module の warm) を済ませ、全て返る。
     #[test]
     fn fresh_block_bytes_run_the_same_as_windows() {
         let dir = guests("fresh");
-        let fresh = run_args(&dir, "headless.exe", false, &["--fresh-blocks", "--repeat", "2"]);
+        let fresh = run_args(&dir, "headless.exe", false, &["--repeat", "2"]);
         let exit = i32::try_from(HEADLESS_EXIT).unwrap();
         assert_eq!(fresh.code, Some(exit));
         assert_eq!(String::from_utf8_lossy(&fresh.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN).repeat(2));
@@ -148,7 +156,7 @@ mod node {
     }
 
     /// 一つのプロセスに node/sake.mjs の写しが二つあっても (性能のゲートの前後の比較は変更前のリポジトリの
-    /// sake.mjs も読み込む)、交互に作った freshBlocks のバイト列は全て違い、どれも Wasm の module として読める。
+    /// sake.mjs も読み込む)、交互に作った fresh なバイト列は全て違い、どれも Wasm の module として読める。
     /// 写しごとに番号を数えると、変更前が変更後と同じバイト列を読み込み V8 の機械語を使い回して、変更前だけが
     /// 速く測れる (前後の比較が変更の無い PR でも 1.15 を超えた)。
     #[test]
@@ -180,6 +188,15 @@ process.stdout.write(`${seen.size}
             .unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "128");
+    }
+
+    /// 性能のゲートの前後の比較の子プロセス (`bench.mjs --ab`) は、背景のスレッドのある Node では測らずに失敗する
+    /// (背景のコンパイル・GC の終わる時機で比が揺れ、変えていない PR が落ちる)。親は `--single-threaded` で動かす。
+    #[test]
+    fn the_ab_child_refuses_to_measure_with_background_threads() {
+        let output = Command::new("node").arg(repository().join("node/bench.mjs")).args(["--ab", "sake_node.wasm", "guests", ".", "headless", "1"]).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("--single-threaded"), "{}", String::from_utf8_lossy(&output.stderr));
     }
 
     fn url(path: &Path) -> String {
@@ -387,6 +404,16 @@ process.stdout.write(`${seen.size}
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::CLOCK_GOLDEN));
     }
 
+    /// Node のホストの記憶域 (node:fs) でファイルの長さを変える (SetEndOfFile) 答えも Windows 実機と同じ。
+    #[test]
+    fn the_setend_scenario_on_node_matches_windows() {
+        let dir = guests("setend");
+        let translated = run(&dir, "setend.exe", false);
+        let exit = i32::try_from(sake_testkit::SETEND_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::SETEND_GOLDEN));
+    }
+
     /// Node のホストの記憶域 (node:fs) でディレクトリを作る・消す、ファイルを消す答えも Windows 実機と同じ。
     #[test]
     fn the_folders_scenario_on_node_matches_windows() {
@@ -408,18 +435,24 @@ process.stdout.write(`${seen.size}
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FINDFILE_GOLDEN));
     }
 
-    /// Node のホストも名前の大文字と小文字を ASCII の外まで畳んで照合する (実ホストの fold_name と同じ):
-    /// 932 の「ａｂ.txt」で、置いてある「ＡＢ.txt」を開ける。
+    /// Node のホストも名前を Windows 実機の大文字の表で照合する (実ホストの fold_name と同じ表を sake_fold_unit で
+    /// 使う): 932 の「ａｂ.txt」で、置いてある「ＡＢ.txt」を開ける。JavaScript の toLowerCase では同じになる
+    /// Kelvin 記号 (U+212A) と k は Windows では別の名前なので、「k.txt」だけを置いて Kelvin 記号の名前は開けない
+    /// (guest/namecase.golden)。
     #[test]
-    fn node_names_are_matched_with_unicode_case_folding() {
+    fn node_names_are_matched_with_the_measured_upper_table() {
         use sake_testkit::synth::{Arg, Call, program};
         let dir = guests("fold");
         std::fs::write(dir.join("ＡＢ.txt"), b"wide").unwrap();
-        let open = Call::kernel32("CreateFileA", &[Arg::Data(0), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
-        let calls = [Call::kernel32("SetLastError", &[Arg::Value(5)]), open, Call::kernel32("GetLastError", &[])];
-        std::fs::write(dir.join("fold.exe"), program(&calls, b"C:\\\x82\x81\x82\x82.txt\0")).unwrap();
-        for reference in [false, true] {
-            assert_eq!(run(&dir, "fold.exe", reference).code, Some(0), "reference={reference}");
+        std::fs::write(dir.join("k.txt"), b"k").unwrap();
+        let open = |name: u32| Call::kernel32("CreateFileW", &[Arg::Data(name), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+        let wide = |text: &str| text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        for (name, code) in [("C:\\ａｂ.txt", 0), ("C:\\\u{212A}.txt", 2)] {
+            let calls = [Call::kernel32("SetLastError", &[Arg::Value(5)]), open(0), Call::kernel32("GetLastError", &[])];
+            std::fs::write(dir.join("fold.exe"), program(&calls, &wide(name))).unwrap();
+            for reference in [false, true] {
+                assert_eq!(run(&dir, "fold.exe", reference).code, Some(code), "{name} reference={reference}");
+            }
         }
     }
 

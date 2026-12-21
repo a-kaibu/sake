@@ -405,7 +405,7 @@ pub fn pages(golden: &str) -> Result<String, String> {
     let mut out = String::from("// guest/cp932.golden から crates/sake/build/cp932.rs が作った表。手で書き換えない。\n\n");
     let fail = |error: std::fmt::Error| error.to_string();
     let cpinfo = golden.lines().find_map(|line| line.strip_prefix("cpinfo=1 ")).ok_or("cpinfo=1 の行が無い")?;
-    writeln!(out, "/// GetCPInfo(932) の CPINFO。\nstatic CP932_INFO: PageInfo = {};\n", page_info(cpinfo)?).map_err(fail)?;
+    writeln!(out, "/// GetCPInfo(932) の CPINFO。\npub(crate) static CP932_INFO: PageInfo = {};\n", page_info(cpinfo)?).map_err(fail)?;
     let mut rows = Vec::new();
     for line in golden.lines() {
         let Some(rest) = line.strip_prefix("api.page.") else { continue };

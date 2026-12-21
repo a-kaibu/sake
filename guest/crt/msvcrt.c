@@ -49,6 +49,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&heap_lock);
         locks_start();
+        mbctype_start();
         lowio_start();
         return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }

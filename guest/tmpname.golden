@@ -1,0 +1,26 @@
+tmpname: start
+unique.ret=0x0000001a error=0x000004d2
+unique.name=1A.tmp
+unique.file=0x00000000
+prefix3.ret=0x00002345 error=0x000004d2
+prefix3.name=abc2345.tmp
+prefix3.file=0x00000000
+prefix_upper.ret=0x0000beef error=0x000004d2
+prefix_upper.name=AbBEEF.tmp
+prefix_upper.file=0x00000000
+missing_dir.ret=0x00000000 error=0x0000010b
+missing_dir.name=x
+fresh.ret_in_ticks=0x00000001 error=0x00000000
+fresh.name_hex=0x00000001
+fresh2.ret_in_ticks=0x00000001 error=0x00000000
+fresh2.name_hex=0x00000001
+fresh2.file=0x00000001 delete=0x00000001
+fresh2.next=0x00000001
+fresh.file=0x00000001 delete=0x00000001
+fresh_missing.ret_in_ticks=0x00000000 error=0x0000010b
+fresh_missing.name_hex=0x00000000
+windows.ret_in_ticks=0x00000001 error=0x00000000
+windows.name_hex=0x00000001
+windows.file=0x00000001 delete=0x00000001
+rmdir=0x00000001
+tmpname: exit

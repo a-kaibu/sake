@@ -5,6 +5,7 @@ use super::{ceil_div, floor_div};
 /// 床の商 f は f·d ≦ a < (f+1)·d、天井の商 c は (c-1)·d < a ≦ c·d (d が負なら向きが逆)。広い整数で確かめる。
 /// 型ごとの本体は同じマクロなので、全ての値を尽くせる i8 で確かめる (i32 以上は乗算の式が SAT に重い)。
 #[kani::proof]
+#[kani::unwind(1)]
 fn division_brackets_the_quotient() {
     let (value, divisor): (i8, i8) = kani::any();
     kani::assume(divisor != 0 && !(value == i8::MIN && divisor == -1));

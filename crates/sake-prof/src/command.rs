@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake_host_native::{MeterClock, NativeHost, read_program};
+use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake::trace::{self, ReplayError, Trace, text};
 use sake_meter::capture::Capture;
@@ -21,7 +21,7 @@ use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
 use crate::alloc::Counting;
 use crate::fetch;
-use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, Measure, parse};
+use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, HostClock, Measure, parse};
 use crate::triage::triage;
 use crate::mirror::{Archive, find, line};
 use crate::report::{diff, folded, top};
@@ -115,12 +115,15 @@ fn recorder(measure: &Measure) -> Recorder<MeterClock, Counting> {
 /// 計測して進め、記録を書いて表を出す。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
+/// - 拒む: 実行ファイルか `--fonts` の機械のフォントを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
 /// - 後: 実行の結果 (記録は `measure.out` に書いた)
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, Failure> {
-    let files = read_program(exe).map_err(Failure::Usage)?;
+    let mut files = read_program(exe).map_err(Failure::Usage)?;
+    if let Some(dir) = &measure.fonts {
+        files.fonts = read_fonts(dir).map_err(Failure::Usage)?;
+    }
     let (outcome, profile) = files
         .with(|program| {
             let recorder = recorder(measure);
@@ -194,9 +197,13 @@ fn execute(command: Command) -> Result<u8, String> {
         }
     };
     match command {
-        Command::Run { exe, measure, root, steps, code_page, bench, record } => {
+        Command::Run { exe, measure, root, steps, code_page, bench, record, clock } => {
             let root = root.unwrap_or_else(|| exe.parent().map_or_default(Path::to_path_buf));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
+            let host = match clock {
+                HostClock::Real => host,
+                HostClock::Virtual => host.with_virtual_clock(),
+            };
             let defaults = Options::default();
             let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), ..defaults };
             failure(measured(&exe, &measure, Drive::Run { host, options, record: record.as_deref() }).map(|outcome| finish(&outcome, bench)))

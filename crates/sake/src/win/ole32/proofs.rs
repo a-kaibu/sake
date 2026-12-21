@@ -4,6 +4,7 @@ use super::com::{Released, released};
 
 /// IUnknown::Release の参照の数え方: 任意の u32 の参照の数で、0 は拒み、1 は最後、他は一つ減らした残り。
 #[kani::proof]
+#[kani::unwind(1)]
 fn ole_release_count() {
     let refs: u32 = kani::any();
     match released(refs) {

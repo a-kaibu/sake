@@ -10,6 +10,7 @@
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
 pub mod keys;
+pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(crate) mod track;
 
@@ -18,7 +19,7 @@ use kome::{ProcessId, ThreadId};
 
 use keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
-use super::{Hwnd, Message, Point, millis};
+use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
@@ -113,8 +114,8 @@ pub struct Click {
     pub button: Button,
     /// ウィンドウ。
     pub hwnd: Hwnd,
-    /// 時刻 (ミリ秒)。
-    pub time: u32,
+    /// 時刻 (GetTickCount の値)。
+    pub time: TickCount,
     /// 位置 (画面の座標)。
     pub pt: Point,
 }
@@ -207,6 +208,9 @@ impl Desktop {
     /// # 契約
     /// - 後: 押している左・右・中のボタンと Shift・Ctrl の MK_* の組 (非同期の状態) @test(the_input_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn mk(&self) -> u32 {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut mk = 0;
@@ -221,6 +225,9 @@ impl Desktop {
     /// # 契約
     /// - 後: 前より一つ大きい通し番号 (入力の順を決める)
     /// - 変える: self.serial
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     const fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
@@ -268,6 +275,9 @@ impl super::User {
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 画面の点をクライアントの左上からの座標にした lParam
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Point) -> Result<u32, End>)]
 fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     Ok(point_lparam(client.to_client(pt)))
@@ -278,6 +288,9 @@ fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
 /// # 契約
 /// - 後: 下位 16 ビットが横、上位 16 ビットが縦の lParam (各々の下位 16 ビット) @test(the_input_scenario_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Point) -> u32)]
 pub fn point_lparam(pt: Point) -> u32 {
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;
     low(pt.y) << 16 | low(pt.x)
@@ -291,10 +304,13 @@ pub fn point_lparam(pt: Point) -> u32 {
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 通し番号を取り、待ち行列を作った後で止まる
 /// - 順序: 列へ積んでからスレッドを起こす
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Hwnd, (u32, u32, u32), Kind) -> Result<(), End>)]
 fn queue_input(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
     let pt = user.desktop.cursor;
-    let time = millis(env.kernel.now());
+    let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
     super::msg::ensure_queue(user, process, env, thread)?;
@@ -417,6 +433,9 @@ fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
 ///
 /// # 契約
 /// - 後: ボタンの押したか離したかの WM_*BUTTONDOWN・WM_*BUTTONUP
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Button, bool) -> u32)]
 const fn button_message(button: Button, down: bool) -> u32 {
     let base = match button {
         Button::Left => WM_LBUTTONDOWN,
@@ -446,6 +465,9 @@ const fn button_vk(button: Button) -> Vk {
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — カーソルを動かした後で積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, i32, i32) -> Result<(), End>)]
 pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
     if pt == user.desktop.cursor {
@@ -463,6 +485,7 @@ pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i3
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+    win.quiet_ended(env)?;
     inject_event(&mut win.user32, win.core.process, env, event)
 }
 
@@ -509,6 +532,9 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒む
 /// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Vk, Scan, bool, Option<u16>) -> Result<(), End>)]
 fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
     let was_down = user.desktop.keys.down(side.unwrap_or(generic));
@@ -526,6 +552,9 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
 ///
 /// # 契約
 /// - 後: Z 順の変化の WINDOWPOS の段の引数
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
 const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
 }
@@ -536,6 +565,9 @@ const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 /// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Vec<Step>, End>)]
 pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
     let rect = window.window;
@@ -558,6 +590,9 @@ pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result
 /// # 契約
 /// - 後: WM_NCACTIVATE (0 は扱わない)・WM_ACTIVATE・WM_ACTIVATEAPP・フォーカスを外すの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Hwnd, u32) -> Vec<Step>)]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
         Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
@@ -613,11 +648,22 @@ pub fn deliver(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
     Ok(())
 }
 
+/// `window` のクライアントの全体を更新の領域にして消去を求める。
+///
+/// # 契約
+/// - 後: 更新の領域はクライアントの全体、消去を求める
+/// - 変える: window
+fn invalidate_all(window: &mut super::Window) {
+    let (width, height) = window.client.size();
+    window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+    window.erase = true;
+}
+
 /// 状態を変える段を処理する。
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える @test(the_gui_scenario_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -625,9 +671,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Show(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
-            let (width, height) = window.client.size();
-            window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
-            window.erase = true;
+            invalidate_all(window);
             window.style |= super::api::WS_VISIBLE;
             user.desktop.raise(hwnd);
         }
@@ -655,6 +699,9 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             user.desktop.behind = false;
         }
         Effect::Arranged => mouse_move(user, process, env)?,
+        Effect::Invalidate(hwnd) => {
+            invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
+        }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.update = Region::default();
@@ -665,6 +712,14 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
                 entry.bar.inactive = inactive;
             }
         }
+        Effect::Unplace(hwnd) => {
+            user.placing.remove(&hwnd);
+        }
+        Effect::ExStyle { hwnd, value } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.ex_style = value;
+            }
+        }
     }
     Ok(())
 }
@@ -673,6 +728,9 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
 ///
 /// # 契約
 /// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&crate::win::Core, ThreadId, u32) -> bool)]
 pub(super) fn own_thread_is(core: &crate::win::Core, thread: ThreadId, id: u32) -> bool {
     core.threads.get(&thread).is_some_and(|entry| entry.id == id)
 }

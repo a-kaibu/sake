@@ -1,4 +1,4 @@
-//! 論理パレット: CreatePalette・GetPaletteEntries・SelectPalette・RealizePalette と、GetObjectA のパレット。
+//! 論理パレット: CreatePalette・CreateHalftonePalette・GetPaletteEntries・SelectPalette・RealizePalette と、GetObjectA のパレット。
 //!
 //! 全て Windows 実機 (guest/palette.golden、32 ビットの画面) で測った。項目は PALETTEENTRY の 4 バイトをそのまま
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
@@ -18,15 +18,17 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// 論理パレットの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "CreatePalette", create_palette),
     api!(Gdi32, "GetPaletteEntries", get_palette_entries),
     api!(Gdi32, "SelectPalette", select_palette),
     api!(Gdi32, "RealizePalette", realize_palette),
     api!(Gdi32, "SetPaletteEntries", set_palette_entries),
+    api!(Gdi32, "CreateHalftonePalette", create_halftone_palette),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/halftone_table.rs"));
 /// LOGPALETTE の版。
 const VERSION: u16 = 0x300;
 /// 作れると測った項目の数の上限。
@@ -41,6 +43,9 @@ const MEASURED_OBJECT: u32 = 124;
 /// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す。見出しを読めなければ access violation。項目が (一部でも) 読めなければ 0 @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CreatePalette";
     if logical == 0 {
@@ -70,10 +75,30 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
+/// - 拒む: 画面の DC でも NULL でもない DC なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 測った 256 項目 [`HALFTONE_ENTRIES`] の論理パレットを作ってハンドルを返す。画面の DC と NULL で同じで、最後のエラーは変えない (Windows 実機 guest/halftone.golden) @test(sake::guests halftone::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
+fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "CreateHalftonePalette";
+    if dc != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc)?.surface, Surface::Screen) {
+        return Err(unsupported(API, Gdi32Case::HalftoneOtherDc));
+    }
+    let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec())).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
 /// - 拒む: パレットでない GDI のオブジェクト、NULL の出力先で 0 でない始め、項目の数より後の始め、書けない出力先なら `End`
 /// - 後: GDI のオブジェクトでないハンドル (消したパレットなど) は 0 と ERROR_INVALID_HANDLE。出力先が NULL なら項目の数。他は `start` からの項目を `count` 個まで (項目の終わりまで) 書いてその数を返す。最後のエラーは変えない @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetPaletteEntries";
     let entries = match ctx.dll().palette(Hgdi(palette)) {
@@ -108,6 +133,9 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
 /// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SelectPalette";
     if ctx.dll().palette(Hgdi(palette)).is_none() {
@@ -127,6 +155,9 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32))
 /// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetPaletteEntries";
     if ctx.dll().palette(Hgdi(palette)).is_none() {
@@ -158,6 +189,9 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 /// - 後: 32 ビットの画面の DC と既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
     match ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
@@ -176,6 +210,9 @@ fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, E
 /// - 後: 出力先が NULL なら 2。大きさが 2 より小さければ何も書かずに 0。他は項目の数を WORD で書いて 2 (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &[u32], u32, u32) -> Result<Reply, End>)]
 pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if size > MEASURED_OBJECT {
@@ -198,6 +235,9 @@ pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, entries: &[u32], size: 
 ///
 /// # 契約
 /// - 後: `entries` の長さ (u16 の最大で止まる) @test(the_palette_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u32]) -> u16)]
 fn count_of(entries: &[u32]) -> u16 {
     entries.iter().fold(0, |count: u16, _| count.saturating_add(1))
 }

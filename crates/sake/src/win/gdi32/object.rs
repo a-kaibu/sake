@@ -10,6 +10,8 @@ use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
+use super::surface::Depth;
+use crate::win::pixels::Masks;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -27,6 +29,11 @@ pub static APIS: [Api; 4] = [
 
 /// BITMAP の大きさ。
 const BITMAP_LEN: u32 = 24;
+/// DIBSECTION の大きさ (BITMAP、BITMAPINFOHEADER、dsBitfields、dshSection、dsOffset)。
+const DIBSECTION_LEN: u32 = 84;
+/// BI_RGB・BI_BITFIELDS。
+const BI_RGB: u32 = 0;
+const BI_BITFIELDS: u32 = 3;
 /// LOGBRUSH の大きさ。
 const LOGBRUSH_LEN: u32 = 12;
 /// ブラシの GetObjectA で測った最も小さい大きさ。
@@ -37,6 +44,8 @@ const MEASURED_COLORSPACE: [u32; 2] = [0, 124];
 const OBJ_PEN: u32 = 1;
 const OBJ_BRUSH: u32 = 2;
 const OBJ_PAL: u32 = 5;
+/// OBJ_DC (CreateDCA の表示の装置の DC、guest/createdc.golden)。
+const OBJ_DC: u32 = 3;
 const OBJ_FONT: u32 = 6;
 const OBJ_BITMAP: u32 = 7;
 const OBJ_REGION: u32 = 8;
@@ -48,6 +57,9 @@ const OBJ_COLORSPACE: u32 = 14;
 /// - 後: 標準のオブジェクトのハンドル。NULL を返すと測った番号 (-1・9・0x7FFFFFFF) は 0。最後のエラーは変えない @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Reply, End> {
     if ctx.dll().absent_stock(index) {
         return Ok(Reply::Return(0));
@@ -58,11 +70,17 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
 
 /// # 契約
 /// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
-/// - 後: ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows)
+/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GetObjectType";
+    if ctx.dll().display(Hgdi(object)).is_some() {
+        return Ok(Reply::Return(OBJ_DC));
+    }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
     let kind = ctx.dll().get(Hgdi(object)).map(kind_of);
     if object == 0 && kind.is_none() {
@@ -80,6 +98,9 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Repl
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetCurrentObject";
     if dc == 0 {
@@ -105,6 +126,9 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
 /// # 契約
 /// - 拒む: 画面とウィンドウの DC なら `None`
 /// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Object) -> Option<u32>)]
 const fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
@@ -121,18 +145,34 @@ const fn kind_of(object: &Object) -> Option<u32> {
     }
 }
 
+/// 消したフォントの GetObjectA の答え。
+///
 /// # 契約
-/// - 拒む: DC・選んだまま消したペン・GDI のオブジェクトでない値、種類ごとの測っていない大きさ (ブラシは 1 から 7、DIB は 24 以外と NULL、装置のビットマップは NULL、フォントは 28 より小さいか 124 より大きい、色空間は 0 と 124 以外)、書けない出力先なら `End`
-/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`。既定のビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。DIB は大きさ 24 で BITMAP (型 0、幅、正の高さ、行の幅、planes 1 とビット数、画素の場所) を書いて 24。装置のビットマップは `device_bitmap_object`。既定の色空間は 0 と ERROR_INSUFFICIENT_BUFFER @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 拒む: DC に選んだままなら `DeletedFont`
+/// - 後: どの DC にも選んでいなければ 0 (何も書かない。Windows 実機 guest/dialog.golden の font.after) @test(sake::guests dialog::the_default_host_matches_windows) @kani(gdi_deleted_font_object)
+///
+/// 篩型で絞らない: 答えは定数 (証明 gdi_deleted_font_object が確かめる)
+#[flux_rs::spec(fn(bool) -> Result<u32, Gdi32Case>)]
+pub const fn deleted_font(selected: bool) -> Result<u32, Gdi32Case> {
+    if selected { Err(Gdi32Case::DeletedFont) } else { Ok(0) }
+}
+
+/// # 契約
+/// - 拒む: DC・選んだまま消したペンとフォント・GDI のオブジェクトでない値、種類ごとの測っていない大きさ (ブラシは 1 から 7、DIB は 24 以外と NULL、装置のビットマップは NULL、フォントは 28 より小さいか 124 より大きい、色空間は 0 と 124 以外)、書けない出力先なら `End`
+/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`。既定のビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。DIB は大きさ 24 で BITMAP (型 0、幅、正の高さ、行の幅、planes 1 とビット数、画素の場所) を書いて 24。装置のビットマップは `device_bitmap_object`。既定の色空間は 0 と ERROR_INSUFFICIENT_BUFFER。どの DC にも選んでいない消したフォントは 0 (最後のエラーは変えない) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
     let words = match ctx.dll().get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
         Shape::NotObject => return Err(unsupported(API, Gdi32Case::NotDcOrGdiObject)),
         Shape::DeletedPen => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
-        Shape::DeletedFont => return Err(unsupported(API, Gdi32Case::DeletedFont)),
+        // どの DC にも選んでいない消したフォントは 0 (Windows 実機 guest/dialog.golden の font.after: ダイアログが消した書体)。
+        Shape::DeletedFont => return deleted_font(ctx.dll().selected(Hgdi(object), |state| state.font)).map(Reply::Return).map_err(|case| unsupported(API, case)),
         Shape::Pen(pen) => return pen::pen_object(ctx, pen, size, out),
         Shape::Font(font) => return font::font_object(ctx, &font, size, out),
         Shape::Palette(entries) => return palette::palette_object(ctx, &entries, size, out),
@@ -142,8 +182,9 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
         Shape::ColorSpace => return Err(unsupported(API, Gdi32Case::ColorSpaceOtherSize)),
         Shape::DefaultBitmap => return default_bitmap_object(ctx, size, out),
         Shape::Device(words) => return device_bitmap_object(ctx, &words, size, out),
-        Shape::Bitmap(words) => words,
+        Shape::Bitmap(words, rest) => (words, rest),
     };
+    let (words, rest) = words;
     if out == 0 {
         if size == 0 {
             // 出力先が NULL で大きさ 0 なら、何も書かずに BITMAP の大きさを返す (gdi.golden の dib565.getobject)。
@@ -151,11 +192,19 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
         }
         return Err(unsupported(API, Gdi32Case::NullOutNonzeroSize));
     }
-    if size != BITMAP_LEN {
-        return Err(unsupported(API, Gdi32Case::DibOtherObjectSize));
+    match (size, rest) {
+        (BITMAP_LEN, _) => {
+            write_words(ctx, &words, out)?;
+            Ok(Reply::Return(BITMAP_LEN))
+        }
+        (DIBSECTION_LEN, Some(rest)) => {
+            let mut all = words.to_vec();
+            all.extend_from_slice(&rest);
+            write_words(ctx, &all, out)?;
+            Ok(Reply::Return(DIBSECTION_LEN))
+        }
+        _ => Err(unsupported(API, Gdi32Case::DibOtherObjectSize)),
     }
-    write_words(ctx, &words, out)?;
-    Ok(Reply::Return(BITMAP_LEN))
 }
 
 /// GetObjectA が書くものの形 (オブジェクトから写した値)。
@@ -180,10 +229,33 @@ enum Shape {
     Region,
     /// 既定のビットマップ。
     DefaultBitmap,
-    /// DIB の BITMAP の 6 語。
-    Bitmap([u32; 6]),
+    /// DIB の BITMAP の 6 語と、色表の無い DIB なら DIBSECTION の残りの 15 語 ([`dib_section_rest`])。
+    Bitmap([u32; 6], Option<[u32; 15]>),
     /// 装置のビットマップの BITMAP の 6 語。
     Device([u32; 6]),
+}
+
+/// 色表の無い DIB の DIBSECTION の BITMAP より後の 15 語: BITMAPINFOHEADER (大きさ 40、幅、正の高さ、planes 1 とビット数、
+/// 圧縮、行の幅と高さの積、解像度 0、色の数 0、重要な色の数 0)、dsBitfields、dshSection (NULL)、dsOffset (0)。16 ビットは
+/// BI_RGB で作っても BI_BITFIELDS とそのマスクで答える (Windows 実機 guest/dibpal.golden: 作るときの解像度と重要な色の数は
+/// 写さない)。
+///
+/// # 契約
+/// - 拒む: 色表のあるビット数 (1・4・8。色の数の答えを測っていない) なら `None` @kani(gdi_dib_section_rest)
+/// - 後: 上の 15 語 @test(sake::guests dibpal::the_default_host_matches_windows) @kani(gdi_dib_section_rest)
+///
+/// 篩型で絞らない: 幅・高さ・行の幅はどの値でも (行の幅と高さの積は 32 ビットで回る)
+#[flux_rs::spec(fn(Depth, u32, u32, u32) -> Option<[u32; 15]>)]
+#[must_use]
+pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u32) -> Option<[u32; 15]> {
+    let (compression, fields) = match depth {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => return None,
+        Depth::Rgb555 => (BI_BITFIELDS, Masks::RGB555.words()),
+        Depth::Rgb565 => (BI_BITFIELDS, Masks::RGB565.words()),
+        Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0]),
+    };
+    let [red, green, blue] = fields;
+    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, 0, 0, red, green, blue, 0, 0])
 }
 
 /// オブジェクトの GetObjectA の形。
@@ -204,7 +276,7 @@ fn shape_of(object: &Object) -> Shape {
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {
             let layout = dib.layout;
-            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
+            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), layout.width(), layout.height(), layout.stride()))
         }
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
         Object::Region(_) => Shape::Region,
@@ -218,8 +290,11 @@ fn shape_of(object: &Object) -> Shape {
 /// - 後: `words` をリトルエンディアンで `out` へ書いた @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &[u32], u32) -> Result<(), End>)]
 fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32], out: u32) -> Result<(), End> {
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(words);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
     Ok(())
 }
@@ -231,6 +306,9 @@ fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32], out: u32) -> Result<()
 /// - 後: 出力先が NULL なら 24。大きさが 24 より小さければ何も書かずに 0。他は測った BITMAP を書いて 24 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<Reply, End>)]
 fn default_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Ok(Reply::Return(BITMAP_LEN));
@@ -249,6 +327,9 @@ fn default_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, size: u32, out: u32) -> Res
 /// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &[u32; 6], u32, u32) -> Result<Reply, End>)]
 fn device_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Err(unsupported("GetObjectA", Gdi32Case::NullDestination));
@@ -267,6 +348,9 @@ fn device_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32; 6], size: u32,
 /// - 後: 出力先が NULL なら 12。他は LOGBRUSH の 12 バイトを大きさの分まで書いて 12 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Brush, u32, u32) -> Result<Reply, End>)]
 fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Ok(Reply::Return(LOGBRUSH_LEN));

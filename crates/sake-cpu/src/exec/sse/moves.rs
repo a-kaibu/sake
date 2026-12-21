@@ -3,9 +3,33 @@
 use crate::ieee::Size;
 use crate::inst::sse::{Half, Lane, Xmm};
 use crate::inst::{MemRef, Trap};
+use crate::state::RegBits;
 
 use super::lanes::{lane, width, with_lane};
 use crate::exec::{Bus, Ctx, Done, Exit, Store, address_of};
+
+/// MASKMOVDQU・MASKMOVQ の書き込み: `selector` の各バイトの最上位のビットが立つ位置の `data` のバイトだけを `addr` から書く。
+///
+/// # 契約
+/// - 前: `data` と `selector` は同じ長さで 32 バイト以下 @caller
+/// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: バイトの並びは長さに関わらず先頭から読み、値は篩型に載らない
+#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Done)]
+pub(super) fn masked(data: &[u8], selector: &[u8], addr: u32) -> Done {
+    let mut chosen = 0u32;
+    for (index, byte) in (0u32..32).zip(selector) {
+        if byte & 0x80 != 0 {
+            chosen |= 1 << index;
+        }
+    }
+    if chosen == 0 {
+        return Done::NOTHING;
+    }
+    let mut store = Store::bytes(addr, data);
+    store.mask = chosen;
+    Done::store(Some(store))
+}
 
 impl<B: Bus> Ctx<'_, B> {
     /// MOVSS・MOVSD: スカラーの欄を移す。
@@ -40,7 +64,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 読む形は `xmm` の下か上の半分を、メモリの 64 ビット (MOVHLPS は `other` の上、MOVLHPS は下) にし、書く形は `xmm` の下か上の半分を書く
     /// - 変える: self.sse, self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    pub(super) fn move_half(&mut self, half: Half, xmm: u8, other: Xmm) -> Result<Done, Exit> {
+    pub(super) fn move_half(&mut self, half: Half, xmm: RegBits, other: Xmm) -> Result<Done, Exit> {
         let old = self.old.sse.reg(xmm);
         match half {
             Half::LoadLow | Half::LoadHigh => {
@@ -64,22 +88,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// MASKMOVDQU: `mask` の各バイトの最上位のビットが立つバイトだけを `at` (DS:EDI) へ書く。
     ///
     /// # 契約
-    /// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない
-    pub(super) fn masked_store(&self, src: u8, mask: u8, at: MemRef) -> Done {
-        let data = self.old.sse.reg(src).to_le_bytes();
-        let selector = self.old.sse.reg(mask).to_le_bytes();
-        let mut chosen = 0u32;
-        for (index, byte) in (0u32..).zip(selector) {
-            if byte & 0x80 != 0 {
-                chosen |= 1 << index;
-            }
-        }
-        if chosen == 0 {
-            return Done::NOTHING;
-        }
-        let mut store = Store::bytes(address_of(self.old, at), &data);
-        store.mask = chosen;
-        Done::store(Some(store))
+    /// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない @test(sse_instructions_match_the_cpu)
+    pub(super) fn masked_store(&self, src: RegBits, mask: RegBits, at: MemRef) -> Done {
+        masked(&self.old.sse.reg(src).to_le_bytes(), &self.old.sse.reg(mask).to_le_bytes(), address_of(self.old, at))
     }
 
     /// FXRSTOR: 512 バイトの像から x87・MXCSR・XMM を読み込む。

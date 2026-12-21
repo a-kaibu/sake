@@ -40,10 +40,10 @@
 //! guest/icons.golden の `icon.I=` と `cursor.I=` の行からは、LoadIconA・LoadCursorA(NULL, I) の結果の表を作る。
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use crate::emit::Lines;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
-const MARK: u32 = 1234;
+pub const MARK: u32 = 1234;
 /// SM_CXSIZE (プロセスで最初の一度だけ最後のエラーを 0 にすると分かった番号。guest/metricfirst.c が最後に呼ぶ)。
 const SIZE_METRIC: i32 = 0x1E;
 /// guest/metricfirst.c の区切りが飛ばす番号 (SM_CXSIZE と SM_CXSMSIZE と、実行ごとに値が変わる 0x5D)。
@@ -69,7 +69,7 @@ fn signed(text: &str) -> Result<i32, String> {
 }
 
 /// `V error=E` を値と最後のエラーへ。
-fn value_error(text: &str) -> Result<(i32, u32), String> {
+pub fn value_error(text: &str) -> Result<(i32, u32), String> {
     let (value, error) = text.split_once(" error=").ok_or_else(|| format!("error の無い行: {text}"))?;
     Ok((signed(value)?, hex(error)?))
 }
@@ -161,12 +161,11 @@ pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
         }
     }
     let mut out = String::new();
-    writeln!(out, "/// Windows 実機で測った GetSystemMetrics の番号の続きごとの値 (guest/metrics.golden から build.rs が作る)。").map_err(|error| error.to_string())?;
-    writeln!(out, "const MEASURED_METRICS: [Metric; {}] = [", merged.len()).map_err(|error| error.to_string())?;
+    out.item("Windows 実機で測った GetSystemMetrics の番号の続きごとの値 (guest/metrics.golden から build.rs が作る)。", format_args!("const MEASURED_METRICS: [Metric; {}] = [", merged.len()));
     for (start, end, value, error) in &merged {
-        writeln!(out, "    Metric {{ first: {start}, last: {end}, value: {value}, error: {} }},", effect(*error)).map_err(|error| error.to_string())?;
+        out.line(format_args!("    Metric {{ first: {start}, last: {end}, value: {value}, error: {} }},", effect(*error)));
     }
-    writeln!(out, "];").map_err(|error| error.to_string())?;
+    out.line(format_args!("];"));
     once.learn(&first_probes(first_golden, &merged)?);
     if let Some(both) = once.triggers.intersection(&once.clean).next() {
         return Err(format!("番号 {both:#x} が一度だけの準備を共にし、共にしない"));
@@ -181,15 +180,12 @@ pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
     }
     for (name, index) in NAMED {
         let value = merged.iter().find(|&&(start, end, _, _)| start <= index && index <= end).map(|&(_, _, value, _)| value).ok_or_else(|| format!("{name} ({index:#x}) を測っていない"))?;
-        writeln!(out, "/// {name} (番号 {index:#x}) の測った値。").map_err(|error| error.to_string())?;
-        writeln!(out, "const {name}: i32 = {value};").map_err(|error| error.to_string())?;
+        out.line(format_args!("/// {name} (番号 {index:#x}) の測った値。"));
+        out.line(format_args!("const {name}: i32 = {value};"));
     }
-    writeln!(out, "/// 実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。").map_err(|error| error.to_string())?;
-    writeln!(out, "const VARYING_METRICS: [i32; {}] = {varying:?};", varying.len()).map_err(|error| error.to_string())?;
-    writeln!(out, "/// プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。").map_err(|error| error.to_string())?;
-    writeln!(out, "const ONCE_TRIGGERS: [i32; {}] = {triggers:?};", triggers.len()).map_err(|error| error.to_string())?;
-    writeln!(out, "/// その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。").map_err(|error| error.to_string())?;
-    writeln!(out, "const ONCE_CLEAN: [(i32, i32); {}] = {clean:?};", clean.len()).map_err(|error| error.to_string())?;
+    out.push_str(&crate::emit::debug_table("実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。", "const VARYING_METRICS", "i32", &varying));
+    out.push_str(&crate::emit::debug_table("プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。", "const ONCE_TRIGGERS", "i32", &triggers));
+    out.push_str(&crate::emit::debug_table("その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。", "const ONCE_CLEAN", "(i32, i32)", &clean));
     Ok(out)
 }
 
@@ -378,13 +374,10 @@ pub fn device_caps(golden: &str, selected: &str) -> Result<String, String> {
     }
     let error = invalid.first().ok_or("DC でないハンドルの行が無い")?;
     let mut out = String::new();
-    writeln!(out, "/// Windows 実機で測った GetDeviceCaps の番号 0x00-0x7F の値 (guest/devcaps.golden から build.rs が作る。画面とメモリと").map_err(|error| error.to_string())?;
-    writeln!(out, "/// ウィンドウの DC で同じ。guest/dibcaps.golden: どのビットマップを選んだメモリ DC も同じ)。").map_err(|error| error.to_string())?;
-    writeln!(out, "const DEVICE_CAPS: [i32; {CAPS}] = {caps:?};").map_err(|error| error.to_string())?;
-    writeln!(out, "/// 測った番号の範囲 (両端を含む)。表の外の番号は 0 を返し、最後のエラーを変えない。").map_err(|error| error.to_string())?;
-    writeln!(out, "const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1).map_err(|error| error.to_string())?;
-    writeln!(out, "/// DC でないハンドル (NULL を含む) の最後のエラー。").map_err(|error| error.to_string())?;
-    writeln!(out, "const NOT_DC_ERROR: WinError = WinError({error:#x});").map_err(|error| error.to_string())?;
+    out.item("Windows 実機で測った GetDeviceCaps の番号 0x00-0x7F の値 (guest/devcaps.golden から build.rs が作る。画面とメモリと", format_args!("/// ウィンドウの DC で同じ。guest/dibcaps.golden: どのビットマップを選んだメモリ DC も同じ)。"));
+    out.line(format_args!("const DEVICE_CAPS: [i32; {CAPS}] = {caps:?};"));
+    out.item("測った番号の範囲 (両端を含む)。表の外の番号は 0 を返し、最後のエラーを変えない。", format_args!("const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1));
+    out.item("DC でないハンドル (NULL を含む) の最後のエラー。", format_args!("const NOT_DC_ERROR: WinError = WinError({error:#x});"));
     Ok(out)
 }
 
@@ -415,11 +408,7 @@ pub fn default_palette(golden: &str) -> Result<String, String> {
     if !ended || usize::try_from(count).map_err(|error| error.to_string())? != entries.len() {
         return Err(format!("項目の数 {count} と読んだ項目 {} が違う", entries.len()));
     }
-    let listed: Vec<String> = entries.iter().map(|entry| format!("{entry:#010x}")).collect();
-    let mut out = String::new();
-    writeln!(out, "/// Windows 実機で測った標準のパレット (DEFAULT_PALETTE) の項目 (guest/palette.golden の `default:` の行から build.rs が作る)。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub const DEFAULT_ENTRIES: [u32; {}] = [{}];", entries.len(), listed.join(", ")).map_err(|error| error.to_string())?;
-    Ok(out)
+    Ok(crate::emit::u32_table("Windows 実機で測った標準のパレット (DEFAULT_PALETTE) の項目 (guest/palette.golden の `default:` の行から build.rs が作る)。", "DEFAULT_ENTRIES", &entries))
 }
 
 /// guest/stock.golden の一つの番号の節: 在るか、GetObjectType、GetObjectA の中身 (4 バイトずつ) と名前 (フォント)。
@@ -447,7 +436,7 @@ fn written_words(text: &str) -> Result<Vec<u32>, String> {
 /// フォントの名前を 31 バイトに NUL で埋めた、バイト文字列の中身。
 fn padded_face(face: &str) -> String {
     let mut bytes = face.as_bytes().to_vec();
-    bytes.resize(31, 0);
+    bytes.resize(32, 0);
     bytes.iter().flat_map(|byte| std::ascii::escape_default(*byte)).map(char::from).collect()
 }
 
@@ -523,13 +512,10 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
     }
     let bitmap = bitmap.ok_or("既定のビットマップの節が無い")?;
     let mut out = String::new();
-    writeln!(out, "/// Windows 実機で測った標準のオブジェクトの番号と中身 (guest/stock.golden から build.rs が作る)。").map_err(|error| error.to_string())?;
-    writeln!(out, "fn stock_objects() -> [(u32, Object); {}] {{\n    [", objects.len()).map_err(|error| error.to_string())?;
-    writeln!(out, "{}\n    ]\n}}", objects.join("\n")).map_err(|error| error.to_string())?;
-    writeln!(out, "/// GetStockObject が NULL を返す (最後のエラーは変えない) と測った番号。").map_err(|error| error.to_string())?;
-    writeln!(out, "const ABSENT_STOCK: [u32; {}] = [{}];", absent.len(), absent.join(", ")).map_err(|error| error.to_string())?;
-    writeln!(out, "/// 既定のビットマップ (DEFAULT_BITMAP) の BITMAP の 6 語。").map_err(|error| error.to_string())?;
-    writeln!(out, "pub const DEFAULT_BITMAP_OBJECT: [u32; 6] = {bitmap};").map_err(|error| error.to_string())?;
+    out.item("Windows 実機で測った標準のオブジェクトの番号と中身 (guest/stock.golden から build.rs が作る)。", format_args!("fn stock_objects() -> [(u32, Object); {}] {{\n    [", objects.len()));
+    out.line(format_args!("{}\n    ]\n}}", objects.join("\n")));
+    out.item("GetStockObject が NULL を返す (最後のエラーは変えない) と測った番号。", format_args!("const ABSENT_STOCK: [u32; {}] = [{}];", absent.len(), absent.join(", ")));
+    out.item("既定のビットマップ (DEFAULT_BITMAP) の BITMAP の 6 語。", format_args!("pub const DEFAULT_BITMAP_OBJECT: [u32; 6] = {bitmap};"));
     Ok(out)
 }
 
@@ -569,8 +555,8 @@ pub fn system_icons(golden: &str) -> Result<String, String> {
             };
             entries.push(format!("({}, {loaded})", hex(id)?));
         }
-        writeln!(out, "/// Windows 実機で測った {}A(NULL, 番号) の結果 (guest/icons.golden から build.rs が作る)。", if name == "LOADED_ICONS" { "LoadIcon" } else { "LoadCursor" }).map_err(|error| error.to_string())?;
-        writeln!(out, "const {name}: [(u32, Loaded); {}] = [{}];", entries.len(), entries.join(", ")).map_err(|error| error.to_string())?;
+        out.line(format_args!("/// Windows 実機で測った {}A(NULL, 番号) の結果 (guest/icons.golden から build.rs が作る)。", if name == "LOADED_ICONS" { "LoadIcon" } else { "LoadCursor" }));
+        out.line(format_args!("const {name}: [(u32, Loaded); {}] = [{}];", entries.len(), entries.join(", ")));
     }
     Ok(out)
 }

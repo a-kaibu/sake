@@ -238,14 +238,14 @@ impl<R: BufRead> Reader<R> {
         Ok(word)
     }
 
-    /// 配列の要素ごとに `each` を呼ぶ (`[` から `]` まで)。
+    /// `open` から `close` までの、`,` で区切った要素ごとに `each` を呼ぶ (`what` は誤りに書く入れ物の名前)。
     ///
     /// # 契約
-    /// - 拒む: 配列の形でないか `each` が拒めば理由
+    /// - 拒む: その形でないか `each` が拒めば理由
     /// - 後: 要素ごとに順に `each` を呼んだ
-    fn list(&mut self, mut each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
-        self.expect(b'[')?;
-        if self.next()? == b']' {
+    fn delimited(&mut self, open: u8, close: u8, what: &str, mut each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
+        self.expect(open)?;
+        if self.next()? == close {
             return self.byte().map(|_| ());
         }
         loop {
@@ -254,10 +254,19 @@ impl<R: BufRead> Reader<R> {
                 b',' => {
                     self.byte()?;
                 }
-                b']' => return self.byte().map(|_| ()),
-                other => return Err(format!("目録の {} バイト目: 配列の中に {:?}", self.offset, char::from(other))),
+                other if other == close => return self.byte().map(|_| ()),
+                other => return Err(format!("目録の {} バイト目: {what}の中に {:?}", self.offset, char::from(other))),
             }
         }
+    }
+
+    /// 配列の要素ごとに `each` を呼ぶ (`[` から `]` まで)。
+    ///
+    /// # 契約
+    /// - 拒む: 配列の形でないか `each` が拒めば理由
+    /// - 後: 要素ごとに順に `each` を呼んだ
+    fn list(&mut self, each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
+        self.delimited(b'[', b']', "配列", each)
     }
 
     /// 物の欄ごとに `each` を呼ぶ (`{` から `}` まで)。
@@ -266,22 +275,11 @@ impl<R: BufRead> Reader<R> {
     /// - 拒む: 物の形でないか `each` が拒めば理由
     /// - 後: 欄ごとに名前を渡して順に `each` を呼んだ (`each` が値を読む)
     fn object(&mut self, mut each: impl FnMut(&mut Self, String) -> Result<(), String>) -> Result<(), String> {
-        self.expect(b'{')?;
-        if self.next()? == b'}' {
-            return self.byte().map(|_| ());
-        }
-        loop {
-            let key = self.string()?;
-            self.expect(b':')?;
-            each(self, key)?;
-            match self.next()? {
-                b',' => {
-                    self.byte()?;
-                }
-                b'}' => return self.byte().map(|_| ()),
-                other => return Err(format!("目録の {} バイト目: 物の中に {:?}", self.offset, char::from(other))),
-            }
-        }
+        self.delimited(b'{', b'}', "物", |reader| {
+            let key = reader.string()?;
+            reader.expect(b':')?;
+            each(reader, key)
+        })
     }
 
     /// 値を一つ読む。配列の中身は読み飛ばす (物の欄は持つ)。
@@ -444,14 +442,14 @@ pub fn read_index(text: &str) -> Result<Vec<Entry>, String> {
 /// - 後: 当たる行 (索引の順)。空の語は何にも当たらない @test(entries_are_found_by_name_or_hash)
 #[must_use]
 pub fn find<'e>(entries: &'e [Entry], query: &str) -> Vec<&'e Entry> {
-    let query = query.trim().to_lowercase();
+    let query = query.trim().to_ascii_lowercase();
     if query.is_empty() {
         return Vec::new();
     }
     let hash = query.len() >= 8 && query.bytes().all(|byte| byte.is_ascii_hexdigit());
     entries
         .iter()
-        .filter(|entry| if hash { entry.sha256.starts_with(&query) } else { [&entry.title, &entry.maker, &entry.filename].iter().any(|text| text.to_lowercase().contains(&query)) })
+        .filter(|entry| if hash { entry.sha256.starts_with(&query) } else { [&entry.title, &entry.maker, &entry.filename].iter().any(|text| text.to_ascii_lowercase().contains(&query)) })
         .collect()
 }
 

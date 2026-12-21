@@ -1,0 +1,8 @@
+flsexit: start
+start: 
+returns: tls.thread_attach worker.return fls.first(0x11) fls.second(0x22) tls.thread_detach 
+exits: tls.thread_attach worker.exit_thread fls.first(0x11) fls.second(0x22) tls.thread_detach 
+flsexit: exit
+fls.first(0x11)
+fls.second(0x22)
+tls.process_detach

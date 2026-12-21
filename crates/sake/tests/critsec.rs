@@ -18,7 +18,7 @@ mod critsec {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
-    use sake::win::cases::{Case, Kernel32Case};
+    use sake::win::cases::{Case, CrtCase, Kernel32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
@@ -108,14 +108,17 @@ mod critsec {
         }
     }
 
-    /// 初期化していないセクションへの操作は、どれも対応範囲の外として止まる。
+    /// 初期化していない (0 の) セクション: 入るのは待つことになり、待ちを対応範囲の外として止める。抜けるのは
+    /// 持っていないスレッドが抜けるので止める。試すのは Windows と同じく持ち主のいる形 (LockCount 0) なので FALSE。
     #[test]
-    fn an_uninitialized_section_is_unsupported() {
-        for op in [Op::Enter, Op::Try, Op::Leave] {
+    fn an_uninitialized_section_is_unsupported_or_busy() {
+        let outcome = |op: Op| {
             let calls = [Call { dll: Dll::Kernel32, function: op.function(), args: vec![Arg::Data(0x100)] }];
             let mut host = FakeHost::new(Behavior::default());
-            let outcome = run(&mut host, &program(&calls, &[]), Options::default());
-            assert!(matches!(outcome.end, End::Unsupported(Unsupported::Api { case: Case::Kernel32(Kernel32Case::UninitializedCriticalSection), .. })), "{op:?}: {:?}", outcome.end);
-        }
+            run(&mut host, &program(&calls, &[]), Options::default()).end
+        };
+        assert!(matches!(outcome(Op::Enter), End::Unsupported(Unsupported::Api { case: Case::Kernel32(Kernel32Case::UninitializedCriticalSection), .. })));
+        assert!(matches!(outcome(Op::Leave), End::Unsupported(Unsupported::Api { case: Case::Crt(CrtCase::LeaveByNonOwner), .. })));
+        assert_eq!(outcome(Op::Try), End::Exited { code: 0, exception: None });
     }
 }

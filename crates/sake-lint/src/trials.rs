@@ -3,7 +3,9 @@
 //! - .github/workflows/ci.yml の trials の仕事が scripts/ci/trials.sh を動かす。
 //! - trials.sh は参照実行器で記録し (`--engine reference --record`)、baseline と最適化の段の両方で
 //!   `replay --cross` する (どちらかを落とすと、その段の誤りが実ゲームで見えなくなる)。
-//! - docs/trials.tsv に体験版が一つ以上ある。
+//! - trials.sh は比べる行を `trial_bench.py cross docs/trials.tsv` から取る (全ての体験版を比べる)。
+//! - docs/trials.tsv に体験版が一つ以上あり、どの行の cross (比べる頭の命令数) も 1 以上 steps 以下 (比べずに
+//!   済ませる体験版を置けない)。
 //! - trace::cross_replay は形を `Executors::Other` で確かめてから再生する (別の実行器で、他の形は全て同じ)。
 //!
 //! 意味は試験 `sake::trace a_record_replays_on_the_other_executors` が確かめる。
@@ -23,9 +25,11 @@ const STEP: &str = "run: scripts/ci/trials.sh";
 /// 比べる段。
 const ENGINES: &str = "for engine in baseline optimizing; do";
 /// 参照実行器で記録する選択肢。
-const RECORD: &str = "--engine reference --codepage \"$codepage\" --steps \"$steps\" --record \"$record\"";
+const RECORD: &str = "--engine reference --codepage \"$codepage\" --steps \"$cross\" --virtual-clock --no-guest --record \"$record\"";
+/// 比べる行を一覧の全ての行から取る。
+const ROWS: &str = "rows=\"$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv";
 /// 別の実行器での再生。
-const CROSS: &str = "--engine \"$engine\" --cross";
+const CROSS: &str = "--engine \"$engine\" --no-guest --cross";
 /// cross_replay の形の確かめ。
 const SHAPE: &str = "shape(trace, executor, program, options, Executors::Other)?;";
 
@@ -35,18 +39,52 @@ pub fn trials_cross(repo: &Repo, report: &mut Report) {
         report.add(CI, 1, "CI が scripts/ci/trials.sh (体験版で実行器どうしを比べる) を動かしていない");
     }
     let script = repo.text(SCRIPT);
-    for (needle, why) in [(ENGINES, "baseline と最適化の段の両方を比べていない"), (RECORD, "参照実行器で記録していない"), (CROSS, "replay --cross で別の実行器として再生していない")] {
+    for (needle, why) in [(ENGINES, "baseline と最適化の段の両方を比べていない"), (RECORD, "参照実行器で記録していない"), (CROSS, "replay --cross で別の実行器として再生していない"), (ROWS, "比べる行を docs/trials.tsv の全ての行から取っていない")] {
         if !script.contains(needle) {
             report.add(SCRIPT, 1, why);
         }
     }
-    if !repo.text(LIST).lines().any(|line| !line.starts_with('#') && !line.trim().is_empty()) {
+    let list = repo.text(LIST);
+    let rows: Vec<(usize, &str)> = (1..).zip(list.lines()).filter(|(_, line)| !line.starts_with('#') && !line.trim().is_empty()).collect();
+    if rows.is_empty() {
         report.add(LIST, 1, "比べる体験版が無い");
+    }
+    for (index, line) in rows {
+        if !crossed(line) {
+            report.add(LIST, index, "cross (参照実行器と比べる頭の命令数) が 1 以上 steps 以下の数でない");
+        }
     }
     let cross = repo.text(TRACE).split("pub fn cross_replay<").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or("");
     if !cross.contains(SHAPE) {
         report.add(TRACE, 1, "cross_replay が形を Executors::Other で確かめていない");
     }
+}
+
+/// 行の cross 欄 (8 つ目) が 1 以上 steps 欄 (3 つ目) 以下の命令数。
+fn crossed(line: &str) -> bool {
+    let fields: Vec<&str> = line.split('\t').collect();
+    let count = |index: usize| fields.get(index).filter(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())).and_then(|text| text.parse::<u64>().ok());
+    matches!((count(2), count(7)), (Some(steps), Some(cross)) if (1..=steps).contains(&cross))
+}
+
+/// 自己試験: 最初の体験版を比べない (cross を no にする)。
+pub(crate) fn not_crossed(repo: &mut Repo) {
+    repo.edit(LIST, |text| {
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        if let Some(line) = lines.iter_mut().find(|line| !line.starts_with('#') && !line.trim().is_empty()) {
+            let mut fields: Vec<&str> = line.split('\t').collect();
+            if let Some(cross) = fields.get_mut(7) {
+                *cross = "no";
+            }
+            *line = fields.join("\t");
+        }
+        lines.join("\n") + "\n"
+    });
+}
+
+/// 自己試験: 比べる行を一覧から取らない (台本に書いた一本だけを比べる)。
+pub(crate) fn own_rows(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replacen(ROWS, "rows=\"$(printf 'one\\t932\\t1\\tgame.exe' #", 1));
 }
 
 /// 自己試験: 最適化の段だけを比べる。
@@ -74,7 +112,7 @@ pub(crate) fn unchecked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "trials-cross",
     kind: crate::Kind::Structure,
-    about: "CI は docs/trials.tsv の体験版を参照実行器で記録し、baseline と最適化の段で replay --cross して結果が同じことを確かめる (cross_replay は実行器の他の形を全て比べる)",
+    about: "CI は docs/trials.tsv の全ての体験版を cross 欄の命令数まで参照実行器で記録し、baseline と最適化の段で replay --cross して結果が同じことを確かめる (cross_replay は実行器の他の形を全て比べる)",
     check: trials_cross,
-    breaks: &[one_engine, not_run, empty_list, unchecked],
+    breaks: &[one_engine, not_run, empty_list, unchecked, not_crossed, own_rows],
 };

@@ -298,18 +298,20 @@ impl<B: Bus> Ctx<'_, B> {
                 }
                 Done::NOTHING
             }
+            Op::Rdtsc => return Err(Exit::TimeStamp),
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {
-                    Done { store: None, saved: None, after: Some(trap) }
+                    Done { store: None, saved: None, after: Some(trap), fault: None }
                 }
             },
             Op::Into => {
                 let after = if self.old.flags.any(Flags::OF) { Some(Trap::Overflow) } else { None };
-                Done { store: None, saved: None, after }
+                Done { store: None, saved: None, after, fault: None }
             }
             Op::X87(op) => self.x87(op)?,
             Op::Sse(op) => self.sse(op)?,
+            Op::Mmx(op) => self.mmx(op)?,
         })
     }
 }

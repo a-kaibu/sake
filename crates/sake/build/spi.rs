@@ -7,8 +7,8 @@
 //! - first: 吉里吉里2 と同じ前置き (GetSystemMetrics を含む) の後の最初の SystemParametersInfoA。準備を GetSystemMetrics と
 //!   共にするので最後のエラーは変えず (1234)、他は同じ操作の get の行と同じでなければならない。
 //!
-//! guest/spifirst.golden (書き方は guest/spifirst.c) の行 `NAME=V` と `NAME.error=E` からは、プロセスで最初の user32 の関数と
-//! しての SystemParametersInfoA([`FIRST_ACTION`]) が最後のエラーを 0 にし (`spi`)、その後の最初の GetSystemMetrics が 0 に
+//! guest/spifirst.golden・spiwork.golden (書き方は guest/spifirst.c) の行 `NAME=V` と `NAME.error=E` からは、プロセスで最初の user32 の関数と
+//! しての SystemParametersInfoA([`FIRST_ACTIONS`]) が最後のエラーを 0 にし (`spi`)、その後の最初の GetSystemMetrics が 0 に
 //! しない (`metric`)、最初の SPI_GETNONCLIENTMETRICS が 0 にし (`nonclient`)、その後の最初の SM_CXSIZE が 0 にしない
 //! (`size`) ことを確かめ、`SPI_FIRST` を作る。
 //! - param: uiParam [`PARAM_MEASURED`] で読む。get の行と同じでなければならない。
@@ -22,7 +22,7 @@
 
 use crate::indexed::hex;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use crate::emit::table;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 const MARK: u32 = 1234;
@@ -32,8 +32,9 @@ const PARAM_MEASURED: u32 = 4;
 const FLAGS_MEASURED: u32 = 3;
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;
-/// guest/spifirst.c がプロセスで最初に呼ぶ操作 (SPI_GETWHEELSCROLLLINES)。
-const FIRST_ACTION: u32 = 0x68;
+/// プロセスで最初の user32 の関数として測った操作と、その golden の名前 (guest/spifirst.c は SPI_GETWHEELSCROLLLINES、
+/// guest/spiwork.c は SPI_GETWORKAREA)。
+pub const FIRST_ACTIONS: [(u32, &str); 2] = [(0x68, "spifirst"), (0x30, "spiwork")];
 
 /// guest/spifirst.golden の `NAME.error=E` の E。
 ///
@@ -73,9 +74,9 @@ fn effect(error: u32) -> String {
 }
 
 /// # 契約
-/// - 後: 語の並びの Rust の配列の中身
-fn words(words: &[u32]) -> String {
-    words.iter().map(|word| format!("{word:#x}")).collect::<Vec<String>>().join(", ")
+/// - 後: 語の並びの Rust の配列の要素 (16 進)
+fn hexes(words: &[u32]) -> Vec<String> {
+    words.iter().map(|word| format!("{word:#x}")).collect()
 }
 
 /// guest/spi.golden から表を作る。
@@ -83,7 +84,7 @@ fn words(words: &[u32]) -> String {
 /// # 契約
 /// - 拒む: 行の書き方の違い、モジュールの説明の確かめに合わない行、欠けた行なら `Err`
 /// - 後: `SPI_SIMPLE`・`SPI_FIRST`・`SPI_PARAMS`・`SPI_FLAGS`・`SPI_NULLS` と構造の中身の定数の Rust のソース
-pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, String> {
+pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Result<String, String> {
     let mut lines = BTreeMap::new();
     let mut order = Vec::new();
     for text in golden.lines() {
@@ -104,7 +105,7 @@ pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, Str
         if line.error == 0 {
             return Err(format!("最後のエラーを 0 にする get の行 (プロセスで最初の呼び出しは first の行に): {text}"));
         }
-        simple.push(format!("Simple {{ action: {:#x}, ok: {}, error: {}, words: &[{}] }}", line.action, line.result != 0, effect(line.error), words(&line.words)));
+        simple.push(format!("Simple {{ action: {:#x}, ok: {}, error: {}, words: &[{}] }}", line.action, line.result != 0, effect(line.error), hexes(&line.words).join(", ")));
         by_action.insert(line.action, line);
     }
     let same = |name: &str, line: &Line| -> Result<(), String> {
@@ -141,9 +142,11 @@ pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, Str
             _ => {}
         }
     }
-    match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
-        [0, MARK, 0, MARK] => first.push(format!("{FIRST_ACTION:#x}")),
-        errors => return Err(format!("SystemParametersInfoA と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
+    for (action, first_golden) in first_goldens {
+        match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
+            [0, MARK, 0, MARK] => first.push(format!("{action:#x}")),
+            errors => return Err(format!("SystemParametersInfoA({action:#x}) と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
+        }
     }
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
     let full = nonclient(&lines, &order)?;
@@ -151,29 +154,22 @@ pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, Str
     if line("iconfont.0")?.words != font.words || font.words.len() != 15 {
         return Err("ICONTITLELOGFONT が uiParam で変わるか LOGFONTA の大きさでない".to_owned());
     }
-    let mut out = String::new();
-    let mut put = |text: String| writeln!(out, "{text}").map_err(|error| error.to_string());
-    put("/// Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。".to_owned())?;
-    put(format!("const SPI_SIMPLE: [Simple; {}] = [{}];", simple.len(), simple.join(", ")))?;
-    put("/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。".to_owned())?;
-    put(format!("const SPI_FIRST: [u32; {}] = [{}];", first.len(), first.join(", ")))?;
-    put("/// 0 でない uiParam で測った (操作, uiParam)。".to_owned())?;
-    put(format!("const SPI_PARAMS: [(u32, u32); {}] = [{}];", params.len(), params.join(", ")))?;
-    put("/// 0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。".to_owned())?;
-    put(format!("const SPI_FLAGS: [(u32, u32, bool); {}] = [{}];", flags.len(), flags.join(", ")))?;
-    put("/// NULL の出力先で測った (操作, 最後のエラー)。".to_owned())?;
-    put(format!("const SPI_NULLS: [(u32, WinError); {}] = [{}];", nulls.len(), nulls.join(", ")))?;
-    put("/// NONCLIENTMETRICSA (344 バイト、cbSize を含む)。".to_owned())?;
-    put(format!("const NONCLIENT_METRICS: [u32; 86] = [{}];", words(&full.words)))?;
-    put("/// SPI_GETICONTITLELOGFONT の LOGFONTA。".to_owned())?;
-    put(format!("const ICON_TITLE_FONT: [u32; 15] = [{}];", words(&font.words)))?;
+    let mut out = [
+        table("Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。", "const SPI_SIMPLE", "Simple", &simple),
+        table("プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。", "const SPI_FIRST", "u32", &first),
+        table("0 でない uiParam で測った (操作, uiParam)。", "const SPI_PARAMS", "(u32, u32)", &params),
+        table("0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。", "const SPI_FLAGS", "(u32, u32, bool)", &flags),
+        table("NULL の出力先で測った (操作, 最後のエラー)。", "const SPI_NULLS", "(u32, WinError)", &nulls),
+        table("NONCLIENTMETRICSA (344 バイト、cbSize を含む)。", "const NONCLIENT_METRICS", "u32", &hexes(&full.words)),
+        table("SPI_GETICONTITLELOGFONT の LOGFONTA。", "const ICON_TITLE_FONT", "u32", &hexes(&font.words)),
+    ]
+    .concat();
     for (name, constant, size) in [("iconmetrics", "ICON_METRICS", 19), ("minimized", "MINIMIZED_METRICS", 5), ("animation", "ANIMATION_INFO", 2)] {
         let measured = line(name)?;
         if measured.result != 1 || measured.error != MARK || measured.words.len() != size {
             return Err(format!("{name}: 構造の大きさの中身でない"));
         }
-        put(format!("/// guest/spi.golden の {name} の行の構造 (cbSize を含む)。"))?;
-        put(format!("const {constant}: [u32; {size}] = [{}];", words(&measured.words)))?;
+        out.push_str(&table(&format!("guest/spi.golden の {name} の行の構造 (cbSize を含む)。"), &format!("const {constant}"), "u32", &hexes(&measured.words)));
     }
     Ok(out)
 }

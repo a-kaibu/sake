@@ -364,8 +364,8 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 **同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs や
 profile-cpu.mjs のように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
 コンパイルも起きず、背景で最適化した (TurboFan の) 機械語がすぐ走る。新しいゲームで初めて訳したブロックはそうならない。
-`new Sake(root, { freshBlocks: true })` (node/run.mjs `--fresh-blocks`) は、ブロックの module の末尾にプロセスで通しの
-番号の custom section を足してバイト列を毎回違える。性能のゲートはこれで測る。
+node/sake.mjs は、ブロックの module の末尾にプロセスで通しの番号の custom section を足してバイト列をいつも違える
+(以前は `freshBlocks` で選べたが、選べると測り方を間違えうるので選べなくした)。下の表の「同じバイト列」は選べた頃の測定。
 
 compute、Node v22.23.5、4 コアの共有ホスト。各形 16 プロセス、各プロセスで 4 回実行。「冷えた」は各プロセスの 1 回目
 (sake_node.wasm 自身の遅延コンパイルを含む)、「温まった」は 2〜4 回目 (48 観測) の中央値。読み込みは `instantiate_ms`
@@ -413,10 +413,14 @@ compute の合計は同じ 873 ms、違う 1,297 ms。新しいゲームの条�
 なった記録と同じ向き (早く訳しすぎると生成の費用を回収できない) である。`--no-liftoff` (最初から TurboFan) では
 初回呼び出しが 52 個で約 28 ms になり (Liftoff では約 2.2 ms)、これも unkernel の Liftoff を切ると遅くなった記録と同じ向き。
 
-lint v8-first-call は、初回呼び出しを外す・状態を書き戻さない・Interpret 以外を受け入れる・TF や EFLAGS の位置や
-Interpret の番号が Rust と食い違う・ゲートが同じバイト列で測る・通し番号を Sake ごとに数え直す、のどれでも落ちる。
-試験 `node::fresh_block_bytes_run_the_same_as_windows` は、バイト列を違えても出力が Windows 実機と同じで、読み込んだ
-module がどれも初回呼び出しを済ませ、全て返ることを確かめる。性能のゲートの基準 (docs/bench.json) の v8 の
+初回呼び出しはつなぎの module の `warm` (crates/sake-wasm/src/chain.rs) が行う: EFLAGS を TF だけにし遅延したフラグを
+消してブロックを一度呼び、Interpret で返ったかを答える。TF・EFLAGS の位置・Interpret の番号は Rust の定数から生成する
+ので、JavaScript に写しは無い (試験 `caller::the_first_call_*`)。ホストは warm が答えた関数だけを初回呼び出しに数え、
+答えない関数があれば読み込みを失敗にする。ブロックの module のバイト列はいつも違える (Sake に選ぶ口は無い)。前後の比較の
+子プロセスは `--single-threaded` でなければ測らない (試験 `node::the_ab_child_refuses_to_measure_with_background_threads`)。
+性能のゲートは測った全ての `_ms` を基準に書く。試験 `node::fresh_block_bytes_run_the_same_as_windows` は、同じプロセスで
+繰り返しても出力が Windows 実機と同じで、読み込んだ関数がどれも初回呼び出しを済ませ、全て返ることを確かめる。
+性能のゲートの基準 (docs/bench.json) の v8 の
 `run_ms`・`instantiate_ms`・`first_call_ms` は、この条件でこの機械で測り直した。
 
 ## 遅延したフラグ (2026-12-06)
@@ -453,4 +457,94 @@ V8 (Node 22、node/bench.mjs を前と後で交互に 6 回、run_ms の最小):
 - `LazyOp::apply` が `Flags::from_bits` で常に 1 のビット 1 を足していたので、Wasm の式 (足さない) と
   前の EFLAGS にビット 1 が無いときだけ違った。apply を Wasm の式と同じにした (試験
   `the_flags_function_matches_lazy_apply_for_every_op` が捕まえた)。
+
+
+## ブロックをまとめて読み込む (2026-12-19)
+
+新しいゲームを初めて動かすときの V8 の読み込みは、ブロックごとの `WebAssembly.Module`・`Instance` の固定費
+(機械語の置き場・飛び先の表・import の結び付け) が半分ほどを占めていた。compute の 45 個のブロックの module を
+取り出して V8 (Node 22、`--single-threaded`) に読ませると、Module + Instance は 45 個別々で 1.7 ms、一つにまとめると
+0.29 ms (初回呼び出しの遅延コンパイルはどちらも 1.4 ms ほどで変わらない)。4 個ずつで 4 割、16 個ずつでほぼ分け合いきる。
+
+そこで `Engine::instantiate` はまとめた module ([`sake_wasm::batch::Batch`]、同じ頭のブロックの関数を並べたもの) だけを
+受け、関数ごとの module を返す。翻訳の統括は、入口が translate_after (8) 回に届いて翻訳するとき、参照実行器で
+batch_after (`WARM_RUNS` = 6) 回以上入った冷たい入口も最適化の段で翻訳し、`BATCH_MOST` (16) 個まで一つの module に
+まとめる。Node の実行器は、まとめた module の関数が全て返されるまで全体のバイト数を持つ (held・engine_bytes)。
+
+batch_after は 4・6・7 を比べた: 4 は compute で翻訳が 45 → 55 (使わないブロックまで訳し Wasm が 1.5 倍)、6 と 7 は
+47。6 を選んだ。
+
+結果 (`--fresh-blocks --single-threaded`):
+
+| 対象 | module の数 | 読み込み (instantiate_ms) |
+| --- | --- | --- |
+| headless | 16 → 7 | 3.4 → 2.0 |
+| compute | 45 → 21 | 5.8 → 4.3 |
+| NScripter 体験版 (46663181b48b、2,000 万命令) | 418 → 110 | 49 → 26、プロセスの CPU 時間 5.1〜5.4 s → 4.6〜4.9 s |
+| 同 (1 億命令) | 1,351 → 217 | 129 → 70 |
+
+翻訳する数は少し増える (体験版で 418 → 463、数のゲートの window で 82 → 96)。性能のゲートの数に `modules` を足し、
+ブロックごとの読み込みに戻ると増えて落ちる (scripts/ci/bench.sh が、基準を一つ減らした写しを拒むことも確かめる)。
+
+この体験版では、読み込みは CPU 時間の 1% ほどになった。重いのはブロックの出入り (jit_call と、実行ごとにつなぎを
+外して置き直す `WebAssembly.Table.set` が 12%) の方。
+
+## つなぎを実行をまたいで残す (2026-12-19)
+
+API の呼び出し (境界) や実行量の区切りで `Translator::run` から戻るたびに、つなぎ (`env.links`) と見張りを外し、
+次の実行でブロックに入るたびにつなぎ直していた。apiloop を Callgrind で 1 倍と 2 倍の差で測ると、API 一回
+(約 8,400 ホスト命令) のうち、表を空にする・欄を置く・頁を見張る・覚えに足す分が約 600 命令だった。
+
+実行の終わりに印 (メモリの識別・境界・見張りの世代 `Backing::watch_epoch`・対応の世代) を封じ、次の実行の
+始まりに保たれていればつなぎと見張りを残すようにした。見張りの世代は、見張った頁への書き込みに加えて、見張りの
+追加・外し・見張った実体の回収でも進む (同じ値なら、見張りの集まりも同じ)。対応の世代が変わったときは、
+つないだブロックの頁の世代を数え直し、どれも翻訳したときのままなら残す。
+
+sake bench (wasmi、ホストの命令の数) の前後:
+
+| シナリオ | 前 | 後 | 差 | ブロックの呼び出し |
+|---|---:|---:|---:|---|
+| heap.optimizing | 697,376,577 | 560,595,273 | −19.6% | 54,327 → 11,554 |
+| input.optimizing | 183,190,556 | 161,322,397 | −11.9% | 10,153 → 4,013 |
+| crt.optimizing | 589,318,734 | 529,823,172 | −10.1% | 20,732 → 4,969 |
+| gdi.optimizing | 70,904,689 | 66,283,875 | −6.5% | 2,603 → 1,040 |
+| apiloop.2x.optimizing | 6,746,448 | 6,386,433 | −5.3% | 359 → 241 |
+| gui.optimizing | 140,577,946 | 133,203,837 | −5.2% | 3,685 → 1,544 |
+| frame.optimizing | 89,054,910 | 86,211,497 | −3.2% | 1,831 → 874 |
+| allocloop.2x.optimizing | 9,172,984 | 9,249,801 | +0.8% | 359 → 241 |
+
+ブロックの呼び出しも減るのは、ホストから入ったブロックが前の実行でつないだ先へそのまま移るため。allocloop
+だけ増えたのは、確保の API が対応の世代を進めるので、実行のたびにつないだブロックの頁の世代を数え直すため
+(一回の確保で約 290 命令)。
+
+実ゲーム (NScripter 体験版 46663181b48b、Node 22 `--single-threaded`、V8) では、MessageBoxA で止まるまでの実行が
+2,197〜2,276 ms から 919〜973 ms になった (表への書き込み 4,071,890 回から 995,180 回)。残った書き込みは外し直しでは
+なく欄の取り合いだった (実行をまたいでつなぎを外したのは終わりの一度だけで、置いた回数は 464,525 回)。ブロックは
+約 500 あり、256 欄では同じ欄に落ちる二つのブロックが交互に欄を取る。表を import するのはつなぎの module 一つ
+だけなので、欄を 4096 にした: 919〜973 ms から 435〜440 ms (表への書き込み 4,052 回)。wasmi では実行器を作るときに
+表を埋める分の約 4 万命令 (empty.optimizing +1.2%) が増え、heap は −2.5%。命令の数の上限で止まる所 (14,726,624 か
+14,726,705 命令) はゲストが実時間 (`host_now`) を読むので実行の速さで変わる (参照実行器も 14,726,624)。偽のホストでは
+参照実行器・baseline・最適化の段が同じ 14,732,241 命令で止まる。
+
+対応が変わったときの確かめ直しは、つないだブロックごとに頁の世代 (内容の書き込みの数を実体の表から数える、一頁
+約 700 命令) を数えていた (allocloop では一回の API で約 2.8 ブロック、約 2,300 命令)。見張りの世代が同じなら
+見張った頁の内容は変わっていないので、つないだブロックの頁を重ねずに覚え、頁ごとに一度、対応と保護
+(`Backing::mapping`) だけを比べる形にした: allocloop の API 一回 15,351 → 13,483 命令 (−12.2%、
+allocloop.2x.optimizing 9,230,062 → 8,787,761)。他の場面は ±0.5% の中。
+
+## ブロックを Wasm から直に呼ぶ (2026-12-20)
+
+Node のホストは、sake_node.wasm の import jit_call を JavaScript の関数で受け、ブロックの `run` を呼んでいた。
+ブロックに入るたびに Wasm → JavaScript → Wasm と境を越え、実行量 (i64) は BigInt に、状態の記憶は JavaScript の
+配列の写し (呼ぶ前と後) になる。実ゲーム (NScripter 体験版 46663181b48b、2000 万命令、Node 22 `--single-threaded`、
+`--cpu-prof`) では jit_call・js-to-wasm・copyState・wasm-to-js の自己時間が約 110 ms (CPU 時間の約 14%) あった。
+
+つなぎの module に呼び口 `call(module, state, budget)` を足した: ブロックの `run` を番号の欄に置いた表 `env.blocks`
+を引き、`memory.copy` でホストの記憶と状態の記憶の間を写し、`call_indirect` で呼ぶ。sake_node.wasm の import
+jit_call は、表 `callers` の欄 0 (つなぎの module を作った後に呼び口を置く) を呼ぶだけの中継ぎの module の export
+で与える (sake_node.wasm を作るときには、その記憶を import するつなぎの module がまだ無いため)。呼び出しは全て
+Wasm から Wasm になる。
+
+CPU 時間 (三回): 855・765・786 ms から 690・670・704 ms (約 −14%)。呼び口の自己時間は約 24 ms。ブロックの呼び出しの
+数 (250,718) と止まる所は同じ。
 

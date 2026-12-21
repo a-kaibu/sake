@@ -17,7 +17,7 @@ mod execute;
 mod ops;
 pub(crate) mod x87;
 mod sse;
-mod cpuid;
+pub mod cpuid;
 
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +77,9 @@ pub trait Bus {
     /// - 後: `out` が `addr` からの内容
     /// - 変える: self, out
     /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
+    ///
+    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
     /// `addr` から `out` の長さだけ、命令として読む。
     ///
@@ -85,6 +88,9 @@ pub trait Bus {
     /// - 後: `out` が `addr` からの内容
     /// - 変える: self, out
     /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
+    ///
+    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
     /// `addr` から `data` を書く。
     ///
@@ -93,6 +99,9 @@ pub trait Bus {
     /// - 後: `addr` からの内容が `data`
     /// - 変える: self
     /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。ゲストのメモリは一バイトも変えない
+    ///
+    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault>;
 }
 
@@ -120,6 +129,9 @@ pub enum Exit {
     Trap(Trap),
     /// この実行器が扱わない命令。ゲストの誤りではない。状態は命令の前のままである。
     Unsupported(Unsupported),
+    /// RDTSC (2 バイト) に当たった。時計は実行器の外にあるので、状態は命令の前のままで、実行の統括が EDX:EAX を書いて
+    /// EIP を 2 進める。
+    TimeStamp,
 }
 
 /// 実行器から外 (API の呼び出し、スレッドの終わり) へ出る境界のアドレス範囲。
@@ -137,6 +149,9 @@ impl Gate {
     /// # 契約
     /// - 後: `first <= addr <= last` なら `true` @test(a_gate_stops_before_running_anything_there)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は真偽
+    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn contains(self, addr: u32) -> bool {
         self.first <= addr && addr <= self.last
     }
@@ -246,6 +261,9 @@ impl Store {
 
     /// # 契約
     /// - 後: `addr` へ幅 `width` の `value` (小さい順) を書く書き込み
+    ///
+    /// 篩型で絞らない: 番地と値は全てのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(u32, Width, u32) -> Store)]
     const fn value(addr: u32, width: Width, value: u32) -> Self {
         let mut bytes = [0; 32];
         let [b0, b1, b2, b3] = value.to_le_bytes();
@@ -265,6 +283,9 @@ impl Store {
     ///
     /// # 契約
     /// - 後: `addr` へ `data` の先頭 32 バイトまでを書く書き込み
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さも受け付け (32 を超える分は書かない)、番地は全ての値
+    #[flux_rs::spec(fn(u32, &[u8]) -> Store)]
     fn bytes(addr: u32, data: &[u8]) -> Store {
         let mut bytes = [0; 32];
         let len = data.len().min(bytes.len());
@@ -292,26 +313,38 @@ enum Saved {
     },
 }
 
+/// MMX の命令の書き込みが失敗したときにも残る、x87 から MMX の状態への移り (Intel の実機で測った振る舞い:
+/// checks/x86-oracle の mmx_faults_keep_the_measured_transition)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StoreFault {
+    /// TOP だけが 0 になる (MOVD m32, mm・MOVQ m64, mm・MOVNTQ)。
+    Top,
+    /// TOP が 0 になり、全てのレジスタが空きでなくなる (MASKMOVQ)。
+    Enter,
+}
+
 /// 命令の後に起こすトラップと、書き込み。
 struct Done {
     store: Option<Store>,
     saved: Option<Saved>,
     after: Option<Trap>,
+    /// 書き込みが失敗したときにも残る x87 の状態の変化 (MMX の書き込みの命令だけ)。
+    fault: Option<StoreFault>,
 }
 
 impl Done {
-    const NOTHING: Done = Done { store: None, saved: None, after: None };
+    const NOTHING: Done = Done { store: None, saved: None, after: None, fault: None };
 
     /// # 契約
     /// - 後: 書き込み `store` だけをして、後のトラップの無い完了
     const fn store(store: Option<Store>) -> Done {
-        Done { store, saved: None, after: None }
+        Done { store, saved: None, after: None, fault: None }
     }
 
     /// # 契約
     /// - 後: FNSAVE・FXSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
     const fn saved(saved: Saved) -> Done {
-        Done { store: None, saved: Some(saved), after: None }
+        Done { store: None, saved: Some(saved), after: None, fault: None }
     }
 }
 
@@ -332,6 +365,9 @@ struct Ctx<'a, B> {
 ///
 /// # 契約
 /// - 後: 基底 + 添字 × 2^scale + 変位 (32 ビットの番地なら 2^32、16 ビットなら 2^16 で回る)
+///
+/// 篩型で絞らない: 番地は 2 の冪で回る算術の全てのビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
 fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
@@ -340,6 +376,9 @@ fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 
 /// # 契約
 /// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)
+///
+/// 篩型で絞らない: 基底は全てのビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(&Regs, Seg) -> u32)]
 const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
@@ -350,6 +389,9 @@ const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
 
 /// # 契約
 /// - 後: セグメントの基底 + 実効アドレス (2^32 で回る)
+///
+/// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
 fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
 }
@@ -360,6 +402,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: `addr` からの幅 `width` の値 (小さい順)
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 読んだ値は幅に収まるが、バイト列からの再構成はビット演算なので値は篩型に載らない。番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, Width, u32) -> Result<u32, Exit>)]
     fn load(&mut self, width: Width, addr: u32) -> Result<u32, Exit> {
         let mut bytes = [0; 4];
         let out = match width {
@@ -378,6 +423,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: `addr` からの `N` バイト
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: バイト数は型の引数 N が決め、番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<[u8; N], Exit>)]
     fn load_array<const N: usize>(&mut self, addr: u32) -> Result<[u8; N], Exit> {
         let mut bytes = [0; N];
         self.bus.load(addr, &mut bytes).map_err(Exit::Fault)?;
@@ -389,6 +437,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 命令の前の状態での、場所 `place` の幅 `width` の値
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 読んだ値はビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, Width, Place) -> Result<u32, Exit>)]
     fn read(&mut self, width: Width, place: Place) -> Result<u32, Exit> {
         match place {
             Place::Reg(reg) => Ok(self.old.part(reg)),
@@ -401,6 +452,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 即値ならその値、場所ならその幅 `width` の値
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 読んだ値はビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, Width, Value) -> Result<u32, Exit>)]
     fn value(&mut self, width: Width, value: Value) -> Result<u32, Exit> {
         match value {
             Value::Place(place) => self.read(width, place),
@@ -414,6 +468,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 拒む: レジスタへ書いたときは `None` (書き込みは無い)
     /// - 後: メモリなら、命令の前の状態で求めた番地へ幅 `width` の `value` を書く書き込み
     /// - 変える: self.next
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, Width, Place, u32) -> Option<Store>)]
     fn write(&mut self, width: Width, place: Place, value: u32) -> Option<Store> {
         match place {
             Place::Reg(reg) => {
@@ -443,6 +500,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: ESP を 4 減らし、新しい ESP へ `value` を書く書き込み
     /// - 変える: self.next
+    ///
+    /// 篩型で絞らない: スタックの番地は 2^32 で回る算術の全てのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, u32) -> Store)]
     const fn push(&mut self, value: u32) -> Store {
         let esp = self.next.reg(Reg::Esp).wrapping_sub(4);
         self.next.set_reg(Reg::Esp, esp);
@@ -456,6 +516,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: スタックの先頭の値を返し、ESP を 4 増やした
     /// - 変える: self.bus, self.next
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 読んだ値はビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self) -> Result<u32, Exit>)]
     fn pop(&mut self) -> Result<u32, Exit> {
         let esp = self.next.reg(Reg::Esp);
         let value = self.load(Width::W32, esp)?;
@@ -464,11 +527,16 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 後: 即値の回数か、命令の前の CL
+    /// - 後: 即値の回数か、命令の前の CL (8 ビット) @flux
+    #[flux_rs::spec(fn(&Self, Count) -> u32{v: v < 256})]
     fn count(&self, count: Count) -> u32 {
         match count {
-            Count::Imm(imm) => u32::from(imm),
-            Count::Cl => self.old.reg(Reg::Ecx) & 0xFF,
+            Count::Imm(imm) => crate::u8_to_u32(imm),
+            Count::Cl => {
+                // CL は ECX の最下位のバイト。
+                let [cl, ..] = self.old.reg(Reg::Ecx).to_le_bytes();
+                crate::u8_to_u32(cl)
+            }
         }
     }
 
@@ -477,6 +545,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 分岐先のアドレス
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 分岐先は全てのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, Target) -> Result<u32, Exit>)]
     fn target(&mut self, target: Target) -> Result<u32, Exit> {
         match target {
             Target::Direct(addr) => Ok(addr),
@@ -491,6 +562,9 @@ impl<B: Bus> Ctx<'_, B> {
 /// # 契約
 /// - 後: `eip` から読めた最大 15 バイト、その数、途中で読めなくなったならその失敗
 /// - 変える: bus
+///
+/// 篩型で絞らない: 読めた数は 15 以下だが、繰り返しで数えるので篩型の検査器は追えない
+#[flux_rs::spec(fn(&mut B, u32) -> ([u8; 15], u8, Option<MemFault>))]
 fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
     let mut bytes = [0; 15];
     if bus.fetch(eip, &mut bytes).is_ok() {
@@ -503,7 +577,7 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
         if let Err(fault) = bus.fetch(addr, core::slice::from_mut(byte)) {
             return (bytes, len, Some(fault));
         }
-        len += 1;
+        len = len.wrapping_add(1);
         addr = addr.wrapping_add(1);
     }
     (bytes, len, None)
@@ -517,6 +591,9 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
 /// - 後: `eip` の命令の解読 @test(unsupported_and_undefined_instructions_are_different) @test(an_instruction_longer_than_fifteen_bytes_is_refused) @test(fetching_past_the_end_of_memory_faults_as_execute)
 /// - 変える: bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(fetching_past_the_end_of_memory_faults_as_execute)
+///
+/// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は命令
+#[flux_rs::spec(fn(&mut B, u32) -> Result<crate::inst::Inst, Exit>)]
 pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, Exit> {
     let (bytes, len, fault) = fetch(bus, eip);
     match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), eip) {
@@ -539,7 +616,7 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(the_reference_interpreter_matches_the_real_cpu) @test(a_faulting_store_changes_nothing) @test(push_and_pop_move_the_stack_by_four)
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
-/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグだけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグ (MMX の変換では x87 から MMX の状態への移りも) だけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (MMX の命令の書き込みの fault では、実機と同じく x87 の TOP を 0 にし、MASKMOVQ は全てのレジスタを空きでなくもする。Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let decoded = decode_at(bus, cpu.eip);
     step_decoded(cpu, bus, decoded)
@@ -588,6 +665,20 @@ pub fn decode_at<B: Bus>(bus: &mut B, eip: u32) -> Decoded {
 pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
     let inst = if decoded.eip == eip { decoded.inst? } else { fetch_decode(bus, eip)? };
+    step_inst(cpu, bus, inst)
+}
+
+/// 解読した命令 `inst` を今の EIP の命令として一つ実行する ([`step`] と同じ意味。命令のバイトは読まない)。Guest SSA の
+/// ブロックの実行 (sake-ssa の eval) が、x87 の命令を参照実行器そのもので行うのに使う。
+///
+/// # 契約
+/// - 拒む: [`step`] と同じ (読めない・解読できない命令を除く)
+/// - 後: [`step`] と同じ。命令は `inst` (次の EIP は今の EIP に `inst.len` を足した値) @test(a_decoded_step_matches_the_plain_step)
+/// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — [`step`] と同じ @test(a_decoded_step_matches_the_plain_step)
+#[inline]
+pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) -> Result<Stepped, Exit> {
+    let eip = cpu.eip;
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
@@ -597,18 +688,32 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
     let (next, undefined) = (ctx.next, ctx.undefined);
     let done = match done {
         Ok(done) => done,
-        // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
+        // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。MM レジスタを書く変換 (CVTPS2PI など) は、
+        // x87 から MMX の状態への移り (TOP と空きの印) を済ませた後で止まる。#XM を起こす命令で x87 の写しを書くのは
+        // その移りだけ (SSE の命令は x87 の写しを作らない)。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
                 cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
             }
+            if let Some(fpu) = fpu {
+                cpu.fpu = fpu;
+            }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
         Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
-        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_))) => return Err(exit),
+        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp)) => return Err(exit),
     };
-    if let Some(store) = done.store {
-        store.write(bus)?;
+    if let Some(store) = done.store
+        && let Err(exit) = store.write(bus)
+    {
+        match done.fault {
+            Some(StoreFault::Top) => cpu.fpu.clear_top(),
+            Some(StoreFault::Enter) => {
+                let _ = cpu.fpu.enter_mmx();
+            }
+            None => {}
+        }
+        return Err(exit);
     }
     match done.saved {
         Some(Saved::X87 { addr, layout }) => {
@@ -643,6 +748,7 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
 /// # 契約
 /// - 後: 命令の後のトラップなら 1、命令の前の状態のまま止まったものは 0 @test(the_budget_counts_instructions_and_rep_iterations)
 #[must_use]
+#[flux_rs::spec(fn(Exit) -> u64{v: v <= 1})]
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
         Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
@@ -650,7 +756,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)
-        | Exit::Unsupported(_) => 0,
+        | Exit::Unsupported(_)
+        | Exit::TimeStamp => 0,
     }
 }
 
@@ -661,6 +768,9 @@ pub const fn completed(exit: Exit) -> u64 {
 /// # 契約
 /// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(a_gate_stops_before_running_anything_there) @test(the_budget_counts_instructions_and_rep_iterations) @test(the_reference_interpreter_matches_the_real_cpu)
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
+///
+/// 篩型で絞らない: 実行量は全ての値を受け付ける。完了の数は実行量を超えないが、繰り返しの不変条件は篩型に書けない
+#[flux_rs::spec(fn(&mut Cpu, &mut B, Option<Gate>, u64) -> Ran)]
 pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {
     let mut steps = 0u64;
     loop {

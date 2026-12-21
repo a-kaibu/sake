@@ -185,6 +185,9 @@ impl Image {
     /// # 契約
     /// - 後: イメージの大きさ (内容のバイト数) @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn size(&self) -> u32 {
         u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
     }
@@ -193,6 +196,9 @@ impl Image {
 /// # 契約
 /// - 拒む: `at` から 2 バイトが外なら `None`
 /// - 後: `at` の 16 ビット (リトルエンディアン)
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     let end = at.checked_add(2)?;
     Some(u16::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
@@ -201,6 +207,9 @@ fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
 /// # 契約
 /// - 拒む: `at` から 4 バイトが外なら `None`
 /// - 後: `at` の 32 ビット (リトルエンディアン)
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
     Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
@@ -211,6 +220,9 @@ fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: RVA から 4 バイトがイメージの外なら `None`
 /// - 後: イメージの RVA `rva` の 32 ビット
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
     u32_at(contents, host_len(rva))
 }
@@ -221,6 +233,9 @@ fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
 /// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
 /// - 後: RVA `rva` の 0 で終わる名前
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
     name_str_at(contents, rva).map(str::to_owned)
 }
@@ -231,6 +246,9 @@ fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
 /// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
 /// - 後: RVA `rva` の 0 で終わる名前
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<&str, PeError>)]
 fn name_str_at(contents: &[u8], rva: u32) -> Result<&str, PeError> {
     let bad = PeError::Malformed(Defect::Name);
     let tail = contents.get(host_len(rva)..).ok_or(bad)?;
@@ -268,6 +286,9 @@ const DIR_COM: usize = 14;
 /// - 拒む: 短ければ `Truncated(OptionalHeader)`、PE32 でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
 /// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約、データディレクトリ
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Result<Optional, PeError>)]
 fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
     let header = bytes.get(at..at.checked_add(len).ok_or(short)?).ok_or(short)?;
@@ -303,6 +324,9 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
 ///
 /// # 契約
 /// - 後: セクションの特性の読み・書き・実行のビットの権限
+///
+/// 篩型で絞らない: 特性はどの値でも (ビットを読むだけ)
+#[flux_rs::spec(fn(u32) -> Prot)]
 const fn section_prot(characteristics: u32) -> Prot {
     Prot::NONE
         .with_if(Access::Read, characteristics & 0x4000_0000 != 0)
@@ -316,6 +340,9 @@ const fn section_prot(characteristics: u32) -> Prot {
 /// - 拒む: 範囲があふれるかページの表の外なら `None` (途中まで付けることは無い)
 /// - 後: `rva` から `len` バイトにかかるページに権限 `prot` を付ける
 /// - 変える: pages
+///
+/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(&mut [Option<Prot>], u32, u32, Prot) -> Option<()>)]
 fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()> {
     let first = host_len(rva / PAGE);
     let end = host_len(align_up(rva.checked_add(len)?, PAGE)? / PAGE);
@@ -331,6 +358,9 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL を含む) なら、その理由
 /// - 後: 置く前の実行ファイルのイメージ (内容、ページの権限、再配置、import、export、TLS) @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
     parse_image(file, false, &[])
 }
@@ -341,6 +371,9 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
 /// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL でないものを含む) なら、その理由
 /// - 後: 置く前の DLL のイメージ @test(exports_are_read_by_name_ordinal_and_forward)
 /// - 失敗: 何も変えない @test(any_damaged_library_keeps_the_runtime_whole)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
     parse_image(file, true, &[])
 }
@@ -351,6 +384,9 @@ pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
 /// - 拒む: `parse_dll` と同じ
 /// - 後: `parse_dll` と同じ内容。検証済みの export 名と一致する静的な名前を共有する
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], &[&str]) -> Result<Image, PeError>)]
 pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&'static str]) -> Result<Image, PeError> {
     parse_image(file, true, static_names)
 }
@@ -361,6 +397,9 @@ pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&
 /// - 拒む: 読めない、壊れた、扱わない形、または `dll` と DLL の印が合わなければ、その理由
 /// - 後: ヘッダとセクションを写した内容、ページの権限、ディレクトリの読み取り
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], bool, &[&str]) -> Result<Image, PeError>)]
 fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
@@ -488,6 +527,9 @@ fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) ->
 /// - 拒む: 短い、欄がイメージの外、または指すアドレスがイメージの外なら `Malformed(Tls)`、ページより大きいアラインメントは `Unsupported`
 /// - 後: TLS のディレクトリ (内容の始まりと終わり、番号の場所、関数の表、0 の埋め草)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32, u32, u32) -> Result<Tls, PeError>)]
 fn tls(contents: &[u8], base: u32, rva: u32, len: u32) -> Result<Tls, PeError> {
     let bad = PeError::Malformed(Defect::Tls);
     if len < 24 {
@@ -513,6 +555,9 @@ fn tls(contents: &[u8], base: u32, rva: u32, len: u32) -> Result<Tls, PeError> {
 /// - 拒む: 表がイメージの外、区画の長さが違う、または場所がイメージの外なら `Malformed`、HIGHLOW と詰め物の他の種類は `Unsupported`
 /// - 後: HIGHLOW の再配置の場所 (RVA) の並び
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32, u32) -> Result<Vec<u32>, PeError>)]
 fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError> {
     let bad = PeError::Malformed(Defect::Relocation);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -554,6 +599,9 @@ fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError>
 /// - 拒む: 記述子・名前・表がイメージの外、片方だけ 0 の記述子、または上限を超える数なら `Malformed(Import)`
 /// - 後: 記述子の順、表の順の import (モジュール、名前か序数、アドレスの表の場所)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Import>, PeError>)]
 fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
     let bad = PeError::Malformed(Defect::Import);
     let field = |at: u32, offset: u32| at.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);

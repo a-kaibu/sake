@@ -23,6 +23,9 @@ impl Format {
     /// # 契約
     /// - 後: 32 ビットは 4、8 ビットの索引は 1 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bytes(self) -> u32 {
         match self {
             Format::Rgb32 => 4,
@@ -36,6 +39,9 @@ impl Format {
     /// # 契約
     /// - 後: 32 ビットは 0xFFFF_FFFF、8 ビットの索引は 0xFF @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn mask(self) -> u32 {
         match self {
             Format::Rgb32 => 0xFFFF_FFFF,
@@ -49,6 +55,9 @@ impl Format {
     /// # 契約
     /// - 後: 一画素のバイト数の 8 倍 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.bytes().saturating_mul(8)
     }
@@ -58,6 +67,9 @@ impl Format {
     /// # 契約
     /// - 後: `masks` の赤・緑・青、色表の番号なら 0 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn mask_words(self) -> [u32; 3] {
         match self.masks() {
             Some(masks) => masks.words(),
@@ -102,6 +114,9 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を 8 の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, u32, Format) -> Option<Plane>)]
     pub fn surface(width: u32, height: u32, format: Format) -> Option<Plane> {
         let row = width.checked_mul(format.bytes())?;
         let pitch = row.checked_add(7)? & !7;
@@ -116,6 +131,9 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
     /// - 後: 行の幅が一行のバイト数を 128 の倍数に切り上げた数の面 @test(sake::guests ddver::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, u32, Format) -> Option<Plane>)]
     pub fn video(width: u32, height: u32, format: Format) -> Option<Plane> {
         let row = width.checked_mul(format.bytes())?;
         let pitch = row.checked_add(127)? & !127;
@@ -128,6 +146,9 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数の面 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, u32, Format) -> Option<Plane>)]
     pub fn packed(width: u32, height: u32, format: Format) -> Option<Plane> {
         Plane::with_pitch(width, height, width.checked_mul(format.bytes())?, format)
     }
@@ -135,6 +156,9 @@ impl Plane {
     /// # 契約
     /// - 拒む: 大きさが 0 か、行の幅と高さの積が 32 ビットに収まらなければ `None`
     /// - 後: その大きさ・行の幅・形式の面
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, u32, u32, Format) -> Option<Plane>)]
     fn with_pitch(width: u32, height: u32, pitch: u32, format: Format) -> Option<Plane> {
         if width == 0 || height == 0 {
             return None;
@@ -148,6 +172,9 @@ impl Plane {
     /// # 契約
     /// - 後: 幅 (画素) @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn width(self) -> u32 {
         self.width
     }
@@ -157,6 +184,9 @@ impl Plane {
     /// # 契約
     /// - 後: 高さ (行) @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn height(self) -> u32 {
         self.height
     }
@@ -166,6 +196,9 @@ impl Plane {
     /// # 契約
     /// - 後: 行の幅 (バイト) @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pitch(self) -> u32 {
         self.pitch
     }
@@ -184,6 +217,9 @@ impl Plane {
     /// # 契約
     /// - 後: 行の幅と高さの積 (作るときに収まると確かめてある) @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bytes(self) -> u32 {
         self.pitch.wrapping_mul(self.height)
     }
@@ -217,6 +253,9 @@ impl Plane {
     /// - 拒む: 面の外の画素なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 画素ごとに異なり、画素のバイト数だけの余地を全体の中に残す位置 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub fn offset(self, x: u32, y: u32) -> Option<u32> {
         if x >= self.width || y >= self.height {
             return None;
@@ -230,6 +269,9 @@ impl Plane {
     /// - 拒む: 空の範囲か、下が面の高さを超えれば `None` @test(planes_address_each_pixel_once)
     /// - 後: 上の行の先頭の位置と、幅と行の幅を保って高さを範囲の行の数にした面 @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u32, u32) -> Option<(u32, Plane)>)]
     pub fn band(self, top: u32, bottom: u32) -> Option<(u32, Plane)> {
         if top >= bottom || bottom > self.height {
             return None;
@@ -243,6 +285,9 @@ impl Plane {
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: その画素の生の値 (最後に `put` した値の形式のビット) @test(planes_address_each_pixel_once)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(Self, &[u8], u32, u32) -> Option<u32>)]
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)
@@ -254,6 +299,9 @@ impl Plane {
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(planes_address_each_pixel_once)
     /// - 後: その画素のバイトだけに、値の形式のビットを書く @test(planes_address_each_pixel_once)
     /// - 変える: bytes
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, &mut [u8], u32, u32, u32) -> Option<()>)]
     pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)
@@ -266,6 +314,9 @@ impl Plane {
 /// - 拒む: 矩形が空か面の外にはみ出せば何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 矩形の中の画素だけを値の形式のビットにし、ほかのバイトを変えない @test(fills_change_only_the_rectangle)
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Rect, u32) -> Option<()>)]
 pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> {
     if !plane.contains(rect) {
         return None;
@@ -291,6 +342,9 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
 /// - 拒む: どちらかが 0 なら `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @test(transfers_repeat_pixels)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 pub fn scale_index(from: u32, to: u32, i: u32) -> Option<u32> {
     if from == 0 || to == 0 {
         return None;
@@ -327,6 +381,9 @@ pub struct Transfer {
 /// - 拒む: 形式が違う、矩形が面の外なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送先の各画素を、転送元の (左上 + `scale_index` の番号) の画素にする。色のキーと同じ画素と矩形の外は変えない @test(transfers_repeat_pixels)
 /// - 変える: dst
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, &[u8], Plane, Transfer, Option<&[Rect]>) -> Option<()>)]
 pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
     let Transfer { from, to, key } = transfer;
     if dst_plane.format != src_plane.format || !dst_plane.contains(to) || !src_plane.contains(from) {
@@ -362,6 +419,9 @@ pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, tran
 /// # 契約
 /// - 後: 矩形に負の辺があれば真。そうでなければ 32 ビットの面で、矩形の中に上の 8 ビットが 0 でない画素か読めない画素があれば真 @test(high_bits_are_found_only_in_the_rectangle)
 #[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], Plane, Rect) -> bool)]
 pub fn has_high_bits(bytes: &[u8], plane: Plane, rect: Rect) -> bool {
     let (Ok(left), Ok(top), Ok(right), Ok(bottom)) =
         (u32::try_from(rect.left), u32::try_from(rect.top), u32::try_from(rect.right), u32::try_from(rect.bottom))

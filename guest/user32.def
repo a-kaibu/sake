@@ -1,6 +1,7 @@
 LIBRARY user32.dll
 EXPORTS
 RegisterClassA@4
+RegisterClassExA@4
 RegisterClassExW@4
 UnregisterClassA@8
 CreateWindowExA@48
@@ -79,6 +80,7 @@ RegisterWindowMessageA@4
 SetPropA@12
 GetPropA@8
 RemovePropA@8
+SwapMouseButton@4
 SystemParametersInfoA@16
 EnumDisplayMonitors@16
 GetMonitorInfoA@8
@@ -100,8 +102,13 @@ GetMenuItemRect@16
 CharLowerA@4
 CharLowerBuffA@8
 CharLowerW@4
+CharUpperA@4
+CharUpperBuffA@8
+CharUpperW@4
 CharNextA@4
+CharPrevA@8
 GetClassInfoA@12
+GetClassInfoExA@12
 GetClassInfoExW@12
 SetClassLongA@12
 GetClassLongA@8
@@ -120,6 +127,9 @@ InsertMenuItemA@16
 GetMenuStringA@20
 SetMenu@8
 DrawMenuBar@4
+CheckMenuItem@12
+EnableMenuItem@12
+AppendMenuA@16
     FrameRect@12
     InvertRect@8
     SetRect@20
@@ -132,3 +142,25 @@ DrawMenuBar@4
     IntersectRect@12
     SubtractRect@12
     EqualRect@8
+LoadBitmapA@8
+wsprintfA
+FindWindowA@8
+GetDesktopWindow@0
+DialogBoxParamA@20
+EndDialog@8
+GetDlgItem@8
+SetDlgItemTextA@12
+GetDlgItemTextA@16
+SendDlgItemMessageA@20
+MapDialogRect@8
+GetDialogBaseUnits@0
+GetClassNameA@12
+GetWindow@8
+MapWindowPoints@16
+IsWindowEnabled@4
+EnableWindow@8
+GetDlgCtrlID@4
+FindWindowExA@16
+ShowCursor@4
+MoveWindow@24
+CallWindowProcA@20

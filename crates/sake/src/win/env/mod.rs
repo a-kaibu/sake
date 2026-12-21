@@ -88,6 +88,9 @@ impl<'a> Env<'a> {
     /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, Va, u32, Prot) -> Result<Result<(), Resource>, End>)]
     pub(crate) fn commit(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
         let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
@@ -112,6 +115,9 @@ impl<'a> Env<'a> {
     /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, Va, u64) -> Result<Result<(), Resource>, End>)]
     pub(crate) fn reserve(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
         Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
@@ -134,6 +140,9 @@ impl<'a> Env<'a> {
     /// - 後: kome の `unmap` の後と同じで、外したバイト数を返す @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, GuestRange) -> Result<u64, kome::Error>)]
     pub(crate) fn unmap(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         self.backings.unmap(self.kernel, process, range)
     }
@@ -150,9 +159,12 @@ impl<'a> Env<'a> {
     /// `process` の、基底 `base`・内容の実体 `backing` のイメージの書くまでの写しのページ (立ったビット) を覚える。
     ///
     /// # 契約
-    /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
+    /// - 前: 立ったビットのページはイメージの置いたページ @caller
     /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.backings
+    ///
+    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, BackingId, u32, Vec<u64>))]
     pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         self.backings.defer_copies(process, backing, base, unwritten);
     }
@@ -175,6 +187,9 @@ impl<'a> Env<'a> {
     /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.region
     /// - 失敗: 変えうる self.backings, self.region — 置いた後で埋められない @test(sake::dll dll::any_damaged_library_keeps_the_runtime_whole)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, BackingId, u64, &[u8]) -> Result<bool, OutOfHostMemory>)]
     pub fn fill(&mut self, backing: BackingId, len: u64, contents: &[u8]) -> Result<bool, OutOfHostMemory> {
         self.backings.insert(self.region, backing, len)?;
         Ok(self.backings.fill(self.region, backing, contents))

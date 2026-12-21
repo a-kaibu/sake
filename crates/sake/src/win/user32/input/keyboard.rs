@@ -45,6 +45,9 @@ const UNICODE_LIMIT: u32 = 256;
 /// - 後: 0 か呼んだスレッドの番号なら米国の配列の HKL @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let own = super::own_thread_is(ctx.core(), at.thread, thread);
@@ -59,6 +62,9 @@ fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result
 /// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
@@ -69,6 +75,9 @@ fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Re
 /// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadKeyboardLayoutA";
     if flags & !KLF_KNOWN != 0 {
@@ -88,6 +97,9 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)
 /// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let bytes = ctx.dll().queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
@@ -103,6 +115,9 @@ const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
 ///
 /// # 契約
 /// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::guests keyboard::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn() -> [u8; 256])]
 fn queueless() -> [u8; 256] {
     let mut bytes = [0; 256];
     for vk in QUEUELESS {
@@ -119,6 +134,9 @@ fn queueless() -> [u8; 256] {
 /// - 拒む: 0 と米国の配列でない HKL は `Unsupported`
 /// - 後: 米国の配列である
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
     if hkl != 0 && hkl != HKL_US {
         return Err(unsupported(api, User32Case::NonUsLayout));
@@ -131,6 +149,9 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 /// - 後: 米国の配列の対応 (無ければ 0)。種類 4 (MAPVK_VK_TO_VSC_EX) は 0 と同じく読み、それより大きい種類は 0 と ERROR_INVALID_PARAMETER @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MapVirtualKeyExA";
     us_layout(API, hkl)?;
@@ -152,6 +173,9 @@ fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u3
 /// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか 256 以上の仮想キーか文字にならなければ `None`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Option<u8>, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
     // 実機は 256 以上の仮想キーを無音で翻訳しない (membad プローブの toascii.vk256/vk300/vkwild)。
     // キーの状態の表は 256 バイトで、それ以上の番号のキーは物理的にありえない。
@@ -171,6 +195,9 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32,
 /// - 後: `out` に `bytes` を書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u8]) -> Result<(), End>)]
 fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnwritablePlace))
 }
@@ -180,6 +207,9 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -
 /// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか 256 以上の仮想キーか文字にならなければ何も書かずに 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ToAsciiEx";
     us_layout(API, hkl)?;
@@ -196,6 +226,9 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): 
 /// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか 256 以上の仮想キーか文字にならなければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ToUnicode";
     if flags != 0 {
@@ -223,6 +256,9 @@ const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
 /// - 後: 種類 0・1・2 は [`KEYBOARD_TYPE`] のその値、他の種類は 0。最後のエラーは変えない @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (u32,)) -> Result<Reply, End> {
     let value = usize::try_from(kind).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
     Ok(Reply::Return(value))

@@ -12,7 +12,7 @@ use kome::{ProcessId, ThreadId};
 use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
-use crate::win::cases::Case;
+use crate::win::cases::{Case, CoreCase};
 use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
@@ -41,6 +41,8 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// コモンコントロール。
+    Comctl32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
     /// DirectSound。
@@ -65,11 +67,17 @@ pub enum Dll {
     Version,
     /// 音・時計・ジョイスティック・MCI。
     Winmm,
+    /// Windows ソケット。
+    Ws2_32,
+    /// IME の入力文脈。
+    Imm32,
+    /// シェルの軽い道具 (自動補完)。
+    Shlwapi,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 13] = [Dll::Advapi32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm];
+    pub const ALL: [Dll; 17] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -79,6 +87,7 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Comctl32 => "comctl32",
             Dll::Ddraw => "ddraw",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
@@ -91,6 +100,9 @@ impl Dll {
             Dll::User32 => "user32",
             Dll::Version => "version",
             Dll::Winmm => "winmm",
+            Dll::Ws2_32 => "ws2_32",
+            Dll::Imm32 => "imm32",
+            Dll::Shlwapi => "shlwapi",
         }
     }
 
@@ -99,9 +111,13 @@ impl Dll {
     /// # 契約
     /// - 後: その DLL の表の全て @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (決まった表を返すだけ)
+    #[flux_rs::spec(fn(Self) -> &[&[Api]])]
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
@@ -114,6 +130,9 @@ impl Dll {
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
+            Dll::Ws2_32 => &super::ws2_32::TABLES,
+            Dll::Imm32 => &super::imm32::TABLES,
+            Dll::Shlwapi => &super::shlwapi::TABLES,
         }
     }
 
@@ -207,13 +226,17 @@ pub(crate) struct At {
 }
 
 /// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
-/// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。他の DLL の行は関わらない。
+/// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
+/// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。
 macro_rules! api {
     (User32, $name:literal, $handler:ident) => {
         $crate::win::api::api!(@row User32, $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
     };
     (User32, $name:literal, $handler:ident, $first:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first)
+    };
+    (Sake, $name:literal, $handler:ident, $first:expr) => {
+        $crate::win::api::api!(@row Sake, $name, $handler, $first)
     };
     ($dll:ident, $name:literal, $handler:ident) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::Outside)
@@ -241,8 +264,8 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 }
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
-/// (NScripter は oleaut32 を序数だけで import する)。
-pub static ORDINALS: [(Dll, u16, &str); 1] = [(Dll::Oleaut32, 418, "OleLoadPicture")];
+/// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
+pub static ORDINALS: [(Dll, u16, &str); 6] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
 
 /// import の記号 (名前か序数) の関数。
 ///
@@ -285,6 +308,9 @@ pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ 0 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize) -> i32)]
 pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
     bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
@@ -298,6 +324,9 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, u32) -> Result<Result<[i32; 4], Reply>, End>)]
 pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
     let bytes = match abi::read_value::<[u8; 16]>(process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
@@ -336,6 +365,22 @@ pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
 pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+
+/// 疑似ハンドルを通常のハンドルの代わりに渡された。
+///
+/// # 契約
+/// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
+/// - 後: 疑似ハンドルでない
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
+pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
+    if value == CURRENT_PROCESS || value == CURRENT_THREAD {
+        return Err(unsupported(api, CoreCase::PseudoHandle));
+    }
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {

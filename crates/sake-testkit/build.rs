@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, DllEntry};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -44,6 +44,10 @@ struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     own: bool,
+    /// golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows のジョブは実機だけで動かし、
+    /// crates/sake/tests/<name>.rs が表として使う)。own のゲストだけが持てる。
+    #[serde(default)]
+    measured_only: bool,
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
     #[serde(default = "behaviors_default")]
     behaviors: bool,
@@ -80,6 +84,9 @@ fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
                 return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
             }
         }
+        if entry.measured_only && !entry.own {
+            return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));
+        }
         if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{}.rs", entry.name)).is_file()) {
             return Err(format!("{}: {} は own なのに crates/sake/tests/{}.rs が無い", path.display(), entry.name, entry.name));
         }
@@ -100,25 +107,24 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
     let mut out = String::from("// guest/guests.toml から sake-testkit の build.rs が作る。手で直さない。\n\n");
     let mut table = String::new();
     for entry in list {
-        let upper = entry.name.to_uppercase();
+        let upper = entry.name.to_ascii_uppercase();
         let name = &entry.name;
         let file = entry.file.clone().unwrap_or_else(|| format!("{name}.exe"));
         writeln!(out, "/// {}", entry.about)?;
         writeln!(out, "pub const {upper}: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.exe\"));")?;
-        let mut golden = String::from("None");
-        let mut stderr = String::from("None");
-        if entry.golden {
-            let path = guest.join(format!("{name}.golden"));
-            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準出力 (`guest/{name}.golden`)。")?;
-            writeln!(out, "pub const {upper}_GOLDEN: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
-            golden = format!("Some({upper}_GOLDEN)");
-        }
-        if entry.stderr {
-            let path = guest.join(format!("{name}.stderr"));
-            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準エラー (`guest/{name}.stderr`)。")?;
-            writeln!(out, "pub const {upper}_STDERR: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
-            stderr = format!("Some({upper}_STDERR)");
-        }
+        // Windows 実機で書く出力のファイル (`guest/<名前>.<拡張子>`) の定数と、GUESTS の欄の式。
+        let mut written = |kept: bool, extension: &str, what: &str| -> Result<String, std::fmt::Error> {
+            if !kept {
+                return Ok(String::from("None"));
+            }
+            let path = guest.join(format!("{name}.{extension}"));
+            let constant = format!("{upper}_{}", extension.to_ascii_uppercase());
+            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く{what} (`guest/{name}.{extension}`)。")?;
+            writeln!(out, "pub const {constant}: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
+            Ok(format!("Some({constant})"))
+        };
+        let golden = written(entry.golden, "golden", "標準出力")?;
+        let stderr = written(entry.stderr, "stderr", "標準エラー")?;
         let exit = entry.exit.unwrap_or(EXIT);
         if entry.golden || entry.exit.is_some() {
             writeln!(out, "/// `guest/{name}.c` の Windows 実機の終了コード。")?;
@@ -132,9 +138,10 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage}, sake: {} }},",
             literal(name),
             literal(&file),
+            !entry.measured_only,
         )?;
     }
     let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();
@@ -159,7 +166,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 13] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "version", "shell32", "mpr", "dsound"];
+const DLLS: [&str; 17] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "ws2_32", "imm32", "shlwapi"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;
@@ -181,7 +188,7 @@ fn build() -> Result<(), String> {
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
         extra.extend(FORWARDS.iter().filter(|(dll, _)| *dll == name).map(|(_, export)| *export));
-        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, &extra)?;
+        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, DllEntry::DllMain, &extra)?;
         libs.push(lib);
     }
     let list = read_list(&guest)?;

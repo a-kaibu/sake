@@ -15,6 +15,9 @@ impl Table {
     ///
     /// # 契約
     /// - 後: `tlb` を持つ表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(SoftTlb<u32>) -> Table)]
     pub(super) const fn new(tlb: SoftTlb<u32>) -> Table {
         Table { tlb }
     }
@@ -32,6 +35,18 @@ impl Table {
         }
     }
 
+    /// 翻訳したコードと同じ照合 ([`SoftTlb::probe`]): 当たれば `addr` のバイトの線形領域の中の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 実行のためのアクセスか、`addr` の頁の項目の `access` の側が当たらなければ `None`
+    /// - 後: SoftTlb::probe と同じ (基準の経路が `addr` に届ける実体の位置の、線形領域の中の位置) @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    ///
+    /// 篩型で絞らない: 位置は線形領域のどこでもありうる。
+    #[flux_rs::sig(fn(&Self, addr: GuestAddr, access: Access) -> Option<u64>)]
+    pub(super) fn lookup(&self, addr: GuestAddr, access: Access) -> Option<u64> {
+        self.tlb.probe(addr, access).map(kome::LinearOffset::get)
+    }
+
     /// `addr` の頁を載せる ([`SoftTlb::fill`])。
     ///
     /// # 契約
@@ -39,6 +54,9 @@ impl Table {
     /// - 後: SoftTlb::fill と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
     /// - 変える: self.tlb
     /// - 失敗: 変えうる self.tlb — SoftTlb::fill と同じ (合っていなかった表は拒む前に空にしている)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Kernel, &LinearLayout, &CodePages, GuestAddr, Access) -> Result<TlbEntry<u32>, NotFast>)]
     pub(super) fn fill(&mut self, kernel: &Kernel, layout: &LinearLayout, code: &CodePages, addr: GuestAddr, access: Access) -> Result<TlbEntry<u32>, NotFast> {
         self.tlb.fill(kernel, layout, code, addr, access)
     }
@@ -85,6 +103,9 @@ impl sake_guestmem::backing::FastTable for Table {
 
     /// # 契約
     /// - 後: 表の項目の並びの、ホストのアドレス
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn host_addr(&self) -> usize {
         self.tlb.entries().as_ptr().addr()
     }
@@ -92,6 +113,9 @@ impl sake_guestmem::backing::FastTable for Table {
     /// # 契約
     /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真
     /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool {
         let entries = self.tlb.entries();
         let (chunks, rest) = out.as_chunks_mut::<12>();
@@ -110,6 +134,9 @@ impl sake_guestmem::backing::FastTable for Table {
 
     /// # 契約
     /// - 後: 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     fn epoch(&self) -> u64 {
         self.tlb.edits()
     }

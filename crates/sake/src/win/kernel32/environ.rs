@@ -20,6 +20,8 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
+pub(super) mod expand;
+
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "GetEnvironmentVariableA", get_environment_variable_a),
@@ -46,6 +48,20 @@ pub(in crate::win) struct Environment {
     wide_blocks: BTreeMap<u32, u32>,
 }
 
+impl Environment {
+    /// 名前 `name` (大文字と小文字を区別しない) の変数の値。
+    ///
+    /// # 契約
+    /// - 拒む: 無い変数は `None`
+    /// - 後: その変数の値のバイト (GetEnvironmentVariableA が書くもの) @test(sake::guests temppath::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&[u8]>)]
+    pub(in crate::win::kernel32) fn value(&self, name: &[u8]) -> Option<&[u8]> {
+        self.vars.get(&key(name)).map(|(_, value)| value.as_slice())
+    }
+}
+
 /// 写しの文字の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Width {
@@ -59,6 +75,9 @@ enum Width {
 ///
 /// # 契約
 /// - 後: ASCII の英字を大文字にした名前
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
 }
@@ -70,6 +89,9 @@ fn key(name: &[u8]) -> Vec<u8> {
 /// - 後: `addr` の 0 で終わる文字。長すぎれば `None`、読めなければ access violation を上げる答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Option<Vec<u8>>, Reply>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
     let at = ctx.at();
     match abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
@@ -83,6 +105,9 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option
 /// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
@@ -115,6 +140,9 @@ fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
 /// - 後: 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetEnvironmentVariableA";
     let name = match read_text(ctx, name)? {
@@ -146,6 +174,9 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
 ///
 /// # 契約
 /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>) -> Vec<u8>)]
 fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
     let mut block = Vec::new();
     for (name, value) in ctx.dll().environment.vars.values() {
@@ -164,15 +195,17 @@ fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
 /// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でないバイトは `Unsupported`
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は ASCII のまま広げたバイト @test(sake::guests envw::the_default_host_matches_windows)
+/// - 拒む: 932 の置き換える変換が失敗すれば `End`
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は MultiByteToWideChar(1252, 0) と同じ表の文字のバイト @test(sake::guests envw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], crate::run::CodePage) -> Result<Vec<u8>, End>)]
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
     let units: Vec<u16> = match code_page {
-        crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
-        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", Kernel32Case::EnvironmentNonAsciiIn1252)),
+        crate::run::CodePage::Western => block.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
         crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
-    Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
+    Ok(crate::guest::le_bytes(&units))
 }
 
 /// 環境の写しを新しい区画に置いて番地を返す。
@@ -206,6 +239,9 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
 /// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     copy_out(ctx, Width::Narrow)
 }
@@ -215,6 +251,9 @@ fn get_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 /// - 後: GetEnvironmentStringsA と同じ並びを既定の ANSI コードページから UTF-16 にした写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     copy_out(ctx, Width::Wide)
 }
@@ -226,6 +265,9 @@ fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 /// - 後: 写しの区画を外して TRUE @test(sake::guests environ::the_default_host_matches_windows) @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Width) -> Result<Reply, End>)]
 fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Result<Reply, End> {
     let blocks = match width {
         Width::Narrow => &mut ctx.dll_mut().environment.blocks,
@@ -241,6 +283,9 @@ fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Resu
 /// - 後: 写しの区画を外して TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().environment.blocks.contains_key(&block) {
         return Err(unsupported("FreeEnvironmentStringsA", Kernel32Case::NotEnvironmentStringsA));
@@ -253,6 +298,9 @@ fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,))
 /// - 後: 写しの区画を外して TRUE @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().environment.wide_blocks.contains_key(&block) {
         return Err(unsupported("FreeEnvironmentStringsW", Kernel32Case::NotEnvironmentStringsW));

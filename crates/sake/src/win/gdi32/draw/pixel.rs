@@ -14,6 +14,9 @@ use crate::win::gdi32::Gdi;
 /// - 後: 矩形の画素を転送先の形式にして書く @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `blit` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(bitmap) else {
@@ -35,6 +38,9 @@ pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
 /// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, &Pixels) -> Result<Vec<u32>, End>)]
 pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
     let bytes = read_target_band(ctx, source, band)?;
@@ -55,6 +61,9 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
 /// - 拒む: NULL か、`target` の拒むものは `End`
 /// - 後: 転送元の DC と画素と clip
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     if handle == 0 {
         return Err(unsupported(api, Gdi32Case::RopWithSourceNullDc));
@@ -68,6 +77,9 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
 /// - 後: COLORREF の赤・緑・青
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<Rgb, End>)]
 pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
     Rgb::from_colorref(value).ok_or(unsupported(api, Gdi32Case::PaletteColor))
 }
@@ -77,6 +89,9 @@ pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
 /// # 契約
 /// - 拒む: 装置の座標が clip の外なら `None`
 /// - 後: 論理の点の装置の座標の 1×1 の矩形
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Target, u32, u32) -> Option<Area>)]
 pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
     let (x, y) = target.dc.device(x.cast_signed(), y.cast_signed());
     target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))
@@ -87,11 +102,17 @@ pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 /// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetPixel";
     if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let device = ctx.dll_mut().device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+        if device.spare.is_some() {
+            return Err(unsupported(API, Gdi32Case::KeptSpareBytes));
+        }
         let written = device::rounded(API, device.format, value)?;
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
@@ -115,6 +136,9 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, va
 /// - 後: 画素の色の COLORREF
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetPixel";
     if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {

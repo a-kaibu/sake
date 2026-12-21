@@ -1,0 +1,20 @@
+comboedit: start
+init=0x00000001
+load.riched32=0x00000001
+combo.class=ComboBox
+find.combo.edit=inner error=0x000004d2 messages=0x00000000
+find.combo.any=inner error=0x000004d2 messages=0x00000000
+find.combo.after=null error=0x000004d2 messages=0x00000000
+find.combo.title=inner error=0x000004d2 messages=0x00000000
+find.combo.static=null error=0x000004d2 messages=0x00000000
+find.dialog.edit=edit103 error=0x000004d2 messages=0x00000000
+find.dialog.combo=combo error=0x000004d2 messages=0x00000000
+inner.id=0x000003e9 parent=combo style=0x50000380 exstyle=0x00000000 length=0x00000000
+inner.class=Edit
+inner.left=0x00000003 top=0x00000003 right=0x00000112 bottom=0x00000011 client.right=0x0000010f client.bottom=0x0000000e
+shlwapi=0x00000001
+autocomplete=0x8007000e error=0x0000012a
+autocomplete.dialog=0x00000000
+autocomplete.proc_same=0x00000001
+dialog=0x00000005
+comboedit: end

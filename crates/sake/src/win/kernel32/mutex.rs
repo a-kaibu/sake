@@ -25,9 +25,11 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// mutex の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "CreateMutexA", create_mutex_a),
+    api!(Kernel32, "CreateMutexW", create_mutex_w),
     api!(Kernel32, "OpenMutexA", open_mutex_a),
+    api!(Kernel32, "OpenMutexW", open_mutex_w),
     api!(Kernel32, "ReleaseMutex", release_mutex),
 ];
 
@@ -59,6 +61,9 @@ impl Mutex {
     /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::guests mutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> u32)]
     const fn take(&mut self, me: u32) -> u32 {
         self.owner = Some(me);
         self.recursion = 1;
@@ -87,19 +92,20 @@ fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Hand
     Ok(handle)
 }
 
-/// mutex を作る。
+/// mutex を作る (A 版と W 版、名前 `name` は読んだもの)。
 ///
 /// # 契約
-/// - 拒む: `read_name` の拒む名前は止める
-/// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 拒む: `read_name` の拒む名前は止める (セキュリティ属性は実機が無視するので受理 — membad プローブの secattr.valid)
+/// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントかセマフォがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests mutexw::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
-fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Name) -> Result<Reply, End>)]
+fn create_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32, owned: u32, name: Name) -> Result<Reply, End> {
     let process = ctx.process();
-    const API: &str = "CreateMutexA";
     // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
     let _ = security;
-    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?;
     // 実機は限界を超える名前を graceful に失敗させる (membad プローブの mutex.len33000 は NULL)。
     if matches!(name, objects::Name::TooLong) {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -111,7 +117,7 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
             ctx.set_last_error(WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
-        Some(Shared::Event(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Shared::Event(_) | Shared::Semaphore(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
     let owner = if owned != 0 { Some(caller(ctx, ctx.thread())?) } else { None };
@@ -137,39 +143,107 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
 /// MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE (Windows で測った、0 以外の開く権利)。
 const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 
-/// 名前つきの mutex を開く。
+/// 名前つきの mutex を開く (A 版と W 版、名前 `name` は読んだもの)。
 ///
 /// # 契約
-/// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
-/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、権利 0 か継承する印と空の名前・イベントの名前の組、権利 0 と継承する印の組は止める
+/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントかセマフォの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は (権利 0 でも継承する印でも) ERROR_FILE_NOT_FOUND、NULL の名前は (継承する印でも) ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests mutexw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "OpenMutexA";
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Name) -> Result<Reply, End>)]
+fn open_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, access: u32, inherit: u32, name: Name) -> Result<Reply, End> {
     if access != 0 && !ACCESS.contains(&access) {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
+        return Err(unsupported(api, Kernel32Case::UnmeasuredRights));
     }
     if inherit > 1 {
-        return Err(unsupported(API, Kernel32Case::InheritFlagNotZeroOrOne));
+        return Err(unsupported(api, Kernel32Case::InheritFlagNotZeroOrOne));
     }
     if access == 0 && inherit != 0 {
-        return Err(unsupported(API, Kernel32Case::ZeroRightsAndInherit));
+        return Err(unsupported(api, Kernel32Case::ZeroRightsAndInherit));
     }
     let usual = access != 0 && inherit == 0;
-    let error = match objects::read_name(ctx.process(), ctx.env(), API, name)? {
+    let error = match objects::read_name(ctx, API, name)? {
         Name::Null | Name::TooLong => WinError::INVALID_PARAMETER,
         Name::Empty => WinError::INVALID_HANDLE,
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,
-            Some(Shared::Event(_)) => WinError::INVALID_HANDLE,
+            Some(Shared::Event(_) | Shared::Semaphore(_)) => WinError::INVALID_HANDLE,
             Some(Shared::Mutex(_)) if access == 0 => WinError::ACCESS_DENIED,
             Some(Shared::Mutex(key)) => return Ok(Reply::Return(another_handle(ctx, key)?.0)),
         },
     };
-    if !usual && error != WinError::ACCESS_DENIED {
-        return Err(unsupported(API, Kernel32Case::ZeroRightsOrInheritWithUnopenable));
+    // 権利 0 か継承する印でも、無い名前と NULL の名前は同じ誤り (guest/namedmutex.golden の open.missing_*・open.null_inherit)。
+    let measured = matches!(error, WinError::ACCESS_DENIED | WinError::FILE_NOT_FOUND | WinError::INVALID_PARAMETER);
+    if !usual && !measured {
+        return Err(unsupported(api, Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent));
     }
     ctx.fail(error, 0)
+}
+
+/// `CreateMutexA`。
+///
+/// # 契約
+/// - 拒む: `read_name` の拒む名前と [`create_mutex`] の拒むもの
+/// - 後: 既定の ANSI コードページの名前の [`create_mutex`] の答え @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_mutex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "CreateMutexA";
+    let name = objects::read_name(ctx, API, name)?;
+    create_mutex(ctx, API, security, owned, name)
+}
+
+/// `CreateMutexW`。
+///
+/// # 契約
+/// - 拒む: `read_name_wide` の拒む名前と [`create_mutex`] の拒むもの
+/// - 後: UTF-16 の名前の [`create_mutex`] の答え (A 版の同じ名前と同じ mutex) @test(sake::guests mutexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_mutex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "CreateMutexW";
+    let name = objects::read_name_wide(ctx, API, name)?;
+    create_mutex(ctx, API, security, owned, name)
+}
+
+/// `OpenMutexA`。
+///
+/// # 契約
+/// - 拒む: `read_name` の拒む名前と [`open_mutex`] の拒むもの
+/// - 後: 既定の ANSI コードページの名前の [`open_mutex`] の答え @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`open_mutex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "OpenMutexA";
+    let name = objects::read_name(ctx, API, name)?;
+    open_mutex(ctx, API, access, inherit, name)
+}
+
+/// `OpenMutexW`。
+///
+/// # 契約
+/// - 拒む: `read_name_wide` の拒む名前と [`open_mutex`] の拒むもの
+/// - 後: UTF-16 の名前の [`open_mutex`] の答え @test(sake::guests mutexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`open_mutex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "OpenMutexW";
+    let name = objects::read_name_wide(ctx, API, name)?;
+    open_mutex(ctx, API, access, inherit, name)
 }
 
 /// 一度放す。
@@ -179,6 +253,9 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの relmutex.pseudo)。
@@ -239,6 +316,9 @@ pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadl
 /// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (起こすだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, MutexKey, WaitOutcome) -> Result<u32, End>)]
 pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
     let me = caller(ctx, thread)?;
     let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
@@ -273,6 +353,9 @@ pub(in crate::win) fn left_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Re
 /// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: env, kernel32
 /// - 失敗: 変えうる env, kernel32 — 合図を変えられなければ途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表から外すだけ)
+#[flux_rs::spec(fn(&mut Kernel32, kome::ProcessId, &mut Env, u32, bool) -> Result<(), End>)]
 pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: kome::ProcessId, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
     for mutex in kernel32.mutexes.table.values_mut().filter(|mutex| mutex.owner == Some(id)) {
         mutex.owner = None;

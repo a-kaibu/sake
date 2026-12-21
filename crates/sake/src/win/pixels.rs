@@ -4,7 +4,7 @@
 //! 値の間の変換 ([`Masks::pack`]・[`Masks::unpack`])、バイトの境に揃った画素のメモリの読み書き
 //! ([`read_le`]・[`write_le`]) をここだけに置く (sake-lint の規則 pixel-masks)。
 
-/// 赤・緑・青の色マスク (どれも連続したビット、幅は 8 以下)。
+/// 赤・緑・青の色マスク (どれも連続したビット。定数は幅 8 以下、[`Masks::from_words`] は 5 以上で重ならない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Masks {
     red: u32,
@@ -29,11 +29,32 @@ impl Masks {
     /// 24・32 ビット、赤 0xFF0000・緑 0xFF00・青 0xFF。
     pub const RGB888: Masks = Masks { red: 0x00FF_0000, green: 0x0000_FF00, blue: 0x0000_00FF };
 
+    /// BI_BITFIELDS の赤・緑・青のマスク `words` から。GDI の LoadBitmapA で測った幅 (5・6・8・10) を含む、
+    /// 5 以上の幅の連続したビットのマスクだけを受け付ける。
+    ///
+    /// # 契約
+    /// - 拒む: 0 か連続しないマスク、幅が 5 未満のマスク、重なるマスクは `None` @test(masks_from_words_take_contiguous_fields)
+    /// - 後: そのマスク @test(masks_from_words_take_contiguous_fields)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn([u32; 3]) -> Option<Masks>)]
+    pub const fn from_words(words: [u32; 3]) -> Option<Masks> {
+        let [red, green, blue] = words;
+        if !wide_field(red) || !wide_field(green) || !wide_field(blue) || red & green != 0 || red & blue != 0 || green & blue != 0 {
+            return None;
+        }
+        Some(Masks { red, green, blue })
+    }
+
     /// 赤・緑・青の順のマスク。
     ///
     /// # 契約
     /// - 後: 赤・緑・青の順のマスク @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn words(self) -> [u32; 3] {
         [self.red, self.green, self.blue]
     }
@@ -43,6 +64,9 @@ impl Masks {
     /// # 契約
     /// - 後: 赤・緑・青のマスクをリトルエンディアンで並べた 12 バイト @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u8; 12])]
     pub const fn bitfields(self) -> [u8; 12] {
         let [r0, r1, r2, r3] = self.red.to_le_bytes();
         let [g0, g1, g2, g3] = self.green.to_le_bytes();
@@ -55,6 +79,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各マスクを下の 0 の数だけ右へずらした値 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn limits(self) -> [u32; 3] {
         [self.red >> self.red.trailing_zeros(), self.green >> self.green.trailing_zeros(), self.blue >> self.blue.trailing_zeros()]
     }
@@ -64,6 +91,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各値をマスクの位置へずらしてマスクで切った値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn join(self, red: u32, green: u32, blue: u32) -> u32 {
         ((red << self.red.trailing_zeros()) & self.red) | ((green << self.green.trailing_zeros()) & self.green) | ((blue << self.blue.trailing_zeros()) & self.blue)
     }
@@ -73,6 +103,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各チャンネルの上の (マスクの幅) ビットをマスクの位置へ置いた値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn pack(self, red: u32, green: u32, blue: u32) -> u32 {
         place_channel(self.red, red) | place_channel(self.green, green) | place_channel(self.blue, blue)
     }
@@ -82,15 +115,36 @@ impl Masks {
     /// # 契約
     /// - 後: 各マスクのビットを上へ寄せ、下の桁を `widen` で埋めた 8 ビット @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, Widen) -> [u8; 3])]
     pub const fn unpack(self, raw: u32, widen: Widen) -> [u8; 3] {
         [widen_field(self.red, raw, widen), widen_field(self.green, raw, widen), widen_field(self.blue, raw, widen)]
     }
+}
+
+/// マスク `mask` が幅 5 以上の連続したビットか。
+///
+/// # 契約
+/// - 後: 0 でなく、下へ寄せると下から続く 1 の並びで、その数が 5 以上なら真 @test(masks_from_words_take_contiguous_fields)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn wide_field(mask: u32) -> bool {
+    if mask == 0 {
+        return false;
+    }
+    let low = mask >> mask.trailing_zeros();
+    low & low.wrapping_add(1) == 0 && low.count_ones() >= 5
 }
 
 /// 8 ビットのチャンネルの上の (マスクの幅) ビットを、マスクの位置へ置く。
 ///
 /// # 契約
 /// - 後: `(channel >> (8 - 幅)) << 下の 0 の数`
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn place_channel(mask: u32, channel: u32) -> u32 {
     let drop = 8u32.saturating_sub(mask.count_ones());
     (channel >> drop) << mask.trailing_zeros()
@@ -99,13 +153,17 @@ const fn place_channel(mask: u32, channel: u32) -> u32 {
 /// マスクのビットを 8 ビットへ広げる。
 ///
 /// # 契約
-/// - 後: マスクのビットを 8 ビットの上へ寄せ、下の桁を `widen` で埋めた値
+/// - 後: マスクのビットを 8 ビットの上へ寄せ、下の桁を `widen` で埋めた値。幅が 8 より広ければ上の 8 ビット (GDI の LoadBitmapA で測った 10 ビットの BI_BITFIELDS、guest/loadbitmap.golden の bitfields32) @test(masks_from_words_take_contiguous_fields)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32, Widen) -> u8)]
 const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
     let width = mask.count_ones();
     if width == 0 {
         return 0;
     }
-    let value = (raw & mask) >> mask.trailing_zeros();
+    let value = ((raw & mask) >> mask.trailing_zeros()) >> width.saturating_sub(8);
+    let width = if width > 8 { 8 } else { width };
     let drop = 8u32.saturating_sub(width);
     let high = value << drop;
     let low = match widen {
@@ -122,6 +180,9 @@ const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトのリトルエンディアンの値 @test(pixels_read_and_write_their_bytes)
 #[must_use]
+///
+/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Option<u32>)]
 pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
     if !(1..=4).contains(&len) {
         return None;
@@ -138,6 +199,9 @@ pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` (何も書かない) @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトだけに、値の下の `len` バイトを書く @test(pixels_read_and_write_their_bytes)
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
+#[flux_rs::spec(fn(&mut [u8], usize, usize, u32) -> Option<()>)]
 pub fn write_le(bytes: &mut [u8], at: usize, len: usize, raw: u32) -> Option<()> {
     if !(1..=4).contains(&len) {
         return None;
@@ -150,6 +214,17 @@ pub fn write_le(bytes: &mut [u8], at: usize, len: usize, raw: u32) -> Option<()>
 #[cfg(test)]
 mod tests {
     use super::{read_le, write_le, Masks, Widen};
+
+    #[test]
+    fn masks_from_words_take_contiguous_fields() {
+        let ten = Masks::from_words([0x3FF0_0000, 0x000F_FC00, 0x0000_03FF]).expect("10 ビットのマスク");
+        assert_eq!(ten.unpack(0x3FF0_0000 | (0x200 << 10) | 0x3, Widen::Repeat), [0xFF, 0x80, 0x00]);
+        assert_eq!(Masks::from_words([0xF800, 0x07E0, 0x001F]), Some(Masks::RGB565));
+        assert_eq!(Masks::from_words([0, 0x07E0, 0x001F]), None);
+        assert_eq!(Masks::from_words([0xF000, 0x07E0, 0x001F]), None);
+        assert_eq!(Masks::from_words([0xF900, 0x07E0, 0x001F]), None);
+        assert_eq!(Masks::from_words([0xFC00, 0x07E0, 0x001F]), None);
+    }
 
     #[test]
     fn masks_pack_and_unpack_each_channel() {

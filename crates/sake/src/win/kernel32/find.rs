@@ -4,7 +4,7 @@
 //! - 名前の最後の部分は型紙 (`*`・`?` を NT の型紙にした DOS の決まり。[`crate::win::kernel32::path::matches`])。根でない
 //!   ディレクトリは `.`・`..` が先、その後は NTFS の名前の順 (大文字にして比べる)。名前は置かれた綴りのまま。
 //! - 見つかれば WIN32_FIND_DATAA を書いて検索のハンドルを返し、最後のエラーは変えない。属性はファイルが
-//!   FILE_ATTRIBUTE_ARCHIVE、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
+//!   FILE_ATTRIBUTE_ARCHIVE (FILE_ATTRIBUTE_TEMPORARY で作ったものはそれも)、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
 //!   GetFileAttributesA と同じ)。8.3 の別名は空 (CI の実機は 8.3 の名前を作らない)。dwReserved0 は実機が決まった値を
 //!   書かないので 0。三つの時刻は、sake の記憶域が時刻を持たないので今の時刻 (実機で作ったばかりのファイルの時刻は
 //!   今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
@@ -13,21 +13,38 @@
 //! - FindNextFileA は次を書いて TRUE (最後のエラーは変えない)、終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。
 //! - FindClose は TRUE (最後のエラーは変えない)、閉じたハンドルをもう一度閉じると FALSE と ERROR_NOACCESS。
 //!
-//! 測っていない使い方 (根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、閉じたハンドルの
+//! 測っていない使い方 (ファイルの中を探す道筋、閉じたハンドルの
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
 
+
+/// ディレクトリ `dir` の中の名前 `entry` の、畳んだ道筋 (開いているファイルの表と属性の鍵)。
+///
+/// # 契約
+/// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
+#[flux_rs::spec(fn(&HostPath, &Wtf8) -> HostPath)]
+fn entry_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
+    let mut parts = dir.parts().to_vec();
+    parts.push(entry.clone());
+    HostPath::new(parts).folded()
+}
+
+#[cfg(kani)]
+mod proofs;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
-use crate::win::kernel32::path::{PathError, encode_text, matches, ntfs_order, search};
+use crate::win::kernel32::folders::{FILE_ATTRIBUTE_DIRECTORY, file_attribute_bits, read_name};
+use crate::win::kernel32::path::{PathError, encode_name, matches, ntfs_order, search};
+use crate::text::Wtf8;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{ListedKind, StorageError};
+use crate::host::{HostPath, ListedKind, StorageError};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -77,6 +94,9 @@ impl Finds {
     ///
     /// # 契約
     /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::guests findfile::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn closed(&self, handle: u32) -> bool {
         (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
     }
@@ -89,6 +109,9 @@ impl Finds {
 /// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, &Found, u64) -> Result<(), End>)]
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
     if found.name.len() >= NAME_LEN {
         return Err(unsupported(api, Kernel32Case::NameTooLong));
@@ -112,11 +135,26 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
 
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
 ///
+/// 一覧の先頭に置く `.` と `..` の数。
+///
 /// # 契約
-/// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
-/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
+/// - 後: 根のディレクトリは 0 (Windows 実機 guest/rootfind.golden)、他は 2 (guest/findfile.golden) @test(sake::guests rootfind::the_default_host_matches_windows) @kani(find_dot_entries)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool) -> usize)]
+#[must_use]
+pub const fn dot_entries(root: bool) -> usize {
+    if root { 0 } else { 2 }
+}
+
+/// # 契約
+/// - 拒む: 名前の誤りは `Fail`。ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
+/// - 後: 合うものの並び (空もある。根のディレクトリには `.`・`..` が無い @test(sake::guests rootfind::the_default_host_matches_windows))。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か記憶域で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End>)]
 fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End> {
     let at = ctx.at();
     const API: &str = "FindFirstFileA";
@@ -136,24 +174,20 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         Err(error @ (StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::Failed)) => return Err(End::Host(error)),
     };
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
-    let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
-    let root = wanted.dir.parts().is_empty();
-    if root && dots.iter().any(|(dot, _)| matches(&wanted.pattern, dot)) {
-        return Err(unsupported(API, Kernel32Case::PatternMatchesRootDots));
-    }
+    let dots = [".", ".."].map(|dot| (Wtf8::from(dot), ListedKind::Directory));
+    // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
+    // のどれも、C:\Windows\*.* と違って一つも返さない)。
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
-    if !root {
-        all.extend(dots);
-    }
+    all.extend(dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty())));
     all.extend(listed.into_iter().map(|entry| (entry.name, entry.kind)));
     for (entry, kind) in all {
         if !matches(&wanted.pattern, &entry) {
             continue;
         }
-        let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
+        let name = encode_name(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
         let (attributes, len) = match kind {
-            ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
+            ListedKind::File { len } => (file_attribute_bits(ctx.core().files.temporary(&entry_path(&wanted.dir, &entry))), len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
         };
         found.push(Found { name, attributes, len });
@@ -166,6 +200,9 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
 /// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最初を書く途中で止まる。ハンドルは書けた後で渡す
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "FindFirstFileA";
     let mut found: VecDeque<Found> = match matching(ctx, name)? {
@@ -190,6 +227,9 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 /// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 次を取り出した後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "FindNextFileA";
     let Some(rest) = ctx.dll_mut().finds.open.get_mut(&handle) else {
@@ -208,6 +248,9 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 /// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     if ctx.dll_mut().finds.open.remove(&handle).is_some() {
         return Ok(Reply::Return(TRUE));

@@ -35,20 +35,6 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
-kind = "Xadd"
-ops = "XADD"
-why = "LOCK つきでは読み出しと書き込みが一つの不可分な作用で、並列の worker (段階 9) のメモリ順序の模型と一緒に決める。命令の作用の不可分さ (Atomicity) は持つが、読みと書きの組を一つの作用にする表現が無い"
-lift_in = "F"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
-kind = "Cmpxchg"
-ops = "CMPXCHG"
-why = "比べた結果で書き込むかが決まる条件つきの書き込みで、LOCK つきは不可分。SSA の書き込みの作用は条件を持たず、不可分な読み書きの組も無い (XADD と同じく段階 9 で決める)"
-lift_in = "F"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
 kind = "PushPopAll"
 ops = "PUSHAD・POPAD"
 why = "参照実行器は 8 つのレジスタの 32 バイトを一つの書き込み (POPAD は一つの読み出し) として行い、ページを跨いで途中で失敗すれば何も書かない。SSA の作用の幅は 1・2・4 バイトだけで、命令の書き込みは最後に一つという約束なので、32 バイトの作用が要る"
@@ -91,8 +77,22 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
+kind = "Mmx"
+ops = "MMX の命令 (接頭辞の無い 0F 60 から 0F 7F・0F C4・0F C5・0F D0 から 0F FE、EMMS、CVTPI2PS・CVTPI2PD・CVT(T)PS2PI・CVT(T)PD2PI、MOVQ2DQ・MOVDQ2Q)"
+why = "MM レジスタは x87 の物理的なレジスタの仮数に重なり、命令は TOP と空きの印を変え (EMMS は空きにする)、書いたレジスタの指数を全て 1 にする。最適化の段は x87 のレジスタを f64 の値で持つので、MMX の命令の前でブロックを止め、参照実行器 (sake_cpu::exec::sse::mmx) が x87 の状態の上で計算する。熱い所に来たら、x87 の値の持ち方と MM の 64 ビットの値の受け渡しを足して持ち上げる"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference", "sake-wasm::differential tier::mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier"]
+
+[[unlifted]]
 kind = "Cpuid"
 ops = "CPUID (0F A2)"
 why = "CPU の機能の表は参照実行器が持つ (sake_cpu の決まった表)。起動の時に数回だけ実行され、熱い所に来ない"
+lift_in = "持ち上げない"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Rdtsc"
+ops = "RDTSC (0F 31)"
+why = "時計は実行の統括が持つ (参照実行器は命令の前の状態のまま止まり、実行の統括が kome の時刻を EDX:EAX に書く)。クロックを測る起動の時に数回だけ実行され、熱い所に来ない"
 lift_in = "持ち上げない"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

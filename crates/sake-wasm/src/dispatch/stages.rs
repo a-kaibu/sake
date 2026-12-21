@@ -32,6 +32,9 @@ impl Heads {
 /// - 拒む: 翻訳できなければ `None`
 /// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。翻訳できなければ `None`。その間は計測器の翻訳の枠に入る
 /// - 変える: bus, meter
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, TargetProfile, &Head, &mut R) -> Option<Block>)]
 pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
     let open = meter.enter(Frame::Phase(Phase::Translate));
     let block = translate(bus, eip, gate, profile, head);
@@ -46,6 +49,9 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Compiler, &mut Stats, &mut R) -> Result<Block, Error>)]
 pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
     let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
     if prepared.deduped {
@@ -59,7 +65,10 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: O
 /// # 契約
 /// - 拒む: 参照実行器が止まらなければ `None`
 /// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足し (記録を取るなら番地も記録する)、落ちた理由 `why` を一つ数える。止まったならその結果
-/// - 変える: bus, coverage, cpu, meter, stats.fallbacks, stats.interpreted, steps
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
+///
+/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
+#[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Fallback, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, why: Fallback, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
@@ -74,7 +83,10 @@ pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, w
 /// # 契約
 /// - 拒む: 参照実行器が止まらなければ `None`
 /// - 後: 参照実行器で一命令 (今の EIP で解読した `decoded`) 実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
-/// - 変える: bus, coverage, cpu, meter, stats.interpreted, steps
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps
+///
+/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
+#[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Decoded, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let eip = cpu.eip;
     let (done, stopped) = match step_decoded(cpu, bus, decoded) {
@@ -107,7 +119,10 @@ pub(super) struct Bounds {
 /// # 契約
 /// - 拒む: 区切りまで止まらなければ `None`
 /// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行し、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る
-/// - 変える: bus, coverage, cpu, meter, stats.fallbacks, stats.interpreted, steps
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
+///
+/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
+#[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Bounds, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let Bounds { gate, budget, limit, why } = bounds;
     stats.fallbacks.add(why);

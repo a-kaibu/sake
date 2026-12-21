@@ -1,0 +1,9 @@
+pointer: start
+encode.error=0x000004d2
+decode.error=0x000004d2
+round_trip=0x00000001
+stable=0x00000001
+shape.rotation_found=0x00000001
+shape.xor_rotate=0x00000001
+shape.rotation_is_cookie_low5=0x00000001
+pointer: end

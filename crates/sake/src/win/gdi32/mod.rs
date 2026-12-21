@@ -8,6 +8,7 @@ pub mod cases;
 pub mod api;
 mod arc;
 mod dc;
+pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
@@ -15,6 +16,7 @@ pub mod fon;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod object;
+pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
 pub mod regions;
@@ -96,6 +98,24 @@ pub enum Bitmap {
     Device(Device),
 }
 
+impl Bitmap {
+    /// 幅と高さ (画素)。
+    ///
+    /// # 契約
+    /// - 後: 既定のビットマップは 1×1、DIB セクションは並びの幅と高さ、装置のビットマップは作った幅と高さ @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさは作ったときに確かめた値を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
+    pub const fn size(&self) -> (u32, u32) {
+        match self {
+            Self::Default => (1, 1),
+            Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
+            Self::Device(device) => (device.width, device.height),
+        }
+    }
+}
+
 /// 装置のビットマップの形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -122,6 +142,9 @@ pub struct Device {
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
     pub pixels: Vec<surface::Rgb>,
+    /// 32 ビットの BI_RGB の資源から読んだ画素の上の 8 ビット (LoadBitmapA。`None` は全て 0)。残したビットマップへの
+    /// 描画は上の 8 ビットの扱いを測っていないので断る。
+    pub spare: Option<Vec<u8>>,
 }
 
 /// DC が描く先。
@@ -232,9 +255,24 @@ impl DcState {
     /// # 契約
     /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, i32, i32) -> (i64, i64))]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
         (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
+    }
+
+    /// ゲストの語の組 (論理の x, y) の列をそれぞれ装置の座標にする ([`DcState::device`])。
+    ///
+    /// # 契約
+    /// - 後: i 番目は `points[i]` を符号つきにして写した装置の座標 @test(the_gdi_scenario_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, [(u32, u32); N]) -> [(i64, i64); N])]
+    pub fn devices<const N: usize>(&self, points: [(u32, u32); N]) -> [(i64, i64); N] {
+        points.map(|(x, y)| self.device(x.cast_signed(), y.cast_signed()))
     }
 }
 
@@ -303,8 +341,11 @@ pub struct Gdi {
     dead_dcs: BTreeSet<Hgdi>,
     /// DC に選んだまま消されたビットマップのハンドル (GetObjectType は 7 のまま残り、その DC には選び直せる)。
     dead_bitmaps: BTreeSet<Hgdi>,
-    /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
-    pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
+    /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
+    displays: BTreeMap<Hgdi, display::Display>,
+    /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
+    pub(crate) memfonts: Vec<text::font::Registered>,
+    /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
     /// システムのフォントのファイルのバイト列 (名前から。無いファイルは `None` で覚えて再び読まない)。
     pub(crate) system_font_files: std::collections::BTreeMap<&'static str, Option<Vec<u8>>>,
     /// 既定の System フォントのラスタの面 (読み込み済みかどうかと読めたかの二重 — 無いファイルも再び読まない)。
@@ -312,8 +353,11 @@ pub struct Gdi {
     /// System の全角のリンク先 (MS Gothic) — 読み込みを試した結果を覚える
     /// (無ければ `Some(None)`。二度読まない)。
     pub(crate) system_dbcs: Option<Option<text::ttf::Ttf>>,
-    /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
+    /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
+    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
+    pub(crate) system: Vec<text::sysface::FontFile>,
 }
 
 impl Default for Gdi {
@@ -323,7 +367,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, system_dbcs: None, next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), dead_bitmaps: BTreeSet::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, system_dbcs: None }
     }
 }
 
@@ -331,6 +375,9 @@ impl Default for Gdi {
 ///
 /// # 契約
 /// - 後: 標準のオブジェクトの番号 `index` のハンドル
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Hgdi)]
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
@@ -342,6 +389,9 @@ impl Gdi {
     /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
     /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Hgdi>)]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
     }
@@ -351,6 +401,9 @@ impl Gdi {
     /// # 契約
     /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn absent_stock(&self, index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
     }
@@ -440,6 +493,9 @@ impl Gdi {
     /// - 拒む: 論理パレットでなければ `None`
     /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<&[u32]>)]
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
@@ -770,10 +826,11 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
+    &display::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
@@ -782,6 +839,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &text::draw::APIS,
     &text::font::APIS,
     &text::fontlist::APIS,
+    &text::fontfile::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdi {}

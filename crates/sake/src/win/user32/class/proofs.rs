@@ -36,10 +36,28 @@ fn user_ansi_class_gate() {
 fn user_wide_class_descriptor_words() {
     let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
     let class = super::Class {
-        encoding: ClassEncoding::Wide, key: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
-        icon, icon_replaced: false, background, cursor, windows: 0,
+        encoding: ClassEncoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
+        icon, icon_small: 0, icon_replaced: false, background, cursor, menu_name: None, windows: 0,
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);
     assert_eq!((size, class_extra, menu, small), (48, 0, 0, 0));
     assert_eq!((s, p, extra, owner, i, c, brush, asked), (style, proc_addr, window_extra, instance, icon, cursor, background, name));
+}
+
+/// WNDCLASSEXA は cbSize 48 のときだけ、cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べ、hIconSm を分ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_ansi_class_ex_words() {
+    let fields: [u32; 12] = kani::any();
+    let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu, name, small] = fields;
+    match super::ansi_fields_of_ex(fields) {
+        Some((ansi, got_small)) => {
+            assert!(size == 48);
+            let [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] = ansi;
+            assert!(a0 == style && a1 == proc_addr && a2 == class_extra && a3 == window_extra && a4 == instance);
+            assert!(a5 == icon && a6 == cursor && a7 == background && a8 == menu && a9 == name);
+            assert!(got_small == small);
+        }
+        None => assert_ne!(size, 48),
+    }
 }

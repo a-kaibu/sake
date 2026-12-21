@@ -2,7 +2,7 @@
  * 名前つきの mutex の縦断シナリオ (kernel32 の OpenMutexA と、名前つきの CreateMutexA)。NScripter は起動で
  * OpenMutexA(MUTEX_ALL_ACCESS, FALSE, 名前) で二つ目の起動かを確かめ、無ければ CreateMutexA(NULL, FALSE, 名前) で作る。
  *
- * - 無い名前の OpenMutexA。作った後の OpenMutexA (別のハンドル、同じ mutex)。同じ名前の CreateMutexA (owned は
+ * - 無い名前の OpenMutexA (継承する印・権利 0 も)。作った後の OpenMutexA (別のハンドル、同じ mutex)。同じ名前の CreateMutexA (owned は
  *   持つか)。大文字と小文字の違う名前。
  * - 開くときの権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE・0) と、そのハンドルで待つ・放す。
  *   継承する印。
@@ -62,6 +62,18 @@ void entry(void) {
     SetLastError(MARK);
     h = OpenMutexA(MUTEX_ALL_ACCESS, FALSE, "sake-mutex-a");
     result("open.missing", h != NULL);
+    SetLastError(MARK);
+    h = OpenMutexA(MUTEX_ALL_ACCESS, TRUE, "sake-mutex-a");
+    result("open.missing_inherit", h != NULL);
+    SetLastError(MARK);
+    h = OpenMutexA(0, FALSE, "sake-mutex-a");
+    result("open.missing_none", h != NULL);
+    SetLastError(MARK);
+    h = OpenMutexA(SYNCHRONIZE, TRUE, "sake-mutex-a");
+    result("open.missing_sync_inherit", h != NULL);
+    SetLastError(MARK);
+    h = OpenMutexA(MUTEX_ALL_ACCESS, TRUE, NULL);
+    result("open.null_inherit", h != NULL);
 
     SetLastError(MARK);
     first = CreateMutexA(NULL, FALSE, "sake-mutex-a");

@@ -3,21 +3,26 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, State, Step, Stop, Un, Value, Wide};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
 
 use super::harness::{CODE, Rng, case, sse_case, stack_case, z3};
 
-/// 全ての問いが `unsat` (同値) と答えられる。
-fn all_equivalent(pairs: &[(String, Block, Block)]) {
-    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| equivalence(a, b).unwrap()).collect();
+/// 組ごとに問い `query` を作り、全ての問いが `unsat` と答えられる (違えば組の名前と `broken` を書く)。
+fn all_unsat<E: core::fmt::Debug>(pairs: &[(String, Block, Block)], query: fn(&Block, &Block) -> Result<String, E>, broken: &str) {
+    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| query(a, b).unwrap()).collect();
     let answers = z3(&queries);
     assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
     for ((name, _, _), answer) in pairs.iter().zip(&answers) {
-        assert_eq!(answer, "unsat", "{name}: 簡約の前後が同値でない");
+        assert_eq!(answer, "unsat", "{name}: {broken}");
     }
+}
+
+/// 全ての問いが `unsat` (同値) と答えられる。
+fn all_equivalent(pairs: &[(String, Block, Block)]) {
+    all_unsat(pairs, equivalence, "簡約の前後が同値でない");
 }
 
 /// 無作為な命令の列のブロックで、簡約の前後は同値である。
@@ -37,11 +42,16 @@ fn simplify_is_equivalent_on_random_blocks() {
 /// SSE の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
+    rewrites_hold(0..100, |seed| sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap())).ram);
+}
+
+/// 種 `seeds` の命令の列 (`ram_of` の命令の領域) を持ち上げたブロックで、簡約の前後は同値であり、重複ロードの削減の
+/// 前後は同じ結果になる。
+pub(super) fn rewrites_hold(seeds: core::ops::Range<u64>, ram_of: impl Fn(u64) -> super::harness::Ram) {
     let mut simplified = Vec::new();
     let mut deduped = Vec::new();
-    for seed in 0..100u64 {
-        let case = sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+    for seed in seeds {
+        let block = lift(&mut ram_of(seed), CODE, None, BlockLimit::MAX);
         let simple = simplify(&block);
         deduped.push((format!("種 {seed}"), simple.clone(), dedupe_loads(&simple)));
         simplified.push((format!("種 {seed}"), block, simple));
@@ -140,7 +150,7 @@ fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
 
 /// 種 `seeds` ごとに `block_of` のブロックを作り、同じブロックどうしは同じ結果 (unsat)、`mutate` が `found` へ渡す
 /// 崩したブロックは違う結果 (sat) になることを z3 で確かめ、現れた崩し方を返す。
-fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
+pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
     let mut queries = Vec::new();
     let mut expected = Vec::new();
     let mut kinds = std::collections::BTreeSet::new();
@@ -233,12 +243,7 @@ fn simplify_is_equivalent_on_guest_code() {
 fn all_same_outcome(pairs: &[(String, Block, Block)], fewer: usize) {
     let removed: usize = pairs.iter().map(|(_, a, b)| a.effects.len().checked_sub(b.effects.len()).unwrap()).sum();
     assert!(removed >= fewer, "作用が {removed} 個しか減らない");
-    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| outcome(a, b).unwrap()).collect();
-    let answers = z3(&queries);
-    assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
-    for ((name, _, _), answer) in pairs.iter().zip(&answers) {
-        assert_eq!(answer, "unsat", "{name}: 重複ロードの削減の前後が同じ結果にならない");
-    }
+    all_unsat(pairs, outcome, "重複ロードの削減の前後が同じ結果にならない");
 }
 
 /// スタックの枠を読み書きするブロックで、重複ロードの削減の前後は同じ結果になる。
@@ -295,7 +300,7 @@ fn wrong_memory_transformations_are_found(seeds: core::ops::Range<u64>) {
             dropped.effects.remove(at);
             let at = u32::try_from(at).unwrap();
             for node in &mut dropped.nodes {
-                if let Node::Load(k) = node && *k > at {
+                if let Node::Load(EffectId(k)) = node && *k > at {
                     *k = k.wrapping_sub(1);
                 }
             }
@@ -324,6 +329,15 @@ fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
     Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None }], stop: Stop::Branch }
 }
 
+/// 定数を計算するブロック `computed` が値 `result` の定数と同値で (`unsat`)、1 違う定数とは同値でない (`sat`)
+/// ことを問う二つの問いと、その答え (名前 `label`) を足す。
+fn ask_constant(queries: &mut Vec<String>, expected: &mut Vec<String>, computed: &Block, result: u32, label: &str) {
+    for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
+        queries.push(equivalence(computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
+        expected.push(format!("{label} = {value:#x}: {answer}"));
+    }
+}
+
 /// 問いの式の意味は実行 (Bin::apply、Un::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
 /// 1 違う定数は同値でない。
 #[test]
@@ -338,10 +352,7 @@ fn smt_operations_mean_what_eval_computes() {
             let b = if round % 4 == 0 { u32::try_from(rng.below(64)).unwrap() } else { rng.word() };
             let result = op.apply(a, b);
             let computed = constant_block(vec![Node::Const(a), Node::Const(b), Node::Bin(op, Value(0), Value(1))], Value(2));
-            for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
-                queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
-                expected.push(format!("{op:?} {a:#x} {b:#x} = {value:#x}: {answer}"));
-            }
+            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {a:#x} {b:#x}"));
         }
         for op in Un::ALL {
             // 0 と、上下に 0 のビットが 0 から 32 個続く値。
@@ -349,10 +360,7 @@ fn smt_operations_mean_what_eval_computes() {
             let a = if round % 2 == 0 { rng.word().checked_shl(by).unwrap_or(0) } else { rng.word().checked_shr(by).unwrap_or(0) };
             let result = op.apply(a);
             let computed = constant_block(vec![Node::Const(a), Node::Un(op, Value(0))], Value(1));
-            for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
-                queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
-                expected.push(format!("{op:?} {a:#x} = {value:#x}: {answer}"));
-            }
+            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {a:#x}"));
         }
         for op in Wide::ALL {
             // 0 で割る、商が収まらない (上位が除数以上、-2^63 / -1)、収まる (上位が小さい) 場合を回す。
@@ -365,10 +373,7 @@ fn smt_operations_mean_what_eval_computes() {
             };
             let result = op.apply(hi, lo, divisor);
             let computed = constant_block(vec![Node::Const(hi), Node::Const(lo), Node::Const(divisor), Node::Wide(op, Value(0), Value(1), Value(2))], Value(3));
-            for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
-                queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
-                expected.push(format!("{op:?} {hi:#x}:{lo:#x} / {divisor:#x} = {value:#x}: {answer}"));
-            }
+            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {hi:#x}:{lo:#x} / {divisor:#x}"));
         }
         let (c, a, b) = (u32::try_from(rng.below(2)).unwrap(), rng.word(), rng.word());
         let picked = if c != 0 { a } else { b };
@@ -564,12 +569,7 @@ fn constant_divisions_become_multiplications() {
             }
         }
     }
-    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| linear_equivalence(a, b).unwrap()).collect();
-    let answers = z3(&queries);
-    assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
-    for ((name, _, _), answer) in pairs.iter().zip(&answers) {
-        assert_eq!(answer, "unsat", "{name}: 割り算と置き換えた式が同値でない");
-    }
+    all_unsat(&pairs, linear_equivalence, "割り算と置き換えた式が同値でない");
     // 問いは誤りを見つける: 掛ける数を 1 ずらした式は、どの除数でも同値でない。
     let mut wrong = Vec::new();
     for divisor in [3u32, 7, 10, 641, 1000, 0x7FFF_FFFF] {

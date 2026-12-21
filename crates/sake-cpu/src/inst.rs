@@ -5,6 +5,7 @@
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
 
+pub mod mmx;
 pub mod sse;
 pub mod x87;
 
@@ -21,6 +22,7 @@ pub enum Seg {
 
 /// 番地の幅 (0x67 の接頭辞で 16 ビット)。メモリのオペランドの実効アドレスと、文字列命令・LOOP・JCXZ・
 /// XLAT の使う ESI・EDI・ECX・EBX の幅を決める。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddrSize {
     /// 32 ビット (接頭辞なし)。
@@ -35,6 +37,7 @@ impl AddrSize {
     /// # 契約
     /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@a]) -> u32[if a == AddrSize::A32 { 4294967295 } else { 65535 }])]
     pub const fn mask(self) -> u32 {
         match self {
             AddrSize::A32 => 0xFFFF_FFFF,
@@ -55,6 +58,10 @@ impl AddrSize {
     }
 }
 
+/// SIB の指標に掛ける倍率の 2 の指数 (0 から 3)。
+#[flux_rs::alias(type ScaleBits = u8{v: v < 4})]
+pub type ScaleBits = u8;
+
 /// メモリのオペランド: `seg:[(base + index * scale + disp) & addr.mask()]`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MemRef {
@@ -63,11 +70,25 @@ pub struct MemRef {
     /// 基底のレジスタ。
     pub base: Option<Reg>,
     /// 指標のレジスタと、掛ける数の 2 の指数 (0 から 3)。
-    pub index: Option<(Reg, u8)>,
+    pub index: Option<(Reg, ScaleBits)>,
     /// 変位。
     pub disp: u32,
     /// 番地の幅。16 ビットなら基底・指標・変位の和を 2^16 で回す。
     pub addr: AddrSize,
+}
+
+impl MemRef {
+    /// 番地 `addr` そのもの (平らなセグメント、基底・指標なし、32 ビットの番地) を指す相手。
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    ///
+    /// # 契約
+    /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
+    #[must_use]
+    #[flux_rs::sig(fn(u32) -> MemRef)]
+    pub const fn absolute(addr: u32) -> MemRef {
+        MemRef { seg: Seg::Flat, base: None, index: None, disp: addr, addr: AddrSize::A32 }
+    }
 }
 
 /// 読み書きできる場所。
@@ -89,6 +110,7 @@ pub enum Value {
 }
 
 /// 二項の算術・論理演算。命令の中の 3 ビットの番号の順。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Alu {
     /// 加算。
@@ -115,8 +137,12 @@ impl Alu {
     /// # 契約
     /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
     #[must_use]
+    #[flux_rs::spec(fn(bits: u8[@b]) -> Alu[
+        if b % 8 == 0 { Alu::Add } else if b % 8 == 1 { Alu::Or } else if b % 8 == 2 { Alu::Adc } else if b % 8 == 3 { Alu::Sbb }
+        else if b % 8 == 4 { Alu::And } else if b % 8 == 5 { Alu::Sub } else if b % 8 == 6 { Alu::Xor } else { Alu::Cmp }
+    ])]
     pub const fn from_bits(bits: u8) -> Alu {
-        match bits & 7 {
+        match bits % 8 {
             0 => Alu::Add,
             1 => Alu::Or,
             2 => Alu::Adc,
@@ -332,7 +358,9 @@ impl Op {
             | Op::Into
             | Op::X87(_)
             | Op::Sse(_)
-            | Op::Cpuid => return false,
+            | Op::Mmx(_)
+            | Op::Cpuid
+            | Op::Rdtsc => return false,
         };
         matches!(place, Place::Mem(_))
     }
@@ -648,8 +676,13 @@ pub enum Op {
     X87(x87::X87),
     /// SSE・SSE2 の命令。
     Sse(sse::Sse),
+    /// MMX の命令 (MM レジスタを読み書きする命令と EMMS)。
+    Mmx(mmx::Mmx),
     /// CPUID: EAX の番号の CPU の機能の表を EAX・EBX・ECX・EDX へ書く (sake-cpu の決まった表)。
     Cpuid,
+    /// RDTSC: 時刻の刻みの数を EDX:EAX へ書く。時計は実行器の外にあるので、参照実行器は命令の前の状態のまま
+    /// [`crate::exec::Exit::TimeStamp`] で止まり、実行の統括が書いて次の命令へ進める。
+    Rdtsc,
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。
@@ -663,12 +696,33 @@ pub enum Atomicity {
 }
 
 /// 解読した命令と、その長さ。
+#[flux_rs::refined_by(len: int)]
+#[flux_rs::invariant(1 <= len && len <= 15)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inst {
     /// 命令のバイト数 (1 から 15)。
+    #[flux_rs::field(u8[len])]
     pub len: u8,
     /// 命令。
     pub op: Op,
     /// 不可分か (逐次の実行では意味は変わらない。並べて動かすときに要る)。
     pub atomicity: Atomicity,
+}
+
+impl Inst {
+    /// 長さ `len` バイトの命令 `op` (解読し直さずに命令を組み立てる側が使う)。
+    ///
+    /// # 契約
+    /// - 拒む: `len` が 1 から [`crate::decode::MAX_LEN`] でなければ `None`
+    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity` の命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(u8, Op, Atomicity) -> Option<Inst>)]
+    pub const fn new(len: u8, op: Op, atomicity: Atomicity) -> Option<Inst> {
+        if len == 0 || len > crate::decode::MAX_LEN {
+            return None;
+        }
+        Some(Inst { len, op, atomicity })
+    }
 }

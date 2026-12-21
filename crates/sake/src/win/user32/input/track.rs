@@ -31,6 +31,9 @@ const TME_QUERY: u32 = 0x4000_0000;
 /// - 後: 大きさが 16 でなければ ERROR_INVALID_PARAMETER で FALSE。TME_QUERY は大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 を書いて TRUE。TME_LEAVE はウィンドウを追跡し、ポインタがそのウィンドウの上に無ければ直ぐに WM_MOUSELEAVE を積んで追跡を終え、TRUE (最後のエラーは変えない)。読み書きできなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TrackMouseEvent";
@@ -48,9 +51,9 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
         TME_QUERY => {
             let tracked = ctx.dll().desktop.tracking;
             let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
-            let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-            if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), base, &bytes).or_fault()? {
-                return Ok(Reply::Raise(access_violation(at.eip, fault)));
+            let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+            if let Err(reply) = ctx.write_or_raise(base, &bytes)? {
+                return Ok(reply);
             }
             Ok(Reply::Return(TRUE))
         }

@@ -8,6 +8,9 @@
 //!   実行ファイルには当てずに止める。`--speakers` と一緒には使えない。`--codepage <932|1252>` は
 //!   ゲストの既定の ANSI コードページ (既定は 932)。`--bench` はゲストが標準出力へ書く `BENCH-WAIT` の行に
 //!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
+//! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf を機械のフォント
+//!   ([`sake::run::MachineFont`]、Windows の Fonts) としてゲストへ添える。フォントは実行するものの一部 (記録の
+//!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。
 //! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …] [--compat …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
@@ -31,7 +34,7 @@ use std::process::ExitCode;
 
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
-use sake_host_native::{NativeHost, read_program};
+use sake_host_native::{NativeHost, read_fonts, read_program};
 use sake::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
@@ -50,13 +53,21 @@ const HELP: &str = "使い方:
   sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
+  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添える)
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
 enum Command {
-    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
-    Replay { exe: PathBuf, trace: PathBuf },
-    Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf, keep: Keep },
+    Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
+    Replay { exe: Exe, trace: PathBuf },
+    Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
+}
+
+/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`)。
+#[derive(Debug, PartialEq, Eq)]
+struct Exe {
+    path: PathBuf,
+    fonts: Option<PathBuf>,
 }
 
 /// # 契約
@@ -73,6 +84,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut compat = None;
     let mut keep_output = None;
     let mut bench = false;
+    let mut fonts = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -90,6 +102,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             }
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,
+            "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
@@ -100,19 +113,20 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || compat.is_some() || bench;
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
+    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone() };
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
-        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, speakers, code_page, compat, record: None, bench },
-        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps, speakers, code_page, compat, bench },
+        "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, compat, record: None, bench },
+        "record" => Command::Run { exe: exe(next("実行ファイル")?), record: Some(next("記録")?), root, steps, speakers, code_page, compat, bench },
         "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--codepage・--compat・--bench は使えない)")),
-        "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("記録")? },
+        "replay" => Command::Replay { exe: exe(next("実行ファイル")?), trace: next("記録")? },
         "minimize" => {
             let keep = match keep_output {
                 Some(text) if text.is_empty() => return Err("--keep-output の値が空".to_owned()),
                 Some(text) => Keep::Output(text),
                 None => Keep::End,
             };
-            Command::Minimize { exe: next("実行ファイル")?, trace: next("記録")?, out: next("出力")?, keep }
+            Command::Minimize { exe: exe(next("実行ファイル")?), trace: next("記録")?, out: next("出力")?, keep }
         }
         other => return Err(format!("知らないコマンド: {other}")),
     };
@@ -126,6 +140,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
 /// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: ファイルの中身
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: バイト列はどの長さでも (ファイルを読むだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     std::fs::read(path).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -164,6 +181,9 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 /// - 拒む: 読めない、UTF-8 でない、互換設定の形でない、または実行ファイルが対象と違えば理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: 互換設定を当てた実行の設定
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+#[flux_rs::spec(fn(&Path, &[u8], Options) -> Result<Options, ExitCode>)]
 fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, ExitCode> {
     let bytes = read(path)?;
     let fail = |message: String| {
@@ -203,18 +223,21 @@ fn finish(outcome: &Outcome) -> ExitCode {
     }
 }
 
-/// 実行ファイル `exe` と同じディレクトリの DLL を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
+/// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
 ///
 /// # 契約
-/// - 拒む: 読めない、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
-/// - 後: 実行ファイルと同じディレクトリの DLL を添えた実行するものを `use_it` へ渡した結果
+/// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
+/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォントを添えた実行するものを `use_it` へ渡した結果
 /// - 失敗: 何も変えない
-fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
+fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
     let usage = |message: String| {
         eprintln!("sake: {message}");
         ExitCode::from(USAGE)
     };
-    let files = read_program(exe).map_err(usage)?;
+    let mut files = read_program(&exe.path).map_err(usage)?;
+    if let Some(dir) = &exe.fonts {
+        files.fonts = read_fonts(dir).map_err(usage)?;
+    }
     files.with(use_it).map_err(usage)?
 }
 
@@ -227,7 +250,7 @@ fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, Exi
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
         Command::Run { exe, root, steps, speakers, code_page, compat, record, bench } => with_program(&exe, |program| {
-            let root = root.unwrap_or_else(|| exe.parent().map_or_default(PathBuf::from));
+            let root = root.unwrap_or_else(|| exe.path.parent().map_or_default(PathBuf::from));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
             let mut options = Options::default();
             if let Some(steps) = steps {
@@ -294,7 +317,16 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 /// - 後: 最初の引数が `prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {
-    let mut args = std::env::args().skip(1).peekable();
+    // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
+    // (clippy.toml の disallowed-methods)。読めない引数は使い方の誤りにする。
+    let args = match std::env::args_os().skip(1).map(std::ffi::OsString::into_string).collect::<Result<Vec<String>, _>>() {
+        Ok(args) => args,
+        Err(arg) => {
+            eprintln!("sake: 引数 {} が UTF-8 でない (名前を UTF-8 にする)", arg.display());
+            return ExitCode::from(USAGE);
+        }
+    };
+    let mut args = args.into_iter().peekable();
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
         Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),

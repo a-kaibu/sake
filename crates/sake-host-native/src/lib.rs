@@ -8,18 +8,20 @@ extern crate flux_core;
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
 use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 use sake::guest::{host_len, len64};
+use sake::text::Wtf8;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
 pub struct NativeHost {
     root: PathBuf,
-    start: std::time::Instant,
+    time: Time,
     open: BTreeMap<FileToken, File>,
     next_token: u64,
     finished: VecDeque<Finished>,
@@ -27,6 +29,21 @@ pub struct NativeHost {
     /// ベンチの台本の駆動 (`sake run --bench`)。無ければ入力の機器が無い。
     bench: Option<sake::host::bench::Driver>,
 }
+
+/// 時刻の源。
+#[derive(Debug)]
+enum Time {
+    /// 実時間: この時からの経過。
+    Real(std::time::Instant),
+    /// 仮想の時刻 (今の値): 命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛ぶ。壁時計は
+    /// [`WallClock::FIXED`] に仮想の時刻を足したもの。同じファイルからは毎回同じ実行になる (継続ベンチ)。
+    Virtual(Instant),
+}
+
+/// 仮想の時刻で、ゲストの命令一つにつき進める時間。sake の翻訳した実行が実ホストで一秒に進める命令の数
+/// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
+/// 同じ程度にする。
+pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
 
 /// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
 /// 全て [`StorageError::Failed`] (実行を止める) にする。
@@ -46,14 +63,57 @@ fn storage_error(error: &io::Error) -> StorageError {
     KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)
 }
 
+/// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
+/// 単位の並び (対になっていないサロゲートも損なわない)。
+///
+/// # 契約
+/// - 後: [`wtf8_name`] で同じ名前に戻る OS の名前 @test(lone_surrogate_names_survive_the_native_host)
+#[cfg(unix)]
+fn os_name(name: &Wtf8) -> OsString {
+    use std::os::unix::ffi::OsStrExt;
+    std::ffi::OsStr::from_bytes(name.as_bytes()).to_owned()
+}
+
+/// 記憶域の名前 (WTF-8) の OS の名前 (Windows は UTF-16 の単位の並び)。
+///
+/// # 契約
+/// - 後: [`wtf8_name`] で同じ名前に戻る OS の名前 @test(lone_surrogate_names_survive_the_native_host)
+#[cfg(windows)]
+fn os_name(name: &Wtf8) -> OsString {
+    use std::os::windows::ffi::OsStringExt;
+    OsString::from_wide(&name.to_units())
+}
+
+/// OS の名前の記憶域の名前 (WTF-8)。
+///
+/// # 契約
+/// - 拒む: WTF-8 でないバイトの名前 (Unix) は `None`
+/// - 後: [`os_name`] の逆 @test(lone_surrogate_names_survive_the_native_host)
+#[cfg(unix)]
+fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
+    use std::os::unix::ffi::OsStrExt;
+    Wtf8::from_bytes(name.as_bytes().to_vec())
+}
+
+/// OS の名前の記憶域の名前 (WTF-8)。Windows の名前はどの単位の並びも名前になる。
+///
+/// # 契約
+/// - 拒む: なし (いつも `Some`)
+/// - 後: [`os_name`] の逆 @test(lone_surrogate_names_survive_the_native_host)
+#[cfg(windows)]
+fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
+    use std::os::windows::ffi::OsStrExt;
+    Some(Wtf8::from_units(&name.encode_wide().collect::<Vec<u16>>()))
+}
+
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
 ///
 /// # 契約
 /// - 拒む: ディレクトリを読めなければその失敗
 /// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
 /// - 失敗: 何も変えない
-fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
-    let exact = dir.join(name);
+fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
+    let exact = dir.join(os_name(name));
     if exact.symlink_metadata().is_ok() {
         return Ok(Some(exact));
     }
@@ -61,7 +121,7 @@ fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
     let wanted = fold_name(name);
     for entry in entries {
         let entry = entry.map_err(|error| storage_error(&error))?;
-        if entry.file_name().to_str().is_some_and(|found| fold_name(found) == wanted) {
+        if wtf8_name(&entry.file_name()).is_some_and(|found| fold_name(&found) == wanted) {
             return Ok(Some(entry.path()));
         }
     }
@@ -78,12 +138,15 @@ fn storage_root(root: PathBuf) -> PathBuf {
 }
 
 impl NativeHost {
-    /// 作ってからの実時間。
+    /// 今の時刻。
     ///
     /// # 契約
-    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)
+    /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     fn elapsed(&self) -> Instant {
-        Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+        match self.time {
+            Time::Real(start) => Instant::from_nanos(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)),
+            Time::Virtual(now) => now,
+        }
     }
 
     /// `root` を記憶域の根にするホスト。
@@ -94,7 +157,7 @@ impl NativeHost {
     pub fn new(root: PathBuf) -> NativeHost {
         NativeHost {
             root: storage_root(root),
-            start: std::time::Instant::now(),
+            time: Time::Real(std::time::Instant::now()),
             open: BTreeMap::new(),
             next_token: 1,
             finished: VecDeque::new(),
@@ -114,6 +177,18 @@ impl NativeHost {
         self
     }
 
+    /// 時計を仮想の時刻にする: 時刻 0 から始まり、命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛び、
+    /// 壁時計は [`WallClock::FIXED`] に仮想の時刻を足したもの。入力が無ければ同じファイルから毎回同じ実行になる。
+    ///
+    /// # 契約
+    /// - 後: 時刻を仮想の 0 にしたホスト @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
+    /// - 変える: なし
+    #[must_use]
+    pub const fn with_virtual_clock(mut self) -> NativeHost {
+        self.time = Time::Virtual(Instant::ZERO);
+        self
+    }
+
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
     ///
     /// # 契約
@@ -128,15 +203,18 @@ impl NativeHost {
         }
         Ok(match find(&dir, last)? {
             Some(found) => (found, true),
-            None => (dir.join(last), false),
+            None => (dir.join(os_name(last)), false),
         })
     }
 
     /// # 契約
     /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
+    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
     /// - 変える: self.open, 外のファイル
     /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
+    ///
+    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         match transfer {
@@ -153,6 +231,10 @@ impl NativeHost {
                 file.seek(SeekFrom::Start(*offset))?;
                 file.write_all(data.bytes())?;
                 Ok((len64(data.bytes().len()), Vec::new()))
+            }
+            Transfer::Resize { file, len } => {
+                self.open.get_mut(file).ok_or_else(missing)?.set_len(*len)?;
+                Ok((0, Vec::new()))
             }
         }
     }
@@ -209,7 +291,7 @@ impl Namespace for NativeHost {
     }
 
     /// # 契約
-    /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、UTF-8 でない名前と読めなければ `Failed` かその失敗
+    /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、WTF-8 でない名前と読めなければ `Failed` かその失敗
     /// - 後: ディレクトリの中の各々の名前と種類 (ファイルは長さも)、名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: なし
     /// - 失敗: 何も変えない
@@ -226,7 +308,7 @@ impl Namespace for NativeHost {
         let mut listed = Vec::new();
         for entry in fs::read_dir(&dir).map_err(|error| storage_error(&error))? {
             let entry = entry.map_err(|error| storage_error(&error))?;
-            let name = entry.file_name().into_string().map_err(|_| StorageError::Failed)?;
+            let name = wtf8_name(&entry.file_name()).ok_or(StorageError::Failed)?;
             let metadata = entry.metadata().map_err(|error| storage_error(&error))?;
             let kind = if metadata.is_dir() { ListedKind::Directory } else { ListedKind::File { len: metadata.len() } };
             listed.push(Listed { name, kind });
@@ -293,16 +375,19 @@ impl Transfers for NativeHost {
 
 impl Clock for NativeHost {
     /// # 契約
-    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     /// - 変える: なし
     fn now(&mut self) -> Instant {
         self.elapsed()
     }
 
     /// # 契約
-    /// - 後: 今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 仮想の時刻なら [`WallClock::FIXED`] に仮想の時刻を 100 ナノ秒の単位で足した壁時計。実時間なら今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn wall(&mut self) -> WallClock {
+        if let Time::Virtual(now) = self.time {
+            return WallClock { utc: WallClock::FIXED.utc.saturating_add(now.nanos() / 100), bias: WallClock::FIXED.bias };
+        }
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
         let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
@@ -312,9 +397,13 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 後: `at` が今より先なら、その時刻まで実時間で眠る @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
-    /// - 変える: なし
+    /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
+        if let Time::Virtual(now) = self.time {
+            self.time = Time::Virtual(now.max(at));
+            return;
+        }
         let now = self.elapsed();
         if at > now {
             std::thread::sleep(std::time::Duration::from_nanos(at.nanos().saturating_sub(now.nanos())));
@@ -322,9 +411,16 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 後: 何もしない (実ホストは命令の数で止めない) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn ran(&mut self, _steps: u64) {}
+    /// - 後: 仮想の時刻なら [`VIRTUAL_STEP`] の `steps` 倍だけ進める (あふれれば進めない)。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.time
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (あふれる時刻は進めない)
+    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
+    fn ran(&mut self, steps: u64) {
+        if let Time::Virtual(now) = self.time {
+            self.time = Time::Virtual(now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(now));
+        }
+    }
 }
 
 impl Screen for NativeHost {
@@ -374,8 +470,11 @@ impl Console for NativeHost {
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.bench
     /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
-        let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        let now = self.elapsed();
         if matches!(stream, Stream::Out)
             && let Some(bench) = self.bench.as_mut()
         {
@@ -416,6 +515,9 @@ impl Control for NativeHost {
 /// # 契約
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
 #[must_use]
+///
+/// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
+#[flux_rs::spec(fn(u64) -> Duration)]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -442,6 +544,9 @@ impl Default for MeterClock {
 }
 
 impl sake_meter::recorder::Clock for MeterClock {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
     }
@@ -456,6 +561,8 @@ pub struct ProgramFiles {
     pub libraries: Vec<(String, Vec<u8>)>,
     /// 実行ファイルのファイルの名前。
     pub file: String,
+    /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
+    pub fonts: Vec<(String, Vec<u8>)>,
 }
 
 /// 実行ファイル `exe` と、同じディレクトリの DLL を読む。
@@ -483,7 +590,38 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     }
     libraries.sort();
     let file = exe.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
-    Ok(ProgramFiles { image, libraries, file })
+    Ok(ProgramFiles { image, libraries, file, fonts: Vec::new() })
+}
+
+/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf、大文字と小文字は区別しない) を読む。
+///
+/// # Errors
+///
+/// ディレクトリかファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由。
+///
+/// # 契約
+/// - 拒む: ディレクトリかフォントのファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由の文 @test(machine_fonts_are_read_from_their_directory)
+/// - 後: 拡張子が .ttc か .ttf (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
+/// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
+///
+/// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<(String, Vec<u8>)>, String>)]
+pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let mut fonts = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let font = entry.path().extension().is_some_and(|extension| extension.eq_ignore_ascii_case("ttc") || extension.eq_ignore_ascii_case("ttf"));
+        if font && entry.path().is_file() {
+            let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
+            fonts.push((name, bytes));
+        }
+    }
+    if fonts.is_empty() {
+        return Err(format!("{}: フォントのファイル (.ttc・.ttf) が無い", dir.display()));
+    }
+    fonts.sort();
+    Ok(fonts)
 }
 
 impl ProgramFiles {
@@ -495,11 +633,12 @@ impl ProgramFiles {
     ///
     /// # 契約
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
-    /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
+    /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
     pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
         let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes }).collect();
+        let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
         let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
-        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
+        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
     }
 }
 
@@ -508,7 +647,7 @@ mod tests {
     use sake_harness::Scratch;
     use sake_meter::recorder::Clock as _;
 
-    use super::{MeterClock, read_program};
+    use super::{MeterClock, read_fonts, read_program};
 
     #[test]
     fn the_meter_clock_moves_forward() {
@@ -522,10 +661,7 @@ mod tests {
     #[test]
     fn a_program_is_read_with_the_dlls_beside_it() {
         let dir = Scratch::new("program").unwrap();
-        std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
-        std::fs::write(dir.join("b.DLL"), b"MZb").unwrap();
-        std::fs::write(dir.join("a.dll"), b"MZa").unwrap();
-        std::fs::write(dir.join("readme.txt"), b"text").unwrap();
+        dir.write(&[("game.com", b"MZexe".as_slice()), ("b.DLL", b"MZb".as_slice()), ("a.dll", b"MZa".as_slice()), ("readme.txt", b"text".as_slice())]).unwrap();
         std::fs::create_dir_all(dir.join("c.dll")).unwrap();
         let files = read_program(&dir.join("game.com")).unwrap();
         assert_eq!(files.image, b"MZexe");
@@ -546,6 +682,27 @@ mod tests {
         let mut japanese = files;
         japanese.file = "ゲーム.com".to_owned();
         assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
+    }
+
+    #[test]
+    fn machine_fonts_are_read_from_their_directory() {
+        let dir = Scratch::new("fonts").unwrap();
+        // フォントのファイルが無いディレクトリは拒む。
+        std::fs::write(dir.join("readme.txt"), b"text").unwrap();
+        assert!(read_fonts(&dir.join(".")).unwrap_err().contains("フォントのファイル"));
+        assert!(read_fonts(&dir.join("none")).unwrap_err().contains("none"));
+        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice())]).unwrap();
+        std::fs::create_dir_all(dir.join("c.ttc")).unwrap();
+        let fonts = read_fonts(&dir.join(".")).unwrap();
+        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec())]);
+        assert!(dir.join("readme.txt").exists());
+        // 実行するものはフォントを持つ。
+        std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
+        let mut files = read_program(&dir.join("game.com")).unwrap();
+        assert_eq!(files.with(|program| program.fonts.len()).unwrap(), 0);
+        files.fonts = fonts;
+        let seen = files.with(|program| program.fonts.iter().map(|font| (font.name.to_owned(), font.bytes.len())).collect::<Vec<_>>()).unwrap();
+        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3)]);
     }
 }
 

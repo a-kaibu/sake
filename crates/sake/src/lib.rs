@@ -12,6 +12,7 @@
 //! | [`session`] | 製品から動かす公開の接続 (起動・区切った実行・停止・状態・入出力) |
 //! | [`end`] | 実行の終わり方 |
 //! | [`trace`] | 記録と再生 (ホストとのやり取りの列) |
+//! | [`text`] | ゲストの UTF-16 の文字列と、ホストへ渡す WTF-8 の名前 |
 //!
 //! 依存の向きは sake → kome と sake → sake-cpu だけである。
 
@@ -31,5 +32,6 @@ pub mod pe;
 pub mod run;
 pub mod session;
 pub mod svc;
+pub mod text;
 pub mod trace;
 pub mod win;

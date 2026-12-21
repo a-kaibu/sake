@@ -7,6 +7,8 @@ pub struct WinError(pub u32);
 impl WinError {
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
+    /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
+    pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
     /// ERROR_FILE_NOT_FOUND
     pub const FILE_NOT_FOUND: WinError = WinError(2);
     /// ERROR_PATH_NOT_FOUND
@@ -31,6 +33,8 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_GEN_FAILURE
+    pub const GEN_FAILURE: WinError = WinError(31);
     /// ERROR_INSUFFICIENT_BUFFER
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_CALL_NOT_IMPLEMENTED
@@ -51,18 +55,30 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
+    /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
+    pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY
     pub const DIRECTORY: WinError = WinError(267);
     /// ERROR_NOT_OWNER
     pub const NOT_OWNER: WinError = WinError(288);
+    /// ERROR_MR_MID_NOT_FOUND
+    pub const MR_MID_NOT_FOUND: WinError = WinError(317);
+    /// ERROR_MUI_FILE_NOT_FOUND
+    pub const MUI_FILE_NOT_FOUND: WinError = WinError(15100);
+    /// ERROR_MUI_FILE_NOT_LOADED
+    pub const MUI_FILE_NOT_LOADED: WinError = WinError(15105);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_OPERATION_ABORTED
     pub const OPERATION_ABORTED: WinError = WinError(995);
     /// ERROR_NOACCESS
     pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_NOT_A_REPARSE_POINT
+    pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
+    /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)
+    pub const DC_NOT_FOUND: WinError = WinError(1425);
     /// ERROR_NO_UNICODE_TRANSLATION
     pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_TOO_MANY_POSTS
@@ -73,6 +89,8 @@ impl WinError {
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
+    /// ERROR_CHILD_WINDOW_MENU
+    pub const CHILD_WINDOW_MENU: WinError = WinError(1436);
     /// ERROR_MENU_ITEM_NOT_FOUND
     pub const MENU_ITEM_NOT_FOUND: WinError = WinError(1456);
     /// ERROR_INVALID_CURSOR_HANDLE
@@ -87,6 +105,8 @@ impl WinError {
     pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
     /// ERROR_CLASS_HAS_WINDOWS
     pub const CLASS_HAS_WINDOWS: WinError = WinError(1412);
+    /// ERROR_CONTROL_ID_NOT_FOUND (その番号の子が無い。guest/dialog.golden の item.missing)。
+    pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_NO_SYSTEM_RESOURCES
@@ -101,6 +121,8 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
+    pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }
 
 /// STATUS_ACCESS_VIOLATION

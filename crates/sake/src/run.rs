@@ -37,7 +37,7 @@ mod slice;
 
 pub use executor::{Executor, Metered, Reference};
 pub use slice::{Pause, Requests, Slice, Wait};
-pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
+pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -57,6 +57,10 @@ enum Idle {
 
 const WORKER: WorkerId = WorkerId::new(0);
 const GATE: Gate = Gate { first: GATE_FIRST, last: GATE_LAST };
+/// 実行権を返すたびには時計を読まず、この数の命令を実行するごとに読む ([`Runtime::advance_when_due`])。
+/// 最適化の段の実行で 1 ミリ秒に満たない量 (遅い参照実行でも数ミリ秒で、Windows の GetTickCount の刻み
+/// 15.6 ミリ秒より細かい)。
+const CLOCK_STEPS: u64 = 1 << 16;
 
 /// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。
@@ -87,6 +91,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     /// 次の出来事を待たずに返した ([`Wait::Return`])。次に回すとき、まず時計を進める
     /// ([`Wait::Sleep`] で待った後と同じ順にする)。
     returned_idle: bool,
+    /// 最後に時計を読んで kome の時刻を進めたときの、実行した命令の数 ([`Runtime::advance_when_due`])。
+    clock_steps: u64,
     /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
     images: Vec<(u32, u32)>,
     /// 時系列の計測の途中の状態 ([`Executor::METERED`] が偽なら使わない)。
@@ -116,6 +122,9 @@ pub(crate) enum Next {
 /// # 契約
 /// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
 /// - 変える: host
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
 }
@@ -145,6 +154,9 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
 /// # 契約
 /// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)
 }
@@ -170,6 +182,9 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// # 契約
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(FloatPending) -> u32)]
 const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
@@ -199,6 +214,9 @@ const fn float_status(pending: FloatPending) -> u32 {
 ///
 /// # 契約
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Exceptions) -> u32)]
 const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
@@ -209,6 +227,9 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 /// # 契約
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
 /// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
 fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
@@ -268,6 +289,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             options,
             delivery,
             returned_idle: false,
+            clock_steps: 0,
             images: Vec::new(),
             observed: observe::Observed::default(),
         };
@@ -276,7 +298,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         runtime.leave(open);
         match started {
             Ok(win) => Ok((runtime, win)),
-            Err(end) => Err(runtime.abandon(end)),
+            Err(end) => {
+                runtime.note_bare_stop(&end);
+                Err(runtime.abandon(end))
+            }
         }
     }
 
@@ -348,6 +373,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 取り出されるのを待つ出力の数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn held(&self) -> usize {
         self.held.len()
     }
@@ -365,6 +393,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 積んだ入力の数と、最後の入力の時刻
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> (usize, Option<Instant>))]
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
         (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
     }
@@ -373,6 +404,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 実行した命令の数、仮想時刻、ホストへ出している要求の数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> (u64, Instant, usize))]
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
         (self.steps, self.kernel.now(), self.in_flight.len())
     }
@@ -409,9 +443,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
-    /// - 変える: self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
+        self.clock_steps = self.steps;
         let now = self.host.now();
         loop {
             let open = self.enter(Frame::Kome(KomeOp::Advance));
@@ -421,6 +456,26 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 return Ok(());
             }
         }
+    }
+
+    /// 実行権を返した後の時刻の進め: 前に時計を読んでから [`CLOCK_STEPS`] 命令以上実行していれば
+    /// [`Runtime::advance`] で時計を読んで進め、そうでなければ時刻をそのままにする。
+    ///
+    /// 時計を読むのはホストの呼び出し (V8 では JS と Wasm の行き来) で、API を一度呼ぶたびに読むと実ゲームの
+    /// 実行の数 % を占めた (NScripter の体験版で 25 万回)。ゲストから見える時刻は、実行した命令の数で
+    /// [`CLOCK_STEPS`] ごとに進む刻みになる (Windows の GetTickCount の刻みと同じく、時刻は戻らず、止まり続けない)。
+    /// 眠る・待つ前 ([`Runtime::idle`]) と、返した後に回し始めるときは、いつも時計を読む。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
+    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
+    fn advance_when_due(&mut self) -> Result<(), End> {
+        if self.steps.saturating_sub(self.clock_steps) < CLOCK_STEPS {
+            return Ok(());
+        }
+        self.advance()
     }
 
     /// # 契約
@@ -507,10 +562,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
     ///
     /// # 契約
-    /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::memory memory::an_unplaced_backing_waits_for_its_reclaim)
+    /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: 台帳から実体の項目を消し、置いてあった内容を解放する @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
     /// - 変える: self.backings
-    /// - 失敗: 何も変えない @test(sake::memory memory::an_unplaced_backing_waits_for_its_reclaim)
+    /// - 失敗: 何も変えない @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
     fn reclaimed(&mut self, backing: BackingId) -> Result<(), End> {
         match self.backings.remove(backing) {
             Ok(Reclaimed::Freed | Reclaimed::Unplaced) => Ok(()),
@@ -584,11 +639,16 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
-    /// - 順序: 実行し、CPU を保存してから実行権を返し、時刻を進めてから互換層で処理する
+    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進めてから互換層で処理する
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
+        win.clock_reached(&mut self.env())?;
         let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
@@ -603,7 +663,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
@@ -611,7 +671,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
         self.leave(open);
         let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        self.advance()?;
+        self.advance_when_due()?;
         match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),
             ThreadFate::Servicing => {}
@@ -622,21 +682,19 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let frame = match ran.exit {
             Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
-            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Frame::Phase(Phase::Exception),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
         let captured = match ran.exit {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
-            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => None,
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => None,
         };
         let mut env = self.env();
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
-            Exit::Fault(MemFault { addr, access, cause: _ }) => {
-                let violation = Violation { addr, access: crate::win::touch(access) };
-                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(violation) })
-            }
+            Exit::Fault(MemFault { addr, access, cause: _ }) => win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(Violation { addr, access: crate::win::touch(access) }) }),
+            Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
@@ -661,8 +719,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait) -> Result<Idle, End> {
         let queued = self.inputs.front().map(|(at, _)| *at);
         let (ready, pending) = match self.host.next_ready() {

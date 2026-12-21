@@ -1,0 +1,19 @@
+perfcounter: start
+frequency.ret=0x00000001
+frequency.error=0x000004d2
+frequency.low=0x00989680
+frequency.high=0x00000000
+counter.ret=0x00000001
+counter.error=0x000004d2
+counter.nonzero=0x00000001
+reads.decreases=0x00000000
+sleep.in_range=0x00000001
+sleep.near_tick=0x00000001
+odd.ret=0x00000001
+odd.guards=0x00000001
+odd.written=0x00000001
+odd.frequency.ret=0x00000001
+odd.frequency.same=0x00000001
+null.counter escaped=0x00000001 faulted=0x00000001 code=0xc0000005 kind=0x00000001 addr=0x00000000 returned_untouched=0x00000001
+null.frequency escaped=0x00000001 faulted=0x00000001 code=0xc0000005 kind=0x00000001 addr=0x00000000 returned_untouched=0x00000001
+perfcounter: end

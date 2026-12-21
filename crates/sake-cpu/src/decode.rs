@@ -1,8 +1,9 @@
 //! 命令の解読: バイト列から [`Inst`] を作る。メモリも CPU の状態も読まない。
 
 use crate::inst::{AddrSize, Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
-use crate::state::{Reg, RegRef, Width};
+use crate::state::{Reg, RegBits, RegRef, Width};
 
+mod mmx;
 mod one_byte;
 mod sse;
 mod two_byte;
@@ -27,9 +28,30 @@ pub enum DecodeError {
     TooLong,
 }
 
+flux_rs::defs! {
+    // 位置 `at` から `n` バイトを読み終えられるか (15 バイトの上限を含む)。
+    fn can_read(at: int, len: int, n: int) -> bool { at + n <= len && at + n <= 15 }
+
+    // 位置 `at` から `n` バイトを読もうとして、読めた所まで進んだ位置 (n は 4 まで)。
+    fn read_pos(at: int, len: int, n: int) -> int {
+        if can_read(at, len, n) { at + n }
+        else if can_read(at, len, n - 1) { at + n - 1 }
+        else if can_read(at, len, n - 2) { at + n - 2 }
+        else if can_read(at, len, n - 3) { at + n - 3 }
+        else { at }
+    }
+
+    // 負でない `v` を 32 ビットで一回だけ回した値 (v < 2^33 で確かめる場所に限る)。
+    fn wrap32(v: int) -> int { if v > 4294967295 { v - 4294967296 } else { v } }
+}
+
 /// 命令のバイト列を先頭から読む。
+#[flux_rs::refined_by(len: int, at: int)]
+#[flux_rs::invariant(at <= len && at <= 15)]
 struct Cursor<'a> {
+    #[flux_rs::field(&[u8][len])]
     bytes: &'a [u8],
+    #[flux_rs::field(u8[at])]
     at: u8,
 }
 
@@ -39,11 +61,15 @@ impl Cursor<'_> {
     /// # 契約
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
     /// - 後: 次のバイト (読み進めない)
+    #[flux_rs::spec(fn(self: &Cursor[@len, @at]) -> Result<u8, DecodeError>[can_read(at, len, 1)])]
     fn peek(&self) -> Result<u8, DecodeError> {
         if self.at >= MAX_LEN {
             return Err(DecodeError::TooLong);
         }
-        self.bytes.get(usize::from(self.at)).copied().ok_or(DecodeError::Short)
+        match self.bytes.get(crate::u8_to_usize(self.at)) {
+            Some(byte) => Ok(*byte),
+            None => Err(DecodeError::Short),
+        }
     }
 
     /// # 契約
@@ -51,11 +77,16 @@ impl Cursor<'_> {
     /// - 後: 次のバイトを返し、一つ読み進める
     /// - 変える: self.at
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u8, DecodeError>[can_read(at, len, 1)]
+        ensures self: Cursor[len, read_pos(at, len, 1)])]
     fn u8(&mut self) -> Result<u8, DecodeError> {
         if self.at >= MAX_LEN {
             return Err(DecodeError::TooLong);
         }
-        let byte = self.bytes.get(usize::from(self.at)).copied().ok_or(DecodeError::Short)?;
+        let byte = match self.bytes.get(crate::u8_to_usize(self.at)) {
+            Some(byte) => *byte,
+            None => return Err(DecodeError::Short),
+        };
         self.at += 1;
         Ok(byte)
     }
@@ -65,6 +96,8 @@ impl Cursor<'_> {
     /// - 後: 次の 2 バイトの小さい順の値を返し、2 つ読み進める
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u16, DecodeError>[can_read(at, len, 2)]
+        ensures self: Cursor[len, read_pos(at, len, 2)])]
     fn u16(&mut self) -> Result<u16, DecodeError> {
         Ok(u16::from_le_bytes([self.u8()?, self.u8()?]))
     }
@@ -74,6 +107,8 @@ impl Cursor<'_> {
     /// - 後: 次の 4 バイトの小さい順の値を返し、4 つ読み進める
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u32, DecodeError>[can_read(at, len, 4)]
+        ensures self: Cursor[len, read_pos(at, len, 4)])]
     fn u32(&mut self) -> Result<u32, DecodeError> {
         Ok(u32::from_le_bytes([self.u8()?, self.u8()?, self.u8()?, self.u8()?]))
     }
@@ -85,8 +120,10 @@ impl Cursor<'_> {
     /// - 後: 次のバイトを符号拡張した 32 ビットの値を返し、一つ読み進める
     /// - 変える: self.at
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u32{v: v < 128 || 4294967168 <= v}, DecodeError>[can_read(at, len, 1)]
+        ensures self: Cursor[len, read_pos(at, len, 1)])]
     fn i8(&mut self) -> Result<u32, DecodeError> {
-        Ok(Width::W8.sign_extend(u32::from(self.u8()?)))
+        Ok(Width::W8.sign_extend(crate::u8_to_u32(self.u8()?)))
     }
 
     /// 幅 `width` の即値を読む。
@@ -96,10 +133,18 @@ impl Cursor<'_> {
     /// - 後: 幅 `width` の即値 (小さい順) を返し、その分だけ読み進める
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at], width: Width[@w]) -> Result<u32{
+        v: if w == Width::W8 { v < 256 } else if w == Width::W16 { v < 65536 } else { true }
+    }, DecodeError>[
+        if w == Width::W8 { can_read(at, len, 1) } else if w == Width::W16 { can_read(at, len, 2) } else { can_read(at, len, 4) }
+    ]
+        ensures self: Cursor[len,
+            if w == Width::W8 { read_pos(at, len, 1) } else if w == Width::W16 { read_pos(at, len, 2) } else { read_pos(at, len, 4) }
+        ])]
     fn imm(&mut self, width: Width) -> Result<u32, DecodeError> {
         Ok(match width {
-            Width::W8 => u32::from(self.u8()?),
-            Width::W16 => u32::from(self.u16()?),
+            Width::W8 => crate::u8_to_u32(self.u8()?),
+            Width::W16 => crate::u16_to_u32(self.u16()?),
             Width::W32 => self.u32()?,
         })
     }
@@ -111,15 +156,24 @@ impl Cursor<'_> {
     /// - 後: 次のバイトを符号拡張して幅 `width` に切り詰めた値を返し、一つ読み進める
     /// - 変える: self.at
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(self: &mut Cursor[@len, @at], width: Width[@w]) -> Result<u32{
+        v: if w == Width::W8 { v < 256 } else if w == Width::W16 { v < 65536 } else { true }
+    }, DecodeError>[can_read(at, len, 1)]
+        ensures self: Cursor[len, read_pos(at, len, 1)])]
     fn imm8_as(&mut self, width: Width) -> Result<u32, DecodeError> {
-        Ok(self.i8()? & width.mask())
+        let value = self.i8()?;
+        Ok(match width {
+            Width::W8 => value % 256,
+            Width::W16 => value % 65_536,
+            Width::W32 => value,
+        })
     }
 }
 
 /// ModRM の r/m の側。
 #[derive(Clone, Copy)]
 enum Rm {
-    Reg(u8),
+    Reg(RegBits),
     Mem(MemRef),
 }
 
@@ -154,10 +208,12 @@ impl Rm {
 /// - 後: reg の欄の 3 ビットと、r/m の側 (レジスタの番号か、接頭辞のセグメントと番地の幅のメモリの番地の式) を返し、読んだ分だけ進める
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
-fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(u8, Rm), DecodeError> {
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<(RegBits, Rm), DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
+fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(RegBits, Rm), DecodeError> {
     let seg = prefixes.seg;
     let byte = cur.u8()?;
-    let (mode, reg, rm) = (byte >> 6, (byte >> 3) & 7, byte & 7);
+    let (mode, reg, rm) = ((byte / 64) % 4, (byte / 8) % 8, byte % 8);
     if mode == 3 {
         return Ok((reg, Rm::Reg(rm)));
     }
@@ -166,7 +222,7 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(u8, Rm), DecodeEr
     }
     let (base, index) = if rm == 4 {
         let sib = cur.u8()?;
-        let (scale, index, base) = (sib >> 6, (sib >> 3) & 7, sib & 7);
+        let (scale, index, base) = ((sib / 64) % 4, (sib / 8) % 8, sib % 8);
         let index = if index == 4 { None } else { Some((Reg::from_bits(index), scale)) };
         let base = if base == 5 && mode == 0 { None } else { Some(Reg::from_bits(base)) };
         (base, index)
@@ -189,13 +245,15 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(u8, Rm), DecodeEr
 /// の変位を足す。和は実行のときに 2^16 で回す。
 ///
 /// # 契約
-/// - 前: `mode` は 0 から 2、`rm` は 0 から 7 @caller
+/// - 前: `mode` は 0 から 2、`rm` は 0 から 7 @flux
 /// - 拒む: 変位を読めなければ `u8` と同じ誤り
 /// - 後: r/m と mode の 16 ビットの番地の式 (基底、倍率 1 の指標、変位、16 ビットの幅) を返し、変位の分だけ進める
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
-fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: u8) -> Result<MemRef, DecodeError> {
-    let (base, index) = match rm & 7 {
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], seg: Seg, mode: u8{v: v < 3}, rm: RegBits) -> Result<MemRef, DecodeError>
+    ensures cur: Cursor[len, #out], at <= out)]
+fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: RegBits) -> Result<MemRef, DecodeError> {
+    let (base, index) = match rm {
         0 => (Some(Reg::Ebx), Some(Reg::Esi)),
         1 => (Some(Reg::Ebx), Some(Reg::Edi)),
         2 => (Some(Reg::Ebp), Some(Reg::Esi)),
@@ -216,8 +274,10 @@ fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: u8) -> Result<MemRef, D
 }
 
 /// 命令の前に付いた接頭辞。
+#[flux_rs::refined_by(narrow: bool)]
 struct Prefixes {
     /// オペランドの幅が 16 ビット。
+    #[flux_rs::field(bool[narrow])]
     narrow: bool,
     lock: bool,
     rep: Rep,
@@ -231,6 +291,7 @@ impl Prefixes {
     ///
     /// # 契約
     /// - 後: 8 ビットでない方の幅 (0x66 があれば 16、無ければ 32 ビット)
+    #[flux_rs::spec(fn(self: &Self[@narrow]) -> Width[if narrow { Width::W16 } else { Width::W32 }])]
     const fn wide(&self) -> Width {
         if self.narrow { Width::W16 } else { Width::W32 }
     }
@@ -239,8 +300,11 @@ impl Prefixes {
     ///
     /// # 契約
     /// - 後: 番号の最下位ビットが 0 なら 8 ビット、1 なら [`Prefixes::wide`]
+    #[flux_rs::spec(fn(self: &Self[@narrow], opcode: u8[@op]) -> Width[
+        if op % 2 == 0 { Width::W8 } else if narrow { Width::W16 } else { Width::W32 }
+    ])]
     const fn width(&self, opcode: u8) -> Width {
-        if opcode & 1 == 0 { Width::W8 } else { self.wide() }
+        match opcode % 2 { 0 => Width::W8, _ => self.wide() }
     }
 
     /// スタックや EIP を 16 ビットで扱う形は、この実行器の対応範囲に無い。
@@ -248,6 +312,7 @@ impl Prefixes {
     /// # 契約
     /// - 拒む: 0x66 があれば `Unsupported` (スタックや EIP を 16 ビットで扱う形)
     /// - 後: なし
+    #[flux_rs::spec(fn(self: &Self[@narrow]) -> Result<(), DecodeError>[!narrow])]
     const fn only_wide(&self) -> Result<(), DecodeError> {
         if self.narrow { Err(DecodeError::Unsupported) } else { Ok(()) }
     }
@@ -259,6 +324,7 @@ impl Prefixes {
 /// # 契約
 /// - 拒む: バイト列が命令の途中で終われば `Short`、扱わない命令は `Unsupported`、定義されていない命令 (LOCK を付けられない命令を含む) は `Invalid`、15 バイトを超えれば `TooLong`
 /// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か。分岐先は命令の終わりからの相対を足した番地 @test(any_bytes_agree_with_iced) @test(every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
+#[flux_rs::spec(fn(bytes: &[u8][@len], eip: u32) -> Result<Inst, DecodeError>{ok: len != 0 || !ok})]
 pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
     let mut cur = Cursor { bytes, at: 0 };
     let (prefixes, opcode) = read_prefixes(&mut cur)?;
@@ -272,6 +338,8 @@ pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
 /// - 後: 接頭辞 (後に書いたものが勝つ) と、最初の接頭辞でないバイトを返し、そこまで読み進める @kani(decode_prefixes_never_panic)
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<(Prefixes, u8), DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
     let mut prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 };
     let opcode = loop {
@@ -297,6 +365,8 @@ fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
 /// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを解読できなければその誤り、LOCK を付けられない命令に LOCK があれば `Invalid`
 /// - 後: 命令の長さ (読み終えた位置)・意味・不可分か (LOCK か、メモリと交換する XCHG なら不可分)
+#[flux_rs::spec(fn(cur: Cursor[@len, @at], prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError>
+    requires 1 <= at)]
 fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError> {
     let op = if opcode == 0x0F { two_byte(&mut cur, prefixes, eip)? } else { one_byte(&mut cur, prefixes, opcode, eip)? };
     if prefixes.lock && !lockable(&op) {
@@ -368,7 +438,9 @@ fn lockable(op: &Op) -> bool {
         | Op::Into
         | Op::X87(_)
         | Op::Sse(_)
-        | Op::Cpuid => false,
+        | Op::Mmx(_)
+        | Op::Cpuid
+        | Op::Rdtsc => false,
     }
 }
 
@@ -377,6 +449,62 @@ fn lockable(op: &Op) -> bool {
 /// # 契約
 /// - 前: `cur` は命令の終わりの位置 @caller
 /// - 後: `eip` + 命令の長さ + `offset` (2^32 で回る)
+#[flux_rs::spec(fn(cur: &Cursor[@len, @at], eip: u32[@e], offset: u32[@o]) -> u32[wrap32(wrap32(e + at) + o)])]
 fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
-    eip.wrapping_add(u32::from(cur.at)).wrapping_add(offset)
+    eip.wrapping_add(crate::u8_to_u32(cur.at)).wrapping_add(offset)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 番号の順のレジスタ (ModRM・SIB の 3 ビットの欄の値)。
+    const REGS: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
+
+    /// 32 ビットの番地の ModRM・SIB の欄は、ビットの位置 (ModRM は mod 7-6・reg 5-3・r/m 2-0、SIB は
+    /// scale 7-6・index 5-3・base 2-0) から読む。全ての ModRM と代表の SIB で、変位の読み方も確かめる。
+    #[test]
+    fn modrm_and_sib_fields_come_from_their_bit_positions() {
+        let prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 };
+        for byte in 0..=u8::MAX {
+            for sib in [0x00u8, 0x24, 0x4C, 0x65, 0x9D, 0xA5, 0xE3, 0xFF] {
+                let bytes = [byte, sib, 0x88, 0x56, 0x34, 0x12, 0x9A, 0xBC];
+                let mut cur = Cursor { bytes: &bytes, at: 0 };
+                let (reg, rm) = modrm(&mut cur, &prefixes).unwrap();
+                let (mode, field, low) = (byte >> 6, (byte >> 3) & 7, byte & 7);
+                assert_eq!(reg, field, "{byte:#x}");
+                match rm {
+                    Rm::Reg(number) => assert_eq!((mode, number), (3, low), "{byte:#x}"),
+                    Rm::Mem(mem) => {
+                        let (base, index, at) = if low == 4 {
+                            let (scale, index, base) = (sib >> 6, (sib >> 3) & 7, sib & 7);
+                            let base = if base == 5 && mode == 0 { None } else { Some(REGS[usize::from(base)]) };
+                            (base, (index != 4).then(|| (REGS[usize::from(index)], scale)), 2)
+                        } else if low == 5 && mode == 0 {
+                            (None, None, 1)
+                        } else {
+                            (Some(REGS[usize::from(low)]), None, 1)
+                        };
+                        let word = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+                        let disp = match mode {
+                            0 if base.is_none() => word,
+                            0 => 0,
+                            1 => i32::from(i8::from_le_bytes([bytes[at]])).cast_unsigned(),
+                            _ => word,
+                        };
+                        assert_eq!((mem.base, mem.index, mem.disp, mem.addr), (base, index, disp, AddrSize::A32), "{byte:#x} {sib:#x}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// 8 ビットの即値は符号を拡張してから幅に切る。
+    #[test]
+    fn eight_bit_immediates_are_sign_extended_then_cut_to_the_width() {
+        for (byte, want) in [(0x80u8, [0x80u32, 0xFF80, 0xFFFF_FF80]), (0x7F, [0x7F, 0x7F, 0x7F]), (0xFF, [0xFF, 0xFFFF, 0xFFFF_FFFF])] {
+            let got = [Width::W8, Width::W16, Width::W32].map(|width| Cursor { bytes: &[byte], at: 0 }.imm8_as(width).unwrap());
+            assert_eq!(got, want, "{byte:#x}");
+        }
+    }
 }

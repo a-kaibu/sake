@@ -5,7 +5,6 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from uuid import UUID
 
 from windows_profile import check, difference
 
@@ -54,17 +53,9 @@ class Profile(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(profile, golden, native)
 
-    def test_scream_requires_one_matching_pair(self):
-        def row(number, module):
-            guid = UUID(int=number).bytes_le.hex()
-            name = f"{{0.0.0.00000000}}.{{{UUID(int=module)}}}".encode().hex()
-            return f"guid{guid},deschex=01,modulehex={name}\r\n".encode()
-
-        base = b"ref\r\n"
-        self.assertEqual(difference("dsound", base, row(1, 1)), difference("dsound", base, row(2, 2)))
-        for bad in (row(1, 2), row(0, 0), base, row(1, 1) * 2):
-            with self.assertRaises(ValueError):
-                difference("dsound", base, bad)
+    def test_dsound_needs_no_profile(self):
+        # guest/dsound.c は機械で変わる音声装置 (名前・GUID・数) を書かないので、実機の差分の記録を持たない。
+        self.assertFalse(Path("scripts/ci/windows-2025/dsound.diff").exists())
 
     def test_vertical_blank_is_specific_to_scanline(self):
         base = b"dd2-scanline=0x00000000\r\n"

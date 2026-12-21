@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間は照らさず、--update で書き直す。"""
+
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trial_bench  # noqa: E402
+
+SUMMARY = """end Unsupported(Import { module: "KERNEL32.dll", symbol: "QueryPerformanceCounter" })
+time.total_ns 123
+steps.total 29
+frames 0
+frame_gap_wall.p50 77
+stat.jit.translated 3
+"""
+
+TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\tテスト\n"
+
+
+class TrialBenchTest(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        root = self.scratch.name
+        self.trials = os.path.join(root, "trials.tsv")
+        self.baselines = os.path.join(root, "bench")
+        self.outputs = os.path.join(root, "out")
+        os.makedirs(self.baselines)
+        os.makedirs(self.outputs)
+        with open(self.trials, "w", encoding="utf-8") as file:
+            file.write(TRIALS)
+        self.write_summary(SUMMARY)
+
+    def tearDown(self):
+        self.scratch.cleanup()
+
+    def write_summary(self, text):
+        with open(os.path.join(self.outputs, "abc.summary"), "w", encoding="utf-8") as file:
+            file.write(text)
+
+    def run_check(self, update=False):
+        os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        return trial_bench.check(trial_bench.read_trials(self.trials), self.baselines, self.outputs, update)
+
+    def test_a_missing_baseline_fails_and_update_writes_it_without_wall_times(self):
+        self.assertEqual(self.run_check(), 1)
+        self.assertEqual(self.run_check(update=True), 0)
+        table = trial_bench.read_table(os.path.join(self.baselines, "abc.tsv"))
+        self.assertNotIn("time.total_ns", table)
+        self.assertNotIn("frame_gap_wall.p50", table)
+        self.assertEqual(table["steps.total"], "29")
+        self.assertEqual(self.run_check(), 0)
+
+    def test_more_or_fewer_steps_or_another_stop_fail(self):
+        self.run_check(update=True)
+        for changed in [SUMMARY.replace("steps.total 29", "steps.total 30"), SUMMARY.replace("steps.total 29", "steps.total 28"), SUMMARY.replace("QueryPerformanceCounter", "GetTickCount"), SUMMARY + "stat.fallback.cold 1\n"]:
+            self.write_summary(changed)
+            self.assertEqual(self.run_check(), 1, changed)
+
+    def test_wall_times_are_not_compared(self):
+        self.run_check(update=True)
+        self.write_summary(SUMMARY.replace("time.total_ns 123", "time.total_ns 999").replace("frame_gap_wall.p50 77", "frame_gap_wall.p50 1"))
+        self.assertEqual(self.run_check(), 0)
+
+    def test_rows_must_have_nine_fields(self):
+        with open(self.trials, "w", encoding="utf-8") as file:
+            file.write("abc\t932\t100\n")
+        with self.assertRaises(ValueError):
+            trial_bench.read_trials(self.trials)
+
+    def test_every_row_needs_a_cross_prefix_within_its_steps(self):
+        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\tgame.exe"])
+        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), "other"), [])
+        for cross in ["no", "yes", "0", "101", ""]:
+            with open(self.trials, "w", encoding="utf-8") as file:
+                file.write(TRIALS.replace("\t50\t", f"\t{cross}\t"))
+            with self.assertRaises(ValueError, msg=cross):
+                trial_bench.read_trials(self.trials)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

@@ -9,7 +9,18 @@ mod path {
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
-    use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, search};
+    use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, resolve_wide, search};
+    use sake::text::{Wide, Wtf8};
+
+    /// 道筋の部分の文字列 (試験の名前は対になっていないサロゲートを含まない)。
+    fn strings(path: &HostPath) -> Vec<String> {
+        path.parts().iter().map(|part| part.as_str().unwrap().to_owned()).collect()
+    }
+
+    /// 文字列の部分の道筋。
+    fn path_of(parts: &[String]) -> HostPath {
+        HostPath::new(parts.iter().map(|part| Wtf8::from(part.as_str())).collect())
+    }
 
     /// 根 (`C:\`)。
     fn root() -> HostPath {
@@ -95,15 +106,16 @@ mod path {
                 Start::Rooted | Start::Absolute => text.len(),
             };
             prop_assume!(!text.get(prefix..).unwrap_or_default().starts_with(['\\', '/']));
-            let resolved = resolve(text.as_bytes(), CodePage::Western, &HostPath::new(current));
-            prop_assert_eq!(resolved.as_ref().map(|path| path.parts().to_vec()), Ok(model), "{}", text);
+            let resolved = resolve(text.as_bytes(), CodePage::Western, &path_of(&current));
+            prop_assert_eq!(resolved.as_ref().map(strings), Ok(model), "{}", text);
         }
 
         #[test]
         fn any_name_is_plain_parts_or_refused(name in prop::collection::vec(any::<u8>(), 0..40)) {
             match resolve(&name, CodePage::Western, &root()) {
                 Ok(path) => {
-                    for part in path.parts() {
+                    for part in strings(&path) {
+                        let part = part.as_str();
                         prop_assert!(!part.is_empty() && part != "." && part != "..");
                         prop_assert!(!part.contains(['\\', '/']));
                         // コロンは NTFS のストリームとして通るが、退化した形 (一つで端につく・二つ以上) は拒む
@@ -127,6 +139,9 @@ mod path {
         assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
         for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a.", b"a ", b"\xE3\x81\x82"] {
+        assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::INVALID_NAME)));
+        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt"] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
         }
         // ストリームとデバイスの名前は解釈を通る (実機は開ける — membad プローブの cf.stream/nul)。
@@ -140,6 +155,34 @@ mod path {
         }
         for name in [&b"::"[..], &b"ab:c:d"[..]] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Guest(WinError::PATH_NOT_FOUND))), "{name:?}");
+        // 1252 の ASCII でないバイトは表の文字の名前 (0x81 は文字の無いバイトで U+0081)。
+        assert_eq!(resolve(b"\xE3\x81\x82", CodePage::Western, &root()).map(|path| strings(&path)), Ok(vec!["ã\u{81}‚".to_owned()]));
+    }
+
+    /// W 版の名前は UTF-16 の単位の並びのまま読む: 対になっていないサロゲートは名前の一部で、区切り・点・空白の
+    /// 決まりは A 版と同じ (guest/lonename.golden)。対になったサロゲートは一つの文字のまま。
+    #[test]
+    fn wide_names_keep_lone_surrogates() {
+        let wide = |units: &[u16]| resolve_wide(&Wide::new(units.to_vec()), &root());
+        let lone = Wtf8::from_units(&[0x61, 0xD800, 0x2E, 0x74]);
+        assert_eq!(wide(&[0x5C, 0x64, 0xDC00, 0x5C, 0x61, 0xD800, 0x2E, 0x74]), Ok(HostPath::new(vec![Wtf8::from_units(&[0x64, 0xDC00]), lone.clone()])));
+        assert_eq!(wide(&[0x61, 0xD800, 0x2E, 0x74]).map(|path| path.parts()[0].to_units()), Ok(vec![0x61, 0xD800, 0x2E, 0x74]));
+        assert_eq!(wide(&[0xD83D, 0xDE00]).map(|path| path.parts()[0].as_str().map(str::to_owned)), Ok(Some("😀".to_owned())));
+        assert_eq!(wide(&[]), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(wide(&[0xD800, 0x3C]), Err(PathError::Guest(WinError::INVALID_NAME)));
+        assert!(matches!(wide(&[0xD800, 0x2E]), Err(PathError::Unsupported(_))));
+        assert!(matches!(wide(&[0x5C, 0x5C, 0xD800]), Err(PathError::Unsupported(_))));
+    }
+
+    proptest! {
+        /// どの単位の並びの名前も、受け付けた部分は元の単位を区切りで分けたもの (サロゲートを分けない・変えない)。
+        #[test]
+        fn wide_parts_are_the_units_between_separators(units in prop::collection::vec(prop_oneof![Just(0x5Cu16), Just(0x61u16), Just(0x2Eu16), 0xD800u16..=0xDFFF, 0x80u16..0x3000], 1..16)) {
+            if let Ok(path) = resolve_wide(&Wide::new(units.clone()), &root()) {
+                let pieces: Vec<Vec<u16>> = units.split(|unit| *unit == 0x5C).filter(|piece| !piece.is_empty() && *piece != [0x2E]).map(<[u16]>::to_vec).collect();
+                prop_assume!(!pieces.iter().any(|piece| piece == &[0x2E, 0x2E]));
+                prop_assert_eq!(path.parts().iter().map(Wtf8::to_units).collect::<Vec<_>>(), pieces);
+            }
         }
     }
 
@@ -156,36 +199,42 @@ mod path {
     fn dos_wildcards_match_like_windows() {
         let names = [".", "..", "Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"];
         for (pattern, expected) in MEASURED {
-            let found: Vec<&str> = names.iter().copied().filter(|name| matches(pattern, name)).collect();
+            let found: Vec<&str> = names.iter().copied().filter(|name| matches(&Wtf8::from(pattern), &Wtf8::from(*name))).collect();
             assert_eq!(found, expected, "{pattern}");
         }
-        assert!(matches("ALPHA.TXT", "Alpha.txt"));
-        assert!(!matches("Alpha.txt", "Alpha.txt2"));
+        assert!(matches(&Wtf8::from("ALPHA.TXT"), &Wtf8::from("Alpha.txt")));
+        assert!(!matches(&Wtf8::from("Alpha.txt"), &Wtf8::from("Alpha.txt2")));
         let mut sorted = ["sub", "LongFileName.text", "gamma.dat", "beta.TXT", "Alpha.txt"];
-        sorted.sort_by_key(|name| ntfs_order(name));
+        sorted.sort_by_key(|name| ntfs_order(&Wtf8::from(*name)));
         assert_eq!(sorted, ["Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"]);
         // NTFS は大文字の表で比べるので、`_` (0x5F) は英字 (大文字 0x41-0x5A) の後。
-        assert!(ntfs_order("_a") > ntfs_order("Z"));
+        assert!(ntfs_order(&Wtf8::from("_a")) > ntfs_order(&Wtf8::from("Z")));
+        // 対になっていないサロゲートは一つの符号点として `?` に合い、大文字の表で写されない (guest/lonename.golden)。
+        let lone = Wtf8::from_units(&[0x61, 0xD800, 0x62]);
+        assert!(matches(&Wtf8::from("a?b"), &lone));
+        assert!(matches(&Wtf8::from("A*"), &lone));
+        assert!(!matches(&Wtf8::from_units(&[0x61, 0xDC00, 0x62]), &lone));
+        assert_eq!(ntfs_order(&lone), [0x41, 0xD800, 0x42]);
     }
 
     #[test]
     fn search_names_split_like_windows() {
-        let current = HostPath::new(vec!["work".to_owned()]);
+        let current = HostPath::new(vec![Wtf8::from("work")]);
         let split = |name: &str| search(name.as_bytes(), CodePage::Western, &current);
         assert_eq!(split(""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(split("ffdir\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
         let found = split("ffdir\\*.txt");
-        assert_eq!(found, Ok(Search { dir: HostPath::new(vec!["work".to_owned(), "ffdir".to_owned()]), pattern: "*.txt".to_owned() }));
-        assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: "krkr.cf".to_owned() }));
-        assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: "x.txt".to_owned() }));
+        assert_eq!(found, Ok(Search { dir: HostPath::new(vec![Wtf8::from("work"), Wtf8::from("ffdir")]), pattern: Wtf8::from("*.txt") }));
+        assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: Wtf8::from("krkr.cf") }));
+        assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: Wtf8::from("x.txt") }));
     }
 
     proptest! {
         #[test]
         fn a_plain_name_matches_itself_in_any_case(name in plain_part(), flips in prop::collection::vec(any::<bool>(), 12)) {
             let changed: String = name.chars().zip(flips.iter().cycle()).map(|(c, flip)| if *flip { c.to_ascii_uppercase() } else { c }).collect();
-            prop_assert!(matches(&name, &changed));
-            prop_assert!(matches("*", &changed));
+            prop_assert!(matches(&Wtf8::from(name.as_str()), &Wtf8::from(changed.as_str())));
+            prop_assert!(matches(&Wtf8::from("*"), &Wtf8::from(changed.as_str())));
         }
     }
 }

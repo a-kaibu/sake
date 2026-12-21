@@ -1,8 +1,9 @@
 #include "internal.h"
 
 /* ---- 多バイトの文字の種類 (_setmbcp・_getmbcp・_ismbblead) -------------------------------------
- * 多バイトのコードページはプロセスに一つで、始まりは 0 (一バイトだけ。Windows 実機の msvcrt.dll は
- * 読み込まれても GetACP のコードページにしない)。先行バイトは GetCPInfo の LeadByte の範囲で、
+ * 多バイトのコードページはプロセスに一つで、始まりは _setmbcp(_MB_CP_ANSI) と同じ (日本語版 Windows 実機の
+ * msvcrt.dll は始まりから 932 で 0x81 が先行バイト、guest/mbcs.ja-golden の start.*。1252 では一バイトだけ
+ * なので 0)。先行バイトは GetCPInfo の LeadByte の範囲で、
  * 先行バイトの無いコードページ (MaxCharSize が 1) にすると _getmbcp は 0 になる。 */
 
 typedef struct {
@@ -52,6 +53,11 @@ int _setmbcp(int code_page) {
     }
     unlock_number(MB_CP_LOCK);
     return result;
+}
+
+/* 読み込んだときの多バイトのコードページ (GetACP のコードページ)。 */
+static void mbctype_start(void) {
+    _setmbcp(MB_CP_ANSI);
 }
 
 int _getmbcp(void) {

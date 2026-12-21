@@ -88,6 +88,9 @@ pub(super) const BI_BITFIELDS: u32 = 3;
 /// - 拒む: DC でないハンドルなら `End`
 /// - 後: そのハンドルの DC の現在の状態
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<&DcState, End>)]
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
     gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
 }
@@ -97,6 +100,9 @@ pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Res
 /// - 後: NULL (画面)、画面かウィンドウの DC と互換の、既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
     if dc != 0 && dc_ref_of(ctx.dll(), "CreateCompatibleDC", dc)?.bitmap().is_some() {
@@ -108,11 +114,23 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
-/// - 後: 選んでいたビットマップを放し、DC を消して TRUE
+/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)、消した表示の装置の DC (測っていない) なら `End`
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    match ctx.dll().display(Hgdi(dc)).map(super::display::delete_answer) {
+        Some(super::display::Delete::Unmeasured) => return Err(unsupported("DeleteDC", Gdi32Case::DeletedDisplayDc)),
+        Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
+        Some(super::display::Delete::Remove) => {
+            ctx.dll_mut().delete_display(Hgdi(dc));
+            return Ok(Reply::Return(TRUE));
+        }
+        None => {}
+    }
     dc_ref_of(ctx.dll(), "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
     ctx.dll_mut().retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))
@@ -122,20 +140,30 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 後: `at` からの 4 バイトの小さい端の語。見出しを超えれば 0
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
 /// # 契約
-/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
+/// - 拒む: 色表のあるビット数 (1・4・8) の DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, Gdi32Case::DibPalColors));
+    let usage = dib_usage(usage);
+    if usage == DibUsage::Invalid {
+        if bits_out != 0 {
+            abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits_out), &0u32.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
+        }
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if section != 0 {
         return Err(unsupported(API, Gdi32Case::FileMapping));
@@ -166,6 +194,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let height = header_word(&header, 8).cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     let palette = match depth {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
@@ -187,11 +216,44 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
 }
 
+/// CreateDIBSection の使い方 (iUsage)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DibUsage {
+    /// DIB_RGB_COLORS: 色表は RGBQUAD。
+    Rgb,
+    /// DIB_PAL_COLORS: 色表は DC のパレットの番号。
+    Palette,
+    /// 範囲の外 (2 以上): ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で失敗する。
+    Invalid,
+}
+
+/// DIB_PAL_COLORS。
+const DIB_PAL_COLORS: u32 = 1;
+
+/// CreateDIBSection の使い方を分ける (Windows 実機 guest/dibpal.golden)。
+///
+/// # 契約
+/// - 後: 0 は `Rgb`、1 は `Palette`、他は `Invalid` @kani(gdi_dib_usage)
+///
+/// 篩型で絞らない: 使い方はどの値でも (範囲で分けるだけ)
+#[flux_rs::spec(fn(u32) -> DibUsage)]
+#[must_use]
+pub const fn dib_usage(usage: u32) -> DibUsage {
+    match usage {
+        DIB_RGB_COLORS => DibUsage::Rgb,
+        DIB_PAL_COLORS => DibUsage::Palette,
+        _ => DibUsage::Invalid,
+    }
+}
+
 /// DIB の画素のメモリの長さ (ページの倍数)。
 ///
 /// # 契約
 /// - 拒む: ページへ揃えるとあふれれば `Limit(BackingBytes)`
 /// - 後: 並びのバイト数をページの境へ切り上げた長さ
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Layout) -> Result<u32, End>)]
 fn dib_mapped(layout: Layout) -> Result<u32, End> {
     align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))
 }
@@ -227,6 +289,9 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// - 後: 画素を下の行から書いた DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で書けなければ確保を戻してから止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, &[u8]) -> Result<Hgdi, End>)]
 pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
     let wide = i32::try_from(width).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
     let high = i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
@@ -275,6 +340,9 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
     // NULL の DC にフォントを選ぶと ERROR_INVALID_HANDLE で NULL (guest/fontselect.golden の null.dc)。
@@ -331,6 +399,9 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
     let object = Hgdi(object);
@@ -376,6 +447,9 @@ fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply,
 /// - 後: その色の単色のブラシを作り、ハンドルを返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (u32,)) -> Result<Reply, End> {
     solid_brush(ctx, "CreateSolidBrush", color)
 }
@@ -385,6 +459,9 @@ fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (u32,)) -> Result<Re
 /// - 後: 網かけのブラシを作りハンドルを返す。負の形は NULL、6 も作れる (guest/gdihatch.golden)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateHatchBrush";
     if style.cast_signed() < 0 {
@@ -401,6 +478,9 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (u32, u32)) ->
 /// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
 /// - 拒む: 形式の読めない画素 (色表の外の番号) なら `None`
 /// - 後: 見た目の行 `index / 8`・列 `index % 8` の画素の色
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], Layout, &[Quad], usize) -> Option<Rgb>)]
 fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) -> Option<Rgb> {
     let row = index / 8;
     let column = index % 8;
@@ -423,6 +503,9 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 /// - 後: NULL なら 0。他はビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作りハンドルを返す。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrushPt";
     if usage != DIB_RGB_COLORS {
@@ -478,6 +561,9 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<Reply, End>)]
 pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: u32) -> Result<Reply, End> {
     let color = Rgb::from_colorref(color).ok_or(unsupported(api, Gdi32Case::PaletteColor))?;
     let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
@@ -490,7 +576,10 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: 
 /// - 拒む: DC でないなら `End`
 /// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count` を表の長さで切り詰めたもの。色表の無い面なら `None`
 /// - 失敗: 何も変えない
-fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<Option<(Hgdi, usize, usize)>, End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32, u32) -> Result<(Hgdi, usize, usize), End>)]
+fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
     // 実機: 色表の無い面 (32 ビットの DIB・白黒の装置のビットマップ) は ERROR_INVALID_HANDLE で 0
     // (membad プローブの setdibct.dib32/mono)。白黒は読みでは黒・白の 2 項目を答えるが書きは失敗する。
@@ -511,6 +600,9 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色を読むために借りる。色表は変えない
 /// - 順序: 全ての色を読み終えてから色表へ書く
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setdibct.brush)。
@@ -535,6 +627,9 @@ fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
 /// - 後: 色表の範囲を RGBQUAD の並びで書き、切り詰めた数を返す。NULL の出力は ERROR_INVALID_PARAMETER で 0、書けない出力はエラーを変えずに 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
     // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの dibct.brush)。

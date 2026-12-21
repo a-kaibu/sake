@@ -233,6 +233,9 @@ impl Clock for Replayer {
     /// # 契約
     /// - 後: 次の記録が同じ命令の数の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64) {
         self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
     }
@@ -292,6 +295,9 @@ impl Console for Replayer {
     /// - 後: 次の記録が同じ流れと内容の `Write` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
     /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let event = self.take(|| format!("write {stream:?} {} バイト", bytes.len()), |event| matches!(event, Event::Write { stream: s, bytes: b, .. } if *s == stream && b == bytes));
         let Some(Event::Write { result, .. }) = event else { return Err(StorageError::Failed) };

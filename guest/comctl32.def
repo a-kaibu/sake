@@ -1,3 +1,4 @@
 LIBRARY comctl32.dll
 EXPORTS
 InitCommonControls@0
+InitCommonControlsEx@4

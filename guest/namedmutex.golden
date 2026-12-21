@@ -1,5 +1,9 @@
 namedmutex: start
 open.missing=0x00000000 error=0x00000002
+open.missing_inherit=0x00000000 error=0x00000002
+open.missing_none=0x00000000 error=0x00000002
+open.missing_sync_inherit=0x00000000 error=0x00000002
+open.null_inherit=0x00000000 error=0x00000057
 create.first=0x00000001 error=0x00000000
 create.again=0x00000001 error=0x000000b7
 create.again.same=0x00000000

@@ -8,12 +8,49 @@
 /// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn([i64; 11], [u8; 9]) -> Vec<u8>)]
 pub(super) fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(53);
+    push_longs(&mut bytes, longs);
+    bytes.extend_from_slice(&tail);
+    bytes
+}
+
+/// TEXTMETRIC の 11 個の LONG を `bytes` の後ろに足す (32 ビットに収まらない値は 0)。
+///
+/// # 契約
+/// - 後: 44 バイトを足す @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 変える: bytes
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (並べるだけ)
+#[flux_rs::spec(fn(&mut Vec<u8>, [i64; 11]))]
+fn push_longs(bytes: &mut Vec<u8>, longs: [i64; 11]) {
     for word in longs {
         bytes.extend_from_slice(&i32::try_from(word).unwrap_or(0).to_le_bytes());
     }
+}
+
+/// TEXTMETRICW の 60 バイト: 11 個の LONG、4 つの WCHAR、5 つの BYTE、末尾の padding の 3 バイトは 0
+/// (Windows 実機 guest/fontfilew.ja-golden の metrics は padding まで 0 を書く)。
+///
+/// # 契約
+/// - 後: 60 バイト (32 ビットに収まらない LONG は 0) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (並べるだけ)
+#[flux_rs::spec(fn([i64; 11], [u16; 4], [u8; 5]) -> Vec<u8>)]
+pub(super) fn textmetricw_bytes(longs: [i64; 11], chars: [u16; 4], tail: [u8; 5]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(60);
+    push_longs(&mut bytes, longs);
+    for char in chars {
+        bytes.extend_from_slice(&char.to_le_bytes());
+    }
     bytes.extend_from_slice(&tail);
+    bytes.extend_from_slice(&[0; 3]);
     bytes
 }
 
@@ -23,6 +60,9 @@ pub(super) fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
 /// - 後: 2 つの LONG の 8 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(i32, i32) -> Vec<u8>)]
 pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(8);
     bytes.extend_from_slice(&width.to_le_bytes());
@@ -36,6 +76,9 @@ pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
 /// - 後: 黒い箱の幅と高さ・原点・進みの 20 バイト @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(i64, i64, i64, i64, i64) -> Vec<u8>)]
 pub(super) fn glyphmetrics_bytes(bx: i64, by: i64, ox: i64, oy: i64, inc: i64) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(20);
     bytes.extend(u32::try_from(bx).unwrap_or(0).to_le_bytes());

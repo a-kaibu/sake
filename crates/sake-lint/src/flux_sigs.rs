@@ -116,14 +116,35 @@ pub(crate) enum Signed {
     Exempt,
     /// 注釈が無い。
     No,
-    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無く、文書に「篩型で絞らない: 理由」も無い)。
+    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures`・篩型の別名が無く、文書に「篩型で絞らない: 理由」も無い)。
     Bare,
+    /// 注釈に寿命 (`'static` など) を書いた。Flux の注釈の文法は寿命を読めず、構文の誤りで crate 全体を確かめられなくなる。
+    Lifetime,
+    /// 関数が `a::B` と道で書いた型を、注釈が最後の名前 `B` だけで書いた (`B` が使われていなければ Flux は E0999 「cannot find type」で止まる)。
+    Unqualified,
+    /// 注釈が型を `super::super::` と二段以上の親から辿って書いた。Flux はその道を解けず「not found in this scope」で止まる
+    /// (`use` で入れた名前で書く)。
+    Ancestor,
     /// 注釈がある。
     Yes,
+    /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
+    Arity(usize, usize),
 }
 
 /// 関数の注釈の状態を読む。
-fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
+fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<String>) -> Signed {
+    if let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) {
+        let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
+        if written.contains('\'') {
+            return Signed::Lifetime;
+        }
+        if written.replace(' ', "").contains("super::super::") {
+            return Signed::Ancestor;
+        }
+        if unqualified(sig, &written) {
+            return Signed::Unqualified;
+        }
+    }
     let types = quote::ToTokens::to_token_stream(sig).to_string();
     let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
     if !integer && !types.contains('[') {
@@ -132,8 +153,112 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
     let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
     // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
     let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
-    let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
+    // 篩型の別名 (`#[flux_rs::alias(type RegBits = u8{v: v < 8})]` の `RegBits`) を引数や戻り値に書けば、
+    // その値は別名の範囲に絞られる — 中身の `{..}` をここに写さなくても絞っている。
+    let aliased = written.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| aliases.contains(word));
+    let real = sig.inputs.len();
+    if let Some(count) = written_arity(&written)
+        && count != real
+    {
+        return Signed::Arity(count, real);
+    }
+    let refines = aliased || written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
+}
+
+/// 関数の型の道 (`kome :: Instant` を `kome::Instant` に詰めたもの) を集める。
+#[derive(Default)]
+struct TypePaths(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for TypePaths {
+    fn visit_path(&mut self, node: &'ast syn::Path) {
+        let spelled = node.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<_>>().join("::");
+        self.0.insert(spelled);
+        syn::visit::visit_path(self, node);
+    }
+}
+
+/// 関数が二つ以上の名前の道 (`kome::Instant`) でしか書かない型を、注釈が道の前を落として最後の名前だけで書いたか。
+fn unqualified(sig: &syn::Signature, written: &str) -> bool {
+    let mut paths = TypePaths::default();
+    paths.visit_signature(sig);
+    let compact = written.replace(' ', "");
+    let mut words = Vec::new();
+    let mut start = None;
+    for (at, c) in compact.char_indices().chain([(compact.len(), ' ')]) {
+        let part = c.is_ascii_alphanumeric() || c == '_';
+        match (part, start) {
+            (true, None) => start = Some(at),
+            (false, Some(from)) => {
+                let after_path = compact.get(..from).is_some_and(|before| before.ends_with("::"));
+                let followed_by_path = compact.get(at..).is_some_and(|rest| rest.starts_with("::"));
+                if !after_path && !followed_by_path {
+                    words.push(compact.get(from..at).unwrap_or_default().to_owned());
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    words.iter().any(|word| {
+        let tail = format!("::{word}");
+        !paths.0.contains(word) && paths.0.iter().any(|path| path.ends_with(&tail))
+    })
+}
+
+/// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
+/// 括弧・角括弧・波括弧・山括弧 (`->` の `>` は除く) の中の `,` は数えない。括弧が無ければ `None`。
+fn written_arity(written: &str) -> Option<usize> {
+    let (_, after) = written.split_once("fn")?;
+    let mut depth = 0usize;
+    let mut started = false;
+    let mut count = 0usize;
+    let mut filled = false;
+    let mut previous = ' ';
+    for c in after.chars() {
+        let arrow = c == '>' && previous == '-';
+        previous = c;
+        match c {
+            '(' | '[' | '{' | '<' => {
+                if started && depth == 1 {
+                    filled = true;
+                }
+                if c == '(' && depth == 0 {
+                    started = true;
+                }
+                depth = depth.saturating_add(1);
+            }
+            ')' | ']' | '}' | '>' if !arrow => {
+                depth = depth.saturating_sub(1);
+                if started && depth == 0 {
+                    return Some(count.saturating_add(usize::from(filled)));
+                }
+            }
+            ',' if started && depth == 1 => {
+                count = count.saturating_add(usize::from(filled));
+                filled = false;
+            }
+            _ if started && depth == 1 && !c.is_whitespace() => filled = true,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// 範囲のファイルで定義される篩型の別名の名前 (`#[flux_rs::alias(type RegBits = ..)]` の `RegBits`)。
+fn aliases(files: &[(&str, &str)]) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for (_, text) in files {
+        let mut rest = *text;
+        while let Some((_, after)) = rest.split_once("alias(type") {
+            rest = after.trim_start();
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if !name.is_empty() {
+                names.insert(name);
+            }
+        }
+    }
+    names
 }
 
 /// 整数を絞らない理由を文書に書いたか (`篩型で絞らない: 理由` の行)。
@@ -182,6 +307,8 @@ struct Functions {
     scope: Vec<String>,
     /// (名前、行、注釈の状態)。
     found: Vec<(String, usize, Signed)>,
+    /// 範囲にある篩型の別名の名前。
+    aliases: BTreeSet<String>,
 }
 
 impl Functions {
@@ -192,7 +319,7 @@ impl Functions {
         }
         let name = &sig.ident;
         let qualified = self.scope.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>().join("::");
-        self.found.push((qualified, name.span().start().line, signed(sig, attrs)));
+        self.found.push((qualified, name.span().start().line, signed(sig, attrs, &self.aliases)));
         self.scope.push(name.to_string());
         visit(self);
         self.scope.pop();
@@ -256,12 +383,14 @@ pub(crate) fn files(repo: &Repo) -> Vec<(&str, &str)> {
 /// 範囲の関数 (ファイル、名前、行、注釈を持つか)。
 pub(crate) fn functions<'a>(repo: &'a Repo, report: &mut Report) -> Vec<(&'a str, String, usize, Signed)> {
     let mut all = Vec::new();
-    for (path, text) in files(repo) {
+    let files = files(repo);
+    let aliases = aliases(&files);
+    for (path, text) in files {
         let Ok(file) = report.parsed(text) else {
             report.add(path, 1, "Rust として読めない");
             continue;
         };
-        let mut functions = Functions::default();
+        let mut functions = Functions { aliases: aliases.clone(), ..Functions::default() };
         functions.visit_file(&file);
         all.extend(functions.found.into_iter().map(|(name, line, signed)| (path, name, line, signed)));
     }
@@ -333,8 +462,24 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
     for (path, name, line, signed) in &all {
         match signed {
             Signed::Yes | Signed::Exempt => continue,
+            Signed::Arity(written, real) => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈の引数が {written} 個で、関数の引数は {real} 個 (組の引数は `(u32, u32)` の組一つで書く。Flux は E0999 で止まる)"));
+                continue;
+            }
             Signed::Bare => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
+                continue;
+            }
+            Signed::Unqualified => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈が、関数が道 (`kome::Instant` など) で書いた型を最後の名前だけで書いた (Flux は E0999 「cannot find type」で止まる。関数と同じ道で書く)"));
+                continue;
+            }
+            Signed::Ancestor => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈が型を `super::super::` から辿って書いた (Flux は解けず「not found in this scope」で止まる。`use` で入れた名前で書く)"));
+                continue;
+            }
+            Signed::Lifetime => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈に寿命 ('static など) がある (Flux は読めず構文の誤りになる。`&[u8]` のように寿命を書かない)"));
                 continue;
             }
             Signed::No => {}
@@ -372,12 +517,10 @@ fn dropped_row(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: CPU の状態の行を残りの節へ移す。
+/// 自己試験: 注釈の無い CPU の状態の関数を足し、その行を残りの節に書く。
 fn misplaced_row(repo: &mut Repo) {
-    repo.edit(PENDING, |text| {
-        let Some(row) = text.lines().find(|line| line.starts_with("crates/sake-cpu/")).map(str::to_owned) else { return text.to_owned() };
-        format!("{}{row}\n", text.replacen(&format!("{row}\n"), "", 1))
-    });
+    repo.append("crates/sake-cpu/src/fpu.rs", "\n/// 足した関数。\npub const fn added_in_the_wrong_section(a: u32) -> u32 {\n    a\n}\n");
+    repo.append(PENDING, "crates/sake-cpu/src/fpu.rs\tadded_in_the_wrong_section\n");
 }
 
 /// 自己試験: 節に書いたファイルが無くなる (台帳の行も一緒に消す)。
@@ -393,8 +536,28 @@ fn bare_signature(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n#[flux_rs::sig(fn(u32) -> u32)]\npub const fn added_with_bare_signature(a: u32) -> u32 {\n    a\n}\n");
 }
 
+/// 自己試験: 注釈に寿命を書く (crates/sake/src/win/user32/control/mod.rs の `SystemClass::name` で Flux の構文の誤りになった形)。
+fn lifetime_in_signature(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 定まった綴り\n#[flux_rs::spec(fn(u32) -> &'static [u8])]\npub const fn added_with_lifetime(_: u32) -> &'static [u8] {\n    b\"a\"\n}\n");
+}
+
+/// 自己試験: 組の引数を開いて書いた注釈 (fileversion.rs の query_value で Flux が E0999 で止まった形)。
+fn tuple_spread(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(u32, u32, u32) -> u32)]\npub const fn added_with_spread_pair(a: u32, (b, _c): (u32, u32)) -> u32 {\n    a ^ b\n}\n");
+}
+
+/// 自己試験: 関数が道で書いた型を、注釈が最後の名前だけで書く。
+fn unqualified_type(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(Duration) -> u64)]\npub const fn added_with_unqualified_type(a: core::time::Duration) -> u64 {\n    a.as_secs()\n}\n");
+}
+
+/// 二段上の親から辿った型の注釈を足す。
+fn ancestor_path(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\nmod added_outer {\n    pub struct Held(pub u64);\n    mod added_inner {\n        /// 足した関数。\n        ///\n        /// 篩型で絞らない: 足した関数\n        #[flux_rs::spec(fn(&super::super::added_outer::Held) -> u64)]\n        pub const fn added_with_ancestor_path(held: &super::super::added_outer::Held) -> u64 {\n            held.0\n        }\n    }\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 6] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path];
+pub(crate) const BREAKS: [fn(&mut Repo); 10] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -428,10 +591,22 @@ fn bare(a: u8) -> u8 { a }
 /// 篩型で絞らない: どのバイトも写すだけ。
 #[flux_rs::sig(fn(u8) -> u8)]
 fn explained(a: u8) -> u8 { a }
+#[flux_rs::sig(fn(RegBits) -> u8)]
+fn aliased(index: RegBits) -> u8 { index }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(Instant) -> u64)]
+fn short(now: kome::Instant) -> u64 { 0 }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(kome::Instant) -> u64)]
+fn spelled(now: kome::Instant) -> u64 { 0 }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(super::super::Clock) -> u64)]
+fn climbed(now: super::super::Clock) -> u64 { 0 }
 ").unwrap();
         let mut functions = Functions::default();
+        functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor)]);
     }
 }

@@ -35,6 +35,9 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 捕まえを替えた後で積むか手順を積む途中で止まる
 /// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Option<Hwnd>, u32) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let previous = std::mem::replace(&mut ctx.dll_mut().desktop.capture, next);
@@ -54,6 +57,9 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
 /// - 後: マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     // 実機 (membad プローブの xthread.capture): 別のスレッドの窓にも捕まえられる (返りは前の窓)。
     if ctx.dll().window(hwnd).is_none() {
@@ -69,7 +75,6 @@ fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, En
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let _at = ctx.at();
     change(ctx, None, TRUE)
 }
 

@@ -15,6 +15,9 @@ mod region;
 mod scale_copy;
 mod shape;
 
+#[cfg(kani)]
+mod proofs;
+
 pub(super) use region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use blit::*;
 pub(super) use clip::*;
@@ -72,6 +75,9 @@ impl Pixels {
 
     /// # 契約
     /// - 後: DIB の色表 (ウィンドウの面は空)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self) -> &[Quad])]
     pub(super) fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
@@ -93,11 +99,14 @@ pub(super) struct Target {
 /// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let current = dc_ref_of(ctx.dll(), api, handle)?;
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
-            Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+            Some(Bitmap::Device(device)) => device_pixels(api, bitmap, device)?,
             _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
@@ -110,9 +119,12 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
 ///
 /// # 契約
-/// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
+/// - 拒む: 上の 8 ビットを残したビットマップは `Unsupported`、並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
-fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+fn device_pixels(api: &'static str, bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+    if device.spare.is_some() {
+        return Err(unsupported(api, Gdi32Case::KeptSpareBytes));
+    }
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
     let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })
@@ -170,6 +182,9 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// # 契約
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, u32, u32, u32) -> Option<(Hgdi, Option<usize>)>)]
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
     let dc = ctx.dll().dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;
@@ -187,6 +202,9 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 ///
 /// # 契約
 /// - 後: ROP の値の 3 バイト目 (三項の番号)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> u8)]
 const fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
     code
@@ -198,6 +216,9 @@ const fn rop_code(rop: u32) -> u8 {
 /// - 拒む: 負の幅か高さなら `End`
 /// - 後: 論理の左上を装置の座標にし、その大きさの矩形
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, &DcState, u32, u32, u32, u32) -> Result<Area, End>)]
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
     if width < 0 || height < 0 {
@@ -207,11 +228,12 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの輝度の 8x8 ディザ (device::mono_brush) か、
+/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone)]
 enum Pattern {
     Solid(u32),
+    Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
@@ -221,9 +243,13 @@ enum Pattern {
 impl Pattern {
     /// # 契約
     /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     fn at(&self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Solid(value) => *value,
+            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -262,11 +288,8 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
     match brush {
         Brush::Solid(color) => {
             if mono {
-                // 実機: 単色のブラシは輝度の 8x8 ディザ (device::mono_brush — smg 掃引で較正)。
-                // 装置の座標に据えつけで、ブラシの原点は効かない (塊のブラシに原点は無い)。
-                let cells: Result<Vec<u32>, End> = device::mono_brush(color).iter().map(|cell| raw(*cell)).collect();
-                let cells: Box<[u32; 64]> = cells?.into_boxed_slice().try_into().map_err(|_| state("8x8 の網かけ"))?;
-                Ok(Pattern::Dib { cells, origin: [0, 0] })
+                let [even, odd] = device::mono_brush(api, color)?;
+                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
             } else {
                 Ok(Pattern::Solid(color_of(color)?))
             }
@@ -315,6 +338,9 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 /// - 後: DIB ならゲストのメモリの帯、ウィンドウなら面の帯 (まだ描いていない面は 0)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band) -> Result<Vec<u8>, End>)]
 fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
     match pixels {
         Pixels::Guest(dib) => {
@@ -342,6 +368,9 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
 /// - 拒む: 帯の終わりがあふれれば `End`
 /// - 後: 帯の先頭から長さだけのバイトの範囲
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Band) -> Result<core::ops::Range<usize>, End>)]
 fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
     let start = host_len(band.offset);
     Ok(start..start.checked_add(host_len(band.len)).ok_or(state("帯の長さ"))?)
@@ -355,6 +384,9 @@ fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中か、面を伸ばした後で止まる
 /// - 順序: 面を伸ばしてから帯を書き、描いた印を付ける
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band, &[u8]) -> Result<(), End>)]
 fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     match pixels {
         Pixels::Guest(dib) => {
@@ -393,7 +425,10 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
 /// - 順序: 帯を全て読み、全ての画素を決めてから一度に書き戻す
-pub(super) fn paint(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &Pixels, Area, F) -> Result<(), End>)]
+pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: F) -> Result<(), End> {
     let band = band_of(pixels, area)?;
     let mut bytes = read_target_band(ctx, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
@@ -444,6 +479,9 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の矩形を塗った後で止まる
 /// - 順序: 重なる矩形を順に塗る
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, Brush, u8) -> Result<(), End>)]
 pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
@@ -503,6 +541,9 @@ fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
 /// - 後: 左・上・右・下の並び
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, Gdi32Case::UnreadableRect)?;
     let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
@@ -516,6 +557,9 @@ fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result
 /// - 後: 左≦右・上≦下の並び
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `read_rect` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let [mut left, mut top, mut right, mut bottom] = read_rect(ctx, api, rect)?;
     if right < left {
@@ -527,43 +571,43 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
     Ok([left, top, right, bottom])
 }
 
-/// 点の列の `index` 番目を論理の座標のまま読む。読めなければ `None` — 実機は読み取りを SEH で守り、
-/// Polyline・PolylineTo・Polygon は graceful に FALSE、CreatePolygonRgn は 0 を返す (このマシンで測定)。
+/// 点の列の `index` 番目を論理の座標のまま読む。
 ///
 /// # 契約
 /// - 前: `points` に `index` 番目の点がある
-/// - 拒む: kome の失敗なら `End`
-/// - 後: その点の論理の座標。読めなければ `None`
+/// - 拒む: 読めない点なら `End`
+/// - 後: その点の論理の座標
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result<Option<[i32; 2]>, End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<[i32; 2], End>)]
+fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_fault()? {
-        Ok(bytes) => bytes,
-        Err(_) => return Ok(None),
-    };
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-    Ok(Some([i32::from_le_bytes(xb), i32::from_le_bytes(yb)]))
+    Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])
 }
 
-/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。読めない点があれば `None`。
+/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
 ///
 /// # 契約
 /// - 前: `target` は選ばれた DC
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 装置の座標の点の並び。読めない点があれば `None`
+/// - 拒む: 読めない点は `End`
+/// - 後: 装置の座標の点の並び
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
-        let Some(logical) = read_logical_point(ctx, points, i)? else {
-            return Ok(None);
-        };
+        let logical = read_logical_point(ctx, api, points, i)?;
         spots.push(target.dc.device(logical[0], logical[1]));
     }
-    Ok(Some(spots))
+    Ok(spots)
 }
 
 

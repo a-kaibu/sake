@@ -2,6 +2,7 @@
 //! されること、記録の改変・実行ファイルの違い・設定の違いを再生が見つけること、縮めた記録が
 //! 同じ終わり方で再生されることを確かめる。実ホストの記録は sake-cli の試験がコマンドとして確かめる。
 
+use sake::text::Wtf8;
 use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
@@ -321,7 +322,7 @@ fn a_listing_is_recorded_and_replayed() {
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::List { .. })).unwrap();
     if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
-        *path = sake::host::HostPath::new(vec!["elsewhere".to_owned()]);
+        *path = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
     }
     assert!(matches!(trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
 }
@@ -334,14 +335,14 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::parse(&written.replacen("\nimage ", "\nimage 00", 1)), Err(ReplayError::Format { line: 3, .. })));
     assert!(matches!(text::parse(&format!("{written}extra\n")), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));
-    assert!(matches!(text::event("ran 1 2", 1), Err(ReplayError::Format { .. })));
-    assert!(matches!(text::event("open . r-- never err nope", 1), Err(ReplayError::Format { .. })));
-    assert!(matches!(text::event("change . mkdir maybe", 1), Err(ReplayError::Format { .. })));
-    assert!(matches!(text::event("change . move ok", 1), Err(ReplayError::Format { .. })));
+    for refused in ["ran 1 2", "open . r-- never err nope", "change . mkdir maybe", "change . move ok"] {
+        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
+    }
     assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));
     assert!(matches!(text::event("list 61 ok 2 62 file 3 63 dir", 1), Ok(Event::List { result: Ok(listed), .. }) if listed.len() == 2));
-    assert!(matches!(text::event("list 61 ok 1 62 link", 1), Err(ReplayError::Format { .. })));
-    assert!(matches!(text::event("list 61 ok 2 62 dir", 1), Err(ReplayError::Format { .. })));
+    for refused in ["list 61 ok 1 62 link", "list 61 ok 2 62 dir"] {
+        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
+    }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
 }
 

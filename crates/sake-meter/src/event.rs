@@ -111,48 +111,42 @@ impl Gauge {
         Gauge::SoundStarved,
     ];
 
+    /// [`Gauge::ALL`] の中の位置と、書き出しに使う名前 (種類ごとに一か所で決める)。
+    #[flux_rs::spec(fn(Gauge) -> (usize{v: v < 12}, &str))]
+    const fn row(self) -> (usize, &'static str) {
+        match self {
+            Gauge::Handles => (0, "handles"),
+            Gauge::Threads => (1, "threads"),
+            Gauge::Objects => (2, "objects"),
+            Gauge::Timers => (3, "timers"),
+            Gauge::Ios => (4, "ios"),
+            Gauge::Backings => (5, "backings"),
+            Gauge::GuestBytes => (6, "guest_bytes"),
+            Gauge::Translated => (7, "translated"),
+            Gauge::Invalidated => (8, "invalidated"),
+            Gauge::Compiled => (9, "compiled"),
+            Gauge::Interpreted => (10, "interpreted"),
+            Gauge::SoundStarved => (11, "sound_starved"),
+        }
+    }
+
     /// 書き出しに使う名前。
     ///
     /// # 契約
     /// - 後: 種類ごとに違う、空白と `=` を含まない名前 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub const fn name(self) -> &'static str {
-        match self {
-            Gauge::Handles => "handles",
-            Gauge::Threads => "threads",
-            Gauge::Objects => "objects",
-            Gauge::Timers => "timers",
-            Gauge::Ios => "ios",
-            Gauge::Backings => "backings",
-            Gauge::GuestBytes => "guest_bytes",
-            Gauge::Translated => "translated",
-            Gauge::Invalidated => "invalidated",
-            Gauge::Compiled => "compiled",
-            Gauge::Interpreted => "interpreted",
-            Gauge::SoundStarved => "sound_starved",
-        }
+        self.row().1
     }
 
     /// [`Gauge::ALL`] の中の位置。
     ///
     /// # 契約
-    /// - 後: ALL の中のこの種類の位置 @test(any_profile_is_read_back_as_written)
+    /// - 後: ALL の中のこの種類の位置 @test(any_profile_is_read_back_as_written) @flux
     #[must_use]
+    #[flux_rs::spec(fn(Gauge) -> usize{v: v < 12})]
     pub const fn index(self) -> usize {
-        match self {
-            Gauge::Handles => 0,
-            Gauge::Threads => 1,
-            Gauge::Objects => 2,
-            Gauge::Timers => 3,
-            Gauge::Ios => 4,
-            Gauge::Backings => 5,
-            Gauge::GuestBytes => 6,
-            Gauge::Translated => 7,
-            Gauge::Invalidated => 8,
-            Gauge::Compiled => 9,
-            Gauge::Interpreted => 10,
-            Gauge::SoundStarved => 11,
-        }
+        self.row().0
     }
 }
 
@@ -165,7 +159,10 @@ impl Gauges {
     ///
     /// # 契約
     /// - 後: 種類 `gauge` の量 @test(any_profile_is_read_back_as_written)
+    ///
+    /// 篩型で絞らない: 資源の量はどの値もありうる (添字は整数ではなく種類 `Gauge` で渡す)
     #[must_use]
+    #[flux_rs::spec(fn(&Gauges, Gauge) -> u64)]
     pub fn get(&self, gauge: Gauge) -> u64 {
         self.0.get(gauge.index()).copied().unwrap_or(0)
     }
@@ -174,7 +171,10 @@ impl Gauges {
     ///
     /// # 契約
     /// - 後: 種類 `gauge` だけを `value` にした量 @test(any_profile_is_read_back_as_written)
+    ///
+    /// 篩型で絞らない: 量 `value` はどの値も受け付け、種類は整数ではなく `Gauge`
     #[must_use]
+    #[flux_rs::spec(fn(Gauges, Gauge, u64) -> Gauges)]
     pub fn with(mut self, gauge: Gauge, value: u64) -> Gauges {
         if let Some(slot) = self.0.get_mut(gauge.index()) {
             *slot = value;

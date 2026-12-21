@@ -5,7 +5,7 @@ use kome::{ObjectId, ThreadId};
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::win::user32::{Hwnd, Message, millis};
+use crate::win::user32::{Hwnd, Message, TickCount};
 use crate::win::GateTarget;
 
 use super::Winmm;
@@ -26,6 +26,9 @@ pub(super) enum Service {
 /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, Service, u32) -> Result<(ThreadId, ObjectId), End>)]
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
     let gate = match service {
@@ -52,10 +55,13 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 /// - 後: ウィンドウがあれば持ち主のスレッドの列の終わりに (`hwnd`, `message`, `wparam`, `lparam`) が積まれる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
     let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
-    let time = millis(env.kernel.now());
+    let time = TickCount::at(env.kernel.now());
     let pt = win.user32.desktop.cursor;
     crate::win::user32::msg::post(&mut win.user32, win.core.process, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }

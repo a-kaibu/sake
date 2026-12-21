@@ -22,6 +22,9 @@ use crate::win::state;
 /// - 後: count 個の頂点を FVF の平らな並びにしたバイト列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, bool) -> Result<(Vec<u8>, u32), End>)]
 pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<(Vec<u8>, u32), End> {
     let desc = read_in(ctx, api, data, 96)?;
     let pair = |index: usize| {
@@ -46,36 +49,14 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
             let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
             read_in(ctx, api, at, length)
         };
-        let pos = read_element(ctx, 0, 12)?;
-        for (slot, chunk) in pos.as_chunks::<4>().0.iter().enumerate() {
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(*chunk);
-            }
-        }
-        if has_normal && read_normal {
-            let normal = read_element(ctx, 1, 12)?;
-            for (at, chunk) in normal.as_chunks::<4>().0.iter().enumerate() {
-                if let Some(word) = words.get_mut(3usize.saturating_add(at)) {
-                    *word = u32::from_le_bytes(*chunk);
-                }
-            }
-        }
-        if let Some(slot) = diffuse_slot {
-            let diffuse = read_element(ctx, 2, 4)?;
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(diffuse.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
-            }
-        }
-        if let Some(slot) = specular_slot {
-            let specular = read_element(ctx, 3, 4)?;
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(specular.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
-            }
-        }
-        for tex in 0..tex_pairs {
-            let uv = read_element(ctx, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)?;
-            let base = uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2));
-            for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
+        // (配列, バイト数, 頂点の中の語の位置): 位置、法線、拡散色、鏡面色、テクスチャ座標の順。
+        let parts = [Some((0, 12, 0)), (has_normal && read_normal).then_some((1, 12, 3)), diffuse_slot.map(|slot| (2, 4, slot)), specular_slot.map(|slot| (3, 4, slot))]
+            .into_iter()
+            .flatten()
+            .chain((0..tex_pairs).map(|tex| (usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8, uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2)))));
+        for (array, length, base) in parts {
+            let element = read_element(ctx, array, length)?;
+            for (at, chunk) in element.as_chunks::<4>().0.iter().enumerate() {
                 if let Some(word) = words.get_mut(base.saturating_add(at)) {
                     *word = u32::from_le_bytes(*chunk);
                 }

@@ -24,6 +24,7 @@ use std::rc::Rc;
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
+use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::dispatch::{Called, Chain, Engine};
 use sake_guestmem::backing::Backing;
 use sake_wasm::helpers::{self, BadCall};
@@ -156,6 +157,9 @@ impl WasmiRegion {
     /// # 契約
     /// - 拒む: `REGION_AT + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
     /// - 後: `env.guest` の中の `REGION_AT + at` から `len` バイトの範囲
+    ///
+    /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば拒む)
+    #[flux_rs::spec(fn(&Shared, u64, usize) -> Option<core::ops::Range<usize>>)]
     fn span(shared: &Shared, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
         let start = usize::try_from(REGION_AT.checked_add(at)?).ok()?;
         let end = start.checked_add(len)?;
@@ -164,6 +168,9 @@ impl WasmiRegion {
 }
 
 impl Region for WasmiRegion {
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (伸ばせなければ拒む)
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), RegionFull>)]
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| RegionFull)?;
         let Shared { store, guest } = &mut *shared;
@@ -176,6 +183,9 @@ impl Region for WasmiRegion {
         Ok(())
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば偽)
+    #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
         let Ok(shared) = self.shared.try_borrow() else { return false };
         let Some(range) = Self::span(&shared, at, out.len()) else { return false };
@@ -185,6 +195,9 @@ impl Region for WasmiRegion {
         })
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば偽)
+    #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
         let Some(range) = Self::span(&shared, at, data.len()) else { return false };
@@ -195,6 +208,9 @@ impl Region for WasmiRegion {
         })
     }
 
+    ///
+    /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば偽)
+    #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
         let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, at, len)) else { return false };
@@ -207,6 +223,9 @@ impl Region for WasmiRegion {
 }
 
 impl BlockRegion for WasmiRegion {
+    ///
+    /// 篩型で絞らない: 定数を返すだけ (REGION_AT はどの値でもよい)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
         u32::try_from(REGION_AT).unwrap_or(0)
     }
@@ -218,6 +237,9 @@ impl BlockRegion for WasmiRegion {
 /// - 拒む: helpers が受け付けなければ (メモリの import、引数か結果の数が型と違う、知らない番号) wasmi の誤り
 /// - 後: helpers::call と同じ答え
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 引数はどの値でも (数が違えば helpers が拒む)
+#[flux_rs::spec(fn(Import, [i32; P]) -> Result<[i32; R], Error>)]
 fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Result<[i32; R], Error> {
     let mut out = [0i32; R];
     helpers::call(import, &args, &mut out).map_err(|bad| Error::host(Refused(bad)))?;
@@ -228,6 +250,9 @@ fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Res
 /// - 拒む: 長さが負なら wasmi の誤り
 /// - 後: 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (中断の誤りに載せるだけ)
+#[flux_rs::spec(fn(bool, i32, i32) -> Result<i32, Error>)]
 fn suspend(load: bool, addr: i32, len: i32) -> Result<i32, Error> {
     let len = u32::try_from(len).map_err(|_| Error::new("負の長さ"))?;
     Err(Error::host(Access { load, addr: addr.cast_unsigned(), len }))
@@ -275,6 +300,9 @@ struct Parts {
 /// - 拒む: wasmi が記憶・表・つなぎの module・import を作れない、または `guest_bytes` の頁の数が u32 に収まらなければ失敗
 /// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `REGION_AT` バイト)、空のつなぎの表、全ての import を定義した linker
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (記憶の初めの内容)
+#[flux_rs::spec(fn(&[u8]) -> Result<Parts, Failure>)]
 fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
@@ -289,7 +317,10 @@ fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     // 表を import するのはつなぎの module だけ。ブロックはその `chain` を import する。
     let mut chaining = Linker::new(&engine);
     chaining.define("env", "state", memory)?;
+    chaining.define("env", "guest", guest)?;
     chaining.define("env", "links", links)?;
+    // 呼び口 (`call`) の表。wasmi は Rust からブロックを直に呼ぶので、欄を置かない。
+    chaining.define("env", "blocks", Table::new(&mut store, TableType::new(RefType::Func, 0, None), Ref::Func(Nullable::Null))?)?;
     let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, sake_wasm::chain::module())?)?;
     linker.define("env", sake_wasm::chain::EXPORT, chain.get_func(&store, sake_wasm::chain::EXPORT).ok_or(Failure::State)?)?;
     linker.define("env", sake_wasm::chain::FLAGS_EXPORT, chain.get_func(&store, sake_wasm::chain::FLAGS_EXPORT).ok_or(Failure::State)?)?;
@@ -342,6 +373,9 @@ impl Wasmi {
     /// - 後: `out` に状態の記憶の `at` からの `out` の長さを読む
     /// - 変える: out
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば拒む)
+    #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> Result<(), Failure>)]
     fn state_read(&self, at: u32, out: &mut [u8]) -> Result<(), Failure> {
         let shared = self.shared.try_borrow().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
@@ -378,6 +412,32 @@ impl Wasmi {
         abi::decode_simd(&simd, cpu).ok_or(Failure::State)
     }
 
+    /// `cpu` の x87 の状態を状態の記憶の x87 の部分へ書く (x87 を使わない呼び出しの経路を小さく保つため、別の関数にする)。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の記憶が借りられなければ Failure::State
+    /// - 後: abi::encode_x87 の内容を状態の記憶の abi::X87 から書く @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: self.shared
+    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (state_write と同じ)
+    #[inline(never)]
+    fn write_x87(&self, cpu: &Cpu) -> Result<(), Failure> {
+        self.state_write(abi::X87, &abi::encode_x87(cpu))
+    }
+
+    /// 状態の記憶の x87 の部分から `cpu` の x87 の状態を戻す (遅延した C1 は作る)。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の記憶が借りられないか、遅延した C1 の番号を知らなければ Failure::State (`cpu` は変えない)
+    /// - 後: abi::decode_x87 で状態の記憶の x87 の状態を `cpu` へ戻す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: cpu
+    /// - 失敗: 変えうる cpu — decode_x87 は書く前に全てを確かめる
+    #[inline(never)]
+    fn read_x87(&self, cpu: &mut Cpu) -> Result<(), Failure> {
+        let mut x87 = [0; abi::X87_LEN];
+        self.state_read(abi::X87, &mut x87)?;
+        abi::decode_x87(&x87, cpu).ok_or(Failure::State)
+    }
+
     /// 状態の記憶の `at` から `data` を書く。
     ///
     /// # 契約
@@ -385,6 +445,9 @@ impl Wasmi {
     /// - 後: 状態の記憶の `at` から `data` を書く
     /// - 変える: self.shared
     /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば拒む)
+    #[flux_rs::spec(fn(&Self, u32, &[u8]) -> Result<(), Failure>)]
     fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
@@ -401,6 +464,9 @@ impl Wasmi {
     /// - 拒む: 状態の記憶の `at` から 4 バイトを読めなければ失敗
     /// - 後: 状態の記憶の `at` からの 4 バイト (リトルエンディアン)
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (外へ出れば拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, Failure>)]
     fn word(&self, at: u32) -> Result<u32, Failure> {
         let mut bytes = [0; 4];
         self.state_read(at, &mut bytes)?;
@@ -445,6 +511,9 @@ impl Wasmi {
     /// - 拒む: `len` が受け渡しの領域より長ければ失敗
     /// - 後: `len` (usize)
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (受け渡しの領域より長ければ拒む)
+    #[flux_rs::spec(fn(u32) -> Result<usize, Failure>)]
     fn scratch_len(len: u32) -> Result<usize, Failure> {
         let len = usize::try_from(len).map_err(|_| Failure::State)?;
         if len > usize::try_from(abi::SCRATCH_BYTES).map_err(|_| Failure::State)? {
@@ -464,6 +533,9 @@ impl Wasmi {
     /// - 変える: bus, out.fault, out.unlinked, self.copied, self.linked, self.links, self.shared
     /// - 失敗: 変えうる bus, out.fault, out.unlinked, self.copied, self.linked, self.links, self.shared — `bus` へ書いた後に状態の記憶や表で失敗しうる。呼び出しは止まり、上は実行器ごと誤りとして扱う
     /// - 順序: `bus` への書き込みは、見張った書き込みの数を比べる前に一度だけ
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (中断を答えるだけ)
+    #[flux_rs::spec(fn<B>(&mut Self, Access, &mut B, Running, &Chain, &mut Out) -> Result<i32, Failure>)]
     fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
         // 受け渡しの領域より長いアクセスは無いので、呼び出しごとに確保せず固定の長さの配列を使う。
         let mut storage = [0u8; SCRATCH_LEN];
@@ -483,9 +555,9 @@ impl Wasmi {
         let running = self.word(RUNNING)?;
         let running = if running == code.span.start { code } else { chain.running(running).ok_or(Failure::State)? };
         self.state_read(SCRATCH, buffer)?;
-        let watched = bus.watched_writes();
+        let watched = bus.watch_epoch();
         let written = bus.store(access.addr, buffer);
-        if bus.watched_writes() != watched {
+        if bus.watch_epoch() != watched {
             self.clear()?;
             out.unlinked = true;
         }
@@ -505,6 +577,9 @@ impl Wasmi {
     /// - 変える: bus, self.copied, self.shared
     /// - 失敗: 変えうる bus, self.copied — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ (覚えは消えているので、次に写し直す)
     /// - 順序: 表に載せてから写す
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
+    #[flux_rs::spec(fn<B>(&mut Self, &mut B, u32, bool) -> Result<(), Failure>)]
     fn missed<B: Backing>(&mut self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
         bus.missed(addr, write);
         self.copy_table(bus)
@@ -545,15 +620,18 @@ impl Engine for Wasmi {
     type Module = Block;
     type Error = Failure;
 
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<Block, Failure> {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (module のバイト列)
+    #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<Block>, Failure>)]
+    fn instantiate(&mut self, batch: &Batch) -> Result<Vec<Block>, Failure> {
         // wasmi の Module::new が検証する (前に別の検証器で検証し直さない)。
-        let module = Module::new(&self.engine, wasm)?;
+        let module = Module::new(&self.engine, batch.bytes())?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let instance = self.linker.instantiate_and_start(&mut shared.store, &module)?;
-        let run = instance.get_typed_func::<i64, i32>(&shared.store, "run")?;
-        self.live = self.live.saturating_add(1);
-        self.held = self.held.saturating_add(wasm.len());
-        Ok(Block(run))
+        let runs = (0..batch.count()).map(|index| instance.get_typed_func::<i64, i32>(&shared.store, &export_name(index)).map(Block)).collect::<Result<Vec<Block>, _>>()?;
+        self.live = self.live.saturating_add(runs.len());
+        self.held = self.held.saturating_add(batch.bytes().len());
+        Ok(runs)
     }
 
     fn release(&mut self, _module: Block) {
@@ -565,10 +643,16 @@ impl Engine for Wasmi {
         }
     }
 
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (表の数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.held
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &Block) -> Result<(), Failure>)]
     fn link(&mut self, start: u32, module: &Block) -> Result<(), Failure> {
         let slot = abi::link_slot(start);
         self.state_write(LINK_TAGS.saturating_add(slot.saturating_mul(4)), &start.to_le_bytes())?;
@@ -593,8 +677,11 @@ impl Engine for Wasmi {
         }
         let bases = abi::Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
         self.state_write(0, &abi::encode(cpu, bases))?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             self.write_simd(cpu)?;
+        }
+        if run.sync.x87 {
+            self.write_x87(cpu)?;
         }
         self.copy_table(bus)?;
         let mut out = Out::default();
@@ -618,8 +705,11 @@ impl Engine for Wasmi {
         let mut state = [0; abi::INTEGER_LEN];
         self.state_read(0, &mut state)?;
         let returned = abi::decode(&state, cpu).ok_or(Failure::State)?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             self.read_simd(cpu)?;
+        }
+        if run.sync.x87 {
+            self.read_x87(cpu)?;
         }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }

@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
+use sake::text::Wtf8;
 use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 
 use crate::imports;
@@ -21,6 +22,9 @@ pub struct JsHost {
 pub struct JsClock;
 
 impl sake_meter::recorder::Clock for JsClock {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         imports::now()
     }
@@ -30,6 +34,9 @@ impl sake_meter::recorder::Clock for JsClock {
 ///
 /// # 契約
 /// - 後: 開き方 `how` の JavaScript の番号 (1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(OpenHow) -> u32)]
 const fn how_bits(how: OpenHow) -> u32 {
     let create = match how.create {
         Create::Never => 0,
@@ -43,6 +50,9 @@ const fn how_bits(how: OpenHow) -> u32 {
 ///
 /// # 契約
 /// - 後: JavaScript の失敗の番号 `code` の StorageError。知らない番号は Failed
+///
+/// 篩型で絞らない: 符号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(i64) -> StorageError)]
 fn storage_error(code: i64) -> StorageError {
     u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
 }
@@ -59,7 +69,10 @@ impl JsHost {
 
     /// # 契約
     /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
-    /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)
+    /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)、長さを変える要求なら (0, 空)
+    ///
+    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    #[flux_rs::spec(fn(&Transfer) -> Result<(u64, Vec<u8>), StorageError>)]
     fn transfer(transfer: &Transfer) -> Result<(u64, Vec<u8>), StorageError> {
         match transfer {
             Transfer::Read { file, offset, len } => {
@@ -74,30 +87,34 @@ impl JsHost {
                 let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
                 Ok((put, Vec::new()))
             }
+            Transfer::Resize { file, len } => {
+                imports::resize(file.0, *len).map_err(|code| storage_error(i64::from(code)))?;
+                Ok((0, Vec::new()))
+            }
         }
     }
 }
 
 impl Namespace for JsHost {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
-        let joined = path.parts().join("\0");
-        let (token, existed, len) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
+        let joined = joined(path);
+        let (token, existed, len) = imports::open(&joined, how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
         Ok(Opened { file: FileToken(token), existed, len })
     }
 
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
-        let joined = path.parts().join("\0");
+        let joined = joined(path);
         let number = match change {
             Change::CreateDirectory => 0,
             Change::RemoveDirectory => 1,
             Change::RemoveFile => 2,
         };
-        imports::change(joined.as_bytes(), number).map_err(|code| storage_error(i64::from(code)))
+        imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
-        let joined = path.parts().join("\0");
-        let bytes = imports::list(joined.as_bytes()).map_err(|code| storage_error(i64::from(code)))?;
+        let joined = joined(path);
+        let bytes = imports::list(&joined).map_err(|code| storage_error(i64::from(code)))?;
         let mut listed = parse_listing(&bytes).ok_or(StorageError::Failed)?;
         listed.sort();
         Ok(listed)
@@ -153,6 +170,9 @@ impl Clock for JsHost {
         imports::sleep_until(at.nanos());
     }
 
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (受け流すだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
     fn ran(&mut self, _steps: u64) {}
 }
 
@@ -184,6 +204,9 @@ impl Input for JsHost {
 }
 
 impl Console for JsHost {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         if matches!(stream, Stream::Out)
             && let Some(bench) = self.bench.as_mut()
@@ -208,11 +231,33 @@ impl Control for JsHost {
     }
 }
 
-/// JavaScript の書いた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8 (0 ファイル、1 ディレクトリ)、長さ u64) を読む。
+/// 道筋の名前 (WTF-8) を 0 で区切って繋いだバイト (JavaScript の `names` が分ける)。名前は 0 を含まない
+/// (ゲストの文字列の終わりの 0 は名前に入らず、`resolve` は制御文字の名前を拒む)。
 ///
 /// # 契約
-/// - 拒む: 途中で切れた並び、UTF-8 でない名前、知らない種類は `None`
+/// - 後: 各々の名前の WTF-8 のバイトを 0 で繋いだ並び @test(the_findfile_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
+#[flux_rs::spec(fn(&HostPath) -> Vec<u8>)]
+fn joined(path: &HostPath) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (at, part) in path.parts().iter().enumerate() {
+        if at > 0 {
+            bytes.push(0);
+        }
+        bytes.extend_from_slice(part.as_bytes());
+    }
+    bytes
+}
+
+/// JavaScript の書いた並び (各々、名前の WTF-8 の長さ u32、名前、種類 u8 (0 ファイル、1 ディレクトリ)、長さ u64) を読む。
+///
+/// # 契約
+/// - 拒む: 途中で切れた並び、WTF-8 でない名前、知らない種類は `None`
 /// - 後: 並びの順の名前と種類 @test(the_findfile_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<Listed>>)]
 fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
     let mut listed = Vec::new();
     let mut rest = bytes;
@@ -222,7 +267,7 @@ fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
         let (name, after) = after.split_at_checked(len)?;
         let (kind, after) = after.split_first()?;
         let (size, after) = after.split_first_chunk::<8>()?;
-        let name = String::from_utf8(name.to_vec()).ok()?;
+        let name = Wtf8::from_bytes(name.to_vec())?;
         let kind = match kind {
             0 => ListedKind::File { len: u64::from_le_bytes(*size) },
             1 => ListedKind::Directory,

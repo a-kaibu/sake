@@ -4,15 +4,17 @@ use crate::win::division::ceil_div;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
 ///
 /// # 契約
-/// - 拒む: `dash_is_solid` でなければ破線 (1 から 4 と 8)、太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
-/// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)。`dash_is_solid` なら破線も実線の色
-pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState, dash_is_solid: bool) -> Result<Option<u32>, End> {
+/// - 拒む: 破線 (1 から 4 と 8) か太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, &Pixels, &DcState) -> Result<Option<u32>, End>)]
+pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
     let pen = pen_draw(ctx, api, pixels, dc)?;
     if pen.style == 5 {
         return Ok(None);
@@ -23,7 +25,7 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixe
     if pen.style & 0x0001_0000 != 0 {
         return Err(unsupported(api, Gdi32Case::GeometricPen));
     }
-    if !dash_is_solid && pen.style != 0 && pen.style != 6 {
+    if pen.style != 0 && pen.style != 6 {
         return Err(unsupported(api, Gdi32Case::DashedPenFrame));
     }
     Ok(Some(pen.color))
@@ -65,6 +67,9 @@ pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixel
 /// # 契約
 /// - 拒む: なし
 /// - 後: 混ぜた値 (1 BLACK から 16 WHITE の 2 項の真理値表)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
     match mode {
         1 => 0,
@@ -97,6 +102,9 @@ pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
 /// - 後: 画素を書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, i64, i64, u32) -> Result<(), End>)]
 pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
     let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
     let mode = target.dc.attributes.rop2;
@@ -112,6 +120,9 @@ pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y
 /// - 後: (x0,y0) から (x1,y1) へ、終点を含まずに進めた画素を色で書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64), (i64, i64), u32) -> Result<(), End>)]
 pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
     for (x, y) in line_spots((x0, y0), (x1, y1))? {
         paint_pixel(ctx, target, x, y, color)?;
@@ -124,6 +135,9 @@ pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (
 /// # 契約
 /// - 拒む: 座標の引き算や歩みがあふれれば `End`
 /// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
     let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
@@ -139,17 +153,18 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
     // 終点は含まない。
     let mut spots = Vec::new();
     for i in 0..steps {
+        // 主軸の始点 major・増分 d_major、従軸の始点 minor・増分 d_minor、主軸の長さ length の i 番目の (主, 従)。
+        let step = |major: i64, d_major: i64, minor: i64, d_minor: i64, length| -> Result<(i64, i64), End> {
+            let along = major.checked_add(d_major.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
+            let den = i64::try_from(length).map_err(|_| state("線の長さ"))?;
+            let num = minor.checked_mul(den).and_then(|v| v.checked_add(d_minor.checked_mul(i)?)).ok_or(state("線の画素"))?;
+            let across = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
+            Ok((along, across))
+        };
         let (x, y) = if adx >= ady {
-            let x = x0.checked_add(dx.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
-            let num = y0.checked_mul(i64::try_from(adx).map_err(|_| state("線の長さ"))?).and_then(|v| v.checked_add(dy.checked_mul(i)?)).ok_or(state("線の画素"))?;
-            let den = i64::try_from(adx).map_err(|_| state("線の長さ"))?;
-            let y = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
-            (x, y)
+            step(x0, dx, y0, dy, adx)?
         } else {
-            let y = y0.checked_add(dy.signum().checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?;
-            let num = x0.checked_mul(i64::try_from(ady).map_err(|_| state("線の長さ"))?).and_then(|v| v.checked_add(dx.checked_mul(i)?)).ok_or(state("線の画素"))?;
-            let den = i64::try_from(ady).map_err(|_| state("線の長さ"))?;
-            let x = ceil_div(num.checked_mul(2).and_then(|v| v.checked_sub(den)).ok_or(state("線の画素"))?, den.checked_mul(2).ok_or(state("線の画素"))?);
+            let (y, x) = step(y0, dy, x0, dx, ady)?;
             (x, y)
         };
         spots.push((x, y));
@@ -162,6 +177,9 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 ///
 /// # 契約
 /// - 後: PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3。他は空
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> &[u32])]
 pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
     match style {
         1 => &[18, 6],
@@ -179,18 +197,20 @@ pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
 /// - 前: `pattern` は点灯・消灯の画素数の交互の並び (点灯から始まる)、空でない
 /// - 拒む: なし
 /// - 後: 位相の画素が点灯の帯にあれば真
-pub(super) fn dash_lit(pattern: &[u32], phase: i64) -> bool {
-    let period: i64 = pattern.iter().map(|run| i64::from(*run)).sum();
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u32], u32) -> bool)]
+pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
+    let period: u32 = pattern.iter().sum();
     if period == 0 {
         return true;
     }
     let mut rest = phase.checked_rem(period).unwrap_or(0);
     for (index, run) in pattern.iter().enumerate() {
-        let run = i64::from(*run);
-        if rest < run {
+        if rest < *run {
             return index % 2 == 0;
         }
-        rest = rest.saturating_sub(run);
+        rest = rest.saturating_sub(*run);
     }
     true
 }
@@ -201,6 +221,9 @@ pub(super) fn dash_lit(pattern: &[u32], phase: i64) -> bool {
 /// - 拒む: 破線の太いペン、測っていないキャップかジョインの値なら `End`
 /// - 後: 太いか幾何のペンなら 28.4 の幅とキャップとジョイン。細い化粧ペンなら `None`
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End>)]
 pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
     let geometric = pen.style & 0x0001_0000 != 0;
     if pen.width <= 1 && !geometric {
@@ -234,6 +257,9 @@ pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(
 /// - 後: 太いか幾何のペンなら、widened outline を WINDING で走査してペンの色と ROP2 で塗り `true`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], &PenDraw) -> Result<bool, End>)]
 pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: &[(i64, i64)], pen: &PenDraw) -> Result<bool, End> {
     let Some((width, cap, join)) = wide_pen_spec(api, pen)? else {
         return Ok(false);
@@ -258,6 +284,9 @@ pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, targ
 /// - 後: 輪郭を WINDING で走査し、DC の ROP2 で塗る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], &PenDraw) -> Result<(), End>)]
 pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
     let rows = fixed_polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
     fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))
@@ -274,6 +303,9 @@ pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, fig
 /// - 後: 装置の行ごとの `[左, 右)` の区間。行は表面の範囲だけ
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Target, i64, i64, i64, i64, i64) -> Vec<(i64, Vec<(i64, i64)>)>)]
 pub(super) fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64, pen_width: i64) -> Vec<(i64, Vec<(i64, i64)>)> {
     let height = b.saturating_sub(t);
     let first = t.max(0);
@@ -312,6 +344,9 @@ pub(super) fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64,
 /// - 後: 中をブラシで、枠をペンの色と ROP2 で塗る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, &PenDraw, i64) -> Result<(), End>)]
 pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, pen: &PenDraw, width: i64) -> Result<(), End> {
     let (l, t, r, b) = (area.left, area.top, area.right, area.bottom);
     let pen_width = width.checked_div(16).ok_or(state("ペンの幅"))?;
@@ -328,22 +363,21 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     let width_px = r.saturating_sub(l);
     let height_px = b.saturating_sub(t);
     let half = width.checked_div(2).ok_or(state("ペンの幅"))?;
-    let fixed = |value: i64| value.checked_mul(16).ok_or(state("矩形の座標"));
-    let mut figures = None;
-    if width_px == pen_width && height_px == pen_width {
-        let center = (fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?, fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?);
-        figures = Some(wide::widen_open_fixed(&[center], width, wide::Cap::Round, wide::Join::Round).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
+    // ペンの中心線の 28.4 の位置: 始まりの辺から半分だけ内へ (after) か、終わりの辺から半分だけ内へ。
+    let after = |value: i64| value.checked_mul(16).and_then(|v| v.checked_add(half)).ok_or(state("矩形の中心線"));
+    let before = |value: i64| value.checked_mul(16).and_then(|v| v.checked_sub(half)).ok_or(state("矩形の中心線"));
+    let widen = |points: &[(i64, i64)], cap, join| wide::widen_open_fixed(points, width, cap, join).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5));
+    let figures = if width_px == pen_width && height_px == pen_width {
+        Some(widen(&[(after(l)?, after(t)?)], wide::Cap::Round, wide::Join::Round)?)
     } else if width_px == pen_width && height_px > pen_width {
-        let x = fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?;
-        let y0 = fixed(t)?.checked_add(half).ok_or(state("矩形の中心線"))?;
-        let y1 = fixed(b)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x, y0), (x, y1)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
+        let x = after(l)?;
+        Some(widen(&[(x, after(t)?), (x, before(b)?)], wide::Cap::Flat, wide::Join::Miter)?)
     } else if height_px == pen_width && width_px > pen_width {
-        let y = fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?;
-        let x0 = fixed(l)?.checked_add(half).ok_or(state("矩形の中心線"))?;
-        let x1 = fixed(r)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
-    }
+        let y = after(t)?;
+        Some(widen(&[(after(l)?, y), (before(r)?, y)], wide::Cap::Flat, wide::Join::Miter)?)
+    } else {
+        None
+    };
     if let Some(figures) = figures {
         fill_wide_figures(ctx, target, &figures, pen)?;
     } else {
@@ -353,47 +387,53 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     Ok(())
 }
 
-/// 線の画素をペンの線の種類で書く。消灯の画素は、背景が OPAQUE なら背景の色で塗る
-/// (kikizake lines の style-* で実機から測った規則)。実機は破線の位相を描画の呼び出しの外に
-/// 持ち越さない — 線分の間だけ連続する (membad プローブの dashcont)。
+/// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
+/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
 ///
 /// # 契約
-/// - 前: `target` は用意済み、`start` は始点の位相
+/// - 前: `target` は用意済み
 /// - 拒む: `line_spots` か帯を読み書きできなければ `End`
-/// - 後: 画素を線の種類で書いて、終わりの位相 (始点 + 画素数) を返す
+/// - 後: 画素を線の種類で書き、破線なら DC の位相を進める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
-pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw, start: u32) -> Result<u32, End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, u32, (i64, i64), (i64, i64), &PenDraw) -> Result<(), End>)]
+pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
     let spots = line_spots((x0, y0), (x1, y1))?;
     let pattern = dash_pattern(pen.style);
     if pen.style == 5 {
         // PS_NULL: 何も描かない (位置は呼び出し側が動かす)。
-        return Ok(start);
+        return Ok(());
     }
     if pattern.is_empty() {
         // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
         for (x, y) in spots {
             paint_pixel(ctx, target, x, y, pen.color)?;
         }
-        return Ok(start);
+        return Ok(());
     }
     let mode = target.dc.attributes.mode;
     let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
     let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
+    let start = target.dc.attributes.dash;
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
     let gaps_have_background = pen.style != 8 && !pen.ext;
     for (index, (x, y)) in spots.iter().enumerate() {
         let phase = start.saturating_add(u32::try_from(index).unwrap_or(u32::MAX));
-        if dash_lit(pattern, i64::from(phase)) {
+        if dash_lit(pattern, phase) {
             paint_pixel(ctx, target, *x, *y, pen.color)?;
         } else if mode == 2 && gaps_have_background {
             paint_pixel(ctx, target, *x, *y, back)?;
         }
     }
     let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
-    Ok(start.saturating_add(steps))
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+        current.attributes.dash = start.saturating_add(steps);
+    }
+    Ok(())
 }
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
@@ -401,19 +441,20 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0,
 /// 実機で測った規則 (guest/gdiline.golden):
 /// - 終点の画素は含まない。水平・垂直・斜めとも。位置は終点に移る。
 /// - 浅い線は主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める。
-/// - DC が NULL なら ERROR_INVALID_HANDLE で FALSE。
+/// - DC が NULL なら FALSE。
 ///
 /// # 契約
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら ERROR_INVALID_HANDLE で FALSE
+/// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LineTo";
-    // 実機は NULL の DC も DC でないハンドルと同じく ERROR_INVALID_HANDLE で FALSE とする
-    // (membad プローブの lineto.null/brush/rgn)。
     if dc == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+        return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
@@ -421,7 +462,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
-        draw_styled_line(ctx, &target, (x0, y0), (x1, y1), &pen, 0)?;
+        draw_styled_line(ctx, &target, dc, (x0, y0), (x1, y1), &pen)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
@@ -433,10 +474,13 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
 ///
 /// # 契約
-/// - 拒む: DC でない、`target` か `draw_line` の拒むものは `End`
-/// - 後: 点が 2 つ未満なら FALSE。読めない点の列は FALSE (最後のエラーは変わらない)。そうでなければ隣り合う点をペンで結んで TRUE
+/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polyline";
     if dc == 0 {
@@ -447,17 +491,13 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
-    let Some(spots) = read_points(ctx, &target, points, count)? else {
-        return Ok(Reply::Return(FALSE));
-    };
+    let spots = read_points(ctx, API, &target, points, count)?;
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &spots, &pen)?;
     if !wide {
         let mut iter = spots.iter();
         let mut prev = *iter.next().ok_or(state("点の列"))?;
-        let mut phase = 0u32;
         for next in iter {
-            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
+            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
             prev = *next;
         }
     }
@@ -467,10 +507,13 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 /// GDI の PolylineTo: 今の位置から点の列までペンで結び、位置は最後の点に移る。
 ///
 /// # 契約
-/// - 拒む: DC でない、`target` か `draw_line` の拒むものは `End`
-/// - 後: 点が 1 つも無ければ FALSE。読めない点の列は FALSE (最後のエラーは変わらない)。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolylineTo";
     if dc == 0 {
@@ -481,10 +524,7 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
-    let Some(spots) = read_points(ctx, &target, points, count)? else {
-        return Ok(Reply::Return(FALSE));
-    };
+    let spots = read_points(ctx, API, &target, points, count)?;
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
     let mut whole = vec![(sx, sy)];
@@ -492,9 +532,8 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &whole, &pen)?;
     if !wide {
         let mut prev = (sx, sy);
-        let mut phase = 0u32;
         for next in &spots {
-            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
+            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
             prev = *next;
         }
     }

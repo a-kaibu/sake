@@ -69,6 +69,9 @@ impl Scripted {
     /// # 契約
     /// - 後: 記録の開く・書く答え、要求ごとの転送とその最初の終端、入力、壁時計の読みを起きた順に台本にし、最初の止めた答えまでの命令の数を覚える。時刻は 0 から @test(any_recorded_run_replays_the_same)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&[Event], Shape) -> Scripted)]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
         let mut changes = Vec::new();
@@ -148,6 +151,9 @@ impl Scripted {
     /// # 契約
     /// - 拒む: 記録に無い転送、終端していない転送、まとめるときに続きの位置が合わないか書き込みの終端が内容を持てば `None`
     /// - 後: 記録した終端。まとめるなら、要求の最初の転送に続きの終端を足し合わせた答え (読み出しは読んだ内容を繋ぎ、失敗か取消の最初で止める)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (台本を引くだけ)
+    #[flux_rs::spec(fn(&Self, Ticket, &Transfer) -> Option<(IoOutcome, Vec<u8>)>)]
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;
@@ -322,6 +328,9 @@ impl Clock for Scripted {
     /// # 契約
     /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.ran
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64) {
         self.ran = self.ran.saturating_add(steps);
     }
@@ -370,6 +379,9 @@ impl Console for Scripted {
     /// - 後: 同じ流れと内容の最初の記録を台本から外し、その答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.missing, self.writes
     /// - 失敗: 変えうる self.missing, self.writes — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える @test(a_removed_event_is_found)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         if self.missing.is_none()
             && let Some(at) = self.writes.iter().position(|(s, b, _)| *s == stream && b == bytes)

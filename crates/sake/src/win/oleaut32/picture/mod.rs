@@ -85,6 +85,9 @@ pub type Pictures = Counted<Picture>;
 /// # 契約
 /// - 拒む: 大きすぎる数なら `End`
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<i32, End>)]
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
     let value = crate::win::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
@@ -101,6 +104,9 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 ///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップや絵を作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
     let Some(memory) = crate::win::oleaut32::needs::hglobal(ctx, stream) else {
@@ -143,6 +149,9 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
 /// - 拒む: 絵でなければ `End`
 /// - 後: その絵
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Oleaut32>, &str, u32) -> Result<Picture, End>)]
 fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<Picture, End> {
     ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, Oleaut32Case::NotPicture))
 }
@@ -152,6 +161,9 @@ fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で消す途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
     picture(ctx, API, this)?;
@@ -168,6 +180,9 @@ fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<R
 /// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
     let picture = picture(ctx, API, this)?;
@@ -180,6 +195,9 @@ fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Resul
 /// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
     picture(ctx, API, this)?;
@@ -194,20 +212,11 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<
 ///   読めなければ access violation の答え @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IPicture::get_Width";
-    let width = match ctx.dll().pictures.counted_value(this) {
-        Some(picture) => picture.himetric.0,
-        None => {
-            let at = ctx.at();
-            match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(this.wrapping_add(8))).or_raise(at)? {
-                Ok(wild) => wild.cast_signed(),
-                Err(reply) => return Ok(reply),
-            }
-        }
-    };
-    com_out(ctx.process(), ctx.env(), API, out, &width.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+    himetric_out(ctx, "IPicture::get_Width", this, out, Side::Width)
 }
 
 /// # 契約
@@ -218,19 +227,47 @@ fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result
 ///   読めなければ access violation の答え @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IPicture::get_Height";
-    let height = match ctx.dll().pictures.counted_value(this) {
-        Some(picture) => picture.himetric.1,
+    himetric_out(ctx, "IPicture::get_Height", this, out, Side::Height)
+}
+
+/// 絵の HIMETRIC の大きさのどちらの辺か。
+#[derive(Clone, Copy)]
+enum Side {
+    Width,
+    Height,
+}
+
+/// 絵の HIMETRIC の辺 `side` を `out` に書いて S_OK。
+///
+/// # 契約
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の幅か高さを書いて S_OK。最後のエラーは変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, Side) -> Result<Reply, End>)]
+fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, out: u32, side: Side) -> Result<Reply, End> {
+    let (width, height) = match ctx.dll().pictures.counted_value(this) {
+        Some(picture) => picture.himetric,
         None => {
+            // 実機は this を検証しない — 表に無い指し子なら +8 の欄を野生に読む (membad プローブの olepicture 族)。
             let at = ctx.at();
             match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(this.wrapping_add(8))).or_raise(at)? {
-                Ok(wild) => wild.cast_signed(),
+                Ok(wild) => (wild.cast_signed(), wild.cast_signed()),
                 Err(reply) => return Ok(reply),
             }
         }
     };
-    com_out(ctx.process(), ctx.env(), API, out, &height.to_le_bytes())?;
+    let value = match side {
+        Side::Width => width,
+        Side::Height => height,
+    };
+    com_out(ctx.process(), ctx.env(), api, out, &value.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -241,6 +278,9 @@ fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Resul
 ///   左右を返す形なら `None` (Windows で測っていない)
 /// - 後: 転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) なら (x, y - h)、転送先をそのままで転送元の上下を返す
 ///   (x, y, w, h, 0, H, W, -H) なら (x, y) @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Picture, [i32; 8]) -> Option<(i32, i32)>)]
 fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i32; 8]) -> Option<(i32, i32)> {
     let (width, height) = (i32::try_from(picture.pixels.0).ok()?, i32::try_from(picture.pixels.1).ok()?);
     let (hm_width, hm_height) = picture.himetric;
@@ -261,6 +301,9 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
     let picture = picture(ctx, API, this)?;

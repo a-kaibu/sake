@@ -21,6 +21,7 @@ fn any_shift() -> Shift {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn add_and_sub_stay_in_width() {
     let width = any_width();
     let (a, b, carry): (u32, u32, bool) = (kani::any(), kani::any(), kani::any());
@@ -35,6 +36,7 @@ fn add_and_sub_stay_in_width() {
 }
 
 #[kani::proof]
+#[kani::unwind(5)]
 fn unary_operations_stay_in_width() {
     let width = any_width();
     let a: u32 = kani::any();
@@ -45,6 +47,7 @@ fn unary_operations_stay_in_width() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn shifts_never_panic_and_stay_in_width() {
     let width = any_width();
     let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
@@ -59,6 +62,7 @@ fn shifts_never_panic_and_stay_in_width() {
 /// 切り詰めた回数が 0 でなければ、どのシフト・回転も CF と OF を書き、回数が 1 でなければ
 /// OF を未定義とする (回転の幅の倍数の回数でも、実機は OF を書く)。
 #[kani::proof]
+#[kani::unwind(1)]
 fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
     let width = any_width();
     let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
@@ -73,6 +77,7 @@ fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
 }
 
 #[kani::proof]
+#[kani::unwind(3)]
 fn multiplications_never_panic_and_stay_in_width() {
     let width = any_width();
     let (a, b): (u32, u32) = (kani::any(), kani::any());
@@ -101,11 +106,13 @@ fn unsigned_division_is_exact(width: Width) {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn unsigned_division_is_exact_in_8_bits() {
     unsigned_division_is_exact(Width::W8);
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn signed_division_never_panics() {
     let width = any_width();
     let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
@@ -120,6 +127,7 @@ fn signed_division_never_panics() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn bit_scan_finds_a_set_bit() {
     let width = any_width();
     let a: u32 = kani::any();
@@ -157,12 +165,14 @@ fn any_rounding() -> crate::f80::Rounding {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn f80_add_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
     let _ = any_f80().add(any_f80(), precision, any_rounding());
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn f80_mul_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
     let _ = any_f80().mul(any_f80(), precision, any_rounding());
@@ -179,6 +189,7 @@ fn any_root(_n: u128) -> u128 {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 #[kani::stub(crate::f80::wide_divide, any_division)]
 fn f80_div_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
@@ -186,6 +197,7 @@ fn f80_div_never_panics() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 #[kani::stub(crate::f80::isqrt, any_root)]
 fn f80_sqrt_never_panics() {
     let precision = crate::f80::Precision::from_control(kani::any());
@@ -193,6 +205,7 @@ fn f80_sqrt_never_panics() {
 }
 
 #[kani::proof]
+#[kani::unwind(4)]
 fn f80_conversions_never_panic() {
     let value = any_f80();
     let rounding = any_rounding();
@@ -238,5 +251,17 @@ fn fpu_words_round_trip() {
     assert_eq!(fpu.top(), top);
     if room {
         assert_eq!(fpu.tags(), before);
+    }
+}
+
+/// FSCALE が任意の 80 ビットの値の組と方向で止まらず、±0 でずらせば有限の値はそのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn f80_scale_never_panics() {
+    let (value, by) = (any_f80(), any_f80());
+    let rounding = any_rounding();
+    let scaled = value.scale(by, rounding);
+    if by.class() == crate::f80::Class::Zero && value.class() == crate::f80::Class::Normal {
+        assert_eq!(scaled.value, value);
     }
 }

@@ -11,7 +11,10 @@
 
 pub mod scratch;
 pub use scratch::Scratch;
+mod x87;
+pub use x87::{mmx_program, x87_entry, x87_program};
 
+use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Cpu, Flags, Reg};
 
@@ -55,6 +58,17 @@ impl Rng {
         byte
     }
 
+    /// 次の 16 ビット。
+    pub const fn half(&mut self) -> u16 {
+        let [.., a, b] = self.next().to_le_bytes();
+        u16::from_le_bytes([a, b])
+    }
+
+    /// `items` のどれか (空なら `None`)。65536 個までの表なら全てを選びうる。
+    pub fn pick<T: Copy>(&mut self, items: &[T]) -> Option<T> {
+        items.get(usize::from(self.half()).checked_rem(items.len())?).copied()
+    }
+
     /// 次の 32 ビット。
     pub const fn word(&mut self) -> u32 {
         let [.., a, b, c, d] = self.next().to_le_bytes();
@@ -71,17 +85,11 @@ impl Rng {
         match self.below(5) {
             0 => self.word(),
             // プログラムの命令の辺り (書き換えが実行中のブロックやこれから走る命令に当たるように)。
-            4 if code => CODE.wrapping_add(low(self.below(0x180))),
-            1 => low(self.below(32)),
-            _ => DATA.wrapping_add(low(self.below(u64::from(END.wrapping_sub(DATA))))),
+            4 if code => CODE.wrapping_add(low32(self.below(0x180))),
+            1 => low32(self.below(32)),
+            _ => DATA.wrapping_add(low32(self.below(u64::from(END.wrapping_sub(DATA))))),
         }
     }
-}
-
-/// `value` の下位 32 ビット。
-const fn low(value: u64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
 }
 
 /// 別名の頁: `page` の頁 (の始まりのアドレス) は `of` の頁と同じ実体を見せる。
@@ -466,11 +474,7 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 ///
 /// データの領域の一部にも [`float_bits`] の値を置く。
 pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
-    if let Some(slot) = ram.bytes.get_mut(..code.len()) {
-        slot.copy_from_slice(code);
-    }
-    let mut cpu = entry(rng, false, false);
-    ram.randomize_data(rng);
+    let mut cpu = float_entry(rng, ram, code, 0x80, 15);
     for xmm in 0u8..8 {
         let double = rng.chance();
         let mut value = 0u128;
@@ -480,12 +484,6 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
         }
         cpu.sse.set_xmm(xmm, value);
     }
-    let base = match rng.below(4) {
-        0 => END.wrapping_sub(0x80),
-        1 => DATA.wrapping_add(0x1000).wrapping_sub(0x80),
-        _ => DATA.wrapping_add(0x100).wrapping_add(rng.word() & 0x0FF0),
-    };
-    cpu.set_reg(Reg::Ebx, base.wrapping_add(if rng.below(4) == 0 { rng.word() & 15 } else { 0 }));
     let control = if rng.below(4) == 0 {
         (rng.word() & 0xFF80) | (rng.word() & 0x3F)
     } else {
@@ -493,18 +491,73 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     };
     let [low, high, _, _] = control.to_le_bytes();
     cpu.sse.set_mxcsr_bits(u16::from_le_bytes([low, high]));
-    // [EBX - 128, EBX + 128) に浮動小数点の値を置く。
+    fill_near_ebx(rng, ram, &cpu, |rng| {
+        let double = rng.below(3) != 0;
+        float_bits(rng, double)
+    });
+    cpu
+}
+
+/// 別名の頁への書き込みを挟んだ同じ番地の二つの読み出し: `mov eax, [load]`、`mov [store], ecx`、`mov edx, [load]`
+/// (`store` を `load` の頁の別名の頁に置くと、二度目の読み出しが書いた値を返す)。
+///
+/// # 契約
+/// - 後: 三つの命令の 17 バイト @test(a_store_through_an_alias_is_seen_by_the_next_load) @test(a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks)
+#[must_use]
+pub fn aliased_loads(load: u32, store: u32) -> Vec<u8> {
+    let (load, store) = (load.to_le_bytes(), store.to_le_bytes());
+    [[0xA1].as_slice(), &load, &[0x89, 0x0D], &store, &[0x8B, 0x15], &load].concat()
+}
+
+/// 命令の列 `code` の後に、列の先頭へ戻る短い分岐 (`jmp rel8`) を足した列 (同じ命令を何周もして、最適化の段の周の繰り返しを
+/// 通る)。
+///
+/// # 契約
+/// - 後: `code` の後に先頭へ戻る `jmp rel8` (列が長すぎれば自分へ戻る分岐) @test(x87_blocks_use_only_counted_operators) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+#[must_use]
+pub fn looping(mut code: Vec<u8>) -> Vec<u8> {
+    let back = code.len().checked_add(2).and_then(|len| i8::try_from(len).ok()).map_or(0xFE, |len| len.wrapping_neg().to_le_bytes()[0]);
+    code.extend([0xEB, back]);
+    code
+}
+
+/// 浮動小数点の試験の入口の共通の部分: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の
+/// 無作為な値にして、EBX をデータの領域 (終わりの `end_gap` バイト手前・頁の境の手前・中ほど) に、4 回に 1 回は
+/// `misalign` との積で揃えない番地にする。
+///
+/// # 契約
+/// - 後: 命令の領域の初めが `code` で、EBX がデータの領域を指す入口の状態 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
+/// - 変える: rng, ram
+pub(crate) fn float_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8], end_gap: u32, misalign: u32) -> Cpu {
+    if let Some(slot) = ram.bytes.get_mut(..code.len()) {
+        slot.copy_from_slice(code);
+    }
+    let mut cpu = entry(rng, false, false);
+    ram.randomize_data(rng);
+    let base = match rng.below(4) {
+        0 => END.wrapping_sub(end_gap),
+        1 => DATA.wrapping_add(0x1000).wrapping_sub(0x80),
+        _ => DATA.wrapping_add(0x100).wrapping_add(rng.word() & 0x0FF0),
+    };
+    cpu.set_reg(Reg::Ebx, base.wrapping_add(if rng.below(4) == 0 { rng.word() & misalign } else { 0 }));
+    cpu
+}
+
+/// `[EBX - 128, EBX + 128)` のデータの領域の 8 バイトごとに `bits` の値を置く。
+///
+/// # 契約
+/// - 後: EBX の前後 128 バイトのうちデータの領域に収まる 8 バイトごとに `bits` の値 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
+/// - 変える: rng, ram
+pub(crate) fn fill_near_ebx(rng: &mut Rng, ram: &mut Ram, cpu: &Cpu, mut bits: impl FnMut(&mut Rng) -> u64) {
     for at in (0..0x100u32).step_by(8) {
         let addr = cpu.reg(Reg::Ebx).wrapping_sub(0x80).wrapping_add(at);
         let Some(offset) = addr.checked_sub(CODE).and_then(|offset| usize::try_from(offset).ok()) else { continue };
         if addr < DATA || addr.wrapping_add(8) > END {
             continue;
         }
-        let double = rng.below(3) != 0;
-        let bits = float_bits(rng, double);
+        let value = bits(rng);
         if let Some(slot) = ram.bytes.get_mut(offset..offset.wrapping_add(8)) {
-            slot.copy_from_slice(&bits.to_le_bytes());
+            slot.copy_from_slice(&value.to_le_bytes());
         }
     }
-    cpu
 }

@@ -59,6 +59,9 @@ enum Default {
 /// # 契約
 /// - 拒む: 0・1・2 の他なら `None`
 /// - 後: 0 は Null、1 と 2 は Screen @test(the_monitors_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<Default>)]
 const fn default_of(flags: u32) -> Option<Default> {
     match flags {
         0 => Some(Default::Null),
@@ -103,6 +106,9 @@ pub(super) fn on_screen(rect: Rect) -> bool {
 ///
 /// # 契約
 /// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(the_monitors_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(bool, Default) -> u32)]
 const fn chosen(found: bool, default: Default) -> u32 {
     match (found, default) {
         (true, Default::Null | Default::Screen) | (false, Default::Screen) => PRIMARY,
@@ -115,8 +121,10 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
@@ -124,8 +132,8 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
     let rect = if clip == 0 {
         screen()
     } else {
-        match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(clip)).or_raise(at)? {
-            Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
+        match ctx.read_or_raise::<Rect>(Va::new(clip))? {
+            Ok(rect) => match clipped(rect) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
             },
@@ -141,13 +149,16 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか中身を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetMonitorInfoA";
     if monitor != PRIMARY {
         return ctx.fail(WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(info)).or_raise(at)? {
+    let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(info))? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
@@ -175,6 +186,9 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) 
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は [`chosen`] (最後のエラーは変えない) @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, bool, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply, End> {
     match default_of(flags) {
         Some(default) => Ok(Reply::Return(chosen(found, default))),
@@ -187,8 +201,10 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// - 後: 点が画面にあるかと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     let found = screen().contains(x.cast_signed(), y.cast_signed());
     answer(ctx, found, flags)
 }
@@ -198,13 +214,15 @@ fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     if default_of(flags).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(rect)).or_raise(at)? {
-        Ok(bytes) => answer(ctx, on_screen(Rect::from_bytes(bytes)), flags),
+    match ctx.read_or_raise::<Rect>(Va::new(rect))? {
+        Ok(rect) => answer(ctx, on_screen(rect), flags),
         Err(reply) => Ok(reply),
     }
 }
@@ -214,8 +232,10 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> 
 /// - 後: 旗が 0・1・2 でなければ (無い窓でも) ERROR_INVALID_FLAGS で NULL。NULL の窓は旗から [`answer`] (見つからない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は窓の矩形が [`on_screen`] かと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
     if default_of(flags).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }

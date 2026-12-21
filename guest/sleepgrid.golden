@@ -1,0 +1,22 @@
+sleepgrid: start
+sleep0.yields=0x00000001
+sleep0.interrupts=0x00000000
+sleep1.interrupts=0x00000001
+sleep14.interrupts=0x00000001
+sleep16.interrupts=0x00000002
+sleep30.interrupts=0x00000002
+sleep32.interrupts=0x00000003
+sleep1.run=0x00000010
+wait1.interrupts=0x00000001
+wait1.result=0x00000102
+wait16.interrupts=0x00000002
+wait0.interrupts=0x00000000
+wait0.result=0x00000102
+period1.begin=0x00000000
+period1.sleep1.millis=0x00000002
+period1.sleep2.millis=0x00000003
+period1.sleep5.millis=0x00000006
+period1.sleep1.interrupts=0x00000000
+period1.end=0x00000000
+ended.sleep1.interrupts=0x00000001
+sleepgrid: exit

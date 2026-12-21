@@ -40,16 +40,23 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: 一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
-    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
+    /// - 拒む: パスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
+    ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
+    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         // 実機はパスを含む名前を引いて何も見付けない (membad プローブの gmh.path) — 区切りを含む名前は
         // モジュールの名前に無いので、そのまま照合すれば決して一致しない。
         let wanted = compared(name);
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
             return Ok(Some(loaded.base));
+        }
+        if self.kernel32.class_dll_runtime(module_stem(&wanted)) {
+            return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
             return Ok(Some(self.core.image_base));
@@ -60,10 +67,20 @@ impl Windows {
             if self.kernel32.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);
             }
-            return Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll));
+            // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけなら無い (guest/loadexw.golden の start.user32.dll など)。
+            return match unloaded(self.kernel32.unloaded_is_absent(&stem)) {
+                Unloaded::Absent => Ok(None),
+                Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
+            };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return Err(unsupported(api, Kernel32Case::BuiltinDllName));
+            return match unloaded(self.kernel32.unloaded_is_absent(&stem)) {
+                Unloaded::Absent => Ok(None),
+                Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
+            };
+        }
+        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.kernel32.class_dll_may_load(&stem) {
+            return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         Ok(None)
     }
@@ -75,6 +92,9 @@ impl Windows {
     /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, At, Option<u32>) -> Result<Reply, End>)]
     pub(in crate::win) fn module_reply(&self, env: &mut Env<'_>, at: At, found: Option<u32>) -> Result<Reply, End> {
         match found {
             Some(base) => Ok(Reply::Return(base)),
@@ -83,12 +103,32 @@ impl Windows {
     }
 }
 
-/// 互換層の関数の表に、名前 `module` の DLL の関数があるか。
+/// 読み込んでいない互換層の DLL・KnownDLLs の名前の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Unloaded {
+    /// 無い (NULL と ERROR_MOD_NOT_FOUND)。
+    Absent,
+    /// 他の DLL が一緒に読み込んだかを測っていないので扱わない。
+    Refused,
+}
+
+/// 読み込んでいない互換層の DLL・KnownDLLs の名前を GetModuleHandle で引いた答え。
 ///
 /// # 契約
-/// - 後: どれかの表に `module` の関数があれば true @test(sake::guests modules::the_default_host_matches_windows)
+/// - 後: 読み込んだ表の DLL が測った組だけなら無い、他は扱わない @kani(module_lookup_decisions)
+#[flux_rs::spec(fn(bool) -> Unloaded)]
+pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
+    if only_measured { Unloaded::Absent } else { Unloaded::Refused }
+}
+
+/// 互換層が名前 `module` の DLL を作るか (関数の表に関数があるか、読み込みとウィンドウのクラスだけを作る
+/// [`super::dynamic::CLASS_DLLS`] の DLL か)。
+///
+/// # 契約
+/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL なら true @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
+        || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。
@@ -106,6 +146,9 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// - 後: 見つかれば基底。"\\" で始まる名前は NULL と ERROR_BAD_NETPATH、他に無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetModuleHandleA";
@@ -134,6 +177,24 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     needs::module_reply(ctx, found)
 }
 
+/// UTF-16 の 0 で終わる名前を ASCII の文字列として読む (モジュールの名前)。
+///
+/// # 契約
+/// - 拒む: 260 文字を超える名前と ASCII でない名前は `api` の `Unsupported`
+/// - 後: 名前の文字列、読めなければアクセス違反の例外の答え @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
+    let at = ctx.at();
+    let text = match abi::read_wide(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOver260Chars)),
+        Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
+    };
+    let ascii = text.ascii().ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
+    Ok(Ok(ascii.into_iter().map(char::from).collect()))
+}
+
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。
 ///
 /// # 契約
@@ -141,33 +202,18 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetModuleHandleW";
     if name == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let mut text = String::new();
-    let mut addr = Va::new(name);
-    loop {
-        // 実機は長い名前でも照合して失敗するだけ — 限界を超える名前は見つからなかったことにする。
-        if text.len() > 32768 {
-            return ctx.fail(WinError::MOD_NOT_FOUND, 0);
-        }
-        let mut unit = [0u8; 2];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {
-            return Ok(Reply::Raise(access_violation(at.eip, fault)));
-        }
-        let unit = u16::from_le_bytes(unit);
-        if unit == 0 {
-            break;
-        }
-        match u8::try_from(unit).ok().filter(u8::is_ascii) {
-            Some(byte) => text.push(char::from(byte)),
-            None => return Err(unsupported(API, Kernel32Case::NonAsciiName)),
-        }
-        addr = addr.wrapping_add(2);
-    }
+    let text = match read_wide_name(ctx, API, Va::new(name))? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
     let found = needs::module_named(ctx, API, &text)?;
     needs::module_reply(ctx, found)
 }
@@ -177,6 +223,9 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// # 契約
 /// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
 /// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(u32, u32, Option<u32>) -> Option<(u32, Option<WinError>)>)]
 const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
     if flags != 6 || address == 0 {
         return None;
@@ -194,13 +243,15 @@ const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Op
 /// - 後: 像の中ならモジュールの基底を書き 1、最後のエラーは変えない。像の外なら NULL を書き 0 と ERROR_MOD_NOT_FOUND。参照数は変えない @test(sake::moduleowner measured_owner_results_match_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を全部確かめてから書く。最後のエラーを書けないときは出力先を書いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, address, output): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetModuleHandleExW";
     let base = ctx.core().guest_image_at(address).map(|(base, _, _)| base);
     let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, Kernel32Case::FlagsNot6OrZeroAddress))?;
-    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(output), value).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    if let Err(reply) = ctx.write_or_raise(Va::new(output), &value.to_le_bytes())? {
+        return Ok(reply);
     }
     match error {
         Some(error) => ctx.fail(error, 0),

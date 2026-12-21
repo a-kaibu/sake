@@ -22,12 +22,18 @@ pub enum BadCall {
 
 /// # 契約
 /// - 後: `value` のビットをそのまま u32 として
+///
+/// 篩型で絞らない: ビットはそのまま動く (値は変わるがビットの同一性は篩型には書けない)
+#[flux_rs::spec(fn(i32) -> u32)]
 const fn u(value: i32) -> u32 {
     value.cast_unsigned()
 }
 
 /// # 契約
 /// - 後: `value` のビットをそのまま i32 として
+///
+/// 篩型で絞らない: ビットはそのまま動く (値は変わるがビットの同一性は篩型には書けない)
+#[flux_rs::spec(fn(u32) -> i32)]
 const fn i(value: u32) -> i32 {
     value.cast_signed()
 }
@@ -41,7 +47,7 @@ pub const MAX_RESULTS: usize = 5;
 const _: () = {
     assert!(MAX_ARGS == 5 && MAX_RESULTS == 5);
     let mut rest: &[Import] = &Import::ALL;
-    while let [first, more @ ..] = rest {
+    while let Some((first, more)) = rest.split_first() {
         let (params, results) = first.arity();
         assert!(params <= 5 && results <= 5);
         rest = more;
@@ -56,6 +62,9 @@ struct Out {
 
 /// # 契約
 /// - 後: 結果 `values` を先頭に置いた N 個の結果
+///
+/// 篩型で絞らない: 結果は型の中の個数で表す (Out は公開しない)
+#[flux_rs::spec(fn([i32; N]) -> Out)]
 fn out<const N: usize>(values: [i32; N]) -> Out {
     const { assert!(N <= MAX_RESULTS) };
     let mut all = [0; MAX_RESULTS];
@@ -67,6 +76,9 @@ fn out<const N: usize>(values: [i32; N]) -> Out {
 
 /// # 契約
 /// - 後: (結果, 変えるフラグ, フラグの値) の三つの結果
+///
+/// 篩型で絞らない: 整数はどの値でも (ビットの列を写すだけ)
+#[flux_rs::spec(fn(u32, Update) -> Out)]
 fn update(result: u32, update: Update) -> Out {
     out([i(result), i(update.mask()), i(update.value())])
 }
@@ -78,6 +90,9 @@ fn update(result: u32, update: Update) -> Out {
 /// - 後: 演算の import `import` を sake-cpu の alu と同じ意味で引数 `args` で計算し、結果を `results` へ書く @test(arith_matches_helpers) @test(answer_refuses_other_arities)
 /// - 変える: results
 /// - 失敗: 何も変えない @test(answer_refuses_other_arities)
+///
+/// 篩型で絞らない: 引数の切れ端はどの長さでも (数が違えば Arity で拒む)
+#[flux_rs::spec(fn(Import, &[i32], &mut [i32]) -> Result<(), BadCall>)]
 pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), BadCall> {
     let (params, outputs) = import.arity();
     if args.len() != usize::from(params) || results.len() != usize::from(outputs) {

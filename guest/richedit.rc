@@ -1,0 +1,11 @@
+// guest/richedit.c の資源: guest/childmenu.rc の CHILDDLG と同じ様式のダイアログに、WinRAR の自己解凍書庫 (体験版 206195984562) の
+// 見える複数行の Edit (103) と OK のボタン。書体は guest/sakedlg.h の試験の書体。
+LANGUAGE 0, 0
+RICHDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake rich edit"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 103, "Edit", 0x50010044, 75, 9, 264, 131
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END

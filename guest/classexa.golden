@@ -1,0 +1,17 @@
+classexa: start
+reg.48=0x00000001 error=0x000004d2
+reg.48_no_small=0x00000001 error=0x000004d2
+reg.again=0x00000000 error=0x00000582
+reg.44=0x00000000 error=0x00000057
+reg.0=0x00000000 error=0x00000057
+reg.52=0x00000000 error=0x00000057
+info.got=0x00000001 error=0x000004d2
+info.proc_same=0x00000001
+info.style=0x00000003
+info.class_extra=0x00000000
+info.window_extra=0x00000004
+info.icon_same=0x00000001
+info.cursor_same=0x00000001
+info.background_same=0x00000001
+window.made=0x00000001 error=0x00000000
+classexa: exit

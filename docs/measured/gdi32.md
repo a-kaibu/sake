@@ -104,3 +104,70 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
   COLORREF を反転した色が入る。probe は target/kz/rop4probe-real.txt と rop4shapes-real.txt。
 - Polygon の領域の走査は有理数の交点を毎行求めるのではなく、X11 型の整数 Bresenham の
   active edge table。kikizake の GDI.RGN.POLYSCAN の規則どおり。sake 側も同じ整数走査にした。
+
+## 資源のビットマップ LoadBitmapA (loadbitmap.golden、英語版 Windows)
+
+- 中身の詰めた DIB を画面と同じ 32 ビットの装置のビットマップにする。上から下の DIB は NULL (最後のエラーは変えない)
+- 色表は biClrUsed (0 なら 2^ビット数) の項目 (CORE は 2^ビット数)。画素は色表の後から読み、資源の外のメモリも読む
+- 5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットの BI_BITFIELDS は上の 8 ビット
+- 32 ビットの BI_RGB の上の 8 ビットは装置のビットマップに残り GetBitmapBits で読める
+- RLE は biSizeImage バイトの符号を読み、書かれない画素は黒
+
+
+## CreateDCA の表示の装置 (guest/createdc.golden)
+
+- CreateDCA("DISPLAY" か "display", NULL, NULL, NULL) は画面と同じ能力の、GetDC(NULL) と別の DC。GetObjectType は
+  OBJ_DC (3)。知らない装置の名前 ("SAKEDRV") は NULL。どちらも最後のエラーは変えない。
+- ReleaseDC(NULL, その DC) は 1 を返すが DC は残る (GetObjectType は 3)。その後の DeleteDC は何度でも FALSE で、最後の
+  エラーは変えない。
+- ReleaseDC の前の DeleteDC は TRUE。消した後も GetObjectType は 3 を返し、ReleaseDC(NULL, ..) は 0 と
+  ERROR_DC_NOT_FOUND (1425)。
+
+## ファイルのフォント AddFontResourceExA・RemoveFontResourceExA (fontfile.golden、英語版 Windows、2026-12-20)
+
+- 無いファイルの名前 ("Inconsolata_gt.ttf"、Liar-soft のゲームが起動で呼ぶ) は、旗 FR_PRIVATE (0x10) でも 0 でも登録が 0 で最後のエラーは ERROR_FILE_NOT_FOUND (2)。外すのも 0 と 2。sake は実装済み (gdi32/text/fontfile.rs)。
+- あるファイル (guest/gdifont.c の小さい TrueType をファイルに書いたもの、cp932 のカバレッジあり) を FR_PRIVATE で登録すると 2 を返し、最後のエラーは SetLastError(1234) の後でも 2 になる。二度目も 2。外すと 1・1 (登録の数だけ)、三度目は 0。最後のエラーは外す各呼び出しの前に設定しなかったので、外すときに変えるかは分からない。sake はファイルの中身を関数の中で読めないので、あるファイルは `FileFontRegistration` で止める (この測定は golden から外した)。
+
+## 機械のフォント msgothic.ttc (guest/sysfont.golden、Windows 実機 808 と CI の Windows、2026-12-20)
+
+MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-16・-20・-24・12・16 で選んだ 31 組 (SHIFTJIS_CHARSET を含む) の全てで:
+
+- 正の高さも負の高さも em の画素の数 (三つの面は usWinAscent + usWinDescent = unitsPerEm = 256)。
+- 送り幅は hmtx の advanceWidth を (値 × 大きさ + 128) / 256 にした値 (埋め込みビットマップの送り幅ではない: -12 の 52 の英字の和はビットマップでは 340、Windows は 338)。GetCharWidth32A (0x20-0x7E) と GetTextExtentPoint32A は全て一致。
+- tmHeight = 大きさ、tmAscent = usWinAscent (220) を同じく丸めた値、tmDescent は残り、内と外の行間は 0。
+- tmAveCharWidth は xAvgCharWidth (PGothic・UI 107、Gothic 128)、tmMaxCharWidth は head の xMax - xMin (505) を同じく丸めた値。
+- tmWeight 400、overhang 0、縦横比 96・96。文字は First 0・Last 0xFF・Default 1・Break 2 (usFirstCharIndex 0、usLastCharIndex 65518)。
+- tmPitchAndFamily は可変の PGothic・UI 0x27、等幅 (post.isFixedPitch) の Gothic 0x36 (PANOSE 2・11)。tmCharSet は頼んだ文字集合 (0 と 0x80)。
+- GetTextFaceA は英語の名前 (MS PGothic 0xa・MS Gothic 9・MS UI Gothic 0xc)。
+- 太字 (-12、700) は全ての送り幅・平均・最大に +1、tmWeight 700 (sake は合成を断る)。ABC の幅 (例 PGothic -10 の 'f' は A 0・B 4・C -1) は 808 で一度測ったが golden には入れていない。
+
+
+## CreateFontIndirectW と日本語の名前の機械のフォント (guest/fontw.ja-golden、808 の日本語版 Windows、2026-12-21)
+
+- LOGFONTW の名前は最初の NUL までを既定の ANSI コードページ (932) のバイトにして覚える。GetObjectA は 32 バイトを超える部分を切り、32 バイトちょうどなら NUL 無しで返す (ascii32、全角 16 文字の wide16)。ASCII 31 文字は NUL つき。
+- NULL は NULL で、最後のエラーは変えない。
+- 名前の前の 28 バイト (高さ -19、太さ 400、文字集合 0x80、出力の精度 7、ピッチ 1) はそのまま。
+- 日本語の名前 ＭＳ ゴシック で選ぶと GetTextFaceA はその 932 のバイト 13 バイトを返す (英語の名前で選べば英語の名前、guest/sysfont.golden)。GetTextMetricsA は 19 画素の MS Gothic (高さ 0x13・上がり 0x10・平均の幅 0x0a・文字集合 0x80)。
+
+## ファイルのフォントの登録と GetTextMetricsW (guest/fontfilew.ja-golden、808 の日本語版 Windows、2026-12-21)
+
+- AddFontResourceExW(L"kzfont.ttf", FR_PRIVATE, NULL) (今のディレクトリのファイル、OS/2 に cp932 のカバレッジ) は 2 を返し、成功しても最後のエラーを ERROR_FILE_NOT_FOUND にする。登録したフォントは族の名前で選べる (GetTextFaceA は族の名前)。
+- RemoveFontResourceExW は登録の数だけ TRUE、残りが無ければ 0。どちらも最後のエラーは ERROR_FILE_NOT_FOUND。
+- GetTextMetricsW は padding まで 60 バイトを書く。LONG は GetTextMetricsA と同じ規則。登録したフォントで太さ 0 を頼むと usWeightClass (400)。
+- 文字: ＭＳ ゴシック (OS/2 の最初 0・最後 0xFFEE) は 0・0xFFEE・0xFF65・2、kz (0x20・0xFF6B) は 0x20・0xFF6B・0xFF65・0x20 (どちらも SHIFTJIS_CHARSET を頼んだとき)。
+- 形: ＭＳ ゴシック 0x36、kz (PANOSE 2・0、post の等幅) 0x06。
+- GetGlyphOutlineW (GGO_METRICS・GGO_BITMAP・GGO_GRAY8_BITMAP) も同じ実行で測った (sake では未だ比べていない)。19 画素の ＭＳ ゴシック の GGO_BITMAP は埋め込みのビットマップの形 (A は黒箱 7×14) で、GGO_GRAY8_BITMAP は輪郭 (10×15) から。生の出力は project files の sake-gold/fontfilew-808.txt (SHA-256 3adcdb2d…)。
+
+## 写像の形・中間調のパレット・DIB_PAL_COLORS の DIB セクション (guest/mapmode.golden・halftone.golden・dibpal.golden、808、2026-12-20)
+
+- SetMapMode(MM_TEXT) は前の形 1 を返す。形 0 と 9 は 0 で、形も最後のエラーも変えない (画面の DC と互換のメモリの DC で同じ)。NULL の DC は SetMapMode・GetMapMode とも 0 と ERROR_INVALID_PARAMETER (87。他の属性の関数の 6 と違う)。形 2 から 8 は測っていない。
+- CreateHalftonePalette は画面の DC と NULL で同じ 256 項目 (GetObjectA は 2 を返して数 0x100)。0 から 9 と 246 から 255 は旗 0 の既定の 20 色、他は旗 PC_NOCOLLAPSE (4)。最後のエラーは変えない。
+- CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
+- GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
+
+## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
+
+- 名前 NULL: EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に渡す (808 で 418 書体)。加えて、Ex の列挙に無い置き換えの名前 (Arabic Transparent・Arial Baltic・Arial CE・Arial CYR・Arial Greek・Arial TUR、Courier New と Times New Roman の Baltic・CE・CYR・Greek・TUR) を元の書体の直後に、その文字集合の元の行の名前だけを替えて渡す (Arabic Transparent は文字集合 0)。全部で 434 回。
+- 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
+- 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
+- 808 のメイリオと Meiryo UI の ntmFlags は 0x40 (前に guest/fontenum.932.txt を取った PC は 0x240040)。fontenum.932.txt はこの 36 行を 808 の値にして、808 の出力と同じバイト列にした。

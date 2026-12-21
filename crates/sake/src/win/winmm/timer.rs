@@ -10,6 +10,7 @@
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 
@@ -17,7 +18,6 @@ use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::user32::millis;
 use crate::win::ctx::Ctx;
 use crate::win::api::At;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
@@ -69,8 +69,69 @@ pub struct Timers {
     last: u32,
     /// 時計のスレッドと、それを起こす資源。
     service: Option<(ThreadId, ObjectId)>,
-    /// `timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数 (分解能ごと)。
-    periods: BTreeMap<u32, u32>,
+}
+
+/// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
+/// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
+#[derive(Debug, Default)]
+pub struct Periods(BTreeMap<NonZeroU32, u32>);
+
+impl Periods {
+    /// 待ちが解ける時計の割り込みの間隔のナノ秒。要求が無ければ既定の 15.625 ミリ秒、あれば最も細かい要求
+    /// (15.625 ミリ秒より粗くはしない)。Windows 実機の timeBeginPeriod(1) の間、Sleep(n) は n + 1 ミリ秒で
+    /// 解ける (guest/sleepgrid.golden の period1.*)。
+    ///
+    /// # 契約
+    /// - 後: 要求の最小のミリ秒をナノ秒にした数と 15.625 ミリ秒の小さい方 (要求が無ければ 15.625 ミリ秒) @test(sake::guests sleepgrid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods) -> NonZeroU64)]
+    pub fn interval_nanos(&self) -> NonZeroU64 {
+        self.0.keys().next().map_or(TICK, |millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK))
+    }
+
+    /// 待ちを今 `now` から `millis` ミリ秒にしたときに解ける時刻: `now + millis` の後 (同じ時刻は含まない) の
+    /// 最初の時計の割り込み。Windows 実機は割り込みの直後からの Sleep(1) で割り込み 1 つ、Sleep(15) で 1 つ、
+    /// Sleep(16) で 2 つ、Sleep(31) で 2 つ、Sleep(32) で 3 つ待ち、timeBeginPeriod(1) の間は Sleep(n) で n + 1
+    /// ミリ秒待つ (guest/sleepgrid.golden)。
+    ///
+    /// # 契約
+    /// - 後: 位相を足した `now + millis` ミリ秒を割り込みの間隔で切り捨て、一つ進めた割り込みの時刻 @test(sake::guests sleepgrid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods, Instant, u32) -> Instant)]
+    pub fn wake_after(&self, now: Instant, millis: u32) -> Instant {
+        let interval = self.interval_nanos();
+        let due = now.nanos().saturating_add(u64::from(millis).saturating_mul(1_000_000)).saturating_add(TICK_PHASE_NANOS);
+        let next = (due / interval).saturating_add(1).saturating_mul(interval.get());
+        Instant::from_nanos(next.saturating_sub(TICK_PHASE_NANOS))
+    }
+
+    /// 期限 `due` の待機可能タイマが通知する時刻: `due` 以後 (同じ時刻を含む) の最初の時計の割り込み
+    /// (guest/waittimer.golden、808 の guest/waitgrid の測り)。
+    ///
+    /// # 契約
+    /// - 後: 位相を足した `due` を割り込みの間隔で切り上げた割り込みの時刻 @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_expiry_on_the_grid)
+    ///
+    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods, Instant) -> Instant)]
+    pub fn expiry(&self, due: Instant) -> Instant {
+        Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
+    }
+}
+
+/// [`Periods::expiry`] の計算: 位相を足した `due` を `interval` で切り上げ、位相を戻したナノ秒。
+///
+/// # 契約
+/// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
+#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
+pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
+    due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
 /// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
@@ -80,18 +141,31 @@ pub struct Timers {
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 const fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(millis(ctx.now())))
+    let [b0, b1, b2, b3, ..] = (ctx.now().nanos() / 1_000_000).to_le_bytes();
+    Ok(Reply::Return(u32::from_le_bytes([b0, b1, b2, b3])))
 }
 
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は
 /// 起動からの割り込みの数 × 15.625 ミリ秒の切り捨てで、15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ (guest/tickcount.golden)。
 pub(super) const TICK_NANOS: u64 = 15_625_000;
+
+/// [`TICK_NANOS`] の 0 でない形 (割り込みの間隔で割るとき)。
+const TICK: NonZeroU64 = match NonZeroU64::new(TICK_NANOS) {
+    Some(tick) => tick,
+    None => panic!("割り込みの間隔は 0 でない"),
+};
+
+/// 1 ミリ秒のナノ秒。
+const MILLI: NonZeroU64 = match NonZeroU64::new(1_000_000) {
+    Some(milli) => milli,
+    None => panic!("1 ミリ秒は 0 でない"),
+};
 /// 割り込み 8 回分のミリ秒 (15.625 × 8)。
 pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 /// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
 /// GetTickCount が timeGetTime より大きいことも、16 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
 /// 位相 0 では切り捨てで差が 16 になりうるので、1 ミリ秒進めてその測った性質を保つ。
-pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
+pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
 ///
@@ -99,9 +173,27 @@ pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 /// - 拒む: なし
 /// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Instant) -> u64)]
 pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
+}
+
+/// `at` 以後で最初の時計の割り込みの番号 (GetTickCount と同じ格子)。Windows 実機のタイマは期限の後の割り込みで
+/// 出せる状態になり、同じ割り込みで出せる状態になったものは後に作ったものから出る (guest/timerorder.golden)。
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、番号はその切り上げ
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
+/// - 変える: なし
+#[must_use]
+#[flux_rs::sig(fn(Instant) -> u64)]
+pub const fn interrupt_at_or_after(at: Instant) -> u64 {
+    at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
 }
 
 /// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。
@@ -114,12 +206,15 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。書けない入れ物は access violation @test(sake::guests timecaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, u32)) -> Result<Reply, End>)]
 fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     if caps.get() == 0 || size < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
-    let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
+    let bytes: Vec<u8> = crate::guest::le_bytes(&[PERIOD_MIN, PERIOD_MAX]);
     let (_, core, env) = ctx.parts();
     // 実機は書けない入れ物を access violation とする (membad プローブの tgdc.badbuf)。
     if let Err(reply) = abi::write_bytes(core.process, env, caps, &bytes).or_raise(at)? {
@@ -134,8 +229,23 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// - 拒む: 足すと 2^32 になれば `None`
 /// - 後: 今の要求の数 + 1 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
-fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
-    timers.periods.get(&period).copied().unwrap_or(0).checked_add(1)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Periods, NonZeroU32) -> Option<u32>)]
+fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
+    periods.0.get(&period).copied().unwrap_or(0).checked_add(1)
+}
+
+/// 要求できる分解能 (1 から 1000000 ミリ秒) なら、その 0 でない数。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 分解能はどの値でも (範囲を確かめるだけ)
+#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
+fn requested_period(period: u32) -> Option<NonZeroU32> {
+    NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }
 
 /// 分解能を要求する。
@@ -145,12 +255,15 @@ fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&period) {
+    let Some(period) = requested_period(period) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
-    }
-    let count = requested_count(&ctx.dll().timers, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
-    ctx.dll_mut().timers.periods.insert(period, count);
+    };
+    let count = requested_count(&ctx.core().periods, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
+    ctx.parts().1.periods.0.insert(period, count);
     Ok(Reply::Return(TIMERR_NOERROR))
 }
 
@@ -161,8 +274,14 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let periods = &mut ctx.dll_mut().timers.periods;
+    let Some(period) = requested_period(period) else {
+        return Ok(Reply::Return(TIMERR_NOCANDO));
+    };
+    let periods = &mut ctx.parts().1.periods.0;
     match periods.get_mut(&period) {
         Some(count) if *count > 1 => *count = count.saturating_sub(1),
         Some(_) => {
@@ -180,6 +299,9 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
     if flags & !TIME_PERIODIC != 0 {
@@ -224,6 +346,9 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
     let timers = &mut ctx.dll_mut().timers;
     // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。

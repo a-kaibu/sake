@@ -142,6 +142,9 @@ impl Pending {
     /// # 契約
     /// - 後: まだ届けていない入力の数 @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.0.len()
     }

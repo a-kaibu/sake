@@ -4,6 +4,7 @@ use super::{cursor, notify};
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
+#[kani::unwind(1)]
 fn dsound_playback_cursor() {
     let total: u64 = kani::any();
     let end: u32 = kani::any();
@@ -23,6 +24,7 @@ fn dsound_playback_cursor() {
 
 /// 正の距離を進んだ先は同じ周か直後の周の通知位置。距離が一周以下なので解は一意。
 #[kani::proof]
+#[kani::unwind(1)]
 fn dsound_notification_distance() {
     let [size, from, note, to]: [u32; 4] = kani::any();
     kani::assume(from < size && note < size && to < size);
@@ -36,4 +38,43 @@ fn dsound_notification_distance() {
     let (start, total, forward) = notify::travel(kani::any(), kani::any(), kani::any(), Some((from, to)));
     assert_eq!((start, total), (from, u64::from(to)));
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
+}
+
+/// DSBUFFERDESC の大きさは 0x14 がどちらの版でも短い形、0x24 は 8 の装置だけが算法つきの形、他は止める。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_desc_shape() {
+    use super::Version;
+    use super::version::{DescShape, desc_shape};
+    let size: u32 = kani::any();
+    let eight: bool = kani::any();
+    let version = if eight { Version::Eight } else { Version::Seven };
+    let shape = desc_shape(version, size);
+    assert_eq!(shape == Some(DescShape::Short), size == 0x14);
+    assert_eq!(shape == Some(DescShape::WithAlgorithm), eight && size == 0x24);
+    assert_eq!(shape.is_none(), size != 0x14 && !(eight && size == 0x24));
+}
+
+/// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_buffer8() {
+    use super::Version;
+    let primary: bool = kani::any();
+    assert!(!super::version::buffer8(Version::Seven, primary));
+    assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
+}
+
+/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。複製は 7 のバッファだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_device_query() {
+    use super::Version;
+    use super::version::{device_answers, duplicable};
+    let seven: bool = kani::any();
+    let eight: bool = kani::any();
+    assert_eq!(device_answers(Version::Seven, seven, eight), seven);
+    assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
+    assert!(duplicable(Version::Seven));
+    assert!(!duplicable(Version::Eight));
 }

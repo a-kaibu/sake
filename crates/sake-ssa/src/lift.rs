@@ -18,8 +18,10 @@ use crate::support::{Support, support};
 
 mod control;
 mod sse;
+mod x87;
 
 pub use sse::lifted as sse_lifted;
+pub use x87::lifted as x87_lifted;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 ///
@@ -49,6 +51,9 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 /// - 後: `start` からの命令を、上限 `limit` 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
 /// - 変える: bus
 /// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
+///
+/// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, |eip| fetch_decode(bus, eip).ok())
 }
@@ -58,6 +63,9 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLim
 /// # 契約
 /// - 後: [`lift`] と同じ区切り・命令の意味。番地は 32 ビットで巡回し、入力の末尾を越える命令の前で止まる @test(byte_input_matches_the_lift_from_memory) @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
 #[must_use]
+///
+/// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
+#[flux_rs::spec(fn(u32, &[u8], Option<Gate>, BlockLimit) -> Block)]
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
@@ -68,10 +76,12 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimi
 /// # 契約
 /// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
 /// - 後: 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
-fn lift_with(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: impl FnMut(u32) -> Option<Inst>) -> Block {
+///
+/// 篩型で絞らない: 番地は巡回し、命令の読み出しはどの結果でも (読めなければ終端)
+#[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
+fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
     let mut b = Builder::default();
-    let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
-    let flags = b.push(Node::Input(Input::Flags));
+    let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
@@ -85,7 +95,7 @@ fn lift_with(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: impl 
         }
         let Some(inst) = fetch(eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
-        if !lifter.instruction(inst.op, inst.atomicity, next) {
+        if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
             break Stop::Unlifted;
         }
         eip = next;
@@ -141,20 +151,25 @@ impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
     ///
     /// # 契約
-    /// - 後: 命令 `op` を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
+    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令か、値か作用の番号が 32 ビットに収まらなくなったなら、作った値と作用を全て戻して `false`
     /// - 変える: self.b, self.now, self.steps, self.lazy
-    fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
+    ///
+    /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
+    #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
+    fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
-        let first = u32::try_from(effects).unwrap_or(u32::MAX);
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None };
+        let Ok(first) = u32::try_from(effects) else { return false };
+        let at = next.wrapping_sub(u32::from(len));
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None, at, len };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
             Support::Stops(_) => None,
         };
-        let Some(eip) = eip else {
+        let (Some(eip), false) = (eip, exec.b.full) else {
             self.b.nodes.truncate(nodes);
             self.b.effects.truncate(effects);
+            self.b.full = false;
             return false;
         };
         let after = exec.next;
@@ -162,7 +177,11 @@ impl Lifter {
         if let Some(store) = exec.store {
             self.b.effects.push(store);
         }
-        let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
+        let Ok(end) = u32::try_from(self.b.effects.len()) else {
+            self.b.nodes.truncate(nodes);
+            self.b.effects.truncate(effects);
+            return false;
+        };
         // EFLAGS を変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が遅延した形のときだけ
         // その形を持つ (他の式で入れ直したら持たない)。
         self.lazy = if after.flags == self.now.flags { self.lazy } else { written.filter(|(_, flags)| *flags == after.flags).map(|(lazy, _)| lazy) };
@@ -185,6 +204,10 @@ struct Exec<'a> {
     prior_lazy: Option<Lazy>,
     /// 最後に遅延した形で入れた EFLAGS と、その値。
     lazy: Option<(Lazy, Value)>,
+    /// 命令の番地。
+    at: u32,
+    /// 命令のバイト数。
+    len: u8,
 }
 
 
@@ -313,6 +336,9 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 命令の後の EFLAGS の `mask` のビットを `value` にする
     /// - 変える: self.b, self.next
+    ///
+    /// 篩型で絞らない: 覆うビットはどの並びでも (立たないビットはそのまま残る)
+    #[flux_rs::spec(fn(&mut Self, u32, Value))]
     fn status(&mut self, mask: u32, value: Value) {
         self.next.flags = self.b.with(self.next.flags, mask, value);
     }
@@ -420,6 +446,42 @@ impl Exec<'_> {
         }
     }
 
+    /// XADD: 足した値を宛先へ書き、宛先の前の値を源のレジスタへ置く (源と宛先が同じレジスタなら和が残る)。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ XADD (フラグは ADD と同じ、源のレジスタを置いてから宛先を書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store, self.lazy
+    fn xadd(&mut self, width: Width, dst: Place, src: RegRef) {
+        let a = self.read(width, dst);
+        let b = self.old_part(src);
+        let zero = self.b.c(0);
+        let (sum, flags) = self.b.add(width, a, b, zero);
+        self.status_lazy(LazyOp { kind: LazyKind::Add, width, keeps_carry: false }, a, b, flags);
+        self.set_part(src, a);
+        self.write(width, dst, sum);
+    }
+
+    /// CMPXCHG: 累算器と宛先を比べ (フラグは CMP と同じ)、等しければ源を、違えば宛先の値をそのまま宛先へ書き
+    /// (メモリなら必ず書く)、累算器を宛先の前の値にする。等しいときは累算器と前の値が同じなので、累算器へは
+    /// どちらでも前の値を置けばよい。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ CMPXCHG (宛先へは必ず書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store, self.lazy
+    fn cmpxchg(&mut self, width: Width, dst: Place, src: RegRef) {
+        let acc = RegRef::accumulator(width);
+        let expected = self.old_part(acc);
+        let found = self.read(width, dst);
+        let zero = self.b.c(0);
+        let (_, flags) = self.b.sub(width, expected, found, zero);
+        self.status_lazy(LazyOp { kind: LazyKind::Sub, width, keeps_carry: false }, expected, found, flags);
+        let equal = self.b.bin(Bin::Eq, expected, found);
+        let replacement = self.old_part(src);
+        let written = self.b.select(equal, replacement, found);
+        self.set_part(acc, found);
+        self.write(width, dst, written);
+    }
+
     /// # 契約
     /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next, self.store, self.lazy
@@ -517,8 +579,11 @@ impl Exec<'_> {
                 self.set_part(b, value);
                 self.write(width, a, other);
             }
+            Op::Xadd { width, dst, src } => self.xadd(width, dst, src),
+            Op::Cmpxchg { width, dst, src } => self.cmpxchg(width, dst, src),
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
+            Op::X87(op) => return self.x87(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -568,8 +633,6 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::Xadd { .. }
-            | Op::Cmpxchg { .. }
             | Op::Pushad
             | Op::Popad
             | Op::Pushfd
@@ -577,8 +640,9 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::X87(_)
+            | Op::Mmx(_)
             | Op::Cpuid
+            | Op::Rdtsc
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

@@ -74,6 +74,9 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   A3 の 3 ファイルは構造の立て直し (2026-12) で分けた: 互換層の関数は DLL ごとのディレクトリ (win/kernel32 など) と
   その表 (`win/<DLL>/mod.rs` の TABLES、lint dll-layout) に、win/mod.rs は 500 行の内に収まり、実行の統括は
   crates/sake-jit と crates/sake/src/run に移った。
+  A4 の注釈は全ての製品の crate に入った: 整数を受け渡す全ての関数に篩型の注釈があり (台帳 docs/flux-pending.txt は空)、
+  sake-crt を除く全てで check-overflow = "strict" の検査が通る。Flux が扱えない書き方と代わりの書き方は docs/flux.md に
+  集めてあり、lint flux-ice が同じ書き方の持ち込みを拒む。
 - A7: 済。`crates/sake/src/trace/` が記録 (Recorder)・再生 (Replayer)・縮小 (台本のホスト) とテキストの形を持ち、
   `sake record`・`sake replay`・`sake minimize` がそれを使う。記録はホストの境界のやり取りの列で、sake は
   ホストの応答だけから決まるので、kome に入る入力の列もこれで決まる。kome の #2 と同じく、最初に違った
@@ -226,12 +229,13 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 - E2 (済): 最初の最適化。最適化の段 (crates/sake-wasm/src/tier.rs) は Guest SSA の簡約 (不要なフラグの
   式・定数・共有・使わない値) と重複ロードの削減の後のブロックを訳し、書き戻しはブロック (自分へ戻る
   繰り返しなら、繰り返し) が変えた欄だけにする。持ち上げない命令は台帳 docs/ssa-ops.toml (lint
-  ssa-ledger)。直接分岐の接続: ブロックは共有の funcref の表 `env.links` (256 欄、欄の番号は抜ける EIP の
+  ssa-ledger)。直接分岐の接続: ブロックは共有の funcref の表 `env.links` (4096 欄、欄の番号は抜ける EIP の
   乗算のハッシュ、欄の印は状態の記憶) を引き、Next で抜けて実行量が残れば、つないだブロックの `run` を
-  末尾呼び出し (`return_call_indirect`) する。戻り・間接の分岐も同じ表を引く。つなぐのは一度の実行の中で、
-  走った回数を数え終えた (baseline のまま数えていない) ブロックだけ。書き込みは状態の記憶の RUNNING
+  末尾呼び出し (`return_call_indirect`) する。戻り・間接の分岐も同じ表を引く。つなぐのは
+  走った回数を数え終えた (baseline のまま数えていない) ブロックだけ。つなぎは実行の終わりに印 (メモリ・境界・
+  見張りの世代・対応の世代) を封じ、次の実行の始まりに保たれていれば残す (API の呼び出しで戻るたびにつなぎ直さない)。書き込みは状態の記憶の RUNNING
   (走っているブロックの先頭) で照らし、つないだブロックの頁 (実体の頁で、別名も含む) を書いたらその場で
-  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (試験は
+  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・印が保たれない実行の始まりにも外す (試験は
   docs/guards.toml の jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
   参照実行器との実行時間の比は 1.76 倍から約 3 倍になった (docs/measurements.md)。メモリの直接の道:
   ゲストのメモリの実体は全て実行器が持つ一続きの領域 (crates/sake-guestmem/src/region.rs) に置き、プロセス

@@ -37,45 +37,21 @@ const _: () = assert!(FAST_MXCSR & !0x20 == sake_cpu::sse::MXCSR_INIT, "電源�
 struct Kind {
     from_bits: Instruction<'static>,
     to_bits: Instruction<'static>,
-    abs: Instruction<'static>,
-    ge: Instruction<'static>,
-    lt: Instruction<'static>,
-    eq: Instruction<'static>,
-    /// 最小の正規化数。
-    min_normal: Instruction<'static>,
-    /// 無限大。
-    infinity: Instruction<'static>,
-    /// 0。
-    zero: Instruction<'static>,
 }
 
 /// 大きさ `size` の Wasm の命令と定数。
 ///
 /// # 契約
 /// - 後: 単精度は f32、倍精度は f64 の命令と定数
-fn kind(size: Size) -> Kind {
+const fn kind(size: Size) -> Kind {
     match size {
         Size::Single => Kind {
             from_bits: Instruction::F32ReinterpretI32,
             to_bits: Instruction::I32ReinterpretF32,
-            abs: Instruction::F32Abs,
-            ge: Instruction::F32Ge,
-            lt: Instruction::F32Lt,
-            eq: Instruction::F32Eq,
-            min_normal: Instruction::F32Const(f32::MIN_POSITIVE.into()),
-            infinity: Instruction::F32Const(f32::INFINITY.into()),
-            zero: Instruction::F32Const(0.0f32.into()),
         },
         Size::Double => Kind {
             from_bits: Instruction::F64ReinterpretI64,
             to_bits: Instruction::I64ReinterpretF64,
-            abs: Instruction::F64Abs,
-            ge: Instruction::F64Ge,
-            lt: Instruction::F64Lt,
-            eq: Instruction::F64Eq,
-            min_normal: Instruction::F64Const(f64::MIN_POSITIVE.into()),
-            infinity: Instruction::F64Const(f64::INFINITY.into()),
-            zero: Instruction::F64Const(0.0f64.into()),
         },
     }
 }
@@ -86,6 +62,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: `index` は FLOAT_LOCALS より小さい @caller
     /// - 後: 倍精度は f64 の、単精度は f32 の作業用の局所変数の番号
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
+    #[flux_rs::spec(fn(&Self, Size, u32) -> u32)]
     const fn float_local(&self, size: Size, index: u32) -> u32 {
         let base = match size {
             Size::Double => self.floats,
@@ -116,6 +95,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 周の中で最初なら、入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32) -> ())]
     pub(super) fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
         if self.mxcsr_checked {
             return;
@@ -126,53 +108,6 @@ impl Tier<'_> {
         self.exit_if(before, step, Code::Interpret);
     }
 
-    /// 局所変数 `local` の値が 0 か、最小の正規化数以上の大きさ (無限大を含む) かを積む: 非正規化数 (DE) と NaN
-    /// なら 0。無限大の入力は結果が無限大か NaN か 0 になり、0 は 0 の入力 (割られる数) からのときだけ正確なので、
-    /// 結果の条件が見分ける。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上か、x が 0 なら 1 を積む命令を足す
-    /// - 変える: self
-    pub(super) fn not_denormal(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs);
-        self.op(k.min_normal);
-        self.op(k.ge);
-        self.zero(size, local);
-        self.op(Instruction::I32Or);
-    }
-
-    /// 局所変数 `local` の値が正規化数かを積む。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上で無限大より小さければ 1 を積む命令を足す (NaN は 0)
-    /// - 変える: self
-    pub(super) fn normal(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs.clone());
-        self.op(k.min_normal);
-        self.op(k.ge);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.abs);
-        self.op(k.infinity);
-        self.op(k.lt);
-        self.op(Instruction::I32And);
-    }
-
-    /// 局所変数 `local` の値が 0 (+0 か -0) かを積む。
-    ///
-    /// # 契約
-    /// - 後: x == 0 なら 1 を積む命令を足す
-    /// - 変える: self
-    pub(super) fn zero(&mut self, size: Size, local: u32) {
-        let k = kind(size);
-        self.op(Instruction::LocalGet(local));
-        self.op(k.zero);
-        self.op(k.eq);
-    }
-
     /// 浮動小数点の作用 `float` (作用 `k`、命令 `step` の中)。例外のフラグを変えうるなら命令の前の状態 `before` で
     /// 参照実行器へ抜ける。
     ///
@@ -180,6 +115,9 @@ impl Tier<'_> {
     /// - 前: 作用の使う値は計算してある @caller
     /// - 後: モジュールの説明の条件が全て成り立てば Wasm の f64・f32 で計算して XMM の最下位の欄を書く (整数への変換は値を作用 `k` の値にする)。成り立たなければ XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(optimized_blocks_run_the_same_as_the_reference) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Float, Option<Step>, u32) -> ())]
     pub(super) fn float(&mut self, k: u32, float: Float, before: Option<Step>, step: u32) {
         match float {
             Float::Scalar { op, size, dst, low, high } => {
@@ -280,6 +218,9 @@ impl Tier<'_> {
     /// - 前: 値 `value` は計算してある @caller
     /// - 後: 変換した値を XMM の下位の半分の局所変数へ置く命令を足し (単精度は上位の欄を残す)、正規化数か 0 と記す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u8, sake_ssa::ir::Value, Option<Step>, u32) -> ())]
     fn convert_int(&mut self, size: Size, dst: u8, value: sake_ssa::ir::Value, before: Option<Step>, step: u32) {
         match size {
             // 不正確なら PE。
@@ -301,6 +242,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 拒む: 直に読まなければ None
     /// - 後: 直に読む半分
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
     fn direct(&self, k: u32) -> Option<usize> {
         usize::try_from(k).ok().and_then(|k| self.xmm.direct.get(k).copied()).flatten()
     }
@@ -310,6 +254,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 単精度は半分の下位 32 ビット、倍精度は半分の 64 ビットを積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, usize) -> ())]
     fn half_bits(&mut self, size: Size, source: usize) {
         self.op(Instruction::LocalGet(self.half_local(source)));
         if size == Size::Single {
@@ -323,6 +270,9 @@ impl Tier<'_> {
     /// - 前: スタックの上のビットは `fact` の精度と範囲を満たす @caller
     /// - 後: 半分の局所変数の下位の値を置き換える命令を足し、半分を書いて `fact` の範囲と記す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, ScalarFact, usize) -> ())]
     fn set_low(&mut self, fact: ScalarFact, dst: usize) {
         let size = fact.size;
         let local = self.half_local(dst);

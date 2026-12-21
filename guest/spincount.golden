@@ -1,0 +1,26 @@
+spincount: start
+spin.0x00000000 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x020007d0
+spin.0x00000000 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x020007d0
+spin.0x00000000 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x00000001 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00000001
+spin.0x00000001 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00000001
+spin.0x00000001 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x00000fa0 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00000fa0
+spin.0x00000fa0 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00000fa0
+spin.0x00000fa0 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x00ffffff returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00ffffff
+spin.0x00ffffff entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00ffffff
+spin.0x00ffffff left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x01000000 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x020007d0
+spin.0x01000000 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x020007d0
+spin.0x01000000 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x02000fa0 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00000fa0
+spin.0x02000fa0 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00000fa0
+spin.0x02000fa0 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0x80000fa0 returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00000fa0
+spin.0x80000fa0 entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00000fa0
+spin.0x80000fa0 left.lock_count=0xffffffff owning_thread=0x00000000
+spin.0xffffffff returned=0x00000001 error=0x000004d2 debug_info=0xffffffff lock_count=0xffffffff recursion_count=0x00000000 owning_thread=0x00000000 lock_semaphore=0x00000000 spin_count=0x00ffffff
+spin.0xffffffff entered.lock_count=0xfffffffe recursion_count=0x00000001 owner_is_me=0x00000001 spin_count=0x00ffffff
+spin.0xffffffff left.lock_count=0xffffffff owning_thread=0x00000000
+spincount: end

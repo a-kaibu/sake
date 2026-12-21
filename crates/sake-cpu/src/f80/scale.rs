@@ -77,6 +77,9 @@ impl F80 {
     ///
     /// # 契約
     /// - 後: 0 へ向けて丸めた整数。大きさが `SCALE_LIMIT` を超えれば同じ符号の `SCALE_LIMIT`、有限でない値と 0 は 0
+    ///
+    /// 篩型で絞らない: 切り捨てはビットのずらしで、値は篩型に載らない
+    #[flux_rs::spec(fn(Self) -> i64)]
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {
             return 0;
@@ -88,7 +91,7 @@ impl F80 {
             0..=16 => i64::try_from(significand >> (63 - unbiased)).unwrap_or(SCALE_LIMIT),
             _ => SCALE_LIMIT,
         };
-        if self.negative() { -magnitude } else { magnitude }
+        if self.negative() { magnitude.wrapping_neg() } else { magnitude }
     }
 
     /// FXTRACT: 指数と仮数に分ける。
@@ -146,10 +149,10 @@ impl F80 {
             round_pack(negative, exponent - shift, rest << zeros, 0, Precision::Extended, Rounding::Nearest)
         };
         if difference >= 64 {
-            let n = 32 + (difference & 31);
+            let n = 32i32.wrapping_add(difference & 31);
             let dividend = u128::from(ma) << n;
             let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
-            let value = pack(negative, ea - n, u64::try_from(rest).unwrap_or(0)).also(denormal);
+            let value = pack(negative, ea.wrapping_sub(n), u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
         if difference < 0 {
@@ -180,5 +183,33 @@ impl F80 {
         }
         let value = pack(sign, eb, u64::try_from(rest).unwrap_or(0)).also(denormal);
         Remainder { value, quotient: Some(u8::try_from(quotient & 7).unwrap_or(0)), partial: false }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::testing::of;
+    use super::*;
+
+    /// FSCALE の倍率は 0 へ向けて丸めた整数 (大きさは SCALE_LIMIT まで、有限でない値と 0 は 0)。
+    #[test]
+    fn scale_amounts_truncate_toward_zero_up_to_the_limit() {
+        for (x, want) in [(3.75, 3), (-3.75, -3), (0.5, 0), (-0.5, 0), (1.0, 1), (65_535.9, 65_535), (-65_535.9, -65_535), (65_536.0, SCALE_LIMIT), (1.0e10, SCALE_LIMIT), (-1.0e10, -SCALE_LIMIT)] {
+            assert_eq!(of(x).truncated(), want, "{x}");
+        }
+        assert_eq!((F80::zero(true).truncated(), F80::INDEFINITE.truncated(), of(f64::INFINITY).truncated()), (0, 0, 0));
+    }
+
+    /// 指数の差 D が 64 以上の FPREM は、N = 32 + (D mod 32) として商を 2^(D-N) の単位で 0 へ向けて丸めて引く
+    /// (簡約が終わっていない)。2^100 ÷ 3 は D = 99、N = 35 で余りは 2^64 × (2^36 mod 3) = 2^64。2^70 ÷ 3 は
+    /// D = 69、N = 37 で 2^32 × (2^38 mod 3) = 2^32。差が 64 より小さければ最後まで簡約する。
+    #[test]
+    fn large_exponent_differences_reduce_partially() {
+        for (x, want) in [(100, 64), (70, 32)] {
+            let r = of(2f64.powi(x)).remainder(of(3.0), false);
+            assert_eq!((r.value.value, r.partial, r.quotient), (of(2f64.powi(want)), true, Some(0)), "2^{x}");
+        }
+        let r = of(2f64.powi(63)).remainder(of(3.0), false);
+        assert_eq!((r.value.value, r.partial), (of(2.0), false), "2^63 mod 3 = 2");
     }
 }

@@ -1,6 +1,7 @@
-//! ゲストの ReadFile から呼ぶ、終端時の転送内容の範囲。
+//! ゲストの ReadFile から呼ぶ、終端時の転送内容の範囲と、RDTSC の値の時計への従い方。
 
-use super::completed_read_prefix;
+use super::{completed_read_prefix, time_stamp_count};
+use kome::Instant;
 use crate::end::{Broken, End};
 
 #[kani::proof]
@@ -22,4 +23,14 @@ fn file_read_completion_selects_only_reported_prefix() {
         assert_eq!(u64::try_from(prefix.len()).unwrap(), u64::from(done));
         assert_eq!(prefix.as_ptr(), input.as_ptr());
     }
+}
+
+/// RDTSC の値は時刻のナノ秒 (1 GHz の刻み) で、時刻が進めば減らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn time_stamp_follows_the_clock() {
+    let (a, b): (u64, u64) = (kani::any(), kani::any());
+    kani::assume(a <= b);
+    assert_eq!(time_stamp_count(Instant::from_nanos(a)), a);
+    assert!(time_stamp_count(Instant::from_nanos(a)) <= time_stamp_count(Instant::from_nanos(b)));
 }

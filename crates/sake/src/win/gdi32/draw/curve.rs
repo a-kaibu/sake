@@ -31,6 +31,9 @@ impl BezierBasis {
     /// - 後: 最初の係数
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn([i128; 4]) -> BezierBasis)]
     const fn new(p: [i128; 4]) -> Self {
         BezierBasis {
             e0: p[0] << BEZIER_INITIAL_SHIFT,
@@ -46,6 +49,9 @@ impl BezierBasis {
     /// - 後: 2 つの誤差係数の大きい方
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self) -> i128)]
     fn error(&self) -> i128 {
         self.e2.abs().max(self.e3.abs())
     }
@@ -56,6 +62,9 @@ impl BezierBasis {
     /// - 後: 親の誤差係数の大きさ
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self) -> i128)]
     fn parent_error_by4(&self) -> i128 {
         self.e3.abs().max(self.e2.saturating_mul(2).saturating_sub(self.e3).abs())
     }
@@ -66,6 +75,9 @@ impl BezierBasis {
     /// - 後: 丸めた座標
     /// - 変える: なし
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self) -> i128)]
     const fn value(&self) -> i128 {
         self.e0.saturating_add(BEZIER_ROUND) >> BEZIER_SHIFT
     }
@@ -77,6 +89,9 @@ impl BezierBasis {
     /// - 後: 係数は半分の歩みのもの
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
     const fn lazy_halve(&mut self, shift: u32) {
         self.e2 = self.e2.saturating_add(self.e3) >> 1;
         self.e1 = self.e1.saturating_sub(self.e2 >> shift) >> 1;
@@ -89,6 +104,9 @@ impl BezierBasis {
     /// - 後: 係数は走査する精度のもの
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
     const fn steady(&mut self, shift: u32) {
         self.e0 <<= BEZIER_ADDITIONAL_SHIFT;
         self.e1 <<= BEZIER_ADDITIONAL_SHIFT;
@@ -140,6 +158,31 @@ impl BezierBasis {
     }
 }
 
+/// つながった 3 次のベジェの列 (最初の点のあとに制御点 2 つと終点の組が続く) を折れ線にする。
+///
+/// # 契約
+/// - 前: 点は 28.4 固定小数点
+/// - 拒む: `bezier_flatten_hfd` の拒むものは `End`
+/// - 後: 最初の点と、各ベジェの最初の点の次から終点までの点をつないだ列。組にならない残りの点は使わない。
+///   空の列なら空
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End>)]
+pub(in crate::win::gdi32) fn flatten_polybezier(api: &'static str, controls: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
+    let Some((&first, rest)) = controls.split_first() else {
+        return Ok(Vec::new());
+    };
+    let mut out = vec![first];
+    let mut start = first;
+    for &[c1, c2, end] in rest.as_chunks::<3>().0 {
+        out.extend(bezier_flatten_hfd(api, [start, c1, c2, end])?);
+        start = end;
+    }
+    Ok(out)
+}
+
 /// 3 次のベジェを GDI の 32 ビットの hybrid forward differencing で 28.4 固定小数点の折れ線にする。
 ///
 /// # 契約
@@ -148,6 +191,9 @@ impl BezierBasis {
 /// - 後: 最初の点の次から終点までの 28.4 の点の列
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End>)]
 pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
     let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
     let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
@@ -203,6 +249,9 @@ pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64
 /// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let (ax, ay, bx, by) = (i128::from(a.0), i128::from(a.1), i128::from(b.0), i128::from(b.1));
     let (dx, dy) = (bx.saturating_sub(ax), by.saturating_sub(ay));
@@ -210,10 +259,13 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
         return Ok(Vec::new());
     }
     let px = |v: i128| floor_div(v, 16);
-    let x0 = i64::try_from(px(ax.min(bx)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let x1 = i64::try_from(px(ax.max(bx)).checked_add(2).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let y0 = i64::try_from(px(ay.min(by)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
-    let y1 = i64::try_from(px(ay.max(by)).checked_add(2).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
+    // 端点の間の画素に前後の余白 (1 と 2) をつけた範囲。
+    let span = |a: i128, b: i128| -> Result<(i64, i64), End> {
+        let low = px(a.min(b)).checked_sub(1).ok_or(state("線の範囲"))?;
+        let high = px(a.max(b)).checked_add(2).ok_or(state("線の範囲"))?;
+        Ok((i64::try_from(low).map_err(|_| state("線の範囲"))?, i64::try_from(high).map_err(|_| state("線の範囲"))?))
+    };
+    let ((x0, x1), (y0, y1)) = (span(ax, bx)?, span(ay, by)?);
     if dx.abs() == dy.abs() && (if dx == dy { ax.saturating_sub(ay) } else { ax.saturating_add(ay) }).rem_euclid(16) == 8 {
         let (lo, hi) = (ax.min(bx), ax.max(bx));
         let mut out = Vec::new();
@@ -267,6 +319,9 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
 /// - 後: 区間ごとに 28.4 固定小数点で平坦化した折れ線を引く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を書くために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], bool) -> Result<(), End>)]
 pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
     let pen = pen_draw(ctx, api, &target.pixels, &target.dc)?;
     let mut iter = spots.iter();
@@ -314,6 +369,9 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
 /// - 後: 点の数が 3n+1 でなければ FALSE。そうでなければ 3 点ごとの区間を曲線で結んで TRUE (位置は変えない)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
     if dc == 0 {
@@ -336,6 +394,9 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
 /// - 後: 点の数が 3 の倍数でなければ FALSE。そうでなければ現在の位置から 3 点ごとの区間を曲線で結び、位置を最後に使った点 (論理の座標) にして TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
     if dc == 0 {
@@ -363,6 +424,9 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
 /// - 後: 位置はその点の論理の座標。読めなければ変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
     let _ = api;
     // 読めなければ位置は変えない (列は既に読んでいるので実用上は読める)。

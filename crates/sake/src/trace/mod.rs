@@ -265,6 +265,9 @@ pub fn runtime() -> String {
 /// # 契約
 /// - 後: 名前の順に並べた DLL の名前・長さ・中身の SHA-256 (16 進)。どれか一つのバイトか名前が違えば違う値 @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt)
 #[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&[(&str, &[u8])]) -> String)]
 pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     let mut sorted = runtimes.to_vec();
     sorted.sort();
@@ -280,6 +283,9 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 /// # 契約
 /// - 後: `hasher` に名前・0・長さ・中身を足した @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(another_image_or_setting_or_runtime_is_refused)
 /// - 変える: hasher
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+#[flux_rs::spec(fn(&mut Sha256, &str, &[u8]))]
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
     hasher.update([0u8]);
@@ -290,8 +296,11 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 /// 実行ファイルの SHA-256。
 ///
 /// # 契約
-/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、既定でない名前と引数の SHA-256。DLL も名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
+/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない名前と引数の SHA-256。DLL もフォントも名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(Program) -> [u8; 32])]
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);
@@ -299,6 +308,13 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
     libraries.sort();
     for (name, bytes) in libraries {
+        named_bytes(&mut hasher, &name, bytes);
+    }
+    // 機械のフォントを伴わない実行の値は、伴うものが無い値と同じ。フォントは名前の順に、印と名前と長さと中身を足す。
+    let mut fonts: Vec<_> = program.fonts.iter().map(|font| (font.name.to_ascii_lowercase(), font.bytes)).collect();
+    fonts.sort();
+    for (name, bytes) in fonts {
+        hasher.update(b"\0font\0");
         named_bytes(&mut hasher, &name, bytes);
     }
     // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。

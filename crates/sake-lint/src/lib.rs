@@ -6,13 +6,13 @@
 //! 型や API で防げる誤りはそちらで防ぐ。ここにあるのは、型では表せない約束である:
 //! 依存の向き、kome の固定、lint を緩めないこと、書いて済ませないこと、台帳と実装の一致。
 //!
-//! 規則は種類 ([`Kind`]) を名乗る。構造 (`Structure`) と台帳 (`Ledger`) だけを足してよい。
-//! 実装の特定の行を文字列で固定する規則 (`Pin`) は、意味を試験が確かめているのに書き方を二重に縛り、
-//! 書き直すたびに規則と自己試験の書き換えを求める。今ある `Pin` は docs/lint-pins.txt に凍結してあり、
-//! 増やせない (規則 `pins-frozen`)。誤りが戻らないことは、型・API の変更、compile-fail の試験、
+//! 規則は種類 ([`Kind`]) を名乗る: 構造 (`Structure`) か台帳 (`Ledger`)。実装の特定の行を文字列で固定する
+//! 規則 (Pin) は、意味を試験が確かめているのに書き方を二重に縛り、書き直すたびに規則と自己試験の書き換えを
+//! 求めるので、全て消した (種類にも無い)。誤りが戻らないことは、型・API の変更、compile-fail の試験、
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod ci_queue;
 mod flux_sigs;
 mod arch;
 mod hot;
@@ -36,14 +36,16 @@ mod link;
 mod divisions;
 mod no_pie;
 mod packed_simd;
-mod pinned;
-mod menudraw;
 mod nodeguests;
 mod trials;
+mod trials_store;
 mod rewrites;
 mod deadlines;
+mod quiet;
+mod teb_offsets;
 mod listed;
 mod outputs;
+mod leftovers;
 mod owned;
 mod payload;
 mod mutants;
@@ -55,16 +57,20 @@ mod api_shadow;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
-mod first_call;
 mod meter;
 mod codepage;
+mod guest_text;
 mod names;
 mod geom_types;
 mod oracle_tests;
 mod rounding;
+mod absent_dll;
 mod block_limit;
 mod decode_once;
+mod apc_free;
 mod miss_links;
+mod kept_links;
+mod test_targets;
 mod arch_doc;
 mod clippy_conf;
 mod fallbacks;
@@ -145,6 +151,11 @@ impl Repo {
                     text
                 };
                 self.files.insert(path, text.into());
+            } else if path.ends_with(".ja-golden") {
+                // 日本語版 Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
+                // UTF-8 でないバイトを置き換えて持つ。
+                let bytes = std::fs::read(entry.path())?;
+                self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
             }
         }
         Ok(())
@@ -185,6 +196,30 @@ impl Repo {
     pub fn remove(&mut self, path: &str) {
         self.files.remove(path);
     }
+
+    /// `prefix` の下の Rust のファイル (`except` を除く) の一行ずつの、パス・行番号 (1 から)・註釈を除いた部分。
+    pub(crate) fn code_lines<'a>(&'a self, prefix: &'a str, except: &'a [&'a str]) -> impl Iterator<Item = (&'a str, usize, &'a str)> {
+        self.under(prefix, ".rs").filter(move |(path, _)| !except.contains(path)).flat_map(|(path, text)| code_lines(text).map(move |(line, code)| (path, line, code)))
+    }
+
+    /// `prefix` の下の Rust のファイル (`except` を除く) で、註釈の外に `needle` を書いた行を `message` の違反にする。
+    pub(crate) fn forbid(&self, report: &mut Report, prefix: &str, except: &[&str], needle: &str, message: &str) {
+        for (path, line, code) in self.code_lines(prefix, except) {
+            if code.contains(needle) {
+                report.add(path, line, message);
+            }
+        }
+    }
+}
+
+/// 行 `line` の註釈 (`//` から後) を除いた部分。
+pub(crate) fn code(line: &str) -> &str {
+    line.split("//").next().unwrap_or("")
+}
+
+/// 一行ずつの、行番号 (1 から) と註釈を除いた部分。
+pub(crate) fn code_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.lines().enumerate().map(|(at, line)| (at.saturating_add(1), code(line)))
 }
 
 /// 見つけた違反。
@@ -238,15 +273,6 @@ impl Report {
     pub fn add(&mut self, path: &str, line: usize, message: impl Into<String>) {
         self.findings.push(Finding { rule: self.rule, path: path.to_owned(), line, message: message.into() });
     }
-
-    /// 守る約束 (道筋、行の断片、外したときに起きる誤り) が全て書かれているか確かめる。
-    pub fn keeps(&mut self, repo: &Repo, keeps: &[(&str, &str, &str)]) {
-        for (path, keep, why) in keeps {
-            if !repo.text(path).replace("\r\n", "\n").contains(keep) {
-                self.add(path, 1, format!("`{keep}` が無い: {why}"));
-            }
-        }
-    }
 }
 
 /// 規則の種類。
@@ -256,8 +282,6 @@ pub enum Kind {
     Structure,
     /// 台帳と実装の一致: docs/*.toml・*.tsv・*.txt と、コード・試験・実機の出力。
     Ledger,
-    /// 実装の特定の行を文字列で固定する規則。docs/lint-pins.txt に凍結したものだけが残り、型・試験・構造の規則へ移して消す。
-    Pin,
 }
 
 /// 一つの規則。
@@ -351,7 +375,7 @@ pub fn flux_pending(repo: &Repo) -> Vec<String> {
 
 /// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。
 ///
-/// Pin の規則を試験へ移す前に、壊し方を製品のコードに当てて試験が落ちることを確かめるのに使う (`sake-lint break`)。
+/// 規則を試験へ移す前に、壊し方を製品のコードに当てて試験が落ちることを確かめるのに使う (`sake-lint break`)。
 #[must_use]
 pub fn breakage(repo: &Repo, id: &str, index: usize) -> Option<Vec<(String, Option<String>)>> {
     let rule = RULES.iter().find(|rule| rule.id == id)?;

@@ -168,6 +168,7 @@ impl<H: Transfers> Transfers for Tally<H> {
         match &transfer {
             Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::try_from(*len).unwrap_or(usize::MAX)),
             Transfer::Write { data, .. } => add(&mut self.crossings.write_bytes, data.bytes().len()),
+            Transfer::Resize { .. } => {}
         }
         self.inner.submit(ticket, transfer, now);
     }

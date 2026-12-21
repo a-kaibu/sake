@@ -1,0 +1,32 @@
+//! イベントと mutex の名前の名前空間の扱い (`dropped_prefix`) の長さ 0..9 の全ての UTF-16 の単位の列についての性質。
+//! 名前の表、ハンドル、ゲストの名前の読み込みと Windows 実機との照合は guest/trialmisc.c・guest/namedmutex.c の
+//! 縦断試験。
+
+use super::{BACKSLASH, GLOBAL, LOCAL, dropped_prefix};
+
+#[kani::proof]
+#[kani::unwind(16)]
+fn object_name_namespaces() {
+    let bytes: [u16; 9] = kani::any();
+    let length: usize = kani::any();
+    kani::assume(length <= bytes.len());
+    let text = &bytes[..length];
+    let local = text.starts_with(LOCAL);
+    let global = text.starts_with(GLOBAL);
+    let marked = if local { LOCAL.len() } else if global { GLOBAL.len() } else { 0 };
+    // 比較側は固定長のビット列にし、可変長スライスの走査は検査対象に任せる。
+    let [a, b, c, d, e, f, g, h, i] = bytes.map(|unit| u16::from(unit == BACKSLASH));
+    let slashes = a | (b << 1) | (c << 2) | (d << 3) | (e << 4) | (f << 5) | (g << 6) | (h << 7) | (i << 8);
+    let live_slashes = slashes & ((1u16 << length) - 1);
+    let rest_has_backslash = live_slashes >> marked != 0;
+    match dropped_prefix(text) {
+        None => assert!(rest_has_backslash),
+        Some(dropped) => {
+            assert!(!rest_has_backslash);
+            // Local\ だけ外し、Global\ と印の無い名前はそのまま鍵にする。
+            assert_eq!(dropped, if local { 6 } else { 0 });
+            // 鍵がバックスラッシュを含むのは Global\ の印だけなので、印の無い名前と重ならない。
+            assert_eq!(live_slashes >> dropped != 0, global);
+        }
+    }
+}

@@ -4,15 +4,23 @@ on:
   push:
     branches: [main]
   pull_request:
+    # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
+    # closed では動かない (sake-lint の ci-queue)。
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # ref ごとに一つだけ走らせ、待つのは最新の一つだけにする。実行中のものは取り消さない。
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # PR は PR ごとに一つだけ走らせ、新しい push と閉じた (マージした) PR が実行中の run を取り消す (古いコミットの
+  # 結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめるので、push の組は
+  # コミットごとに分ける (ref の組だと、待っている古い run を新しい push の run が取り消す。concurrency は組ごとに
+  # 待ちを一つしか持たない)。
+  # PR の組は ref でなく番号で分ける: マージで閉じた PR の run の github.ref は合流先 (refs/heads/main) になり、
+  # ref の組だと main の push の run を取り消していた。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}@{1}', github.ref, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -23,6 +31,7 @@ env:
 jobs:
   lint:
     name: lint
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -58,6 +67,7 @@ jobs:
 
   test_shards:
     name: test shard ${{ matrix.shard }}/4
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -79,26 +89,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: nextest を入れる
-        shell: bash
-        run: |
-          bin="${CARGO_HOME:-$HOME/.cargo}/bin"
-          nextest="$bin/cargo-nextest"
-          binary_sha=ca1a3134c525147449bdf517ce16e46974de7eda34586f7cec46b2629c539200
-          if ! test -x "$nextest" || ! printf '%s  %s\n' "$binary_sha" "$nextest" | sha256sum --check --status; then
-            temp=$(mktemp -d "$RUNNER_TEMP/nextest.XXXXXX")
-            trap 'rm -rf -- "$temp"' EXIT
-            archive="$temp/nextest.tar.gz"
-            curl --fail --silent --show-error --location --retry 2 --max-time 60 \
-              -o "$archive" \
-              https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.100/cargo-nextest-0.9.100-x86_64-unknown-linux-gnu.tar.gz
-            printf '%s  %s\n' de8843f9d4cd72ba7ff3995679536b8a5638ebc8f94848cb988c7549d9dc4e7d "$archive" \
-              | sha256sum --check --status
-            tar -xOzf "$archive" cargo-nextest > "$temp/cargo-nextest"
-            printf '%s  %s\n' "$binary_sha" "$temp/cargo-nextest" | sha256sum --check --status
-            install -D -m 0755 "$temp/cargo-nextest" "$nextest"
-          fi
-          "$nextest" nextest --version | grep -Fx 'commit-hash: 7e6129fe2c410ba2b5fd0da0755c61f9f2252b59'
-          printf '%s\n' "$bin" >> "$GITHUB_PATH"
+        run: scripts/ci/nextest.sh
       - name: SMT のソルバ (Guest SSA の翻訳の検証)
         if: matrix.shard == 1
         run: command -v z3 || sudo apt-get install -y --no-install-recommends z3
@@ -120,7 +111,7 @@ jobs:
   test:
     name: test
     needs: test_shards
-    if: ${{ always() }}
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -135,41 +126,42 @@ jobs:
           TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
         run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
-  mutants_diff:
-    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
-    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。
-    name: mutants diff ${{ matrix.shard }}/8
-    if: github.event_name == 'pull_request'
+  mutants:
+    # PR ごとの最小の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 差分の行の変異が
+    # 30 件以下なら一つのジョブで全て当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった
+    # 変異を拒む (scripts/ci/mutants.py pr)。超える分と main に入った全ての差分は夜間 (nightly.yml) が当てる。
+    # 全体の変異は週次 (weekly.yml) が回す。
+    name: mutants
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    env:
-      CARGO_INCREMENTAL: "1"
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: 変異試験の道具
-        run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
-          command -v z3 || sudo apt-get install -y --no-install-recommends z3
-          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
-          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: mutants-diff
           cache-on-failure: true
           save-if: false
-      - name: 差分の変異
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          scripts/ci/nextest.sh
+          scripts/ci/cargo-mutants.sh
+      - name: 差分の変異 (30 件まで)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} 8
+        run: python3 scripts/ci/mutants.py pr "$BASE"
 
   kikizake:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -211,8 +203,14 @@ jobs:
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # 数のゲートが PR のラベル perf-increase を読む (scripts/ci/bench.sh)。
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -231,17 +229,31 @@ jobs:
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
         run: |
           if ! command -v valgrind; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends valgrind
+            # Valgrind is an Ubuntu package; unrelated preinstalled sources are not needed.
+            apt_sources=(
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+              -o Dir::Etc::sourceparts=-
+            )
+            sudo apt-get "${apt_sources[@]}" update
+            sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends valgrind
           fi
       - name: bench
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: scripts/ci/bench.sh
 
   trials:
-    # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
+    # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
+    # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
+    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -253,11 +265,26 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/ci/trials.sh
+      - name: 体験版のプロファイルと数
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trials
+          path: |
+            target/trials-out/*.sakeprof
+            target/trials-out/*.summary
+            target/trials-out/*.triage.json
+            target/trials-out/*.seconds
+            target/trials-out/*.log
+          if-no-files-found: warn
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
     name: oracle
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -275,6 +302,7 @@ jobs:
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
     name: testfloat
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -293,6 +321,7 @@ jobs:
 
   kani_shards:
     name: kani shard ${{ matrix.shard }}/2
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -330,7 +359,7 @@ jobs:
   kani:
     name: kani
     needs: kani_shards
-    if: ${{ always() }}
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -348,6 +377,7 @@ jobs:
 
   flux:
     name: flux
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -371,6 +401,7 @@ jobs:
   windows:
     # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。
     name: windows
+    if: github.event.action != 'closed'
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -381,7 +412,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
-      # ツールチェーンと cargo のキャッシュの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
+      # ツールチェーンと cargo のキャッシュと一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
       # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
       # 付け、ゲストが target/guest に作るファイルに引き継がれて実機の golden (属性 0x20) と食い違う。今までは
       # rust-cache が target を戻していたので出なかった (この変更でキャッシュの鍵が変わり、空から始まって出た)。
@@ -390,9 +421,13 @@ jobs:
           mkdir -p target
           root=$(cygpath -w "$RUNNER_TEMP")
           mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
+          mkdir -p "$RUNNER_TEMP/tmp"
           {
             echo "CARGO_HOME=$root\\cargo"
             echo "RUSTUP_HOME=$root\\rustup"
+            # 一時ファイル (rustc・リンカ・試験の Scratch) も D: に置く。既定の TEMP は C: の利用者の下。
+            echo "TEMP=$root\\tmp"
+            echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
@@ -405,6 +440,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: scripts/ci/audio-device.ps1
+      - name: 機械のフォント (msgothic.ttc、システムのフォントの層の guest のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/system-fonts.ps1
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |

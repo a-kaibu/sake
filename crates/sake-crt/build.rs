@@ -1,12 +1,12 @@
 //! guest/crt/ の C のランタイムを、i686 の Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::{compile, import_library, link_dll};
+use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
 
-/// ビルドする DLL。guest/crt/<名前>.def が export を決める。
-const RUNTIMES: [&str; 1] = ["msvcrt"];
-/// 望む基底 (Windows の msvcrt.dll と同じく、空いていなければ再配置される)。
-const BASE: &str = "/base:0x77000000";
+/// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
+/// kernelbase は互換層の口 (sake) だけを import する (kernel32 の関数を結びつける先なので、kernel32 を import できない)。
+/// kernelbase は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
+const RUNTIMES: [(&str, &str, bool, DllEntry); 2] = [("msvcrt", "/base:0x77000000", true, DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", false, DllEntry::Absent)];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;
@@ -16,11 +16,12 @@ fn build() -> Result<(), String> {
     // sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported)。
     let sake = out.join("sake.lib");
     import_library(&guest.join("sake.def"), &sake)?;
-    for name in RUNTIMES {
+    for (name, base, imports_kernel32, entry) in RUNTIMES {
         let obj = compile(&crt, &out, name)?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
-        link_dll(&[obj], &[kernel32.clone(), sake.clone()], &crt.join(format!("{name}.def")), &dll, &implib, &[BASE])?;
+        let libs = if imports_kernel32 { vec![kernel32.clone(), sake.clone()] } else { vec![sake.clone()] };
+        link_dll(&[obj], &libs, &crt.join(format!("{name}.def")), &dll, &implib, entry, &[base])?;
     }
     Ok(())
 }
