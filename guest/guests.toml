@@ -455,6 +455,16 @@ about = "通常のゲストの WNDCLASSEXW と、同じ名前を使う A の登�
 golden = true
 
 [[guest]]
+name = "resetevent"
+about = "イベントの印を下ろす ResetEvent と SetEvent の最後のエラーを確かめるゲスト (`guest/resetevent.c`)。"
+golden = true
+
+[[guest]]
+name = "lstrw"
+about = "kernel32 の lstrcpyW の縦断シナリオのゲスト (`guest/lstrw.c`)。"
+golden = true
+
+[[guest]]
 name = "mutex"
 about = "mutex の縦断シナリオのゲスト (`guest/mutex.c`)。"
 golden = true

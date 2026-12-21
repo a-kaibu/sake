@@ -109,6 +109,7 @@ proofs = [
     "sake:gdi_map_mode_step",
     "sake:gdi_dib_section_rest",
     "sake:user_move_window_case",
+    "sake:lstrcpy_unit_ends",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -223,5 +224,6 @@ proofs = [
     "sake:gdi_dib_usage",
     "sake:user_changing_sizes",
     "sake:gdi_halftone_flags",
+    "sake:event_mark_counts",
   ],
 ]

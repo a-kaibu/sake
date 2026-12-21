@@ -1,4 +1,4 @@
-//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpynA`・`lstrlenA`・`lstrcatA`)。
+//! kernel32 の文字列の関数 (`lstrcpyA`・`lstrcpyW`・`lstrcpynA`・`lstrlenA`・`lstrcatA`)。
 //!
 //! Windows はこれらを例外を捕まえる枠の中で一バイトずつ読み書きし、読めない・書けないアドレスに
 //! 着いたらそこで止めて 0 (NULL) を返す。止まるまでに書いたバイトは残る (guest/lstr.golden の
@@ -14,8 +14,9 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "lstrcpyA", lstrcpy_a),
+    api!(Kernel32, "lstrcpyW", lstrcpy_w),
     api!(Kernel32, "lstrcatA", lstrcat_a),
     api!(Kernel32, "lstrcpynA", lstrcpyn_a),
     api!(Kernel32, "lstrlenA", lstrlen_a),
@@ -38,26 +39,80 @@ fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
     Ok(byte)
 }
 
-/// 0 で終わるバイト列を、終わりの 0 まで一バイトずつ読んでは書く。
+/// 文字の単位 (A の関数は 1 バイト、W の関数は 2 バイトの UTF-16 の単位)。
+#[derive(Clone, Copy)]
+enum Unit {
+    Byte,
+    Wide,
+}
+
+impl Unit {
+    /// 単位のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 1 か 2
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn bytes(self) -> u32 {
+        match self {
+            Unit::Byte => 1,
+            Unit::Wide => 2,
+        }
+    }
+
+    /// 単位のバイト数 (添字に使う)。
+    ///
+    /// # 契約
+    /// - 後: 1 か 2
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> usize)]
+    const fn len(self) -> usize {
+        match self {
+            Unit::Byte => 1,
+            Unit::Wide => 2,
+        }
+    }
+
+    /// 読んだ単位 `one` (Byte なら先頭の 1 バイトだけを見る) が終わりの 0 か。
+    ///
+    /// # 契約
+    /// - 後: 単位の全てのバイトが 0 なら真
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, [u8; 2]) -> bool)]
+    const fn ends(self, one: [u8; 2]) -> bool {
+        let [low, high] = one;
+        match self {
+            Unit::Byte => low == 0,
+            Unit::Wide => low == 0 && high == 0,
+        }
+    }
+}
+
+/// 0 で終わる `unit` の列を、終わりの 0 まで一単位ずつ読んでは書く。
 ///
 /// # 契約
 /// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
-/// - 後: `from` の 0 で終わるバイト列を `to` へ写した
+/// - 後: `from` の 0 で終わる列を `to` へ写した
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
-/// - 順序: 一バイト読んでは書く
+/// - 順序: 一単位読んでは書く
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut abi::Batch, u32, u32) -> Result<(), MemFault>)]
-fn copy_all(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32) -> Result<(), MemFault> {
+#[flux_rs::spec(fn(&mut abi::Batch, Unit, u32, u32) -> Result<(), MemFault>)]
+fn copy_all(mem: &mut abi::Batch<'_, '_>, unit: Unit, to: u32, from: u32) -> Result<(), MemFault> {
     let mut offset = 0u32;
     loop {
-        let byte = byte_at(mem, from.wrapping_add(offset))?;
-        mem.write(Va::new(to.wrapping_add(offset)), &[byte])?;
-        if byte == 0 {
+        let mut one = [0u8; 2];
+        let Some(part) = one.get_mut(..unit.len()) else { return Ok(()) };
+        mem.read(Va::new(from.wrapping_add(offset)), part)?;
+        mem.write(Va::new(to.wrapping_add(offset)), part)?;
+        if unit.ends(one) {
             return Ok(());
         }
-        offset = offset.wrapping_add(1);
+        offset = offset.wrapping_add(unit.bytes());
     }
 }
 
@@ -119,7 +174,22 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, to, from))? {
+    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, Unit::Byte, to, from))? {
+        Ok(()) => Ok(Reply::Return(to)),
+        Err(_) => Ok(Reply::Return(0)),
+    }
+}
+
+/// # 契約
+/// - 拒む: メモリの経路の障害なら `End`
+/// - 後: 2 バイトの単位で 0 まで写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstrw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, Unit::Wide, to, from))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }

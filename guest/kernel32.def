@@ -12,6 +12,7 @@ RemoveDirectoryW@4
 DeleteFileA@4
 VirtualAlloc@16
 lstrcpyA@8
+lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
 lstrcatA@8
@@ -41,6 +42,7 @@ LocalFlags@4
 LocalFree@4
 CreateEventA@16
 SetEvent@4
+ResetEvent@4
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
 CreateWaitableTimerA@12
