@@ -1714,5 +1714,5 @@ domain = "任意の旗で、レートを渡すかと拒む旗"
 [[check]]
 apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw2::GetDisplayMode", "ddraw!IDirectDraw::GetDisplayMode"]
 clauses = []
-kani = "ddraw_mode_desc"
+kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"

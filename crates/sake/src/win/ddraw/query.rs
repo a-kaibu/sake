@@ -169,23 +169,21 @@ impl DescForm {
     }
 }
 
-/// モード (幅・高さ・深さ) と書き換えの周波数 (0 は渡さない) の記述。実機の配置 (ddrate.golden)。
+/// モードの記述の 0 でない語の位置と値。実機の配置 (ddrate.golden)。
 ///
 /// # 契約
-/// - 拒む: 失敗しない (欄の位置は定数で構造に収まる)
-/// - 後: 大きさ・旗 0x4100e・縦横・行のバイト数・周波数と、色のマスクのある画素の形式を置いた記述 @test(sake::guests ddrate::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 拒む: 失敗しない
+/// - 後: 大きさ・旗 0x4100e・縦横・行のバイト数・周波数と、色のマスクのある画素の形式。位置は小さい順 @kani(ddraw_mode_words) @test(sake::guests ddrate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
-#[flux_rs::spec(fn((u32, u32, u32), u32, DescForm) -> Result<Vec<u8>, End>)]
-pub(super) fn mode_desc((width, height, bpp): (u32, u32, u32), rate: u32, form: DescForm) -> Result<Vec<u8>, End> {
-    let pitch = width.wrapping_mul(bpp / 8);
-    let whole: [u8; 0x7c] = laid_out(&[
+#[flux_rs::spec(fn((u32, u32, u32), u32, DescForm) -> [(usize, u32); 12])]
+pub(super) const fn mode_words((width, height, bpp): (u32, u32, u32), rate: u32, form: DescForm) -> [(usize, u32); 12] {
+    [
         (0, form.size()),
         (4, 0x4100e),
         (8, height),
         (12, width),
-        (16, pitch),
+        (16, width.wrapping_mul(bpp / 8)),
         (24, rate),
         (0x48, 0x20),
         (0x4c, 0x40),
@@ -193,7 +191,20 @@ pub(super) fn mode_desc((width, height, bpp): (u32, u32, u32), rate: u32, form: 
         (0x58, 0x00ff_0000),
         (0x5c, 0x0000_ff00),
         (0x60, 0x0000_00ff),
-    ])?;
+    ]
+}
+
+/// モード (幅・高さ・深さ) と書き換えの周波数 (0 は渡さない) の記述。
+///
+/// # 契約
+/// - 拒む: 失敗しない (欄の位置は定数で構造に収まる)
+/// - 後: [`mode_words`] を置いた、`form` の大きさの記述 @test(sake::guests ddrate::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
+#[flux_rs::spec(fn((u32, u32, u32), u32, DescForm) -> Result<Vec<u8>, End>)]
+pub(super) fn mode_desc(mode: (u32, u32, u32), rate: u32, form: DescForm) -> Result<Vec<u8>, End> {
+    let whole: [u8; 0x7c] = laid_out(&mode_words(mode, rate, form))?;
     let size = usize::try_from(form.size()).map_err(|_| crate::win::state("記述の大きさ"))?;
     Ok(whole.into_iter().take(size).collect())
 }

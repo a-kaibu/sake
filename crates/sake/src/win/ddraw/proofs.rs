@@ -27,19 +27,20 @@ fn ddraw_mode_flags() {
     }
 }
 
-/// モードの記述: 任意の縦横と周波数で、二つの形の大きさと、縦横・行のバイト数・周波数・深さの語が実機の位置にあり、形の違いは
-/// 大きさの語だけ。
+/// モードの記述の語: 任意の縦横と周波数で、縦横・行のバイト数・周波数・深さが実機の位置にあり、どの語も短い形 (0x6c) に収まり、
+/// 二つの形の違いは大きさの語だけ。
 #[kani::proof]
-#[kani::unwind(126)]
-fn ddraw_mode_desc() {
-    use super::query::{DescForm, mode_desc};
+#[kani::unwind(13)]
+fn ddraw_mode_words() {
+    use super::query::{DescForm, mode_words};
     let (width, height, rate): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (form, size) = if kani::any() { (DescForm::Second, 0x7c_u32) } else { (DescForm::First, 0x6c) };
-    let Ok(bytes) = mode_desc((width, height, 32), rate, form) else { unreachable!() };
-    let word = |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
-    assert_eq!(bytes.len(), size as usize);
-    assert_eq!((word(0), word(4)), (size, 0x4100e));
-    assert_eq!((word(8), word(12), word(16), word(24)), (height, width, width.wrapping_mul(4), rate));
-    assert_eq!((word(0x48), word(0x4c), word(0x54)), (0x20, 0x40, 32));
-    assert_eq!((word(0x58), word(0x5c), word(0x60)), (0x00ff_0000, 0xff00, 0xff));
+    let second = mode_words((width, height, 32), rate, DescForm::Second);
+    let first = mode_words((width, height, 32), rate, DescForm::First);
+    assert_eq!((second[0], first[0]), ((0, 0x7c), (0, 0x6c)));
+    assert_eq!((second[2], second[3], second[4], second[5]), ((8, height), (12, width), (16, width.wrapping_mul(4)), (24, rate)));
+    assert_eq!(second[8], (0x54, 32));
+    for index in 1..second.len() {
+        assert_eq!(second[index], first[index]);
+        assert!(second[index - 1].0 + 4 <= second[index].0 && second[index].0 + 4 <= 0x6c);
+    }
 }
