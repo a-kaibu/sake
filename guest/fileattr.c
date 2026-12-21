@@ -416,6 +416,43 @@ static void more_disks(void) {
     RemoveDirectoryA("v.dir");
 }
 
+/* 第三回: 組み合わせた属性、深い所の無いディレクトリの空き、隠しを消す・置き換える・写す先の残る属性。 */
+static void third(void) {
+    make("w.tmp");
+    CreateDirectoryA("w.dir", NULL);
+    set("combo.dir_temporary_readonly", "w.dir", 0x101u);
+    set("combo.dir_temporary_normal", "w.dir", 0x180u);
+    set("combo.file_normal_hidden", "w.tmp", 0x82u);
+    SetFileAttributesA("w.tmp", 0x6u);
+    created_with("combo.over_hidden_system.hidden_only", 2u, 0x2u);
+    created_with("combo.over_hidden_system.both", 2u, 0x6u);
+    SetFileAttributesA("f.tmp", 0x2000u);
+    created_with("combo.over_not_indexed.plain", 2u, 0x80u);
+    SetFileAttributesA("f.tmp", 0x80u);
+    DeleteFileA("f.tmp");
+    SetFileAttributesA("w.tmp", 0x2u);
+    SetLastError(MARK);
+    answer("combo.delete_hidden", (DWORD)DeleteFileA("w.tmp"));
+    make("x.tmp");
+    make("y.tmp");
+    SetFileAttributesA("x.tmp", 0x2u | 0x2000u);
+    SetFileAttributesA("y.tmp", 0x2000u | 0x1000u);
+    SetLastError(MARK);
+    answer("combo.copy_hidden_onto_marked", (DWORD)CopyFileA("x.tmp", "y.tmp", FALSE));
+    attributes_of("combo.copy_hidden_onto_marked.to", "y.tmp");
+    SetFileAttributesA("x.tmp", 0x1u);
+    SetFileAttributesA("y.tmp", 0x80u);
+    SetLastError(MARK);
+    answer("combo.replace_with_readonly_source", (DWORD)MoveFileExA("x.tmp", "y.tmp", 1u));
+    attributes_of("combo.replace_with_readonly_source.to", "y.tmp");
+    SetFileAttributesA("y.tmp", 0x80u);
+    DeleteFileA("x.tmp");
+    DeleteFileA("y.tmp");
+    RemoveDirectoryA("w.dir");
+    free_space("disk.missing_deeper", "C:\\nothing-here-sake\\deeper\\");
+    free_space("disk.missing_relative", "nothing-here-sake");
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fileattr: start\r\n");
@@ -427,6 +464,7 @@ void entry(void) {
     creations();
     targets();
     more_disks();
+    third();
     DeleteFileA("a.tmp");
     DeleteFileA("b.tmp");
     DeleteFileA("c.tmp");
