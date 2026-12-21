@@ -155,9 +155,9 @@
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
 
-## 見える親の中の子を見せる・隠す・壊す順 (808、2026-12-21。sake は断る)
+## 見える親の中の子を見せる・隠す・壊す順 (guest/childshow・mcivideo.golden、2026-12-21)
 
-golden には入れていない (他のプロセスに最後のエラーを書き換えられる)。測った順だけを残す。
+最後のエラーは他のプロセスに書き換えられることがあるので golden では書かない。
 
 - SW_SHOW: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED (0x1857)。0 を返す。最初の
   WM_PAINT の中で WM_NCPAINT (1) と WM_ERASEBKGND が来る。UpdateWindow(子) は親の更新の領域から子の下を除く。
