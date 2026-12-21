@@ -1,5 +1,5 @@
 /* W のウィンドウの手続きに届くメッセージを、入れ子の深さをつけて全て書く。書き方は guest/showpopcap.c と同じ
- * (DC・スレッドの番号・CREATESTRUCT の番地などの実行ごとに変わる値は書かない)。既定の処理は DefWindowProcW。 */
+ * (DC・スレッドの番号・CREATESTRUCT や文字の入れ物の番地などの実行ごとに変わる値は書かない)。既定の処理は DefWindowProcW。 */
 #ifndef SAKE_GUEST_PROCLOG_H
 #define SAKE_GUEST_PROCLOG_H
 
@@ -20,6 +20,8 @@
 #define WM_GETICON 0x007Fu
 #define WM_STYLECHANGING 0x007Cu
 #define WM_STYLECHANGED 0x007Du
+#define WM_IME_REQUEST 0x0288u
+#define SWP_NOZORDER 0x0004u
 
 static int depth;
 static HICON class_icon;
@@ -40,11 +42,11 @@ static inline void put_rect(const char *name, const RECT *rect) {
     put_hex((DWORD)rect->bottom);
 }
 
-/* UTF-16 の文字列の単位を全て書く。 */
+/* UTF-16 の文字列の単位を全て書く (NULL なら何も書かない)。 */
 static inline void put_wide(const char *name, const WCHAR *text) {
     put(name);
     put("=");
-    while (*text != 0) {
+    while (text != NULL && *text != 0) {
         put_hex(*text);
         put(".");
         text++;
@@ -80,7 +82,8 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         put_hex((DWORD)pos->cx);
         put(",");
         put_hex((DWORD)pos->cy);
-        put_value(" flags", pos->flags);
+        /* 済んだ知らせの SWP_NOZORDER は、他のプロセスのウィンドウとの Z 順が替わったかで実行ごとに変わるので外す。 */
+        put_value(" flags", msg == WM_WINDOWPOSCHANGED ? pos->flags & ~SWP_NOZORDER : pos->flags);
         put_value(" after", pos->after == NULL ? 0u : (pos->after == hwnd ? 1u : 2u));
         break;
     }
@@ -125,6 +128,8 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     case WM_ACTIVATEAPP:
     case WM_ERASEBKGND:
     case WM_PAINT:
+    case WM_GETTEXT:
+    case WM_IME_REQUEST:
     case 0x0094u:
     case 0x0095u:
         break;
