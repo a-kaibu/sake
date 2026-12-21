@@ -27,9 +27,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put_hex(msg);
     put(" error=");
     put_hex(GetLastError());
-    put(" wparam=");
-    put_hex(wparam);
-    if (msg != 0x0046u && msg != 0x0047u && msg != 0x001Cu) {
+    /* WM_ERASEBKGND の wParam は DC。 */
+    if (msg != 0x0014u) {
+        put(" wparam=");
+        put_hex(wparam);
+    }
+    if (msg != 0x0046u && msg != 0x0047u && msg != 0x001Cu && msg != 0x0014u) {
         put(" lparam=");
         put_hex((DWORD)lparam);
     }
