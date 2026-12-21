@@ -96,14 +96,31 @@ fn trailing_weights_trim() {
     let weights: [u8; 3] = kani::any();
     let count: usize = kani::any();
     kani::assume(count <= weights.len());
-    let Some(weights) = weights.get(..count) else { return };
+    let [first, second, third] = weights;
     let mut trailing = Trailing::new(default);
-    for &weight in weights {
-        trailing.push(weight);
+    if count > 0 {
+        trailing.push(first);
     }
-    let kept = weights.iter().rposition(|weight| *weight != default).map_or(0, |at| at + 1);
-    assert_eq!(trailing.bytes.as_slice(), weights.get(..kept).unwrap_or_default());
-    assert_eq!(trailing.pending, count - kept);
+    if count > 1 {
+        trailing.push(second);
+    }
+    if count > 2 {
+        trailing.push(third);
+    }
+
+    // All 0..=3 input lengths and all byte values still reach the real push.
+    // A fixed oracle avoids a second symbolic loop over that same prefix.
+    let expected: &[u8] = if count > 2 && third != default {
+        &weights
+    } else if count > 1 && second != default {
+        &weights[..2]
+    } else if count > 0 && first != default {
+        &weights[..1]
+    } else {
+        &[]
+    };
+    assert_eq!(trailing.bytes.as_slice(), expected);
+    assert_eq!(trailing.pending, count - expected.len());
 }
 
 /// 932 の文字の問う順の番号は 0 から 11347 の重ならない番号で、932 の文字でない値は番号を持たない。
