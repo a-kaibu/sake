@@ -1307,6 +1307,8 @@ sake::guests showcursor::any_working_host_matches_windows
 sake::guests showcursor::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
+sake::guests showmoved::any_working_host_matches_windows
+sake::guests showmoved::the_default_host_matches_windows
 sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
 sake::guests showpoparea::any_working_host_matches_windows
