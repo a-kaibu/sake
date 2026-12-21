@@ -325,29 +325,29 @@ static void mouse(DWORD flags) {
 }
 #endif
 
-/* ボタン `id` の中ほどで左ボタンを押して離す。 */
-static void click(int id) {
-    HWND button = GetDlgItem(dialog, id);
+/* ボタン `id` の中ほどで左ボタンを押す (`down`) か離す。 */
+static void button(int id, int down) {
+    HWND target = GetDlgItem(dialog, id);
     RECT r;
 #if REAL_INPUT
-    GetWindowRect(button, &r);
-    SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-    mouse(MOUSEEVENTF_LEFTDOWN);
-    mouse(MOUSEEVENTF_LEFTUP);
+    if (down) {
+        GetWindowRect(target, &r);
+        SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    }
+    mouse(down ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP);
 #else
     LPARAM at;
-    GetClientRect(button, &r);
+    GetClientRect(target, &r);
     at = (LPARAM)(((DWORD)(r.bottom / 2) << 16) | (DWORD)(r.right / 2));
-    PostMessageA(button, WM_LBUTTONDOWN, 1, at);
-    PostMessageA(button, WM_LBUTTONUP, 0, at);
+    PostMessageA(target, down ? WM_LBUTTONDOWN : WM_LBUTTONUP, down ? 1 : 0, at);
 #endif
 }
 
 static void after_click(int id) {
-    HWND button = GetDlgItem(dialog, id);
-    line("check", (DWORD)SendMessageA(button, BM_GETCHECK, 0, 0));
-    line("check.state", (DWORD)SendMessageA(button, BM_GETSTATE, 0, 0));
-    line("button.style", (DWORD)GetWindowLongA(button, -16));
+    HWND target = GetDlgItem(dialog, id);
+    line("check", (DWORD)SendMessageA(target, BM_GETCHECK, 0, 0));
+    line("check.state", (DWORD)SendMessageA(target, BM_GETSTATE, 0, 0));
+    line("button.style", (DWORD)GetWindowLongA(target, -16));
     line("default.style", (DWORD)GetWindowLongA(GetDlgItem(dialog, 1), -16));
     line("active", (DWORD)(GetActiveWindow() == dialog));
     line("foreground", (DWORD)(GetForegroundWindow() == dialog));
@@ -355,6 +355,12 @@ static void after_click(int id) {
     word((DWORD)GetFocus());
     put("\r\n");
     line("defid", (DWORD)SendMessageA(dialog, DM_GETDEFID, 0, 0));
+}
+
+static void show(const char *name) {
+    if (PIXELS) {
+        pixels(name);
+    }
 }
 
 static void idle(void) {
@@ -374,25 +380,28 @@ static void idle(void) {
         word((DWORD)GetFocus());
         put("\r\n");
         line("face", GetSysColor(15));
-        if (PIXELS) {
-            pixels("first");
-        }
-        waiting = 1;
-        click(1101);
+        show("first");
+        button(1101, 1);
     } else if (stage == 2) {
         after_click(1101);
-        if (PIXELS) {
-            pixels("checked");
-        }
+        show("check.down");
         waiting = 1;
-        click(2);
+        button(1101, 0);
     } else if (stage == 3) {
-        after_click(2);
-        if (PIXELS) {
-            pixels("closed");
-        }
+        after_click(1101);
+        show("checked");
         waiting = 1;
-        click(1);
+        button(2, 1);
+        button(2, 0);
+    } else if (stage == 4) {
+        after_click(2);
+        show("closed");
+        button(1, 1);
+    } else if (stage == 5) {
+        after_click(1);
+        show("down");
+        waiting = 1;
+        button(1, 0);
     }
 }
 
