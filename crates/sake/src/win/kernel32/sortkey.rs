@@ -117,28 +117,21 @@ fn japanese_char(code: u16) -> Weight {
     JAPANESE_CHARS.binary_search_by_key(&code, |(measured, _)| *measured).ok().and_then(|at| JAPANESE_CHARS.get(at)).map_or(Weight::Unmeasured, |(_, weight)| *weight)
 }
 
-/// 列の文字ごとの重み (日本語の地域では 2 バイトの文字を一つにまとめる)。
+/// 列の `at` から始まる文字の重みとバイトの数 (日本語の地域では 2 バイトの文字を一つにまとめる)。
 ///
 /// # 契約
-/// - 拒む: 測っていない文字か、後ろのバイトの無い先頭のバイトを含めば `None`
-/// - 後: 文字の順の重み (`Unmeasured` を含まない) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 拒む: 列の終わり、測っていない文字、後ろのバイトの無い先頭のバイトは `None`
+/// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], CodePage) -> Option<Vec<Weight>>)]
-fn weights(text: &[u8], code_page: CodePage) -> Option<Vec<Weight>> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut bytes = text.iter().copied();
-    while let Some(byte) = bytes.next() {
-        let found = match code_page {
-            CodePage::Japanese if cp932::is_lead(byte) => japanese_char(u16::from_be_bytes([byte, bytes.next()?])),
-            CodePage::Japanese | CodePage::Western => weight(byte, code_page),
-        };
-        if found == Weight::Unmeasured {
-            return None;
-        }
-        out.push(found);
-    }
-    Some(out)
+#[flux_rs::sig(fn(&[u8], usize, CodePage) -> Option<(Weight, usize)>)]
+fn char_weight(text: &[u8], at: usize, code_page: CodePage) -> Option<(Weight, usize)> {
+    let byte = *text.get(at)?;
+    let (found, len) = match code_page {
+        CodePage::Japanese if cp932::is_lead(byte) => (japanese_char(u16::from_be_bytes([byte, *text.get(at.checked_add(1)?)?])), 2),
+        CodePage::Japanese | CodePage::Western => (weight(byte, code_page), 1),
+    };
+    if found == Weight::Unmeasured { None } else { Some((found, len)) }
 }
 
 /// 大文字の印 (大文字と小文字の重み)。
@@ -162,42 +155,130 @@ const MARKED_KANA: u8 = 0xC4;
 /// ひらがなの余りの重み。
 const HIRAGANA: u8 = 0xE4;
 
-/// 終わりの `default` を除いた重みの列。
-///
-/// # 契約
-/// - 後: 終わりが `default` でない (空もある) 前の部分 @kani(kana_extra_shape)
-///
-/// 篩型で絞らない: 重みは u8 の全ての値をとる
-#[flux_rs::sig(fn(Vec<u8>, u8) -> Vec<u8>)]
-fn trimmed(mut weights: Vec<u8>, default: u8) -> Vec<u8> {
-    while weights.last() == Some(&default) {
-        weights.pop();
-    }
-    weights
+/// 文字ごとの重みの列で、終わりの既定の重みを除いたもの (既定の重みは後ろに既定でない重みが来たときだけ書く)。
+#[derive(Debug)]
+struct Trailing {
+    /// 書いた重み (終わりは既定の重みでない)。
+    bytes: Vec<u8>,
+    /// まだ書いていない終わりの既定の重みの数。
+    pending: usize,
+    /// 既定の重み。
+    default: u8,
 }
 
-/// かなの余りの重み (かなが無ければ空)。
+impl Trailing {
+    /// 空の列。
+    ///
+    /// # 契約
+    /// - 後: 書いた重みも書いていない重みも無い @kani(trailing_weights_trim)
+    ///
+    /// 篩型で絞らない: 既定の重みは u8 の全ての値をとる
+    #[flux_rs::spec(fn(u8) -> Self)]
+    const fn new(default: u8) -> Self {
+        Self { bytes: Vec::new(), pending: 0, default }
+    }
+
+    /// 重みを一つ足す。
+    ///
+    /// # 契約
+    /// - 後: 既定の重みなら書かずに数え、他はそれまでの既定の重みを書いてから書く @kani(trailing_weights_trim)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 重みは u8 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Self, u8))]
+    fn push(&mut self, weight: u8) {
+        if weight == self.default {
+            self.pending = self.pending.saturating_add(1);
+        } else {
+            self.bytes.resize(self.bytes.len().saturating_add(self.pending), self.default);
+            self.pending = 0;
+            self.bytes.push(weight);
+        }
+    }
+}
+
+/// かなの大きさの余りの重み。
 ///
 /// # 契約
-/// - 後: かなが無ければ空、あれば「大きさの重み (終わりの C6 を除く)、FF、02、種類の重み (終わりの E4 を除く)、FF、FF」 @kani(kana_extra_shape) @test(sake::guests sortkeyja_matches_japanese_windows)
-#[flux_rs::sig(fn(&[Kana]) -> Vec<u8>)]
-fn kana_extra(kanas: &[Kana]) -> Vec<u8> {
-    if kanas.is_empty() {
-        return Vec::new();
-    }
-    let sizes = kanas.iter().map(|kana| match kana.size {
+/// - 後: 小さいかなは C4、他は C6 @kani(kana_extra_shape)
+#[flux_rs::sig(fn(KanaSize) -> u8{v: v == 0xC4 || v == 0xC6})]
+const fn size_weight(size: KanaSize) -> u8 {
+    match size {
         KanaSize::Normal => NORMAL_KANA,
         KanaSize::Small => MARKED_KANA,
-    });
-    let scripts = kanas.iter().map(|kana| match kana.script {
+    }
+}
+
+/// かなの種類の余りの重み。
+///
+/// # 契約
+/// - 後: カタカナは C4、ひらがなは E4 @kani(kana_extra_shape)
+#[flux_rs::sig(fn(Script) -> u8{v: v == 0xC4 || v == 0xE4})]
+const fn script_weight(script: Script) -> u8 {
+    match script {
         Script::Hiragana => HIRAGANA,
         Script::Katakana => MARKED_KANA,
-    });
-    let mut extra = trimmed(sizes.collect(), NORMAL_KANA);
+    }
+}
+
+/// かなごとの大きさの重み `sizes` と種類の重み `scripts` (かなの順、終わりの既定の重みを除いたもの) からの余りの重み。
+///
+/// # 契約
+/// - 後: かなが無ければ (`sizes` に何も足していなければ) 空、あれば「大きさの重み、FF、02、種類の重み、FF、FF」 @kani(kana_extra_shape) @test(sake::guests sortkeyja_matches_japanese_windows)
+///
+/// 篩型で絞らない: 重みは u8 の全ての値をとる
+#[flux_rs::spec(fn(Trailing, Trailing) -> Vec<u8>)]
+fn kana_extra(sizes: Trailing, scripts: Trailing) -> Vec<u8> {
+    if sizes.bytes.is_empty() && sizes.pending == 0 {
+        return Vec::new();
+    }
+    let mut extra = sizes.bytes;
     extra.extend([EXTRA_END, EXTRA_MARK]);
-    extra.extend(trimmed(scripts.collect(), HIRAGANA));
+    extra.extend(scripts.bytes);
     extra.extend([EXTRA_END, EXTRA_END]);
     extra
+}
+
+/// 一文字がキーの欄に足すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// 測っていない文字。
+    Unmeasured,
+    /// 特別の重みだけ (主の重みを持たない)。
+    Special([u8; 2]),
+    /// 主の重みを持つ文字: 主の重み、区別の重み、大文字と小文字の重み、かなならその大きさと種類の余りの重み。
+    Counted {
+        /// 主の重み。
+        primary: [u8; 2],
+        /// 区別の重み。
+        mark: u8,
+        /// 大文字と小文字の重み。
+        case: u8,
+        /// かなの大きさと種類の余りの重み。
+        kana: Option<(u8, u8)>,
+    },
+}
+
+/// 一文字の重み `weight` がキーの欄に足すもの。
+///
+/// # 契約
+/// - 後: 主の重みを持つ文字は区別の重み (濁音 05、他 02)、大文字と小文字の重み (大文字 12 で `ignore_case` なら 02、全角 03、他 02)、かなの余りの重み。特別の重みはそのまま @kani(sort_key_shape_and_case)
+fn part(weight: Weight, ignore_case: bool) -> Part {
+    let counted = |primary, mark, case| Part::Counted { primary, mark, case, kana: None };
+    match weight {
+        Weight::Unmeasured => Part::Unmeasured,
+        Weight::Special(weight) => Part::Special(weight),
+        Weight::Primary(primary) => counted(primary, PLAIN, PLAIN),
+        Weight::Upper(primary) => counted(primary, PLAIN, if ignore_case { PLAIN } else { UPPER }),
+        Weight::Wide(primary) => counted(primary, PLAIN, WIDE),
+        Weight::Kana(kana) => {
+            let mark = match kana.voicing {
+                Voicing::Plain => PLAIN,
+                Voicing::Voiced => VOICED,
+            };
+            Part::Counted { primary: kana.primary, mark, case: PLAIN, kana: Some((size_weight(kana.size), script_weight(kana.script))) }
+        }
+    }
 }
 
 /// バイトの列の並べ方のキー。
@@ -210,29 +291,29 @@ fn kana_extra(kanas: &[Kana]) -> Vec<u8> {
 #[flux_rs::sig(fn(&[u8], bool, CodePage) -> Option<Vec<u8>>)]
 pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
     let mut primary = Vec::new();
-    let mut marks = Vec::new();
-    let mut cases = Vec::new();
-    let mut kanas = Vec::new();
+    let mut marks = Trailing::new(PLAIN);
+    let mut cases = Trailing::new(PLAIN);
+    let mut sizes = Trailing::new(NORMAL_KANA);
+    let mut scripts = Trailing::new(HIRAGANA);
     let mut special = Vec::new();
     let mut counted: u16 = 0;
-    for found in weights(text, code_page)? {
-        let (weight, mark, case) = match found {
-            Weight::Unmeasured => return None,
-            Weight::Special(weight) => {
+    let mut at = 0;
+    while at < text.len() {
+        let (found, len) = char_weight(text, at, code_page)?;
+        at = at.saturating_add(len);
+        let (weight, mark, case) = match part(found, ignore_case) {
+            Part::Unmeasured => return None,
+            Part::Special(weight) => {
                 special.extend_from_slice(&u16::MAX.saturating_sub(counted).to_be_bytes());
                 special.extend_from_slice(&weight);
                 continue;
             }
-            Weight::Primary(weight) => (weight, PLAIN, PLAIN),
-            Weight::Upper(weight) => (weight, PLAIN, if ignore_case { PLAIN } else { UPPER }),
-            Weight::Wide(weight) => (weight, PLAIN, WIDE),
-            Weight::Kana(kana) => {
-                kanas.push(kana);
-                let mark = match kana.voicing {
-                    Voicing::Plain => PLAIN,
-                    Voicing::Voiced => VOICED,
-                };
-                (kana.primary, mark, PLAIN)
+            Part::Counted { primary, mark, case, kana } => {
+                if let Some((size, script)) = kana {
+                    sizes.push(size);
+                    scripts.push(script);
+                }
+                (primary, mark, case)
             }
         };
         primary.extend_from_slice(&weight);
@@ -242,11 +323,11 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> O
     }
     let mut key = primary;
     key.push(SEPARATOR);
-    key.extend(trimmed(marks, PLAIN));
+    key.extend(marks.bytes);
     key.push(SEPARATOR);
-    key.extend(trimmed(cases, PLAIN));
+    key.extend(cases.bytes);
     key.push(SEPARATOR);
-    key.extend(kana_extra(&kanas));
+    key.extend(kana_extra(sizes, scripts));
     key.push(SEPARATOR);
     key.extend_from_slice(&special);
     key.push(0);

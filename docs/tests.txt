@@ -1047,6 +1047,8 @@ sake::guests nls_matches_japanese_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
 sake::guests oemchar_matches_japanese_windows
+sake::guests oleinit::any_working_host_matches_windows
+sake::guests oleinit::the_default_host_matches_windows
 sake::guests olepicture::any_working_host_matches_windows
 sake::guests olepicture::the_default_host_matches_windows
 sake::guests onceadjust::any_working_host_matches_windows

@@ -1999,5 +1999,6 @@ codepage = 1252
 
 [[guest]]
 name = "oleinit"
-about = "OLE の初期化 (OleInitialize・OleUninitialize) と見えない窓を問うゲスト (`guest/oleinit.c`、体験版 206195984562 の使用許諾の表示の前)。"
+about = "OLE の初期化 (OleInitialize・OleUninitialize) と COM の初期化の回数の関わりを問うゲスト (`guest/oleinit.c`、体験版 206195984562 の使用許諾の表示の前)。"
+golden = true
 codepage = 1252

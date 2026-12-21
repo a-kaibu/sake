@@ -336,6 +336,20 @@ unsupported = []
 verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.again, uninit.extra"]
 
 [[api]]
+module = "ole32"
+name = "OleInitialize"
+contract = "予約の引数が NULL なら、呼んだスレッドの COM の初期化の回数を CoInitialize(NULL) と同じく一つ足して同じ答え (初めては S_OK と最後のエラー 0、二度目からは S_FALSE で最後のエラーを変えない) を返し、OLE の初期化の回数を一つ足す。"
+unsupported = ["Ole32Case::OleReservedArg", "Ole32Case::InitCountExhausted"]
+verified = ["oleinit.golden: ole.first, ole.second, co.after_ole, co.uninit"]
+
+[[api]]
+module = "ole32"
+name = "OleUninitialize"
+contract = "OLE の初期化の回数があれば一つ減らし、COM の初期化の回数を CoUninitialize と同じく一つ減らす (最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にする)。OLE も COM も初期化していないスレッドは何もしない。"
+unsupported = ["Ole32Case::OleUninitializeWithoutOle"]
+verified = ["oleinit.golden: ole.uninit.first, ole.uninit.second, ole.uninit.extra"]
+
+[[api]]
 module = "gdi32"
 name = "CombineRgn"
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0。"

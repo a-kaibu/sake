@@ -10,6 +10,8 @@ cases! {
         NotStream = "流れでないポインタ",
         NullHglobal = "NULL の HGLOBAL (新しく確保する)",
         NullOrUnwritableOut = "NULL か書けない出力先",
+        OleReservedArg = "OleInitialize の NULL でない予約の引数",
+        OleUninitializeWithoutOle = "OLE を初期化していないで COM を初期化しているスレッドの OleUninitialize",
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
         ReallocToZero = "ブロックの大きさ 0 への Realloc",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",

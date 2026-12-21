@@ -5,6 +5,10 @@
 //! - 予約の引数が NULL でなければ E_INVALIDARG で最後のエラーを 0 にする (初期化した後で測った)。
 //! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND にする。他の回と、初期化していない
 //!   スレッドの呼び出しは最後のエラーを変えない。
+//! - OleInitialize(NULL) と OleUninitialize (guest/oleinit.golden): COM の初期化の回数を CoInitialize と同じく足し引きし
+//!   (答えと最後のエラーも同じ: 初めては S_OK と 0、二度目からは S_FALSE で変えない、最後の一回の解放は ERROR_MOD_NOT_FOUND)、
+//!   OLE の初期化の回数を別に数える。OLE の初期化の後の CoInitialize は S_FALSE。OLE の回数が 0 で COM も初期化していない
+//!   スレッドの OleUninitialize は何もしない。
 //! - CoCreateGuid (guest/krkrmisc.golden): 版 4 (乱数) と RFC 4122 の変種の GUID を書いて S_OK、呼ぶごとに違う値。
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
@@ -25,9 +29,11 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// COM の初期化の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 5] = [
     api!(Ole32, "CoInitialize", co_initialize),
     api!(Ole32, "CoUninitialize", co_uninitialize),
+    api!(Ole32, "OleInitialize", ole_initialize),
+    api!(Ole32, "OleUninitialize", ole_uninitialize),
     api!(Ole32, "CoCreateGuid", co_create_guid),
 ];
 
@@ -40,6 +46,8 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 #[derive(Debug, Default)]
 pub struct Com {
     counts: BTreeMap<ThreadId, u32>,
+    /// スレッドごとの OLE の初期化の回数。
+    ole: BTreeMap<ThreadId, u32>,
     /// 作った GUID の数。
     guids: u64,
 }
@@ -131,13 +139,43 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let next = count.checked_add(1).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
+    initialize(ctx, API).map(Reply::Return)
+}
+
+/// COM の初期化の回数を一つ足す (CoInitialize(NULL) と OleInitialize(NULL))。
+///
+/// # 契約
+/// - 拒む: 回数が尽きれば `api` の `Unsupported`
+/// - 後: 初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 答えは HRESULT の S_OK か S_FALSE (ゲストへ返す語)
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
+fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<u32, End> {
+    let thread = ctx.thread();
+    let count = ctx.dll().co_init.counts.get(&thread).copied().unwrap_or(0);
+    let (next, answer) = init_step(count).ok_or(unsupported(api, Ole32Case::InitCountExhausted))?;
     ctx.dll_mut().co_init.counts.insert(thread, next);
-    if count != 0 {
-        return Ok(Reply::Return(S_FALSE));
+    if answer == S_OK {
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(S_OK))
+    Ok(answer)
+}
+
+/// 回数 `count` のスレッドの COM の初期化の次の回数と答え。
+///
+/// # 契約
+/// - 拒む: 回数が尽きていれば None
+/// - 後: 回数を一つ足し、初めて (0) なら S_OK、他は S_FALSE @kani(init_step_rule)
+///
+/// 篩型で絞らない: 回数は u32 の全ての値をとる
+#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
+const fn init_step(count: u32) -> Option<(u32, u32)> {
+    match count.checked_add(1) {
+        Some(next) => Some((next, if count == 0 { S_OK } else { S_FALSE })),
+        None => None,
+    }
 }
 
 /// # 契約
@@ -146,6 +184,18 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
+    uninitialize(ctx)?;
+    Ok(Reply::Return(0))
+}
+
+/// COM の初期化の回数を一つ減らす (CoUninitialize と OleUninitialize)。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
+fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), End> {
     let thread = ctx.thread();
     match ctx.dll_mut().co_init.counts.get(&thread).copied() {
         None | Some(0) => {}
@@ -157,8 +207,76 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
             ctx.dll_mut().co_init.counts.insert(thread, count.saturating_sub(1));
         }
     }
+    Ok(())
+}
+
+/// OleUninitialize がすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OleRelease {
+    /// OLE の回数を一つ減らし、COM の回数も一つ減らす。
+    Release,
+    /// OLE も COM も初期化していない: 何もしない。
+    Nothing,
+}
+
+/// OLE の回数 `ole` と COM の回数 `co` のスレッドの OleUninitialize。
+///
+/// # 契約
+/// - 拒む: OLE の回数が 0 で COM を初期化しているスレッドは `OleUninitializeWithoutOle` (測っていない)
+/// - 後: OLE の回数があれば `Release`、どちらも 0 なら `Nothing` @kani(ole_release_rule)
+///
+/// 篩型で絞らない: 回数は u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32) -> Result<OleRelease, Ole32Case>)]
+const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
+    match (ole, co) {
+        (0, 0) => Ok(OleRelease::Nothing),
+        (0, _) => Err(Ole32Case::OleUninitializeWithoutOle),
+        _ => Ok(OleRelease::Release),
+    }
+}
+
+/// # 契約
+/// - 拒む: NULL でない予約の引数 (測っていない)、回数が尽きれば `Unsupported`
+/// - 後: COM の初期化の回数を CoInitialize(NULL) と同じく足して同じ答え (初めては S_OK と最後のエラー 0、他は S_FALSE)、OLE の回数を一つ足す @test(sake::guests oleinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — COM の回数を足した後で止まる
+///
+/// 篩型で絞らない: 予約の引数はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "OleInitialize";
+    if reserved != 0 {
+        return Err(unsupported(API, Ole32Case::OleReservedArg));
+    }
+    let thread = ctx.thread();
+    let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
+    let next = ole.checked_add(1).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
+    let answer = initialize(ctx, API)?;
+    ctx.dll_mut().co_init.ole.insert(thread, next);
+    Ok(Reply::Return(answer))
+}
+
+/// # 契約
+/// - 拒む: OLE を初期化していないで COM を初期化しているスレッド (測っていない) は `Unsupported`
+/// - 後: OLE の回数を一つ減らし、COM の回数を CoUninitialize と同じく減らす (最後の一回は ERROR_MOD_NOT_FOUND)。どちらも初期化していないスレッドは何もしない @test(sake::guests oleinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — OLE の回数を減らした後で止まる
+fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
+    let co = ctx.dll().co_init.counts.get(&thread).copied().unwrap_or(0);
+    match ole_release(ole, co).map_err(|case| unsupported("OleUninitialize", case))? {
+        OleRelease::Nothing => {}
+        OleRelease::Release => {
+            ctx.dll_mut().co_init.ole.insert(thread, ole.saturating_sub(1));
+            uninitialize(ctx)?;
+        }
+    }
     Ok(Reply::Return(0))
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

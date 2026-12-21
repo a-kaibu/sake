@@ -51,9 +51,10 @@ crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二�
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 comctl_init_decision	1	InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
-sort_key_shape_and_case	12	sort_key の長さ 1 の全バイトと IGNORECASE の有無。測った ASCII の重みの形 (主・大小・特殊の欄と終端) を確かめる。測っていないバイトは None。
-sort_order_follows_primary_weights	12	測った ASCII 2 文字の全組の sort_key をバイトで比べた順が主の重みの順に従う。
-kana_extra_shape	10	sortkey::kana_extra: 二つまでの任意のかな (主の重み・濁点・大きさ・種類)。FF の数と欄の形、終わりの既定の値を除くこと
+sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
+sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
+trailing_weights_trim	5	sortkey::Trailing: 三つまでの任意の重みの列と既定の重み。書いた列は終わりの既定の重みを除いたもの
+kana_extra_shape	8	sortkey::kana_extra: 空の列と任意のかな一つ (主の重み・濁点・大きさ・種類)。四つの形の余りの重み
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
@@ -198,3 +199,5 @@ rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加�
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 file_attribute_bits_of_files	1	一時ファイルかの両方
 create_file_replaces_attributes	1	前にあったかと全ての開き方
+ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
+init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
