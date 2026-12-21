@@ -31,6 +31,8 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INVALID_SID
+    pub const INVALID_SID: WinError = WinError(1337);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
     /// ERROR_INSUFFICIENT_BUFFER

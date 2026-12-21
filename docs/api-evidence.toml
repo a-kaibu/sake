@@ -1498,3 +1498,15 @@ apis = ["user32!ChangeWindowMessageFilter", "user32!DisableProcessWindowsGhostin
 clauses = []
 kani = "user_message_filter_outcome"
 domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!AllocateAndInitializeSid", "advapi32!FreeSid"]
+clauses = []
+kani = "advapi_sid_layout"
+domain = "権限 6 バイト・数・部分 8 つの全ての値での SID のバイトの並び sid_bytes と大きさ sid_len (FreeSid は SID のブロックかを sid_len で確かめる)。ゲストのメモリとヒープの読み書きと Windows との照合は guest/sidcheck.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!CheckTokenMembership"]
+clauses = []
+kani = "advapi_token_member"
+domain = "トークンの所属"

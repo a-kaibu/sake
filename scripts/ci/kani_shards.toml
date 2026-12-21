@@ -123,6 +123,7 @@ proofs = [
     "sake:child_reported_exit_code",
     "sake:user_timer_is_new_after_the_check",
     "sake:user_visible_popup_measured",
+    "sake:advapi_sid_layout",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -256,5 +257,6 @@ proofs = [
     "sake:processor_wow64_answer",
     "sake:version_ex_tail",
     "sake:user_message_filter_outcome",
+    "sake:advapi_token_member",
   ],
 ]

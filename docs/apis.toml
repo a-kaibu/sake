@@ -8244,3 +8244,24 @@ name = "DisableProcessWindowsGhosting"
 contract = "応答しない窓を幽霊の窓に替える働きをプロセスで止める。sake は幽霊の窓を作らないので何も変えない。最後のエラーを変えない。"
 unsupported = []
 verified = ["noghost.golden: first.error, again.error"]
+
+[[api]]
+module = "advapi32"
+name = "AllocateAndInitializeSid"
+contract = "部分の数が 8 以下なら、版 1・数・権限・部分の SID (8 + 4 × 数 バイト) をプロセスのヒープに置き、番地を書いて TRUE (数 0 も)。最後のエラーは変えない。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID。"
+unsupported = ["Advapi32Case::UnreadableArgs", "Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver"]
+verified = ["sidcheck.golden: admins, users, power, count0, count9"]
+
+[[api]]
+module = "advapi32"
+name = "CheckTokenMembership"
+contract = "今のスレッドのトークン (NULL) は、管理者に上げていない普段の利用者と同じに、組み込みの Users に入り、Administrators (拒むためだけの組) と Power Users に入らない。入るかを書いて TRUE で、最後のエラーは変えない。"
+unsupported = ["Advapi32Case::OtherToken", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredMembership", "Advapi32Case::UnwritableReceiver"]
+verified = ["sidcheck.golden: admins, users, power"]
+
+[[api]]
+module = "advapi32"
+name = "FreeSid"
+contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
+unsupported = ["Advapi32Case::NotAllocatedSid"]
+verified = ["sidcheck.golden: admins, users, power"]

@@ -2234,3 +2234,9 @@ name = "noghost"
 about = "DisableProcessWindowsGhosting の後の最後のエラーを書くゲスト (`guest/noghost.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "sidcheck"
+about = "組み込みの Administrators・Users・Power Users の SID を作り、今のトークンの所属を問い、返すゲスト (`guest/sidcheck.c`、体験版 c02c の Inno Setup の子の管理者の確かめ)。"
+golden = true
+codepage = 1252
