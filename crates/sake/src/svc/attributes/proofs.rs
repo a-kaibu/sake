@@ -22,6 +22,8 @@ fn attributes_keep_only_settable_bits() {
     assert_eq!(Marks::file_or(Some(Marks::File(set)), created), set);
     assert_eq!(Marks::file_or(Some(Marks::Directory(set)), created), created);
     assert_eq!(Marks::file_or(None, created), created);
+    assert_eq!(Marks::File(set).is_fresh(), set == Attributes::FRESH_FILE);
+    assert_eq!(Marks::Directory(set).is_fresh(), set == Attributes::FRESH_DIRECTORY);
 }
 
 /// ファイルの答えは印が無いときだけ NORMAL で、NORMAL と他の印は並ばない。ディレクトリの答えはいつも DIRECTORY を持つ。

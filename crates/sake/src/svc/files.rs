@@ -117,10 +117,14 @@ impl Files {
     /// 道筋 `path` の名前の属性を `marks` にする (作ったとき、属性を変えたとき、写した先)。
     ///
     /// # 契約
-    /// - 後: `path` の印を `marks` にする @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 後: `path` の印を `marks` にする。作った直後の印 (覚えていない名前と同じ答え) なら覚えずに忘れる (表を伸ばさない) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.marks
     pub fn mark(&mut self, path: HostPath, marks: Marks) {
-        self.marks.insert(path, marks);
+        if marks.is_fresh() {
+            self.marks.remove(&path);
+        } else {
+            self.marks.insert(path, marks);
+        }
     }
 
     /// 道筋 `path` の名前の属性を忘れる (消したとき)。

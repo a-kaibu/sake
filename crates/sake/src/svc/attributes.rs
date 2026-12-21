@@ -145,6 +145,18 @@ pub enum Marks {
 }
 
 impl Marks {
+    /// 作った直後の印か (覚えていない名前と同じ答えになる)。
+    ///
+    /// # 契約
+    /// - 後: ファイルの `FRESH_FILE` かディレクトリの `FRESH_DIRECTORY` なら真 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
+    #[must_use]
+    pub const fn is_fresh(self) -> bool {
+        match self {
+            Self::File(marks) => marks.0 == Attributes::FRESH_FILE.0,
+            Self::Directory(marks) => marks.0 == Attributes::FRESH_DIRECTORY.0,
+        }
+    }
+
     /// 覚えている印 `marks` がファイルの印ならそれ、他 (ディレクトリの印か覚えていない名前) は `absent`。
     ///
     /// # 契約
