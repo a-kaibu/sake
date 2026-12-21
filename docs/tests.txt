@@ -206,12 +206,14 @@ sake-cpu::divide property::unsigned_division_is_exact_in_16_bits
 sake-cpu::divide property::unsigned_division_is_exact_in_32_bits
 sake-cpu::exec contract::a_block_limit_is_reached_at_its_count
 sake-cpu::exec contract::a_decoded_step_matches_the_plain_step
+sake-cpu::exec contract::a_failing_cmpxchg8b_changes_nothing_and_a_register_form_is_undefined
 sake-cpu::exec contract::a_faulting_call_does_not_push_the_return_address
 sake-cpu::exec contract::a_faulting_store_changes_nothing
 sake-cpu::exec contract::a_gate_stops_before_running_anything_there
 sake-cpu::exec contract::a_shift_count_uses_the_low_five_bits_of_ecx
 sake-cpu::exec contract::an_instruction_longer_than_fifteen_bytes_is_refused
 sake-cpu::exec contract::an_unmasked_x87_exception_records_the_eleven_bit_opcode
+sake-cpu::exec contract::cmpxchg8b_swaps_or_reads_the_pair_and_changes_only_zf
 sake-cpu::exec contract::cpuid_reports_only_the_implemented_features
 sake-cpu::exec contract::division_errors_say_why_and_leave_the_state
 sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute
@@ -647,6 +649,8 @@ sake::guests calinfo::any_working_host_matches_windows
 sake::guests calinfo::the_default_host_matches_windows
 sake::guests capture::any_working_host_matches_windows
 sake::guests capture::the_default_host_matches_windows
+sake::guests cas64::any_working_host_matches_windows
+sake::guests cas64::the_default_host_matches_windows
 sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows

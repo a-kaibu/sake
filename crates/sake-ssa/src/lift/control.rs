@@ -113,6 +113,7 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Pushad
             | Op::Popad
             | Op::Pushfd
@@ -232,6 +233,7 @@ impl Exec<'_> {
             | Op::Bswap { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
             | Op::Push { .. }

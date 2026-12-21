@@ -95,6 +95,53 @@ fn shift_counts_in_cl_use_the_low_byte_of_ecx() {
     assert_eq!(cpu.reg(Reg::Eax), 0x47, "8 << 3 と 0xE0000000 の上位 3 ビット");
 }
 
+/// CMPXCHG8B: EDX:EAX が 64 ビットの場所と等しければ ECX:EBX を書いて ZF を立て、上位か下位の一方でも違えば場所の値を
+/// EDX:EAX へ読んで ZF を下ろし、場所へは元の値を書く。他のフラグは変えない。LOCK と 0x66 は結果を変えない。
+#[test]
+fn cmpxchg8b_swaps_or_reads_the_pair_and_changes_only_zf() {
+    const AT: u32 = 0x1800;
+    const FOUND: [u32; 2] = [0x5566_7788, 0x1122_3344];
+    for code in [&[0x0F, 0xC7, 0x0F][..], &[0xF0, 0x0F, 0xC7, 0x0F], &[0x66, 0x0F, 0xC7, 0x0F]] {
+        for (low, high) in [(FOUND[0], FOUND[1]), (FOUND[0] ^ 1, FOUND[1]), (FOUND[0], FOUND[1] ^ 0x8000_0000)] {
+            for flags in [0, Flags::STATUS] {
+                let mut ram = Ram::new(code);
+                ram.bytes[0x800..0x804].copy_from_slice(&FOUND[0].to_le_bytes());
+                ram.bytes[0x804..0x808].copy_from_slice(&FOUND[1].to_le_bytes());
+                let mut cpu = fresh();
+                cpu.flags = Flags::from_bits(flags);
+                for (reg, value) in [(Reg::Eax, low), (Reg::Edx, high), (Reg::Ebx, 0xBBBB_BBBB), (Reg::Ecx, 0xCCCC_CCCC), (Reg::Edi, AT)] {
+                    cpu.set_reg(reg, value);
+                }
+                step(&mut cpu, &mut ram).unwrap();
+                let equal = [low, high] == FOUND;
+                let written = if equal { [0xBBBB_BBBB, 0xCCCC_CCCC] } else { FOUND };
+                assert_eq!([ram.u32_at(AT), ram.u32_at(AT + 4)], written, "{code:02x?} {low:#x} {high:#x}");
+                assert_eq!([cpu.reg(Reg::Eax), cpu.reg(Reg::Edx)], FOUND);
+                assert_eq!([cpu.reg(Reg::Ebx), cpu.reg(Reg::Ecx)], [0xBBBB_BBBB, 0xCCCC_CCCC]);
+                assert_eq!(cpu.flags.bits() & Flags::STATUS, flags & !Flags::ZF | if equal { Flags::ZF } else { 0 });
+                assert_eq!(ram.stores, 1, "違うときも元の値を書く");
+            }
+        }
+    }
+}
+
+/// CMPXCHG8B の場所が書けなければ、値が違うときもレジスタとフラグを変えずに失敗する。レジスタの形は定義されていない命令。
+#[test]
+fn a_failing_cmpxchg8b_changes_nothing_and_a_register_form_is_undefined() {
+    for (at, cause) in [(READ_ONLY + 8, Cause::Protection), (END + 8, Cause::NotPresent)] {
+        let mut ram = Ram::new(&[0x0F, 0xC7, 0x0F]);
+        let mut cpu = fresh();
+        cpu.set_reg(Reg::Edi, at);
+        cpu.set_reg(Reg::Eax, 7);
+        let before = cpu.clone();
+        assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Fault(MemFault { addr: at, access: Access::Write, cause })));
+        assert_eq!(cpu, before);
+        assert_eq!(ram.stores, 0);
+    }
+    let mut ram = Ram::new(&[0x0F, 0xC7, 0xC9]);
+    assert_eq!(step(&mut fresh(), &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
+}
+
 #[test]
 fn push_and_pop_move_the_stack_by_four() {
     // push 0x11223344; pop eax
@@ -258,11 +305,11 @@ fn unsupported_and_undefined_instructions_are_different() {
     let mut ram = Ram::new(&[0x0F, 0x0B]);
     let mut cpu = fresh();
     assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // CMPXCHG8B は、この実行器の対応範囲に無い (CPUID も CX8 を名乗らない)。
-    let mut ram = Ram::new(&[0x0F, 0xC7, 0x0E]);
+    // RDRAND は、この実行器の対応範囲に無い (CPUID も名乗らない)。
+    let mut ram = Ram::new(&[0x0F, 0xC7, 0xF0]);
     let mut cpu = fresh();
     let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0x0E][..]));
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0xF0][..]));
     // hlt は利用者のコードには許されない。
     let mut ram = Ram::new(&[0xF4]);
     let mut cpu = fresh();
@@ -287,8 +334,8 @@ fn fetching_past_the_end_of_memory_faults_as_execute() {
     assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
 }
 
-/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CMOV (CMOVE)・MMX (EMMS)・SSE (MOVAPS) は
-/// 解読でき、名乗らない CX8 (CMPXCHG8B) は扱わない命令になる。番号 0 は最大の番号 1 と
+/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CX8 (CMPXCHG8B)・CMOV (CMOVE)・MMX (EMMS)・
+/// SSE (MOVAPS) は解読できる。番号 0 は最大の番号 1 と
 /// 製造者の名前、範囲の外の番号は番号 1 と同じ表。
 #[test]
 fn cpuid_reports_only_the_implemented_features() {

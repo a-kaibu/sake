@@ -721,6 +721,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "cas64"
+about = "CMPXCHG8B の縦断シナリオのゲスト (`guest/cas64.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "vquery"
 about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
 golden = true

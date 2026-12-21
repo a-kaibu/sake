@@ -27,6 +27,7 @@ fn kind(op: &Op) -> &'static str {
         Op::Bswap { .. } => "Bswap",
         Op::Xadd { .. } => "Xadd",
         Op::Cmpxchg { .. } => "Cmpxchg",
+        Op::Cmpxchg8b { .. } => "Cmpxchg8b",
         Op::Setcc { .. } => "Setcc",
         Op::Cmov { .. } => "Cmov",
         Op::Push { .. } => "Push",

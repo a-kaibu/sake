@@ -142,6 +142,20 @@ impl<B: Bus> Ctx<'_, B> {
                     Done::store(self.write(width, dst, found))
                 }
             }
+            Op::Cmpxchg8b { mem } => {
+                let addr = address_of(self.old, mem);
+                let found = u64::from_le_bytes(self.load_array::<8>(addr)?);
+                let pair = |high: Reg, low: Reg| u64::from(self.old.reg(high)) << 32 | u64::from(self.old.reg(low));
+                let equal = pair(Reg::Edx, Reg::Eax) == found;
+                let written = if equal { pair(Reg::Ecx, Reg::Ebx) } else { found };
+                if !equal {
+                    let [a, b, c, d, e, f, g, h] = found.to_le_bytes();
+                    self.next.set_reg(Reg::Eax, u32::from_le_bytes([a, b, c, d]));
+                    self.next.set_reg(Reg::Edx, u32::from_le_bytes([e, f, g, h]));
+                }
+                self.next.flags = self.old.flags.with(Flags::ZF, if equal { Flags::ZF } else { 0 });
+                Done::store(Some(Store::bytes(addr, &written.to_le_bytes())))
+            }
             Op::Setcc { cond, dst } => {
                 let value = u32::from(cond.holds(self.old.flags));
                 Done::store(self.write(Width::W8, dst, value))
