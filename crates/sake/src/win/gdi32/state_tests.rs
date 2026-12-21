@@ -10,7 +10,7 @@ fn saved_states_restore_bitmap_owner() {
     let mut gdi = Gdi::default();
     let initial = gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None);
     let dc = gdi.insert(Object::Dc(initial)).expect("DC を登録できる");
-    let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: None };
+    let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: super::Spare::Zero };
     let bitmap = gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップを登録できる");
 
     // ビットマップを選んだ状態を保存し、既定のビットマップへ替える。
@@ -166,7 +166,7 @@ fn exhaustive_dc_bitmap_lifetimes() {
     let stock = gdi.default_bitmap();
     let dcs = [(); 2].map(|()| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
     let [a, b] = [(); 2].map(|()| {
-        let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: None };
+        let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: super::Spare::Zero };
         gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップ")
     });
     let mut histories = [vec![stock], vec![stock]];

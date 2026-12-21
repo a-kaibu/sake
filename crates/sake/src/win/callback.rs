@@ -107,6 +107,8 @@ pub enum Then {
     },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
+    /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
+    ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

@@ -138,7 +138,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         let layout = Layout::new(width, -height, Depth::Rgb32).unwrap();
         let mut expected: Vec<_> = (0..layout.width().saturating_mul(layout.height()))
             .map(|_| from_raw(next(), Depth::Rgb32, &[]).unwrap()).collect();
-        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone(), spare: None };
+        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone(), spare: crate::win::gdi32::Spare::Zero };
         let bitmap = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let untouched = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let pixels = Pixels::Device { bitmap, layout, format: Format::Screen };

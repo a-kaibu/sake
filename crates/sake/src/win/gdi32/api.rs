@@ -280,6 +280,22 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
     ctx.dll_mut().insert(Object::Bitmap(Bitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))
 }
 
+/// 下から上の 32 ビットの画素 0 の DIB のビットマップを作る (ImageList_Read の ILC_COLOR32 の絵)。
+///
+/// # 契約
+/// - 拒む: 並びを作れない大きさなら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: ビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保した後で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
+pub(in crate::win) fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
+    let layout = Layout::new(width.cast_signed(), height.cast_signed(), Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
+    let bits = dib_bits(ctx, layout)?;
+    Ok((insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette: Vec::new() })?, bits))
+}
+
 /// 下から上の 24 ビットの DIB のビットマップを作り、上から下の行の B G R の画素 `bgr` を書く
 /// (OleLoadPicture の絵。CreateDIBSection と同じ DIB で、行の終わりは 4 バイトへ揃える)。
 ///
@@ -393,7 +409,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
+pub(in crate::win) fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
     let object = Hgdi(object);
     if ctx.dll().is_stock(object) {
@@ -593,8 +609,9 @@ fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
 }
 
 /// # 契約
-/// - 拒む: 範囲が `table_range` の拒むものか、書けない出力先なら `End`
-/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す
+/// - 拒む: DC でない、ウィンドウか画面の DC、範囲が `table_range` の拒むものか、既定のビットマップの色表の外から始まる範囲、書けない出力先なら `End`
+/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す。`count` が 0 なら 0 を返し、最後のエラーは変えない。装置のビットマップと色表の無い DIB (16・24・32 ビット) は ERROR_INVALID_HANDLE で 0。
+///   既定のビットマップは黒と白の 2 色まで (数もその残りまでに切る) @test(sake::guests compatbits::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -602,6 +619,25 @@ fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
+    let current = dc_ref_of(ctx.dll(), API, dc)?;
+    let selected = current.bitmap().and_then(|bitmap| ctx.dll().bitmap(bitmap));
+    let tableless = match selected {
+        Some(Bitmap::Device(_)) => true,
+        Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
+        Some(Bitmap::Default) | None => false,
+    };
+    if count == 0 && selected.is_some() {
+        return Ok(Reply::Return(0));
+    }
+    if tableless {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    }
+    if matches!(selected, Some(Bitmap::Default)) {
+        let rest = super::device::MONO_TABLE.get(host_len(start)..).filter(|rest| !rest.is_empty()).ok_or(unsupported(API, Gdi32Case::RangeBeyondColorTable))?;
+        let written: Vec<u8> = rest.iter().take(host_len(count)).flat_map(|quad| quad.bytes()).collect();
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &written).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+        return Ok(Reply::Return(u32::try_from(written.len() / 4).unwrap_or(0)));
+    }
     let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
     let palette = match ctx.dll().bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
