@@ -2234,6 +2234,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dxmenuja"
+about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+
+[[guest]]
+name = "dxclick"
+about = "前面でない見えるモーダルのダイアログのボタンを本物の入力 (SendInput) で押すゲスト (`guest/dxclick.c`、体験版 4907 の起動メニュー)。"
+golden = true
+
+[[guest]]
 name = "dxsound"
 about = "音の圧縮の駆動部の列挙 (msacm32) と、ウィンドウへ知らせるミキサー (mixerOpen の CALLBACK_WINDOW) のゲスト (`guest/dxsound.c`、体験版 4907)。"
 golden = true
