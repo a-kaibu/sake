@@ -939,6 +939,8 @@ sake::guests gdiplg::any_working_host_matches_windows
 sake::guests gdiplg::the_default_host_matches_windows
 sake::guests gdipoly::any_working_host_matches_windows
 sake::guests gdipoly::the_default_host_matches_windows
+sake::guests gdipstart::any_working_host_matches_windows
+sake::guests gdipstart::the_default_host_matches_windows
 sake::guests gdirect::any_working_host_matches_windows
 sake::guests gdirect::the_default_host_matches_windows
 sake::guests gdirgn2::any_working_host_matches_windows

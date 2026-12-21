@@ -8622,3 +8622,17 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusStartup"
+contract = "起動の構造が NULL なら InvalidParameter (2)、版 1・2・3 でなければ UnsupportedGdiplusVersion (17)、版 1 で裏のスレッドを抑えて出力の構造が無ければ InvalidParameter で、どれも印と最後のエラーを変えない。他は 0 でない印を起動ごとに違う値で書き、起動の数を増やして Ok (0) を返す。数が 0 のときの起動だけが最後のエラーを 0 にする。裏のスレッドを抑えない起動は出力の構造を書かない。読み書きできない番地はゲストのメモリ例外。"
+unsupported = ["GdiplusCase::DebugCallback", "GdiplusCase::NullToken", "GdiplusCase::OwnThread", "GdiplusCase::TokensRunOut", "GdiplusCase::UnmeasuredVersion", "GdiplusCase::WatchedThreads"]
+verified = ["gdipstart.golden: null_input, null_input.error, null_input.token, version0 status, version2 status, version3 status, version4 status, version_most status, suppress_no_output status, first status, second status, differs, no_codecs status, restart status, restart.hook, restart.unhook, no_codecs_first status"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusShutdown"
+contract = "起動の数を一つ減らす (0 の印でも)。最後のエラーは変えない。"
+unsupported = ["GdiplusCase::NotRunning", "GdiplusCase::UnknownToken"]
+verified = ["gdipstart.golden: zero.running, third.stopped, second.stopped, first.stopped, restart.stopped, zero.stopped, no_codecs_first.stopped"]

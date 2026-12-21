@@ -2221,3 +2221,9 @@ name = "cursor8"
 about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipstart"
+about = "GDI+ の起動と終わり (GdiplusStartup・GdiplusShutdown) を確かめるゲスト (`guest/gdipstart.c`)。"
+golden = true
+codepage = 1252

@@ -12,6 +12,7 @@
 pub use super::kernel32::cases::Kernel32Case;
 pub use super::user32::cases::User32Case;
 pub use super::gdi32::cases::Gdi32Case;
+pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
 pub use super::winmm::cases::WinmmCase;
@@ -96,6 +97,8 @@ pub enum Case {
     User32(User32Case),
     /// gdi32 の使い方。
     Gdi32(Gdi32Case),
+    /// gdiplus の使い方。
+    Gdiplus(GdiplusCase),
     /// ddraw の使い方。
     Ddraw(DdrawCase),
     /// dsound の使い方。

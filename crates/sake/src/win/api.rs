@@ -52,6 +52,8 @@ pub enum Dll {
     Dsound,
     /// GDI。
     Gdi32,
+    /// GDI+。
+    Gdiplus,
     /// プロセス・スレッド・メモリ・ファイル。
     Kernel32,
     /// ネットワークの資源。
@@ -80,7 +82,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 19] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -95,6 +97,7 @@ impl Dll {
             Dll::Ddraw => "ddraw",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
+            Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
             Dll::Ole32 => "ole32",
@@ -126,6 +129,7 @@ impl Dll {
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
+            Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,

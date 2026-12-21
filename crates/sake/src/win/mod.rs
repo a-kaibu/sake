@@ -22,6 +22,7 @@ pub mod geom;
 mod division;
 mod exports;
 pub mod pixels;
+mod gdiplus;
 mod mpr;
 mod ws2_32;
 mod imm32;
@@ -342,6 +343,8 @@ pub struct Windows {
     advapi32: advapi32::Advapi32,
     /// kernel.appcore の状態 (無い)。
     appcore: appcore::Appcore,
+    /// gdiplus の状態 (起動の印)。
+    gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// ws2_32 の状態 (始めた数)。
@@ -553,6 +556,7 @@ impl Windows {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
             ws2_32: ws2_32::Ws2_32::default(),
