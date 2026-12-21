@@ -20,9 +20,16 @@ verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.cou
 [[api]]
 module = "gdi32"
 name = "AddFontResourceExA"
-contract = "ファイルのフォントの登録: 旗 0 か FR_PRIVATE で無いファイルの名前なら 0 と ERROR_FILE_NOT_FOUND。あるファイルはフォントの数を返すが、sake は中身を関数の中で読めないので扱わない。"
-unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::FileFontRegistration", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+contract = "ファイルのフォントの登録 (旗 0 か FR_PRIVATE、NULL の予約): 無いファイルの名前は 0 と ERROR_FILE_NOT_FOUND。あるファイルは FR_PRIVATE なら全体を読み終えてからフォントとして登録し (名前で選べる)、フォントの数 (OS/2 に cp932 のカバレッジがあれば 2、なければ 1) を返して最後のエラーを ERROR_FILE_NOT_FOUND にする。 名前は既定の ANSI コードページのバイト。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::PublicFileFont", "Gdi32Case::EmptyFontFile", "Gdi32Case::UnopenableFontFile", "Gdi32Case::FontFileReadFailed", "Gdi32Case::UnreadableTrueTypeFont", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["fontfile.golden: missing.private, missing.public"]
+
+[[api]]
+module = "gdi32"
+name = "AddFontResourceExW"
+contract = "ファイルのフォントの登録 (旗 0 か FR_PRIVATE、NULL の予約): 無いファイルの名前は 0 と ERROR_FILE_NOT_FOUND。あるファイルは FR_PRIVATE なら全体を読み終えてからフォントとして登録し (名前で選べる)、フォントの数 (OS/2 に cp932 のカバレッジがあれば 2、なければ 1) を返して最後のエラーを ERROR_FILE_NOT_FOUND にする。 名前は UTF-16。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::PublicFileFont", "Gdi32Case::EmptyFontFile", "Gdi32Case::UnopenableFontFile", "Gdi32Case::FontFileReadFailed", "Gdi32Case::UnreadableTrueTypeFont", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate"]
+verified = ["fontfilew.ja-golden: add, kz"]
 
 [[api]]
 module = "user32"
@@ -2133,6 +2140,13 @@ name = "GetTextMetricsA"
 contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォント (msgothic.ttc の面) は tmHeight = em の画素の数、tmAscent・tmAveCharWidth・tmMaxCharWidth は usWinAscent・xAvgCharWidth・head の xMax - xMin を (値 × 大きさ + em / 2) / em にした値、tmDescent は残り、行間と overhang は 0、太さは usWeightClass、縦横比 96、文字は 0・0xFF・1・2、tmPitchAndFamily は等幅 0x36・可変 0x27、tmCharSet は頼んだ文字集合。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined"]
 verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y", "sysfont.golden: pn10.tm, pn12.tm, pn24.tm, ph12.tm, gn10.tm, uin12.tm, uih16.tm, pn12sj.tm", "fontw.ja-golden: trial"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextMetricsW"
+contract = "TEXTMETRICW の 60 バイト (padding は 0) を書いて TRUE。LONG は GetTextMetricsA と同じ (登録したフォントの太さ 0 は OS/2 の usWeightClass)。文字は OS/2 の最初と最後、既定の文字 U+FF65、区切りの文字は最初が 0 なら 2・0x20 なら 0x20 (SHIFTJIS_CHARSET を頼んだときだけ測った)。形は PANOSE (2, 11) の ＭＳ ゴシック 0x36、等幅の (2, 0) は 0x06。文字集合は頼んだもの。NULL の DC は ERROR_INVALID_HANDLE で FALSE。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredWideMetrics"]
+verified = ["fontfilew.ja-golden: gothic, kz"]
 
 [[api]]
 module = "kernel32"
@@ -5186,9 +5200,16 @@ verified = ["gdifont.golden: rm, gone"]
 [[api]]
 module = "gdi32"
 name = "RemoveFontResourceExA"
-contract = "ファイルのフォントを外す: 旗 0 か FR_PRIVATE で無いファイルの名前なら 0 と ERROR_FILE_NOT_FOUND。あるファイルは扱わない (登録を扱わないので)。"
-unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::FileFontRegistration", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+contract = "ファイルのフォントを外す (旗 0 か FR_PRIVATE、NULL の予約): 同じ道筋の登録があれば一つ外して TRUE、無ければ (無いファイルも) 0。どちらも最後のエラーは ERROR_FILE_NOT_FOUND。 名前は既定の ANSI コードページのバイト。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["fontfile.golden: missing.remove"]
+
+[[api]]
+module = "gdi32"
+name = "RemoveFontResourceExW"
+contract = "ファイルのフォントを外す (旗 0 か FR_PRIVATE、NULL の予約): 同じ道筋の登録があれば一つ外して TRUE、無ければ (無いファイルも) 0。どちらも最後のエラーは ERROR_FILE_NOT_FOUND。 名前は UTF-16。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate"]
+verified = ["fontfilew.ja-golden: remove, remove.again"]
 
 [[api]]
 module = "gdi32"

@@ -255,10 +255,10 @@ impl Windows {
                     None => self.resume(env, thread, frame, 1),
                 }
             }
-            Pending::Profile { io, file: _, answer } => {
-                let Some(answer) = answer else { return Err(state("答えの決まっていない初期化ファイルの待機が解けた")) };
+            Pending::Whole { io, file: _, reader: _, answer } => {
+                let Some(answer) = answer else { return Err(state("答えの決まっていないファイル全体の読み込みの待機が解けた")) };
                 if !matches!(outcome, WaitOutcome::Signaled { .. }) {
-                    return Err(state("初期化ファイルの読み込みの待機が合図の他で解けた"));
+                    return Err(state("ファイル全体の読み込みの待機が合図の他で解けた"));
                 }
                 env.kernel.release_io(io)?;
                 self.core.transfers.remove(&io);
@@ -287,10 +287,14 @@ impl Windows {
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
         let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (eip, pending) = (entry.cpu.eip, entry.pending);
-        if let Some((Pending::Profile { io: waited, file, answer: None }, frame)) = pending {
-            let answer = super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), waited, file, outcome, data)?;
+        if let Some((Pending::Whole { io: waited, file, reader, answer: None }, frame)) = pending {
+            let at = api::At { thread, eip };
+            let answer = match reader {
+                Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+            };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-            entry.pending = Some((Pending::Profile { io: waited, file, answer: Some(answer) }, frame));
+            entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
             return Ok(());
         }
         let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
@@ -366,10 +370,13 @@ impl Windows {
                 self.core.files.end(key, 0, false, env.host);
             }
         }
-        if let Some((Pending::Profile { io, file, answer }, _)) = entry.pending {
-            // 初期化ファイルを読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+        if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
+            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
             self.core.transfers.remove(&io);
-            self.kernel32.profile_reads.remove(&io);
+            match reader {
+                Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
+                Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+            }
             if answer.is_none() {
                 self.core.files.end(file, 0, false, env.host);
                 self.core.files.close(file, env.host);
@@ -459,6 +466,7 @@ impl Windows {
         self.kernel32.allocations.clear();
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();
+        self.gdi32.font_reads.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }

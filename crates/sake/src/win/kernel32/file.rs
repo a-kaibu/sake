@@ -6,7 +6,7 @@
 
 use crate::win::cases::Kernel32Case;
 use kome::{
-    Deadline, Interruptible, IoId, IoLinks, WaitMode, WaitStart,
+    Deadline, Interruptible, IoId, IoLinks, IoOutcome, WaitMode, WaitStart,
 };
 
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -16,8 +16,8 @@ use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::Transfer;
-use crate::svc::files::FileKey;
+use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
+use crate::svc::files::{FileKey, Share};
 use sake_cpu::exec::Access;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -239,4 +239,87 @@ pub(in crate::win) fn issue(ctx: &mut Ctx<'_, '_, Kernel32>, outgoing: Outgoing,
     }
     ctx.parts().1.transfers.insert(io, thread);
     Ok(Some(io))
+}
+
+/// ファイル全体の読み込みを始めた結果 ([`read_whole`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Started {
+    /// ファイルが無い。
+    Missing,
+    /// 空のファイル (開いて閉じた)。
+    Empty,
+    /// 読み込みを出してスレッドを止めた: 要求と、開いたままのファイル。
+    Reading(IoId, FileKey),
+}
+
+/// ファイル全体の読み込みを始められない理由 (どれも Windows で測っていない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Unstarted {
+    /// 無いの他の理由で開けない (途中の無い道筋、ディレクトリ、アクセスの拒否)。
+    Unopenable,
+    /// 書くために開いているファイルと共有できない。
+    Shared,
+    /// 4 GiB を超える。
+    TooLarge,
+    /// kome の要求か待機を作れない。
+    NoResources,
+}
+
+/// 道筋 `path` のファイルを読むために開き、空でなければ全体の読み込みを出して呼び出し元のスレッドを止める
+/// (初期化ファイルとファイルのフォント)。読み終えたらスレッドの待ちの [`Pending::Whole`] で答える。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無い、または kome の失敗なら `End`
+/// - 後: 無いファイルは `Missing`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
+///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読み書きを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
+/// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+        Ok(opened) => opened,
+        Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),
+        Err(_) => return Ok(Err(Unstarted::Unopenable)),
+    };
+    // Windows が読むときの共有の条件は測っていないので、読み書きを許して開いているものとだけ並べる。
+    let share = Share { read: true, write: true, delete: false };
+    if ctx.core().files.conflicts(path, true, false, share) {
+        ctx.env().host.close(opened.file);
+        return Ok(Err(Unstarted::Shared));
+    }
+    let Ok(len) = u32::try_from(opened.len) else {
+        ctx.env().host.close(opened.file);
+        return Ok(Err(Unstarted::TooLarge));
+    };
+    if len == 0 {
+        ctx.env().host.close(opened.file);
+        return Ok(Ok(Started::Empty));
+    }
+    let key = ctx.parts().1.files.insert(opened.file, path.clone(), true, false, share, opened.len);
+    let outgoing = Outgoing::Storage(Transfer::Read { file: opened.file, offset: 0, len });
+    let Some(io) = issue(ctx, outgoing, Some(key))? else {
+        let (_, core, env) = ctx.parts();
+        core.files.close(key, env.host);
+        return Ok(Err(Unstarted::NoResources));
+    };
+    Ok(Ok(Started::Reading(io, key)))
+}
+
+/// 全体を読んだ要求の終端 `outcome` と中身 `data` から、読んだバイトを取り出す。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない転送量か転送量より短い中身なら `End`
+/// - 後: 失敗か取消の終端、またはファイルの表の長さと違う転送量 (読む途中で変わった) なら `None`。他は読んだバイト @test(sake::guests profile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
+    let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
+    Ok((transferred == expected).then_some(whole))
 }

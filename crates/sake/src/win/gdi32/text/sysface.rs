@@ -7,7 +7,7 @@
 use super::ttf::{Reader, character_map, tables_at};
 
 /// OS/2 の PANOSE の初めの二つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Panose {
     /// bFamilyType。
     pub family: u8,
@@ -16,7 +16,7 @@ pub struct Panose {
 }
 
 /// OS/2 の文字の範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CharRange {
     /// usFirstCharIndex。
     pub first: u16,

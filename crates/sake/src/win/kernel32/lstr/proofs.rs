@@ -6,7 +6,7 @@ use super::{Unit, backward_write};
 
 /// lstrcpyA と lstrcpyW の終わりの見分け: A は 1 バイトの 0 だけ (後ろのバイトは見ない)、W は 2 バイトとも 0。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(3)]
 fn lstrcpy_unit_ends() {
     let one: [u8; 2] = kani::any();
     assert_eq!(Unit::Byte.ends(one), one[0] == 0);

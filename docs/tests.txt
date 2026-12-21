@@ -833,6 +833,7 @@ sake::guests fontenum::any_working_host_matches_windows
 sake::guests fontenum::the_default_host_matches_windows
 sake::guests fontfile::any_working_host_matches_windows
 sake::guests fontfile::the_default_host_matches_windows
+sake::guests fontfilew_matches_japanese_windows
 sake::guests fonts::any_working_host_matches_windows
 sake::guests fonts::the_default_host_matches_windows
 sake::guests fontselect::any_working_host_matches_windows

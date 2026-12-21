@@ -824,10 +824,10 @@ kani = "registry_open_answers"
 domain = "RegOpenKeyA の空の名前と RegEnumValueA の値の無いキー"
 
 [[check]]
-apis = ["gdi32!AddFontResourceExA", "gdi32!RemoveFontResourceExA"]
+apis = ["gdi32!AddFontResourceExA", "gdi32!AddFontResourceExW", "gdi32!RemoveFontResourceExA", "gdi32!RemoveFontResourceExW"]
 clauses = []
 kani = "gdi_font_file_flags"
-domain = "AddFontResourceExA・RemoveFontResourceExA の測った旗"
+domain = "AddFontResourceEx・RemoveFontResourceEx (A と W) の測った旗"
 
 [[check]]
 apis = ["user32!CreateWindowExA"]
@@ -1242,3 +1242,9 @@ apis = ["gdi32!CreateFontIndirectW"]
 clauses = []
 kani = "gdi_font_padded"
 domain = "gdi32 の CreateFontIndirectW"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsW"]
+clauses = []
+kani = "gdi_system_wide_chars"
+domain = "gdi32 の GetTextMetricsW"

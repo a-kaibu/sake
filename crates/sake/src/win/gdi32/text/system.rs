@@ -114,6 +114,8 @@ pub struct Metrics {
     pub pitch_and_family: u8,
     /// tmCharSet (頼んだ lfCharSet)。
     pub charset: u8,
+    /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
+    pub char_range: CharRange,
 }
 
 /// ANSI_CHARSET。
@@ -142,14 +144,16 @@ pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
 ///
 /// Windows 実機 (guest/sysfont.golden): 文字と表示 (2)・普通のゴシック (11) の面は、等幅なら FF_MODERN、
 /// そうでなければ FF_SWISS に TMPF_FIXED_PITCH (可変の印) を付け、どちらも TMPF_VECTOR と TMPF_TRUETYPE を付ける。
+/// 文字と表示 (2)・飾りの形の指定の無い (0) 等幅の面 (guest/fontfilew.ja-golden の kz) は FF_DONTCARE に TMPF_VECTOR と
+/// TMPF_TRUETYPE。
 ///
 /// # 契約
-/// - 拒む: (2, 11) の他の PANOSE は測っていないので `None`
-/// - 後: 等幅は 0x36、そうでなければ 0x27 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 拒む: (2, 11) と等幅の (2, 0) の他は測っていないので `None`
+/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は表を引くだけ
 #[flux_rs::spec(fn(Panose, bool) -> Option<u8>)]
-pub(super) const fn pitch_and_family(panose: Panose, fixed: bool) -> Option<u8> {
+pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool) -> Option<u8> {
     /// TMPF_FIXED_PITCH (立っていれば可変の幅)。
     const VARIABLE: u8 = 0x01;
     /// TMPF_VECTOR と TMPF_TRUETYPE。
@@ -161,6 +165,7 @@ pub(super) const fn pitch_and_family(panose: Panose, fixed: bool) -> Option<u8> 
     match (panose.family, panose.serif, fixed) {
         (2, 11, true) => Some(MODERN | OUTLINE),
         (2, 11, false) => Some(SWISS | OUTLINE | VARIABLE),
+        (2, 0, true) => Some(OUTLINE),
         _ => None,
     }
 }
@@ -175,6 +180,29 @@ pub(super) const fn pitch_and_family(panose: Panose, fixed: bool) -> Option<u8> 
 #[flux_rs::spec(fn(CharRange) -> Option<[u8; 4]>)]
 pub(super) const fn chars(range: CharRange) -> Option<[u8; 4]> {
     if range.first == 0 && range.last >= 0xFF { Some([0, 0xFF, 1, 2]) } else { None }
+}
+
+/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と頼んだ文字集合から。
+///
+/// Windows 実機 (guest/fontfilew.ja-golden、SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz): 最初と最後は OS/2 のまま、
+/// 既定の文字は U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。
+///
+/// # 契約
+/// - 拒む: SHIFTJIS_CHARSET でない文字集合、最初が 0 と 0x20 でない面は測っていないので `None`
+/// - 後: (最初, 最後, 0xFF65, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows)
+///
+/// 篩型で絞らない: 整数は比べるだけ
+#[flux_rs::spec(fn(CharRange, u8) -> Option<[u16; 4]>)]
+pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8) -> Option<[u16; 4]> {
+    if charset != SHIFTJIS_CHARSET {
+        return None;
+    }
+    let brk = match range.first {
+        0 => 2,
+        0x20 => 0x20,
+        _ => return None,
+    };
+    Some([range.first, range.last, 0xFF65, brk])
 }
 
 /// 面と大きさ: 論理フォント `logical` の面と em の画素の数。
@@ -253,6 +281,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         chars: chars(found.char_range).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch).ok_or(SystemError::Unmeasured)?,
         charset: logical.charset(),
+        char_range: found.char_range,
     })
 }
 
