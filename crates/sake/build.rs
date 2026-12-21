@@ -24,6 +24,7 @@
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
 //!
+//! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //!
@@ -54,6 +55,8 @@ mod indexed;
 mod localenames;
 #[path = "build/menu.rs"]
 mod menu;
+#[path = "build/acm.rs"]
+mod acm;
 #[path = "build/mixer.rs"]
 mod mixer;
 #[path = "build/oem.rs"]
@@ -191,10 +194,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
+    let dxsound = guest.join("dxsound.golden");
+    emit(&out, &dxsound, "acm_table.rs", acm::generate)?;
     let dxfont = dxfont_tables(&guest, &out)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(dxfont);
     files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));

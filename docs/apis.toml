@@ -6284,9 +6284,9 @@ verified = ["mixer.golden: caps.small, caps, caps.handle"]
 [[api]]
 module = "winmm"
 name = "mixerGetLineControlsA"
-contract = "線の全てのコントロール (MIXER_GETLINECONTROLSF_ALL) の MIXERCONTROLA を表から並べて書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない)。最後のエラーは変えない。"
-unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ControlsOneByIdOrType", "WinmmCase::UnreadableLineControls", "WinmmCase::UnmeasuredControlsSize", "WinmmCase::MissingLineControl", "WinmmCase::ControlCountMismatch", "WinmmCase::UnwritableMixerControl"]
-verified = ["mixer.golden: controls, control"]
+contract = "線の全てのコントロール (MIXER_GETLINECONTROLSF_ALL) か、線の初めの、求めた種類のコントロール (ONEBYTYPE) の MIXERCONTROLA を表から並べて書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない)。最後のエラーは変えない。"
+unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ControlsOneById", "WinmmCase::UnreadableLineControls", "WinmmCase::UnmeasuredControlsSize", "WinmmCase::MissingLineControl", "WinmmCase::ControlCountMismatch", "WinmmCase::UnwritableMixerControl"]
+verified = ["mixer.golden: controls, control", "dxsound.golden: control, control.id"]
 
 [[api]]
 module = "winmm"
@@ -6307,13 +6307,13 @@ module = "winmm"
 name = "mixerOpen"
 contract = "装置の番号 0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする。0 でない番号は MMSYSERR_BADDEVICEID (最後のエラーは変えない)。"
 unsupported = ["WinmmCase::MixerWithoutDevice", "WinmmCase::NotifyOrObjectFlags", "WinmmCase::NullMixerOut", "WinmmCase::MixerHandlesExhausted", "WinmmCase::UnwritableMixerOut"]
-verified = ["mixer.golden: open.bad, open, open.again, keep.open"]
+verified = ["mixer.golden: open.bad, open, open.again, keep.open", "dxsound.golden: open.nowindow"]
 
 [[api]]
 module = "winmm"
 name = "mixerSetControlDetails"
 contract = "音量のコントロールの値を、Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残る)。範囲の外は覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
-unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ListTextOrObjectFlags", "WinmmCase::UnreadableControlDetails", "WinmmCase::UnmeasuredControlDetailsForm", "WinmmCase::SetMissingOrNonVolume", "WinmmCase::UnreadableControlDetailsValue"]
+unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ListTextOrObjectFlags", "WinmmCase::UnreadableControlDetails", "WinmmCase::UnmeasuredControlDetailsForm", "WinmmCase::SetMissingOrNonVolume", "WinmmCase::UnreadableControlDetailsValue", "WinmmCase::MixerNotice"]
 verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back"]
 
 [[api]]

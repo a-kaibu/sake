@@ -53,6 +53,15 @@ pub enum Then {
     },
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
+    /// acmDriverEnum の続き。
+    AcmEnum {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        instance: u32,
+        /// 次に呼ぶ駆動部の番号。
+        next: usize,
+    },
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。

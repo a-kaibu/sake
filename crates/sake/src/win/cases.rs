@@ -27,6 +27,7 @@ pub use super::imm32::cases::Imm32Case;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
 pub use super::d3d9::cases::D3d9Case;
+pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
@@ -129,4 +130,6 @@ pub enum Case {
     Usp10(Usp10Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
+    /// msacm32 の使い方。
+    Msacm32(Msacm32Case),
 }

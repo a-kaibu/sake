@@ -11,7 +11,7 @@
 
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -48,6 +48,9 @@ const MIXERR_INVALCONTROL: u32 = 0x401;
 const BY_DESTINATION: u32 = 0;
 const BY_SOURCE: u32 = 1;
 const BY_LINE_ID: u32 = 2;
+/// mixerGetLineControlsA の引き方 (MIXER_GETLINECONTROLSF_ALL・ONEBYTYPE)。
+const ALL_CONTROLS: u32 = 0;
+const BY_CONTROL_TYPE: u32 = 2;
 /// MIXERLINEA の fdwLine の源の印 (MIXERLINE_LINEF_SOURCE)。
 const LINE_SOURCE: u32 = 0x8000_0000;
 /// 音量のコントロール (MIXERCONTROL_CONTROLTYPE_VOLUME)。
@@ -61,6 +64,8 @@ const LIST_LEN: u32 = 24;
 const DETAILS_LEN: u32 = 24;
 /// MIXERCONTROLDETAILS の値の大きさ (MIXERCONTROLDETAILS_UNSIGNED)。
 const VALUE_LEN: u32 = 4;
+/// mixerOpen の、値が変わったことをウィンドウへ知らせる旗。
+const CALLBACK_WINDOW: u32 = 0x0001_0000;
 /// 最初の HMIXER と、その次への増え方。
 const FIRST_MIXER: u32 = 0x0000_E001;
 const MIXER_STEP: u32 = 2;
@@ -230,8 +235,8 @@ fn control(id: u32) -> Option<&'static Control> {
 /// プロセスのミキサーの状態。
 #[derive(Debug, Default)]
 pub struct Mixers {
-    /// 開いている HMIXER。
-    open: BTreeSet<u32>,
+    /// 開いている HMIXER から、値が変わったことを知らせるウィンドウ (0 は知らせない)。
+    open: BTreeMap<u32, u32>,
     /// 次の HMIXER (0 なら FIRST_MIXER)。
     next: u32,
     /// ゲストが変えたコントロールの値 (コントロールの番号から値)。無ければ表の初めの値。
@@ -280,7 +285,7 @@ fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<(), End>)]
 fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
-    if winmm.mixers.open.contains(&mixer) {
+    if winmm.mixers.open.contains_key(&mixer) {
         return Ok(());
     }
     Err(unsupported(api, WinmmCase::UnopenedMixer))
@@ -321,7 +326,7 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
 }
 
 /// # 契約
-/// - 拒む: 音の装置の無い機械、通知や MIXER_OBJECTF の指定、NULL か書けない出力先は `Unsupported`
+/// - 拒む: 音の装置の無い機械、CALLBACK_WINDOW でない通知や MIXER_OBJECTF の指定、NULL か書けない出力先は `Unsupported`
 /// - 後: 装置の番号が 0 でなければ MMSYSERR_BADDEVICEID (最後のエラーは変えない)。0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — HMIXER の値を使い切れば `End`
@@ -332,9 +337,11 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
     const API: &str = "mixerOpen";
     let (winmm, core, env) = ctx.parts();
     speakers(winmm, API)?;
-    if callback != 0 || instance != 0 || flags != 0 {
-        return Err(unsupported(API, WinmmCase::NotifyOrObjectFlags));
-    }
+    let window = match flags {
+        0 if callback == 0 && instance == 0 => 0,
+        CALLBACK_WINDOW if instance == 0 => callback,
+        _ => return Err(unsupported(API, WinmmCase::NotifyOrObjectFlags)),
+    };
     if id != 0 {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
@@ -348,7 +355,7 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
         return Err(unsupported(API, WinmmCase::UnwritableMixerOut));
     }
     mixers.next = next;
-    mixers.open.insert(handle);
+    mixers.open.insert(handle, window);
     let first = !mixers.opened;
     mixers.opened = true;
     if first {
@@ -366,7 +373,7 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll_mut().mixers.open.remove(&mixer) {
+    if ctx.dll_mut().mixers.open.remove(&mixer).is_some() {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
     Ok(Reply::Return(MMSYSERR_INVALHANDLE))
@@ -436,8 +443,8 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u3
 }
 
 /// # 契約
-/// - 拒む: 開いていない HMIXER、全て (MIXER_GETLINECONTROLSF_ALL) 以外の引き方、読めないか大きさの違う MIXERLINECONTROLSA、無い線、線のコントロールの数と違う数、148 でない MIXERCONTROLA の大きさ、書けない入れ物は `Unsupported`
-/// - 後: 線の全てのコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
+/// - 拒む: 開いていない HMIXER、番号 (MIXER_GETLINECONTROLSF_ONEBYID) の引き方、読めないか大きさの違う MIXERLINECONTROLSA、無い線、線に無い種類、引いたコントロールの数と違う数、148 でない MIXERCONTROLA の大きさ、書けない入れ物は `Unsupported`
+/// - 後: 線の全てのコントロールか、線の初めの、求めた種類のコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -447,18 +454,23 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     const API: &str = "mixerGetLineControlsA";
     let (winmm, core, env) = ctx.parts();
     opened(winmm, API, mixer)?;
-    if flags != 0 {
-        return Err(unsupported(API, WinmmCase::ControlsOneByIdOrType));
-    }
-    let [size, id, _, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
+    let [size, id, wanted, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
     if size != LIST_LEN || control_size != CONTROL_LEN {
         return Err(unsupported(API, WinmmCase::UnmeasuredControlsSize));
     }
     let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-    if usize::try_from(count).ok() != Some(line.controls.len()) {
+    let found = match flags {
+        ALL_CONTROLS => line.controls,
+        BY_CONTROL_TYPE => {
+            let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
+            line.controls.get(at..=at).unwrap_or(&[])
+        }
+        _ => return Err(unsupported(API, WinmmCase::ControlsOneById)),
+    };
+    if usize::try_from(count).ok() != Some(found.len()) {
         return Err(unsupported(API, WinmmCase::ControlCountMismatch));
     }
-    for (index, control) in (0u32..).zip(line.controls) {
+    for (index, control) in (0u32..).zip(found) {
         let at = index.checked_mul(CONTROL_LEN).and_then(|offset| array.checked_add(offset)).ok_or(unsupported(API, WinmmCase::UnwritableMixerControl))?;
         if !write_parts(core.process, env, at, &control.parts())? {
             return Err(unsupported(API, WinmmCase::UnwritableMixerControl));
@@ -509,7 +521,7 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
 }
 
 /// # 契約
-/// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値は `Unsupported`
+/// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値、ウィンドウへ知らせるミキサーが開いているときの変更は `Unsupported`
 /// - 後: 値が Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -525,6 +537,9 @@ fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     if !(control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value) {
         ctx.set_last_error(WinError::TOO_MANY_POSTS)?;
         return Ok(Reply::Return(MMSYSERR_NOERROR));
+    }
+    if ctx.dll().mixers.open.values().any(|window| *window != 0) {
+        return Err(unsupported(API, WinmmCase::MixerNotice));
     }
     ctx.dll_mut().mixers.values.insert(id, value);
     Ok(Reply::Return(MMSYSERR_NOERROR))
