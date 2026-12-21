@@ -82,10 +82,31 @@ verified = ["halftone.golden: screen made, object, entries, entry, delete, null 
 
 [[api]]
 module = "kernel32"
+name = "CreateEventW"
+contract = "CreateEventA と同じ (名前は UTF-16 で、A 版と同じ名前空間)。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
+verified = ["syncw.golden: event.named, event.named.again, event.named.a, event.named.upper, event.named.local, event.wide, event.wide.again, event.slash, event.empty, event.empty.again, event.manual.set, event.manual.unset, event.auto.set, event.auto.unset"]
+
+[[api]]
+module = "kernel32"
+name = "CreateSemaphoreW"
+contract = "CreateSemaphoreA と同じ (名前は UTF-16 で、A 版と同じ名前空間)。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
+verified = ["syncw.golden: semaphore.mono, semaphore.unity, semaphore.named, semaphore.named.empty, semaphore.on_event, semaphore.zero, semaphore.over, semaphore.negative, semaphore.one"]
+
+[[api]]
+module = "kernel32"
 name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
 verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "kernel32"
+name = "DuplicateHandle"
+contract = "現在のプロセスのハンドルの指すものの新しいハンドルを書いて TRUE (最後のエラーは変えない)。疑似ハンドルは本物のハンドルになる。DUPLICATE_CLOSE_SOURCE は元を閉じ、受け取り先が NULL なら元を閉じるだけ。無効な元と無効なプロセスは NULL を書いて FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::DuplicateUnmeasuredKind", "Kernel32Case::UnmeasuredDuplicateOptions", "Kernel32Case::DuplicateOtherProcess", "Kernel32Case::UnmeasuredRights"]
+verified = ["dupself.golden: copy.event, copy.semaphore, copy.mutex, copy.file, copy.thread, copy.worker, copy.process, copy.null, copy.closed, copy.event.close, close_only, no.target, bad.process"]
 
 [[api]]
 module = "kernel32"
@@ -131,6 +152,41 @@ verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.ge
 
 [[api]]
 module = "kernel32"
+name = "GetFileAttributesExW"
+contract = "GetFileExInfoStandard で、名前の指すものの属性・三つの時刻・長さ (ディレクトリは 0) を書いて TRUE (最後のエラーは変えない)。名前の誤りと無いものは GetFileAttributesW と同じエラーで FALSE。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+verified = ["attrex.golden: null.ex, null.ex.error, time, time.same"]
+
+[[api]]
+module = "kernel32"
+name = "GetFileInformationByHandle"
+contract = "開いているファイルの属性・三つの時刻・ボリュームの番号・長さ・リンクの数・ファイルの番号を書いて TRUE (最後のエラーは変えない)。同じファイルを開いたハンドルは同じ番号。ファイルでないハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+verified = ["fileinfo.golden: info.empty, info.written, info.again, info.other, info.readonly, info.event, info.closed, info.invalid, info.null, same.index, same.index.other, same.volume"]
+
+[[api]]
+module = "kernel32"
+name = "GetFileTime"
+contract = "開いているファイルの作った時刻・読んだ時刻・書いた時刻を、NULL でない受け取り先へ書いて TRUE (最後のエラーは変えない)。消したか移した名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+verified = ["filetimes.golden: null.all, null.access, event, event.error, invalid, invalid.error, remake.deleted.number, remake.moved.number, copy.over.number, move.replace.number"]
+
+[[api]]
+module = "kernel32"
+name = "GetFullPathNameW"
+contract = "名前を現在のディレクトリから読んで `.` と `..` を畳んだ完全な名前を UTF-16 で書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (区切りで終われば NULL)、長さを返す。収まらなければ終わりの 0 を含めた長さを返す。装置の名前 (nul・con・com1 など) は \\\\.\\ を付けた名前。空の名前と NULL は 0 と ERROR_INVALID_NAME。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::UnmeasuredDeviceFullName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::InvalidName", "Kernel32Case::UnreadableName"]
+verified = ["fullpathw.golden: null, null.error, empty, empty.error, empty.first"]
+
+[[api]]
+module = "kernel32"
+name = "GetHandleInformation"
+contract = "ハンドルの旗 (引き継ぐなら HANDLE_FLAG_INHERIT) を書いて TRUE (最後のエラーは変えない)。"
+unsupported = ["Kernel32Case::InformationOfNoHandle"]
+verified = ["dupself.golden: copy.event, copy.file, copy.thread"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemDirectoryA"
 contract = "C:\\Windows\\system32 を GetWindowsDirectoryA と同じ入れ物の決まりで書く。足りなければ終わりの 0 を含む長さを返して何も書かない。最後のエラーは変えない。"
 unsupported = []
@@ -147,7 +203,7 @@ verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, 
 module = "kernel32"
 name = "GetTempPathA"
 contract = "環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値の完全な名前 (区切りを \\ にし、名前の書いたドライブの文字を保つ)、どれも無ければ C:\\Windows に、区切りで終わらなければ \\ を足した名前を書く。存在しないディレクトリでもそのまま。入れ物の決まりは GetWindowsDirectoryA と同じ (足りなければ終わりの 0 を含む長さを返して何も書かない)。最後のエラーは変えない。"
-unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::RootFullName", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
+unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932", "Kernel32Case::UnmeasuredDeviceFullName"]
 verified = ["temppath.golden: path.none, path.userprofile, path.temp, path.temp_slash, path.tmp, path.tmp_forward, size.0x00000000, size.0x00000008, size.0x00000009, size.0x0000000a"]
 
 [[api]]
@@ -217,8 +273,15 @@ verified = ["lcmapex.golden: ex.en-US.lower, ex.ja-JP.upper, ex.system.lower, ex
 module = "kernel32"
 name = "LoadLibraryExW"
 contract = "Windows で測った名前 (api-ms-win-*・ext-ms-win-* と kernel32・kernelbase・user32・advapi32) は測った行き先の DLL (kernel32・kernelbase・kernel.appcore・combase・user32・advapi32) を読み込んだ数を増やしてハンドルを返し、最後のエラーを測ったとおりにする (winrt は ERROR_FILE_NOT_FOUND、user32 の LOAD_LIBRARY_SEARCH_SYSTEM32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない)。読み込んだゲストの DLL と実行ファイルはその基底、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。"
-unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll"]
+unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ApisetHostMaybeLoaded"]
 verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime-l1-1-1, api-ms-win-appmodel-runtime-l1-1-2, api-ms-win-core-datetime-l1-1-1, api-ms-win-core-fibers-l1-1-1, api-ms-win-core-file-l1-2-2, api-ms-win-core-file-l2-1-1, api-ms-win-core-localization-l1-2-1, api-ms-win-core-localization-obsolete-l1-2-0, api-ms-win-core-processthreads-l1-1-2, api-ms-win-core-string-l1-1-0, api-ms-win-core-synch-l1-2-0, api-ms-win-core-synch-l1-2-0.dll, api-ms-win-core-sysinfo-l1-2-1, api-ms-win-core-winrt-l1-1-0, api-ms-win-core-xstate-l2-1-0, api-ms-win-rtcore-ntuser-window-l1-1-0, api-ms-win-security-systemfunctions-l1-1-0, ext-ms-win-kernel32-package-current-l1-1-0, ext-ms-win-ntuser-dialogbox-l1-1-0, ext-ms-win-ntuser-windowstation-l1-1-0, kernel32, kernel32.dll, kernelbase, nosuch-sake-module, user32", "apisetcom.golden: load"]
+
+[[api]]
+module = "kernel32"
+name = "SetFilePointerEx"
+contract = "ファイルの位置を始め・今の位置・終わりから 64 ビットの距離だけ動かし、受け取り先が NULL でなければ新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、ファイルでないハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+verified = ["fileinfo.golden: move.start, move.begin3, move.current2, move.back1, move.end, move.end-2, move.past, move.past4g, move.huge, move.huge.current, move.negative, move.negative.current, move.negative.null, move.method3, move.null, move.event"]
 
 [[api]]
 module = "kernel32"
@@ -233,6 +296,41 @@ name = "lstrcmpiA"
 contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。932 の設定で ASCII でない文字を含む列は、808 で測った一文字ずつの主の重み (guest/sortkey932.txt) を並べた列の順で決まるときだけ答える。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
 verified = ["trialmisc.golden: cmpi.same_case, cmpi.less, cmpi.greater, cmpi.letters, cmpi.empty, cmpi.prefix, cmpi.prefix_rev, cmpi.longer, cmpi.underscore, cmpi.hyphen, cmpi.hyphen_rev, cmpi.digit, cmpi.space, cmpi.bracket, cmpi.dot_ext, cmpi.null_left, cmpi.null_right, cmpi.null_both", "sortkeyja.ja-golden: cmp.Path, cmp.SavePath, cmp.Silent, cmp.Overwrite, cmp.Title, cmp.Text, cmp.License, cmp.Setup, cmp.Presetup, cmp.TempMode, cmp.Shortcut, cmp.Delete, cmp.ExtSign"]
+
+[[api]]
+module = "user32"
+name = "EnumDisplayDevicesA"
+contract = "名前が NULL なら画面の装置、\\\\.\\DISPLAY1 ならつながるモニターの、番号 0 の名前・説明・旗・識別・鍵を書いて TRUE。他の番号と知らない名前は cb の他を 0 にして FALSE (最後のエラーは変えない)。"
+unsupported = ["User32Case::DisplayDeviceFlags", "User32Case::DisplayDeviceSize", "User32Case::UnreadableStructOut", "User32Case::UnreadableName", "User32Case::UnwritableReceiver"]
+verified = ["deskname.golden: adapter.0, adapter.1000, adapter.name, monitor.0, monitor.100, monitor.lower"]
+
+[[api]]
+module = "user32"
+name = "GetProcessWindowStation"
+contract = "プロセスのウィンドウステーションの、いつも同じハンドル。最後のエラーは変えない。"
+unsupported = []
+verified = ["deskname.golden: station.null, station.again, station.error, station.desktop"]
+
+[[api]]
+module = "user32"
+name = "GetThreadDesktop"
+contract = "プロセスのスレッドの番号なら、いつも同じデスクトップのハンドル。0 は NULL。どちらも最後のエラーは変えない。"
+unsupported = ["User32Case::DesktopOfOtherThread"]
+verified = ["deskname.golden: desktop.null, desktop.again, desktop.error, desktop.no_thread, desktop.no_thread.error"]
+
+[[api]]
+module = "user32"
+name = "GetUserObjectInformationA"
+contract = "ANSI で、デスクトップ (Default) かウィンドウステーション (WinSta0) の名前 (UOI_NAME) か種類 (UOI_TYPE) を書き、要る大きさを書いて TRUE (最後のエラーは変えない)。入らなければ UTF-16 の大きさを書いて ERROR_INSUFFICIENT_BUFFER で FALSE。無効なハンドルは ERROR_INVALID_HANDLE。"
+unsupported = ["User32Case::InformationOfOtherObject", "User32Case::OtherObjectInformation", "User32Case::UnwritableReceiver"]
+verified = ["deskname.golden: desktop.a, desktop.a.size, desktop.a.small, desktop.a.exact, desktop.a.type, station.a, station.a.size"]
+
+[[api]]
+module = "user32"
+name = "GetUserObjectInformationW"
+contract = "UTF-16 で、デスクトップ (Default) かウィンドウステーション (WinSta0) の名前 (UOI_NAME) か種類 (UOI_TYPE) を書き、要る大きさを書いて TRUE (最後のエラーは変えない)。入らなければ UTF-16 の大きさを書いて ERROR_INSUFFICIENT_BUFFER で FALSE。"
+unsupported = ["User32Case::InformationOfOtherObject", "User32Case::OtherObjectInformation", "User32Case::UnwritableReceiver"]
+verified = ["deskname.golden: desktop.w, desktop.w.size, desktop.w.small, desktop.w.exact, desktop.w.type, station.w, station.w.size"]
 
 [[api]]
 module = "user32"
@@ -368,7 +466,7 @@ verified = ["frame.golden: sdl, placed, screen.gone"]
 module = "kernel32"
 name = "CloseHandle"
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。"
-unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:"]
 
 [[api]]
@@ -382,8 +480,15 @@ verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, g
 module = "ole32"
 name = "CoInitialize"
 contract = "スレッドごとに初期化の回数を数える。予約の引数が NULL なら回数を足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない)。NULL でなければ E_INVALIDARG と最後のエラー 0 (初期化した後)。"
-unsupported = ["Ole32Case::ReservedOnUninitializedThread", "Ole32Case::InitCountExhausted"]
+unsupported = ["Ole32Case::ReservedOnUninitializedThread", "Ole32Case::InitCountExhausted", "Ole32Case::SingleOnMultiThread"]
 verified = ["coinit.golden: init.first, init.second, init.reserved, init.again"]
+
+[[api]]
+module = "ole32"
+name = "CoInitializeEx"
+contract = "予約の引数が NULL なら、旗の種類 (COINIT_APARTMENTTHREADED があれば一本、無ければ複数) でスレッドの初期化の回数を足す。初めては S_OK、同じ種類の二度目からは S_FALSE、違う種類は RPC_E_CHANGED_MODE で数えない。"
+unsupported = ["Ole32Case::ReservedGivenToEx", "Ole32Case::OtherInitFlags", "Ole32Case::InitCountExhausted"]
+verified = ["winrtinit.golden: sta.first, sta.ole1dde, sta.to_mta, sta.end.1, sta.end.2, mta.first, mta.again, mta.to_sta, mta.end.1, mta.end.2, mta.end.extra"]
 
 [[api]]
 module = "ole32"
@@ -396,7 +501,7 @@ verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.a
 module = "ole32"
 name = "OleInitialize"
 contract = "予約の引数が NULL なら、呼んだスレッドの COM の初期化の回数を CoInitialize(NULL) と同じく一つ足して同じ答え (初めては S_OK と最後のエラー 0、二度目からは S_FALSE で最後のエラーを変えない) を返し、OLE の初期化の回数を一つ足す。"
-unsupported = ["Ole32Case::OleReservedArg", "Ole32Case::InitCountExhausted"]
+unsupported = ["Ole32Case::OleReservedArg", "Ole32Case::InitCountExhausted", "Ole32Case::SingleOnMultiThread"]
 verified = ["oleinit.golden: ole.first, ole.second, co.after_ole, co.uninit"]
 
 [[api]]
@@ -619,7 +724,6 @@ name = "CreateMutexA"
 contract = "NULL と空の名前は名前の無い mutex。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again", "trialmisc.golden: mutex.create_local", "semname.golden: mutex_name"]
-
 
 [[api]]
 module = "kernel32"
@@ -919,7 +1023,6 @@ unsupported = [
     "Kernel32Case::PathWithoutName",
 ]
 verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
-
 
 [[api]]
 module = "kernel32"
@@ -1235,7 +1338,6 @@ name = "FileTimeToLocalFileTime"
 contract = "UTC の FILETIME からホストの今のずれ (分) を引いて書き、TRUE。64 ビットで回る。最後のエラーは変えない。"
 unsupported = []
 verified = ["clock.golden: local.now, local.now.back, local.fixed, local.fixed.back"]
-
 
 [[api]]
 module = "kernel32"
@@ -1708,7 +1810,7 @@ verified = ["environ.golden: get.length, get.value, get.error, reset.length, res
 module = "kernel32"
 name = "GetExitCodeThread"
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
@@ -1732,21 +1834,21 @@ verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.m
 module = "kernel32"
 name = "GetFileSize"
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileType"
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::RegistryKeyHandle"]
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -1755,7 +1857,6 @@ name = "GetFileVersionInfoA"
 contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::MissingFile", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
 verified = ["krkrpaths.golden: info, info.error, small, small.error"]
-
 
 [[api]]
 module = "version"
@@ -1796,16 +1897,7 @@ verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindo
 module = "kernel32"
 name = "GetFullPathNameA"
 contract = "名前を CreateFileA と同じく現在のディレクトリ (始めは C:\\、SetCurrentDirectoryA で移る) から読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
-unsupported = [
-    "Kernel32Case::NullName",
-    "Kernel32Case::NameOverMaxPath",
-    "Kernel32Case::NullBuffer",
-    "Kernel32Case::InvalidName",
-    "Kernel32Case::RootFullName",
-    "Kernel32Case::CharNotIn1252",
-    "Kernel32Case::CharOutsideBmp",
-    "Kernel32Case::CharNotIn932",
-]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullBuffer", "Kernel32Case::InvalidName", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932", "Kernel32Case::UnmeasuredDeviceFullName"]
 verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
 [[api]]
@@ -2127,7 +2219,7 @@ verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc
 module = "kernel32"
 name = "GetProcessAffinityMask"
 contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
-unsupported = ["Kernel32Case::WithoutQueryInformation", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::UnwritableOut"]
+unsupported = ["Kernel32Case::WithoutQueryInformation", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::UnwritableOut"]
 verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
 
 [[api]]
@@ -2171,7 +2263,6 @@ name = "GetStartupInfoA"
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
 verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output", "exename.golden: title"]
-
 
 [[api]]
 module = "kernel32"
@@ -4467,7 +4558,7 @@ verified = ["sysmisc.golden: fileapis.ansi"]
 module = "kernel32"
 name = "CancelWaitableTimer"
 contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_signaled, signaled_after_cancel, cancel_event, cancel_null, cancel_closed"]
 
 [[api]]
@@ -4986,7 +5077,6 @@ contract = "名前の mutex の新しいハンドルを返し、最後のエラ�
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release, open.missing_inherit, open.missing_none, open.missing_sync_inherit, open.null_inherit", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
 
-
 [[api]]
 module = "kernel32"
 name = "OpenMutexW"
@@ -5198,6 +5288,20 @@ verified = ["registry.golden: create, create.disposition, create.again, create.a
 
 [[api]]
 module = "advapi32"
+name = "RegCreateKeyExW"
+contract = "RegCreateKeyExA と同じ (名前は UTF-16)。"
+unsupported = ["Advapi32Case::NonzeroReservedOrOptions", "Advapi32Case::ClassName", "Advapi32Case::SecurityAttributes", "Advapi32Case::Wow64KeyView", "Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+verified = ["regw.golden: createex.again, open.upper"]
+
+[[api]]
+module = "advapi32"
+name = "RegCreateKeyW"
+contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドルを書いて 0。空の名前は渡したキーを開く。最後のエラーは変えない。"
+unsupported = ["Advapi32Case::CreateUnderNoKey", "Advapi32Case::OpenedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+verified = ["regw.golden: create.deep, create.again, create.empty"]
+
+[[api]]
+module = "advapi32"
 name = "RegDeleteKeyA"
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
@@ -5205,16 +5309,23 @@ verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.
 
 [[api]]
 module = "advapi32"
+name = "RegDeleteKeyW"
+contract = "RegDeleteKeyA と同じ (名前は UTF-16)。"
+unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
+verified = ["regw.golden: open.gone"]
+
+[[api]]
+module = "advapi32"
 name = "RegDeleteValueA"
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder"]
+unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnmeasuredKeyRights"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
 module = "advapi32"
 name = "RegEnumKeyExA"
 contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::ReservedClassOrTimeOut", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
+unsupported = ["Advapi32Case::ReservedClassOrTimeOut", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredKeyRights"]
 verified = ["registry.golden: enum.small, enum.small.len, enum.exact, enum.exact.len, order"]
 
 [[api]]
@@ -5235,7 +5346,7 @@ verified = ["regopen.golden: open.software, open.microsoft, open.missing, open.n
 module = "advapi32"
 name = "RegEnumValueA"
 contract = "値の無いキーは何も書かずに ERROR_NO_MORE_ITEMS、キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::UnmeasuredValueOrder"]
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::UnmeasuredValueOrder", "Advapi32Case::UnmeasuredKeyRights"]
 verified = ["regopen.golden: d3d.values_end"]
 
 [[api]]
@@ -5247,10 +5358,24 @@ verified = ["registry.golden: absent.user, absent.user.key, absent.machine, abse
 
 [[api]]
 module = "advapi32"
+name = "RegOpenKeyExW"
+contract = "RegOpenKeyExA と同じ (名前は UTF-16)。空の名前は、定まったキーなら NULL の名前と同じくそのキーを開く。頼んだ権利はハンドルが持ち、値を書くのに KEY_SET_VALUE が無ければ ERROR_ACCESS_DENIED になる。"
+unsupported = ["Advapi32Case::NonzeroOptions", "Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+verified = ["regw.golden: open.upper, open.read, open.empty, open.null, open.root.null, open.missing, open.gone, open.closed"]
+
+[[api]]
+module = "advapi32"
 name = "RegQueryValueExA"
 contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredKeyRights"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
+
+[[api]]
+module = "advapi32"
+name = "RegQueryValueExW"
+contract = "RegQueryValueExA と同じ (名前は UTF-16)。REG_SZ は UTF-16 の単位に終わりの 0 を足したバイト (0 で終わる値はそのまま) を、ある大きさに入れば書く。0 で終わらない値がちょうど入る大きさも ERROR_MORE_DATA。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredKeyRights"]
+verified = ["regw.golden: query.text, query.text.small, query.number, query.number.small, query.number.size, query.binary, query.upper, query.default, query.default.missing, query.default.empty, query.missing, query.unterminated, query.unterminated.exact, ansi.number, ansi.default"]
 
 [[api]]
 module = "advapi32"
@@ -5403,7 +5528,7 @@ verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.colo
 module = "kernel32"
 name = "ResumeThread"
 contract = "スレッドの停止の数を一つ減らし、前の数を返す (CREATE_SUSPENDED で作ったスレッドは 1 を返して動き出す)。止まっていないスレッド・自分の疑似ハンドル・終わったスレッドは 0 で、最後のエラーを変えない。スレッドでないハンドルと無いハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["suspended.golden: resume, after.wait, after.counter, after.code, resume.exited, resume.running, resume.self, resume.event, resume.invalid"]
 
 [[api]]
@@ -5412,6 +5537,13 @@ name = "RtlUnwind"
 contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。連なりに無い行き先 (最初の登録より下) は、どのハンドラも巻き戻しで呼ばずに続けられない STATUS_INVALID_UNWIND_TARGET を上げる。渡された記録のフラグへ巻き戻しの印を書き足すので、読めない記録は読み込み、読めて書けない記録は書き込みの access violation (引数 1 と記録 + 4) を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
 unsupported = []
 verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame", "sehunwindro.golden: code, params, access, offset, unwinding", "sehbadtarget.golden: handler.code, handler.flags, handled"]
+
+[[api]]
+module = "shell32"
+name = "CommandLineToArgvW"
+contract = "コマンドラインを引数に分け、番地の表と文字列を一つの塊に置いてその先頭を返し、数を書く。初めの引数は `\"` で始まれば次の `\"` まで、他は空白か制御文字まで。後の引数は `\\` と `\"` の規則 (偶数の `\\` は半分、奇数なら `\"` を字にする、引用の中の `\"\"` は字の `\"`) で畳む。空の行は実行ファイルのパス一つ。"
+unsupported = ["Shell32Case::UnreadableCommandLine", "Shell32Case::HeapExhausted", "Shell32Case::UnwritableOut"]
+verified = ["cmdargv.golden: (6 種の字の長さ 0 から 4 の全ての行を、初めの引数として・`x` の後の引数として分けた数・引数・最後のエラー)", "cmdargv.golden: empty.error, nocount"]
 
 [[api]]
 module = "shell32"
@@ -5651,7 +5783,7 @@ verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
 module = "kernel32"
 name = "ResetEvent"
 contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["resetevent.golden: manual.reset, manual.wait.reset, manual.reset.again, auto.reset, auto.wait, closed.reset, mutex.reset"]
 
 [[api]]
@@ -5665,14 +5797,14 @@ verified = ["environ.golden: set.ok, set.error, reset.ok, empty.set, z.set, a.se
 module = "kernel32"
 name = "SetEvent"
 contract = "イベントを通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "resetevent.golden: manual.set, auto.set, auto.set.again"]
 
 [[api]]
 module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -5809,7 +5941,7 @@ verified = ["dcstate.golden: textcolor.first, textcolor.second, textcolor.null_d
 module = "kernel32"
 name = "SetThreadAffinityMask"
 contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。sake のスレッドの進め方はマスクで変わらない。"
-unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryOrDesktopHandle"]
+unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait"]
 
 [[api]]
@@ -5837,7 +5969,7 @@ verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter
 module = "kernel32"
 name = "SetWaitableTimer"
 contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
 verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed"]
 
 [[api]]
@@ -6064,7 +6196,6 @@ contract = "道筋を `\\` で区切り、子の名前を大文字と小文字�
 unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::EmptyOrNonAsciiValue", "VersionCase::ValuePosition", "VersionCase::UnwritableBuffer", "VersionCase::UnwritableValueOut"]
 verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing"]
 
-
 [[api]]
 module = "version"
 name = "VerQueryValueW"
@@ -6148,14 +6279,14 @@ verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.descriptio
 module = "kernel32"
 name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait", "filemap2.golden: wait.ret, wait.error"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObjectEx"
 contract = "WaitForSingleObject と同じ待ち。sake には APC を積む API が無いので、警告可能な待ちも同じ答えになる (WAIT_IO_COMPLETION は無い)。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::WaitProcess"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
 verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain, ex_event_unset, ex_event_set, ex_null"]
 
 [[api]]
@@ -6193,7 +6324,7 @@ verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, wr
 module = "kernel32"
 name = "SetEndOfFile"
 contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryOrDesktopHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
 verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad"]
 
 [[api]]
@@ -6472,7 +6603,6 @@ contract = "文字列を描いて TRUE: メモリのフォントのグリフの�
 unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error"]
 
-
 [[api]]
 module = "ddraw"
 name = "IDirect3D7::EnumZBufferFormats"
@@ -6673,7 +6803,6 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddflip.golden: waitvb=0x80070057", "ddflip.golden: waitvb1=0x00000000", "ddflip.golden: waitvb2=0x80004001", "ddflip.golden: waitvb8=0x80070057"]
-
 
 [[api]]
 module = "ddraw"
@@ -8226,6 +8355,20 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 
 [[api]]
 module = "shlwapi"
+name = "PathCanonicalizeW"
+contract = "`.` と `..` を畳んだ道筋を書いて TRUE。空になれば `\\`、`X:` だけになれば `X:\\` にし、終わりの点を落とす。長さが 260 以上なら結果を空にして FALSE と ERROR_FILENAME_EXCED_RANGE。NULL は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = ["ShlwapiCase::UnmeasuredVerbatimUnc", "ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathcanon.golden: (6 種の字の長さ 0 から 4 の全ての文字列と手で選んだ文字列の、答え・結果・最後のエラー)", "pathcanon.golden: null.path, null.result"]
+
+[[api]]
+module = "shlwapi"
+name = "PathFileExistsW"
+contract = "名前の指すファイルかディレクトリがあれば TRUE (最後のエラーは変えない)。無いか名前の誤りは GetFileAttributesW と同じエラーで FALSE。NULL は FALSE で最後のエラーを変えない。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+verified = ["attrex.golden: null.exists, null.exists.error"]
+
+[[api]]
+module = "shlwapi"
 name = "SHAutoComplete"
 contract = "COM を初期化していないスレッドの Edit に SHACF_FILESYS_ONLY で呼ぶと、自動補完のオブジェクトを作れずに何も付けず (手続きを替えず、DLL も読み込まない) E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする。"
 unsupported = ["ShlwapiCase::UnmeasuredAutoCompleteFlags", "ShlwapiCase::UnmeasuredAutoCompleteWindow", "ShlwapiCase::AutoCompleteWithCom", "User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage"]
@@ -8601,3 +8744,32 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "advapi32"
+name = "RegSetValueExW"
+contract = "RegSetValueExA と同じ (名前も REG_SZ の中身も UTF-16)。KEY_SET_VALUE の無いハンドルは ERROR_ACCESS_DENIED。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs", "Advapi32Case::OddStringBytes"]
+verified = ["regw.golden: set.text, set.default, set.number, set.binary, set.unterminated, set.readonly"]
+
+[[api]]
+module = "combase"
+name = "RoInitialize"
+contract = "スレッドの COM の初期化の回数を CoInitializeEx と同じ表で一つ足す。0 (RO_INIT_SINGLETHREADED) は一本、1 (RO_INIT_MULTITHREADED) は複数。初めては S_OK、同じ種類の二度目からは S_FALSE、違う種類は RPC_E_CHANGED_MODE で数えない。他の値は初期化していないスレッドで E_INVALIDARG。"
+unsupported = ["CombaseCase::BadKindOnInitializedThread", "Ole32Case::InitCountExhausted"]
+verified = ["winrtinit.golden: ro.first, ro.again, ro.to_mta, ro.co_init, ro.co_sta, ro.co_mta, ro.fresh_mta, sta.ro_sta, sta.ro_mta, sta.ro_bad, mta.ro_mta, mta.ro_sta"]
+
+[[api]]
+module = "combase"
+name = "RoUninitialize"
+contract = "スレッドの COM の初期化の回数を CoUninitialize と同じく一つ減らし、最後の一回で忘れる。初期化していなければ何もしない。"
+unsupported = []
+verified = ["winrtinit.golden: ro.end.1, ro.end.2, ro.end.extra, ro.co_end.1, ro.co_end.2, sta.ro_end, sta.ro_extra, mta.ro_end"]
+
+[[api]]
+module = "shcore"
+name = "GetDpiForMonitor"
+contract = "MDT_EFFECTIVE_DPI で、画面のハンドルなら x と y に 96 を書いて S_OK。画面でないハンドルは E_HANDLE (0x80070006) で何も書かない。最後のエラーは変えない。"
+unsupported = ["ShcoreCase::OtherDpiType", "ShcoreCase::UnwritableReceiver"]
+verified = ["deskname.golden: dpi.effective, dpi.error, dpi.x, dpi.y, dpi.bad, dpi.bad.x, dpi.bad.y"]
+

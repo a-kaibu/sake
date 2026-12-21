@@ -82,6 +82,7 @@ fn create_file_refuses_marked_files() {
 
 /// 受け取る権利は 0x120089 (読むだけ) と、GENERIC_READ・GENERIC_WRITE の 0 でない組だけ。
 #[kani::proof]
+#[kani::unwind(1)]
 fn create_file_rights() {
     let access: u32 = kani::any();
     let expected = match access {

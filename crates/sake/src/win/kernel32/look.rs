@@ -160,10 +160,21 @@ pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, 
                 Ending::Separator => Err(WinError::DIRECTORY),
             })
         }
-        Err(StorageError::IsDirectory) => Ok(Ok(Kind::Directory)),
-        Err(StorageError::NotFound) => Ok(Err(WinError::FILE_NOT_FOUND)),
-        Err(StorageError::PathNotFound) => Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+        Err(error) => refused(error).ok_or(End::Host(error)),
+    }
+}
+
+/// 読むために開けなかった `error` からわかる、名前の種類か無い理由。
+///
+/// # 契約
+/// - 拒む: 名前の有無も種類もわからない失敗は `None`
+/// - 後: ディレクトリなので開けなければ `Directory`、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND @kani(refused_opens)
+const fn refused(error: StorageError) -> Option<Result<Kind, WinError>> {
+    match error {
+        StorageError::IsDirectory => Some(Ok(Kind::Directory)),
+        StorageError::NotFound => Some(Err(WinError::FILE_NOT_FOUND)),
+        StorageError::PathNotFound => Some(Err(WinError::PATH_NOT_FOUND)),
+        StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
     }
 }
 
@@ -185,3 +196,6 @@ pub(super) fn length_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Res
     ctx.env().host.close(opened.file);
     Ok(opened.len)
 }
+
+#[cfg(kani)]
+mod proofs;

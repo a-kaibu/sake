@@ -56,7 +56,7 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) -> Result<(), End> {
     let process = ctx.process();
     if let Object::Key(..) | Object::Desktop | Object::Station = object {
-        return Err(unsupported("CloseHandle", Kernel32Case::RegistryOrDesktopHandle));
+        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
     ctx.parts().1.handles.remove(handle);
     match object {

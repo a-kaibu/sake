@@ -21,6 +21,7 @@ fn user_object_texts() {
 
 /// 入る大きさはその幅の文字列の大きさから、足りないときの大きさは幅に依らず UTF-16 のもの。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_object_sizes() {
     let len: u32 = kani::any();
     kani::assume(len < 1 << 30);

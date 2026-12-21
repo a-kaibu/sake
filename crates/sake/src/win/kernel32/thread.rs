@@ -4,6 +4,7 @@ use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::{STILL_ACTIVE, WinError};
+use crate::win::kernel32::priority::thread_id;
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Reply, state};
@@ -68,12 +69,8 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
-    let id = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => id,
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryOrDesktopHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
-            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-        }
+    let Some(id) = thread_id(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(API, case))? else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let code = ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。

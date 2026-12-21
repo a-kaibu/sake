@@ -99,12 +99,25 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     if handle == CURRENT_PROCESS {
         return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryOrDesktopHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
-            Ok(Aimed::NotThread)
-        }
+    match thread_id(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(api, case))? {
+        Some(id) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
+        None => Ok(Aimed::NotThread),
+    }
+}
+
+/// ハンドルの指すもの `object` のスレッドの番号。
+///
+/// # 契約
+/// - 拒む: kernel32 の他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: スレッドならその番号、他のものと無いハンドルは `None` @kani(thread_objects)
+///
+/// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
+#[flux_rs::spec(fn(Option<Object>) -> Result<Option<u32>, Kernel32Case>)]
+pub(super) const fn thread_id(object: Option<Object>) -> Result<Option<u32>, Kernel32Case> {
+    match object {
+        Some(Object::Thread(id)) => Ok(Some(id)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(None),
     }
 }
 
@@ -127,3 +140,6 @@ fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, u32::MAX),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -57,6 +57,19 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u3
     Ok(Reply::Return(handle.0))
 }
 
+/// ハンドルの指すもの `object` が、マスクを問えるプロセスか。
+///
+/// # 契約
+/// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: 権利のあるプロセスなら真、他のものと無いハンドルは偽 @kani(queried_processes)
+const fn queried(object: Option<Object>) -> Result<bool, Kernel32Case> {
+    match object {
+        Some(Object::Process(access)) => if access & QUERY_INFORMATION != 0 { Ok(true) } else { Err(Kernel32Case::WithoutQueryInformation) },
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(false),
+    }
+}
+
 /// # 契約
 /// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスのハンドル、レジストリのキーのハンドル、書けない出力先なら `Unsupported`
 /// - 後: 現在のプロセスの疑似ハンドルか開いたプロセスのハンドルなら、プロセスとシステムのマスク (ともに [`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
@@ -68,13 +81,9 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u3
 fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
     if handle != CURRENT_PROCESS {
-        match ctx.core().handles.get(Handle(handle)) {
-            Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
-            Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryInformation)),
-            Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryOrDesktopHandle)),
-            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => {
-                return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-            }
+        let process = queried(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(API, case))?;
+        if !process {
+            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     }
     abi::write_u32(ctx.process(), ctx.env(), Va::new(process_out), PROCESSORS)
@@ -108,6 +117,8 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
     }
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests {
     use super::PROCESSORS;

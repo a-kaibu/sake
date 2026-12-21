@@ -216,7 +216,7 @@ cases! {
         ProfileUnicodeFile = "Unicode の印で始まる初期化ファイル",
         ProfileZeroSize = "初期化ファイルの答えの大きさ 0 の入れ物",
         ReadConsoleOutput = "コンソールの出力からの読み出し",
-        RegistryOrDesktopHandle = "レジストリのキー・デスクトップ・ウィンドウステーションのハンドル",
+        RegistryKeyHandle = "レジストリのキー・デスクトップ・ウィンドウステーションのハンドル",
         ReinitializeWaitedCriticalSection = "スレッドが待っているクリティカルセクションの初期化し直し",
         RelocatedWritablePage = "置くときに再配置で書き換えたイメージの書き込めるページ",
         ReservedLocaleArgument = "NULL でない EnumSystemLocalesEx の予約の引数",

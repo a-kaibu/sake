@@ -234,6 +234,75 @@ mod files {
         }
     }
 
+    /// 時刻の操作 `op` を道筋 `at` に、表と手本の両方へ行い、答えを比べる。
+    fn stamp_step(files: &mut Files, stamped: &mut Stamped, tick: &mut impl FnMut(u64) -> u64, at: usize, op: StampOp) -> Result<(), TestCaseError> {
+        let parts = *PATHS.get(at).unwrap();
+        match op {
+            StampOp::Asked(now) => {
+                let now = tick(now);
+                let stamp = files.stamps().of(&path(at), now);
+                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.of(parts, now));
+            }
+            StampOp::Born(now) => {
+                let now = tick(now);
+                let stamp = files.stamps().born(path(at), Entry::File, now);
+                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, true, now));
+            }
+            StampOp::BornDirectory(now) => {
+                let now = tick(now);
+                let stamp = files.stamps().born(path(at), Entry::Directory, now);
+                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, false, now));
+            }
+            StampOp::Copied { from, over, now } => {
+                let now = tick(now);
+                files.stamps().wrote_copy(&path(from), &path(at), over, now);
+                let (_, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
+                let (created, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
+                stamped.known.insert(parts.to_vec(), (created, written, number));
+            }
+            StampOp::Removed(now) => {
+                let now = tick(now);
+                files.removed(&path(at), Entry::File, now);
+                stamped.removed(parts, true, now);
+            }
+            StampOp::RemovedDirectory(now) => {
+                let now = tick(now);
+                files.removed(&path(at), Entry::Directory, now);
+                stamped.removed(parts, false, now);
+            }
+        }
+        Ok(())
+    }
+
+    /// 表のファイル・共有・長さが手本と同じ。
+    fn same_tables(files: &Files, model: &BTreeMap<FileKey, Model>, lengths: &BTreeMap<usize, u64>, keys: &[FileKey]) -> Result<(), TestCaseError> {
+        prop_assert_eq!(files.len(), model.len());
+        prop_assert_eq!(files.is_empty(), model.is_empty());
+        for (dir, parts) in DIRS.iter().enumerate() {
+            let below = model.values().any(|file| file.handles > 0 && PATHS.get(file.path).unwrap().starts_with(parts));
+            prop_assert_eq!(files.held_below(&named(parts)), below, "{}", dir);
+        }
+        for at in 0..PATHS.len() {
+            prop_assert_eq!(files.in_table(&path(at)), model.values().any(|file| file.path == at));
+            let shares: Vec<Share> = model.values().filter(|file| file.handles > 0 && file.path == at).map(|file| file.share).collect();
+            prop_assert_eq!(files.shares(&path(at)), shares);
+        }
+        for &key in keys {
+            let held = model.get(&key).filter(|file| file.handles > 0);
+            let got = files.get(key);
+            prop_assert_eq!(got.is_some(), held.is_some());
+            if let (Some(got), Some(file)) = (got, held) {
+                prop_assert_eq!(got.token(), file.token);
+                prop_assert_eq!(got.readable(), file.read);
+                prop_assert_eq!(got.writable(), file.write);
+                prop_assert_eq!(got.position(), file.position);
+                prop_assert_eq!(got.busy(), file.in_flight > 0);
+                prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
+            }
+        }
+        Ok(())
+    }
+
     proptest! {
         #[test]
         fn open_files_follow_the_model(ops in prop::collection::vec(op(), 0..64)) {
@@ -334,43 +403,7 @@ mod files {
                             stamped.wrote(PATHS.get(file.path).unwrap(), now);
                         }
                     },
-                    Op::Stamp(at, op) => {
-                        let parts = *PATHS.get(at).unwrap();
-                        match op {
-                            StampOp::Asked(now) => {
-                                let now = tick(now);
-                                let stamp = files.stamps().of(&path(at), now);
-                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.of(parts, now));
-                            }
-                            StampOp::Born(now) => {
-                                let now = tick(now);
-                                let stamp = files.stamps().born(path(at), Entry::File, now);
-                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, true, now));
-                            }
-                            StampOp::BornDirectory(now) => {
-                                let now = tick(now);
-                                let stamp = files.stamps().born(path(at), Entry::Directory, now);
-                                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, false, now));
-                            }
-                            StampOp::Copied { from, over, now } => {
-                                let now = tick(now);
-                                files.stamps().wrote_copy(&path(from), &path(at), over, now);
-                                let (_, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
-                                let (created, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
-                                stamped.known.insert(parts.to_vec(), (created, written, number));
-                            }
-                            StampOp::Removed(now) => {
-                                let now = tick(now);
-                                files.removed(&path(at), Entry::File, now);
-                                stamped.removed(parts, true, now);
-                            }
-                            StampOp::RemovedDirectory(now) => {
-                                let now = tick(now);
-                                files.removed(&path(at), Entry::Directory, now);
-                                stamped.removed(parts, false, now);
-                            }
-                        }
-                    },
+                    Op::Stamp(at, op) => stamp_step(&mut files, &mut stamped, &mut tick, at, op)?,
                     Op::Replaced(at, len) => {
                         files.replaced(&path(at), len);
                         if let Some(known) = lengths.get_mut(&at) {
@@ -379,30 +412,7 @@ mod files {
                     }
                 }
                 prop_assert_eq!(&storage.0, &closes);
-                prop_assert_eq!(files.len(), model.len());
-                prop_assert_eq!(files.is_empty(), model.is_empty());
-                for (dir, parts) in DIRS.iter().enumerate() {
-                    let below = model.values().any(|file| file.handles > 0 && PATHS.get(file.path).unwrap().starts_with(parts));
-                    prop_assert_eq!(files.held_below(&named(parts)), below, "{}", dir);
-                }
-                for at in 0..PATHS.len() {
-                    prop_assert_eq!(files.in_table(&path(at)), model.values().any(|file| file.path == at));
-                    let shares: Vec<Share> = model.values().filter(|file| file.handles > 0 && file.path == at).map(|file| file.share).collect();
-                    prop_assert_eq!(files.shares(&path(at)), shares);
-                }
-                for &key in &keys {
-                    let held = model.get(&key).filter(|file| file.handles > 0);
-                    let got = files.get(key);
-                    prop_assert_eq!(got.is_some(), held.is_some());
-                    if let (Some(got), Some(file)) = (got, held) {
-                        prop_assert_eq!(got.token(), file.token);
-                        prop_assert_eq!(got.readable(), file.read);
-                        prop_assert_eq!(got.writable(), file.write);
-                        prop_assert_eq!(got.position(), file.position);
-                        prop_assert_eq!(got.busy(), file.in_flight > 0);
-                        prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
-                    }
-                }
+                same_tables(&files, &model, &lengths, &keys)?;
             }
         }
 

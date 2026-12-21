@@ -1674,3 +1674,165 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["advapi32!RegOpenKeyExW", "advapi32!RegCreateKeyExW", "advapi32!RegQueryValueExA", "advapi32!RegQueryValueExW", "advapi32!RegSetValueExA", "advapi32!RegSetValueExW", "advapi32!RegEnumKeyExA", "advapi32!RegEnumValueA", "advapi32!RegDeleteValueA"]
+clauses = []
+kani = "registry_key_rights"
+domain = "全ての u32 の頼んだ権利から、値を読む・書く・子を数える使い方を許すか。名前と値の読み書きは guest/regw.c・guest/registry.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!RegCreateKeyW", "advapi32!RegDeleteKeyW"]
+clauses = []
+kani = "registry_name_segments"
+domain = "名前の区切りの空と空でないもの、開くときと作るときの読み方。名前の読み込みとキーの表は guest/regw.c の縦断試験。"
+
+[[check]]
+apis = ["combase!RoInitialize"]
+clauses = []
+kani = "runtime_kinds"
+domain = "全ての u32 の種類。初期化の回数は co の初期化の証明と guest/winrtinit.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!CoInitializeEx"]
+clauses = []
+kani = "apartment_rules"
+domain = "全ての u32 の旗。回数の表は guest/winrtinit.c の縦断試験。"
+
+[[check]]
+apis = ["combase!RoUninitialize", "ole32!CoUninitialize"]
+clauses = []
+kani = "release_step_rule"
+domain = "スレッドの種類と全ての u32 の回数。スレッドの表は guest/winrtinit.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW"]
+clauses = []
+kani = "semaphore_counts"
+domain = "全ての u32 の始めの数と最大の数。"
+
+[[check]]
+apis = ["kernel32!CreateEventW", "kernel32!CreateSemaphoreW"]
+clauses = []
+kani = "object_name_directories"
+domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、無いディレクトリの下の名前の見分け。名前の表は guest/syncw.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!DuplicateHandle"]
+clauses = []
+kani = "duplicate_options"
+domain = "全ての u32 の旗。指すものとハンドルの表は guest/dupself.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetHandleInformation"]
+clauses = []
+kani = "handle_information_flags"
+domain = "継ぐハンドルと継がないハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFileAttributesExW", "kernel32!GetFileInformationByHandle", "kernel32!GetFileTime"]
+clauses = []
+kani = "stat_fields"
+domain = "全ての属性・時刻・番号・長さの、書く欄の並び。"
+
+[[check]]
+apis = ["kernel32!GetFileTime"]
+clauses = []
+kani = "stamp_tunnel"
+domain = "全ての u64 の消した時刻と作り直す時刻の、作った時刻を引き継ぐか。"
+
+[[check]]
+apis = ["kernel32!GetFileTime"]
+clauses = []
+kani = "stamp_access_time"
+domain = "全ての u64 の作った時刻と書いた時刻の、読んだ時刻。"
+
+[[check]]
+apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
+clauses = []
+kani = "full_path_parts"
+domain = "長さ 4 までの全ての UTF-16 の単位の部分の、終わりの点と空白の落とし方と、全ての単位のドライブの字。"
+
+[[check]]
+apis = ["kernel32!SetFilePointer", "kernel32!SetFilePointerEx"]
+clauses = []
+kani = "seek_position"
+domain = "全ての u64 の元の位置と全ての i64 の距離。"
+
+[[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
+clauses = []
+kani = "create_file_rights"
+domain = "全ての u32 のアクセスの権利。"
+
+[[check]]
+apis = ["shcore!GetDpiForMonitor"]
+clauses = []
+kani = "dpi_of_monitors"
+domain = "全ての u32 のハンドル。"
+
+[[check]]
+apis = ["shell32!CommandLineToArgvW"]
+clauses = []
+kani = "argv_split_never_grows"
+domain = "長さ 3 の全ての UTF-16 の単位の列の、一つの引数の分け方。塊の並びは guest/cmdargv.c の縦断試験。"
+
+[[check]]
+apis = ["shell32!CommandLineToArgvW"]
+clauses = []
+kani = "argv_separators"
+domain = "全ての UTF-16 の単位の、引数の終わりかどうか。"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeW"]
+clauses = []
+kani = "canon_roots"
+domain = "長さ 4 までの全ての UTF-16 の単位の列の、根と点の部分の見分け。畳み方の全体は guest/pathcanon.c の縦断試験。"
+
+[[check]]
+apis = ["shlwapi!PathFileExistsW", "kernel32!GetFileAttributesW", "kernel32!GetFileAttributesExW"]
+clauses = []
+kani = "refused_opens"
+domain = "記憶域の失敗の全ての種類の、名前の種類と無い理由の答え。"
+
+[[check]]
+apis = ["user32!EnumDisplayDevicesA"]
+clauses = []
+kani = "display_device_fields"
+domain = "画面の装置・モニター・無い装置の 420 バイトの欄の全体。"
+
+[[check]]
+apis = ["user32!GetThreadDesktop", "user32!GetProcessWindowStation", "user32!GetUserObjectInformationA", "user32!GetUserObjectInformationW"]
+clauses = []
+kani = "user_object_texts"
+domain = "GetThreadDesktop と GetProcessWindowStation の返すものの名前と種類の、全ての u32 の番号への答え。ハンドルの表は guest/deskname.c の縦断試験。"
+
+[[check]]
+apis = ["user32!GetUserObjectInformationA", "user32!GetUserObjectInformationW"]
+clauses = []
+kani = "user_object_sizes"
+domain = "全ての u32 の入れ物の大きさと 2^30 より短い長さの、要る大きさ。"
+
+[[check]]
+apis = ["kernel32!GetExitCodeThread", "kernel32!ResumeThread", "kernel32!SetThreadAffinityMask"]
+clauses = []
+kani = "thread_objects"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetProcessAffinityMask"]
+clauses = []
+kani = "queried_processes"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。"
+
+[[check]]
+apis = ["kernel32!GetFileSize", "kernel32!GetFileSizeEx", "kernel32!SetFilePointer"]
+clauses = []
+kani = "file_size_halves"
+domain = "全ての u64 の長さと位置の、下と上の半分。"
+
+[[check]]
+apis = ["kernel32!GetFileType"]
+clauses = []
+kani = "file_types"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"

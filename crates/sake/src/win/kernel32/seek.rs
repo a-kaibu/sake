@@ -61,7 +61,7 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
             Ok(Target::File(key))
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::ConsoleHandle)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryOrDesktopHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
@@ -270,14 +270,28 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
-        Some(Object::ConsoleInput) => Ok(Reply::Return(FILE_TYPE_CHAR)),
-        // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
-        // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
-        Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported("GetFileType", Kernel32Case::RegistryOrDesktopHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+    match file_type(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported("GetFileType", case))? {
+        Some(kind) => Ok(Reply::Return(kind)),
+        None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+    }
+}
+
+/// ハンドルの指すもの `object` のファイルの種類。
+///
+/// 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスかファイルへ渡したときと同じく、
+/// C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
+///
+/// # 契約
+/// - 拒む: 他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: ファイル・標準入力・標準出力と標準エラーの種類。他のものと無いハンドルは `None` @kani(file_types)
+#[flux_rs::sig(fn(Option<Object>) -> Result<Option<u32{v: v <= 3}>, Kernel32Case>)]
+const fn file_type(object: Option<Object>) -> Result<Option<u32>, Kernel32Case> {
+    match object {
+        Some(Object::File(_)) => Ok(Some(FILE_TYPE_DISK)),
+        Some(Object::ConsoleInput) => Ok(Some(FILE_TYPE_CHAR)),
+        Some(Object::ConsoleOutput(_)) => Ok(Some(FILE_TYPE_PIPE)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..)) | None => Ok(None),
     }
 }
 

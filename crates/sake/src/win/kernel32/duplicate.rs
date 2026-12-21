@@ -170,6 +170,15 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, [from, source, to, target, 
     Ok(Reply::Return(TRUE))
 }
 
+/// 子に継ぐか `inherited` のハンドルの旗。
+///
+/// # 契約
+/// - 後: 継ぐなら HANDLE_FLAG_INHERIT だけ、継がなければ 0 @kani(handle_information_flags)
+#[flux_rs::sig(fn(bool) -> u32{v: v <= 1})]
+const fn information(inherited: bool) -> u32 {
+    if inherited { FLAG_INHERIT } else { 0 }
+}
+
 /// # 契約
 /// - 拒む: 疑似ハンドルと開いていないハンドルは測っていないので `Unsupported`
 /// - 後: 継承の印 (HANDLE_FLAG_INHERIT) を書いて TRUE (最後のエラーは変えない) @test(sake::guests dupself::the_default_host_matches_windows)
@@ -180,8 +189,7 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, [from, source, to, target, 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (u32, u32)) -> Result<Reply, End> {
     let inherited = ctx.core().handles.inherited(Handle(handle)).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
-    let flags = if inherited { FLAG_INHERIT } else { 0 };
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &flags.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &information(inherited).to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

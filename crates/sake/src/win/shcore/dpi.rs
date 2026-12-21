@@ -25,6 +25,18 @@ const S_OK: u32 = 0;
 /// 画面でない値の答え (HRESULT_FROM_WIN32(ERROR_INVALID_HANDLE))。
 const E_HANDLE: u32 = 0x8007_0006;
 
+/// 画面 `monitor` の横と縦の DPI。
+///
+/// # 契約
+/// - 拒む: 画面でない値は E_HANDLE の `Err`
+/// - 後: 画面なら DPI を知らないプロセスの横と縦の 96 @kani(dpi_of_monitors)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> Result<[u32; _], u32>)]
+const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
+    if monitor == PRIMARY { Ok(UNAWARE) } else { Err(E_HANDLE) }
+}
+
 /// `GetDpiForMonitor(画面, 種類, 横, 縦)`。
 ///
 /// # 契約
@@ -40,11 +52,15 @@ fn get_dpi_for_monitor(ctx: &mut Ctx<'_, '_, Shcore>, (monitor, kind, x, y): (u3
     if kind != EFFECTIVE {
         return Err(unsupported(API, ShcoreCase::OtherDpiType));
     }
-    if monitor != PRIMARY {
-        return Ok(Reply::Return(E_HANDLE));
-    }
-    for (out, dpi) in [x, y].into_iter().zip(UNAWARE) {
+    let both = match of_monitor(monitor) {
+        Ok(both) => both,
+        Err(error) => return Ok(Reply::Return(error)),
+    };
+    for (out, dpi) in [x, y].into_iter().zip(both) {
         abi::write_u32(ctx.process(), ctx.env(), Va::new(out), dpi).or_unsupported(API, ShcoreCase::UnwritableReceiver)?;
     }
     Ok(Reply::Return(S_OK))
 }
+
+#[cfg(kani)]
+mod proofs;

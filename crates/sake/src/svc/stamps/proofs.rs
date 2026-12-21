@@ -4,6 +4,7 @@ use super::{Left, Stamp, TUNNEL};
 
 /// 触れた時刻は、作った時刻と書いた時刻のどちらより前でもなく、そのどちらか。
 #[kani::proof]
+#[kani::unwind(1)]
 fn stamp_access_time() {
     let stamp = Stamp { created: kani::any(), written: kani::any(), number: kani::any() };
     let accessed = stamp.accessed();
@@ -13,6 +14,7 @@ fn stamp_access_time() {
 
 /// 空いた名前の作った時刻は、空いてから 15 秒ちょうどまで継ぎ、それを過ぎたら継がない。
 #[kani::proof]
+#[kani::unwind(1)]
 fn stamp_tunnel() {
     let left = Left { created: kani::any(), at: kani::any() };
     let now: u64 = kani::any();
