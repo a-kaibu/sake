@@ -2192,3 +2192,14 @@ name = "loadplug"
 about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fileattr"
+about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
+golden = true
+
+[[guest]]
+name = "bootdlg"
+about = "起動のときの設定の窓 (ダイアログの欄を持つゲストのクラス、WS_EX_TOPMOST、WM_CREATE で作る Static・チェックボックス・押しボタン、IsDialogMessageA の回し方) のメッセージの順と形と画素を確かめるゲスト (`guest/bootdlg.c`、体験版 2037)。"
+golden = true
+codepage = 1252

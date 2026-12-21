@@ -6,6 +6,7 @@
 
 use crate::end::End;
 use crate::host::{HostPath, Relocate, Relocation, StorageError};
+use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -172,7 +173,7 @@ fn move_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, flags): (u32, u32,
 ///
 /// # 契約
 /// - 拒む: 置き換える先をゲストが閉じて要求の終端を待つこと、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルか置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。他は記憶域で移し、開いているファイルの道筋を付け替えて TRUE (最後のエラーは変えない)。記憶域の失敗は `move_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルか置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER、読み取り専用のファイルを置き換えるなら ERROR_ACCESS_DENIED で FALSE。他は記憶域で移し、開いているファイルの道筋と属性を付け替え、移したファイルに ARCHIVE を足して TRUE (最後のエラーは変えない)。記憶域の失敗は `move_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で移す
@@ -198,11 +199,20 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
         if files.in_table(folded_to) {
             return Err(unsupported(api, Kernel32Case::ReplaceClosedAwaitingRequests));
         }
+        // 読み取り専用のファイルは置き換えない (guest/fileattr.golden の target.replace_readonly)。
+        if guarded(files.marks(folded_to), attributes::READONLY) {
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+        }
     }
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
+            let files = &mut ctx.parts().1.files;
             if folded_from != folded_to {
-                ctx.parts().1.files.renamed(folded_from, folded_to);
+                files.renamed(folded_from, folded_to);
+            }
+            // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
+            if let Some(Marks::File(marks)) = files.marks(folded_to) {
+                files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
             Ok(Reply::Return(TRUE))
         }
@@ -234,7 +244,7 @@ const TARGET_SHARE: Share = Share { read: true, write: true, delete: false };
 ///
 /// # 契約
 /// - 拒む: `copy_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION で FALSE。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持ち、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で FALSE。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied` にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
@@ -248,13 +258,16 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     if files.conflicts(folded_from, true, false, SOURCE_SHARE) || files.conflicts(folded_to, false, true, TARGET_SHARE) {
         return ctx.fail(WinError::SHARING_VIOLATION, FALSE);
     }
-    // FILE_ATTRIBUTE_TEMPORARY は写した先へ移り、在った先のものは残る (copy.temporary_source・copy.onto_temporary)。
-    let temporary = files.temporary(folded_from) || files.temporary(folded_to);
+    let (source, target) = (files.marks(folded_from), files.marks(folded_to));
+    // 読み取り専用・隠し・システムのファイルへは写さない (attr.readonly.copy_onto・target.copy_onto_hidden・target.copy_onto_system)。
+    if !fail && guarded(target, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
-            files.set_temporary(folded_to.clone(), temporary);
+            files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(TRUE))
         }
@@ -263,6 +276,30 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
             None => Err(End::Host(error)),
         },
     }
+}
+
+/// 覚えている印 `marks` がファイルの印で、立つ所 `bits` のどれかを持つか (置き換えと写しを拒む印)。
+///
+/// # 契約
+/// - 後: ファイルの印が `bits` のどれかを持つなら真、ディレクトリの印と覚えていない名前は偽 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(copied_marks)
+///
+/// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<Marks>, u32) -> bool)]
+const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
+    match marks {
+        Some(Marks::File(marks)) => marks.any(bits),
+        Some(Marks::Directory(_)) | None => false,
+    }
+}
+
+/// 写した先の印: 元の印 `source` (覚えていなければ作った直後の印) に ARCHIVE と在った先のファイルの印 `target` を足す
+/// (attr.readonly.copy.to・target.copy_hidden_source.to・combo.copy_hidden_onto_marked.to・guest/movecopy.golden の copy.onto_temporary)。
+///
+/// # 契約
+/// - 後: 元のファイルの印の `archived` と、在った先のファイルの印の和 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests movecopy::the_default_host_matches_windows) @kani(copied_marks)
+#[flux_rs::spec(fn(Option<Marks>, Option<Marks>) -> Attributes)]
+const fn copied(source: Option<Marks>, target: Option<Marks>) -> Attributes {
+    Marks::file_or(source, Attributes::FRESH_FILE).archived().joined(Marks::file_or(target, Attributes::FRESH_DIRECTORY))
 }
 
 #[cfg(kani)]
