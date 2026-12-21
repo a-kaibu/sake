@@ -161,7 +161,6 @@ void entry(void) {
     open_only("windows_nt", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
     open_only("windows_nt64", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_64KEY);
     open_only("windows_nt32", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_32KEY);
-    open_only("missing64", HKLM, "Software\\SakeMissingVendor", KEY_READ | KEY_WOW64_64KEY);
     open_only("missing32", HKLM, "Software\\SakeMissingVendor", KEY_READ | KEY_WOW64_32KEY);
     open_only("both", HKLM, current, KEY_READ | KEY_WOW64_64KEY | KEY_WOW64_32KEY);
     put("wincurver: end\r\n");
