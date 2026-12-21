@@ -77,9 +77,12 @@ pub(in crate::win) struct TableModule {
     measured_set: Option<paths::SetIndex>,
 }
 
+/// 測った組の位置の無い [`TableModule`] の欄 (base・imported・loads・path) を並べた形。大きさを比べるためだけに使う。
+type TableModuleWithoutSet = (Option<u32>, bool, u32, Option<String>);
+
 // 表の DLL の状態は起動のときから表に並ぶので、大きくすると全ての実行の確保が増える (bench の起動の alloc_bytes)。
-// 測った組の位置は詰め物に収める。
-const _: () = assert!(core::mem::size_of::<TableModule>() == 40, "TableModule の大きさが変わった (起動の確保が増える)");
+// 測った組の位置は詰め物に収める (どのポインタの幅でも、位置の無い形と同じ大きさ)。
+const _: () = assert!(core::mem::size_of::<TableModule>() == core::mem::size_of::<TableModuleWithoutSet>(), "TableModule の測った組の位置が詰め物に収まらない (起動の確保が増える)");
 
 /// 表の DLL: ".dll" を外した小文字の名前から状態へ。
 pub(in crate::win) type TableModules = BTreeMap<String, TableModule>;
