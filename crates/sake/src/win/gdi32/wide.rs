@@ -542,9 +542,9 @@ impl Outliner {
     /// - 変える: self
     fn wedge(&mut self, p: Pt, a: Pt, b: Pt, start_include: bool, end_include: bool) {
         let tau = std::f64::consts::TAU;
-        let start_angle = small_float(a.1).atan2(small_float(a.0));
+        let start_angle = libm::atan2(small_float(a.1), small_float(a.0));
         let angle_of = |q: Pt| {
-            let angle = small_float(q.1).atan2(small_float(q.0));
+            let angle = libm::atan2(small_float(q.1), small_float(q.0));
             let mut value = (start_angle - angle) % tau;
             if value < 0.0 {
                 value += tau;

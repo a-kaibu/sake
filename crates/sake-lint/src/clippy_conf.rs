@@ -26,6 +26,10 @@ const METHODS: [&str; 10] = [
     "char::decode_utf16",
     "core::char::decode_utf16",
 ];
+/// 目標ごとにホストの libm で値が変わる f32・f64 の超越関数 (どちらの型でも禁じ、libm crate を使う)。
+const TRANSCENDENTAL: [&str; 26] = [
+    "sin", "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log", "log2", "log10", "powf", "powi", "cbrt", "hypot",
+];
 /// clippy を走らせる、ワークスペースの外の crate。
 const OUTSIDE: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
 
@@ -53,7 +57,9 @@ struct Entry {
 /// 禁じる名前が全て clippy.toml に理由と一緒にあり、CI が clippy を全ての Rust に走らせる。
 pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
     let Some(conf) = crate::doc::load::<Conf>(repo, CLIPPY, report) else { return };
-    for (wanted, entries, kind) in [(&TYPES[..], &conf.value.disallowed_types, "disallowed-types"), (&METHODS[..], &conf.value.disallowed_methods, "disallowed-methods")] {
+    let transcendental: Vec<String> = ["f32", "f64"].iter().flat_map(|ty| TRANSCENDENTAL.iter().map(move |name| format!("{ty}::{name}"))).collect();
+    let methods: Vec<&str> = METHODS.iter().copied().chain(transcendental.iter().map(String::as_str)).collect();
+    for (wanted, entries, kind) in [(&TYPES[..], &conf.value.disallowed_types, "disallowed-types"), (&methods[..], &conf.value.disallowed_methods, "disallowed-methods")] {
         for name in wanted {
             match entries.iter().find(|entry| entry.path == *name) {
                 None => report.add(CLIPPY, 1, format!("{kind} に `{name}` が無い")),
@@ -94,6 +100,11 @@ fn env_args_allowed(repo: &mut Repo) {
     repo.edit(CLIPPY, |text| text.replace("\"std::env::args\"", "\"std::env::vars\""));
 }
 
+/// 自己試験: ホストの libm に任せる単精度の累乗の禁止が消える。
+fn host_powf_allowed(repo: &mut Repo) {
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"f32::powf\"")).flat_map(|line| [line, "\n"]).collect());
+}
+
 /// 自己試験: ゲストの UTF-16 を String にして対になっていないサロゲートを壊す関数の禁止が消える。
 fn utf16_to_string_allowed(repo: &mut Repo) {
     repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"std::string::String::from_utf16_lossy\"")).flat_map(|line| [line, "\n"]).collect());
@@ -108,7 +119,7 @@ fn fuzz_unchecked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "clippy-disallowed",
     kind: crate::Kind::Structure,
-    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・UTF-8 でない引数で panic する std::env::args・Windows と違う Unicode の大文字小文字の表・ゲストの UTF-16 を String にして壊す関数) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
+    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・UTF-8 でない引数で panic する std::env::args・Windows と違う Unicode の大文字小文字の表・ゲストの UTF-16 を String にして壊す関数・目標ごとに値の変わるホストの libm の超越関数) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
     check: clippy_disallowed,
-    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, utf16_to_string_allowed, fuzz_unchecked],
+    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, utf16_to_string_allowed, host_powf_allowed, fuzz_unchecked],
 };

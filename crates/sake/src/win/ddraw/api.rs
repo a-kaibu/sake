@@ -242,7 +242,7 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 ///
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして覚えて、その番地を返す
+/// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして、作った順の番号を付けて覚え、その番地を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
 /// - 順序: 区画を作ってからオブジェクトを覚える
@@ -251,7 +251,10 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &Interface, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(interface)?;
-    ctx.dll_mut().objects.insert(addr, Object { refs: 1, kind });
+    let ddraw = ctx.dll_mut();
+    let serial = ddraw.made;
+    ddraw.made = serial.saturating_add(1);
+    ddraw.objects.insert(addr, Object { refs: 1, kind, serial });
     Ok(addr)
 }
 

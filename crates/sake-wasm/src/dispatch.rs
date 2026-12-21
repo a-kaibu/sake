@@ -42,6 +42,7 @@ mod split;
 mod stages;
 
 pub use self::chain::Chain;
+use self::chain::Claim;
 pub use self::coverage::{Coverage, Stage};
 use sake_meter::jit::{Fallback, Stats};
 use self::stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
@@ -137,19 +138,19 @@ pub trait Engine: sake_guestmem::region::RegionSource {
     /// - 変える: self, cpu, bus
     /// - 失敗: 変えうる self, cpu, bus — 実行器の失敗の前に実行した命令の分。統括は Broken を返して実行を止める
     fn call<B: Backing>(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, run: crate::abi::Run, code: Running, chain: &Chain) -> Result<Called, Self::Error>;
-    /// 先頭が `start` のブロック `module` を、つなぎの表の欄 [`crate::abi::link_slot`] に置き、
-    /// 欄の印を `start` にする (その欄にあった別のブロックは外れる)。
+    /// 先頭が `start` のブロック `module` を、統括が決めたつなぎの表の欄 `slot` に置き、欄の印を `start` にする
+    /// (その欄にあった別のブロックは外れる)。欄は統括だけが決める ([`crate::abi::Slot`])。
     ///
     /// # 契約
     /// - 前: `module` は instantiate が返して release していない module @caller
     /// - 拒む: 実行器が置けなければ `Err`
-    /// - 後: ブロック `module` をつなぎの表の欄 link_slot(`start`) に置き、欄の印を `start` にする (欄にあった別のブロックは外れる) @test(chained_calls_returns_and_jumps_match_at_every_budget)
+    /// - 後: ブロック `module` をつなぎの表の欄 `slot` に置き、欄の印を `start` にする (欄にあった別のブロックは外れる) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(two_blocks_on_one_slot_both_stay_linked)
     /// - 変える: self
     /// - 失敗: 変えうる self — 欄の印だけを書いたかもしれない。印と関数が揃わない欄へは移らない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, &Self::Module) -> Result<(), Self::Error>)]
-    fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error>;
+    #[flux_rs::spec(fn(&mut Self, crate::abi::Slot, u32, &Self::Module) -> Result<(), Self::Error>)]
+    fn link(&mut self, slot: crate::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error>;
     /// つなぎの表の欄を全て空にする。
     ///
     /// # 契約
@@ -379,9 +380,9 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 前: 先頭 `start` のブロックの境界と世代は確かめてある @caller
     /// - 拒む: 実行器が置けなければ `Engine`
-    /// - 後: 置いた baseline でないブロック `start` を、まだ欄に無ければつなぎ、その頁を見張り、つないだブロックの命令を覚える
-    /// - 変える: bus, meter, self.chain, self.engine
-    /// - 失敗: 変えうる meter, self.engine — 実行器の失敗の理由。chain と見張りは変えない
+    /// - 後: 置いた baseline でないブロック `start` を、組のどちらの欄にも無く、組が欄を渡せば ([`Chain::claim`]) つなぎ、その頁を見張り、つないだブロックの命令を覚え、つないだ回数を数える。取り合われた組が今回は渡さなければ、つながずに組の覚えだけを進める @test(three_blocks_on_one_set_swap_once_in_a_while)
+    /// - 変える: bus, meter, self.chain, self.engine, self.stats
+    /// - 失敗: 変えうる meter, self.chain, self.engine — 実行器の失敗の理由。欄の持ち主と見張りは変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, &mut R) -> Result<(), Broken<E::Error>>)]
@@ -389,18 +390,17 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        let slot = crate::abi::link_slot(start);
-        if self.coverage.is_some() || self.chain.holder(slot) == Some(start) {
-            return Ok(());
-        }
-        let Some(entry) = self.blocks.get(&start) else { return Ok(()) };
+        let Some(entry) = self.blocks.get(&start).filter(|_| self.coverage.is_none()) else { return Ok(()) };
         if matches!(entry.tier, Tier::Baseline(_)) {
             return Ok(());
         }
+        // 組のどちらかにあるか (Held)、取り合われた組が今回は渡さなければ (Wait)、つながずに呼ぶ。
+        let Claim::Take(slot) = self.chain.claim(start) else { return Ok(()) };
         let open = meter.enter(Frame::Phase(Phase::Link));
-        let linked = self.engine.link(start, &entry.module);
+        let linked = self.engine.link(slot, start, &entry.module);
         meter.leave(open);
         linked.map_err(Broken::Engine)?;
+        self.stats.links = self.stats.links.saturating_add(1);
         for page in entry.watch.pages() {
             bus.watch(page);
         }

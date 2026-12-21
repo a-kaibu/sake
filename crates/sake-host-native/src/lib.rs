@@ -557,8 +557,9 @@ impl sake_meter::recorder::Clock for MeterClock {
 pub struct ProgramFiles {
     /// 実行ファイルの中身。
     pub image: Vec<u8>,
-    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。
-    pub libraries: Vec<(String, Vec<u8>)>,
+    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。中身は実行するもの
+    /// ([`ProgramFiles::with`]) と写さずに分け持つ。
+    pub libraries: Vec<(String, std::rc::Rc<[u8]>)>,
     /// 実行ファイルのファイルの名前。
     pub file: String,
     /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
@@ -585,7 +586,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.to_ascii_lowercase().ends_with(".dll") && entry.path().is_file() {
             let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
-            libraries.push((name, bytes));
+            libraries.push((name, std::rc::Rc::from(bytes)));
         }
     }
     libraries.sort();
@@ -635,7 +636,7 @@ impl ProgramFiles {
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
     /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
     pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
-        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes }).collect();
+        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes: std::rc::Rc::clone(bytes) }).collect();
         let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
         let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
         Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
@@ -666,10 +667,10 @@ mod tests {
         let files = read_program(&dir.join("game.com")).unwrap();
         assert_eq!(files.image, b"MZexe");
         assert_eq!(files.file, "game.com");
-        assert_eq!(files.libraries, vec![("a.dll".to_owned(), b"MZa".to_vec()), ("b.DLL".to_owned(), b"MZb".to_vec())]);
-        // 渡した実行するものは、その名前と DLL を持つ。
-        let seen = files.with(|program| (program.libraries.len(), program.exe.len())).unwrap();
-        assert_eq!(seen, (2, 5));
+        assert_eq!(files.libraries, vec![("a.dll".to_owned(), std::rc::Rc::from(&b"MZa"[..])), ("b.DLL".to_owned(), std::rc::Rc::from(&b"MZb"[..]))]);
+        // 渡した実行するものは、その名前と DLL を持つ。DLL の中身は写さずに分け持つ。
+        let seen = files.with(|program| (program.libraries.len(), program.exe.len(), program.libraries.iter().zip(&files.libraries).all(|(lent, (_, read))| std::rc::Rc::ptr_eq(&lent.bytes, read)))).unwrap();
+        assert_eq!(seen, (2, 5, true));
         // 読めない実行ファイルはパスを書いて拒む。何も書き換えない。
         let missing = read_program(&dir.join("none.com")).unwrap_err();
         assert!(missing.contains("none.com"), "{missing}");

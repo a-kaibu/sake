@@ -6,7 +6,6 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH を知らせる。終わるときは
 //! 逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
-use std::borrow::Cow;
 
 use super::*;
 use crate::pe::{Export, Exports};
@@ -70,8 +69,32 @@ pub(super) type Libraries = BTreeMap<String, Library>;
 #[derive(Debug)]
 pub(super) struct Library {
     path: String,
-    // 組み込みの DLL は全プロセスで共有し、呼び出し元から受け取った DLL だけを所有する。
-    bytes: Cow<'static, [u8]>,
+    bytes: Contents,
+}
+
+/// 読み込める DLL の中身。
+#[derive(Debug)]
+enum Contents {
+    /// sake の C のランタイム (全プロセスで共有する、実行ファイルに埋め込んだ中身)。
+    Runtime(&'static [u8]),
+    /// 実行ファイルの横の DLL (呼び出し元が読んだ中身を写さずに分け持つ)。
+    Beside(std::rc::Rc<[u8]>),
+}
+
+impl Contents {
+    /// 中身のバイト列。
+    ///
+    /// # 契約
+    /// - 後: 中身のバイト列 (写さない) @test(sake::dll dll::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (返すだけ)
+    #[flux_rs::spec(fn(&Contents) -> &[u8])]
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Contents::Runtime(bytes) => bytes,
+            Contents::Beside(bytes) => bytes,
+        }
+    }
 }
 
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
@@ -103,11 +126,11 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
-        .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Cow::Owned(library.bytes.to_vec()) }))
+        .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
         let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { format!("{SYSTEM_DIR}{name}") };
-        libraries.insert(name.to_owned(), Library { path, bytes: Cow::Borrowed(bytes) });
+        libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(bytes) });
     }
     libraries
 }
@@ -197,12 +220,12 @@ impl Windows {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
         let library = self.core.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
-        let static_names = if matches!(library.bytes, Cow::Borrowed(_)) {
+        let static_names = if matches!(library.bytes, Contents::Runtime(_)) {
             sake_crt::STATIC_EXPORT_NAMES.iter().find_map(|&(module, names)| (module == name).then_some(names)).unwrap_or(&[])
         } else {
             &[]
         };
-        let mut image = match crate::pe::parse_dll_with_export_names(&library.bytes, static_names) {
+        let mut image = match crate::pe::parse_dll_with_export_names(library.bytes.bytes(), static_names) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),

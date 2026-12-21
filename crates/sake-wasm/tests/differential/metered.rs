@@ -92,13 +92,13 @@ fn every_code_has_its_own_block_exit() {
 #[test]
 fn stats_are_named_once_each() {
     use sake_meter::jit::{Fallbacks, Stats};
-    let stats = Stats { compiled: 1, interpreted: 2, translated: 3, invalidated: 4, flushes: 5, optimized: 6, optimized_steps: 7, calls: 8, deduped: 9, fallbacks: Fallbacks { cold: 10, unplaced: 11, inside: 12, short: 13 } };
+    let stats = Stats { compiled: 1, interpreted: 2, translated: 3, invalidated: 4, flushes: 5, optimized: 6, optimized_steps: 7, calls: 8, links: 14, deduped: 9, fallbacks: Fallbacks { cold: 10, unplaced: 11, inside: 12, short: 13 } };
     let named = stats.named();
     let names: std::collections::BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();
     assert_eq!(names.len(), named.len());
     let mut values: Vec<u64> = named.iter().map(|(_, value)| *value).collect();
     values.sort_unstable();
-    assert_eq!(values, (1..=13).collect::<Vec<u64>>());
+    assert_eq!(values, (1..=14).collect::<Vec<u64>>());
     assert!(named.iter().all(|(name, _)| name.starts_with("jit.") || name.starts_with("fallback.")));
     for why in Fallback::ALL {
         assert!(names.contains(format!("fallback.{}", match why { Fallback::Cold => "cold", Fallback::Unplaced => "unplaced", Fallback::Inside => "inside", Fallback::Short => "short" }).as_str()));

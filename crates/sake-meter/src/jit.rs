@@ -161,6 +161,8 @@ pub struct Stats {
     pub optimized_steps: u64,
     /// ブロックを呼んだ回数。
     pub calls: u64,
+    /// ブロックをつなぎの表の欄に置いた回数 (取り合いで入れ替えた分を含む)。
+    pub links: u64,
     /// 最適化の段で持ち上げたブロックのうち、重複ロードの削減が読み出しを除いた (簡約し直した) 数。
     pub deduped: u64,
     /// 参照実行器へ落ちた回数の、理由ごとの内訳。
@@ -169,7 +171,7 @@ pub struct Stats {
 
 impl Stats {
     /// どれも 0 の内訳 (実行の統括の始まり。const fn から作れる [`Default`])。
-    pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+    pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, links: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
 
     /// 名前を付けた数 (sake-bench の表の列とプロファイラーの記録の `stat` が同じ名前を使う)。
     ///
@@ -178,9 +180,9 @@ impl Stats {
     ///
     /// 篩型で絞らない: 名前に添える数は欄の値そのままで、どの値もありうる
     #[must_use]
-    #[flux_rs::spec(fn(&Stats) -> [(&str, u64); 13])]
-    pub const fn named(&self) -> [(&'static str, u64); 13] {
-        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = *self;
+    #[flux_rs::spec(fn(&Stats) -> [(&str, u64); 14])]
+    pub const fn named(&self) -> [(&'static str, u64); 14] {
+        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fallbacks } = *self;
         [
             ("jit.compiled", compiled),
             ("jit.interpreted", interpreted),
@@ -190,6 +192,7 @@ impl Stats {
             ("jit.optimized", optimized),
             ("jit.optimized_steps", optimized_steps),
             ("jit.calls", calls),
+            ("jit.links", links),
             ("jit.deduped", deduped),
             ("fallback.cold", fallbacks.cold),
             ("fallback.unplaced", fallbacks.unplaced),
