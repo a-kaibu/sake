@@ -232,3 +232,11 @@
 
 - 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
 - 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
+
+## IsWow64Process (guest/wow64.golden、808、2026-12-21、体験版 c02c)
+
+- 自分のプロセスの疑似ハンドル (2 回とも)、OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) で開いた自分のプロセスのハンドル: TRUE、`*wow64` = 1。
+- NULL のハンドル: TRUE、`*wow64` = 0 (失敗しない)。
+- どれも最後のエラーを変えない (呼ぶ前の 1234 のまま)。
+- 子のプロセス・他の権利で開いたハンドル・プロセスでないハンドルは測っていない (sake は `Unsupported`)。
+- 3 回とも同じ (sha256 F5A98AAC…、297 バイト)。

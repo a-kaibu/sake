@@ -1480,3 +1480,9 @@ apis = ["kernel32!GetNativeSystemInfo"]
 clauses = []
 kani = "processor_view_fields"
 domain = "見る側"
+
+[[check]]
+apis = ["kernel32!IsWow64Process"]
+clauses = []
+kani = "processor_wow64_answer"
+domain = "IsWow64Process の答え"

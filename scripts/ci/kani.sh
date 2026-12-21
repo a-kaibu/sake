@@ -169,8 +169,8 @@ register_batch ui-fixed-1 \
 
 register_batch ui-window-0 \
     win::user32::proofs::user_popup_default_placement \
-    win::user32::proofs::user_popup_frame \
-    win::user32::proofs::user_overlapped_style
+    win::user32::frame::styles::proofs::user_popup_frame \
+    win::user32::frame::styles::proofs::user_overlapped_style
 
 register_batch ui-window-1 \
     win::user32::proofs::user_measured_system_menu_style \

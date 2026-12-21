@@ -146,6 +146,7 @@ SetCurrentDirectoryW@4
 GetWindowsDirectoryA@8
 ResumeThread@4
 OpenProcess@12
+IsWow64Process@8
 GetProcessAffinityMask@12
 SetThreadAffinityMask@8
 GetTickCount@0

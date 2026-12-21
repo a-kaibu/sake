@@ -166,6 +166,13 @@ verified = ["nativeinfo.golden: native.error, native.architecture, native.reserv
 
 [[api]]
 module = "kernel32"
+name = "IsWow64Process"
+contract = "自分のプロセス (疑似ハンドルか PROCESS_QUERY_LIMITED_INFORMATION で開いたハンドル) なら 1 (64 ビットの Windows の 32 ビットのプロセス)、NULL のハンドルなら 0 を書いて TRUE。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::WithoutQueryLimitedInformation", "Kernel32Case::ChildProcessWow64", "Kernel32Case::Wow64NotProcess", "Kernel32Case::UnwritableOut"]
+verified = ["wow64.golden: pseudo, pseudo.again, opened, null"]
+
+[[api]]
+module = "kernel32"
 name = "HeapSetInformation"
 contract = "HeapCompatibilityInformation は長さ 4 未満で ERROR_INSUFFICIENT_BUFFER、値 2 なら TRUE、他は ERROR_GEN_FAILURE、値が読めなければアクセス違反の例外。HeapEnableTerminationOnCorruption は TRUE。HeapOptimizeResources は値の置き場が NULL なら ERROR_INVALID_PARAMETER。他の種類は TRUE。"
 unsupported = ["Kernel32Case::HeapOptimizeWithInformation"]

@@ -1,4 +1,4 @@
-//! 処理器の機能の問い合わせ (kernel32 の `IsProcessorFeaturePresent`)。
+//! 処理器の機能の問い合わせ (kernel32 の `IsProcessorFeaturePresent`・`GetSystemInfo`・`GetNativeSystemInfo`・`IsWow64Process`)。
 //!
 //! CPU に結びつく番号の答えは、ゲストが CPUID 命令で読む表 ([`sake_cpu::exec::cpuid::leaf`]) から、Windows 実機と同じ規則で決める (guest/cpufeature.golden は
 //! 実機で「答えが同じ処理器の CPUID から決めた値と一致する」ことを測ったもの)。表を二つ持たないので、CPUID が
@@ -7,16 +7,20 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::handles::{Handle, Object};
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", get_system_info),
     api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
+    api!(Kernel32, "IsWow64Process", is_wow64_process),
 ];
 
 /// CPUID の表のどこのビットか。
@@ -260,6 +264,72 @@ fn write_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, view: View) -> R
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
     super::process::write_record(ctx, info, &bytes)
+}
+
+/// PROCESS_QUERY_LIMITED_INFORMATION (Windows 実機 guest/wow64.golden で開いたハンドルの権利)。
+const QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+
+/// IsWow64Process が問われたプロセス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Wow64Target {
+    /// 自分のプロセス (疑似ハンドルか、PROCESS_QUERY_LIMITED_INFORMATION で開いたハンドル)。
+    Own,
+    /// NULL のハンドル。
+    Null,
+}
+
+/// IsWow64Process が `*wow64` に書く値。答えはどちらも TRUE で、最後のエラーを変えない。
+///
+/// # 契約
+/// - 後: 自分のプロセスは 1 (64 ビットの Windows の 32 ビットのプロセス)、NULL のハンドルは 0 (guest/wow64.golden の pseudo・opened・null) @test(sake::guests wow64::the_default_host_matches_windows) @kani(processor_wow64_answer)
+///
+/// 篩型で絞らない: 問われたプロセスを受け取るだけ
+#[flux_rs::spec(fn(Wow64Target) -> u32)]
+pub(super) const fn wow64_answer(target: Wow64Target) -> u32 {
+    match target {
+        Wow64Target::Own => TRUE,
+        Wow64Target::Null => FALSE,
+    }
+}
+
+/// `IsWow64Process(プロセスのハンドル, 答えの出力先)`。
+///
+/// # 契約
+/// - 拒む: PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル、子のプロセスのハンドル、プロセスでないハンドル・無いハンドル (測っていない) なら `Unsupported`。書けない出力先なら `Unsupported`
+/// - 後: 自分のプロセスの疑似ハンドルか開いたハンドルと NULL のハンドルなら [`wow64_answer`] を書いて TRUE で、最後のエラーを変えない (guest/wow64.golden) @test(sake::guests wow64::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IsWow64Process";
+    let target = if handle == CURRENT_PROCESS {
+        Wow64Target::Own
+    } else if handle == 0 {
+        Wow64Target::Null
+    } else {
+        match ctx.core().handles.get(Handle(handle)) {
+            Some(Object::Process(access)) if access & QUERY_LIMITED_INFORMATION != 0 => Wow64Target::Own,
+            Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryLimitedInformation)),
+            Some(Object::ChildProcess(_)) => return Err(unsupported(API, Kernel32Case::ChildProcessWow64)),
+            Some(
+                Object::ConsoleInput
+                | Object::ConsoleOutput(_)
+                | Object::File(_)
+                | Object::Event(_)
+                | Object::Thread(_)
+                | Object::Mutex(_)
+                | Object::Semaphore(_)
+                | Object::Timer(_)
+                | Object::ChildThread(_)
+                | Object::Key(_),
+            )
+            | None => return Err(unsupported(API, Kernel32Case::Wow64NotProcess)),
+        }
+    };
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(wow64_out), wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
+    Ok(Reply::Return(TRUE))
 }
 
 #[cfg(kani)]

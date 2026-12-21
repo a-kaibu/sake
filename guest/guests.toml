@@ -2176,6 +2176,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wow64"
+about = "IsWow64Process の疑似ハンドル・開いたハンドル・NULL のハンドルの答えと最後のエラーを書くゲスト (`guest/wow64.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spianim"
 about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
 golden = true

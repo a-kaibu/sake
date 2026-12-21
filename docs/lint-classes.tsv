@@ -57,6 +57,7 @@ ja-goldens	意味
 jit-shadow	意味	
 jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を通らない書き込みを止める
 jit-tier	意味	
+kani-batch-paths	意味	
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 link-table-owner	意味	

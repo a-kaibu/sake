@@ -410,6 +410,7 @@ pub const RULES: &[Rule] = &[
         ],
     },
     evidence::PROOFS_RULE,
+    evidence::KANI_BATCH_RULE,
     Rule {
         id: "golden-on-windows", kind: crate::Kind::Ledger,
         about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",
