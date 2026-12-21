@@ -1,1 +1,65 @@
-placeholder
+movecopy: start
+move.absent result=0x00000001 error=0x000004d2
+move.absent.from a.tmp attributes=0xffffffff error=0x00000002
+move.absent.to c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.exists result=0x00000000 error=0x000000b7
+move.exists.from c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.exists.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000042,0x00000042,0x00000042,0x00000042,0x00000042,0x00000042
+move.missing result=0x00000000 error=0x00000002
+move.same result=0x00000001 error=0x000004d2
+move.same.name c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.case result=0x00000001 error=0x000004d2
+move.case.name c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.no_dir result=0x00000000 error=0x00000003
+move.dir result=0x00000001 error=0x000004d2
+move.dir.from d.dir attributes=0xffffffff error=0x00000002
+move.dir.to e.dir attributes=0x00000010 error=0x000004d2
+move.dir.inside e.dir\in.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000049,0x0000004e
+move.into_dir_name result=0x00000000 error=0x000000b7
+move.into_dir result=0x00000001 error=0x000004d2
+move.into_dir.to e.dir\c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.back result=0x00000001 error=0x000004d2
+move.open_source result=0x00000000 error=0x00000020
+move.open_source.from c.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.open_shared_delete result=0x00000001 error=0x000004d2
+move.open_shared_delete.to g.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+move.shared_back result=0x00000001 error=0x000004d2
+ex.zero_exists result=0x00000000 error=0x000000b7
+ex.unknown_flag result=0x00000001 error=0x000004d2
+ex.unknown_flag.to h.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+ex.copy_allowed result=0x00000000 error=0x00000002
+ex.copy_allowed.to h.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+ex.replace_onto_dir result=0x00000000 error=0x00000005
+ex.replace result=0x00000001 error=0x000004d2
+ex.replace.from h.tmp attributes=0xffffffff error=0x00000002
+ex.replace.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+ex.replace_open_target result=0x00000000 error=0x00000005
+ex.replace_open_target.to b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+ex.replace_missing_target result=0x00000001 error=0x000004d2
+ex.replace_missing_target.to i.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.absent result=0x00000001 error=0x00000000
+copy.absent.from b.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.absent.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.exists_fail result=0x00000000 error=0x00000050
+copy.exists_fail.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000046,0x00000046,0x00000046,0x00000046,0x00000046,0x00000046,0x00000046,0x00000046
+copy.exists_overwrite result=0x00000001 error=0x00000000
+copy.exists_overwrite.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.missing result=0x00000000 error=0x00000002
+copy.missing.to j.tmp attributes=0xffffffff error=0x00000002
+copy.dir result=0x00000000 error=0x00000005
+copy.dir.to k.tmp attributes=0xffffffff error=0x00000002
+copy.onto_dir result=0x00000000 error=0x00000005
+copy.self result=0x00000000 error=0x00000020
+copy.self.name f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.self_fail result=0x00000000 error=0x00000050
+copy.no_dir result=0x00000000 error=0x00000003
+copy.open_target_shared result=0x00000001 error=0x00000000
+copy.open_target_shared.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.open_target_exclusive result=0x00000000 error=0x00000020
+copy.open_target_exclusive.to f.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.open_source_read_share result=0x00000001 error=0x00000000
+copy.open_source_read_share.to l.tmp attributes=0x00000020 error=0x000004d2 bytes=0x00000041,0x00000041,0x00000041,0x00000041
+copy.open_source_exclusive result=0x00000000 error=0x00000020
+copy.open_source_exclusive.to m.tmp attributes=0xffffffff error=0x00000002
+copy.empty result=0x00000001 error=0x00000000
+copy.empty.to n.tmp attributes=0x00000020 error=0x000004d2 bytes=
