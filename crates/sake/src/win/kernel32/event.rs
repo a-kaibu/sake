@@ -1,4 +1,4 @@
-//! イベント (kernel32 の CreateEventA・SetEvent)。名前は [`crate::win::objects`] の名前空間にある。
+//! イベント (kernel32 の CreateEventA・SetEvent・ResetEvent)。名前は [`crate::win::objects`] の名前空間にある。
 
 use crate::win::cases::Kernel32Case;
 use kome::{
@@ -15,9 +15,10 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateEventA", create_event_a),
     api!(Kernel32, "SetEvent", set_event),
+    api!(Kernel32, "ResetEvent", reset_event),
 ];
 
 /// # 契約
@@ -119,23 +120,77 @@ fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kom
 
 /// # 契約
 /// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
-/// - 後: イベントなら印を立てて TRUE。他は ERROR_INVALID_HANDLE で FALSE
+/// - 後: イベントなら印を立てて TRUE (最後のエラーは変えない) @test(sake::guests resetevent::the_default_host_matches_windows)。他は ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を立てるか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    mark("SetEvent", ctx, handle, Mark::Set)
+}
+
+/// # 契約
+/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
+/// - 後: イベントなら印を下ろして TRUE (最後のエラーは変えない) @test(sake::guests resetevent::the_default_host_matches_windows)。他は ERROR_INVALID_HANDLE で FALSE
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 印を下ろすか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    mark("ResetEvent", ctx, handle, Mark::Reset)
+}
+
+/// イベントの印の変え方。
+#[derive(Clone, Copy)]
+enum Mark {
+    /// 立てる (SetEvent)。
+    Set,
+    /// 下ろす (ResetEvent)。
+    Reset,
+}
+
+impl Mark {
+    /// kome の合図に置く数。
+    ///
+    /// # 契約
+    /// - 後: 立てるなら 1、下ろすなら 0
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u64)]
+    const fn count(self) -> u64 {
+        match self {
+            Mark::Set => 1,
+            Mark::Reset => 0,
+        }
+    }
+}
+
+/// イベント `handle` の印を `how` にする (SetEvent と ResetEvent)。
+///
+/// # 契約
+/// - 拒む: 疑似ハンドルか、レジストリのキーのハンドルか、kome の失敗なら `End`
+/// - 後: イベントなら印を `how` の数にして TRUE (最後のエラーは変えない)。他は ERROR_INVALID_HANDLE で FALSE
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 印を変えるか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, u32, Mark) -> Result<Reply, End>)]
+fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Mark) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("SetEvent", handle)?;
+    pseudo(api, handle)?;
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(object)) => {
-            ctx.env().kernel.signal(process, object, SignalOp::Set(1))?;
+            ctx.env().kernel.signal(process, object, SignalOp::Set(how.count()))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::Key(_)) => Err(unsupported("SetEvent", Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

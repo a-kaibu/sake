@@ -982,6 +982,8 @@ sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
+sake::guests lstrw::any_working_host_matches_windows
+sake::guests lstrw::the_default_host_matches_windows
 sake::guests mapmode::any_working_host_matches_windows
 sake::guests mapmode::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
@@ -1125,6 +1127,8 @@ sake::guests regslash::any_working_host_matches_windows
 sake::guests regslash::the_default_host_matches_windows
 sake::guests rescursor::any_working_host_matches_windows
 sake::guests rescursor::the_default_host_matches_windows
+sake::guests resetevent::any_working_host_matches_windows
+sake::guests resetevent::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
 sake::guests resicon::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows

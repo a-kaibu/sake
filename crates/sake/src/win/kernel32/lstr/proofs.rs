@@ -2,7 +2,18 @@
 //! 書き先の終わりの探し方、読み元を読み切ってから書くこと、読めない・書けない所での止まり方と Windows 実機との
 //! 照合は guest/lstr.c の縦断試験。
 
-use super::backward_write;
+use super::{Unit, backward_write};
+
+/// lstrcpyA と lstrcpyW の終わりの見分け: A は 1 バイトの 0 だけ (後ろのバイトは見ない)、W は 2 バイトとも 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn lstrcpy_unit_ends() {
+    let one: [u8; 2] = kani::any();
+    assert_eq!(Unit::Byte.ends(one), one[0] == 0);
+    assert_eq!(Unit::Wide.ends(one), one == [0, 0]);
+    assert_eq!(Unit::Byte.bytes(), 1);
+    assert_eq!(Unit::Wide.bytes(), 2);
+}
 
 #[kani::proof]
 #[kani::unwind(5)]

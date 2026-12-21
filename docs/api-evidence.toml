@@ -1224,3 +1224,15 @@ apis = ["gdi32!CreateHalftonePalette"]
 clauses = []
 kani = "gdi_halftone_flags"
 domain = "全ての番号"
+
+[[check]]
+apis = ["kernel32!lstrcpyW"]
+clauses = []
+kani = "lstrcpy_unit_ends"
+domain = "lstrcpyW の終わりの見分け (全ての 2 バイト)。読めない・書けない所での止まり方は guest/lstrw.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
+clauses = []
+kani = "event_mark_counts"
+domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"

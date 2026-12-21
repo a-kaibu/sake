@@ -5441,6 +5441,13 @@ verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
 
 [[api]]
 module = "kernel32"
+name = "ResetEvent"
+contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+verified = ["resetevent.golden: manual.reset, manual.wait.reset, manual.reset.again, auto.reset, auto.wait, closed.reset, mutex.reset"]
+
+[[api]]
+module = "kernel32"
 name = "SetEnvironmentVariableA"
 contract = "値を書く (既にある変数は最初の綴りを保つ)。値の NULL は消す (無くても TRUE)。空の名前と、先頭の後に = を含む名前は FALSE と ERROR_INVALID_PARAMETER。成功では最後のエラーを変えない。"
 unsupported = ["Kernel32Case::NameOrValueOver32767Chars"]
@@ -5449,9 +5456,9 @@ verified = ["environ.golden: set.ok, set.error, reset.ok, empty.set, z.set, a.se
 [[api]]
 module = "kernel32"
 name = "SetEvent"
-contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "イベントを通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
+verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "resetevent.golden: manual.set, auto.set, auto.set.again"]
 
 [[api]]
 module = "kernel32"
@@ -6017,6 +6024,13 @@ name = "lstrcpyA"
 contract = "例外を捕まえる枠の中で一バイト読んでは書き、0 まで写して書き先を返す。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
 unsupported = []
 verified = ["lstr.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad_from, cpy.readonly, cpy.edge, cpy.edge_fits, cpy.edge_from"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcpyW"
+contract = "例外を捕まえる枠の中で 2 バイトの単位を一つ読んでは書き、0 の単位まで写して書き先を返す。読めない・書けないアドレスに着いたらそこまでを書いて NULL (ページを跨ぐ単位は書かない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstrw.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad_from, cpy.readonly, cpy.edge, cpy.edge_fits, cpy.odd, cpy.edge_from, cpy.odd_from"]
 
 [[api]]
 module = "kernel32"

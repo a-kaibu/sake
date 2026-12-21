@@ -168,3 +168,13 @@
 
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
 - GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。
+
+## ResetEvent (guest/resetevent.golden、808、2026-12-21)
+
+- 手動・自動のイベントを非通知にして TRUE。既に非通知でも TRUE。最後のエラーは変えない (SetEvent も同じ)。
+- 閉じたハンドルと mutex のハンドルは FALSE と ERROR_INVALID_HANDLE。
+
+## lstrcpyW (guest/lstrw.golden、808、2026-12-21)
+
+- 2 バイトの単位で 0 の単位まで写して書き先を返す。最後のエラーは変えない。
+- NULL・読めない読み元・書けない書き先は NULL を返し、そこまでに書いた単位は残る。書き先が 2 バイトに揃わずページを跨ぐ単位は書かない (cpy.odd は 'Z' のまま)。読み元の跨ぐ単位も読まない。

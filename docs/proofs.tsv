@@ -205,3 +205,5 @@ gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・�
 user_changing_sizes	1	u32 の全ての旗と様式
 user_move_window_case	1	u32 の全ての様式と真偽
 gdi_halftone_flags	1	256 の全ての番号
+lstrcpy_unit_ends	1	全ての 2 バイト
+event_mark_counts	1	2 つの変え方
