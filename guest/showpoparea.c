@@ -6,7 +6,7 @@
  *
  * 作る間と、ShowWindow の間と、その後に取り出すメッセージ (PeekMessageA で PM_REMOVE、無くなるまで、多くて 40) を
  * 入れ子の深さをつけて全て書く。実行のたびに変わる値、他のプロセスが送る
- * WM_GETOBJECT、合成器の都合でときどき届く WM_SYNCPAINT、ほかのウィンドウ宛てのメッセージは書かない。後にウィンドウとクライアントの長方形 (それぞれの後の最後のエラーも) を書き、壊す。
+ * WM_GETOBJECT、合成器の都合でときどき届く WM_SYNCPAINT、IME の状態で変わる WM_IME_NOTIFY と WM_SETFOCUS のときの最後のエラー、ほかのウィンドウ宛てのメッセージは書かない。後にウィンドウとクライアントの長方形 (それぞれの後の最後のエラーも) を書き、壊す。
  */
 #include "out.h"
 #include "user.h"
@@ -38,6 +38,8 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
 #define WM_SYNCPAINT 0x0088u
+#define WM_IME_NOTIFY 0x0282u
+#define WM_SETFOCUS 0x0007u
 #define WM_NCCREATE 0x0081u
 #define SW_SHOW 5
 #define BLACK_BRUSH 4
@@ -74,14 +76,16 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == WM_SYNCPAINT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == WM_SYNCPAINT || msg == WM_IME_NOTIFY) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
     indent();
     put("proc");
     put_value(" msg", msg);
-    put_value(" error", entered);
+    if (msg != WM_SETFOCUS) {
+        put_value(" error", entered);
+    }
     if (msg != WM_ERASEBKGND && msg != WM_PAINT && msg != WM_SETCURSOR) {
         put_value(" wparam", wparam);
     }
@@ -195,6 +199,7 @@ void entry(void) {
             put_value("peek", msg.message);
             put("\r\n");
         }
+        SetLastError(MARK);
         depth++;
         DispatchMessageA(&msg);
         depth--;

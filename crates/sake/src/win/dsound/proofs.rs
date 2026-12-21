@@ -52,19 +52,6 @@ fn dsound_desc_shape() {
     assert_eq!(shape.is_none(), size != 0x14 && size != 0x24);
 }
 
-/// 装置の段: 作ったままなら Initialize を要る方法は DSERR_UNINITIALIZED で、Initialize が DS_OK で済ませる。済ませた装置は
-/// 方法を拒まず、Initialize は DSERR_ALREADYINITIALIZED で段を変えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_stage() {
-    use super::Stage;
-    use super::api::{before_initialize, initialized};
-    assert_eq!(before_initialize(Stage::Fresh), Some(0x8878_00AA));
-    assert_eq!(before_initialize(Stage::Ready), None);
-    assert_eq!(initialized(Stage::Fresh), (Stage::Ready, 0));
-    assert_eq!(initialized(Stage::Ready), (Stage::Ready, 0x8878_0082));
-}
-
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
 #[kani::proof]
 #[kani::unwind(1)]

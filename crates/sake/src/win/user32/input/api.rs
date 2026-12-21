@@ -278,47 +278,74 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.size_pending = false;
     }
-    let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     if !menu_bar && !size_pending {
         // 大きさの無いポップアップ: 描く所が無いので WM_NCPAINT・WM_ERASEBKGND を送らず、WM_SIZE と WM_MOVE は作ったときに
         // 送ってある (Windows 実機 guest/showpopcap.golden)。
-        let steps = vec![
-            send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
-            Step::Succeed,
-            send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
-            Step::Effect(Effect::Show(handle)),
-            send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
-            Step::Effect(Effect::ActivateBehind(handle)),
-            send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-            send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
-            send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-            Step::FocusIfNone(handle),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
-        ];
-        return seq::run(ctx, at.thread, steps, Done::Value(0));
+        return seq::run(ctx, at.thread, framed_steps(handle, Place::Behind, Painted::Nothing), Done::Value(0));
     }
+    let mut steps = framed_steps(handle, Place::Behind, Painted::Frame);
+    // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
+    // (guest/showplain.golden)。
+    let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::Equals(INIT_RESULT) };
+    steps.extend(menu_bar.then_some(Step::Send(menu)));
+    steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
+    steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
+/// 見せるウィンドウの置き場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// 前面のアプリのウィンドウの後ろで活性になる。
+    Behind,
+    /// 前面で活性になる。
+    Front,
+}
+
+/// 見せるときに描くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Painted {
+    /// 枠と背景 (WM_NCPAINT と WM_ERASEBKGND)。
+    Frame,
+    /// 大きさが無いので何も描かない。
+    Nothing,
+}
+
+/// 隠れた枠つきのウィンドウを見せる、どの形にも共通の段 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで)。
+///
+/// # 契約
+/// - 後: WM_SHOWWINDOW・(最後のエラーを 0 に)・WM_WINDOWPOSCHANGING を二つ・活性化 (WM_NCACTIVATE の値は前面なら 1)・`painted` の描く段・WM_WINDOWPOSCHANGED @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルと列挙はどの値でも (段を並べるだけ)
+#[flux_rs::spec(fn(Hwnd, Place, Painted) -> Vec<Step>)]
+fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
+    let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let (activate, active) = match place {
+        Place::Behind => (Effect::ActivateBehind(handle), 0),
+        Place::Front => (Effect::Activate(handle), 1),
+    };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
         Step::Effect(Effect::Show(handle)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
-        Step::Effect(Effect::ActivateBehind(handle)),
+        Step::Effect(activate),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+        send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
     ];
-    // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
-    // (guest/showplain.golden)。
-    steps.extend(menu_bar.then_some(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT))));
-    steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
-    steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
-    seq::run(ctx, at.thread, steps, Done::Value(0))
+    match painted {
+        Painted::Frame => steps.extend([
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        ]),
+        Painted::Nothing => {}
+    }
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing));
+    steps
 }
 
 /// 大きさのある題名つきの隠れたポップアップを SW_SHOW で前面に見せる (体験版 7766)。Windows 実機
@@ -339,24 +366,8 @@ fn show_popup_in_front(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Repl
     if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
         return Err(unsupported("ShowWindow", User32Case::ShowFramedForegroundElsewhere));
     }
-    let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let steps = vec![
-        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::Succeed,
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
-        Step::Effect(Effect::Show(handle)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
-        Step::Effect(Effect::Activate(handle)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
-        Step::Effect(Effect::Arranged),
-    ];
+    let mut steps = framed_steps(handle, Place::Front, Painted::Frame);
+    steps.push(Step::Effect(Effect::Arranged));
     seq::run(ctx, ctx.thread(), steps, Done::Value(0))
 }
 

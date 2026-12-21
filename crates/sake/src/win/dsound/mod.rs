@@ -8,6 +8,7 @@ pub mod cases;
 pub mod api;
 pub mod buffer;
 mod gain;
+mod device;
 mod needs;
 pub mod notify;
 pub(crate) mod playback;
@@ -15,6 +16,7 @@ pub(crate) mod playback;
 mod proofs;
 #[cfg(test)]
 mod cursor_tests;
+mod stage;
 pub mod vtables;
 mod version;
 
@@ -24,6 +26,7 @@ use kome::{Instant, ObjectId, ThreadId};
 
 use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
+use stage::Stage;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -75,15 +78,6 @@ pub(crate) enum Version {
     Seven,
     /// DirectSoundCreate8 の装置。
     Eight,
-}
-
-/// 装置が Initialize を済ませたか (Windows 実機 guest/comdsound.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Stage {
-    /// CoCreateInstance で作ったまま: IUnknown の方法と Initialize だけが働き、他は DSERR_UNINITIALIZED。
-    Fresh,
-    /// DirectSoundCreate・DirectSoundCreate8 で作ったか、Initialize が成功した。
-    Ready,
 }
 
 /// IDirectSound の状態。
