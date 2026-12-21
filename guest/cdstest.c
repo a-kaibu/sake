@@ -5,7 +5,7 @@
  * どの行も "答え,最後のエラー"。
  * - "now": 今の設定の縦横・深さ・周波数。
  * - "size.<dmSize>": 800x600 を dmSize を変えて試す。答えが前と変わった dmSize だけを書く。
- *   0xFFFF は 808 の Windows で呼び出しの中で access violation になるので問わない。
+ *   0xFFC0 から上は 808 の Windows で呼び出しの中でヒープを壊して落ちるので問わない。
  * - "extra.<dmDriverExtra>": 同じく dmDriverExtra。
  * - "wh.<幅>x<高さ>": 縦横だけの試し。
  * - "bits.<深さ>"・"hz.<周波数>": 800x600 に深さか周波数を足した試し。
@@ -85,7 +85,7 @@ static void changed(const char *name, DWORD value, Answer *before, BOOL first) {
     *before = answer;
 }
 
-static const DWORD FAR_SIZES[] = {0x200, 0x400, 0x1000, 0x7FFF, 0x8000};
+static const DWORD FAR_SIZES[] = {0x200, 0x400, 0x1000, 0x7FFF, 0x8000, 0x9000, 0xC000, 0xF000};
 
 static void sizes(const char *name, DWORD base, DWORD shift) {
     Answer before = {0, 0};

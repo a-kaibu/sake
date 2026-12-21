@@ -57,7 +57,7 @@ cases! {
         DestroyedWhileMeasuring = "計る途中で壊したウィンドウ",
         DestroyedWindowMenu = "壊したウィンドウのメニュー",
         DevModeCutShort = "dmFields の途中から後ろを切った DEVMODEA で、縦横の両方を求めない切り替え",
-        DevModeOver32K = "dmSize が 0x8000 を超える DEVMODEA",
+        DevModeOverMeasured = "dmSize が 0xF000 を超える DEVMODEA",
         DeviceName = "NULL 以外の装置名",
         DialogCodeWithMessage = "MSG を渡した WM_GETDLGCODE",
         DialogDestroyedWhileCreating = "作成の途中で壊されたダイアログ",

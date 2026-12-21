@@ -20,13 +20,13 @@ fn user_display_asked() {
     match available(asked, (kani::any(), kani::any())) {
         Ok(true) if asked.size <= 0x26 => {}
         Ok(true) => {
-            assert!((0x7C..=0x8000).contains(&asked.size));
+            assert!((0x7C..=0xF000).contains(&asked.size));
             assert!(asked.fields & 0x0040_0000 == 0 || matches!(asked.frequency, 1 | 64));
             assert!(asked.fields & 0x0004_0000 == 0 || matches!(asked.bits, 8 | 16 | 24 | 32));
             assert!(place != 0x0018_0000 || (asked.place.0 >= 640 && asked.place.1 >= 480));
         }
-        Ok(false) => assert!(asked.size > 0x26 && asked.size <= 0x8000 && (asked.size >= 0x7C || place == 0x0018_0000)),
-        Err(User32Case::DevModeOver32K) => assert!(asked.size > 0x8000),
+        Ok(false) => assert!(asked.size > 0x26 && asked.size <= 0xF000 && (asked.size >= 0x7C || place == 0x0018_0000)),
+        Err(User32Case::DevModeOverMeasured) => assert!(asked.size > 0xF000),
         Err(User32Case::DevModeCutShort) => assert!(asked.size > 0x26 && asked.size < 0x7C && place != 0x0018_0000),
         Err(User32Case::OtherDevModeFields) => assert!(asked.size >= 0x7C && asked.fields & 0x7F83_FFFE != 0 || asked.flags != 0),
         Err(_) => unreachable!(),

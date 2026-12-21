@@ -40,7 +40,7 @@ const DEFAULT_FREQUENCY: u32 = 1;
 /// dmFields に届かない dmSize の最大と、全ての欄に届く dmSize の最小と、測った最大。
 const SIZE_WITHOUT_FIELDS: u32 = 0x26;
 const SIZE_WHOLE: u32 = 0x7C;
-const SIZE_MOST: u32 = 0x8000;
+const SIZE_MOST: u32 = 0xF000;
 
 /// DEVMODEA から読む欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +73,7 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
         return Ok(true);
     }
     if asked.size > SIZE_MOST {
-        return Err(User32Case::DevModeOver32K);
+        return Err(User32Case::DevModeOverMeasured);
     }
     if asked.size < SIZE_WHOLE {
         return if asked.fields & FIELD_PLACE == FIELD_PLACE { Ok(false) } else { Err(User32Case::DevModeCutShort) };

@@ -156,5 +156,7 @@
 - dmFields に縦か横の片方だけを立てると、もう片方は今の画面の大きさになる。dmFields が 0 か DEVMODEA が NULL なら成功。
 - dmBitsPerPel の 24 は 32 と同じ。0・1・4・15・64 は無い設定。dmDisplayFrequency の 0 は無い設定。1 (装置の既定) は CI (64 Hz だけの
   画面) では成功、808 (60・75・100 Hz) では失敗。
-- dmSize が 0x26 までなら成功、0x27 から 0x7B までは縦横の試しが失敗、0x7C から 0x8000 までは同じ答え。0xFFFF は呼び出しの中で
-  access violation (808 と CI の両方)。dmDriverExtra は 0x8000 まで答えを変えない。
+- dmSize が 0x26 までなら成功、0x27 から 0x7B までは縦横の試しが失敗、0x7C から 0xF000 までは同じ答え。0xFFC0 からは
+  呼び出しの中でヒープを壊して落ちる (808 と CI の両方)。dmDriverExtra は 0xF000 まで答えを変えない。
+- 体験版 4025 は DEVMODEA をスタックに置いて dmSize を書かずに呼ぶ。DirectDraw の EnumDisplayModes の呼び返しで同じ位置のスタックに残る語は、
+  808 では 0 か 0x20 (dmFields に届かない dmSize) で、どのモードの試しも成功になる。
