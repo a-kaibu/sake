@@ -29,3 +29,4 @@ mixerGetLineControlsA@12
 mixerGetControlDetailsA@12
 mixerSetControlDetails@12
 mciSendStringA@16
+mciGetErrorStringA@12

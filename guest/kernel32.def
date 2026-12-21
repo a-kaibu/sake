@@ -222,3 +222,6 @@ FlushViewOfFile@8
 MoveFileA@8
 MoveFileExA@12
 CopyFileA@12
+SetFilePointerEx@20
+WaitForMultipleObjects@16
+GetThreadPriority@4

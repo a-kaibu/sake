@@ -160,3 +160,9 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+CreateMenu@0
+CreatePopupMenu@0
+InsertMenuA@20
+ModifyMenuA@20
+IsIconic@4
+ChangeDisplaySettingsA@8
