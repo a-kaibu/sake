@@ -113,6 +113,8 @@ static void every(HKEY key) {
         put_hex(type);
         put(" bytes=");
         put_hex(size);
+        put(" name.chars=");
+        put_hex(name_size);
         put(" name=[");
         put(name);
         put("] text=[");
