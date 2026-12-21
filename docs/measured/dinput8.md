@@ -1,0 +1,23 @@
+# DirectInput 8 の、Windows 実機で測った規則
+
+実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
+
+## 作成と照会 (guest/dinput8.golden、体験版 e155)
+
+- DirectInput8Create の確かめる順は、出力先 NULL (E_POINTER)、IID (E_NOINTERFACE。最後のエラーは変えない)、NULL のモジュール (E_INVALIDARG、最後のエラー 0。版が誤っていても同じ)、版。版 0 は 0x80070015、0x0800 より古い版は 0x80070481、新しい版は 0x8007047E。成功と版の失敗は最後のエラーを 0x7A (ERROR_INSUFFICIENT_BUFFER) にする。
+- A・W・IUnknown は互いに別のポインタで、同じ IID の照会はいつも同じポインタ。参照の数はどのポインタからも同じ一つ。IDirectInput8 を放しても、作った装置は残って動く。
+- CreateDevice は呼ぶたびに別の装置を作る。知らない GUID は 0x80040154 で最後のエラーは 0。EnumDevices は、つながったゲームコントローラーが無ければ呼び返さずに DI_OK で最後のエラーは 0。
+
+## 形式と協調レベル (guest/dinput8.golden)
+
+- SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
+- SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。
+- 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
+
+## キーボードの取得と状態 (guest/dinputfg.golden、guest/dinputscan.golden)
+
+- 状態には、Acquire の後に届いたキーの出来事だけが出る。取得の前から押しているキーは、離して押し直すまで出ない。
+- DISCL_FOREGROUND の Acquire は、ウィンドウが前面でなければ 0x80070005 で、その後の GetDeviceState は 0x8007000C。
+- 前面を失うと GetDeviceState は 0x8007001E を返し続け、次の Acquire か Unacquire (S_FALSE) まで変わらない。前面が戻っても、取得し直すまで状態は読めない。DISCL_BACKGROUND と協調レベルを据えていない装置は、前面を失っても取得したまま。
+- 成功した Acquire は最後のエラーを 0 にする。DISCL_BACKGROUND だけは変えない。
+- キーの番号は走査コードの下の 7 ビットに拡張キーの 0x80 を足したもの。拡張でない 0x76 (F24) は 0。仮想キーの番号は関わらない。

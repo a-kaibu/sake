@@ -292,3 +292,6 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
 
 - 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。
+## ドライブの並び (guest/drivestr.golden、体験版 e155)
+
+- GetLogicalDriveStringsA は、それぞれ 0 で終わる根の並びと終わりの 0 を書く。終わりの 0 まで収まれば終わりを除いた長さ、収まらなければ終わりを含む長さを返し、最後のエラーは変えない。大きさが並びの長さちょうど (終わりの 0 だけ足りない) でも並びと終わりの 0 を書く。それより小さければ何も書かない。

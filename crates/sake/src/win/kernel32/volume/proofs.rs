@@ -1,7 +1,7 @@
 //! sake の機械の C: の値の関係 (Windows で測った関係を満たすこと) と、ドライブの名前の形。Windows との照合は
 //! guest/fileattr.c の縦断試験。
 
-use super::{Form, VOLUME, c_root, missing_directory, other_drive};
+use super::{Form, VOLUME, c_root, drive_strings_answer, missing_directory, other_drive};
 use crate::win::error::WinError;
 
 /// 空き ≤ 全体、セクタとクラスタの大きさは 2 の冪、バイトの値は u64 に収まり、クラスタの数から決まる。どのクラスタの数でも溢れない。
@@ -35,4 +35,20 @@ fn drive_names() {
         assert!(len >= 2 && bytes[0].is_ascii_alphabetic() && bytes[0] != b'C' && bytes[0] != b'c' && bytes[1] == b':');
     }
     assert!(c_root(b"C:\\") && c_root(b"c:/") && !c_root(b"C:") && other_drive(b"Q:\\") && !other_drive(b"C:\\") && !other_drive(b"\\"));
+}
+
+/// GetLogicalDriveStringsA は、並びが収まる大きさなら (終わりの 0 が収まらなくても) 書き、終わりの 0 まで収まるときだけ
+/// 並びの長さを返す。任意の長さと大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn drive_strings_answers() {
+    let (length, size): (u32, u32) = (kani::any(), kani::any());
+    let (writes, returned) = drive_strings_answer(length, size);
+    assert_eq!(writes, size >= length);
+    if size > length {
+        assert_eq!(returned, length);
+    } else {
+        assert_eq!(returned, length.saturating_add(1));
+        assert!(returned > size || length == u32::MAX);
+    }
 }

@@ -15,7 +15,7 @@ use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::ole32::com::Interface;
+use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
 use crate::win::{Reply, state};
 
 /// 実装している dsound の関数。
@@ -34,21 +34,6 @@ pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
-    let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
-    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
-}
-
 /// IID_IDirectSound。
 pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IID_IDirectSound8。
@@ -59,8 +44,6 @@ pub(super) const IID_IDIRECTSOUNDBUFFER8: [u8; 16] = guid(0x6825_A449, 0x7524, 0
 pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IID_IDirectSoundNotify。
 pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
-/// IID_IUnknown。
-pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///

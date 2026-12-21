@@ -16,6 +16,24 @@ use crate::win::{Env, GateTarget, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, Va};
 
+/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
+///
+/// # 契約
+/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
+pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+    let [a0, a1, a2, a3] = data1.to_le_bytes();
+    let [b0, b1] = data2.to_le_bytes();
+    let [c0, c1] = data3.to_le_bytes();
+    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
+    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
+}
+
+/// IID_IUnknown。
+pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+
 /// 仮想関数の表の一つの位置。
 #[derive(Clone, Copy, Debug)]
 pub enum Slot {
@@ -37,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 22] = [
+pub static INTERFACES: [&Interface; 28] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -60,6 +78,12 @@ pub static INTERFACES: [&Interface; 22] = [
     &crate::win::ole32::stream::ISTREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::dinput8::vtables::IDIRECTINPUT8A,
+    &crate::win::dinput8::vtables::IDIRECTINPUT8W,
+    &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
+    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8A,
+    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8W,
+    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
 ];
 
 /// インターフェイスの番号。
@@ -313,6 +337,18 @@ pub(in crate::win) enum Released {
     Left(core::num::NonZeroU32),
     /// 最後の参照だった: オブジェクトを消す。
     Last,
+}
+
+/// `refs` 個の参照に一つ足した後 (IUnknown::AddRef の数え方)。
+///
+/// # 契約
+/// - 拒む: u32 の上限を越えるなら `None`
+/// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
+///
+/// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
+    refs.checked_add(1)
 }
 
 /// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。

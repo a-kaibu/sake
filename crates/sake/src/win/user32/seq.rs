@@ -422,7 +422,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
-                let active = ctx.dll().desktop.active == Some(hwnd);
+                let active = ctx.dll().desktop.activation.active() == Some(hwnd);
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }

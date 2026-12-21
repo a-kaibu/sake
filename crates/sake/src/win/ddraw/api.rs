@@ -13,7 +13,7 @@ use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::ole32::com::Interface;
+use crate::win::ole32::com::{Interface, guid};
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
@@ -92,21 +92,6 @@ const DDPCAPS_2BIT: u32 = 0x200;
 const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
-
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
-    let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
-    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
-}
 
 const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);

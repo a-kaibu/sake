@@ -17,6 +17,7 @@ sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_sta
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
+sake win::dinput8::object::tests::faces_share_one_reference_count
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
 sake win::dsound::cursor_tests::exhaustive_playback_cursors
@@ -833,12 +834,20 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dinput8::any_working_host_matches_windows
+sake::guests dinput8::the_default_host_matches_windows
+sake::guests dinputfg::any_working_host_matches_windows
+sake::guests dinputfg::the_default_host_matches_windows
+sake::guests dinputscan::any_working_host_matches_windows
+sake::guests dinputscan::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
 sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
+sake::guests drivestr::any_working_host_matches_windows
+sake::guests drivestr::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
@@ -1305,6 +1314,8 @@ sake::guests swapbutton::any_working_host_matches_windows
 sake::guests swapbutton::the_default_host_matches_windows
 sake::guests swpmove::any_working_host_matches_windows
 sake::guests swpmove::the_default_host_matches_windows
+sake::guests swpnoz::any_working_host_matches_windows
+sake::guests swpnoz::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmenuthick::any_working_host_matches_windows

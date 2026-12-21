@@ -1,4 +1,4 @@
-//! ディスクの空き (kernel32 の `GetDiskFreeSpaceA`・`GetDiskFreeSpaceExA`)。
+//! ディスクの空きとドライブの並び (kernel32 の `GetDiskFreeSpaceA`・`GetDiskFreeSpaceExA`・`GetLogicalDriveStringsA`)。
 //!
 //! sake の機械のドライブは C: だけ ([`crate::win::kernel32::folders`] の GetDriveTypeA と同じ) で、その大きさは sake の
 //! 機械の決まり (`VOLUME`: 512 バイトのセクタ 8 つのクラスタが 16M 個の 64 GiB、空きはその半分) で、ホストの記憶域の
@@ -14,13 +14,16 @@ use crate::win::kernel32::path::{PathError, resolve_ending};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
+use crate::win::abi::{self, Guest};
+use crate::win::state;
 
-/// ディスクの空きの関数。
-pub static APIS: [Api; 2] = [
+/// ディスクの空きとドライブの並びの関数。
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetDiskFreeSpaceA", get_disk_free_space_a),
     api!(Kernel32, "GetDiskFreeSpaceExA", get_disk_free_space_ex_a),
+    api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
 ];
 
 /// sake の機械の C: の形。
@@ -198,6 +201,36 @@ fn get_disk_free_space_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root, available, t
         }
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 機械のドライブの根の並び (それぞれ 0 で終わる)。ドライブは C: だけ。
+const DRIVE_ROOTS: &[u8] = b"C:\\\0";
+
+/// 長さ `length` のドライブの根の並び (それぞれの終わりの 0 を含む) を大きさ `size` の入れ物へ書くか、返す値。
+///
+/// # 契約
+/// - 後: 並びが収まれば終わりの 0 も書く (大きさが並びちょうどでも、入れ物の次のバイトへ書く)。収まらなければ書かない。返すのは、終わりの 0 まで収まれば並びの長さ、他は終わりの 0 を含めた長さ @test(sake::guests drivestr::the_default_host_matches_windows) @kani(drive_strings_answers)
+///
+/// 篩型で絞らない: 長さと大きさはゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32) -> (bool, u32))]
+const fn drive_strings_answer(length: u32, size: u32) -> (bool, u32) {
+    (length <= size, if length < size { length } else { length.saturating_add(1) })
+}
+
+/// 機械のドライブの根を並べて書く。
+///
+/// # 契約
+/// - 拒む: なし。書く先に書けなければ access violation
+/// - 後: [`drive_strings_answer`] のとおりに、それぞれ 0 で終わるドライブの根の並び ([`DRIVE_ROOTS`]) と終わりの 0 を書いて長さを返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
+    let length = u32::try_from(DRIVE_ROOTS.len()).map_err(|_| state("ドライブの根の並びの長さ"))?;
+    let (writes, returned) = drive_strings_answer(length, size);
+    if writes && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, DRIVE_ROOTS).or_raise(ctx.at())? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(returned))
 }
 
 #[cfg(kani)]

@@ -102,14 +102,13 @@ fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> R
 pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let at = ctx.at();
     let own = ctx.core().threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    let Some(active) = ctx.dll().desktop.active else { return Ok(OTHER_APP_THREAD) };
+    let Some(active) = ctx.dll().desktop.activation.active() else { return Ok(OTHER_APP_THREAD) };
     let thread = ctx.dll().window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
     if thread == at.thread && active != hwnd {
         return Err(unsupported(api, User32Case::ActivateFromSameThreadWindow));
     }
     let previous = ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    ctx.dll_mut().desktop.active = None;
-    ctx.dll_mut().desktop.behind = false;
+    ctx.dll_mut().desktop.activation.deactivate();
     let (user, core, env) = ctx.parts();
     deliver(user, core.process, env, active, deactivation_steps(active, own))?;
     Ok(previous)
@@ -149,7 +148,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         (true, SW_SHOWNORMAL) => return Err(unsupported(API, User32Case::ShowNormalVisible)),
         (_, _) => return Err(unsupported(API, User32Case::OtherShowCommand)),
     }
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
@@ -268,7 +267,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         FramedCall::Front => return show_popup_in_front(ctx, handle),
         FramedCall::Behind => {}
     }
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
+    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let menu_bar = window.menu.is_some();
@@ -387,12 +386,12 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     if !window.visible {
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
-    match ctx.dll().desktop.active {
-        Some(active) if active == handle && ctx.dll().desktop.behind => {
+    match ctx.dll().desktop.activation.active() {
+        Some(active) if active == handle && ctx.dll().desktop.activation.behind() => {
             return seq::run(ctx, at.thread, foreground_steps(handle), Done::Value(TRUE));
         }
         Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
@@ -432,13 +431,12 @@ pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    match (ctx.dll().desktop.focused, ctx.dll().desktop.active) {
-        (true, Some(_)) if ctx.dll().desktop.behind => Ok(Reply::Return(OTHER_APP_WINDOW)),
-        (true, Some(active)) => Ok(Reply::Return(active.0)),
-        // まだ活性のウィンドウが無い: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
-        (true, None) => Ok(Reply::Return(OTHER_APP_WINDOW)),
-        (false, _) => Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground)),
+    let activation = &ctx.dll().desktop.activation;
+    if !activation.focused() {
+        return Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground));
     }
+    // まだ活性のウィンドウが無いか前面でない: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
+    Ok(Reply::Return(activation.foreground().map_or(OTHER_APP_WINDOW, |hwnd| hwnd.0)))
 }
 
 /// # 契約
@@ -462,7 +460,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
+        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }

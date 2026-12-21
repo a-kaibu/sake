@@ -1,0 +1,243 @@
+//! 装置の取得の規則: 協調レベル・取得・失うこと・状態を読めるか。ゲストのメモリにも窓にも触れない純粋な規則で、全ての入力を
+//! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
+
+use crate::win::user32::Hwnd;
+
+/// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
+pub(crate) const S_FALSE: u32 = 1;
+/// DI_OK。
+pub(crate) const DI_OK: u32 = 0;
+/// E_INVALIDARG。
+pub(crate) const DIERR_INVALIDPARAM: u32 = 0x8007_0057;
+/// DISCL_* の組み合わせが装置に許されない (E_NOTIMPL)。
+const DIERR_UNSUPPORTED: u32 = 0x8000_4001;
+/// 協調レベルのウィンドウのハンドルが無い (E_HANDLE)。
+const E_HANDLE: u32 = 0x8007_0006;
+/// 前面でないので取得できない (E_ACCESSDENIED)。
+const DIERR_OTHERAPPHASPRIO: u32 = 0x8007_0005;
+/// 取得していない。
+const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
+/// 取得していたが失った。
+const DIERR_INPUTLOST: u32 = 0x8007_001E;
+/// 取得している間は変えられない。
+pub(crate) const DIERR_ACQUIRED: u32 = 0x8007_00AA;
+
+/// DISCL_EXCLUSIVE・DISCL_NONEXCLUSIVE・DISCL_FOREGROUND・DISCL_BACKGROUND。
+const EXCLUSIVE: u32 = 1;
+const NONEXCLUSIVE: u32 = 2;
+const FOREGROUND: u32 = 4;
+const BACKGROUND: u32 = 8;
+
+/// 協調レベル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Level {
+    /// まだ据えていない (前面でなくても取得できる)。
+    Unset,
+    /// DISCL_NONEXCLUSIVE | DISCL_BACKGROUND。
+    Background,
+    /// DISCL_NONEXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
+    Foreground(Hwnd),
+}
+
+/// 前面のウィンドウと、変わるたびに進む版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Front {
+    /// このプロセスの前面のウィンドウ。
+    pub(crate) hwnd: Option<Hwnd>,
+    /// 前面の版。
+    pub(crate) epoch: u64,
+}
+
+/// 取得。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hold {
+    /// 取得していない。
+    Idle,
+    /// 取得した。
+    Held {
+        /// 取得したときまでに届いたキーの出来事の数 (これより後の出来事だけが状態に出る)。
+        since: u64,
+        /// 前面に結び付いた取得なら、取得したときの前面の版。
+        epoch: Option<u64>,
+    },
+}
+
+/// 今の取得の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Standing {
+    /// 取得していない。
+    Idle,
+    /// 取得している。`since` の後のキーの出来事だけが状態に出る。
+    Acquired {
+        /// 取得したときまでに届いたキーの出来事の数。
+        since: u64,
+    },
+    /// 取得した後で前面を失った。
+    Lost,
+}
+
+/// 装置の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Device {
+    /// データの形式を据えたか。
+    format: bool,
+    /// 協調レベル。
+    level: Level,
+    /// 取得。
+    hold: Hold,
+}
+
+/// 取得の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Acquired {
+    /// 返す値。
+    pub(crate) result: u32,
+    /// 最後のエラーを 0 にするか。
+    pub(crate) clears_error: bool,
+}
+
+/// SetCooperativeLevel の旗とウィンドウの答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LevelAnswer {
+    /// 据えてよい協調レベル。
+    Set(Level),
+    /// 失敗の値。
+    Fail(u32),
+    /// Windows で測っていない。
+    Unmeasured,
+}
+
+/// SetCooperativeLevel(`hwnd`, `flags`) の答え (取得している装置は別に断る)。
+///
+/// # 契約
+/// - 拒む: DISCL_EXCLUSIVE | DISCL_FOREGROUND、DISCL_NOWINKEY と知らない旗は `Unmeasured`
+/// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM。DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL。DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE。他はその協調レベル @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_cooperative_level)
+///
+/// 篩型で絞らない: 旗とハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Hwnd, u32) -> LevelAnswer)]
+pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
+    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND) != 0 {
+        return LevelAnswer::Unmeasured;
+    }
+    match (flags & (EXCLUSIVE | NONEXCLUSIVE), flags & (FOREGROUND | BACKGROUND)) {
+        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Set(Level::Background),
+        (NONEXCLUSIVE, FOREGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
+        (NONEXCLUSIVE, FOREGROUND) => LevelAnswer::Set(Level::Foreground(hwnd)),
+        (EXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
+        (EXCLUSIVE, FOREGROUND) => LevelAnswer::Unmeasured,
+        _ => LevelAnswer::Fail(DIERR_INVALIDPARAM),
+    }
+}
+
+impl Device {
+    /// 作ったばかりの装置。
+    pub(crate) const NEW: Device = Device { format: false, level: Level::Unset, hold: Hold::Idle };
+
+    /// 前面が `front` の今の取得の状態。
+    ///
+    /// # 契約
+    /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で前面の版が進んでいれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    ///
+    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, Front) -> Standing)]
+    pub(crate) const fn standing(&self, front: Front) -> Standing {
+        match self.hold {
+            Hold::Idle => Standing::Idle,
+            Hold::Held { epoch: Some(epoch), .. } if epoch != front.epoch => Standing::Lost,
+            Hold::Held { since, .. } => Standing::Acquired { since },
+        }
+    }
+
+    /// データの形式を据える (形式は caller が確かめた)。
+    ///
+    /// # 契約
+    /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
+    pub(crate) const fn set_format(&mut self, front: Front) -> u32 {
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return DIERR_ACQUIRED;
+        }
+        self.format = true;
+        DI_OK
+    }
+
+    /// 協調レベルを据える。
+    ///
+    /// # 契約
+    /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, Front, Level) -> u32)]
+    pub(crate) const fn set_level(&mut self, front: Front, level: Level) -> u32 {
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return DIERR_ACQUIRED;
+        }
+        self.level = level;
+        DI_OK
+    }
+
+    /// 取得する。`keys` は今までに届いたキーの出来事の数。
+    ///
+    /// # 契約
+    /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK で、DISCL_BACKGROUND の他は最後のエラーを 0 にする @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 版と数はどの値でも (比べて覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Front, u64) -> Acquired)]
+    pub(crate) fn acquire(&mut self, front: Front, keys: u64) -> Acquired {
+        if !self.format {
+            return Acquired { result: DIERR_INVALIDPARAM, clears_error: false };
+        }
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return Acquired { result: S_FALSE, clears_error: false };
+        }
+        let (epoch, clears_error) = match self.level {
+            Level::Unset => (None, true),
+            Level::Background => (None, false),
+            Level::Foreground(hwnd) => {
+                if front.hwnd != Some(hwnd) {
+                    self.hold = Hold::Idle;
+                    return Acquired { result: DIERR_OTHERAPPHASPRIO, clears_error: false };
+                }
+                (Some(front.epoch), true)
+            }
+        };
+        self.hold = Hold::Held { since: keys, epoch };
+        Acquired { result: DI_OK, clears_error }
+    }
+
+    /// 取得をやめる。
+    ///
+    /// # 契約
+    /// - 後: 取得していない。取得していれば DI_OK、取得していないか失っていれば S_FALSE @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
+    pub(crate) const fn unacquire(&mut self, front: Front) -> u32 {
+        let held = matches!(self.standing(front), Standing::Acquired { .. });
+        self.hold = Hold::Idle;
+        if held { DI_OK } else { S_FALSE }
+    }
+
+    /// `size` バイトの状態を読めるか。読めるなら、取得したときまでに届いたキーの出来事の数。
+    ///
+    /// # 契約
+    /// - 拒む: 取得していなければ DIERR_NOTACQUIRED、失っていれば (次の取得か解放まで何度でも) DIERR_INPUTLOST、大きさが形式の `len` でなければ DIERR_INVALIDPARAM
+    /// - 後: 取得したときまでに届いたキーの出来事の数 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, Front, u32, u32) -> Result<u64, u32>)]
+    pub(crate) const fn readable(&self, front: Front, size: u32, len: u32) -> Result<u64, u32> {
+        match self.standing(front) {
+            Standing::Idle => Err(DIERR_NOTACQUIRED),
+            Standing::Lost => Err(DIERR_INPUTLOST),
+            Standing::Acquired { since } if size == len => Ok(since),
+            Standing::Acquired { .. } => Err(DIERR_INVALIDPARAM),
+        }
+    }
+}
