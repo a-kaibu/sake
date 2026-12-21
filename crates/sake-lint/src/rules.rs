@@ -421,6 +421,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\n")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
             |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
         ],

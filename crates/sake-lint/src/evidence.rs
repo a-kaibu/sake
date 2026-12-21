@@ -117,6 +117,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(WINDOWS_SH).contains(LIST_CALL) {
         report.add(WINDOWS_SH, 1, format!("{LIST_CALL} の一覧を実機で動かしていない"));
     }
+    if !repo.text(WINDOWS_SH).lines().any(|line| line == "export PYTHONUTF8=1") {
+        report.add(WINDOWS_SH, 1, "Windows の Python が標準出力を UTF-8 で書かない (既定の 1252 では日本語の行で落ちる)");
+    }
     if !repo.text(WINDOWS_SH).contains(TIMER_CALL) {
         report.add(WINDOWS_SH, 1, "sleepgrid と tickcount の前に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }

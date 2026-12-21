@@ -10,6 +10,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
+export PYTHONUTF8=1
 
 # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
