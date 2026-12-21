@@ -240,17 +240,22 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) ->
     if desktop && ctx.dll().dcs.get(Hgdi(dc)).is_none() {
         return Ok(Reply::Return(0));
     }
-    match ctx.dll().dcs.get(Hgdi(dc)) {
-        Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner.0 == hwnd => {}
-        Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
-            let (user, _, env) = ctx.parts();
-            present(user, env, Hwnd(hwnd));
-            return Ok(Reply::Return(TRUE));
+    let Some(window) = ctx.dll().dcs.get(Hgdi(dc)) else {
+        if ctx.dll().dcs.released(Hgdi(dc), Hwnd(hwnd)) {
+            return Ok(Reply::Return(0));
         }
-        Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, User32Case::BeginPaintDc)),
-        Some(WindowDc { kind: DcKind::Get | DcKind::Own, .. }) => return Err(unsupported(API, User32Case::OtherWindowDc)),
-        None if ctx.dll().dcs.released(Hgdi(dc), Hwnd(hwnd)) => return Ok(Reply::Return(0)),
-        None => return Err(unsupported(API, User32Case::DcNotFromGetDc)),
+        return Err(unsupported(API, User32Case::DcNotFromGetDc));
+    };
+    if window.kind == DcKind::Paint {
+        return Err(unsupported(API, User32Case::BeginPaintDc));
+    }
+    if window.hwnd.0 != hwnd {
+        return Err(unsupported(API, User32Case::OtherWindowDc));
+    }
+    if window.kind == DcKind::Own {
+        let (user, _, env) = ctx.parts();
+        present(user, env, Hwnd(hwnd));
+        return Ok(Reply::Return(TRUE));
     }
     ctx.dll_mut().dcs.release(Hgdi(dc));
     if !super::needs::remove_dc(ctx, Hgdi(dc)) {
@@ -377,13 +382,18 @@ pub(super) enum Ended {
 /// 篩型で絞らない: DC はどの値でも (0 かを見るだけ)
 #[flux_rs::spec(fn(Hgdi, Option<(bool, DcKind)>, bool) -> Ended)]
 pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: bool) -> Ended {
-    match given {
-        Some((true, DcKind::Paint | DcKind::Get)) => Ended::Release,
-        Some((true, DcKind::Own)) => Ended::Keep,
-        Some((false, DcKind::Paint | DcKind::Get | DcKind::Own)) => Ended::Refused(User32Case::OtherWindowBeginPaintDc),
-        None if dc.0 == 0 => Ended::Missing,
-        None if released => Ended::Again,
-        None => Ended::Refused(User32Case::DcNotFromBeginPaint),
+    let Some((same, kind)) = given else {
+        if dc.0 == 0 {
+            return Ended::Missing;
+        }
+        return if released { Ended::Again } else { Ended::Refused(User32Case::DcNotFromBeginPaint) };
+    };
+    if !same {
+        return Ended::Refused(User32Case::OtherWindowBeginPaintDc);
+    }
+    match kind {
+        DcKind::Paint | DcKind::Get => Ended::Release,
+        DcKind::Own => Ended::Keep,
     }
 }
 

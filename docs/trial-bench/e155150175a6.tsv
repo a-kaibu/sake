@@ -27,10 +27,10 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	0
-missing.count	40
-peak.backings	23
+missing.count	38
+peak.backings	24
 peak.compiled	64646506
-peak.guest_bytes	7888896
+peak.guest_bytes	7954432
 peak.handles	4
 peak.interpreted	119596
 peak.invalidated	0
@@ -59,6 +59,6 @@ stat.jit.links	2129
 stat.jit.optimized	2313
 stat.jit.optimized_steps	64378360
 stat.jit.translated	2322
-stat.run.peak_guest_bytes	7888896
+stat.run.peak_guest_bytes	7954432
 stat.run.steps	64766102
 steps.total	64766102
