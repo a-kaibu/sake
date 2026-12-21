@@ -178,6 +178,36 @@ impl Native {
     }
 }
 
+/// `body` を子のプロセスで実行し、終わるのを待った `waitpid` の状態。
+///
+/// 子はコアを残さない: 命令の例外で落ちるのは調べたい答えで、落ちるたびにコアの受け手 (GitHub の runner では
+/// systemd-coredump) が起動すると一つに約 20 ミリ秒かかり、SIGILL を調べる約 1 万の列で 3 分半になっていた。
+///
+/// # Safety
+///
+/// 複数のスレッドを持つプロセスから fork した子の約束: `body` は確保もロックもせず、`_exit` か信号で終わる。
+///
+/// # Panics
+///
+/// fork・waitpid に失敗すれば。
+pub unsafe fn in_child(body: impl FnOnce()) -> libc::c_int {
+    // SAFETY: 子は `body` を実行して終わるだけで、親の状態に触れない (呼び出し側の約束)。
+    unsafe {
+        #[expect(clippy::disallowed_methods, reason = "コアを残さない子を作る、ただ一つの場所")]
+        let child = libc::fork();
+        assert!(child >= 0, "fork できない");
+        if child == 0 {
+            if libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) == 0 {
+                body();
+            }
+            libc::_exit(1);
+        }
+        let mut status = 0;
+        assert_eq!(libc::waitpid(child, &raw mut status, 0), child, "子を待てない");
+        status
+    }
+}
+
 impl Default for Native {
     fn default() -> Native {
         Native::new()

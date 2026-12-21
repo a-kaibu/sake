@@ -15,6 +15,8 @@ disallowed-types = [
     { path = "std::hash::DefaultHasher", reason = "標準のハッシュは版で値が変わりうる" },
 ]
 disallowed-methods = [
+    # 命令の例外で落ちる子がコアを残すと、落ちるたびにコアの受け手が起動して一つに約 20 ミリ秒かかる (checks/x86-oracle)。
+    { path = "libc::fork", reason = "落ちる子がコアを残して遅い。x86_oracle::in_child を使う" },
     # 超越関数はホストの libm (glibc・macOS・wasm の移植) に任せると目標ごとに末尾のビットが変わり、同じ実行が
     # native と wasm で違う画素・違う記録になる (Ekuma が math.Pow の誤差を自前の実装で避けたのと同じ)。どの目標でも
     # 同じビットを返す libm crate (libm::expf など) を使う。ホストの値を照らす試験だけ #[expect] で許す。
