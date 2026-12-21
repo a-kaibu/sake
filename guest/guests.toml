@@ -2092,6 +2092,12 @@ about = "書体の家族の列挙 EnumFontFamiliesA を日本語版 Windows (932
 exit = 42
 
 [[guest]]
+name = "createvis"
+about = "見えるポップアップを作る CreateWindowExA (WS_VISIBLE) と、隠れて作ってから ShowWindow(SW_SHOW) を比べるゲスト (`guest/createvis.c`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42

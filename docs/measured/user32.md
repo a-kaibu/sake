@@ -116,3 +116,9 @@
 - タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
 - 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、待ちの要る fWaitAll、mutex。
 - 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
+
+## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
+
+- Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
+- 作った後は見え、入力の焦点を持つが前面のウィンドウではない (前面のアプリの後ろに出る)。WM_DWMNCRENDERINGCHANGED (1) が一つ投函されている。
+- 808 (日本語の IME) は WM_IME_SETCONTEXT の中で WM_IME_NOTIFY を送らず、WM_SETFOCUS に入るときの最後のエラーが 2。golden は CI の形 (WM_IME_NOTIFY があり、エラー 0)、windows-2025 は WM_IME_NOTIFY が無い (scripts/ci/windows-2025/createvis.diff)。

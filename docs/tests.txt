@@ -656,6 +656,8 @@ sake::guests createerr::any_working_host_matches_windows
 sake::guests createerr::the_default_host_matches_windows
 sake::guests createfont::any_working_host_matches_windows
 sake::guests createfont::the_default_host_matches_windows
+sake::guests createvis::any_working_host_matches_windows
+sake::guests createvis::the_default_host_matches_windows
 sake::guests critsec::any_working_host_matches_windows
 sake::guests critsec::the_default_host_matches_windows
 sake::guests critsecex::any_working_host_matches_windows

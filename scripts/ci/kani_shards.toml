@@ -113,6 +113,7 @@ proofs = [
     "sake:child_quoted_end",
     "sake:child_reported_exit_code",
     "sake:user_timer_is_new_after_the_check",
+    "sake:user_visible_popup_measured",
   ],
   [
     "sake:user_metric_wide_history_scope",

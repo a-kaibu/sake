@@ -1380,3 +1380,9 @@ apis = ["user32!MsgWaitForMultipleObjects"]
 clauses = []
 kani = "user_msgwait_masks"
 domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_visible_popup_measured"
+domain = "CreateWindowExA の WS_VISIBLE のポップアップ"
