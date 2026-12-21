@@ -783,7 +783,7 @@ unsupported = [
     "User32Case::OtherTopStaticStyle",
     "User32Case::TopStaticAmongWindows",
 ]
-verified = ["createvis.golden: create.call, window, state, rects, peek", "ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich"]
+verified = ["createvis.golden: create.call, window, state, rects, peek", "ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "fgchain.golden: c window, c state, c rects"]
 
 [[api]]
 module = "sake"
@@ -1073,7 +1073,7 @@ module = "user32"
 name = "DestroyWindow"
 contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の、子の無い WS_EX_NOPARENTNOTIFY のコントロールは TRUE で最後のエラーを変えず何も送らない。"
 unsupported = ["User32Case::DestroyDyingWindow", "User32Case::DestroyActiveWithOthers"]
-verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy", "ovlstatic.golden: destroy", "richedit.golden: destroy.edit"]
+verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy", "ovlstatic.golden: destroy", "richedit.golden: destroy.edit", "fgchain.golden: c destroyed"]
 
 [[api]]
 module = "ddraw"
@@ -1800,24 +1800,24 @@ verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid,
 [[api]]
 module = "version"
 name = "GetFileVersionInfoA"
-contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::MissingFile", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
-verified = ["krkrpaths.golden: info, info.error, small, small.error"]
+contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。 他のファイルは全体を読んで同じ規則で答え、版の情報の無いイメージは 0 と ERROR_RESOURCE_TYPE_NOT_FOUND (0x715)、イメージでないファイルと空のファイルは 0 と ERROR_RESOURCE_DATA_NOT_FOUND (0x714)。 失敗では入れ物に触らない。"
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
+verified = ["krkrpaths.golden: info, info.error, small, small.error", "verother.golden: copy.info, dll.info, bare.info, text.info, mz.info, empty.info"]
 
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoW"
 contract = "入れ物が GetFileVersionInfoSizeW の大きさなら、GetFileVersionInfoA と同じく先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::MissingFile", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
 verified = ["verinfow.golden: info.ok"]
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoSizeA"
-contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。ハンドルの出力が NULL なら書かずに同じ答え。"
+contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。ハンドルの出力が NULL なら書かずに同じ答え。 他のファイルは全体を読んで同じ規則で答え、版の情報の無いイメージは 0 と ERROR_RESOURCE_TYPE_NOT_FOUND (0x715)、イメージでないファイルと空のファイルは 0 と ERROR_RESOURCE_DATA_NOT_FOUND (0x714)。"
 unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
-verified = ["krkrpaths.golden: size, missing.size, null_handle.size, null_handle.missing"]
+verified = ["krkrpaths.golden: size, missing.size, null_handle.size, null_handle.missing", "verother.golden: copy.size, dll.size, bare.size, text.size, mz.size, empty.size"]
 
 [[api]]
 module = "version"
@@ -5317,23 +5317,23 @@ verified = ["regopen.golden: open.software, open.microsoft, open.missing, open.n
 [[api]]
 module = "advapi32"
 name = "RegEnumValueA"
-contract = "値の無いキーは何も書かずに ERROR_NO_MORE_ITEMS、キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::UnmeasuredValueOrder"]
-verified = ["regopen.golden: d3d.values_end"]
+contract = "値の無いキーは何も書かずに ERROR_NO_MORE_ITEMS、キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。 値の全てを測ったキー (Windows\\CurrentVersion) は番号の順に、名前と 0、名前の長さ、種類、中身 (RegQueryValueExA と同じ書き方) とその大きさを書いて 0、番号が値の数以上なら何も書かずに ERROR_NO_MORE_ITEMS。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::UnmeasuredValueOrder", "Advapi32Case::EnumValueReceivers", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnwritableReceiver"]
+verified = ["regopen.golden: d3d.values_end", "wincurver.golden: (enum の全ての行)"]
 
 [[api]]
 module = "advapi32"
 name = "RegOpenKeyExA"
-contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0 (終わりの `\\` と続いた `\\\\` は飛ばす)。先頭が `\\` の名前は *result を NULL にして ERROR_BAD_PATHNAME (161)。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
+contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0 (終わりの `\\` と続いた `\\\\` は飛ばす)。先頭が `\\` の名前は *result を NULL にして ERROR_BAD_PATHNAME (161)。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。 HKEY_LOCAL_MACHINE への KEY_WOW64_64KEY は 64 ビットの見え方、KEY_WOW64_32KEY は既定と同じ見え方で、両方は *result を NULL にして ERROR_INVALID_PARAMETER (87)。"
 unsupported = ["Advapi32Case::NonzeroOptions", "Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
-verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order", "regslash.golden: open.user.lead_software, open.user.lead_system, open.user.trail_software, open.user.double, open.user.slash_only, open.user.two_slashes, open.machine.lead_deep, open.machine.trail_deep, open.machine.double"]
+verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order", "regslash.golden: open.user.lead_software, open.user.lead_system, open.user.trail_software, open.user.double, open.user.slash_only, open.user.two_slashes, open.machine.lead_deep, open.machine.trail_deep, open.machine.double", "wincurver.golden: open.query, open.view64, open.view32, open.read, open.windows, open.windows_nt, open.windows_nt.query, open.windows_nt64.query, open.windows_nt64, open.windows_nt32, open.missing32, open.both"]
 
 [[api]]
 module = "advapi32"
 name = "RegQueryValueExA"
-contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
+contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (受け取り先が NULL なら *size も 0 にし、他は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。 REG_EXPAND_SZ は展開せずに REG_SZ と同じ書き方で返す。"
 unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
-verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
+verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value", "wincurver.golden: ProgramFilesDir, CommonFilesDir, ProgramW6432Dir, CommonW6432Dir, ProgramFilesPath, MediaPathUnexpanded, SakeMissingValue, SakeMissingValue.size, RegisteredOwner, RegisteredOwner.size, RegisteredOrganization, RegisteredOrganization.size"]
 
 [[api]]
 module = "advapi32"

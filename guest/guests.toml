@@ -2279,6 +2279,7 @@ golden = true
 [[guest]]
 name = "fgchain"
 about = "他のプロセスの見えるウィンドウが前面のときに見えるポップアップを作るゲスト (`guest/fgchain.c`、体験版 c02c の Inno Setup の鎖): 見えるポップアップを出したまま runas で自分を起こし直して待ち、その子が起こした孫が WS_VISIBLE のポップアップを作る間のメッセージ・前面・活性・焦点と、待つ親のウィンドウが受けるメッセージを確かめる。"
+golden = true
 gui = true
 
 [[guest]]
@@ -2354,9 +2355,16 @@ codepage = 1252
 [[guest]]
 name = "wincurver"
 about = "HKEY_LOCAL_MACHINE の Windows\\CurrentVersion の Program Files などの値を読むゲスト (`guest/wincurver.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
 codepage = 1252
 
 [[guest]]
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "verother"
+about = "実行ファイル自身でないファイルの版の情報のゲスト (`guest/verother.c`、体験版 c02c の Inno Setup の子): 自分の写し・DLL の印の写し・資源の無い写し・文字のファイル・MZ だけのファイル・空のファイルの GetFileVersionInfoSizeA と GetFileVersionInfoA の答えを確かめる。"
+golden = true
+codepage = 1252

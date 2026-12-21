@@ -270,6 +270,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
+    VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }
@@ -411,7 +413,7 @@ pub struct Core {
     pub(in crate::win) periods: winmm::timer::Periods,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
-    /// 起こされ方で決まる権利 (管理者に上げたか、最初の見えるウィンドウで前面を取れるか)。
+    /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
 }
 
@@ -420,9 +422,6 @@ pub struct Core {
 pub(in crate::win) struct Rights {
     /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
     pub(in crate::win) elevated: bool,
-    /// 最初に WS_VISIBLE で作るウィンドウが前面を取る (Windows 実機 guest/fgchain.golden: UAC の確認を経て管理者に上げた
-    /// プロセスと、それが CreateProcessA で起こした子は、他のプロセスの前面でない活性のウィンドウがあっても前面になる)。
-    pub(in crate::win) foreground: bool,
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
@@ -573,7 +572,7 @@ impl Windows {
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
-            version: version::Version,
+            version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), speakers),

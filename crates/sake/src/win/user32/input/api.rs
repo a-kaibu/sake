@@ -265,7 +265,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     if !menu_bar && !size_pending {
-        return seq::run(ctx, at.thread, empty_popup_steps(handle, crate::win::user32::shown::Shown::Behind), Done::Value(0));
+        return seq::run(ctx, at.thread, empty_popup_steps(handle), Done::Value(0));
     }
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
@@ -319,17 +319,16 @@ fn shown_again(window: &crate::win::user32::Window, command: u32) -> Result<Repl
     }
 }
 
-/// 大きさの無いメニューの無い隠れたポップアップ `handle` を見せ方 `shown` で見せる段 (他のアプリが前面で活性のウィンドウが無い
-/// とき、または前面を取れるプロセスが他のプロセスの前面でない活性のウィンドウの上に作るとき)。描く所が
+/// 大きさの無いメニューの無い隠れたポップアップ `handle` を前面にせずに見せる段 (他のアプリが前面で、活性のウィンドウが無い
+/// か他のプロセスのものであるとき)。描く所が
 /// 無いので WM_NCPAINT・WM_ERASEBKGND を送らず、WM_SIZE と WM_MOVE は作ったときに送ってある。Windows 実機
 /// (guest/showpopcap.golden の SW_SHOWDEFAULT、guest/createvis.golden の SW_SHOW と WS_VISIBLE で作るとき) の順:
 /// WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない
-/// 活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED。前面にするとき (guest/fgchain.golden)
-/// は同じ順で、活性化が前面にするもの (WM_NCACTIVATE (1))。
+/// 活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED。
 ///
 /// # 契約
 /// - 後: 上の順の段 @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
-pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd, shown: crate::win::user32::shown::Shown) -> Vec<Step> {
+pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
     let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     vec![
@@ -338,12 +337,9 @@ pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd, shown: crate::win:
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW)),
         Step::Effect(Effect::Show(handle)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER)),
-        Step::Effect(match shown {
-            crate::win::user32::shown::Shown::Behind => Effect::ActivateBehind(handle),
-            crate::win::user32::shown::Shown::Foreground => Effect::Activate(handle),
-        }),
+        Step::Effect(Effect::ActivateBehind(handle)),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD)),
-        send(WM_NCACTIVATE, Param::Value(shown.nc_active()), Param::Value(0)),
+        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(handle),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }),

@@ -4,7 +4,7 @@
  * 鎖と同じ形: 子 trial.tmp (A) が見えるポップアップを前面に出したまま、自分の起動役 trial.exe (B) を runas で起こし直して
  * MsgWaitForMultipleObjects で待つ。B は親の無い STATIC を作って次の trial.tmp (C) を CreateProcessA で起こして待つ。C は
  * A と同じクラスと様式 (guest/createvis.c と同じ 0x94CA0000、位置 (512, 384)、大きさ 0) の見えるポップアップを作る。
- * UAC の確認では「はい」を押す。
+ * CI の実機では UAC の確認は出ずに管理者で起こる。
  *
  * A は自分の見えるポップアップを作って取り出し終えてから書き始め、runas の答えと、待つ間に自分のウィンドウが受けた
  * メッセージ (書き方は guest/createvis.c と同じ。他のプロセスのウィンドウとスレッドを指す引数は 0・自分・他の印だけ) と、
@@ -15,7 +15,8 @@
  * 続けて来る。来る数と時と、そのときの
  * 最後のエラーが実行ごとに違う) は書かず、最後のエラーを戻して答える。取り出したメッセージは自分のウィンドウ宛てのものだけ
  * 書く (IME のウィンドウなど他のウィンドウ宛ての 0x60・WM_TIMER は来る数が実行ごとに違う。書かないものを渡した後は、
- * 最後のエラーを戻す)。
+ * 最後のエラーを戻す)。WM_IME_NOTIFY は、利用者の IME の設定で来るかどうかが違う (CI の実機では来ない) ので書かず、最後のエラーを
+ * 戻して答える。
  */
 #include "out.h"
 #include "user.h"
@@ -106,6 +107,7 @@ IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
 
 IMPORT BOOL WINAPI InSendMessage(void);
 #define WM_NCCREATE 0x0081u
+#define WM_IME_NOTIFY 0x0282u
 
 static const char *who = "a";
 static char exe[260];
@@ -144,7 +146,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY) {
         entered = GetLastError();
         result = DefWindowProcA(hwnd, msg, wparam, lparam);
         SetLastError(entered);

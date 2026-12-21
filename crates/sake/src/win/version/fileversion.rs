@@ -1,7 +1,7 @@
 //! ファイルの版の情報 (version の `GetFileVersionInfoSizeA`・`GetFileVersionInfoA`・`VerQueryValueA`)。
 //!
 //! 全て Windows 実機 (guest/krkrpaths.golden) で測った。版の情報は実行ファイルの VERSIONINFO の資源
-//! (`VS_VERSIONINFO` の木) で、sake が読めるのは実行ファイル自身の資源だけ。
+//! (`VS_VERSIONINFO` の木)。実行ファイル自身のものはイメージから、他のファイルのものは全体を読んで取り出す (otherfile.rs)。
 //! - GetFileVersionInfoSizeA: 資源の長さ len の 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。
 //!   無いファイルは 0 を返し、ハンドルの出力に 0、最後のエラーは ERROR_FILE_NOT_FOUND。
 //! - GetFileVersionInfoA: 入れ物の先頭へ資源をそのまま写し、len の位置へ印 "FE2X" を書いて残りは触らない。
@@ -14,17 +14,21 @@
 #[cfg(kani)]
 mod proofs;
 
+use kome::IoId;
+
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::{Chars, Named, read_name};
 use crate::win::ctx::Ctx;
-use crate::win::version::Version;
-use crate::win::{Reply};
+use crate::win::version::{Version, VersionRead};
+use crate::win::{Answered, Pending, Reply, Whole};
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Create, HostPath, OpenHow, StorageError};
+use crate::host::HostPath;
+use crate::svc::files::FileKey;
+use crate::win::kernel32::file::{Started, Unstarted};
 use crate::text::Wtf8;
 use crate::pe::Key;
 
@@ -42,7 +46,7 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// 版の情報の資源の種類 (RT_VERSION)。
-const RT_VERSION: u16 = 16;
+pub(super) const RT_VERSION: u16 = 16;
 /// GetFileVersionInfoA が資源の後ろに書く印。
 const SIGNATURE: [u8; 4] = *b"FE2X";
 /// 木の節の見出し (wLength・wValueLength・wType) のバイト数。
@@ -54,6 +58,8 @@ const TEXT: u16 = 1;
 enum Target {
     /// 実行ファイル自身: 資源の長さとその中身。
     Own(Vec<u8>),
+    /// 他のファイル: 全体の読み込みを出した。
+    Reading(IoId, FileKey),
     /// ゲストへ返すエラー。
     Fail(WinError),
     /// 名前を読めなかったときの access violation の答え。
@@ -63,8 +69,8 @@ enum Target {
 /// 名前 `name` (`chars` の文字) のファイルの版の情報の資源。
 ///
 /// # 契約
-/// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
-/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 拒む: 誤りのある名前、途中の無い道筋、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
+/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail`、他のファイルは全体の読み込みを出して `Reading` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
 ///
@@ -77,13 +83,11 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
     if path.folded() != HostPath::new(vec![Wtf8::from(super::needs::exe_file_name(ctx))]).folded() {
-        return match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-            Err(StorageError::NotFound) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
-            Ok(opened) => {
-                ctx.env().host.close(opened.file);
-                Err(unsupported(api, VersionCase::NotExecutable))
-            }
-            Err(_) => Err(unsupported(api, VersionCase::UnopenableFile)),
+        return match super::needs::read_file(ctx, &path)? {
+            Ok(Started::Missing) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
+            Ok(Started::Reading(io, file)) => Ok(Target::Reading(io, file)),
+            Ok(Started::Empty) => Ok(Target::Fail(super::otherfile::EMPTY)),
+            Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, VersionCase::UnopenableFile)),
         };
     }
     let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
@@ -107,10 +111,25 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
     if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
     }
+    checked(api, bytes).map(Target::Own)
+}
+
+/// 版の情報の資源 `bytes` の長さを確かめる。
+///
+/// # 契約
+/// - 拒む: 65535 バイトを超えるか、根の節の wLength と違う長さなら `api` の `Unsupported`
+/// - 後: `bytes` そのもの
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
+pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End> {
+    if bytes.len() > usize::from(u16::MAX) {
+        return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
+    }
     if node_len(&bytes) != Some(bytes.len()) {
         return Err(unsupported(api, VersionCase::VersionSizeMismatch));
     }
-    Ok(Target::Own(bytes))
+    Ok(bytes)
 }
 
 /// 資源の長さ `len` の版の情報の入れ物の大きさ (写しと印と ANSI の写しの場所)。
@@ -122,6 +141,85 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
 #[flux_rs::spec(fn(u32) -> u32)]
 const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
+}
+
+/// 版の情報の問い合わせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Query {
+    /// 大きさ (GetFileVersionInfoSizeA・W)。
+    Size,
+    /// 中身 (GetFileVersionInfoA・W)。
+    Info {
+        /// 名前の文字。
+        chars: Chars,
+        /// 入れ物の大きさ。
+        size: u32,
+        /// 入れ物。
+        data: u32,
+    },
+}
+
+/// 見つけたファイル `found` で問い合わせに答えるか、読み込みを待つ。
+///
+/// # 契約
+/// - 拒む: [`answer`] の拒むものなら `End`
+/// - 後: 中身かエラーが決まっていれば [`answer`] の戻り値と最後のエラー。読み込みを出していれば問い合わせを覚えてスレッドを止め、
+///   読み終えたら [`super::otherfile::settled`] で答える @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verother::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入れ物か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, Target, Query) -> Result<Reply, End>)]
+fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, query: Query) -> Result<Reply, End> {
+    let info = match found {
+        Target::Own(bytes) => Ok(bytes),
+        Target::Fail(error) => Err(error),
+        Target::Raise(reply) => return Ok(reply),
+        Target::Reading(io, file) => {
+            ctx.dll_mut().reads.insert(io, VersionRead { api, query });
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::VersionInfo, answer: None }));
+        }
+    };
+    let Answered { value, error } = answer(ctx, api, info, query)?;
+    ctx.fail(error, value)
+}
+
+/// 版の情報の資源か見つからない理由 `info` で、問い合わせに答える。
+///
+/// # 契約
+/// - 拒む: 資源より大きく全ての大きさと違う入れ物、64 バイトより大きく資源より小さい入れ物と W 版の資源より小さい入れ物 (縮め方を測っていない)、書けない入れ物は `Unsupported`
+/// - 後: 理由があれば 0 とそのエラーで、入れ物に触らない。大きさは資源の長さの 2 倍 + 4 と 0。中身は、入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き TRUE と 0、A 版の 64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows) @test(sake::guests verother::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入れ物を書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Version>, &str, Result<Vec<u8>, WinError>, Query) -> Result<Answered, End>)]
+pub(super) fn answer(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, info: Result<Vec<u8>, WinError>, query: Query) -> Result<Answered, End> {
+    let mut bytes = match info {
+        Ok(bytes) => bytes,
+        Err(error) => return Ok(Answered { value: 0, error }),
+    };
+    let Query::Info { chars, size, data } = query else {
+        return Ok(Answered { value: full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX)), error: WinError::SUCCESS });
+    };
+    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    if size < len {
+        // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
+        // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。
+        // 縮め方の規則は測りきっていないので、測った 64 バイト以下の A 版の他は止める。
+        if measured_short(chars == Chars::Ansi, size) {
+            return Ok(Answered { value: FALSE, error: WinError::INSUFFICIENT_BUFFER });
+        }
+        return Err(unsupported(api, VersionCase::TruncatingBuffer));
+    }
+    if size != full_size(len) {
+        return Err(unsupported(api, VersionCase::BufferSizeMismatch));
+    }
+    bytes.extend_from_slice(&SIGNATURE);
+    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_fault()?.is_err() {
+        return Err(unsupported(api, VersionCase::UnwritableBuffer));
+    }
+    Ok(Answered { value: TRUE, error: WinError::SUCCESS })
 }
 
 /// GetFileVersionInfoSizeA・W (`chars` の名前) の答え。
@@ -143,14 +241,7 @@ fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
     if handle != 0 && abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
         return Err(unsupported(api, VersionCase::UnwritableHandleOut));
     }
-    match found {
-        Target::Own(bytes) => {
-            ctx.set_last_error(WinError::SUCCESS)?;
-            Ok(Reply::Return(full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX))))
-        }
-        Target::Fail(error) => ctx.fail(error, 0),
-        Target::Raise(reply) => Ok(reply),
-    }
+    finish(ctx, api, found, Query::Size)
 }
 
 /// # 契約
@@ -180,38 +271,16 @@ fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// GetFileVersionInfoA・W (`chars` の名前) の答え。
 ///
 /// # 契約
-/// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、64 バイトより大きく資源より小さい入れ物と W 版の資源より小さい入れ物 (縮め方を測っていない)、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0 (A 版と W 版で同じ答え)。A 版の 64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows)
+/// - 拒む: `target` の拒むファイル、[`answer`] の拒む入れ物は `Unsupported`
+/// - 後: 資源の無いファイルと無いファイルは FALSE とそのエラー。入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0 (A 版と W 版で同じ答え)。A 版の 64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn version_info(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, name: u32, size: u32, data: u32) -> Result<Reply, End> {
-    let mut bytes = match target(ctx, api, name, chars)? {
-        Target::Own(bytes) => bytes,
-        Target::Fail(_) => return Err(unsupported(api, VersionCase::MissingFile)),
-        Target::Raise(reply) => return Ok(reply),
-    };
-    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    if size < len {
-        // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
-        // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。
-        // 縮め方の規則は測りきっていないので、測った 64 バイト以下の A 版の他は止める。
-        if measured_short(chars == Chars::Ansi, size) {
-            return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
-        }
-        return Err(unsupported(api, VersionCase::TruncatingBuffer));
-    }
-    if size != full_size(len) {
-        return Err(unsupported(api, VersionCase::BufferSizeMismatch));
-    }
-    bytes.extend_from_slice(&SIGNATURE);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, VersionCase::UnwritableBuffer));
-    }
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(TRUE))
+    let found = target(ctx, api, name, chars)?;
+    finish(ctx, api, found, Query::Info { chars, size, data })
 }
 
 /// # 契約

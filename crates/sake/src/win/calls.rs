@@ -301,6 +301,7 @@ impl Windows {
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -386,6 +387,7 @@ impl Windows {
             match reader {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+                Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
             }
             if answer.is_none() {
@@ -477,9 +479,10 @@ impl Windows {
         self.release_host(env);
         self.core.records.clear();
         self.kernel32.allocations.clear();
-        // ファイルのフォントの登録の表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // ファイルのフォントの登録と版の情報の問い合わせの表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.gdi32.font_reads.remove(io);
+            self.version.reads.remove(io);
         }
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();

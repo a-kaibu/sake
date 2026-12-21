@@ -134,12 +134,6 @@ for name in "${guests[@]}"; do
     code="${code:-時間切れか動かせない}"
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
-# 測定: golden のまだ無いゲストの出力を 3 回記録する。
-for name in fgchain wincurver; do for turn in 1 2 3; do
-    code=$(timeout 120 target/debug/exit-code "$out/$name.exe" "target/measure-$name-$turn.txt" "target/measure-$name-$turn.err") || true
-    echo "測定 $name $turn: 終了コード ${code:-無し} $(sha256sum "target/measure-$name-$turn.txt")"
-    echo "測定 base64 $name $turn: $(base64 -w0 "target/measure-$name-$turn.txt")"
-done; done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
 build_timed sake-release-build cargo build -q --locked --release -p sake-cli
 # rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。

@@ -150,7 +150,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated, foreground: launch.elevated || self.core.start.foreground });
+        let core = Core::fresh(process, pid, image.stack_reserve, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
         let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);

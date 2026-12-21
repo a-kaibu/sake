@@ -31,6 +31,7 @@ cases! {
         UnmeasuredMembership = "所属を測っていない SID (組み込みの Administrators・Users・Power Users の他)",
         UnmeasuredTokenInformation = "TOKEN_QUERY の無いトークンか、昇格の種類と昇格したかの他の種類",
         UnmeasuredValueOrder = "値のあるキーの RegEnumValueA (値の並びを Windows で測っていない)",
+        EnumValueReceivers = "RegEnumValueA の無い受け取り先か、名前か中身の入らない入れ物",
         UnmeasuredWindowsSubkey = "Windows の持つキーの、中身を測っていない子",
         UnreadableArgs = "読めない引数",
         UnreadableName = "読めない名前",

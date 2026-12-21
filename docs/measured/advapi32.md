@@ -26,3 +26,11 @@
 
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
 - 同じ実行ファイルを動詞 NULL で起こした子は普段のトークン (3・0・0)。
+
+## Windows\CurrentVersion の値と WOW64 の見え方 (guest/wincurver.golden、CI の Windows、2026-12-21、3 回同じ、体験版 c02c)
+
+- HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion の値は、32 ビットの見え方も 64 ビットの見え方 (KEY_WOW64_64KEY) も 11 個で、並びと Program Files のパスが違う。KEY_WOW64_32KEY は既定と同じ。
+- DevicePath・MediaPathUnexpanded・ProgramFilesPath は REG_EXPAND_SZ で、RegQueryValueExA は展開しない。
+- 無い値を受け取り先 NULL で尋ねると種類も大きさも 0 になる。受け取り先があれば大きさは変わらない。
+- Windows NT\CurrentVersion の RegisteredOwner と RegisteredOrganization は、どちらの見え方にも無い (ERROR_FILE_NOT_FOUND)。
+- KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は ERROR_INVALID_PARAMETER (0x57) で、受け取り先は NULL。関数の値で返すだけで、最後のエラーはどれも変えない。

@@ -857,6 +857,8 @@ sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
 sake::guests expandenv_matches_japanese_windows
+sake::guests fgchain::any_working_host_matches_windows
+sake::guests fgchain::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
 sake::guests fileattr::the_default_host_matches_windows
 sake::guests filemap2::any_working_host_matches_windows
@@ -1377,6 +1379,8 @@ sake::guests uxthemev6::any_working_host_matches_windows
 sake::guests uxthemev6::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
+sake::guests verother::any_working_host_matches_windows
+sake::guests verother::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
 sake::guests versionex::any_working_host_matches_windows
@@ -1397,6 +1401,8 @@ sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
 sake::guests widefiles::the_default_host_matches_windows
+sake::guests wincurver::any_working_host_matches_windows
+sake::guests wincurver::the_default_host_matches_windows
 sake::guests windir::any_working_host_matches_windows
 sake::guests windir::the_default_host_matches_windows
 sake::guests window::any_working_host_matches_windows
