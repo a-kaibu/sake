@@ -3,9 +3,10 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`HostPath`]) で同じファイルを見分ける。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::host::{FileToken, HostPath, Namespace};
+use crate::svc::attributes::Marks;
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,32 +107,37 @@ pub struct Files {
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
     lengths: BTreeMap<HostPath, u64>,
-    /// FILE_ATTRIBUTE_TEMPORARY で作ったファイルの道筋 (sake の記憶域は属性を持たないので、実行の間だけ覚える)。
-    temporary: BTreeSet<HostPath>,
+    /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
+    marks: BTreeMap<HostPath, Marks>,
 }
 
 impl Files {
-    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つかを `temporary` にする (作ったときと消したとき)。
+    /// 道筋 `path` の名前の属性を `marks` にする (作ったとき、属性を変えたとき、写した先)。
     ///
     /// # 契約
-    /// - 後: `temporary` なら `path` を覚え、偽なら忘れる @test(sake::guests tmpattr::the_default_host_matches_windows)
-    /// - 変える: self.temporary
-    /// - 失敗: 何も変えない @test(sake::guests tmpattr::the_default_host_matches_windows)
-    pub fn set_temporary(&mut self, path: HostPath, temporary: bool) {
-        if temporary {
-            self.temporary.insert(path);
-        } else {
-            self.temporary.remove(&path);
-        }
+    /// - 後: `path` の印を `marks` にする @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    pub fn mark(&mut self, path: HostPath, marks: Marks) {
+        self.marks.insert(path, marks);
     }
 
-    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つか。
+    /// 道筋 `path` の名前の属性を忘れる (消したとき)。
     ///
     /// # 契約
-    /// - 後: [`Files::set_temporary`] で最後に覚えた値 (覚えていなければ偽) @test(sake::guests tmpattr::the_default_host_matches_windows)
+    /// - 後: `path` の印は覚えていない @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    pub fn unmark(&mut self, path: &HostPath) {
+        self.marks.remove(path);
+    }
+
+    /// 道筋 `path` の名前の覚えている属性。
+    ///
+    /// # 契約
+    /// - 拒む: 忘れたか覚えていなければ `None`
+    /// - 後: [`Files::mark`] で最後に覚えた印 @test(sake::guests fileattr::the_default_host_matches_windows)
     #[must_use]
-    pub fn temporary(&self, path: &HostPath) -> bool {
-        self.temporary.contains(path)
+    pub fn marks(&self, path: &HostPath) -> Option<Marks> {
+        self.marks.get(path).copied()
     }
 
     /// `path` を `read`・`write`・`share` で開くと、既に開いているものと共有の条件が衝突するか。
@@ -178,22 +184,22 @@ impl Files {
         self.open.values().any(|file| file.path == *path)
     }
 
-    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・一時の印を `to` の下へ付け替え、移す前の `to` の長さと一時の印を忘れる。
+    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・属性を `to` の下へ付け替え、移す前の `to` の長さと属性を忘れる。
     ///
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
-    /// - 後: `from` で始まる道筋の開いたもの・長さ・一時の印は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと一時の印は消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.temporary
+    /// - 後: `from` で始まる道筋の開いたもの・長さ・属性は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと属性は消える @test(open_files_follow_the_model)
+    /// - 変える: self.open, self.lengths, self.marks
     pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
         self.lengths.remove(to);
-        self.temporary.remove(to);
+        self.marks.remove(to);
         for file in self.open.values_mut() {
             if let Some(path) = rebased(&file.path, from, to) {
                 file.path = path;
             }
         }
         self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(path, len)| (rebased(&path, from, to).unwrap_or(path), len)).collect();
-        self.temporary = std::mem::take(&mut self.temporary).into_iter().map(|path| rebased(&path, from, to).unwrap_or(path)).collect();
+        self.marks = std::mem::take(&mut self.marks).into_iter().map(|(path, marks)| (rebased(&path, from, to).unwrap_or(path), marks)).collect();
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。

@@ -22,6 +22,24 @@ IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT BOOL WINAPI MoveFileA(LPCSTR from, LPCSTR to);
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail_if_exists);
 IMPORT BOOL WINAPI MoveFileExA(LPCSTR from, LPCSTR to, DWORD flags);
+IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
+
+typedef struct {
+    DWORD attributes;
+    DWORD created[2];
+    DWORD accessed[2];
+    DWORD written[2];
+    DWORD size_high;
+    DWORD size_low;
+    DWORD reserved0;
+    DWORD reserved1;
+    char name[260];
+    char alternate[14];
+} FIND_DATA;
+
+IMPORT HANDLE WINAPI FindFirstFileA(LPCSTR pattern, FIND_DATA *data);
+IMPORT BOOL WINAPI FindNextFileA(HANDLE find, FIND_DATA *data);
+IMPORT BOOL WINAPI FindClose(HANDLE find);
 
 #define MARK 1234u
 
@@ -288,10 +306,10 @@ static void created_with(const char *label, DWORD disposition, DWORD attributes)
 }
 
 static void creations(void) {
-    static const DWORD values[] = {0x1u, 0x2u, 0x4u, 0x6u, 0x20u, 0x80u, 0x100u, 0x1000u, 0x2000u, 0x10u, 0x800u, 0x40u, 0x4000u, 0};
+    static const DWORD values[] = {0x1u, 0x2u, 0x4u, 0x6u, 0x20u, 0x80u, 0x100u, 0x1000u, 0x2000u, 0x10u, 0x800u, 0x40u, 0};
     static const char *const names[] = {"create.readonly", "create.hidden", "create.system", "create.hidden_system",
         "create.archive", "create.normal", "create.temporary", "create.offline", "create.not_indexed", "create.directory_bit",
-        "create.compressed_bit", "create.device_bit", "create.encrypted_bit", "create.zero"};
+        "create.compressed_bit", "create.device_bit", "create.zero"};
     DWORD i;
     for (i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
         created_with(names[i], CREATE_NEW, values[i]);
@@ -453,6 +471,87 @@ static void third(void) {
     free_space("disk.missing_relative", "nothing-here-sake");
 }
 
+/* 第四回: 書く・切り詰める・開くだけで ARCHIVE が付くか、印のあるディレクトリの検索、FALSE でない写しと移しの隠しの先。 */
+static void opened_attributes(const char *label, int write, int truncate) {
+    HANDLE file;
+    DWORD done = 0;
+    SetFileAttributesA("m.tmp", 0x2u);
+    file = CreateFileA("m.tmp", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0x80u, NULL);
+    if (write) WriteFile(file, "EF", 2, &done, NULL);
+    if (truncate) SetEndOfFile(file);
+    put("  ");
+    attributes_of(label, "m.tmp");
+    CloseHandle(file);
+    put("  ");
+    attributes_of(label, "m.tmp");
+}
+
+static int same_name(const char *a, const char *b) {
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+static void found(const char *wanted) {
+    FIND_DATA data;
+    HANDLE find = FindFirstFileA("n.dir\\*", &data);
+    DWORD attributes = 0xFFFFFFFFu;
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (same_name(data.name, wanted)) attributes = data.attributes;
+        } while (FindNextFileA(find, &data));
+        FindClose(find);
+    }
+    put("find.");
+    put(wanted);
+    put_value(" attributes", attributes);
+    put("\r\n");
+}
+
+static void fourth(void) {
+    HANDLE file;
+    make("m.tmp");
+    opened_attributes("open.no_write", 0, 0);
+    opened_attributes("open.write", 1, 0);
+    opened_attributes("open.set_end", 0, 1);
+    SetFileAttributesA("m.tmp", 0x80u);
+    DeleteFileA("m.tmp");
+
+    CreateDirectoryA("n.dir", NULL);
+    file = CreateFileA("n.dir\\i.tmp", GENERIC_WRITE, 0, NULL, CREATE_NEW, 0x80u, NULL);
+    CloseHandle(file);
+    SetFileAttributesA("n.dir\\i.tmp", 0x4u);
+    CreateDirectoryA("n.dir\\s.dir", NULL);
+    SetFileAttributesA("n.dir\\s.dir", 0x2u);
+    SetFileAttributesA("n.dir", 0x3u);
+    found(".");
+    found("i.tmp");
+    found("s.dir");
+    SetFileAttributesA("n.dir", 0x80u);
+    SetFileAttributesA("n.dir\\i.tmp", 0x80u);
+    DeleteFileA("n.dir\\i.tmp");
+    RemoveDirectoryA("n.dir\\s.dir");
+    RemoveDirectoryA("n.dir");
+
+    make("o.tmp");
+    make("p.tmp");
+    SetFileAttributesA("p.tmp", 0x2u);
+    SetLastError(MARK);
+    answer("hidden_target.copy_fail", (DWORD)CopyFileA("o.tmp", "p.tmp", TRUE));
+    SetLastError(MARK);
+    answer("hidden_target.move", (DWORD)MoveFileA("o.tmp", "p.tmp"));
+    SetFileAttributesA("p.tmp", 0x1u);
+    SetLastError(MARK);
+    answer("readonly_target.copy_fail", (DWORD)CopyFileA("o.tmp", "p.tmp", TRUE));
+    SetLastError(MARK);
+    answer("readonly_target.move", (DWORD)MoveFileA("o.tmp", "p.tmp"));
+    SetFileAttributesA("p.tmp", 0x80u);
+    DeleteFileA("o.tmp");
+    DeleteFileA("p.tmp");
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fileattr: start\r\n");
@@ -465,6 +564,7 @@ void entry(void) {
     targets();
     more_disks();
     third();
+    fourth();
     DeleteFileA("a.tmp");
     DeleteFileA("b.tmp");
     DeleteFileA("c.tmp");

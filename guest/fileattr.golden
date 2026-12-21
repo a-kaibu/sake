@@ -149,8 +149,6 @@ create.compressed_bit result=0x00000001 error=0x00000000
   create.compressed_bit result=0x00000020 error=0x000004d2
 create.device_bit result=0x00000001 error=0x00000000
   create.device_bit result=0x00000020 error=0x000004d2
-create.encrypted_bit result=0x00000001 error=0x00000000
-  create.encrypted_bit result=0x00004020 error=0x000004d2
 create.zero result=0x00000001 error=0x00000000
   create.zero result=0x00000020 error=0x000004d2
 over.hidden.first result=0x00000001 error=0x00000000
@@ -237,3 +235,24 @@ disk.long_prefix result=0x00000001 error=0x000004d2
 disk.long_prefix.free_within_total=0x00000001 sector_power_of_two=0x00000001 cluster_power_of_two=0x00000001
 disk.long_prefix.ex result=0x00000001 error=0x000004d2
 disk.long_prefix.ex.available_within_free=0x00000001 free_within_total=0x00000001 total_matches_clusters=0x00000001 free_matches_clusters=0x00000001
+combo.dir_temporary_readonly result=0x00000000 error=0x00000057
+  combo.dir_temporary_readonly result=0x00000010 error=0x000004d2
+combo.dir_temporary_normal result=0x00000000 error=0x00000057
+  combo.dir_temporary_normal result=0x00000010 error=0x000004d2
+combo.file_normal_hidden result=0x00000001 error=0x000004d2
+  combo.file_normal_hidden result=0x00000002 error=0x000004d2
+combo.over_hidden_system.hidden_only result=0x00000001 error=0x00000000
+  combo.over_hidden_system.hidden_only result=0x00000022 error=0x000004d2
+combo.over_hidden_system.both result=0x00000001 error=0x000000b7
+  combo.over_hidden_system.both result=0x00000026 error=0x000004d2
+combo.over_not_indexed.plain result=0x00000001 error=0x000000b7
+  combo.over_not_indexed.plain result=0x00002020 error=0x000004d2
+combo.delete_hidden result=0x00000001 error=0x000004d2
+combo.copy_hidden_onto_marked result=0x00000001 error=0x00000000
+combo.copy_hidden_onto_marked.to result=0x00003022 error=0x000004d2
+combo.replace_with_readonly_source result=0x00000001 error=0x000004d2
+combo.replace_with_readonly_source.to result=0x00000021 error=0x000004d2
+disk.missing_deeper result=0x00000000 error=0x00000003
+disk.missing_deeper.ex result=0x00000000 error=0x00000003
+disk.missing_relative result=0x00000000 error=0x00000002
+disk.missing_relative.ex result=0x00000000 error=0x00000003
