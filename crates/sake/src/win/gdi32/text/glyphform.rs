@@ -11,7 +11,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
-use super::cleartype::scan::{Dropout, Point, Scan};
+use super::cleartype::scan::{Point, Scan};
 use super::{default_font, hinted, memfont_of, sysfont_of, system, system_error, wire};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -182,7 +182,7 @@ struct Form {
     /// 行の箱で切った黒い箱の上の縁 (上向き)。
     top: i64,
     /// 黒い箱の幅。
-    width: usize,
+    width: i64,
     /// 行の箱で切った黒い箱の高さ。
     height: i64,
     /// 切らない行ごとの濃さ (上から)。
@@ -193,12 +193,12 @@ struct Form {
 ///
 /// # 契約
 /// - 前: `lines` は行の箱の (下の縁, 上の縁)
-/// - 拒む: 走査変換できない輪郭、行の箱に掛からない輪郭なら `None`
-/// - 後: 上の規則の形。点が無ければ `Some(None)` @test(the_letters_are_the_measured_ones)
+/// - 拒む: 点の無い輪郭、走査変換できない輪郭、行の箱に掛からない輪郭なら `None`
+/// - 後: 上の規則の形 @test(the_letters_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
-#[flux_rs::spec(fn(&[Vec<Point>], Shade, bool, (i64, i64)) -> Option<Option<Form>>)]
-fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Option<Form>> {
+#[flux_rs::spec(fn(&[Vec<Point>], Shade, bool, (i64, i64)) -> Option<Form>)]
+fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
     // 1/64 の標本の座標 (真ん中の点の半端は上へ)。
     let place = |units: i64| floor_div(units.saturating_mul(samples).saturating_mul(64).saturating_add(hinted::UNITS / 2), hinted::UNITS);
@@ -207,19 +207,19 @@ fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) ->
         let all = || placed.iter().flatten().map(of);
         all().min().zip(all().max())
     };
-    let (Some((left, right)), Some((bottom, top))) = (range(|point| point.x), range(|point| point.y)) else { return Some(None) };
+    let ((left, right), (bottom, top)) = (range(|point| point.x)?, range(|point| point.y)?);
     let (columns, lit_rows) = (covered(left, right), covered(bottom, top));
     let ((left, right), (bottom, top)) = (pixels(columns, samples), pixels(lit_rows, samples));
     let (floor, ceiling) = (bottom.max(lines.0), top.min(lines.1));
-    let width = usize::try_from(right.checked_sub(left)?.checked_add(i64::from(bold))?).ok()?;
+    let width = right.checked_sub(left)?.checked_add(i64::from(bold))?;
     let mut scan = Scan::default();
     for contour in &placed {
         scan.contour(contour)?;
     }
     let height = ceiling.checked_sub(floor).filter(|height| *height > 0)?;
-    let mut rows = vec![vec![0u8; width]; usize::try_from(top.checked_sub(bottom)?).ok()?];
+    let mut rows = vec![vec![0u8; usize::try_from(width).ok()?]; usize::try_from(top.checked_sub(bottom)?).ok()?];
     let mut by_row: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for (row, spans) in scan.spans(Dropout::WithoutStubs)? {
+    for (row, spans) in scan.spans()? {
         let (row, _) = clamped((row, row.saturating_add(1)), lit_rows);
         by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
     }
@@ -237,7 +237,7 @@ fn form(contours: &[Vec<Point>], shade: Shade, bold: bool, lines: (i64, i64)) ->
             smear(line, shade.full());
         }
     }
-    Some(Some(Form { left, top: ceiling, width, height, rows }))
+    Some(Form { left, top: ceiling, width, height, rows })
 }
 
 /// 灯りの範囲 (重なってもよい) の列。
@@ -295,8 +295,8 @@ fn packed(line: &[u8], shade: Shade, stride: usize) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 読めなければ `End`
 /// - 後: 4 つの FIXED が単位行列なら真 @test(sake::guests fonttrial::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<bool, End>)]
@@ -327,7 +327,10 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_
     let ppem = u16::try_from(ppem).map_err(|_| SystemError::Unsized)?;
     let contours = hinted::outline(&file.bytes, index, glyph, ppem).ok_or(SystemError::Undrawable)?;
     let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
-    Ok((form(&contours, shade, logical.is_bold(), lines).ok_or(SystemError::Undrawable)?, advance))
+    if contours.iter().all(Vec::is_empty) {
+        return Ok((None, advance));
+    }
+    Ok((Some(form(&contours, shade, logical.is_bold(), lines).ok_or(SystemError::Undrawable)?), advance))
 }
 
 /// `GetGlyphOutlineW(DC, 文字, 形式, GLYPHMETRICS, 大きさ, バッファ, MAT2)`。
@@ -361,7 +364,7 @@ fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, s
     };
     let (form, advance) = drawn(ctx.dll(), face, logical, code_page, code, shade).map_err(|error| system_error(API, error))?;
     let (stride, need) = form.as_ref().map_or((0, 0), |form| {
-        let stride = shade.stride(form.width);
+        let stride = shade.stride(form.rows.first().map_or(0, Vec::len));
         (stride, stride.saturating_mul(form.rows.len()))
     });
     let room = host_len(size);
@@ -372,7 +375,7 @@ fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, s
     if filled && form.is_none() {
         return Err(unsupported(API, Gdi32Case::BlankGlyphBuffer));
     }
-    let (width, height, left, top) = form.as_ref().map_or((1, 1, 0, 0), |form| (i64::try_from(form.width).unwrap_or(i64::MAX), form.height, form.left, form.top));
+    let (width, height, left, top) = form.as_ref().map_or((1, 1, 0, 0), |form| (form.width, form.height, form.left, form.top));
     let bytes = wire::glyphmetrics_bytes(width, height, left, top, i64::from(advance));
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(API, Gdi32Case::UnwritableGlyphMetrics)?;
     if filled {

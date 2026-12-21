@@ -112,9 +112,6 @@ GetClassInfoExW@12
 SetClassLongA@12
 GetClassLongA@8
 GetSystemMenu@8
-CreateMenu@0
-CreatePopupMenu@0
-DestroyMenu@4
 DeleteMenu@12
 RegisterClipboardFormatA@4
 EnumWindows@8

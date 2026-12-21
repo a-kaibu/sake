@@ -1,6 +1,6 @@
 //! 画像の並びの純な関数の証明。対象関数と入力範囲は docs/proofs.tsv。
 
-use super::{Kind, Opening, Part, Strip, after, cell, chunk, opening};
+use super::{FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
 
 /// 任意の 28 バイトの見出しで、目印と版の違うものだけを断り、測った三つの印と 0 でない大きさのものだけを欄の値で受けること。
 #[kani::proof]
@@ -17,7 +17,8 @@ fn imagelist_opening() {
         }
         Opening::Head(head) => {
             assert!(marked && half(6) != 0 && half(10) != 0 && half(12) != 0);
-            assert_eq!((head.count, head.capacity, head.size), (half(4), half(6), [half(10), half(12)]));
+            assert!(head.count == half(4) && head.capacity == half(6));
+            assert!(head.size[0] == half(10) && head.size[1] == half(12));
             assert_eq!(head.background, half(14) | half(16) << 16);
             assert_eq!(half(18), match head.kind {
                 Kind::Device => 0x10FF,
@@ -87,10 +88,23 @@ fn imagelist_cell() {
     let (first, second, width, height): (u8, u8, u8, u8) = (kani::any(), kani::any(), kani::any(), kani::any());
     let size = [u32::from(width), u32::from(height)];
     let [left, top, right, bottom] = cell(u32::from(first), size);
-    assert_eq!([right - left, bottom - top], size);
+    assert!(right - left == size[0] && bottom - top == size[1]);
     assert!(right <= 4 * size[0]);
     if first != second {
         let other = cell(u32::from(second), size);
         assert!(right <= other[0] || other[2] <= left || bottom <= other[1] || other[3] <= top);
     }
+}
+
+/// 任意の最も大きいハンドルで、次のハンドルは NULL でなく、それより大きく、同じ間隔に並ぶこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_handles() {
+    assert_eq!(next_list(None), Some(FIRST_LIST));
+    let last: u32 = kani::any();
+    match next_list(Some(last)) {
+        Some(next) => assert!(next > last && next - last == LIST_STEP),
+        None => assert!(last > u32::MAX - LIST_STEP),
+    }
+    assert!(FIRST_LIST != 0 && LIST_STEP != 0);
 }

@@ -568,6 +568,18 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: 
     Ok(Reply::Return(handle.0))
 }
 
+/// `len` 個の色表の、`start` から `count` 個の範囲。
+///
+/// # 契約
+/// - 拒む: 色表の外に掛かれば `None`
+/// - 後: `start` と `start + count` @kani(gdi_color_entries)
+///
+/// 篩型で絞らない: 番号はどの値でも (外は断る)
+#[flux_rs::spec(fn(usize, usize, usize) -> Option<(usize, usize)>)]
+pub(super) fn entries_of(start: usize, count: usize, len: usize) -> Option<(usize, usize)> {
+    start.checked_add(count).filter(|end| *end <= len).map(|end| (start, end))
+}
+
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
 ///
 /// # 契約
@@ -583,8 +595,7 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
     }
-    let first = host_len(start);
-    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
+    let (first, end) = entries_of(host_len(start), host_len(count), dib.palette.len()).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
     Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 
@@ -635,8 +646,9 @@ fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
     if matches!(selected, Some(Bitmap::Default)) {
         let rest = super::device::MONO_TABLE.get(host_len(start)..).filter(|rest| !rest.is_empty()).ok_or(unsupported(API, Gdi32Case::RangeBeyondColorTable))?;
         let written: Vec<u8> = rest.iter().take(host_len(count)).flat_map(|quad| quad.bytes()).collect();
+        let colors_written = crate::guest::len32(written.len() / 4).ok_or(state("色表の長さ"))?;
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &written).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-        return Ok(Reply::Return(u32::try_from(written.len() / 4).unwrap_or(0)));
+        return Ok(Reply::Return(colors_written));
     }
     let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
     let palette = match ctx.dll().bitmap(bitmap) {

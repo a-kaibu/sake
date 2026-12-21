@@ -143,6 +143,18 @@ fn uilang_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("uilang"), Ok(()));
 }
 
+/// `guest/outlinetm.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn outlinetm_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("outlinetm"), Ok(()));
+}
+
+/// `guest/enumfonts.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn enumfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
+}
+
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
 #[cfg(test)]
 struct Regression {

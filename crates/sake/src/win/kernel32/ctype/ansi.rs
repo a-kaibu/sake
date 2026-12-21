@@ -234,3 +234,6 @@ pub(in crate::win::kernel32) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: 
     let count = u32::try_from(written.len()).map_err(|_| unsupported(api, Kernel32Case::SequenceOver4GiB))?;
     Ok(Reply::Return(count))
 }
+
+#[cfg(kani)]
+mod proofs;

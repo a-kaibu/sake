@@ -158,7 +158,7 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 32 ビットの形式で `top` が 0 でないか塗ったことがあれば、範囲の画素の値が `top` @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
-    /// - 変える: self.spare
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
     #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
@@ -176,7 +176,7 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 塗ったことのあるビットマップなら範囲の画素の値は分からない。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self.spare
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
     #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>))]
@@ -188,7 +188,7 @@ impl Device {
     ///
     /// # 契約
     /// - 後: `Painted` なら範囲の画素の値が `value`。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self.spare
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
     #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, Option<u8>))]

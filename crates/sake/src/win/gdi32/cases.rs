@@ -106,6 +106,7 @@ cases! {
         OtherDeviceBitmap = "測っていない形の装置のビットマップ (照会は画面と同じ形式の他、画素の読み取りは 32・24・16 ビットと、白黒から 32 ビットの他)",
         OtherGlyphFormat = "測っていない GGO の形式 (GetGlyphOutlineA は GGO_BITMAP、W は GGO_BITMAP・GRAY2・GRAY4・GRAY8 の他)",
         OtherGlyphMatrix = "単位行列でないか読めない MAT2",
+        BlankGlyphBuffer = "輪郭の無い字の形を空でないバッファへ書く GetGlyphOutlineW (測っていない)",
         OtherInfoHeader = "BITMAPINFOHEADER 以外の見出し",
         OtherTextOutOptions = "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢",
         Over1025Entries = "1025 より多い項目",

@@ -35,8 +35,16 @@ sake win::gdi32::state_tests::exhaustive_dc_bitmap_lifetimes
 sake win::gdi32::state_tests::exhaustive_rop2_truth_table
 sake win::gdi32::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi32::state_tests::saved_states_restore_bitmap_owner
+sake win::gdi32::text::cleartype::scan::tests::a_thin_stroke_keeps_a_sample
+sake win::gdi32::text::cleartype::scan::tests::curves_stay_near_the_exact_parabola
+sake win::gdi32::text::cleartype::scan::tests::straight_edges_light_the_centers_on_both_sides
+sake win::gdi32::text::cleartype::scan::tests::the_upper_of_two_thin_strokes_is_kept
+sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
+sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
+sake win::gdi32::text::hinted::tests::the_hinted_outline_is_that_of_freetype
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
 sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
+sake win::gdi32::text::sysface::tests::the_pgothic_outline_units_are_read
 sake win::gdi32::text::system::tests::faces_are_found_by_every_spelling_of_their_name
 sake win::gdi32::text::system::tests::the_pgothic_dialog_font_has_measured_base_units
 sake win::gdi32::wide::tests::whole_pixel_translations_preserve_wide_outlines
@@ -668,12 +676,16 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
+sake::guests cmpxchg::any_working_host_matches_windows
+sake::guests cmpxchg::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
+sake::guests compatbits::any_working_host_matches_windows
+sake::guests compatbits::the_default_host_matches_windows
 sake::guests compcheck::any_working_host_matches_windows
 sake::guests compcheck::the_default_host_matches_windows
 sake::guests compute::any_working_host_matches_windows
@@ -699,6 +711,8 @@ sake::guests csreinit::any_working_host_matches_windows
 sake::guests csreinit::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
 sake::guests ctype::the_default_host_matches_windows
+sake::guests ctypea::any_working_host_matches_windows
+sake::guests ctypea::the_default_host_matches_windows
 sake::guests curdir::any_working_host_matches_windows
 sake::guests curdir::the_default_host_matches_windows
 sake::guests curdirw::any_working_host_matches_windows
@@ -838,6 +852,7 @@ sake::guests dsound::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows
+sake::guests enumfonts_matches_japanese_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
@@ -861,6 +876,8 @@ sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
+sake::guests findfilew::any_working_host_matches_windows
+sake::guests findfilew::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
 sake::guests findresw::any_working_host_matches_windows
@@ -889,6 +906,8 @@ sake::guests fonts::any_working_host_matches_windows
 sake::guests fonts::the_default_host_matches_windows
 sake::guests fontselect::any_working_host_matches_windows
 sake::guests fontselect::the_default_host_matches_windows
+sake::guests fonttrial::any_working_host_matches_windows
+sake::guests fonttrial::the_default_host_matches_windows
 sake::guests fontw_matches_japanese_windows
 sake::guests formatlang::any_working_host_matches_windows
 sake::guests formatlang::the_default_host_matches_windows
@@ -958,6 +977,7 @@ sake::guests gditrans::any_working_host_matches_windows
 sake::guests gditrans::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
+sake::guests glyphhash::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows
 sake::guests guard::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
@@ -982,6 +1002,8 @@ sake::guests icons::any_working_host_matches_windows
 sake::guests icons::the_default_host_matches_windows
 sake::guests image::any_working_host_matches_windows
 sake::guests image::the_default_host_matches_windows
+sake::guests imagelist::any_working_host_matches_windows
+sake::guests imagelist::the_default_host_matches_windows
 sake::guests imgiat::any_working_host_matches_windows
 sake::guests imgiat::the_default_host_matches_windows
 sake::guests imgwrite::any_working_host_matches_windows
@@ -1011,6 +1033,8 @@ sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
+sake::guests lcmapsize::any_working_host_matches_windows
+sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
@@ -1157,6 +1181,7 @@ sake::guests oncesetcursor::any_working_host_matches_windows
 sake::guests oncesetcursor::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
+sake::guests outlinetm_matches_japanese_windows
 sake::guests ovlstatic::any_working_host_matches_windows
 sake::guests ovlstatic::the_default_host_matches_windows
 sake::guests ovlzero::any_working_host_matches_windows

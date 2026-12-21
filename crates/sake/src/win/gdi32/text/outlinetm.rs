@@ -105,8 +105,10 @@ fn strings(face: &Face, code_page: CodePage) -> Result<Strings, SystemError> {
 struct Outline {
     /// OUTLINETEXTMETRICA の全体 (文字列まで)。
     ansi: Vec<u8>,
+    /// その大きさ。
+    total: u32,
     /// OUTLINETEXTMETRICW の全体の大きさ。
-    wide_total: usize,
+    wide_total: u32,
 }
 
 /// 構造体の後ろの寸法の欄 (otmMacAscent の前の fsSelection から otmsUnderscorePosition まで)。
@@ -175,13 +177,14 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     // PANOSE の後ろの詰め物。
     bytes.push(0);
     bytes.extend(dimensions(found, ppem, logical.is_bold())?);
+    let size = |len: usize| crate::guest::len32(len).ok_or(SystemError::Unsized);
     let mut at = FIXED_LEN;
     for text in &strings.ansi {
-        bytes.extend(u32::try_from(at).map_err(|_| SystemError::Unsized)?.to_le_bytes());
+        bytes.extend(size(at)?.to_le_bytes());
         at = at.checked_add(text.len()).ok_or(SystemError::Unsized)?;
     }
     bytes.extend(strings.ansi.into_iter().flatten());
-    Ok(Outline { ansi: sized_bytes(bytes, at), wide_total: strings.wide_total })
+    Ok(Outline { ansi: sized_bytes(bytes, size(at)?), total: size(at)?, wide_total: size(strings.wide_total)? })
 }
 
 /// 初めの DWORD (otmSize) を `size` にする。
@@ -190,10 +193,9 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
 /// - 後: 初めの 4 バイトが `size` で、後ろは同じ
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (初めを書き換えるだけ)
-#[flux_rs::spec(fn(Vec<u8>, usize) -> Vec<u8>)]
-fn sized_bytes(mut bytes: Vec<u8>, size: usize) -> Vec<u8> {
-    let size = u32::try_from(size).unwrap_or(u32::MAX).to_le_bytes();
-    for (slot, byte) in bytes.iter_mut().zip(size) {
+#[flux_rs::spec(fn(Vec<u8>, u32) -> Vec<u8>)]
+fn sized_bytes(mut bytes: Vec<u8>, size: u32) -> Vec<u8> {
+    for (slot, byte) in bytes.iter_mut().zip(size.to_le_bytes()) {
         *slot = byte;
     }
     bytes
@@ -250,8 +252,7 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32,
     let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
         return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
     };
-    let Outline { ansi: bytes, wide_total } = whole(ctx.dll(), face, logical, code_page).map_err(|error| system_error(API, error))?;
-    let total = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
+    let Outline { ansi: bytes, total, wide_total } = whole(ctx.dll(), face, logical, code_page).map_err(|error| system_error(API, error))?;
     if out == 0 {
         return Ok(Reply::Return(total));
     }
@@ -262,8 +263,8 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32,
             bytes.truncate(len);
             (bytes, Some(room))
         }
-        Fit::Head(len) => (head(bytes, len), Some(room)),
-        Fit::Short => (sized_bytes(head(bytes, FIXED_LEN), 0), None),
+        Fit::Head(len) => (head(bytes, room, len), Some(room)),
+        Fit::Short => (head(bytes, 0, FIXED_LEN), None),
     };
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     match reply {
@@ -272,19 +273,19 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32,
     }
 }
 
-/// 文字列の位置を 0 にした構造体の初めの `len` バイト (otmSize も `len`)。
+/// 文字列の位置を 0 にした構造体の初めの `len` バイト (otmSize は `size`)。
 ///
 /// # 契約
 /// - 後: 212 バイトまでの `len` バイト @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (切るだけ)
-#[flux_rs::spec(fn(Vec<u8>, usize) -> Vec<u8>)]
-fn head(mut bytes: Vec<u8>, len: usize) -> Vec<u8> {
+#[flux_rs::spec(fn(Vec<u8>, u32, usize) -> Vec<u8>)]
+fn head(mut bytes: Vec<u8>, size: u32, len: usize) -> Vec<u8> {
     bytes.truncate(FIXED_LEN);
     for byte in bytes.iter_mut().skip(OFFSETS_AT) {
         *byte = 0;
     }
-    let mut bytes = sized_bytes(bytes, len);
+    let mut bytes = sized_bytes(bytes, size);
     bytes.truncate(len);
     bytes
 }

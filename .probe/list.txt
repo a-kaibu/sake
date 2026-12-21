@@ -1,3 +1,0 @@
-fonttrial kernel32 gdi32
-glyphhash kernel32 gdi32
-glyphdump kernel32 gdi32

@@ -201,7 +201,8 @@ fn opening(bytes: &[u8]) -> Opening {
 /// 部分 `part` を読み終えた後の部分。
 ///
 /// # 契約
-/// - 後: 見出し、色の帯、(`Section` でなければ) マスクの帯、(`Device` なら) 終わりの 22 バイトの順。帯は BITMAPFILEHEADER・BITMAPINFOHEADER・(`indexed` なら) 色表・画素の順。最後の部分の後は `None` @kani(imagelist_order) @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 拒む: 最後の部分の後は `None`
+/// - 後: 見出し、色の帯、(`Section` でなければ) マスクの帯、(`Device` なら) 終わりの 22 バイトの順。帯は BITMAPFILEHEADER・BITMAPINFOHEADER・(`indexed` なら) 色表・画素の順 @kani(imagelist_order) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙を写すだけ
 #[flux_rs::spec(fn(Part, Kind, bool) -> Option<Part>)]
@@ -392,7 +393,7 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
         Part::Bits(strip) => {
             let gather = reading.gather.as_mut().ok_or(state("画像の並びの帯"))?;
             gather.bytes.extend_from_slice(bytes);
-            let got = if gather.direct.is_some() { gather.left } else { u32::try_from(bytes.len()).unwrap_or(u32::MAX) };
+            let got = if gather.direct.is_some() { gather.left } else { crate::guest::len32(bytes.len()).ok_or(state("画像の並びの帯の長さ"))? };
             gather.left = gather.left.saturating_sub(got);
             if gather.left > 0 {
                 return ask(ctx, reading);
@@ -416,6 +417,18 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
     Ok(Reply::Return(handle))
 }
 
+/// 最も大きいハンドルが `last` のときの、次の並びのハンドル。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 並びが無ければ [`FIRST_LIST`]、他は `last` に [`LIST_STEP`] を足した、NULL でも今のどのハンドルでもない値 @kani(imagelist_handles)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (あふれは断る)
+#[flux_rs::spec(fn(Option<u32>) -> Option<u32>)]
+fn next_list(last: Option<u32>) -> Option<u32> {
+    last.map_or(Some(FIRST_LIST), |last| last.checked_add(LIST_STEP))
+}
+
 impl Comctl32 {
     /// 並びを覚えてハンドルを返す。
     ///
@@ -424,8 +437,11 @@ impl Comctl32 {
     /// - 後: 新しいハンドルの並び @test(sake::guests imagelist::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号は足すだけ
+    #[flux_rs::spec(fn(&mut Self, List) -> Option<u32>)]
     fn insert_list(&mut self, list: List) -> Option<u32> {
-        let handle = self.lists.last_key_value().map_or(Some(FIRST_LIST), |(last, _)| last.checked_add(LIST_STEP))?;
+        let handle = next_list(self.lists.last_key_value().map(|(last, _)| *last))?;
         self.lists.insert(handle, list);
         self.listed = true;
         Some(handle)

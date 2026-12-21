@@ -455,35 +455,32 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
 /// - 後: 矩形の画素だけ `color` にし、上の 8 ビットを `top` として覚える。ゲストの DIB やウィンドウの状態には触れない
 /// - 変える: gdi
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
+#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, Option<u8>) -> Result<(), End>)]
 fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: Option<u8>) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
-    let device = gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
-    let slots = device.pixels.get_mut(band.start / 4..band.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
-    let first = band.start / 4;
-    let cover = |device: &mut super::Device, range| match top {
-        Some(top) => device.paint_spare(range, top),
-        None => device.forget_spare(range),
-    };
-    if area.top.checked_add(1) == Some(area.bottom) {
-        slots.fill(color);
-        cover(device, first..band.end / 4);
-        return Ok(());
-    }
+    let cells = band.start / 4..band.end / 4;
     let width = host_len(pixels.layout().width());
     let col = |value: i64| usize::try_from(value).map_err(|_| state("面の外の画素"));
-    let columns = col(area.left)?..col(area.right)?;
-    if width == 0 || columns.start >= columns.end || columns.end > width || !slots.len().is_multiple_of(width) {
+    let (stride, columns) = if area.top.checked_add(1) == Some(area.bottom) { (cells.len(), 0..cells.len()) } else { (width, col(area.left)?..col(area.right)?) };
+    if stride == 0 || columns.start >= columns.end || columns.end > stride || !cells.len().is_multiple_of(stride) {
         return Err(state("帯の外の画素"));
     }
-    for row in slots.chunks_exact_mut(width) {
-        row.get_mut(columns.clone()).ok_or(state("帯の外の画素"))?.fill(color);
+    if !matches!(gdi.bitmap(bitmap), Some(super::Bitmap::Device(device)) if device.pixels.get(cells.clone()).is_some()) {
+        return Err(state("装置のビットマップか、その中の帯が無い"));
     }
-    let end = band.end / 4;
-    let mut row = first;
-    while row < end {
-        cover(device, row.saturating_add(columns.start)..row.saturating_add(columns.end));
-        row = row.saturating_add(width);
+    let Some(device) = gdi.device_mut(bitmap) else { return Ok(()) };
+    for row in cells.step_by(stride) {
+        let run = row.saturating_add(columns.start)..row.saturating_add(columns.end);
+        if let Some(slots) = device.pixels.get_mut(run.clone()) {
+            slots.fill(color);
+        }
+        match top {
+            Some(top) => device.paint_spare(run, top),
+            None => device.forget_spare(run),
+        }
     }
     Ok(())
 }
