@@ -650,6 +650,13 @@ unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::Unread
 verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
 
 [[api]]
+module = "kernel32"
+name = "CreateProcessA"
+contract = "アプリケーションの名前・セキュリティ・継承・旗・環境・ディレクトリの無い呼び出しで、コマンド行の先頭の語 (引用符の中、または空白までを短い順に) に拡張子が無ければ .exe を足して、区切りの無い名前は実行ファイルのディレクトリ・現在のディレクトリ・system32・System・Windows・PATH の順に探す。見つかれば親の現在のディレクトリと環境を受け継ぐ子のプロセスを起こし、PROCESS_INFORMATION にプロセスとスレッドのハンドルと ID (親と違う) を書いて TRUE、最後のエラーは 0。無ければ FALSE と ERROR_FILE_NOT_FOUND で PROCESS_INFORMATION を書かない。"
+unsupported = ["Kernel32Case::UnmeasuredCreateProcess", "Kernel32Case::NullName", "Kernel32Case::CommandLineTooLong", "Kernel32Case::UnreadableCommandLine", "Kernel32Case::UnreadableStartupInfo", "Kernel32Case::UnmeasuredStartupInfo", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::UnreadableSearchDirectory", "Kernel32Case::EmptyExecutable", "Kernel32Case::UnopenableExecutable", "Kernel32Case::UnwritableProcessInformation", "Kernel32Case::ChildProcessImage"]
+verified = ["childproc.golden: create, create.process, create.thread, create.process_id, create.thread_id, missing, missing.process"]
+
+[[api]]
 module = "gdi32"
 name = "CreateRectRgn"
 contract = "対角の二点を並べ直して矩形の領域を作る。幅か高さが 0 なら空の領域 (ハンドルはできる)。"
@@ -1568,6 +1575,13 @@ name = "GetEnvironmentVariableA"
 contract = "名前を大文字と小文字を区別せずに探す。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない (空の値も 0 を返して最後のエラーを変えないので、無い変数とは最後のエラーでは見分けられない)。収まらなければ何も書かず、0 を含めた要る大きさを返す。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないかバッファへ書けなければアクセス違反の例外。"
 unsupported = ["Kernel32Case::NameOver32767Chars"]
 verified = ["environ.golden: get.length, get.value, get.error, reset.length, reset.value, short.returns, short.untouched, short.error, exact.returns, query.returns, missing.returns, missing.error, empty.returns, empty.first, empty.error, delete.gone, delete.gone.error, bad.equals.get, bad.equals.get.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetExitCodeProcess"
+contract = "子のプロセスのハンドルなら、動いていれば STILL_ACTIVE (259)、終わっていれば終了コードを書いて TRUE で、最後のエラーは変えない。出力先へ書けなければアクセス違反の例外。プロセスでないハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::OwnProcessExitCode", "Kernel32Case::RegistryKeyHandle"]
+verified = ["childproc.golden: exit.before, exit.before.code, exit.after, exit.after.code"]
 
 [[api]]
 module = "kernel32"
@@ -4388,6 +4402,13 @@ verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.ou
 
 [[api]]
 module = "user32"
+name = "InSendMessage"
+contract = "別のスレッド (別のプロセスのものも) から送られたメッセージを手続きで処理している間は TRUE、他 (同じスレッドから送られたもの、投函したもの) は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["childproc.golden: proc.0x00000000, proc.0x00000001"]
+
+[[api]]
+module = "user32"
 name = "IntersectRect"
 contract = "重なりを書く。空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]
@@ -4857,6 +4878,13 @@ name = "OpenMutexW"
 contract = "OpenMutexA と同じ (名前は UTF-16)。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutexw.golden: open, open_missing"]
+
+[[api]]
+module = "kernel32"
+name = "OpenEventA"
+contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND (OpenSemaphoreA と同じ)。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["childproc.golden: proc.0x00000001"]
 
 [[api]]
 module = "kernel32"
@@ -5379,9 +5407,9 @@ verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, sen
 [[api]]
 module = "user32"
 name = "SendMessageA"
-contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::Broadcast", "User32Case::SendToOtherThreadWindow"]
-verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
+contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。別のスレッド (別のプロセスのものも) のウィンドウへは、そのスレッドがメッセージを取り出すときに投函より先に手続きを呼び (手続きの中の InSendMessage は TRUE)、その戻り値を答える。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::Broadcast", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread"]
+verified = ["window.golden: send.result, proc.inner.result, send.destroyed", "childproc.golden: proc.0x00000000"]
 
 [[api]]
 module = "gdi32"

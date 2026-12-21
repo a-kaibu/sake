@@ -81,7 +81,7 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドル、ファイルとコンソールとプロセスとレジストリのキーのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド (guest/childproc.golden の wait.*) は待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
@@ -95,6 +95,8 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Timer(timer)) => timer.object,
         Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
+        Some(Object::ChildProcess(child)) => child.exit,
+        Some(Object::ChildThread(child)) => child.exit,
         Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(api, Kernel32Case::WaitFileOrConsole));

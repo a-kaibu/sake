@@ -503,3 +503,42 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// 別のスレッドへ送れるメッセージ: 同じプロセスならどの番号も、別のプロセスなら WM_USER 以上だけ (システムのメッセージは
+/// Windows が中身を写すので扱わない)。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cross_process_message() {
+    let message: u32 = kani::any();
+    let same: bool = kani::any();
+    let sendable = crate::win::user32::sent::sendable(message, same);
+    assert!(sendable == (same || message >= 0x400));
+}
+
+/// 送られたメッセージの送り手の積み重ね: 三回までの積む・降ろすのどの並びでも、降ろせるのは一番内側の送り手だけで、
+/// 断れば何も変えず、`InSendMessage` (`active`) は降ろしていない送り手があるときだけ真。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_replies_nest() {
+    let mut replies = crate::win::user32::queue::Replies::<u8>::new();
+    let mut model: [u8; 3] = [0; 3];
+    let mut depth = 0usize;
+    assert!(!replies.active());
+    for _ in 0..3 {
+        let sender: u8 = kani::any();
+        if kani::any() {
+            replies.begin(sender);
+            model[depth] = sender;
+            depth += 1;
+        } else {
+            let top = depth.checked_sub(1).map(|at| model[at]);
+            let ended = replies.end(sender);
+            assert!(ended == (top == Some(sender)));
+            if ended {
+                depth -= 1;
+            }
+        }
+        assert!(replies.senders() == &model[..depth]);
+        assert!(replies.active() == (depth > 0));
+    }
+}

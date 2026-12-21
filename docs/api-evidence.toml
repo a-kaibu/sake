@@ -454,7 +454,7 @@ kani = "heap_set_information_steps"
 domain = "HeapSetInformation の種類・置き場・長さ・値からの答えの決め方 (全 u32)。ヒープのハンドルの確かめ、値の読み込みのアクセス違反は guest/sysmisc.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
 clauses = []
 kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
@@ -1320,3 +1320,45 @@ apis = ["kernel32!DeleteFileW"]
 clauses = []
 kani = "folders_delete_file_errors"
 domain = "DeleteFileW の記憶域の失敗"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_name_ends_at"
+domain = "コマンド行の実行ファイルの名前の切り方"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_with_extension"
+domain = "既定の拡張子"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_measured_arguments"
+domain = "測った引数の形"
+
+[[check]]
+apis = ["user32!SendMessageA"]
+clauses = []
+kani = "user_cross_process_message"
+domain = "別のプロセスへ送れるメッセージ"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_quoted_end"
+domain = "引用符の中の実行ファイルの名前"
+
+[[check]]
+apis = ["user32!InSendMessage"]
+clauses = []
+kani = "user_replies_nest"
+domain = "送られたメッセージの最中か"
+
+[[check]]
+apis = ["kernel32!GetExitCodeProcess", "kernel32!GetExitCodeThread"]
+clauses = []
+kani = "child_reported_exit_code"
+domain = "終えたか動いているかの終了コード"

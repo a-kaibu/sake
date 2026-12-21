@@ -10,8 +10,8 @@ use sake_cpu::{Reg, RegBits, Width};
 
 mod sse;
 mod x87;
-pub use sse::{Arith, Chunk, Float, Span};
-pub use x87::{Lifted, Moves, X87Step};
+pub use self::sse::{Arith, Chunk, Float, Span};
+pub use self::x87::{Lifted, Moves, X87Step};
 
 /// 値の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

@@ -22,9 +22,9 @@ mod replayer;
 pub mod scripted;
 pub mod text;
 
-pub use outputs::{FrameKey, SoundKey};
-pub use recorder::Recorder;
-pub use replayer::Replayer;
+pub use self::outputs::{FrameKey, SoundKey};
+pub use self::recorder::Recorder;
+pub use self::replayer::Replayer;
 
 use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};

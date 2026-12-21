@@ -178,7 +178,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
         |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::OverlappedGiven", "Kernel32Case::UnknownOverlapped", 1)),
         |repo| repo.edit(KERNEL32_CASES, |text| text.replacen("Kernel32Case, Kernel32 {\n", "Kernel32Case, Kernel32 {\n        Unused = \"使われない使い方\",\n", 1)),
-        |repo| repo.edit(APIS_TOML, |text| text.replacen("\"User32Case::Broadcast\", \"User32Case::SendToOtherThreadWindow\"", "\"User32Case::Broadcast\"", 1)),
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("\"User32Case::Broadcast\", \"User32Case::SystemMessageToOtherProcess\"", "\"User32Case::Broadcast\"", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
         // 名前に `_` のある DLL (ws2_32) の表の行も読む。

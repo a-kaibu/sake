@@ -46,6 +46,7 @@ mod teb_offsets;
 mod listed;
 mod outputs;
 mod leftovers;
+mod child_uses;
 mod owned;
 mod payload;
 mod mutants;
@@ -111,7 +112,7 @@ mod words;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub use rules::RULES;
+pub use self::rules::RULES;
 
 /// リポジトリの中の、文字として読めるファイル。パスは `/` 区切りの相対パス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -108,6 +108,10 @@ proofs = [
     "sake:user_shown_move_case",
     "sake:kernel_sort_ordinal_932",
     "sake:user_timer_reply",
+    "sake:child_name_ends_at",
+    "sake:child_measured_arguments",
+    "sake:child_quoted_end",
+    "sake:child_reported_exit_code",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -226,5 +230,8 @@ proofs = [
     "sake:gdi_font_name_matches",
     "sake:kernel_sort_primary_order",
     "sake:folders_delete_file_errors",
+    "sake:child_with_extension",
+    "sake:user_cross_process_message",
+    "sake:user_replies_nest",
   ],
 ]

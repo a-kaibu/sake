@@ -1,0 +1,276 @@
+//! 複数のプロセス: 動いているプロセスの状態と、休んでいるプロセスの状態の入れ替え。
+//!
+//! [`Windows`] の欄のうち、プロセスごとのもの (核・kernel32・winmm・DirectDraw・DirectSound・COM・Winsock・
+//! comctl32) は、いま扱っているプロセスの分だけが欄にあり、他のプロセスの分は [`Parked`] にしまう。スレッドの
+//! 出来事を扱う前に、そのスレッドのプロセスへ入れ替える ([`Windows::enter_thread`])。
+//!
+//! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
+//! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`) と mutex (`mutexes`) は
+//! システム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その二つの欄は使わない (空のまま)。
+
+use std::collections::BTreeMap;
+
+use kome::{Kernel, ProcessId, ThreadId};
+
+use super::{Core, Windows, comctl32, ddraw, dsound, kernel32, ole32, oleaut32, state, winmm, ws2_32};
+use crate::end::End;
+
+/// 複数のプロセスの、システム全体の覚え。
+#[derive(Debug)]
+pub(super) struct Procs {
+    /// 最初のプロセス (実行ファイルから始めたもの)。これが回収されると実行が終わる。
+    pub(super) root: ProcessId,
+    /// 休んでいるプロセスの、プロセスごとの状態。
+    pub(super) parked: BTreeMap<ProcessId, Parked>,
+    /// 次に作るプロセスのプロセス ID。
+    pub(super) next_pid: u32,
+    /// 回収された子のプロセスの終了コード (親のハンドルが問う)。
+    pub(super) ended: BTreeMap<ProcessId, u32>,
+    /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
+    pub(super) speakers: crate::run::Speakers,
+}
+
+impl Procs {
+    /// 最初のプロセスだけの覚え。
+    ///
+    /// # 契約
+    /// - 後: 最初のプロセスが `root`、休んでいるプロセスも回収した子も無く、次のプロセス ID が `next_pid` @test(sake::guests childproc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(ProcessId, u32, crate::run::Speakers) -> Procs)]
+    pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
+        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers }
+    }
+}
+
+/// 休んでいるプロセスの、プロセスごとの状態。
+#[derive(Debug)]
+pub(super) struct Parked {
+    pub(super) core: Core,
+    pub(super) kernel32: kernel32::Kernel32,
+    pub(super) winmm: winmm::Winmm,
+    pub(super) ddraw: ddraw::Ddraw,
+    pub(super) dsound: dsound::Dsound,
+    pub(super) ole32: ole32::Ole32,
+    pub(super) oleaut32: oleaut32::Oleaut32,
+    pub(super) ws2_32: ws2_32::Ws2_32,
+    pub(super) comctl32: comctl32::Comctl32,
+}
+
+impl Parked {
+    /// 新しいプロセスの、何も読み込んでいない状態。
+    ///
+    /// # 契約
+    /// - 後: 核が `core` で、各 DLL の状態が始めの状態
+    pub(super) fn fresh(core: Core, speakers: crate::run::Speakers) -> Parked {
+        Parked {
+            core,
+            kernel32: kernel32::Kernel32::new(),
+            winmm: winmm::Winmm::new(speakers),
+            ddraw: ddraw::Ddraw::default(),
+            dsound: dsound::Dsound::default(),
+            ole32: ole32::Ole32::default(),
+            oleaut32: oleaut32::Oleaut32::default(),
+            ws2_32: ws2_32::Ws2_32::default(),
+            comctl32: comctl32::Comctl32::default(),
+        }
+    }
+}
+
+impl Windows {
+    /// 動いているプロセスの状態と `parked` を入れ替える。名前空間と mutex は動いている側に残す。
+    ///
+    /// # 契約
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex は元のまま
+    /// - 変える: self, parked
+    pub(super) const fn exchange(&mut self, parked: &mut Parked) {
+        core::mem::swap(&mut self.core, &mut parked.core);
+        core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
+        core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
+        core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
+        core::mem::swap(&mut self.winmm, &mut parked.winmm);
+        core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
+        core::mem::swap(&mut self.dsound, &mut parked.dsound);
+        core::mem::swap(&mut self.ole32, &mut parked.ole32);
+        core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
+        core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
+        core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
+    }
+
+    /// `process` を動いているプロセスにする。
+    ///
+    /// # 契約
+    /// - 拒む: 動いてもいず休んでもいないプロセスなら内部の不変条件の違反 (何も変えない)
+    /// - 後: `process` の状態が欄にあり、前に動いていたプロセスの状態は休んでいる
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(crate) fn switch_to(&mut self, process: ProcessId) -> Result<(), End> {
+        if self.core.process == process {
+            return Ok(());
+        }
+        let mut parked = self.procs.parked.remove(&process).ok_or(state("休んでいるプロセスが無い"))?;
+        self.exchange(&mut parked);
+        let previous = parked.core.process;
+        self.procs.parked.insert(previous, parked);
+        Ok(())
+    }
+
+    /// `thread` のプロセスを動いているプロセスにする。
+    ///
+    /// # 契約
+    /// - 拒む: kome が知らないスレッドか、そのプロセスの状態が無ければ `End` (何も変えない)
+    /// - 後: `thread` のプロセスの状態が欄にある
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(crate) fn enter_thread(&mut self, kernel: &Kernel, thread: ThreadId) -> Result<(), End> {
+        let process = kernel.process_of(thread).map_err(End::from)?;
+        self.switch_to(process)
+    }
+
+    /// 進行中の要求 `io` を待つスレッドのプロセスを動いているプロセスにする。どのプロセスも待っていなければ
+    /// 何もしない。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::switch_to`] の拒むもの
+    /// - 後: `io` を待つプロセスがあれば、その状態が欄にある @test(sake::guests childproc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(crate) fn enter_io(&mut self, io: kome::IoId) -> Result<(), End> {
+        if self.core.transfers.contains_key(&io) {
+            return Ok(());
+        }
+        let mut owner = None;
+        for (process, parked) in &self.procs.parked {
+            if parked.core.transfers.contains_key(&io) {
+                owner = Some(*process);
+            }
+        }
+        match owner {
+            Some(process) => self.switch_to(process),
+            None => Ok(()),
+        }
+    }
+
+    /// 最初のプロセス (実行ファイルから始めたもの)。
+    ///
+    /// # 契約
+    /// - 後: 最初のプロセス @test(sake::guests childproc::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn root(&self) -> ProcessId {
+        self.procs.root
+    }
+
+    /// 最初のプロセス (実行ファイルから始めたもの) の核。
+    ///
+    /// # 契約
+    /// - 拒む: 最初のプロセスの状態が無ければ `None`
+    /// - 後: 最初のプロセスの核
+    pub(crate) fn root_core(&self) -> Option<&Core> {
+        if self.core.process == self.procs.root {
+            Some(&self.core)
+        } else {
+            self.procs.parked.get(&self.procs.root).map(|parked| &parked.core)
+        }
+    }
+
+    /// `process` の核 (動いていても休んでいても)。
+    ///
+    /// # 契約
+    /// - 拒む: 状態が無ければ `None`
+    /// - 後: `process` の核
+    pub(crate) fn core_of(&self, process: ProcessId) -> Option<&Core> {
+        if self.core.process == process {
+            Some(&self.core)
+        } else {
+            self.procs.parked.get(&process).map(|parked| &parked.core)
+        }
+    }
+
+    /// 回収されたプロセスの状態を捨てる。動いていれば最初のプロセスへ入れ替えてから捨てる。
+    ///
+    /// # 契約
+    /// - 拒む: 最初のプロセスなら内部の不変条件の違反 (何も変えない)
+    /// - 後: `process` の状態が無く、終了コードを覚える @test(sake::guests childproc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 最初のプロセスへ入れ替えた後で止まる
+    pub(crate) fn forget_process(&mut self, process: ProcessId) -> Result<(), End> {
+        if process == self.procs.root {
+            return Err(state("最初のプロセスの状態は捨てない"));
+        }
+        if self.core.process == process {
+            self.switch_to(self.procs.root)?;
+        }
+        if let Some(parked) = self.procs.parked.remove(&process) {
+            self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
+        }
+        Ok(())
+    }
+}
+
+impl Windows {
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex) を閉じたと数える。
+    /// 保持は kome がプロセスの終わりに放す。
+    ///
+    /// # 契約
+    /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る @test(sake::guests childproc::the_default_host_matches_windows)
+    /// - 変える: self.kernel32
+    /// - 失敗: 変えうる self.kernel32 — 途中まで数えて止まる
+    pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
+        use super::handles::Object;
+        use super::kernel32::objects::{Closed, Shared};
+        for object in self.core.handles.objects() {
+            match object {
+                Object::Event(signal) => drop(self.kernel32.objects.closed(Shared::Event(signal))?),
+                Object::Semaphore(signal) => drop(self.kernel32.objects.closed(Shared::Semaphore(signal))?),
+                Object::Mutex(key) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
+                    Closed::Open => {}
+                    Closed::Last => drop(self.kernel32.mutexes.table.remove(&key)),
+                },
+                Object::ConsoleInput
+                | Object::ConsoleOutput(_)
+                | Object::File(_)
+                | Object::Thread(_)
+                | Object::Key(_)
+                | Object::Process(_)
+                | Object::Timer(_)
+                | Object::ChildProcess(_)
+                | Object::ChildThread(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// `process` の終了コード。動いていれば `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
+    /// - 後: 状態があればその終了コード (動いていれば `None`)、回収されていれば覚えた終了コード @test(sake::guests childproc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 終了コードはどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self, ProcessId) -> Result<Option<u32>, End>)]
+    pub(crate) fn process_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
+        match self.core_of(process) {
+            Some(core) => Ok(core.exit),
+            None => self.procs.ended.get(&process).copied().map(Some).ok_or(state("終了の記録の無いプロセス")),
+        }
+    }
+
+    /// `process` のスレッド `id` の終了コード。動いていれば `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
+    /// - 後: スレッドの記録に終了コードがあればそれ、プロセスが終わっていればプロセスの終了コード (プロセスの終わりで終えたスレッド)、
+    ///   他は `None` (guest/childproc.golden の exitthread.after) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self, ProcessId, u32) -> Result<Option<u32>, End>)]
+    pub(crate) fn thread_exit_code(&self, process: ProcessId, id: u32) -> Result<Option<u32>, End> {
+        let recorded = self.core_of(process).and_then(|core| core.records.code(id).ok().flatten());
+        match recorded {
+            Some(code) => Ok(Some(code)),
+            None => self.process_exit_code(process),
+        }
+    }
+}

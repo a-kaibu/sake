@@ -16,8 +16,8 @@ const WIN_MOD_RS: &str = "crates/sake/src/win/mod.rs";
 const WIN: &str = "crates/sake/src/win/";
 
 /// プロセスの核の欄 (DLL に属さない状態)。
-const CORE: [&str; 22] = [
-    "process", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
+const CORE: [&str; 23] = [
+    "process", "pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
     "exception", "image_base", "image_size", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
     "modules", "periods",
 ];

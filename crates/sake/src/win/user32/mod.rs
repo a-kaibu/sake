@@ -41,6 +41,9 @@ pub(crate) mod syscolor;
 mod printf;
 pub mod retrieve;
 pub mod seq;
+mod queue;
+pub use self::queue::Queue;
+pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -55,10 +58,10 @@ pub(crate) mod family;
 mod destroy;
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use kome::{Instant, ObjectId, ThreadId};
+use kome::{Instant, ThreadId};
 
 use crate::win::winmm::timer::interrupt_at_or_after;
 
@@ -289,7 +292,7 @@ pub struct Class {
     pub windows: u32,
 }
 
-pub use family::{Family, Role};
+pub use self::family::{Family, Role};
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,52 +419,6 @@ impl Timer {
     }
 }
 
-/// スレッドのメッセージの列。
-#[derive(Debug)]
-pub struct Queue {
-    /// 投函したメッセージ。
-    pub posted: VecDeque<Message>,
-    /// PostQuitMessage の終了コード。
-    pub quit: Option<u32>,
-    /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
-    pub wake: ObjectId,
-    /// 入力のメッセージ (届いた順)。
-    pub input: VecDeque<input::Queued>,
-    /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
-    pub incoming: VecDeque<seq::Step>,
-    /// 同期のキーの状態。
-    pub keys: input::keys::Keys,
-    /// キーボードのフォーカス。
-    pub focus: Option<Hwnd>,
-    /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
-    pub packet: u16,
-    /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
-    pub click: Option<input::Click>,
-}
-
-impl Queue {
-    /// 空の列。
-    ///
-    /// # 契約
-    /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(ObjectId) -> Queue)]
-    pub fn new(wake: ObjectId) -> Queue {
-        Queue {
-            posted: VecDeque::new(),
-            quit: None,
-            wake,
-            input: VecDeque::new(),
-            incoming: VecDeque::new(),
-            keys: input::keys::Keys::default(),
-            focus: None,
-            packet: 0,
-            click: None,
-        }
-    }
-}
 
 /// user32 の状態。
 #[derive(Debug, Default)]
@@ -477,6 +434,8 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: BTreeMap<ThreadId, Queue>,
+    /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
+    pub sending: BTreeMap<ThreadId, sent::Sending>,
     /// タイマ。
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
@@ -812,8 +771,9 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &accel::APIS,
+    &sent::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,

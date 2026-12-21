@@ -2099,3 +2099,8 @@ about = "932 の ASCII でない文字の並べ方の主の重みを書くゲス
 name = "timerzero"
 about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
 golden = true
+
+[[guest]]
+name = "childproc"
+about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
+golden = true

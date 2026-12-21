@@ -31,8 +31,8 @@ use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 mod trap;
 mod x87;
 
-pub use trap::{DIVIDE_KIND, trap_code, trap_from};
-pub use x87::{decode_x87, encode_x87, exact_f64};
+pub use self::trap::{DIVIDE_KIND, trap_code, trap_from};
+pub use self::x87::{decode_x87, encode_x87, exact_f64};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;

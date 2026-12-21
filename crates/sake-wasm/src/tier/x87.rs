@@ -16,7 +16,7 @@
 
 mod flush;
 
-pub(super) use flush::{I32_LOCALS, I64_LOCALS, Locals, State};
+pub(super) use self::flush::{I32_LOCALS, I64_LOCALS, Locals, State};
 
 use sake_cpu::fpu::LazyC1;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};

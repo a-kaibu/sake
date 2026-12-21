@@ -62,8 +62,8 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
                 return Err(unsupported(API, User32Case::TrackLeaveMissingOrForeign));
             }
             ctx.dll_mut().desktop.tracking = Some(Hwnd(hwnd));
-            let (user, core, env) = ctx.parts();
-            crate::win::user32::input::leave(user, core.process, env)?;
+            let (user, _, env) = ctx.parts();
+            crate::win::user32::input::leave(user, env)?;
             Ok(Reply::Return(TRUE))
         }
         _ => Err(unsupported(API, User32Case::OtherTrackFlags)),

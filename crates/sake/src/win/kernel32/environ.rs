@@ -47,6 +47,14 @@ pub(in crate::win) struct Environment {
 }
 
 impl Environment {
+    /// 子のプロセスが受け継ぐ環境: 同じ変数の並びで、写しの区画は無い。
+    ///
+    /// # 契約
+    /// - 後: 変数の並びが同じで、`GetEnvironmentStrings*` の写しの無い環境
+    pub(in crate::win) fn inherited(&self) -> Environment {
+        Environment { vars: self.vars.clone(), blocks: BTreeMap::new(), wide_blocks: BTreeMap::new() }
+    }
+
     /// 名前 `name` (大文字と小文字を区別しない) の変数の値。
     ///
     /// # 契約

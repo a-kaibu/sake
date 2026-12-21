@@ -591,7 +591,7 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask
             return Ok(Reply::Return(answered.value));
         }
         Ok(Started::Empty) => &[],
-        Err(Unstarted::Unopenable) => return Err(unsupported(api, Kernel32Case::ProfileFileUnopenable)),
+        Err(Unstarted::NoDirectory | Unstarted::Unopenable) => return Err(unsupported(api, Kernel32Case::ProfileFileUnopenable)),
         Err(Unstarted::Shared) => return Err(unsupported(api, Kernel32Case::ProfileFileShared)),
         Err(Unstarted::TooLarge) => return Err(unsupported(api, Kernel32Case::ProfileFileTooLarge)),
         Err(Unstarted::NoResources) => return Err(unsupported(api, Kernel32Case::ProfileNoSystemResources)),

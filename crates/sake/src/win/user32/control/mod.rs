@@ -811,7 +811,7 @@ fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u
 }
 
 mod top;
-pub(super) use top::create_top_static;
+pub(super) use self::top::create_top_static;
 
 #[cfg(kani)]
 mod proofs;

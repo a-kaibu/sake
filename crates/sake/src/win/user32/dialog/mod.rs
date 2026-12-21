@@ -38,7 +38,7 @@ use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::seq::{Check, Done, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Life, Rect, Role, Window};
-use template::{Name, Template};
+use self::template::{Name, Template};
 use crate::win::kernel32::muldiv::mul_div;
 use crate::win::gdi32::text::font::BaseUnitsError;
 

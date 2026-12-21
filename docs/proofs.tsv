@@ -221,3 +221,10 @@ kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 か
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
 user_timer_reply	1	user32 のタイマ
 folders_delete_file_errors	1	記憶域の失敗
+child_name_ends_at	6	4 バイトまでのコマンド行と位置
+child_with_extension	8	3 バイトの名前
+child_measured_arguments	1	任意の 7 つの引数
+user_cross_process_message	1	任意の番号
+child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
+user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
+child_reported_exit_code	1	任意の終了コード

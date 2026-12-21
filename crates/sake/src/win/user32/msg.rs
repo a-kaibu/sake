@@ -4,7 +4,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
+use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
 use super::input::{WM_KEYDOWN, WM_KEYUP};
@@ -30,11 +30,12 @@ const PM_NOYIELD: u32 = 0x0002;
 ///
 /// # 契約
 /// - 拒む: 起こす合図を作れなければ `End` で何も変えない
-/// - 後: `thread` のメッセージの列がある (無ければ起こす合図とともに作る)
+/// - 後: `thread` のメッセージの列がある (無ければ起こす合図を `thread` のプロセスに作る。別のプロセスのスレッドの列も同じ) @test(sake::guests childproc::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env — 借りるだけで、kome の `create_object` は失敗では何も作らない (kome の契約)
-pub(crate) fn ensure_queue(user: &mut User, process: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+pub(crate) fn ensure_queue(user: &mut User, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     if let std::collections::btree_map::Entry::Vacant(slot) = user.queues.entry(thread) {
+        let process = env.kernel.process_of(thread).map_err(End::from)?;
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(process, spec))?.map_err(End::Limit)?;
         slot.insert(Queue::new(wake));
@@ -50,8 +51,8 @@ pub(crate) fn ensure_queue(user: &mut User, process: ProcessId, env: &mut Env<'_
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ensure_queue`] に従う
 pub(crate) fn ensure_queue_in(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
-    let (user, core, env) = ctx.parts();
-    ensure_queue(user, core.process, env, thread)
+    let (user, _, env) = ctx.parts();
+    ensure_queue(user, env, thread)
 }
 
 /// `thread` の列を貸す。
@@ -69,16 +70,28 @@ pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End
 ///
 /// # 契約
 /// - 拒む: 列を作れない、または合図を送れなければ `End`
-/// - 後: `thread` の列の投函へ積み、待っている GetMessageA へ合図を送る
+/// - 後: `thread` の列の投函へ積み、待っている GetMessageA へ `thread` のプロセスから合図を送る (別のプロセスのスレッドへも、guest/childproc.golden の proc.0x00000001)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 積んだ後で合図を送れずに止まる
 /// - 順序: 積んでから合図を送る
-pub(crate) fn post(user: &mut User, process: ProcessId, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
-    ensure_queue(user, process, env, thread)?;
+pub(crate) fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
+    ensure_queue(user, env, thread)?;
     let entry = queue(user, thread)?;
     entry.posted.push_back(message);
     let wake = entry.wake;
-    env.kernel.signal(process, wake, SignalOp::Set(1))?;
+    signal_from(env, thread, wake)
+}
+
+/// スレッド `thread` (どのプロセスのものでも) のプロセスから、資源 `object` の印を立てる (列や答えの待ちを起こす)。
+///
+/// # 契約
+/// - 拒む: kome が知らないスレッドか、kome の失敗なら `End`
+/// - 後: `thread` のプロセスから `object` の印を一つ立てる @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — kome の失敗
+pub(crate) fn signal_from(env: &mut Env<'_>, thread: ThreadId, object: kome::ObjectId) -> Result<(), End> {
+    let owner = env.kernel.process_of(thread).map_err(End::from)?;
+    env.kernel.signal(owner, object, SignalOp::Set(1))?;
     Ok(())
 }
 
@@ -99,8 +112,9 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 }
 
 /// # 契約
-/// - 拒む: HWND_BROADCAST、または別のスレッドのウィンドウなら `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す
+/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の拒むもの
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
+///   (guest/childproc.golden の proc.0x00000000)。そうでなければ手続きを呼び、その値を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -116,8 +130,9 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::SendToOtherThreadWindow));
+    let owner = window.thread;
+    if owner != at.thread {
+        return super::sent::send_to_other_thread(ctx, API, owner, Hwnd(hwnd), message, wparam, lparam);
     }
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
@@ -205,8 +220,8 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     };
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
-    let (user, core, env) = ctx.parts();
-    post(user, core.process, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
+    let (user, _, env) = ctx.parts();
+    post(user, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 

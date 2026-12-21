@@ -194,3 +194,11 @@
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
 - ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。
+
+## 子のプロセス: CreateProcessA・GetExitCodeProcess・OpenEventA (guest/childproc.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- CreateProcessA(NULL, "\"自分\" child <hwnd>", NULL, NULL, FALSE, 0, NULL, NULL, &si{cb=68}, &pi) は TRUE で最後のエラーを 0 にし、PROCESS_INFORMATION のプロセスとスレッドのハンドルと二つの ID はどれも 0 でなく、子のプロセス ID は親と違う。
+- 子の GetCommandLineA は渡したコマンド行と同じ長さ。子の OpenEventA(EVENT_ALL_ACCESS, FALSE, 親が作った名前) はハンドルを返す。
+- 子が動いている間の GetExitCodeProcess は TRUE で STILL_ACTIVE (0x103)、最後のエラーを変えない。子が ExitProcess(7) で終わった後は、プロセスのハンドルとスレッドのハンドルの待機が WAIT_OBJECT_0 (最後のエラーを変えない)、GetExitCodeProcess と GetExitCodeThread がどちらも 7。終わったプロセスの待機は何度でも WAIT_OBJECT_0。CloseHandle はどちらも TRUE で最後のエラーを変えない。
+- 無い実行ファイル ("sake-childproc-missing.exe") は FALSE と ERROR_FILE_NOT_FOUND (2) で、PROCESS_INFORMATION を書かない。
+- 実行ファイルの名前の切り方 (引用符・空白の前までを短い順に)、.exe を足すこと、探すディレクトリの順は Windows の文書に従う (引用符で囲んだ完全な名前と、区切りの無い無い名前だけを測った)。

@@ -111,8 +111,8 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
     let previous = ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     ctx.dll_mut().desktop.active = None;
     ctx.dll_mut().desktop.behind = false;
-    let (user, core, env) = ctx.parts();
-    deliver(user, core.process, env, active, deactivation_steps(active, own))?;
+    let (user, _, env) = ctx.parts();
+    deliver(user, env, active, deactivation_steps(active, own))?;
     Ok(previous)
 }
 
@@ -412,8 +412,8 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
         }
         return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
     }
-    let (user, core, env) = ctx.parts();
-    input::move_cursor(user, core.process, env, x, y)?;
+    let (user, _, env) = ctx.parts();
+    input::move_cursor(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -576,8 +576,8 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         events.push(input_event(words)?);
     }
     for event in events {
-        let (user, core, env) = ctx.parts();
-        input::inject_event(user, core.process, env, event)?;
+        let (user, _, env) = ctx.parts();
+        input::inject_event(user, env, event)?;
     }
     Ok(Reply::Return(count))
 }
@@ -615,8 +615,8 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
         if unit > 0x7F {
             return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
         }
-        let (user, core, env) = ctx.parts();
-        post(user, core.process, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
+        let (user, _, env) = ctx.parts();
+        post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
     }
     Ok(Reply::Return(TRUE))
 }

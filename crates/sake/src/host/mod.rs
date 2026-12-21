@@ -9,7 +9,7 @@ pub mod input;
 #[cfg(kani)]
 mod proofs;
 
-pub use input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
+pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 

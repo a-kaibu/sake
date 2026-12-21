@@ -123,7 +123,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 
 /// # 契約
 /// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
-/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
+/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければそのスレッドのプロセス (別のプロセスのウィンドウも) の番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -134,8 +134,8 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
         return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
     };
-    let id = ctx.core().threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
-    if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
+    let (pid, id) = ctx.guest_ids(window.thread)?;
+    if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), pid).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
     }
     Ok(Reply::Return(id))

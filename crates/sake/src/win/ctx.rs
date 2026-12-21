@@ -158,6 +158,51 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.win.core.process
     }
 
+    /// 子のプロセス `process` の終了コード (動いていれば `None`)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::process_exit_code`] の拒むもの
+    /// - 後: [`Windows::process_exit_code`] の答え
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
+    pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+        self.win.process_exit_code(process)
+    }
+
+    /// 子のプロセス `process` のスレッド `id` の終了コード (動いていれば `None`)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::thread_exit_code`] の拒むもの
+    /// - 後: [`Windows::thread_exit_code`] の答え
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self, kome::ProcessId, u32) -> Result<Option<u32>, End>)]
+    pub(crate) fn thread_exit_code(&self, process: kome::ProcessId, id: u32) -> Result<Option<u32>, End> {
+        self.win.thread_exit_code(process, id)
+    }
+
+    /// スレッド `thread` (どのプロセスのものでも) のゲストに見せるプロセス ID とスレッド ID。
+    ///
+    /// # 契約
+    /// - 拒む: kome が知らないスレッドか、そのプロセスかスレッドの状態が無ければ `End`
+    /// - 後: スレッドのプロセスの ID とスレッドの ID (guest/wndthread.golden、guest/childproc.golden)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self, ThreadId) -> Result<(u32, u32), End>)]
+    pub(crate) fn guest_ids(&self, thread: ThreadId) -> Result<(u32, u32), End> {
+        let process = self.env.kernel.process_of(thread).map_err(End::from)?;
+        let core = self.win.core_of(process).ok_or(End::Broken(Broken::State("スレッドのプロセスの状態が無い")))?;
+        let id = core.threads.get(&thread).map(|entry| entry.id).ok_or(End::Broken(Broken::State("スレッドの状態が無い")))?;
+        Ok((core.pid, id))
+    }
+
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
     ///
     /// # 契約

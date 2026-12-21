@@ -760,9 +760,9 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 }
 
 mod paths;
-pub(in crate::win) use paths::{PathSource, TablePath, path_source};
-use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-use fullname::load_full_name;
+pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
+use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
+use self::fullname::load_full_name;
 mod fullname;
 
 #[cfg(kani)]

@@ -859,7 +859,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 mod styles;
-pub use styles::overlapped_style;
+pub use self::styles::overlapped_style;
 
 #[cfg(kani)]
 mod proofs;

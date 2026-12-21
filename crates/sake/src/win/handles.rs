@@ -35,6 +35,10 @@ pub enum Object {
     Process(u32),
     /// 待機可能タイマ。
     Timer(super::kernel32::waitable::WaitableTimer),
+    /// 作った子のプロセス (`CreateProcessA` の PROCESS_INFORMATION)。
+    ChildProcess(super::kernel32::child::ChildProcess),
+    /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
+    ChildThread(super::kernel32::child::ChildThread),
 }
 
 /// ハンドルの表。
@@ -105,6 +109,14 @@ impl Handles {
             self.free.push(index);
         }
         Some(object)
+    }
+
+    /// 開いているハンドルの指すもの (添字の順)。
+    ///
+    /// # 契約
+    /// - 後: 空いていない欄の中身を添字の順に @test(handles_follow_the_map_model)
+    pub fn objects(&self) -> impl Iterator<Item = Object> + '_ {
+        self.slots.iter().flatten().copied()
     }
 
     /// 全てのハンドルを閉じる。

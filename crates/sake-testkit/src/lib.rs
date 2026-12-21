@@ -6,7 +6,7 @@
 pub mod synth;
 mod fonts;
 
-pub use fonts::{MACHINE_FONTS, machine_fonts};
+pub use self::fonts::{MACHINE_FONTS, machine_fonts};
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");

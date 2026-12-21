@@ -13,7 +13,7 @@ pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
 mod draw;
-pub(crate) use draw::erase_background;
+pub(crate) use self::draw::erase_background;
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
@@ -24,8 +24,8 @@ pub(crate) mod text;
 pub(crate) mod wide;
 mod needs;
 
-pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
-pub(crate) use draw::draw_bitmap;
+pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
+pub(crate) use self::draw::draw_bitmap;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,9 +33,9 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
-use text::font::Font;
-use pen::Pen;
-use surface::{Layout, Quad, Region, Rgb};
+use self::text::font::Font;
+use self::pen::Pen;
+use self::surface::{Layout, Quad, Region, Rgb};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 

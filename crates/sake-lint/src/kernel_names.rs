@@ -36,7 +36,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "名前つきのカーネルオブジェクトの名前の表は win/kernel32/objects.rs の一つだけ (種類ごとの表ではイベントと mutex の名前空間の共有を表せない)",
     check: kernel_names,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("    table: BTreeMap<MutexKey, Mutex>,\n", "    table: BTreeMap<MutexKey, Mutex>,\n    names: BTreeMap<Vec<u8>, MutexKey>,\n", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("    pub(in crate::win) table: BTreeMap<MutexKey, Mutex>,\n", "    pub(in crate::win) table: BTreeMap<MutexKey, Mutex>,\n    names: BTreeMap<Vec<u8>, MutexKey>,\n", 1)),
         |repo| repo.edit("crates/sake/src/win/api.rs", |text| format!("{text}\nstruct EventNames {{ names: std::collections::BTreeMap<Vec<u8>, kome::ObjectId> }}\n")),
     ],
 };

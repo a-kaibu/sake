@@ -71,7 +71,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -160,7 +160,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -255,7 +255,9 @@ pub(in crate::win) enum Started {
 /// ファイル全体の読み込みを始められない理由 (どれも Windows で測っていない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Unstarted {
-    /// 無いの他の理由で開けない (途中の無い道筋、ディレクトリ、アクセスの拒否)。
+    /// 途中のディレクトリが無い。
+    NoDirectory,
+    /// 無いの他の理由で開けない (ディレクトリ、アクセスの拒否)。
     Unopenable,
     /// 書くために開いているファイルと共有できない。
     Shared,
@@ -270,7 +272,7 @@ pub(in crate::win) enum Unstarted {
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無い、または kome の失敗なら `End`
-/// - 後: 無いファイルは `Missing`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
+/// - 後: 無いファイルは `Missing`、途中のディレクトリが無ければ `NoDirectory`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
 ///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読み書きを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
@@ -282,6 +284,7 @@ pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPat
     let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => opened,
         Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),
+        Err(StorageError::PathNotFound) => return Ok(Err(Unstarted::NoDirectory)),
         Err(_) => return Ok(Err(Unstarted::Unopenable)),
     };
     // Windows が読むときの共有の条件は測っていないので、読み書きを許して開いているものとだけ並べる。

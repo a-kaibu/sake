@@ -476,8 +476,8 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
     if rendered {
         let time = super::TickCount::at(ctx.now());
         let pt = ctx.dll().desktop.cursor;
-        let (user, core, env) = ctx.parts();
-        super::msg::post(user, core.process, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+        let (user, _, env) = ctx.parts();
+        super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
     }
     Ok(Reply::Return(hwnd.0))
 }
