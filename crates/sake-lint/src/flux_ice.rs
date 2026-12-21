@@ -338,7 +338,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
             }
-            if line.contains(".filter(|(") && (line.contains(".map(|&(") || line.contains(".map(|(")) {
+            if line.contains(".filter(|(") && line.contains(".map(|&(") || line.contains(".iter().filter(|(") && line.contains(".map(|(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
             if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
