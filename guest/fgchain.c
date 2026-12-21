@@ -9,7 +9,7 @@
  * A は自分の見えるポップアップを作って取り出し終えてから書き始め、runas の答えと、待つ間に自分のウィンドウが受けた
  * メッセージ (書き方は guest/createvis.c と同じ。他のプロセスのウィンドウとスレッドを指す引数は 0・自分・他の印だけ) と、
  * 待ちの答えと B の終了コード (C が 7 で終われば 5) を書く。C は作る間と後に取り出すメッセージと、前面・活性・焦点か
- * (state) を実行ファイルの隣の fgchain.child.txt に書き、壊して終了コード 7 で終わる。A は最後にそれを写して消す。
+ * (state) と、壊す間と後のメッセージを実行ファイルの隣の fgchain.child.txt に書き、終了コード 7 で終わる。A は最後にそれを写して消す。
  *
  * 他のスレッドから送られた WM_GETTEXT・WM_GETTEXTLENGTH (タスクバーなどの外の道具が題を読みに来る。来る数と時と、そのときの
  * 最後のエラーが実行ごとに違う) は書かず、最後のエラーを戻して答える。取り出したメッセージは自分のウィンドウ宛てのものだけ
@@ -328,6 +328,8 @@ static void register_class(HINSTANCE module) {
 static void leaf(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
     HWND window;
+    BOOL destroyed;
+    DWORD error;
     who = "c";
     out = CreateFileA(report, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     register_class(module);
@@ -335,9 +337,18 @@ static void leaf(void) {
     state(window);
     drain(window);
     state(window);
+    put(who);
+    put(" destroy.call\r\n");
+    SetLastError(MARK);
+    destroyed = DestroyWindow(window);
+    error = GetLastError();
+    put(who);
+    put_value(" destroyed", (DWORD)destroyed);
+    put_value(" error", error);
+    put("\r\n");
+    drain(window);
     CloseHandle(out);
     out = NULL;
-    DestroyWindow(window);
     ExitProcess(7);
 }
 
