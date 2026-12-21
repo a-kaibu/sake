@@ -452,6 +452,16 @@ copy.written.query:
 copy.written.protect_writecopy.ret=0x00000001
 copy.written.protect_writecopy.error=0x000004d2
 copy.written.protect_writecopy.old=0x00000004
+copy.written.protect_writecopy.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00003000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
 copy.unwritten.protect_rw.ret=0x00000000
 copy.unwritten.protect_rw.error=0x00000057
 copy.unwritten.protect_rw.old=0x00000001

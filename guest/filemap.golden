@@ -284,6 +284,28 @@ view.protect_writecopy:
   ret=0x00000001
   error=0x000004d2
   old=0x00000002
+view.protect_writecopy.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+view.protect_writecopy.written=0x42424242
+view.protect_writecopy.shared=0x00000000
+view.protect_writecopy.query_written:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00021000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
 view.virtualfree:
   ret=0x00000000
   error=0x00000057
