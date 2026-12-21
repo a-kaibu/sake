@@ -39,13 +39,13 @@ pub(crate) enum Level {
     Foreground(Hwnd),
 }
 
-/// 前面のウィンドウと、変わるたびに進む版。
+/// 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Front {
     /// このプロセスの前面のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
-    /// 前面の版。
-    pub(crate) epoch: u64,
+    /// 協調レベルのウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いた回数。協調レベルにウィンドウが無いか、もう無ければ `None`。
+    pub(crate) losses: Option<u64>,
 }
 
 /// 取得。
@@ -57,8 +57,8 @@ enum Hold {
     Held {
         /// 取得したときまでに届いたキーの出来事の数 (これより後の出来事だけが状態に出る)。
         since: u64,
-        /// 前面に結び付いた取得なら、取得したときの前面の版。
-        epoch: Option<u64>,
+        /// 前面に結び付いた取得なら、取得したときまでに協調レベルのウィンドウが活性でなくなった回数。
+        losses: Option<u64>,
     },
 }
 
@@ -133,17 +133,30 @@ impl Device {
     /// 作ったばかりの装置。
     pub(crate) const NEW: Device = Device { format: false, level: Level::Unset, hold: Hold::Idle };
 
+    /// 前面に結び付いた協調レベルのウィンドウ。
+    ///
+    /// # 契約
+    /// - 拒む: DISCL_FOREGROUND の協調レベルでなければ `None`
+    /// - 後: DISCL_FOREGROUND のウィンドウ @kani(dinput_device_steps)
+    #[flux_rs::spec(fn(&Self) -> Option<Hwnd>)]
+    pub(crate) const fn window(&self) -> Option<Hwnd> {
+        match self.level {
+            Level::Foreground(hwnd) => Some(hwnd),
+            Level::Unset | Level::Background => None,
+        }
+    }
+
     /// 前面が `front` の今の取得の状態。
     ///
     /// # 契約
-    /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で前面の版が進んでいれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で協調レベルのウィンドウが活性でなくなったか無くなっていれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     ///
-    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, Front) -> Standing)]
     pub(crate) const fn standing(&self, front: Front) -> Standing {
         match self.hold {
             Hold::Idle => Standing::Idle,
-            Hold::Held { epoch: Some(epoch), .. } if epoch != front.epoch => Standing::Lost,
+            Hold::Held { losses: Some(losses), .. } if !matches!(front.losses, Some(now) if now == losses) => Standing::Lost,
             Hold::Held { since, .. } => Standing::Acquired { since },
         }
     }
@@ -154,7 +167,7 @@ impl Device {
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
     pub(crate) const fn set_format(&mut self, front: Front) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
@@ -170,7 +183,7 @@ impl Device {
     /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_steps)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front, Level) -> u32)]
     pub(crate) const fn set_level(&mut self, front: Front, level: Level) -> u32 {
         if matches!(self.standing(front), Standing::Acquired { .. }) {
@@ -180,34 +193,31 @@ impl Device {
         DI_OK
     }
 
-    /// 取得する。`keys` は今までに届いたキーの出来事の数。
+    /// 取得する。`keys` は今までに届いたキーの出来事の数、`first` はこのプロセスでまだどの装置も取得していないか。
     ///
     /// # 契約
-    /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK で、DISCL_BACKGROUND の他は最後のエラーを 0 にする @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK で、DISCL_FOREGROUND の取得とプロセスの初めての取得だけが最後のエラーを 0 にする @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 版と数はどの値でも (比べて覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Front, u64) -> Acquired)]
-    pub(crate) fn acquire(&mut self, front: Front, keys: u64) -> Acquired {
+    /// 篩型で絞らない: 回数と数はどの値でも (比べて覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Front, u64, bool) -> Acquired)]
+    pub(crate) fn acquire(&mut self, front: Front, keys: u64, first: bool) -> Acquired {
         if !self.format {
             return Acquired { result: DIERR_INVALIDPARAM, clears_error: false };
         }
         if matches!(self.standing(front), Standing::Acquired { .. }) {
             return Acquired { result: S_FALSE, clears_error: false };
         }
-        let (epoch, clears_error) = match self.level {
-            Level::Unset => (None, true),
-            Level::Background => (None, false),
-            Level::Foreground(hwnd) => {
-                if front.hwnd != Some(hwnd) {
-                    self.hold = Hold::Idle;
-                    return Acquired { result: DIERR_OTHERAPPHASPRIO, clears_error: false };
-                }
-                (Some(front.epoch), true)
+        let losses = match (self.level, front.losses) {
+            (Level::Unset | Level::Background, _) => None,
+            (Level::Foreground(hwnd), Some(losses)) if front.hwnd == Some(hwnd) => Some(losses),
+            (Level::Foreground(_), _) => {
+                self.hold = Hold::Idle;
+                return Acquired { result: DIERR_OTHERAPPHASPRIO, clears_error: false };
             }
         };
-        self.hold = Hold::Held { since: keys, epoch };
-        Acquired { result: DI_OK, clears_error }
+        self.hold = Hold::Held { since: keys, losses };
+        Acquired { result: DI_OK, clears_error: first || losses.is_some() }
     }
 
     /// 取得をやめる。
@@ -216,7 +226,7 @@ impl Device {
     /// - 後: 取得していない。取得していれば DI_OK、取得していないか失っていれば S_FALSE @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
+    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Front) -> u32)]
     pub(crate) const fn unacquire(&mut self, front: Front) -> u32 {
         let held = matches!(self.standing(front), Standing::Acquired { .. });

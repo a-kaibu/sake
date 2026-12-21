@@ -253,6 +253,9 @@ user_nc_destroy_target	1	任意の番号
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_device_query	1	版 2 通り・照会 4 通り
+dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
+dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
+dsound_lock_split	1	Lock のバッファの長さ・位置・要求の長さ: u32 全域
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
 kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 から 11347 の重ならない番号を持ち、1 バイトの文字は 68 より小さい。
@@ -293,7 +296,7 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
-user_activation_epoch	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
+user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_scan_numbers	1	走査コードの全ての値
 user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
 drive_strings_answers	1	任意の 32 ビットの大きさ
@@ -311,3 +314,7 @@ user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の�
 user_pointer_buttons	4	任意の二つのボタンの出来事と任意の境
 ole32_class_rules	4	表の三つのクラスの全て
 quartz_wanted	17	IID の全ての 16 バイト
+d3dx_register_words	1	全ての登録と印
+d3dx_reads_of_a_source	1	全ての印と選び方
+d3dx_written_registers	4	任意の登録と印への三つの書き込み
+d3dx_blob_answers	1	任意の番地と長さ

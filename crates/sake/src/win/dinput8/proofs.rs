@@ -32,7 +32,7 @@ fn dinput_cooperative_level() {
 
 /// 任意の前面。
 fn any_front() -> Front {
-    Front { hwnd: kani::any::<bool>().then(|| Hwnd(kani::any())), epoch: kani::any() }
+    Front { hwnd: kani::any::<bool>().then(|| Hwnd(kani::any())), losses: kani::any() }
 }
 
 /// 任意の操作を四つ続けても、装置は「形式・レベル・取得」の参照の模型と同じ答えを返す。
@@ -42,11 +42,11 @@ fn dinput_device_steps() {
     let mut device = Device::NEW;
     let mut format = false;
     let mut level = Level::Unset;
-    // 取得したときの数と、前面に結び付いていればその版。
+    // 取得したときの数と、前面に結び付いていればそのときの回数。
     let mut held: Option<(u64, Option<u64>)> = None;
     for _ in 0..4 {
         let front = any_front();
-        let lost = matches!(held, Some((_, Some(epoch))) if epoch != front.epoch);
+        let lost = matches!(held, Some((_, Some(losses))) if front.losses != Some(losses));
         let alive = held.is_some() && !lost;
         let standing = match held {
             None => Standing::Idle,
@@ -54,6 +54,7 @@ fn dinput_device_steps() {
             Some((since, _)) => Standing::Acquired { since },
         };
         assert_eq!(device.standing(front), standing);
+        assert_eq!(device.window(), if let Level::Foreground(hwnd) = level { Some(hwnd) } else { None });
         match kani::any::<u8>() {
             0 => {
                 assert_eq!(device.set_format(front), if alive { 0x8007_00AA } else { 0 });
@@ -72,7 +73,9 @@ fn dinput_device_steps() {
             }
             2 => {
                 let keys: u64 = kani::any();
-                let behind = matches!(level, Level::Foreground(hwnd) if front.hwnd != Some(hwnd));
+                let first: bool = kani::any();
+                let bound = matches!(level, Level::Foreground(_));
+                let behind = matches!(level, Level::Foreground(hwnd) if front.hwnd != Some(hwnd) || front.losses.is_none());
                 let (result, clears_error) = if !format {
                     (0x8007_0057, false)
                 } else if alive {
@@ -81,10 +84,10 @@ fn dinput_device_steps() {
                     held = None;
                     (0x8007_0005, false)
                 } else {
-                    held = Some((keys, matches!(level, Level::Foreground(_)).then_some(front.epoch)));
-                    (0, level != Level::Background)
+                    held = Some((keys, if bound { front.losses } else { None }));
+                    (0, bound || first)
                 };
-                assert_eq!(device.acquire(front, keys), Acquired { result, clears_error });
+                assert_eq!(device.acquire(front, keys, first), Acquired { result, clears_error });
             }
             3 => {
                 assert_eq!(device.unacquire(front), u32::from(!alive));

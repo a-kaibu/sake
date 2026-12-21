@@ -13,6 +13,11 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
+sake win::d3dx9::asm::lexer::tests::tokens_follow_the_measured_forms
+sake win::d3dx9::asm::operand::tests::masks_and_selectors_follow_the_measured_forms
+sake win::d3dx9::asm::operand::tests::registers_split_into_bank_number_and_suffix
+sake win::d3dx9::asm::tests::messages_match_windows
+sake win::d3dx9::asm::tests::only_measured_mnemonics_answer
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
@@ -637,6 +642,8 @@ sake::guests apisetcom::any_working_host_matches_windows
 sake::guests apisetcom::the_default_host_matches_windows
 sake::guests apistub::any_working_host_matches_windows
 sake::guests apistub::the_default_host_matches_windows
+sake::guests asmps10::any_working_host_matches_windows
+sake::guests asmps10::the_default_host_matches_windows
 sake::guests atof::any_working_host_matches_windows
 sake::guests atof::the_default_host_matches_windows
 sake::guests atoms::any_working_host_matches_windows
@@ -847,6 +854,8 @@ sake::guests dinput8::any_working_host_matches_windows
 sake::guests dinput8::the_default_host_matches_windows
 sake::guests dinputfg::any_working_host_matches_windows
 sake::guests dinputfg::the_default_host_matches_windows
+sake::guests dinputfirst::any_working_host_matches_windows
+sake::guests dinputfirst::the_default_host_matches_windows
 sake::guests dinputscan::any_working_host_matches_windows
 sake::guests dinputscan::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -857,6 +866,8 @@ sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
 sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
+sake::guests dslock::any_working_host_matches_windows
+sake::guests dslock::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows

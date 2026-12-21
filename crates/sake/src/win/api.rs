@@ -46,6 +46,8 @@ pub enum Dll {
     Comctl32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
+    /// D3DX 9 の 35 版。
+    D3dx9,
     /// DirectInput の 7 までの版。
     Dinput,
     /// DirectInput 8。
@@ -84,7 +86,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 20] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 21] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -95,6 +97,7 @@ impl Dll {
         match self {
             Dll::Advapi32 => "advapi32",
             Dll::Comctl32 => "comctl32",
+            Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
             Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
@@ -128,6 +131,7 @@ impl Dll {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
+            Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,

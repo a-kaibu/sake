@@ -355,6 +355,10 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
+    /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
+    /// メッセージが届くまでは失わない。
+    pub deactivations: u64,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。

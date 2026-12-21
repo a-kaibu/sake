@@ -34,7 +34,7 @@ input.query.unknown=0x00000000 error=0x000004d2 out=0x00000001
   same=0x00000000
   release=0x00000001
 input.query.other=0x80004002 error=0x000004d2 out=0x00000000
-enum.gamectrl=0x00000000 error=0x00000000
+enum.gamectrl=0x00000000 error=0x0000007a
 enum.no_proc=0x80070057 error=0x000004d2
 enum.bad_flags=0x80070057 error=0x000004d2
 device.bad_guid=0x80040154 error=0x00000000 out=0x00000000
@@ -73,7 +73,7 @@ nocoop.state=0x00000000 error=0x000004d2
   first=0x00000000
   last=0x00000000
 nocoop.unacquire=0x00000000 error=0x000004d2
-nocoop.acquire.second=0x00000000 error=0x00000000
+nocoop.acquire.second=0x00000000 error=0x000004d2
 nocoop.unacquire.second=0x00000000 error=0x000004d2
 coop.0=0x80070057 error=0x000004d2
 coop.nonexclusive=0x80070057 error=0x000004d2
@@ -126,8 +126,8 @@ background.format=0x800700aa error=0x000004d2
 background.format.bad=0x80070057 error=0x000004d2
 background.format.null=0x80004003 error=0x000004d2
 background.coop=0x800700aa error=0x000004d2
-background.coop.bad=0x80070057 error=0x000004d2
-background.coop.no_window=0x80070006 error=0x000004d2
+background.coop.bad=0x800700aa error=0x000004d2
+background.coop.no_window=0x800700aa error=0x000004d2
 background.unacquire=0x00000000 error=0x000004d2
 background.unacquire.again=0x00000001 error=0x000004d2
 background.state.after=0x8007000c error=0x000004d2

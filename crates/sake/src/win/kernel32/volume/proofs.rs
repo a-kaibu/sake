@@ -37,18 +37,16 @@ fn drive_names() {
     assert!(c_root(b"C:\\") && c_root(b"c:/") && !c_root(b"C:") && other_drive(b"Q:\\") && !other_drive(b"C:\\") && !other_drive(b"\\"));
 }
 
-/// GetLogicalDriveStringsA は、並びが収まる大きさなら (終わりの 0 が収まらなくても) 書き、終わりの 0 まで収まるときだけ
-/// 並びの長さを返す。任意の長さと大きさ。
+/// GetLogicalDriveStringsA は、後ろの 0 まで入る根だけを書き、全て書くときだけ並びの長さを返す。機械の持てる 26 個までの
+/// ドライブと任意の大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn drive_strings_answers() {
-    let (length, size): (u32, u32) = (kani::any(), kani::any());
-    let (writes, returned) = drive_strings_answer(length, size);
-    assert_eq!(writes, size >= length);
-    if size > length {
-        assert_eq!(returned, length);
-    } else {
-        assert_eq!(returned, length.saturating_add(1));
-        assert!(returned > size || length == u32::MAX);
-    }
+    let (count, size): (u32, u32) = (kani::any(), kani::any());
+    kani::assume(count <= 26);
+    let (written, returned) = drive_strings_answer(count, size);
+    assert!(written <= count);
+    assert!(written == 0 || written * 4 + 1 <= size);
+    assert!(written == count || (written + 1) * 4 + 1 > size);
+    assert_eq!(returned, if written == count { count * 4 } else { count * 4 + 1 });
 }

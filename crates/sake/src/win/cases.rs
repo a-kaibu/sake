@@ -26,6 +26,7 @@ pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
 
@@ -123,6 +124,8 @@ pub enum Case {
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。
     Imm32(Imm32Case),
+    /// d3dx9 の使い方。
+    D3dx9(D3dx9Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
     /// quartz の使い方。

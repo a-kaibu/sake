@@ -415,6 +415,11 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
         };
         let expanded = match step {
             Step::Send(send) => {
+                if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
+                    && let Some(window) = ctx.dll_mut().windows.get_mut(&send.hwnd)
+                {
+                    window.deactivations = window.deactivations.wrapping_add(1);
+                }
                 if let Some(reply) = send_now(ctx, thread, send)? {
                     return Ok(reply);
                 }

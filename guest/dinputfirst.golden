@@ -1,0 +1,17 @@
+dinputfirst: start
+back.coop=0x00000000
+back.first=0x00000000
+  error=0x00000000
+plain.second=0x00000000
+  error=0x000004d2
+back.unacquire=0x00000000
+back.again=0x00000000
+  error=0x000004d2
+plain.unacquire=0x00000000
+back.unacquire.last=0x00000000
+plain.alone=0x00000000
+  error=0x000004d2
+plain.release=0x00000000
+back.release=0x00000000
+input.release=0x00000000
+dinputfirst: end

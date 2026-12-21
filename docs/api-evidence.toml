@@ -1512,6 +1512,24 @@ kani = "dsound_device_query"
 domain = "装置の照会と複製の版"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_outs"
+domain = "四つの出力先の NULL の組"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_flags"
+domain = "旗の全域と再生中か否か"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::Lock"]
+clauses = []
+kani = "dsound_lock_split"
+domain = "長さと位置の全域の折り返し"
+
+[[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_shown_move_case"
@@ -1804,11 +1822,11 @@ domain = "走査コードの全ての値"
 [[check]]
 apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
-kani = "user_activation_epoch"
+kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -1826,7 +1844,7 @@ kani = "dinput_device_guids"
 domain = "GUID の全ての 16 バイト"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -1878,3 +1896,27 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_register_words"
+domain = "全ての登録と印"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_reads_of_a_source"
+domain = "全ての印と選び方"
+
+[[check]]
+apis = ["d3dx9!D3DXAssembleShader"]
+clauses = []
+kani = "d3dx_written_registers"
+domain = "任意の登録と印への三つの書き込み"
+
+[[check]]
+apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
+clauses = []
+kani = "d3dx_blob_answers"
+domain = "任意の番地と長さ"

@@ -11,14 +11,18 @@ use super::Dinput8;
 use super::device::Front;
 use super::object::Gear;
 
-/// 今の前面のウィンドウと版 (user32 の活性)。
+/// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
 ///
 /// # 契約
-/// - 後: 前面のウィンドウと、変わるたびに進む版 @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 後: 前面のウィンドウと、`window` に WM_ACTIVATE (WA_INACTIVE) が届いた回数 (`window` が無ければ `None`) @test(sake::guests dinputfg::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(super) const fn front(ctx: &Ctx<'_, '_, Dinput8>) -> Front {
-    let activation = &ctx.view().user32.desktop.activation;
-    Front { hwnd: activation.foreground(), epoch: activation.epoch() }
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>, Option<Hwnd>) -> Front)]
+pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
+    let user = &ctx.view().user32;
+    let losses = window.and_then(|hwnd| user.window(hwnd.0)).map(|window| window.deactivations);
+    Front { hwnd: user.desktop.activation.foreground(), losses }
 }
 
 /// 今までに届いた、装置 `gear` のキーかボタンの出来事の数 (user32 の走査コードの表とマウスの表)。

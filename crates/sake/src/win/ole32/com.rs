@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 37] = [
+pub static INTERFACES: [&Interface; 38] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -93,6 +93,7 @@ pub static INTERFACES: [&Interface; 37] = [
     &crate::win::quartz::graph::IGRAPHBUILDER,
     &crate::win::quartz::graph::IMEDIACONTROL,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
+    &crate::win::d3dx9::vtables::ID3DXBUFFER,
 ];
 
 /// インターフェイスの番号。
@@ -311,6 +312,22 @@ impl<T: Copy> Counted<T> {
     #[flux_rs::spec(fn(&mut Self, u32, T))]
     pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
+    }
+
+    /// 参照を一つ増やす。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ `state` の失敗。数があふれれば `Limit(Objects)`
+    /// - 後: 増やした後の数 @test(sake::guests asmps10::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, End>)]
+    pub(in crate::win) fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
+        let (refs, _) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        *refs = added(*refs).ok_or(End::Limit(Resource::Objects))?;
+        Ok(*refs)
     }
 
     /// 参照を一つ減らし、0 になったら表から外す。区画を空けるのは caller。

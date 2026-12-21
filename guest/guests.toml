@@ -2286,8 +2286,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputfirst"
+about = "DirectInput 8 の、プロセスで初めての取得が DISCL_BACKGROUND の装置のときの最後のエラーのゲスト (`guest/dinputfirst.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "asmps10"
+about = "D3DXAssembleShader (d3dx9_35.dll) のピクセルシェーダー 1.0 の文・語・誤りの知らせと、結果の ID3DXBuffer のゲスト (`guest/asmps10.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dslock"
+about = "IDirectSoundBuffer::Lock の NULL の出力先と旗のゲスト (`guest/dslock.c`、体験版 e155)。"
 golden = true
 codepage = 1252
 

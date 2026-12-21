@@ -51,6 +51,8 @@ pub const WM_KEYDOWN: u32 = 0x0100;
 pub const WM_KEYUP: u32 = 0x0101;
 /// WM_ACTIVATE。
 pub const WM_ACTIVATE: u32 = 0x0006;
+/// WM_ACTIVATE の wParam の WA_INACTIVE (活性でなくなる)。
+pub const WA_INACTIVE: u32 = 0;
 /// WM_ACTIVATEAPP。
 pub const WM_ACTIVATEAPP: u32 = 0x001C;
 /// WM_NCACTIVATE。

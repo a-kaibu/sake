@@ -27,22 +27,26 @@ impl Default for Scans {
     }
 }
 
-/// F24 の走査コード。
-const F24: u8 = 0x76;
+/// 左と右の Shift の走査コードと、右の Shift を離す符号 (押す符号に 0x80 を足したもの)。
+const LEFT_SHIFT: u8 = 0x2A;
+const RIGHT_SHIFT: u8 = 0x36;
+const RIGHT_SHIFT_BREAK: u8 = RIGHT_SHIFT | 0x80;
 
 /// 走査コードの、DirectInput のキーの番号 (DIK_*)。
 ///
 /// # 契約
-/// - 後: 下の 7 ビットに、拡張キーなら 0x80 を足したもの。DirectInput の知らない走査コードは 0 @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputscan::the_default_host_matches_windows) @kani(user_scan_numbers)
+/// - 拒む: 拡張キーの印のある左の Shift (キーボードが矢印のキーに添える偽の Shift) は `None`
+/// - 後: 印があってもなくても 0x36 と 0xB6 は右の Shift (0x36)。他は、拡張キーなら 0x80 を足したもの @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputscan::the_default_host_matches_windows) @kani(user_scan_numbers)
 ///
 /// 篩型で絞らない: 走査コードはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Scan) -> u8)]
+#[flux_rs::spec(fn(Scan) -> Option<u8>)]
 #[must_use]
-pub const fn dik(scan: Scan) -> u8 {
+pub const fn dik(scan: Scan) -> Option<u8> {
     match (scan.code, scan.extended) {
-        (F24, false) => 0,
-        (code, false) => code,
-        (code, true) => code | 0x80,
+        (LEFT_SHIFT, true) => None,
+        (RIGHT_SHIFT | RIGHT_SHIFT_BREAK, _) => Some(RIGHT_SHIFT),
+        (code, false) => Some(code),
+        (code, true) => Some(code | 0x80),
     }
 }
 
@@ -62,14 +66,14 @@ impl Scans {
     /// キーの出来事を一つ覚える。
     ///
     /// # 契約
-    /// - 後: 出来事の数は一つ増え、その番号のキーの最後の出来事はこれ。他のキーは変えない @kani(user_scan_events)
+    /// - 後: 出来事の数は一つ増え、番号があればそのキーの最後の出来事はこれ。他のキーは変えない @kani(user_scan_events)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 走査コードはどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, Scan, bool))]
     pub fn press(&mut self, scan: Scan, down: bool) {
         self.events = self.events.wrapping_add(1);
-        if let Some(key) = self.keys.get_mut(usize::from(dik(scan))) {
+        if let Some(key) = dik(scan).and_then(|number| self.keys.get_mut(usize::from(number))) {
             *key = Last { down, at: self.events };
         }
     }

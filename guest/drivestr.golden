@@ -8,11 +8,9 @@ ends_after_one_nul=0x00000001
 exact.result=0x00000001
 exact.error=0x000004d2
 exact.touched=0x00000001
-one_short result_minus_expected=0x00000000 error=0x000004d2 first=0x00000043
-one_short.wrote_all=0x00000001
-two_short result_minus_expected=0x00000000 error=0x000004d2 first=0x00000055
-two_short.wrote=0x00000000
-one result_minus_expected=0x00000000 error=0x000004d2 first=0x00000055
-zero result_minus_expected=0x00000000 error=0x000004d2 first=0x00000055
+sizes.other_error=0x00000000
+sizes.other_result=0x00000000
+sizes.other_length=0x00000000
+sizes.other_root=0x00000000
 zero.null result_minus_expected=0x00000000 error=0x000004d2 first=0x00000055
 drivestr: end

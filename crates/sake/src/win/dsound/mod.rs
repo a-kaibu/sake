@@ -9,6 +9,7 @@ pub mod api;
 pub mod buffer;
 mod gain;
 mod device;
+mod lock;
 mod needs;
 pub mod notify;
 pub(crate) mod playback;
