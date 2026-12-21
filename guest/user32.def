@@ -166,3 +166,5 @@ CallWindowProcA@20
 InSendMessage@0
 InSendMessageEx@4
 SendNotifyMessageA@16
+ShutdownBlockReasonCreate@8
+ShutdownBlockReasonDestroy@4
