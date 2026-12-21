@@ -120,13 +120,16 @@ fn set_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, title: u32) -> Result<Re
 const SWP_NOSIZE: u32 = 0x0001;
 /// WS_POPUP・WS_CHILD。
 const WS_POPUP_OR_CHILD: u32 = 0xC000_0000;
+/// WS_POPUP。
+const WS_POPUP: u32 = 0x8000_0000;
 
 /// WM_WINDOWPOSCHANGING の既定の処理が WM_GETMINMAXINFO を送るか: SWP_NOSIZE があれば送らず、無ければ重なるウィンドウ
-/// (WS_POPUP も WS_CHILD も無い) には送る。
+/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ (WS_POPUP があり WS_CHILD が無い) には
+/// 送らない (guest/swpmove.golden)。
 ///
 /// # 契約
-/// - 拒む: SWP_NOSIZE が無く、ポップアップか子のウィンドウ (Windows で測っていない) なら `Err(WindowPosSizeOtherStyle)` @kani(user_changing_sizes)
-/// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @kani(user_changing_sizes)
+/// - 拒む: SWP_NOSIZE が無く、子のウィンドウ (Windows で測っていない) なら `Err(WindowPosSizeOtherStyle)` @kani(user_changing_sizes)
+/// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests swpmove::the_default_host_matches_windows) @kani(user_changing_sizes)
 ///
 /// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Result<bool, User32Case>)]
@@ -135,6 +138,8 @@ pub(super) const fn changing_sizes(flags: u32, style: u32) -> Result<bool, User3
         Ok(false)
     } else if style & WS_POPUP_OR_CHILD == 0 {
         Ok(true)
+    } else if style & WS_POPUP_OR_CHILD == WS_POPUP {
+        Ok(false)
     } else {
         Err(User32Case::WindowPosSizeOtherStyle)
     }

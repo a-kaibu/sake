@@ -1360,3 +1360,9 @@ apis = ["dsound!IDirectSound::QueryInterface", "dsound!IDirectSound::DuplicateSo
 clauses = []
 kani = "dsound_device_query"
 domain = "装置の照会と複製の版"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_shown_move_case"
+domain = "SetWindowPos の SWP_NOZORDER の測った形"

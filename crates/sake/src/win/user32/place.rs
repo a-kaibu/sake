@@ -116,6 +116,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }
+    if flags == SWP_NOZORDER {
+        return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
+    }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
@@ -150,6 +153,86 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
         Step::Effect(Effect::Arranged),
+    ];
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// SetWindowPos の SWP_NOZORDER で動かせると測ったウィンドウか: 見えて活性の (`presence`)、題名の欄がありメニューの
+/// 無い (`menu` が偽) ポップアップを、クライアントの大きさが 0 の (`client_empty`) まま初めて置く形 (体験版 f5b8。Windows 実機
+/// guest/swpmove.golden)。
+///
+/// # 契約
+/// - 拒む: 隠れた、題名の欄の無いかポップアップでないかメニューのある、クライアントの大きさが 0 でない、活性でないなら、その場合 @kani(user_shown_move_case)
+/// - 後: 測った形なら `Ok(())`
+///
+/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
+#[flux_rs::spec(fn(Presence, u32, bool, bool) -> Result<(), User32Case>)]
+pub(in crate::win::user32) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool) -> Result<(), User32Case> {
+    if matches!(presence, Presence::Hidden) {
+        return Err(User32Case::PosMoveHidden);
+    }
+    if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | WS_CHILD) != super::frame::WS_POPUP || menu {
+        return Err(User32Case::PosMoveOtherStyle);
+    }
+    if !client_empty {
+        return Err(User32Case::PosMoveDrawnClient);
+    }
+    if matches!(presence, Presence::Inactive) {
+        return Err(User32Case::PosMoveInactive);
+    }
+    Ok(())
+}
+
+/// ウィンドウが見えるか、見えて活性か。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Presence {
+    /// 隠れている。
+    Hidden,
+    /// 見えるが活性でない。
+    Inactive,
+    /// 見えて活性。
+    Active,
+}
+
+/// SetWindowPos(ウィンドウ, 後ろの窓は見ない, x, y, cx, cy, SWP_NOZORDER) で見えるポップアップを `rect` (左、上、幅、高さ) に置く。
+///
+/// Windows 実機 (guest/swpmove.golden): WM_WINDOWPOSCHANGING (渡した値、旗 SWP_NOZORDER、後ろの窓 NULL)、WM_NCCALCSIZE
+/// (wParam 1、最初の長方形は新しい長方形)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と
+/// WM_SIZE を送る) の順に送り、クライアントの全体が更新の領域に残って (WM_PAINT が来る) TRUE、最後のエラーは送り終えてから 0。
+///
+/// # 契約
+/// - 拒む: [`shown_move_case`] の拒む形、ポップアップでも長方形を変える WM_GETMINMAXINFO の範囲の形なら `End`
+/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests swpmove::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
+/// - 順序: 移す先を覚えてから列を始める
+///
+/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4]) -> Result<Reply, End>)]
+fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<Reply, End> {
+    const API: &str = "SetWindowPos";
+    let at = ctx.at();
+    let handle = Hwnd(hwnd);
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let (width, height) = window.client.size();
+    let presence = match (window.visible, ctx.dll().desktop.active == Some(handle)) {
+        (false, _) => Presence::Hidden,
+        (true, false) => Presence::Inactive,
+        (true, true) => Presence::Active,
+    };
+    shown_move_case(presence, window.style, window.menu.is_some(), width == 0 || height == 0).map_err(|case| unsupported(API, case))?;
+    let [left, top, cx, cy] = rect;
+    let target = Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) };
+    ctx.dll_mut().placing.insert(handle, target);
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: SWP_NOZORDER }), Check::Nothing),
+        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER }, Check::CalcSize(handle)),
+        Step::Effect(Effect::Invalidate(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER }, Check::Nothing),
+        Step::Succeed,
     ];
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
