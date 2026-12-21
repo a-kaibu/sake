@@ -154,3 +154,10 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - CreateHalftonePalette は画面の DC と NULL で同じ 256 項目 (GetObjectA は 2 を返して数 0x100)。0 から 9 と 246 から 255 は旗 0 の既定の 20 色、他は旗 PC_NOCOLLAPSE (4)。最後のエラーは変えない。
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
+
+## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
+
+- 名前 NULL: EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に渡す (808 で 418 書体)。加えて、Ex の列挙に無い置き換えの名前 (Arabic Transparent・Arial Baltic・Arial CE・Arial CYR・Arial Greek・Arial TUR、Courier New と Times New Roman の Baltic・CE・CYR・Greek・TUR) を元の書体の直後に、その文字集合の元の行の名前だけを替えて渡す (Arabic Transparent は文字集合 0)。全部で 434 回。
+- 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
+- 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
+- 808 のメイリオと Meiryo UI の ntmFlags は 0x40 (前に guest/fontenum.932.txt を取った PC は 0x240040)。fontenum.932.txt はこの 36 行を 808 の値にして、808 の出力と同じバイト列にした。

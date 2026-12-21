@@ -221,5 +221,6 @@ proofs = [
     "sake:user_window_proc_target",
     "sake:dsound_desc_shape",
     "sake:dsound_device_query",
+    "sake:gdi_font_name_matches",
   ],
 ]

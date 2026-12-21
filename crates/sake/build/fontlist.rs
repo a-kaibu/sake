@@ -80,7 +80,8 @@ fn field<'a>(text: &'a str, name: &str, count: usize) -> Result<(Vec<u32>, &'a s
     Ok((words(value, count)?, rest))
 }
 
-fn row(text: &str) -> Result<Row, String> {
+/// 行の初めの欄 (FontType、lParam、名前、全体の名前、形の名前) と残り。
+fn head(text: &str) -> Result<(u32, [String; 3], &str), String> {
     let rest = text.strip_prefix("type=").ok_or_else(|| format!("type が無い: {text}"))?;
     let (kind, rest) = rest.split_once(' ').ok_or_else(|| format!("type の後が無い: {text}"))?;
     let kind = hex(kind)?;
@@ -88,26 +89,47 @@ fn row(text: &str) -> Result<Row, String> {
     let (face, rest) = quoted(rest, "face")?;
     let (full, rest) = quoted(rest, "full")?;
     let (style, rest) = quoted(rest, "style")?;
-    let (script, rest) = quoted(rest, "script")?;
+    Ok((kind, [face, full, style], rest))
+}
+
+/// 行の終わりの欄 (LOGFONTA の 7 語、TEXTMETRICA の 14 語、TrueType なら ntm の 4 語と、`sig` なら FONTSIGNATURE の 6 語)。
+fn tail(text: &str, kind: u32, rest: &str, sig: bool) -> Result<(Vec<u32>, Vec<u32>, Option<Vec<u32>>), String> {
     let (font, rest) = field(rest, "lf", 7)?;
     let (metric, rest) = field(rest, "tm", 14)?;
     let truetype = if kind & TRUETYPE != 0 {
-        let (ntm, rest) = field(rest, "ntm", 4)?;
-        let (sig, rest) = field(rest, "sig", 6)?;
+        let (mut words, mut rest) = field(rest, "ntm", 4)?;
+        if sig {
+            let (signature, after) = field(rest, "sig", 6)?;
+            words.extend(signature);
+            rest = after;
+        }
         if !rest.is_empty() {
             return Err(format!("余りがある: {text}"));
         }
-        Some([ntm, sig].concat())
+        Some(words)
     } else if rest.is_empty() {
         None
     } else {
         return Err(format!("TrueType でないのに ntm がある: {text}"));
     };
-    for (value, room) in [(&face, 32), (&full, 64), (&style, 32), (&script, 32)] {
-        if value.chars().count() >= room {
+    Ok((font, metric, truetype))
+}
+
+/// 名前が欄 (終わりの NUL を含む大きさ) に収まるか。
+fn fits(names: &[(&String, usize)]) -> Result<(), String> {
+    for (value, room) in names {
+        if value.chars().count() >= *room {
             return Err(format!("{room} バイトの欄に収まらない名前: {value}"));
         }
     }
+    Ok(())
+}
+
+fn row(text: &str) -> Result<Row, String> {
+    let (kind, [face, full, style], rest) = head(text)?;
+    let (script, rest) = quoted(rest, "script")?;
+    let (font, metric, truetype) = tail(text, kind, rest, true)?;
+    fits(&[(&face, 32), (&full, 64), (&style, 32), (&script, 32)])?;
     Ok(Row { kind, strings: [face, full, style, script], font, metric, truetype })
 }
 
@@ -136,7 +158,7 @@ fn list(text: &[u32]) -> String {
 }
 
 /// 列挙 `label` の行 (書いた順)。
-fn rows_of(rows: &[(String, Row)], label: &str) -> Vec<Row> {
+fn rows_of<R: Clone>(rows: &[(String, R)], label: &str) -> Vec<R> {
     let mut out = Vec::new();
     for (name, row) in rows {
         if name == label {
@@ -156,14 +178,15 @@ fn summary_of<'a>(summaries: &'a [(String, Summary)], label: &str) -> Result<&'a
     Err(format!("{label} の答えが無い"))
 }
 
-/// Windows 実機の出力 (`acp` の ANSI のコードページの Windows で測った guest/fontenum.golden か guest/fontenum.932.txt) から
-/// `FONT_ROWS{suffix}` と `FONT_LISTS{suffix}` を作る。名前はコードページのバイトのまま扱う (行の各々のバイトを一つの文字にして読む)。
-pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, String> {
+/// ゲストの出力 (`guest` は初めと終わりの行の名前) を、書体の行 (`row` で読む) と答えの行に分ける。初めの acp の行が
+/// `acp_page` でなければ誤り。名前はコードページのバイトのまま扱う (行の各々のバイトを一つの文字にして読む)。
+fn parse<R>(output: &[u8], guest: &str, acp_page: u32, row: fn(&str) -> Result<R, String>) -> Result<(Vec<(String, R)>, Vec<(String, Summary)>), String> {
     let golden: String = output.iter().map(|&byte| char::from(byte)).collect();
-    let mut rows: Vec<(String, Row)> = Vec::new();
+    let mut rows: Vec<(String, R)> = Vec::new();
     let mut summaries: Vec<(String, Summary)> = Vec::new();
+    let marker = format!("{guest}: ");
     for line in golden.lines() {
-        if line.starts_with("fontenum: ") {
+        if line.starts_with(&marker) {
             continue;
         }
         if let Some(acp) = line.strip_prefix("acp=") {
@@ -184,12 +207,40 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
         if summary.error != MARK {
             return Err(format!("{label} が最後のエラーを変えた"));
         }
-        let stopped = label.starts_with("stop.");
-        let expected = if stopped { 0 } else if label == "answer.five" { 5 } else { 1 };
+        let expected = if label.starts_with("stop.") { 0 } else if label == "answer.five" { 5 } else { 1 };
         if summary.result != expected {
             return Err(format!("{label} の答えが {expected} でない"));
         }
     }
+    for (label, stop) in [("stop.first", 1), ("stop.third", 3)] {
+        if summary_of(&summaries, label)?.calls != stop {
+            return Err(format!("{label} が呼び戻しの 0 で止まらない"));
+        }
+    }
+    Ok((rows, summaries))
+}
+
+/// 列挙 `label` の行を `unique` (同じ行は一度だけ) の番号の列にする。行の数が呼び戻しの数と違えば誤り。
+fn numbered<R: Clone + PartialEq>(rows: &[(String, R)], summaries: &[(String, Summary)], label: &str, unique: &mut Vec<R>) -> Result<String, String> {
+    let listed = rows_of(rows, label);
+    if listed.len() != summary_of(summaries, label)?.calls {
+        return Err(format!("{label} の行の数が呼び戻しの数と違う"));
+    }
+    let mut indices = Vec::with_capacity(listed.len());
+    for row in listed {
+        let index = if let Some(index) = unique.iter().position(|known| *known == row) { index } else {
+            unique.push(row);
+            unique.len().saturating_sub(1)
+        };
+        indices.push(index.to_string());
+    }
+    Ok(indices.join(", "))
+}
+
+/// Windows 実機の出力 (`acp` の ANSI のコードページの Windows で測った guest/fontenum.golden か guest/fontenum.932.txt) から
+/// `FONT_ROWS{suffix}` と `FONT_LISTS{suffix}` を作る。名前はコードページのバイトのまま扱う (行の各々のバイトを一つの文字にして読む)。
+pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, String> {
+    let (rows, summaries) = parse(output, "fontenum", acp_page, row)?;
     for (label, same) in SAME_AS {
         let count = summary_of(&summaries, same)?.calls;
         if summary_of(&summaries, label)?.calls != count {
@@ -203,27 +254,11 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
     if summary_of(&summaries, "answer.five")?.calls != summary_of(&summaries, "arial.ansi")?.calls {
         return Err("answer.five が 5 の答えで止まった".to_owned());
     }
-    for (label, stop) in [("stop.first", 1), ("stop.third", 3)] {
-        if summary_of(&summaries, label)?.calls != stop {
-            return Err(format!("{label} が呼び戻しの 0 で止まらない"));
-        }
-    }
     let mut unique: Vec<Row> = Vec::new();
     let mut lists = String::new();
     for (label, charset, face) in MEASURED {
-        let listed = rows_of(&rows, label);
-        if listed.len() != summary_of(&summaries, label)?.calls {
-            return Err(format!("{label} の行の数が呼び戻しの数と違う"));
-        }
-        let mut indices = Vec::with_capacity(listed.len());
-        for row in listed {
-            let index = if let Some(index) = unique.iter().position(|known| *known == row) { index } else {
-                unique.push(row);
-                unique.len().saturating_sub(1)
-            };
-            indices.push(index.to_string());
-        }
-        lists.push_str(&format!("    ({charset}, \"{face}\", &[{}]),\n", indices.join(", ")));
+        let indices = numbered(&rows, &summaries, label, &mut unique)?;
+        lists.push_str(&format!("    ({charset}, \"{face}\", &[{indices}]),\n"));
     }
     let mut out = format!("/// 測った列挙の書体 (同じ行は一度だけ)。\npub(crate) static FONT_ROWS{suffix}: [Listed; {}] = [\n", unique.len());
     for row in &unique {
@@ -242,5 +277,70 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
     }
     out.push_str("];\n\n");
     out.push_str(&format!("/// 測った列挙: LOGFONTA の文字集合、名前、受ける書体の `FONT_ROWS` の番号の順。\npub(crate) static FONT_LISTS{suffix}: [(u8, &str, &[u16]); {}] = [\n{lists}];\n", MEASURED.len()));
+    Ok(out)
+}
+
+/// 表にする家族の列挙 (EnumFontFamiliesA): 行の名前、名前 (`None` は NULL)。
+const FAMILIES: [(&str, Option<&str>); 4] = [
+    ("all", None),
+    ("empty", Some("")),
+    ("arial", Some("Arial")),
+    ("missing", Some("No Such Font")),
+];
+
+/// 家族の列挙と同じ数の呼び戻しを受けなければならない列挙: 行の名前、同じはずの列挙。
+const FAMILY_SAME_AS: [(&str, &str); 3] = [("upper", "arial"), ("screen.all", "all"), ("answer.five", "arial")];
+
+/// 家族の列挙の一つの書体の行 (ENUMLOGFONTA と NEWTEXTMETRICA: 文字集合の名前と FONTSIGNATURE が無い)。
+#[derive(Clone, PartialEq, Eq)]
+struct FamilyRow {
+    kind: u32,
+    strings: [String; 3],
+    font: Vec<u32>,
+    metric: Vec<u32>,
+    truetype: Option<Vec<u32>>,
+}
+
+fn family_row(text: &str) -> Result<FamilyRow, String> {
+    let (kind, strings, rest) = head(text)?;
+    let (font, metric, truetype) = tail(text, kind, rest, false)?;
+    let [face, full, style] = &strings;
+    fits(&[(face, 32), (full, 64), (style, 32)])?;
+    Ok(FamilyRow { kind, strings, font, metric, truetype })
+}
+
+/// 932 の日本語の Windows (guest/fontfam.ja-golden) の EnumFontFamiliesA の出力から `FAMILY_ROWS_932` と `FAMILY_LISTS_932` を作る。
+/// 名前は 932 のバイトのまま扱う。答え・最後のエラー・呼び戻しの数の事実 (大文字と小文字を区別しない、DC の種類に依らない、
+/// 呼び戻しの 0 で止めて 0、他の答えはそのまま返す、最後のエラーを変えない) も確かめる。
+pub fn generate_families(output: &[u8]) -> Result<String, String> {
+    let (rows, summaries) = parse(output, "fontfam", 932, family_row)?;
+    for (label, same) in FAMILY_SAME_AS {
+        if summary_of(&summaries, label)?.calls != summary_of(&summaries, same)?.calls {
+            return Err(format!("{label} の呼び戻しの数が {same} と違う"));
+        }
+    }
+    let mut unique: Vec<FamilyRow> = Vec::new();
+    let mut lists = String::new();
+    for (label, face) in FAMILIES {
+        let indices = numbered(&rows, &summaries, label, &mut unique)?;
+        let face = face.map_or_else(|| "None".to_owned(), |face| format!("Some(\"{face}\")"));
+        lists.push_str(&format!("    ({face}, &[{indices}]),\n"));
+    }
+    let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub(crate) static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
+    for row in &unique {
+        let [face, full, style] = &row.strings;
+        let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some([{}])", list(words)));
+        out.push_str(&format!(
+            "    Family {{ kind: {:#x}, face: {}, full: {}, style: {}, font: [{}], metric: [{}], truetype: {truetype} }},\n",
+            row.kind,
+            bytes_literal(face),
+            bytes_literal(full),
+            bytes_literal(style),
+            list(&row.font),
+            list(&row.metric)
+        ));
+    }
+    out.push_str("];\n\n");
+    out.push_str(&format!("/// 測った家族の列挙: 名前 (`None` は NULL)、受ける書体の `FAMILY_ROWS_932` の番号の順。\npub(crate) static FAMILY_LISTS_932: [(Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
     Ok(out)
 }
