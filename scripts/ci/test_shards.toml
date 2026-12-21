@@ -1,7 +1,7 @@
 # Cargo の結合試験ターゲットを、ビルドから四つに分ける。
 targets = [
   [
-    "cli", "weekly_report", "guests"
+    "cli", "weekly_report"
   ],
   [
     "acp", "adapter", "audio", "codeset", "critsec", "dll", "fake_host", "files",
@@ -10,7 +10,7 @@ targets = [
   ],
   [
     "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
-    "divide", "exec", "exports", "filesec", "gdi", "handles", "host", "iced", "ledger", "link",
+    "divide", "exec", "exports", "filesec", "gdi", "guests", "handles", "host", "iced", "ledger", "link",
     "memory", "messages", "moduleowner", "node", "path", "peekquiet", "scratch", "update"
   ],
   [
