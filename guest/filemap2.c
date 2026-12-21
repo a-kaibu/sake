@@ -29,7 +29,14 @@ static void probe_view(const char *name, HANDLE mapping, DWORD access) {
         label[n++] = 'q';
         label[n] = 0;
         query(label, v, v);
-        line("  first", *(volatile DWORD *)v);
+        {
+            Info info;
+            VirtualQuery((const void *)v, &info, sizeof info);
+            /* PAGE_NOACCESS の見え方は読まない。 */
+            if (info.protect != PAGE_NOACCESS) {
+                line("  first", *(volatile DWORD *)v);
+            }
+        }
         UnmapViewOfFile((LPCVOID)v);
     }
 }

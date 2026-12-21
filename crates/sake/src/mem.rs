@@ -26,6 +26,7 @@ mod through;
 use through::wanted;
 mod tlbs;
 mod pieces;
+mod privatize;
 use pieces::pieces_of;
 use tlbs::Tlbs;
 
@@ -439,8 +440,6 @@ pub enum MemoryBroken {
     MissingContents(BackingId),
     /// 速い経路の表が当てた線形領域の位置を、領域が読み書きできない。
     TableOutsideRegion,
-    /// kome が書き込み時の複製の権限で止めた (sake はその権限を置かない)。
-    UnplacedCopyOnWrite,
 }
 
 /// 一つのプロセスのメモリへのアクセス。
@@ -630,7 +629,8 @@ impl<'a> Memory<'a> {
                             self.guarded.get_or_insert(fault.addr());
                             Cause::Guard
                         }
-                        MemFaultKind::CopyOnWrite => return Err(self.fail(MemoryBroken::UnplacedCopyOnWrite, fault_addr, access)),
+                        // 書き込み時の複製のページ: 実行器の止まった理由 (self.fault) を見て、互換層がページを写してから同じアクセスをやり直す。
+                        MemFaultKind::CopyOnWrite => Cause::Protection,
                     };
                     return Err(MemFault { addr: fault_addr, access, cause });
                 }
