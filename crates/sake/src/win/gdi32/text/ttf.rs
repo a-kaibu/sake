@@ -263,7 +263,7 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 ///
 /// # 契約
 /// - 拒む: 差を読めなければ `None`
-/// - 後: 点ごとの座標と、読み終えた位置 @test(sysface::tests::the_outlines_keep_their_control_points)
+/// - 後: 点ごとの座標と、読み終えた位置 @test(the_outlines_keep_their_control_points)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&Reader, usize, &[u8], (u8, u8)) -> Option<(Vec<i16>, usize)>)]
@@ -294,7 +294,7 @@ fn coordinates(r: &Reader<'_>, mut at: usize, flags: &[u8], marks: (u8, u8)) -> 
 /// # 契約
 /// - 前: `bytes` はグリフのバイト列
 /// - 拒む: 複合か、読めない並びなら `None`
-/// - 後: 境界の矩形と輪郭ごとの点の並び (制御点も) @test(sysface::tests::the_outlines_keep_their_control_points)
+/// - 後: 境界の矩形と輪郭ごとの点の並び (制御点も) @test(the_outlines_keep_their_control_points)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Outline>)]

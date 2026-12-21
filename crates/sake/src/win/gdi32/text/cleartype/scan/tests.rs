@@ -1,6 +1,6 @@
 //! 走査変換: 決まった例と、任意の三角形・二次曲線での性質。
 
-use super::{At, Dropout, Lines, Point, Scan, Vertices, Walk};
+use super::{At, Dropout, Lines, Point, Scan, Vertices, Walk, center};
 use proptest::prelude::*;
 use std::num::Wrapping;
 
@@ -71,24 +71,26 @@ fn a_thin_stroke_keeps_a_sample() {
 }
 
 /// `p` から `q` への辺に対する点 `at` の側 (正は左、0 は辺の上)。
-fn side(p: (i64, i64), q: (i64, i64), at: (i64, i64)) -> i64 {
-    (q.0 - p.0) * (at.1 - p.1) - (q.1 - p.1) * (at.0 - p.0)
+fn side(p: At, q: At, at: At) -> i64 {
+    ((q.0 - p.0) * (at.1 - p.1) - (q.1 - p.1) * (at.0 - p.0)).0
 }
 
 proptest! {
     /// 頂点が真ん中の行に乗らない時計回りの三角形は、辺の上も含む内側の真ん中だけを灯す。
     #[test]
     fn straight_edges_light_the_centers_on_both_sides(points in prop::array::uniform3((-700i64..700, -700i64..700))) {
+        let placed = |(x, y): (i64, i64)| at(x, y);
         let [a, b, c] = points;
-        prop_assume!(points.iter().all(|(_, y)| y.rem_euclid(64) != 32) && side(a, b, c) != 0);
-        let turned = if side(a, b, c) < 0 { [a, b, c] } else { [a, c, b] };
+        let area = side(placed(a), placed(b), placed(c));
+        prop_assume!(points.iter().all(|(_, y)| y.rem_euclid(64) != 32) && area != 0);
+        let turned = if area < 0 { [a, b, c] } else { [a, c, b] };
         let mut scan = Scan::default();
         scan.contour(&corners(&turned)).unwrap();
-        let [a, b, c] = turned;
+        let [a, b, c] = turned.map(placed);
         let mut want = Vec::new();
         for row in -12i64..12 {
             for column in -12i64..12 {
-                let center = (64 * column + 32, 64 * row + 32);
+                let center = (center(column), center(row));
                 if [(a, b), (b, c), (c, a)].iter().all(|(p, q)| side(*p, *q, center) <= 0) {
                     want.push((row, column));
                 }
@@ -106,14 +108,16 @@ proptest! {
         let mut vertices = Vertices { before: None, now: whole(from), second: None };
         scan.curve(&mut vertices, whole(from), whole(control), whole(to)).unwrap();
         // y(t) = y0 + 2 b t + a t^2。
-        let (b, a) = (f64::from(control.1 - from.1), f64::from(from.1 - 2 * control.1 + to.1));
+        let (start, turn, end) = (f64::from(from.1), f64::from(control.1), f64::from(to.1));
+        let (b, a) = (turn - start, start - 2.0 * turn + end);
         let across = |t: f64| f64::from(from.0) * (1.0 - t) * (1.0 - t) + 2.0 * f64::from(control.0) * t * (1.0 - t) + f64::from(to.0) * t * t;
         for row in -15i32..15 {
-            let height = f64::from(64 * row + 32 - from.1);
+            let line = 64.0 * f64::from(row) + 32.0;
+            let height = line - start;
             let spread = b * b + a * height;
             // 極値の近くの行と、端や分ける点が真ん中に乗りうる行は、交わりの数が丸めで決まるので比べない。
-            let clear = |y: i32| (y - 64 * row - 32).abs() > 2;
-            if a == 0.0 || spread < 1e5 || !clear(from.1) || !clear(to.1) {
+            let clear = |y: f64| (y - line).abs() > 2.0;
+            if a == 0.0 || spread < 1e5 || !clear(start) || !clear(end) {
                 continue;
             }
             let mut exact: Vec<f64> = [(-b + spread.sqrt()) / a, (-b - spread.sqrt()) / a].into_iter().filter(|t| (0.0..=1.0).contains(t)).map(across).collect();

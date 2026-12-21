@@ -7,7 +7,7 @@ use crate::win::gdi32::surface::Rgb;
 fn the_tables_are_the_rounded_powers() {
     for value in 0..=u8::MAX {
         let part = f64::from(value) / 255.0;
-        let rounded = |power: f64| (255.0 * part.powf(power)).round();
+        let rounded = |power: f64| (255.0 * libm::pow(part, power)).round();
         assert_eq!(f64::from(LINEAR[usize::from(value)]), rounded(1.2), "{value}");
         assert_eq!(f64::from(CURVED[usize::from(value)]), rounded(1.0 / 1.2), "{value}");
     }

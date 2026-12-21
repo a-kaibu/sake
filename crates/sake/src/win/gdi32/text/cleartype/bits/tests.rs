@@ -4,13 +4,13 @@ use super::{Samples, Six};
 
 /// 絵 (左が最初の標本) の標本。
 fn six(picture: &str) -> Six {
-    picture.bytes().zip(0i64..).filter(|(mark, _)| *mark == b'#').map(|(_, at)| Six::span(at, at + 1)).fold(Six::default(), Six::or)
+    picture.bytes().zip(0i64..).filter(|(mark, _)| *mark == b'#').map(|(_, at)| Six::span(at, at.saturating_add(1))).fold(Six::default(), Six::or)
 }
 
 /// 絵の行の並びの像 (一行に `width` 画素)。
 fn samples(width: usize, rows: &[&str]) -> Samples {
     let cells = rows.iter().flat_map(|row| row.split(' ').map(six)).collect::<Vec<_>>();
-    assert_eq!(cells.len(), width * rows.len());
+    assert_eq!(cells.len(), width.saturating_mul(rows.len()));
     Samples { left: 0, right: i64::try_from(width).unwrap(), top: 0, width, cells }
 }
 

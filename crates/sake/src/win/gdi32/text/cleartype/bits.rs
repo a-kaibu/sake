@@ -300,7 +300,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Image) -> (i64, i64))]
-    pub(in crate::win::gdi32::text) fn columns(&self) -> (i64, i64) {
+    pub(in crate::win::gdi32::text) const fn columns(&self) -> (i64, i64) {
         (self.left, self.right)
     }
 

@@ -136,7 +136,7 @@ pub(super) const fn nearest(n: i64, d: i64) -> i64 {
 /// # 契約
 /// - 前: `d` は 0 でない
 /// - 後: `n / d` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_scan_nearest)
-fn over(n: Units, d: Units) -> Units {
+const fn over(n: Units, d: Units) -> Units {
     Wrapping(nearest(n.0, d.0))
 }
 
@@ -618,7 +618,7 @@ fn middle(p: At, q: At) -> At {
 ///
 /// # 契約
 /// - 後: 積が負なら真
-fn opposite(p: Units, q: Units) -> bool {
+const fn opposite(p: Units, q: Units) -> bool {
     p.0.signum().wrapping_mul(q.0.signum()) < 0
 }
 

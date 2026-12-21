@@ -44,7 +44,7 @@ fn gdi_six_windows() {
 
 /// 任意の標本で、番号が 2 標本ずつの灯りの数の三進の 3 桁になり、同じ番号の標本は、隣がどうでも三色の数が同じ。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(13)]
 fn gdi_six_pairs() {
     let cell = any_six();
     let pair = |at: u32| u32::from(lit(cell, at)) + u32::from(lit(cell, at + 1));
@@ -80,7 +80,7 @@ fn gdi_coverage_level() {
 
 /// 0 から 6 の任意の三色で、四つの組だけが近い組に変わり、五つの組だけを断る。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn gdi_folded_levels() {
     let levels: [u8; 3] = kani::any();
     kani::assume(levels[0] <= 6 && levels[1] <= 6 && levels[2] <= 6);

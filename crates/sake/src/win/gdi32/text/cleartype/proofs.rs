@@ -22,7 +22,7 @@ fn gdi_scan_nearest() {
     }
 }
 
-/// 任意の辺の向きで、少し下と少し上を通る水平線が輪郭を横切る数の変わりと、灯り始め・灯り終えの数の差が合う。
+/// 任意の辺の向きの組で、通り抜け・折り返し・水平の辺の混じる頂点の灯り始めと灯り終えが規則の通り。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_scan_corner() {
@@ -45,9 +45,13 @@ fn gdi_scan_corner() {
     if before.1 * after.1 < 0 {
         assert_eq!((starts, ends), (true, true));
     }
-    // 輪郭を逆にたどれば、始めと終わりが入れ替わる。
-    let back = |(x, y): (i64, i64)| (-x, -y);
-    assert_eq!(corner(back(after), back(before)), (ends, starts));
+    // 水平の辺が混じる頂点: 左から来て下るか、右から来て上るか、上って右へ出るか、下って左へ出るときだけ通り抜けになる。
+    if before.1 == 0 && after.1 != 0 {
+        assert_eq!((starts, ends), (before.0 < 0 && after.1 > 0, before.0 > 0 && after.1 < 0));
+    }
+    if before.1 != 0 && after.1 == 0 {
+        assert_eq!((starts, ends), (before.1 > 0 && after.0 > 0, before.1 < 0 && after.0 < 0));
+    }
 }
 
 /// 任意の大きさで、上へ重ねる行は (20 倍 - 10) / 1000 の切り捨て、右へ重ねる画素はそれより 1 多い。
