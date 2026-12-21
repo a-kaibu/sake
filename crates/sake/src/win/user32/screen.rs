@@ -18,7 +18,8 @@ use super::control::SystemClass;
 use super::dialog::{Shape, insert};
 use super::input::{SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::{Family, Hwnd, Rect, Role, User, child};
+use super::child::{self, Drawing, Spot};
+use super::{Family, Hwnd, Role, User};
 
 const API: &str = "mciSendCommandA";
 
@@ -86,10 +87,8 @@ struct Standing {
     open: bool,
     /// 映す先の様式が見える (WS_VISIBLE)。
     visible: bool,
-    /// 映す先の長方形 (画面の座標)。
-    rect: Rect,
-    /// 親のクライアントの左上からの位置と大きさ。
-    place: [i32; 4],
+    /// 映す先の置き場所。
+    spot: Spot,
 }
 
 /// 映す先のウィンドウ `target` の置かれ方。
@@ -110,9 +109,7 @@ fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
     if !super::family::listed(user.window(parent.0).ok_or(state("子の親が無い"))?.family) {
         return Err(unsupported(API, User32Case::ChildOfChild));
     }
-    let corner = super::family::relative(user, window.family, window.window).ok_or(state("子の親が無い"))?;
-    let [_, _, width, height] = seq::position(window.window);
-    Ok(Standing { parent, open: super::family::shown(user, parent), visible: window.visible, rect: window.window, place: [corner.x, corner.y, width, height] })
+    Ok(Standing { parent, open: super::family::shown(user, parent), visible: window.visible, spot: child::spot(user, target)? })
 }
 
 /// 映す先の親が見えていることを確かめる。
@@ -154,12 +151,12 @@ fn succeed(ctx: &mut Ctx<'_, '_, User>, mut steps: Vec<Step>) -> Result<Reply, E
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(in crate::win) fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
-    let Standing { parent, open, visible, rect, place } = standing(ctx, target)?;
+    let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let mut steps = Vec::new();
     if visible {
         in_shown_parent(open)?;
         steps.push(child::erase(target));
-        steps.extend(child::conceal_steps(target, parent, rect, place));
+        steps.extend(child::conceal_steps(target, parent, spot));
     }
     succeed(ctx, steps)
 }
@@ -175,17 +172,17 @@ pub(in crate::win) fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> 
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(in crate::win) fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
-    let Standing { parent, open, visible, rect, place } = standing(ctx, target)?;
+    let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     in_shown_parent(open)?;
-    let steps = if visible { Vec::new() } else { child::reveal_steps(target, parent, rect, place) };
+    let steps = if visible { Vec::new() } else { child::reveal_steps(target, parent, spot, Drawing::Now) };
     succeed(ctx, steps)
 }
 
 /// 映すウィンドウ `screen` を壊し、MCI の成功を答える。
 ///
 /// # 契約
-/// - 拒む: [`standing`] の拒むもの、見えない親、隠れた映す先、親が前面で活性でフォーカスを持つのでないとき (Windows で測っていない) なら `End`。映すウィンドウが無ければ内部の不変条件の違反
-/// - 後: 映すウィンドウが家族から外れる。映す先へ WM_ERASEBKGND、親へ [`handover`] の段を送り、親の活性とフォーカスは元に戻る。最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 拒む: [`standing`] の拒むもの、見えない親、親が前面で活性でフォーカスを持つのでないとき (Windows で測っていない) なら `End`。映すウィンドウが無ければ内部の不変条件の違反
+/// - 後: 映すウィンドウが家族から外れる。映す先が見えていれば映す先へ WM_ERASEBKGND、続けて親へ [`handover`] の段を送り、親の活性とフォーカスは元に戻る。最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 映すウィンドウを外した後で列を始める途中で止まる
 /// - 順序: 映すウィンドウを外してから送る
@@ -193,18 +190,21 @@ pub(in crate::win) fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> 
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<Reply, End> {
-    let Standing { parent, open, visible, rect, .. } = standing(ctx, target)?;
+    let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let (desktop, thread) = (&ctx.dll().desktop, ctx.thread());
     let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(parent);
     let active = desktop.focused && !desktop.behind && desktop.active == Some(parent) && focused;
     in_shown_parent(open)?;
-    if !(visible && active) {
+    if !active {
         return Err(unsupported(API, User32Case::MovieClosedElsewhere));
     }
     let owner = ctx.dll().window(screen.0).ok_or(state("映すウィンドウが無い"))?.thread;
     let owner = ctx.core().threads.get(&owner).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     ctx.dll_mut().forget(screen).ok_or(state("映すウィンドウが無い"))?;
-    let mut steps = vec![Step::Effect(Effect::Uncover { hwnd: target, rect }), child::erase(target)];
+    let mut steps = Vec::new();
+    if visible {
+        steps.extend([Step::Effect(Effect::Uncover { hwnd: target, rect: spot.rect }), child::erase(target)]);
+    }
     steps.extend(handover(parent, screen, owner));
     succeed(ctx, steps)
 }

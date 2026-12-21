@@ -139,9 +139,20 @@ stop.call
 stop=0x00000000 error=0x00000000
 stop.drain
 stop.standing foreground=top focus=top
+hide.call
+proc=child msg=0x00000018 wparam=0x00000000 lparam=0x00000000
+ret=child msg=0x00000018 result=0x00000000
+proc=child msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+ret=child msg=0x00000046 result=0x00000000
+proc=top msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=top msg=0x00000014 result=0x00000000
+proc=child msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000a0,0x00000078 flags=0x00001897 after=0x00000000
+ret=child msg=0x00000047 result=0x00000000
+hide=0x00000018
+hide.drain
+proc=top msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=top msg=0x0000000f result=0x00000000
 close.call
-proc=child msg=0x00000014 dc=0x00000001 lparam=0x00000000
-ret=child msg=0x00000014 result=0x00000000
 proc=top msg=0x00000086 wparam=0x00000000 lparam=screen
 ret=top msg=0x00000086 result=0x00000001
 proc=top msg=0x00000006 wparam=0x00000000 window=screen
@@ -169,7 +180,5 @@ ret=top msg=0x00000006 result=0x00000000
 close=0x00000000 error=0x00000000
 close.standing foreground=top focus=top
 close.drain
-proc=child msg=0x0000000f wparam=0x00000000 lparam=0x00000000
-ret=child msg=0x0000000f result=0x00000000
-close.inner found=0x00000000 child_style=0x52000020
+close.inner found=0x00000000 child_style=0x42000020
 mcivideo: end

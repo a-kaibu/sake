@@ -217,6 +217,8 @@ pub enum Effect {
     ShowChild(Hwnd),
     /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。
     HideChild(Hwnd),
+    /// ウィンドウの枠を描いたことにする (WM_NCPAINT を送った後)。
+    Framed(Hwnd),
     /// 上にあったウィンドウが消えたか現れた長方形 (画面の座標) の、下のウィンドウの描き直しを求める。
     Uncover {
         /// 下のウィンドウ。

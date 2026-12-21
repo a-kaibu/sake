@@ -229,7 +229,7 @@ fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End>
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める
+/// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
@@ -246,6 +246,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
+    let unframed = core::mem::take(&mut window.unframed);
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -257,6 +258,9 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
+    if unframed {
+        steps.push(super::child::frame_step(handle));
+    }
     if erase {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
     }
@@ -367,8 +371,8 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
-/// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
+/// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもある子なら `End`
+/// - 後: 見えていて更新の領域があれば、子なら親の更新の領域から子の下を除き ([`Window::release`])、WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
 ///
@@ -381,6 +385,13 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
     let window = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?;
     if !window.visible || window.update.is_empty() {
         return Ok(Reply::Return(TRUE));
+    }
+    if let super::Family::Child { parent, .. } = window.family && window.role == super::Role::Guest {
+        let rect = window.window;
+        let under = ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?;
+        if !under.release(rect) {
+            return Err(unsupported(API, User32Case::UpdateChildOverParent));
+        }
     }
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
     let send = Send { hwnd: Hwnd(hwnd), message: WM_PAINT, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Nothing };

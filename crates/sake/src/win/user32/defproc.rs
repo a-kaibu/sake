@@ -237,7 +237,7 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
 pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
+    let Some((atom, erase, unframed, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.unframed, window.window, window.client)) else {
         return Ok(Reply::Return(0));
     };
     let handle = Hwnd(hwnd);
@@ -305,9 +305,12 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
             Ok(Reply::Return(TRUE))
         }
-        // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
+        // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
+            if unframed {
+                steps.extend([Step::Effect(Effect::Framed(handle)), super::child::frame_step(handle)]);
+            }
             if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
             }

@@ -359,6 +359,8 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    pub unframed: bool,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
@@ -399,14 +401,35 @@ impl Window {
     /// - 後: `rect` のクライアントの中の部分を更新の領域に足し、空でなければ消去を求める @test(sake::guests mcivideo::the_default_host_matches_windows)
     /// - 変える: self.erase, self.update
     pub(super) fn uncover(&mut self, rect: Rect) {
-        let client = self.client;
-        let area = |rect: Rect| {
-            let side = |value: i32, origin: i32| i64::from(value) - i64::from(origin);
-            crate::win::gdi32::surface::Area { left: side(rect.left, client.left), top: side(rect.top, client.top), right: side(rect.right, client.left), bottom: side(rect.bottom, client.top) }
-        };
-        let area = area(rect).intersect(area(client));
+        let area = self.local(rect).intersect(self.local(self.client));
         self.update.add(area);
         self.erase |= !area.is_empty();
+    }
+
+    /// 上にあるウィンドウ (画面の座標の `rect`) が自分で描くので、更新の領域がその下に収まれば空にする。
+    ///
+    /// # 契約
+    /// - 拒む: 更新の領域が `rect` の外にもあれば偽で、何も変えない
+    /// - 後: 更新の領域が `rect` に収まるか元から空なら、空にして真 @test(sake::guests childshow::the_default_host_matches_windows)
+    /// - 変える: self.erase, self.update
+    pub(super) fn release(&mut self, rect: Rect) -> bool {
+        let Some(bounds) = self.update.bounds() else { return true };
+        if bounds.intersect(self.local(rect)) != bounds {
+            return false;
+        }
+        self.update = crate::win::gdi32::surface::Region::default();
+        self.erase = false;
+        true
+    }
+
+    /// 画面の座標の長方形 `rect` の、クライアントの座標の範囲。
+    ///
+    /// # 契約
+    /// - 後: 四辺からクライアントの左上を引いた範囲 @test(sake::guests childshow::the_default_host_matches_windows)
+    fn local(&self, rect: Rect) -> crate::win::gdi32::surface::Area {
+        let side = |value: i32, origin: i32| i64::from(value) - i64::from(origin);
+        let (left, top) = (self.client.left, self.client.top);
+        crate::win::gdi32::surface::Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
     }
 }
 

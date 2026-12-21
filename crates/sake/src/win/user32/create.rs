@@ -226,6 +226,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         surface: Vec::new(),
         drawn: false,
         size_pending: placement.overlapped,
+        unframed: false,
         caption_icons_asked: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),

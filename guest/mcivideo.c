@@ -155,7 +155,8 @@ static void close_clip(const char *name) {
     send(name, 0x804, 0, &param);
 }
 
-static void play(const char *name, DWORD wait) {
+/* hide なら、閉じる前に映す先を隠す (体験版 7766 の順)。 */
+static void play(const char *name, DWORD wait, int hide) {
     DWORD window[4];
     DWORD area[5];
     DWORD from[3];
@@ -197,6 +198,13 @@ static void play(const char *name, DWORD wait) {
     send("stop", 0x808, 2, &param);
     settle("stop", 100);
     standing("stop");
+    if (hide) {
+        BOOL shown;
+        put("hide.call\r\n");
+        shown = ShowWindow(child, 0);
+        line("hide", (DWORD)shown);
+        settle("hide", 100);
+    }
     close_clip("close");
     standing("close");
     settle("close", 100);
@@ -239,8 +247,8 @@ void entry(void) {
     logging = 1;
     open_clip("missing", "mpegvideo", "nothere.mpg");
     open_clip("type", "nosuchtype", CLIP);
-    play("open", 6000);
-    play("again", 6000);
+    play("open", 6000, 0);
+    play("again", 6000, 1);
     logging = 0;
     DestroyWindow(top);
     DeleteFileA(CLIP);

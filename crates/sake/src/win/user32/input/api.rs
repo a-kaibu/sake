@@ -143,6 +143,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         return match (window.visible, command) {
             (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
             (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
+            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent, WAS_VISIBLE),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
     }

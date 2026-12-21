@@ -147,7 +147,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// CreateWindowExA で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
-/// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、見える親の WS_VISIBLE の子、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンか IDI_APPLICATION のアイコンのクラスの最初のウィンドウなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
+/// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンか IDI_APPLICATION のアイコンのクラスの最初のウィンドウなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、最後のエラーを変えずに WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
@@ -163,9 +163,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     insets(style, ex_style).map_err(|case| unsupported(API, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
     let parent = Hwnd(parent);
-    if style & WS_VISIBLE != 0 && super::family::shown(ctx.dll(), parent) {
-        return Err(unsupported(API, User32Case::ChildInShownParent));
-    }
     let atom = match creation_class(ctx, class_name, instance)? {
         Ok(CreationClass::Guest(atom)) => atom,
         Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
@@ -201,6 +198,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         surface: Vec::new(),
         drawn: false,
         size_pending: false,
+        unframed: false,
         caption_icons_asked: false,
         props: Vec::new(),
         menu: None,
@@ -220,8 +218,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// 子の WM_MOVE が戻った後: 子を生かし、親へ知らせ、WS_VISIBLE で作った子を見せる。
 ///
 /// # 契約
-/// - 拒む: 作成の引数が無ければ内部の不変条件の違反。見える親の中の WS_VISIBLE の子なら `End`
-/// - 後: 子を生かして作成の引数を忘れ、親 `parent` への WM_PARENTNOTIFY と、WS_VISIBLE なら WM_SHOWWINDOW (1) を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: 作成の引数が無ければ内部の不変条件の違反
+/// - 後: 子を生かして作成の引数を忘れ、親 `parent` への WM_PARENTNOTIFY と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
 ///
@@ -232,55 +230,103 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?.life = Life::Alive;
     let mut steps = vec![tell_parent(parent, hwnd, WM_CREATE, id)];
     if style & WS_VISIBLE != 0 {
-        steps.extend(show_steps(ctx.dll(), "CreateWindowExA", hwnd, parent)?);
+        steps.extend(show_steps(ctx.dll(), hwnd, parent)?);
     }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
-/// 見えない親 `parent` の子 `hwnd` を見せる段。
+/// 親 `parent` の子 `hwnd` を見せる段。
 ///
 /// # 契約
-/// - 拒む: 見える親なら `api` の `End`
-/// - 後: WM_SHOWWINDOW (1) を送り、WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
+/// - 後: 見えない親の中なら、WM_SHOWWINDOW (1) を送り WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)。見える親の中なら、[`reveal_steps`] の段で、枠と背景は最初の WM_PAINT に任せる @test(sake::guests childshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, &str, Hwnd, Hwnd) -> Result<[Step; 2], End>)]
-fn show_steps(user: &User, api: &'static str, hwnd: Hwnd, parent: Hwnd) -> Result<[Step; 2], End> {
+#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<Vec<Step>, End>)]
+fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd) -> Result<Vec<Step>, End> {
     if super::family::shown(user, parent) {
-        return Err(unsupported(api, User32Case::ChildInShownParent));
+        return Ok(reveal_steps(hwnd, parent, spot(user, hwnd)?, Drawing::Later));
     }
-    Ok([Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))])
+    Ok(vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))])
 }
 
-/// 見える親 `parent` の中で、子 `hwnd` を見せて、その場で描かせる段 (Windows 実機 guest/mcivideo.golden の play: MCI_PLAY が
-/// 映す先のウィンドウを見せるとき)。
+/// 子の置き場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Spot {
+    /// 長方形 (画面の座標)。
+    pub rect: Rect,
+    /// 親のクライアントの左上からの位置と大きさ。
+    pub place: [i32; 4],
+}
+
+/// 子 `hwnd` の置き場所。
 ///
 /// # 契約
-/// - 後: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING、見せる、親へ WM_ERASEBKGND、子へ WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED の段。親と子の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
+/// - 後: 長方形と、親のクライアントの左上からの位置と大きさ @test(sake::guests childshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<Spot, End>)]
+pub(super) fn spot(user: &User, hwnd: Hwnd) -> Result<Spot, End> {
+    let window = user.window(hwnd.0).ok_or(state("子のウィンドウが無い"))?;
+    let corner = super::family::relative(user, window.family, window.window).ok_or(state("子の親が無い"))?;
+    let [_, _, width, height] = seq::position(window.window);
+    Ok(Spot { rect: window.window, place: [corner.x, corner.y, width, height] })
+}
+
+/// 見せた子の枠と背景をいつ描くか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Drawing {
+    /// 見せる間 (guest/mcivideo.golden)。
+    Now,
+    /// 最初の WM_PAINT の処理 (guest/childshow.golden)。
+    Later,
+}
+
+/// 見える親 `parent` の中で、`spot` にある子 `hwnd` を見せる段。
+///
+/// # 契約
+/// - 後: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING、見せる、親へ WM_ERASEBKGND、`drawing` が `Now` なら子へ WM_NCPAINT と WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED の段。親と子の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と長方形はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, Rect, [i32; 4]) -> Vec<Step>)]
-pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, rect: Rect, place: [i32; 4]) -> Vec<Step> {
-    vec![
+#[flux_rs::spec(fn(Hwnd, Hwnd, Spot, Drawing) -> Vec<Step>)]
+pub(super) fn reveal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot, drawing: Drawing) -> Vec<Step> {
+    let Spot { rect, place } = spot;
+    let mut steps = vec![
         Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], REVEAL_FLAGS),
         Step::Effect(Effect::ShowChild(hwnd)),
         Step::Effect(Effect::Uncover { hwnd: parent, rect }),
         erase(parent),
-        Step::Send(Send::values(hwnd, WM_NCPAINT, 1, 0)),
-        erase(hwnd),
-        placing(hwnd, WM_WINDOWPOSCHANGED, place, REVEAL_FLAGS | PLACED_FLAGS),
-    ]
+    ];
+    match drawing {
+        Drawing::Now => steps.extend([frame_step(hwnd), Step::Effect(Effect::Framed(hwnd)), erase(hwnd)]),
+        Drawing::Later => {}
+    }
+    steps.push(placing(hwnd, WM_WINDOWPOSCHANGED, place, REVEAL_FLAGS | PLACED_FLAGS));
+    steps
 }
 
-/// 見える親 `parent` の中で、見える子 `hwnd` を隠す段 (Windows 実機 guest/mcivideo.golden の again の window)。
+/// ウィンドウの全体の枠の WM_NCPAINT の段。
 ///
 /// # 契約
-/// - 後: 子へ WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING、隠す、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED の段。親の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 後: `hwnd` へ WM_NCPAINT (1) を送る段 @test(sake::guests childshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> Step)]
+pub(super) const fn frame_step(hwnd: Hwnd) -> Step {
+    Step::Send(Send::values(hwnd, WM_NCPAINT, 1, 0))
+}
+
+/// 見える親 `parent` の中で、`spot` にある見える子 `hwnd` を隠す段。
+///
+/// # 契約
+/// - 後: 子へ WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING、隠す、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED の段。親の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と長方形はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, Rect, [i32; 4]) -> Vec<Step>)]
-pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, rect: Rect, place: [i32; 4]) -> Vec<Step> {
+#[flux_rs::spec(fn(Hwnd, Hwnd, Spot) -> Vec<Step>)]
+pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
+    let Spot { rect, place } = spot;
     vec![
         Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)),
         placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], CONCEAL_FLAGS),
@@ -339,39 +385,58 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 /// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後: 親へ知らせ、WS_VISIBLE の子を隠してから、破棄を続ける。
 ///
 /// # 契約
-/// - 拒む: 見える親の中の見える子 (Windows で測っていない) なら `End`
-/// - 後: 親 `parent` への WM_PARENTNOTIFY (WM_DESTROY) と、WS_VISIBLE なら WM_SHOWWINDOW (0) を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows)
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
+/// - 後: 親 `parent` への WM_PARENTNOTIFY (WM_DESTROY) と、画面に見えていれば [`conceal_steps`]、見えない親の中の WS_VISIBLE の子なら WM_SHOWWINDOW (0) を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, (Hwnd, u32), u32) -> Result<Reply, End>)]
 pub(super) fn leave(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (parent, id): (Hwnd, u32), done: u32) -> Result<Reply, End> {
-    if super::family::shown(ctx.dll(), hwnd) {
-        return Err(unsupported("DestroyWindow", User32Case::ChildInShownParent));
-    }
     let mut steps = vec![tell_parent(parent, hwnd, WM_DESTROY, id)];
-    if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
+    if super::family::shown(ctx.dll(), hwnd) {
+        steps.extend(conceal_steps(hwnd, parent, spot(ctx.dll(), hwnd)?));
+    } else if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
         steps.push(Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 0, 0)));
         steps.push(Step::Effect(Effect::HideChild(hwnd)));
     }
     seq::run(ctx, thread, steps, Done::Destroy { hwnd, done })
 }
 
-/// ShowWindow(SW_SHOW) で、隠れたゲストのクラスの子 `hwnd` を見えない親 `parent` の中で見せる。
+/// ShowWindow(SW_SHOW) で、隠れたゲストのクラスの子 `hwnd` を親 `parent` の中で見せる。
 ///
 /// # 契約
-/// - 拒む: 見える親なら `End`
-/// - 後: WM_SHOWWINDOW (1) を送り、WS_VISIBLE を立てて 0 (前は隠れていた) を返す列を始める。最後のエラーは変えない @test(sake::guests childdlg::the_default_host_matches_windows)
+/// - 拒む: 列を始められなければ `End`
+/// - 後: [`show_steps`] を送って 0 (前は隠れていた) を返す列を始める。最後のエラーは変えない @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Result<Reply, End> {
-    let steps = show_steps(ctx.dll(), "ShowWindow", hwnd, parent)?;
+    let steps = show_steps(ctx.dll(), hwnd, parent)?;
     let thread = ctx.thread();
-    seq::run(ctx, thread, steps.to_vec(), Done::Value(0))
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// ShowWindow(SW_HIDE) で、見えるゲストのクラスの子 `hwnd` を見える親 `parent` の中で隠し、`answer` (前は見えていた) を返す。
+///
+/// # 契約
+/// - 拒む: 見えない親か、フォーカスのある子 (Windows で測っていない) なら `End`
+/// - 後: [`conceal_steps`] を送って `answer` を返す列を始める。最後のエラーは変えない @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, answer: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(hwnd);
+    if focused || !super::family::shown(ctx.dll(), parent) {
+        return Err(unsupported("ShowWindow", User32Case::OtherShowForChild));
+    }
+    let steps = conceal_steps(hwnd, parent, spot(ctx.dll(), hwnd)?);
+    seq::run(ctx, thread, steps, Done::Value(answer))
 }
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、子を並びの端へ動かす測った形なら、その端。
