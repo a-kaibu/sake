@@ -2,8 +2,10 @@
  * UTF-16 の名前を完全な名前にする縦断シナリオ (kernel32 の GetFullPathNameW)。Unity 5.6 と mono.dll は、フォルダーと
  * アセンブリの名前を、入れ物の大きさ 0x410 と 0x104、名前の部分の欄の有無の両方で渡す。
  *
- * 名前ごとに、入れ物を 'x' で埋めて呼び、答え・最後のエラー・書いた名前 (今のディレクトリの部分は `<cwd>`)・名前の部分の
- * 位置 (終わりからの単位の数、NULL は N) を書く。大きさを変える行は、書かれたかも書く。
+ * 自分のディレクトリに fullpathw.dir を作って今のディレクトリにする。名前ごとに、入れ物を 'x' で埋めて呼び、答え・最後の
+ * エラー・書いた名前 (今のディレクトリの部分は `<cwd>`、その親そのものは `<parent>`、`\\` で始まる名前に付いた今のドライブは
+ * `<drive>`)・名前の部分の位置 (終わりからの単位の数、NULL は N、`<parent>` は置き場しだいなので書かない) を書く。
+ * 大きさを変える行は、書かれたかも書く。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -11,21 +13,39 @@
 
 typedef unsigned short WCH;
 IMPORT DWORD WINAPI GetFullPathNameW(const WCH *name, DWORD size, WCH *buffer, WCH **part);
+IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *buffer);
 
 #define MARK 1234u
 
 static char cwd[300];
+static char parent[300];
 
-static void narrow(const WCH *wide) {
-    char buffer[400];
-    DWORD i, n = 0, head;
-    for (head = 0; cwd[head] != 0 && wide[head] == (unsigned char)cwd[head]; head++) {
+/* `wide` が `text` で始まれば、その長さ。始まらなければ 0。 */
+static DWORD leads(const WCH *wide, const char *text) {
+    DWORD i;
+    for (i = 0; text[i] != 0; i++) {
+        if (wide[i] != (unsigned char)text[i]) {
+            return 0;
+        }
     }
-    if (cwd[head] != 0) {
-        head = 0;
-    } else {
+    return i;
+}
+
+/* 完全な名前 `wide` を書く。`rooted` は、もとの名前がドライブの無い `\\` で始まるか。今のディレクトリの親そのものなら 1 を返す。 */
+static DWORD narrow(const WCH *wide, DWORD rooted) {
+    char buffer[400];
+    DWORD i, n = 0, head = leads(wide, parent);
+    if (head != 0 && wide[head] == 0) {
+        put("<parent>");
+        return 1;
+    }
+    head = leads(wide, cwd);
+    if (head != 0) {
         put("<cwd>");
+    } else if (rooted && wide[0] == (unsigned char)cwd[0]) {
+        put("<drive>");
+        head = 1;
     }
     for (i = head; wide[i] != 0 && n < sizeof buffer - 7; i++) {
         if (wide[i] > ' ' && wide[i] < 0x7F) {
@@ -41,13 +61,14 @@ static void narrow(const WCH *wide) {
     }
     buffer[n] = 0;
     put(buffer);
+    return 0;
 }
 
 static void widen(WCH *wide, const char *text) {
     DWORD i;
     for (i = 0; text[i] != 0; i++) {
-        /* `L` はソ (U+30BD)、`^` は絵文字の代理対 (U+1F376)。 */
-        if (text[i] == 'L') {
+        /* `~` はソ (U+30BD)。 */
+        if (text[i] == '~') {
             wide[i] = 0x30BD;
         } else {
             wide[i] = (unsigned char)text[i];
@@ -76,12 +97,13 @@ static void full(const char *text) {
         for (i = 0; buffer[i] != 0; i++) {
         }
         put(i == result ? "fits " : "other ");
-        narrow(buffer);
-        put(" part=");
-        if (part == NULL) {
-            put("N");
-        } else {
-            put_hex((DWORD)(&buffer[i] - part));
+        if (!narrow(buffer, text[0] == '\\' && text[1] != '\\')) {
+            put(" part=");
+            if (part == NULL) {
+                put("N");
+            } else {
+                put_hex((DWORD)(&buffer[i] - part));
+            }
         }
     }
     put(" error=");
@@ -118,7 +140,7 @@ static void sized(const char *text, DWORD size, DWORD with_part) {
 static const char *const NAMES[] = {
     "file.dll", "dir\\file.dll", "dir\\", "dir/file.dll", ".\\file.dll", "..", ".", "dir\\..\\file.dll", "dir\\.\\file.dll", "file.dll.", "file.dll ", "file...", "dir.\\file", " file",
     "C:\\dir\\file.dll", "C:\\dir\\Managed", "C:\\dir\\", "C:\\", "C:\\..", "C:\\..\\a", "C:\\a\\..\\..\\b", "C:/dir/file", "C:\\dir\\\\file", "\\dir\\file", "\\", "\\\\server\\share\\file", "\\\\server\\share\\..\\..\\file",
-    "\\\\server\\share", "\\\\?\\C:\\dir\\..\\file.", "\\\\.\\C:\\dir\\..\\file.", "C:\\dir\\nul", "nul", "NUL.txt", "con", "com1", "C:\\dir\\aL", "L\\La.dll", "a:b", "a*b", "a?b", "Q:\\dir\\file", "c:\\Dir\\File", "...", "....\\a",
+    "\\\\server\\share", "\\\\?\\C:\\dir\\..\\file.", "\\\\.\\C:\\dir\\..\\file.", "C:\\dir\\nul", "nul", "NUL.txt", "con", "com1", "C:\\dir\\a~", "~\\~a.dll", "a:b", "a*b", "a?b", "Q:\\dir\\file", "c:\\Dir\\File", "...", "....\\a",
 };
 
 void entry(void) {
@@ -126,6 +148,9 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fullpathw: start\r\n");
+    GetCurrentDirectoryA(sizeof parent, parent);
+    CreateDirectoryA("fullpathw.dir", NULL);
+    line("chdir", (DWORD)SetCurrentDirectoryA("fullpathw.dir"));
     GetCurrentDirectoryA(sizeof cwd, cwd);
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
         full(NAMES[i]);
@@ -136,8 +161,8 @@ void entry(void) {
         sized("C:\\dir\\file", 11, i);
         sized("C:\\dir\\file", 12, i);
         sized("C:\\dir\\file", 13, i);
-        sized("C:\\dir\\aL", 9, i);
-        sized("C:\\dir\\aL", 10, i);
+        sized("C:\\dir\\a~", 9, i);
+        sized("C:\\dir\\a~", 10, i);
         sized("C:\\dir\\", 40, i);
     }
     SetLastError(MARK);
@@ -147,6 +172,8 @@ void entry(void) {
     SetLastError(MARK);
     line("null", GetFullPathNameW(NULL, 8, buffer, NULL));
     line("null.error", GetLastError());
+    SetCurrentDirectoryA("..");
+    line("rmdir", (DWORD)RemoveDirectoryA("fullpathw.dir"));
     put("fullpathw: exit\r\n");
     ExitProcess(42);
 }

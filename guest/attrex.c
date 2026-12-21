@@ -3,7 +3,8 @@
  * Unity 5.6 はデータのファイルごとに PathFileExistsW で有るかを、GetFileAttributesExW(名前, 0, ...) で属性と大きさを引く。
  *
  * 自分のディレクトリに attrex.tmp (5 バイト) と attrex.dir を作り、有るもの・無いもの・無いディレクトリの中・空の名前・NULL
- * を引く。時刻は実行のたびに変わるので、FindFirstFile の代わりに GetFileTime と同じかだけを書く。
+ * を引く。C:\\ と C:\\Windows は置き場ごとに違うので、属性は GetFileAttributesW と同じかだけを書き、大きさは書かない。
+ * 時刻は実行のたびに変わるので、FindFirstFile の代わりに GetFileTime と同じかだけを書く。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -20,6 +21,7 @@ typedef struct {
 IMPORT BOOL WINAPI GetFileAttributesExW(WSTR name, DWORD level, LPVOID data);
 IMPORT BOOL WINAPI GetFileTime(HANDLE file, DWORD *creation, DWORD *access, DWORD *write);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
+IMPORT DWORD WINAPI GetFileAttributesW(WSTR name);
 IMPORT BOOL WINAPI PathFileExistsW(WSTR name);
 
 #define MARK 1234u
@@ -57,7 +59,9 @@ static void look(const char *text, DWORD level) {
     }
     put(" touched=");
     put_hex(touched);
-    if (result) {
+    if (result && text[0] == 'C') {
+        put(data.attributes == GetFileAttributesW(wide) ? " attributes=same" : " attributes=differ");
+    } else if (result) {
         put(" attributes=");
         put_hex(data.attributes);
         put(" size=");
