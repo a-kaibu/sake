@@ -14,9 +14,8 @@ jobs:
       - shell: bash
         working-directory: .probe
         run: |
-          tar xzf syn.tgz
           "/c/Program Files/LLVM/bin/clang" -O1 -w probe.c -o probe.exe -luser32 -lgdi32
-          ./probe.exe && gzip -9 out.bin && ls -l
+          ./probe.exe && gzip -6 out.bin && ls -l
       - uses: actions/upload-artifact@v4
         with:
           name: probe
