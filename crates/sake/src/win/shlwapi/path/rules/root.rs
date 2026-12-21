@@ -76,8 +76,9 @@ pub(super) fn root_drive_at(form: Form, s: &[u16]) -> bool {
 /// `\\?\Volume{GUID}` の `}` の次の位置。
 pub(super) const VOLUME_END: usize = 48;
 
-/// `\\?\Volume{GUID}` で始まる (W だけが扱う)。名前の大小は区別せず、GUID は 8-4-4-4-12 の小文字の 16 進
-/// (guest/pathgrid.h の VOLUMES。字の数か区切りが違う、`g` を含む GUID は根でない)。
+/// `\\?\Volume{GUID}` で始まる (W だけが扱う)。名前 (ASCII の大小は区別しない) と GUID の
+/// 16 進の字の大小はどの組でもよい (guest/pathgrid.h の VOLUMES。字の数か区切りが違う、`g` を含む GUID、名前に ASCII でない
+/// 字がある `\\?\VO<U+30BD>UME{..}` は根でない)。
 ///
 /// # 契約
 /// - 後: W で、`\\?\` に大小を区別しない `Volume`、`{`、8-4-4-4-12 の 16 進と `-`、`}` が続けば真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_rules_never_panic)
@@ -93,7 +94,7 @@ pub(super) fn prefixed_volume(form: Form, s: &[u16]) -> bool {
         let unit = at(s, place);
         let fits = match place {
             19 | 24 | 29 | 34 => unit == 0x2D,
-            _ => matches!(unit, 0x30..=0x39 | 0x61..=0x66),
+            _ => matches!(unit, 0x30..=0x39 | 0x41..=0x46 | 0x61..=0x66),
         };
         if !fits {
             return false;

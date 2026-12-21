@@ -9,7 +9,7 @@
  *
  * 格子の前に、一度だけの準備の後の最後のエラーを `warm=` の行に書く (下の entry)。
  *
- * 字の書き方: 0x21-0x7e は (`_` `~` `%` を除き) そのまま、空白は `_`、0 は `~`、A の 0x83 と W の U+30BD は `L`、他は
+ * 字の書き方: 0x21-0x7e は (`_` `~` `%` と、先頭の字の印と紛れる `L` を除き) そのまま、空白は `_`、0 は `~`、A の 0x83 と W の U+30BD は `L`、他は
  * `%<16 進>`。
  */
 #ifndef SAKE_GUEST_PATHGRID_H
@@ -248,7 +248,7 @@ static void put_unit(DWORD unit) {
         put("_");
     } else if (unit == LEAD) {
         put("L");
-    } else if (unit >= 0x21u && unit <= 0x7eu && unit != '_' && unit != '~' && unit != '%') {
+    } else if (unit >= 0x21u && unit <= 0x7eu && unit != '_' && unit != '~' && unit != '%' && unit != 'L') {
         one[0] = (char)unit;
         put(one);
     } else {

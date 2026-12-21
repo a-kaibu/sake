@@ -4,6 +4,8 @@
 //! 全ての行で照らして決めた。格子に無い関数を crates/sake/src/win/shlwapi/path.rs の表へ足すと、その関数は Windows と
 //! 照らさないまま動く。ここは、表の `Path...A`・`Path...W` の全てを格子が `PG(Path...)` で呼び、guest/shlwapi.def が
 //! 書き出し、三つの golden が揃っていることを確かめる (呼び出しは格子のバッファ `buf` を渡す形で探す。宣言の `PG(...)(PTCH` は数えない)。
+//! 格子の字の書き方 (put_unit) は ASCII の `L` を `%` で書く: そのまま書くと先頭の字の印 `L` と紛れ、試験が別の文字列と
+//! 照らす (`\\?\VOLUME{..}` の行で起きた)。
 
 use crate::{Repo, Report, Rule};
 
@@ -15,6 +17,9 @@ const GRID: &str = "guest/pathgrid.h";
 const DEF: &str = "guest/shlwapi.def";
 /// 格子の golden (英語版の A と W、日本語版の A)。
 const GOLDENS: [&str; 3] = ["guest/pathgrid.golden", "guest/pathgridw.golden", "guest/pathgrid.ja-golden"];
+
+/// put_unit が ASCII の `L` をそのまま書かない印。
+const ASCII_L: &str = "unit != '%' && unit != 'L')";
 
 /// 表の関数の名前 (`api!(Shlwapi, "名前"` の名前) と行。
 fn table_names(text: &str) -> Vec<(usize, &str)> {
@@ -53,6 +58,9 @@ fn path_grid(repo: &Repo, report: &mut Report) {
             report.add(TABLE, at, format!("`{name}` が {DEF} に無い (格子のゲストが import できない)"));
         }
     }
+    if !grid.contains(ASCII_L) {
+        report.add(GRID, 1, format!("put_unit が ASCII の `L` をそのまま書く (`{ASCII_L}` が無い。先頭の字の印 `L` と紛れる)"));
+    }
     for golden in GOLDENS {
         if !repo.has(golden) {
             report.add(GRID, 1, format!("{golden} が無い (格子を Windows 実機で測った出力)"));
@@ -70,6 +78,11 @@ fn unmeasured(repo: &mut Repo) {
     repo.edit(TABLE, |text| text.replace("    api!(Shlwapi, \"PathRemoveFileSpecA\"", "    api!(Shlwapi, \"PathCompactPathA\", path_remove_file_spec_a),\n    api!(Shlwapi, \"PathRemoveFileSpecA\""));
 }
 
+/// 自己試験: put_unit が ASCII の `L` をそのまま書く。
+fn ambiguous_l(repo: &mut Repo) {
+    repo.edit(GRID, |text| text.replace(" && unit != 'L')", ")"));
+}
+
 /// 自己試験: 日本語版の golden を消す。
 fn no_japanese(repo: &mut Repo) {
     repo.remove("guest/pathgrid.ja-golden");
@@ -81,5 +94,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "shlwapi のパスの関数 (win/shlwapi/path.rs の表) は全て Windows 実機の格子 guest/pathgrid.h が呼び、shlwapi.def が書き出し、英語版と日本語版の golden が揃う",
     check: path_grid,
-    breaks: &[uncalled, unmeasured, no_japanese],
+    breaks: &[uncalled, unmeasured, ambiguous_l, no_japanese],
 };

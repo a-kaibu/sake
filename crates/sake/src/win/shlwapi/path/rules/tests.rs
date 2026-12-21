@@ -29,7 +29,7 @@ fn encode(form: Form, unit: u16, out: &mut String) {
         0 => out.push('~'),
         0x20 => out.push('_'),
         _ if unit == lead(form) => out.push('L'),
-        0x21..=0x7E if !matches!(unit, 0x5F | 0x7E | 0x25) => out.push(char::from(unit.to_le_bytes()[0])),
+        0x21..=0x7E if !matches!(unit, 0x5F | 0x7E | 0x25 | 0x4C) => out.push(char::from(unit.to_le_bytes()[0])),
         _ => match form {
             Form::Wide => out.push_str(&format!("%{unit:04x}")),
             Form::Ansi(_) => out.push_str(&format!("%{unit:02x}")),
@@ -192,4 +192,20 @@ fn the_rules_match_the_windows_grids() {
         }
     }
     assert!(report.is_empty(), "{}", report.join("\n"));
+}
+
+/// 格子の字の書き方は一対一 (ASCII の `L` と先頭の字の印、`%` の 16 進が紛れない): 全ての単位を書いて戻すと同じ単位。
+#[test]
+fn the_guest_spelling_is_one_to_one() {
+    for form in [Form::Wide, Form::Ansi(CodePage::Japanese)] {
+        let last = match form {
+            Form::Wide => u16::MAX,
+            Form::Ansi(_) => 0xFF,
+        };
+        for unit in 0..=last {
+            let mut text = String::new();
+            encode(form, unit, &mut text);
+            assert_eq!(decode(form, &text), vec![unit], "{unit:#x} を {text:?} と書くと戻らない");
+        }
+    }
 }
