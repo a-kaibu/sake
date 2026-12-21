@@ -127,6 +127,7 @@ GetFullPathNameA@16
 RaiseException@16
 RtlUnwind@16
 MulDiv@12
+GetStringTypeA@20
 GetStringTypeW@16
 LCMapStringEx@36
 LCMapStringW@24
@@ -157,13 +158,16 @@ DecodePointer@4
 GlobalMemoryStatus@4
 InterlockedIncrement@4
 InterlockedDecrement@4
+InterlockedCompareExchange@12
 InterlockedExchange@8
 IsDBCSLeadByte@4
 GetLocalTime@4
 GetSystemTime@4
 CompareStringA@24
 FindFirstFileA@8
+FindFirstFileW@8
 FindNextFileA@8
+FindNextFileW@8
 FindClose@4
 GetFileAttributesW@4
 CreateFileW@28
