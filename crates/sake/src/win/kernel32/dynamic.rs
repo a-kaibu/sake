@@ -145,7 +145,7 @@ impl Windows {
         if let Some(base) = self.kernel32.table_modules.get(stem).and_then(|module| module.base) {
             return Ok(Some(base));
         }
-        let page = self.system_page(env)?.map_err(End::Limit)?;
+        let page = self.place_table_header(env)?.map_err(End::Limit)?;
         let module = self.kernel32.table_modules.get_mut(stem).ok_or(state("表の DLL の状態が無い"))?;
         module.base = Some(page.get());
         Ok(Some(page.get()))

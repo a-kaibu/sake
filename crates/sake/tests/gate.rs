@@ -4,8 +4,7 @@
 //! 確かめる (残れば `Broken::Leak` になる)。fuzz/ の `gate` は同じ入力の読み方で長く探す。
 
 use proptest::prelude::*;
-use sake::end::{End, Unsupported};
-use sake::win::cases::{Case, Kernel32Case};
+use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
@@ -124,8 +123,8 @@ fn unwinding_with_a_read_only_record_keeps_the_runtime_whole() {
     assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
 }
 
-/// sake の境界の入口は内容の無い予約で塞いである: VirtualQuery は空きと答えず、測っていない範囲として止まる
-/// (Windows ではそこは別の用途なので、答えを作らない)。64 KiB より下も予約で塞ぐが、Windows に合わせて空きと答え、
+/// sake の境界の入口は内容の無い予約で塞いである: VirtualQuery は空きと答えず、OS の DLL の関数と同じ、範囲の終わりまで続く
+/// 確定した実行できるイメージと答える (guest/vwalk.golden の kernel32.function)。64 KiB より下も予約で塞ぐが、Windows に合わせて空きと答え、
 /// 空きは上の最初の確保 (このプログラムでは 64 KiB の所) まで続く。読むのは MEMORY_BASIC_INFORMATION の欄を InterlockedExchange の
 /// 返す前の値で。
 #[test]
@@ -137,9 +136,10 @@ fn the_unusable_ranges_are_reserved_without_content() {
         ];
         execute(&program(&calls, &[0; 28])).end
     };
-    for addr in [0x7FF0_0000, 0x7FF0_F000] {
-        let want = End::Unsupported(Unsupported::Api { api: "VirtualQuery", case: Case::Kernel32(Kernel32Case::AddressInGateOrSystem) });
-        assert_eq!(query(addr, 16), want, "{addr:#x}");
+    for (addr, size) in [(0x7FF0_0000, 0x1_0000), (0x7FF0_F000, 0x1000)] {
+        for (field, value) in [(4, 0x7FF0_0000), (12, size), (16, 0x1000), (20, 0x20), (24, 0x100_0000)] {
+            assert_eq!(query(addr, field), End::Exited { code: value, exception: None }, "{addr:#x} の欄 {field}");
+        }
     }
     for (field, value) in [(16, 0x1_0000), (12, 0x1_0000)] {
         assert_eq!(query(0, field), End::Exited { code: value, exception: None }, "欄 {field}");

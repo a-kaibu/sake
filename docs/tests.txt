@@ -1425,6 +1425,8 @@ sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
+sake::guests vwalk::any_working_host_matches_windows
+sake::guests vwalk::the_default_host_matches_windows
 sake::guests waittimer::any_working_host_matches_windows
 sake::guests waittimer::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows

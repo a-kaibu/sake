@@ -335,3 +335,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - 途中の部分は終わりの点を一つだけ落とし、終わりの部分は点と空白を全て落とす。装置の名前 (`nul`・`con`・`com1`) は `\\.\` の付いた名前で、`NUL.txt` はただのファイルの名前。
 - `\\?\` の名前も `.` と `..` を畳む。NULL と空の名前は 0 と ERROR_INVALID_NAME (123)。
+
+## アドレスの全体を辿る VirtualQuery (guest/vwalk.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
+
+- 0 から答えの長さだけ進むと、隙間なく 0x7FFF0000 に着き、そこで ERROR_INVALID_PARAMETER。空きの確保の先頭・確保の時の権限・種類は 0、権限は PAGE_NOACCESS。
+- ヒープの塊 (64 バイトも 1 MiB も)・環境の写し (A・W)・TLS の表と変数・TEB・PEB・CreateDIBSection の画素・CreateStreamOnHGlobal の流れは、どれも確保の時の権限も今の権限も PAGE_READWRITE の MEM_PRIVATE。DIB の画素は 64 KiB の境の確保の先頭から始まり、長さはページに切り上げた大きさ。
+- 0x7FFE0000 の共有のページは、確保の先頭が自分の 1 ページだけの PAGE_READONLY の MEM_PRIVATE。
+- DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+- DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。

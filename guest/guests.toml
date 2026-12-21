@@ -746,6 +746,11 @@ about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
 golden = true
 
 [[guest]]
+name = "vwalk"
+about = "アドレスの全体を VirtualQuery で端から辿り、ヒープ・環境・TLS・DIB・流れ・DLL・再配置されるページの領域の種類を問うゲスト (`guest/vwalk.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
 name = "guard"
 about = "見張りのページ (PAGE_GUARD) の確定・権限の変更・例外のゲスト (`guest/guard.c`)。"
 golden = true

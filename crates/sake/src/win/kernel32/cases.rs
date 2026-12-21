@@ -3,14 +3,8 @@
 cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case, Kernel32 {
-        AddressInComObject = "COM の物の区画の中のアドレス",
-        AddressInDibPixels = "DIB セクションの画素の中のアドレス",
-        AddressInEnvironmentCopy = "環境の写しの中のアドレス",
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
-        AddressInGateOrSystem = "sake の境界の入口やシステムの範囲のアドレス",
-        AddressInHeap = "ヒープの区画の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",
-        AddressInTls = "スレッドの TLS の区画の中のアドレス",
         AddressOutsideUserRange = "利用者の範囲の外のアドレス",
         ApisetHostPathUnmeasured = "API の集まりの名前から初めて読み込む、パスを測っていない DLL",
         ApisetHostMaybeLoaded = "API の集まりの名前の行き先の DLL (combase・user32) が、測っていない DLL と一緒に読み込まれているかもしれないこと",
@@ -223,7 +217,7 @@ cases! {
         ReadConsoleOutput = "コンソールの出力からの読み出し",
         RegistryKeyHandle = "レジストリのキー・デスクトップ・ウィンドウステーションのハンドル",
         ReinitializeWaitedCriticalSection = "スレッドが待っているクリティカルセクションの初期化し直し",
-        RelocatedWritablePage = "置くときに再配置で書き換えたイメージの書き込めるページ",
+        RelocatedWritablePage = "DYNAMIC_BASE の印の無いイメージを動かして書き換えた書き込めるページ",
         ReservedLocaleArgument = "NULL でない EnumSystemLocalesEx の予約の引数",
         ResizeConsole = "コンソールのハンドルの SetEndOfFile (Windows で測っていない)",
         ResizeFixedToZero = "固定のブロックを 0 バイトにする",

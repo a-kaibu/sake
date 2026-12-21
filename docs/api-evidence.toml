@@ -1382,6 +1382,12 @@ domain = "SetWindowPos の枠を変える形"
 [[check]]
 apis = ["kernel32!VirtualQuery"]
 clauses = []
+kani = "fixed_areas_partition"
+domain = "互換層の入口・TEB と PEB・共有のページの範囲と、その間の空き (利用者の範囲の全ての番地)"
+
+[[check]]
+apis = ["kernel32!VirtualQuery"]
+clauses = []
 kani = "load_touch_marks_writable_pages"
 domain = "VirtualQuery が断る再配置で書き換えたページ"
 
