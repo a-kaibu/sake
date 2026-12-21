@@ -781,7 +781,7 @@ pub(crate) fn japanese_ansi_holds(unit: u16) {
     let bytes = ansi(&[unit], CodePage::Japanese);
     assert!(bytes.as_ref().is_some_and(|bytes| (1..=2).contains(&bytes.len())));
     if let Ok(ascii) = u8::try_from(unit) && ascii.is_ascii() {
-        assert_eq!(bytes, Some(vec![ascii]));
+        assert!(matches!(bytes.as_deref(), Some([byte]) if *byte == ascii));
     }
 }
 
