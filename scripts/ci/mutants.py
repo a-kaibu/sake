@@ -16,12 +16,14 @@
 from collections import Counter
 import datetime
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +116,31 @@ def test_filter(tests):
     return expression, packages
 
 
+def mutation_package(spec):
+    """関数を変異させる Cargo パッケージを、ファイルに最も近いマニフェストから得る。"""
+    path = ROOT / spec.partition(" ")[0]
+    for directory in path.parents:
+        manifest = directory / "Cargo.toml"
+        if manifest.is_file():
+            package = tomllib.loads(manifest.read_text(encoding="utf-8")).get("package")
+            if package:
+                return package["name"]
+        if directory == ROOT:
+            break
+    raise SystemExit(f"変異対象の Cargo パッケージが無い: {spec!r}")
+
+
+def cross_package_baseline(expression, packages):
+    """別パッケージの試験を、変異を当てる前に同じ nextest 条件で走らせる。"""
+    args = ["cargo", "nextest", "run", *[f"--package={name}" for name in packages], "-E", expression]
+    env = {**os.environ, **MUTANTS_ENV}
+    subprocess.run([*args, "--no-run"], cwd=ROOT, env=env, check=True)
+    start = time.monotonic()
+    subprocess.run([*args, "--no-tests=fail"], cwd=ROOT, env=env, check=True)
+    # cargo-mutants 27.1.0 と同じ既定値: 試験時刻の5倍、最低20秒。ビルドは先に済ませる。
+    return max(20, math.ceil(5 * (time.monotonic() - start)))
+
+
 def function_args(spec):
     """`ファイル 関数` を cargo-mutants の対象 (-f と -F) にする。関数は cargo-mutants の名前の書き方。"""
     file, sep, name = spec.partition(" ")
@@ -162,6 +189,7 @@ def run_guards(shard, count):
     allowed = ledger()
     ok = True
     tested = 0
+    baselines = {}
     for index, guard in enumerate(guard_list()):
         if index % count != shard:
             continue
@@ -170,6 +198,13 @@ def run_guards(shard, count):
             args = ["--no-config", "--test-tool", "nextest", *function_args(spec)]
             for package in packages:
                 args += ["--test-package", package]
+            # cargo-mutants 27.1.0 の baseline は --test-package ではなく、
+            # 変異した crate だけを選ぶ。試験の crate が異なる場合だけ、上で baseline を検査する。
+            if packages != [mutation_package(spec)]:
+                selection = (expression, tuple(packages))
+                if selection not in baselines:
+                    baselines[selection] = cross_package_baseline(expression, packages)
+                args += ["--baseline=skip", f"--timeout={baselines[selection]}"]
             missed, caught = mutants([*args, "--", "-E", expression], OUT / f"guard-{index}")
             found = sum(missed.values()) + sum(caught.values())
             if found == 0:
