@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間は照らさず、--update で書き直す。"""
+"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間とまだ無い関数の数は照らさず、--update で書き直す。"""
 
 import os
 import sys
@@ -15,6 +15,8 @@ steps.total 29
 frames 0
 frame_gap_wall.p50 77
 stat.jit.translated 3
+missing.count 7
+missing.called 1
 """
 
 TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\tテスト\n"
@@ -63,6 +65,14 @@ class TrialBenchTest(unittest.TestCase):
         self.run_check(update=True)
         self.write_summary(SUMMARY.replace("time.total_ns 123", "time.total_ns 999").replace("frame_gap_wall.p50 77", "frame_gap_wall.p50 1"))
         self.assertEqual(self.run_check(), 0)
+
+    def test_the_number_of_absent_imports_is_not_compared_but_the_called_ones_are(self):
+        self.run_check(update=True)
+        self.assertNotIn("missing.count", trial_bench.read_table(os.path.join(self.baselines, "abc.tsv")))
+        self.write_summary(SUMMARY.replace("missing.count 7", "missing.count 6"))
+        self.assertEqual(self.run_check(), 0)
+        self.write_summary(SUMMARY.replace("missing.called 1", "missing.called 2"))
+        self.assertEqual(self.run_check(), 1)
 
     def test_rows_must_have_nine_fields(self):
         with open(self.trials, "w", encoding="utf-8") as file:
