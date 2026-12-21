@@ -289,3 +289,14 @@ vectored_numbers_are_fresh	1	任意の使った範囲 (0 を含まない) と先
 backed_extents_stay_inside_the_file	1	任意の 64 ビットのファイルの大きさと指定した大きさ
 mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
 mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
+gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
+gdi_scan_corner	1	全ての辺の向きの符号の組
+gdi_emboldening	1	65535 までの全ての em の画素の数
+gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
+gdi_six_windows	7	全ての三つの画素の標本
+gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
+gdi_six_raised	1	全ての二つの標本の組
+gdi_coverage_level	1	全ての 32 ビットの重みつきの数
+gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
