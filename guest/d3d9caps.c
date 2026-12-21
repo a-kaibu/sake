@@ -1,0 +1,196 @@
+/*
+ * Direct3D 9 のアダプターへの問いの縦断シナリオ (d3d9 の Direct3DCreate9 と IDirect3D9)。体験版 4907 (DXUT) は起動の
+ * メニューと装置の列挙で、表示モード・GetDeviceCaps (HAL・REF・SW)・CheckDeviceType・CheckDeviceFormat・
+ * CheckDepthStencilMatch・CheckDeviceMultiSampleType を順に問う。体験版 47d8 と e155 は同じ問いで続けるかを決める。
+ *
+ * CI の Windows の描画装置 (Microsoft Basic Render Driver) の答えを全て書く。
+ */
+#include "out.h"
+#include "d3d9.h"
+
+IMPORT HANDLE WINAPI MonitorFromWindow(HWND hwnd, DWORD flags);
+
+static void *d3d;
+
+static const DWORD display[] = {22, 21, 35, 23, 24, 25, 26, 20};
+static const DWORD depths[] = {80, 73, 77, 75, 79, 71, 70, 82, 83, 15};
+
+/* 型ごとに使い道と資源の形の問いをまとめた答え (成功は 0、NOTAVAILABLE は 1、他は 2、NOAUTOGEN は 3)。 */
+static const struct {
+    DWORD usage;
+    DWORD type;
+} uses[] = {
+    {0, 3}, {0, 1}, {0, 5}, {0, 4}, {1, 1}, {1, 3}, {2, 1}, {2, 3}, {0x200, 3}, {0x200, 1}, {0x400, 3}, {0x80000, 3},
+    {0x80001, 1}, {0x20000, 3}, {0x40000, 3}, {0x10000, 3}, {0x4000, 3}, {0x100000, 3},
+};
+
+static const DWORD formats[] = {
+    20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 40, 41, 50, 51, 52, 60, 61, 62, 63, 64, 67,
+    70, 71, 73, 75, 77, 79, 80, 81, 82, 83, 100, 101, 102, 110, 111, 112, 113, 114, 115, 116, 117,
+    0x31545844, 0x32545844, 0x33545844, 0x34545844, 0x35545844, 0x59565955, 0x32595559, 0x47424752, 0x42475247, 0x3154454D,
+};
+
+static char digit(DWORD hr) {
+    if (hr == 0) {
+        return '0';
+    }
+    if (hr == 0x8876086Au) {
+        return '1';
+    }
+    return hr == 0x0876086Fu ? '3' : '2';
+}
+
+static void put_digits(char *digits, DWORD count) {
+    digits[count] = 0;
+    put(digits);
+    put("\r\n");
+}
+
+static void modes(void) {
+    DWORD i, k;
+    for (i = 0; i < sizeof display / sizeof display[0]; i++) {
+        DWORD count = SLOT(CALL2, d3d, 6)(d3d, 0, display[i]);
+        put("modes.");
+        put_hex(display[i]);
+        put(" count=");
+        put_hex(count);
+        put("\r\n");
+        for (k = 0; k <= count && k < 200; k++) {
+            DWORD mode[4];
+            DWORD hr;
+            d3d_fill(mode, 4, 0xCCCCCCCCu);
+            hr = SLOT(CALL4, d3d, 7)(d3d, 0, display[i], k, (DWORD)mode);
+            d3d_words(" mode", hr, mode, 4);
+        }
+    }
+}
+
+static void types(DWORD device) {
+    DWORD i, k;
+    char digits[64];
+    for (i = 0; i < sizeof display / sizeof display[0]; i++) {
+        for (k = 0; k < sizeof display / sizeof display[0]; k++) {
+            digits[2 * k] = digit(SLOT(CALL5, d3d, 9)(d3d, 0, device, display[i], display[k], 0));
+            digits[2 * k + 1] = digit(SLOT(CALL5, d3d, 9)(d3d, 0, device, display[i], display[k], 1));
+        }
+        put("type.");
+        put_hex(device);
+        put(" adapter=");
+        put_hex(display[i]);
+        put(" ");
+        put_digits(digits, 2 * k);
+    }
+}
+
+static void checks(DWORD device) {
+    DWORD i, k;
+    char digits[64];
+    for (i = 0; i < sizeof formats / sizeof formats[0]; i++) {
+        for (k = 0; k < sizeof uses / sizeof uses[0]; k++) {
+            digits[k] = digit(SLOT(CALL6, d3d, 10)(d3d, 0, device, D3DFMT_X8R8G8B8, uses[k].usage, uses[k].type, formats[i]));
+        }
+        put("format.");
+        put_hex(device);
+        put(" ");
+        put_hex(formats[i]);
+        put(" ");
+        put_digits(digits, k);
+    }
+}
+
+static void depth_match(void) {
+    DWORD i, k;
+    char digits[64];
+    for (i = 0; i < sizeof display / sizeof display[0]; i++) {
+        for (k = 0; k < sizeof depths / sizeof depths[0]; k++) {
+            digits[k] = digit(SLOT(CALL5, d3d, 12)(d3d, 0, 1, D3DFMT_X8R8G8B8, display[i], depths[k]));
+        }
+        put("depth ");
+        put_hex(display[i]);
+        put(" ");
+        put_digits(digits, k);
+    }
+}
+
+static void samples(void) {
+    static const DWORD targets[] = {21, 22, 23, 35, 113, 80, 77, 75, 73};
+    DWORD i, k, windowed;
+    for (i = 0; i < sizeof targets / sizeof targets[0]; i++) {
+        for (windowed = 0; windowed < 2; windowed++) {
+            put("samples ");
+            put_hex(targets[i]);
+            put(" ");
+            put_hex(windowed);
+            for (k = 0; k <= 16; k++) {
+                char text[2];
+                DWORD quality = 0xCCCCCCCCu;
+                text[0] = digit(SLOT(CALL6, d3d, 11)(d3d, 0, 1, targets[i], windowed, k, (DWORD)&quality));
+                text[1] = 0;
+                put(" ");
+                put(text);
+                put(",");
+                put_hex(quality);
+            }
+            put("\r\n");
+        }
+    }
+    line("samples.null", SLOT(CALL6, d3d, 11)(d3d, 0, 1, D3DFMT_X8R8G8B8, 1, 0, 0));
+}
+
+void entry(void) {
+    static const DWORD versions[] = {0, 1, 31, 32, 33, 0x80000020u, 0x8000001Fu, 0x80000000u, 9, 120, 220};
+    DWORD words[76];
+    DWORD i, hr;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d9caps: start\r\n");
+    for (i = 0; i < sizeof versions / sizeof versions[0]; i++) {
+        void *got;
+        SetLastError(1234);
+        got = Direct3DCreate9(versions[i]);
+        put("create.");
+        put_hex(versions[i]);
+        put("=");
+        put_hex((DWORD)(got != NULL));
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+        if (got != NULL) {
+            d3d_release("release", got);
+        }
+    }
+    d3d = Direct3DCreate9(32);
+    if (d3d == NULL) {
+        ExitProcess(1);
+    }
+    line("adapters", SLOT(CALL0, d3d, 4)(d3d));
+    d3d_fill(words, 76, 0xCCCCCCCCu);
+    hr = SLOT(CALL2, d3d, 8)(d3d, 0, (DWORD)words);
+    d3d_words("display", hr, words, 5);
+    line("display.adapter1", SLOT(CALL2, d3d, 8)(d3d, 1, (DWORD)words));
+    line("monitor", (HANDLE)SLOT(CALL1, d3d, 15)(d3d, 0) == MonitorFromWindow(NULL, 1));
+    line("monitor.adapter1", SLOT(CALL1, d3d, 15)(d3d, 1));
+    line("modes.adapter1", SLOT(CALL2, d3d, 6)(d3d, 1, D3DFMT_X8R8G8B8));
+    modes();
+    for (i = 0; i <= 5; i++) {
+        d3d_fill(words, 76, 0xCCCCCCCCu);
+        hr = SLOT(CALL3, d3d, 14)(d3d, 0, i, (DWORD)words);
+        put("caps.");
+        put_hex(i);
+        d3d_words("", hr, words, 76);
+    }
+    line("caps.adapter1", SLOT(CALL3, d3d, 14)(d3d, 1, 1, (DWORD)words));
+    for (i = 1; i <= 4; i++) {
+        types(i);
+    }
+    checks(1);
+    checks(2);
+    checks(3);
+    depth_match();
+    samples();
+    for (i = 0; i < sizeof display / sizeof display[0]; i++) {
+        d3d_words("convert", SLOT(CALL4, d3d, 13)(d3d, 0, 1, display[i], D3DFMT_X8R8G8B8), &display[i], 1);
+    }
+    d3d_release("release", d3d);
+    put("d3d9caps: end\r\n");
+    ExitProcess(42);
+}

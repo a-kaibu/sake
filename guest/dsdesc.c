@@ -111,7 +111,7 @@ void entry(void) {
     void *buffer;
     HRESULT hr;
     int i, good;
-    WORD wfx[9] = {1, 2, 44100, 0, 0xB110, 2, 4, 16, 0};
+    static WORD wfx[9] = {1, 2, 44100, 0, 0xB110, 2, 4, 16, 0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dsdesc: start\r\n");
     instance = GetModuleHandleA(NULL);
@@ -175,7 +175,7 @@ void entry(void) {
     line("coop3", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 3));
     primaries(ds, "primary", 0x24);
     primaries(ds, "primary", 0x14);
-    buffer = make(ds, "kept", 0x24, 0xE1, 0, NULL, 1);
+    buffer = make(ds, "kept", 0x24, 0xC1, 0, NULL, 1);
     if (buffer != NULL) {
         LONG value = 0x55;
         void **vt = *(void ***)buffer;

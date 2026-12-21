@@ -5,6 +5,9 @@
  * を CW_USEDEFAULT で作る。その後 SetWindowLongA で GWL_STYLE を同じ 0x00CA0000 (作るときに足された WS_CLIPSIBLINGS を
  * 外す) にし、SetWindowPos(HWND_NOTOPMOST) で旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW の順に呼び、ClipCursor(NULL) を呼ぶ。
  *
+ * CW_USEDEFAULT の置き場所は起動のたびにずれるので、SetWindowPos で置くまでの長方形は左上からの差で書く。他の窓 (IME) への
+ * メッセージは書かない。
+ *
  * 各呼び出しの答えと最後のエラー、その間に窓に届くメッセージを guest/swpmove.c と同じ書き方で全て書く。資源は guest/iconerr.rc。
  */
 #include "out.h"
@@ -45,6 +48,8 @@ IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int
 #define BLACK_BRUSH 4
 
 static int depth;
+/* 窓を決めた位置に置いたか (置くまでは長方形を左上からの差で書く)。 */
+static int placed;
 static HICON class_icon;
 
 static void put_value(const char *name, DWORD value) {
@@ -53,16 +58,24 @@ static void put_value(const char *name, DWORD value) {
     put_hex(value);
 }
 
+static POINT origin;
+
 static void put_rect(const char *name, const RECT *rect) {
     put(name);
     put("=");
-    put_hex((DWORD)rect->left);
+    put_hex((DWORD)(rect->left - origin.x));
     put(",");
-    put_hex((DWORD)rect->top);
+    put_hex((DWORD)(rect->top - origin.y));
     put(",");
-    put_hex((DWORD)rect->right);
+    put_hex((DWORD)(rect->right - origin.x));
     put(",");
-    put_hex((DWORD)rect->bottom);
+    put_hex((DWORD)(rect->bottom - origin.y));
+}
+
+/* 置くまでは `rect` の左上を長方形の原点にする。 */
+static void origin_at(const RECT *rect) {
+    origin.x = placed ? 0 : rect->left;
+    origin.y = placed ? 0 : rect->top;
 }
 
 static void indent(void) {
@@ -76,7 +89,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == 0x0164u) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -93,6 +106,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     switch (msg) {
     case WM_NCCALCSIZE:
         before = *(RECT *)lparam;
+        origin_at(&before);
         put_rect(" before", &before);
         break;
     case WM_WINDOWPOSCHANGING:
@@ -147,6 +161,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (msg == WM_NCCALCSIZE) {
         put_rect(" after", (RECT *)lparam);
     }
+    origin.x = 0;
+    origin.y = 0;
     put("\r\n");
     return result;
 }
@@ -155,9 +171,8 @@ static void pump(HWND window) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u) {
+        if (msg.message < 0xC000u && msg.hwnd == window) {
             put_value("peek", msg.message);
-            put_value(" same", msg.hwnd == window);
             put("\r\n");
         }
         depth++;
@@ -170,7 +185,10 @@ static void rects(const char *name, HWND window) {
     RECT got;
     put(name);
     GetWindowRect(window, &got);
+    origin_at(&got);
     put_rect(" window", &got);
+    origin.x = 0;
+    origin.y = 0;
     GetClientRect(window, &got);
     put_rect(" client", &got);
     put_value(" style", (DWORD)GetWindowLongA(window, -16));
@@ -280,6 +298,7 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     rects("restyled", window);
+    placed = 1;
     place("move", window, want.right - want.left, want.bottom - want.top, 0);
     SetLastError(MARK);
     done = ClipCursor(NULL);

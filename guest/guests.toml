@@ -2186,3 +2186,28 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "loadusp"
+about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dsdesc"
+about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxutwin"
+about = "Direct3D 9 の枠組み (DXUT) が窓を作って様式を戻し、置き直して見せるまでの呼び出しと通知のゲスト (`guest/dxutwin.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9caps"
+about = "Direct3DCreate9 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d9caps.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9init"
+about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
+golden = true
