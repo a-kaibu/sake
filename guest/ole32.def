@@ -8,4 +8,3 @@ CreateStreamOnHGlobal@12
 CoGetMalloc@8
 OleInitialize@4
 OleUninitialize@0
-CoCreateInstance@20

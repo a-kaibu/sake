@@ -589,7 +589,7 @@ verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.g
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "属性は FILE_ATTRIBUTE_NORMAL・FILE_ATTRIBUTE_ARCHIVE・FILE_ATTRIBUTE_TEMPORARY を受け、作ったファイル (CREATE_ALWAYS で置き換えたものも) は FILE_ATTRIBUTE_TEMPORARY を属性に持つ。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。属性と旗は 0・FILE_ATTRIBUTE_NORMAL と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。"
+contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -911,7 +911,7 @@ verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other", "createdc
 [[api]]
 module = "kernel32"
 name = "DeleteFileA"
-contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。"
+contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。読み取り専用のファイルは ERROR_ACCESS_DENIED で消さない (隠し・システムは消す)。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
@@ -923,7 +923,7 @@ verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.
 [[api]]
 module = "kernel32"
 name = "MoveFileA"
-contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。"
+contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。移したファイルは FILE_ATTRIBUTE_ARCHIVE を足した属性を持ち、ディレクトリは属性を変えない (読み取り専用のファイルとディレクトリも移す)。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
@@ -934,7 +934,7 @@ verified = ["movecopy.golden: move.absent, move.exists, move.missing, move.same,
 [[api]]
 module = "kernel32"
 name = "MoveFileExA"
-contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。"
+contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。読み取り専用のファイルは置き換えず ERROR_ACCESS_DENIED (隠しは置き換える)。"
 unsupported = [
     "Kernel32Case::MoveFlagsUnmeasured",
     "Kernel32Case::NullName",
@@ -947,13 +947,60 @@ verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, 
 [[api]]
 module = "kernel32"
 name = "CopyFileA"
-contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。"
+contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
 verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
+
+
+[[api]]
+module = "kernel32"
+name = "SetFileAttributesA"
+contract = "名前の属性を変えて TRUE (最後のエラーは変えない)。READONLY・HIDDEN・SYSTEM・ARCHIVE・TEMPORARY・OFFLINE・NOT_CONTENT_INDEXED・NO_SCRUB_DATA・PINNED・UNPINNED を残し、他 (NORMAL・DIRECTORY・COMPRESSED・知らない立つ所) は捨てる (残るものが無いファイルは NORMAL)。ディレクトリへ TEMPORARY を渡せば ERROR_INVALID_PARAMETER、区切りで終わるファイルの名前は ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND で FALSE。開いているファイルにも変える (開いたハンドルはそのまま書ける)。sake の記憶域は属性を持たないので実行の間だけ覚える。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::PathWithoutName",
+]
+verified = ["fileattr.golden: attr.created, attr.readonly, attr.normal, attr.zero, attr.hidden_system, attr.archive, attr.temporary, attr.normal_with_others, attr.directory_bit, attr.compressed_bit, attr.not_indexed, attr.offline, attr.unknown_bit, attr.missing, attr.missing_dir, attr.dir_readonly, attr.dir_normal, attr.dir_hidden, attr.dir_zero, bit.b00, bit.b01, bit.b02, bit.b03, bit.b04, bit.b05, bit.b06, bit.b07, bit.b08, bit.b09, bit.b10, bit.b11, bit.b12, bit.b13, bit.b14, bit.b15, bit.b16, bit.b17, bit.b18, bit.b19, bit.b20, bit.b21, bit.b22, bit.b23, bit.b24, bit.b25, bit.b26, bit.b27, bit.b28, bit.b29, bit.b30, bit.b31, open.exclusive.readonly, name.trailing_slash, name.empty, name.dot_dir, combo.dir_temporary_readonly, combo.dir_temporary_normal, combo.file_normal_hidden"]
+
+[[api]]
+module = "kernel32"
+name = "GetDiskFreeSpaceA"
+contract = "sake の機械の C: (512 バイトのセクタ 8 つのクラスタ、全て 16M 個、空き 8M 個) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。NULL・C: の根 (\\・C:・C:\\・c:\\・C:/・\\\\?\\C:\\)・在るディレクトリ (相対でも、区切りで終わらなくても) は C:。空の名前と C: でないドライブは ERROR_PATH_NOT_FOUND、ファイルは ERROR_DIRECTORY、無いディレクトリは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE。"
+unsupported = [
+    "Kernel32Case::DiskFreeUnmeasuredName",
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+]
+verified = ["fileattr.golden: disk.null, disk.root, disk.lower, disk.no_slash, disk.dot, disk.subdir, disk.missing_drive, disk.missing_dir, disk.ex_only_total, disk.ex_all_null, disk.only_sectors, disk.only_clusters, disk.file, disk.rel_dir_no_slash, disk.rel_dir_slash, disk.windows_no_slash, disk.empty, disk.forward_slash, disk.backslash_only, disk.long_prefix, disk.missing_deeper, disk.missing_relative"]
+
+[[api]]
+module = "kernel32"
+name = "GetDiskFreeSpaceExA"
+contract = "GetDiskFreeSpaceA と同じ C: の使える空き・全体・空きのバイト (使える空きは空きと同じ、クラスタの数 × クラスタの大きさ) を NULL でない出し先へ書いて TRUE。名前の答えは GetDiskFreeSpaceA と同じで、無いディレクトリだけ ERROR_PATH_NOT_FOUND。"
+unsupported = [
+    "Kernel32Case::DiskFreeUnmeasuredName",
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+]
+verified = ["fileattr.golden: disk.null.ex, disk.root.ex, disk.lower.ex, disk.no_slash.ex, disk.dot.ex, disk.subdir.ex, disk.missing_drive.ex, disk.missing_dir.ex, disk.file.ex, disk.rel_dir_no_slash.ex, disk.rel_dir_slash.ex, disk.windows_no_slash.ex, disk.empty.ex, disk.forward_slash.ex, disk.backslash_only.ex, disk.long_prefix.ex, disk.missing_deeper.ex, disk.missing_relative.ex"]
 
 [[api]]
 module = "kernel32"
@@ -1223,6 +1270,21 @@ name = "FileTimeToLocalFileTime"
 contract = "UTC の FILETIME からホストの今のずれ (分) を引いて書き、TRUE。64 ビットで回る。最後のエラーは変えない。"
 unsupported = []
 verified = ["clock.golden: local.now, local.now.back, local.fixed, local.fixed.back"]
+
+
+[[api]]
+module = "kernel32"
+name = "LocalFileTimeToFileTime"
+contract = "地方時の FILETIME にホストの今のずれ (分) を足して書き、TRUE (FileTimeToLocalFileTime の逆、64 ビットで回る、入れ物と出し先は同じでもよい)。最後のエラーは変えない。"
+unsupported = []
+verified = ["fileattr.golden: local.fixed, local.zero_high, local.large, local.same_buffer"]
+
+[[api]]
+module = "kernel32"
+name = "CompareFileTime"
+contract = "二つの FILETIME を 64 ビットの符号なしの値として比べ、小さければ -1、等しければ 0、大きければ 1。最後のエラーは変えない。"
+unsupported = []
+verified = ["fileattr.golden: compare.equal, compare.low_less, compare.low_greater, compare.high_less, compare.high_greater, compare.top_bit, compare.low_top_bit, compare.zero, compare.max"]
 
 [[api]]
 module = "kernel32"
@@ -1687,7 +1749,7 @@ verified = ["headless.golden: thread.code.ok, thread.code"]
 [[api]]
 module = "kernel32"
 name = "GetFileAttributesA"
-contract = "FILE_ATTRIBUTE_TEMPORARY で作ったファイル (閉じた後も) は FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_TEMPORARY (0x120)。根 (C:\\) は隠し・システム・ディレクトリ (0x16)、ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
+contract = "根 (C:\\) は隠し・システム・ディレクトリ (0x16)。ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10) と SetFileAttributesA で付けた属性、ファイルは作るか写すか変えたときの属性 (sake の記憶域は属性を持たないので実行の間だけ覚え、覚えていないファイルは Windows で新しく作ったファイルと同じ FILE_ATTRIBUTE_ARCHIVE の 0x20、属性の無いファイルは FILE_ATTRIBUTE_NORMAL の 0x80)。区切りで終わるファイルの名前は ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。成功は最後のエラーを変えない。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
@@ -5311,7 +5373,7 @@ verified = ["semaphore.golden: release, release.full, release.over, release.zero
 [[api]]
 module = "kernel32"
 name = "RemoveDirectoryA"
-contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。"
+contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。読み取り専用のディレクトリは ERROR_ACCESS_DENIED で消さない。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",

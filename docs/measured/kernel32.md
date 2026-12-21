@@ -255,3 +255,40 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   は FALSE なら 32、TRUE なら 80。元を排他で開いていれば 32 で先は作らない。元を読みだけ共有 (書き手でも) なら写せる。先を読み書き共有で
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
+
+## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。
+  どちらも最後のエラーを変えない。
+- GetDiskFreeSpaceA・ExA は成功で最後のエラーを変えない。NULL・`\`・`C:`・`C:\`・`c:\`・`C:/`・`\\?\C:\`・在るディレクトリ (相対でも、
+  区切りで終わらなくても) は答える。出し先は NULL でもよい。A のクラスタの数は 2 GiB で丸めない (Ex の全体 = クラスタ × クラスタの大きさ)。
+  無いドライブ 3/3、無いディレクトリ A 2 / Ex 3、途中が無ければ 3/3、ファイル 0x10b、空の名前 3。
+- SetFileAttributesA は成功で最後のエラーを変えない。ファイルに残る立つ所は 1・2・4・0x20・0x100・0x1000・0x2000・0x20000・0x80000・0x100000
+  で、他 (0x10・0x80・0x800・知らないもの) は捨てる。何も残らなければ GetFileAttributesA は 0x80、0x80 と他を渡せば他だけ。ディレクトリも同じで
+  0x10 を持ち、0x100 を含めば 87。区切りで終わるファイルの名前は 0x10b (GetFileAttributesA も)。開いているファイルにも変えられ、ハンドルは書ける。
+- 作る: 新しいファイルは渡した 1・2・4・0x100・0x1000 と 0x20 を持つ (0x2000 は残らない)。CREATE_ALWAYS で在るファイルを開くと前の属性に足す
+  (183)。隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開けば 5。TRUNCATE_EXISTING と SetEndOfFile はすぐ 0x20 を足し、
+  WriteFile は閉じたときに足す (書いた直後はまだ)。開くだけ・OPEN_ALWAYS・OPEN_EXISTING は変えない。
+- 読み取り専用: 書く・CREATE_ALWAYS・TRUNCATE_EXISTING・OPEN_ALWAYS で書くのは 5、読むのはよい。DeleteFileA 5 (隠し・システムは消せる)。
+  MoveFileA は移せて 0x20 が足る。MoveFileExA の置き換え先なら 5 (隠しは置き換えられる)。CopyFileA の先なら 5、隠し・システムの先も 5、
+  bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
+  RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
+- FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
+
+- CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
+- 最初は番号 0 の "[System Process]" (親 0、優先度 0)、次は番号 4 の "System" (親 0、優先度 8)。普通の優先度の自分は 8。
+- Process32First・Process32Next は成功して最後のエラーを変えない。dwSize と、szExeFile の終わりの 0 の後は書かない。まだ読んでいない写しの Process32Next は最初の項目。写しごとに位置を持つ。
+- 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
+- WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
+- 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
+
+- KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
+- 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
+
+- 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。

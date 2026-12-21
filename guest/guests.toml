@@ -2236,3 +2236,8 @@ golden = true
 name = "dsdesc7"
 about = "DirectSoundCreate の装置の、DirectX 7 の 0x24 バイトの DSBUFFERDESC と一次バッファの旗を確かめるゲスト (`guest/dsdesc7.c`、体験版 0b71)。"
 golden = true
+
+[[guest]]
+name = "fileattr"
+about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
+golden = true

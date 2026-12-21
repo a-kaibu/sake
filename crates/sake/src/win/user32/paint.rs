@@ -85,6 +85,7 @@ impl Dcs {
     /// # 契約
     /// - 拒む: 渡していないか、もう返した `dc` は `None`
     /// - 後: 渡して返していない `dc` のウィンドウと出どころ @test(sake::guests endstray::the_default_host_matches_windows)
+    #[must_use]
     pub fn get(&self, dc: Hgdi) -> Option<WindowDc> {
         self.given.get(&dc).copied()
     }

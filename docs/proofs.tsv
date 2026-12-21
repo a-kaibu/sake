@@ -279,3 +279,13 @@ toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有
 toolhelp_positions	1	写しの項目の数と位置の全ての値
 unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 ビットの値
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+local_and_utc_round_trip	1	任意の u64 の FILETIME と i32 のずれ (分)
+file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
+attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
+attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
+read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
+create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方・旗と書くかどうか
+copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
+set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
+drive_names	5	3 バイトまでの全ての名前

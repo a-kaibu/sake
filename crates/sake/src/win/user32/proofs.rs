@@ -557,7 +557,9 @@ fn user_end_paint() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_paint_erase_left() {
-    let [visible, erase, empty]: [bool; 3] = kani::any();
+    let visible: bool = kani::any();
+    let erase: bool = kani::any();
+    let empty: bool = kani::any();
     let left = crate::win::user32::paint::erase_left(visible, erase, empty);
     assert_eq!(left, visible && erase && !empty);
     assert!(!left || !empty);
