@@ -11,6 +11,9 @@
 //! - 無い操作 (0x7FFF) と 0x78・0x7A・0x7C は ERROR_CALL_NOT_IMPLEMENTED、0x5C は ERROR_INVALID_PARAMETER で FALSE。
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
+//! - スクリーンセーバーの設定 (guest/spisaver.golden、[`saver`]) は他と違う。SPI_GETSCREENSAVEACTIVE はどの fWinIni でも TRUE。
+//!   SPI_SETSCREENSAVEACTIVE は受けて TRUE を返すが、スクリーンセーバーの選ばれていない機械では読む値は 0 のまま変わらず、
+//!   SPIF_SENDCHANGE を付けても呼んだスレッドのウィンドウに WM_SETTINGCHANGE は届かない。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -21,7 +24,7 @@ use super::frame::Once;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::Reply;
+use crate::win::{Reply, state};
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
@@ -131,6 +134,93 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
     Ok(sized(words))
 }
 
+/// SPI_GETSCREENSAVEACTIVE。
+const SAVER_GET: u32 = 0x10;
+/// SPI_SETSCREENSAVEACTIVE。
+const SAVER_SET: u32 = 0x11;
+/// SPIF_SENDCHANGE。
+const SEND_CHANGE: u32 = 2;
+/// SPI_GETSCREENSAVEACTIVE で測った fWinIni の最も大きい値 (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)。
+const SAVER_GET_FLAGS: u32 = 3;
+/// SPI_SETSCREENSAVEACTIVE で測った、BOOL でない uiParam。
+const SAVER_NOT_BOOL: u32 = 5;
+
+/// スクリーンセーバーの設定の操作の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Saver {
+    /// 今の設定を書いて TRUE。
+    Read,
+    /// 書く先が無い: 最後のエラーを ERROR_NOACCESS にして FALSE。
+    NoPlace,
+    /// 変える求めを受けて TRUE。
+    Accepted,
+    /// 変える求めを断って FALSE。
+    Refused,
+}
+
+/// SystemParametersInfoA(`action`, `param`, 出力先 (`null` なら NULL), `flags`) の、スクリーンセーバーの設定としての結果。
+///
+/// # 契約
+/// - 拒む: 読む操作の 0 でない uiParam、3 を超える fWinIni、NULL の出力先と 0 でない fWinIni の組、変える操作の SPIF_UPDATEINIFILE (利用者の設定をレジストリに書く) と、0・1・5 でない uiParam (測っていない) は、その場合
+/// - 後: 他の操作なら `None`。読む操作は [`Saver::Read`] か (NULL なら) [`Saver::NoPlace`]、変える操作は uiParam が 0 か 1 なら [`Saver::Accepted`]、5 なら [`Saver::Refused`] (出力先は見ない) @test(sake::guests spisaver::the_default_host_matches_windows) @kani(user_saver)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, bool, u32) -> Result<Option<Saver>, User32Case>)]
+pub(in crate::win::user32) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Result<Option<Saver>, User32Case> {
+    match action {
+        SAVER_GET if param != 0 => Err(User32Case::UnmeasuredUiParam),
+        SAVER_GET if flags > SAVER_GET_FLAGS || (null && flags != 0) => Err(User32Case::UnmeasuredWinIni),
+        SAVER_GET => Ok(Some(if null { Saver::NoPlace } else { Saver::Read })),
+        SAVER_SET if flags & !SEND_CHANGE != 0 => Err(User32Case::UnmeasuredWinIni),
+        SAVER_SET => match param {
+            0 | 1 => Ok(Some(Saver::Accepted)),
+            SAVER_NOT_BOOL => Ok(Some(Saver::Refused)),
+            _ => Err(User32Case::UnmeasuredUiParam),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// スクリーンセーバーの設定の結果 `saver` の答え。
+///
+/// # 契約
+/// - 拒む: 表に SPI_GETSCREENSAVEACTIVE の行が無ければ `None`
+/// - 後: 読めば表の今の設定の語を書く TRUE、書く先が無ければ ERROR_NOACCESS の FALSE、変えれば何も書かず最後のエラーを変えない成否 @test(sake::guests spisaver::the_default_host_matches_windows)
+fn saver_answer(saver: Saver) -> Option<Answer> {
+    let quiet = |ok| Answer { offset: 0, words: &[], ok, error: None };
+    match saver {
+        Saver::Read => SPI_SIMPLE.iter().find(|simple| simple.action == SAVER_GET).map(|simple| Answer { offset: 0, words: simple.words, ok: true, error: None }),
+        Saver::NoPlace => Some(Answer { offset: 0, words: &[], ok: false, error: Some(WinError::NOACCESS) }),
+        Saver::Accepted => Some(quiet(true)),
+        Saver::Refused => Some(quiet(false)),
+    }
+}
+
+/// fWinIni `flags` を付けた読む操作の答え。
+///
+/// # 契約
+/// - 拒む: [`answer`] の拒むもの、測っていない 0 でない fWinIni、失敗する操作の 0 でない fWinIni なら `End`
+/// - 後: [`answer`] の答え。fWinIni が 0 でなければ成否だけを測ったものに替える @test(the_spi_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32, u32) -> Result<Answer, End>)]
+fn flagged(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32, flags: u32) -> Result<Answer, End> {
+    const API: &str = "SystemParametersInfoA";
+    let mut answer = answer(ctx, action, param, out)?;
+    if flags != 0 {
+        let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
+            return Err(unsupported(API, User32Case::UnmeasuredWinIni));
+        };
+        if answer.error.is_some() || !answer.ok {
+            return Err(unsupported(API, User32Case::NonzeroWinIniOnFailure));
+        }
+        answer.ok = ok;
+    }
+    Ok(answer)
+}
+
 /// 操作の答えを決める。
 ///
 /// # 契約
@@ -177,7 +267,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// SystemParametersInfoA。
 ///
 /// # 契約
-/// - 拒む: 測っていない fWinIni、[`answer`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
+/// - 拒む: [`saver`] と [`flagged`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
@@ -187,19 +277,13 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
-    let mut answer = answer(ctx, action, param, out)?;
-    if flags != 0 {
-        let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
-            return Err(unsupported(API, User32Case::UnmeasuredWinIni));
-        };
-        if answer.error.is_some() || !answer.ok {
-            return Err(unsupported(API, User32Case::NonzeroWinIniOnFailure));
-        }
-        answer.ok = ok;
-    }
+    let answer = match saver(action, param, out == 0, flags).map_err(|case| unsupported(API, case))? {
+        Some(saver) => saver_answer(saver).ok_or(state("SPI_GETSCREENSAVEACTIVE の行が無い"))?,
+        None => flagged(ctx, action, param, out, flags)?,
+    };
     let once = ctx.dll().metrics;
     let called = match once.called() {
-        Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
+        Once::Pending if (SPI_FIRST.contains(&action) || action == SAVER_GET) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
         Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,

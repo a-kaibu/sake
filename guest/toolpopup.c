@@ -4,7 +4,7 @@
  * TPUtilWindow をこの様式で持ち主なしに作り、SetWindowLongA(GWL_WNDPROC) で手続きを替え、アプリのウィンドウ (様式 0x84CA0000、
  * 大きさ 0) を SetWindowPos (NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | SHOWWINDOW) で見せる。
  *
- * それぞれの答え、最後のエラー (前に 1234)、届いたメッセージ、長方形と様式を書く。
+ * 手続きは受けたときの最後のエラーを保つ (書き出しが変えないように)。それぞれの答え、最後のエラー (前に 1234)、届いたメッセージ、長方形と様式を書く。
  */
 #include "out.h"
 #include "user.h"
@@ -40,11 +40,15 @@ static void words(const char *name, const DWORD *at, int count) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (!logging || msg == 0x007Fu || msg >= 0xC000u) {
+    DWORD error = GetLastError();
+    if (!logging || msg >= 0xC000u) {
+        SetLastError(error);
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put_value("  msg", msg);
     if (msg == 0x0046u || msg == 0x0047u) {
+        put_value(" error", error);
+        put_value(" after", ((const DWORD *)lparam)[1] != 0);
         words(" pos", (const DWORD *)lparam + 2, 5);
     } else if (msg == 0x0083u) {
         put_value(" wparam", wparam);
@@ -53,15 +57,21 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         const CREATESTRUCTA *cs = (const CREATESTRUCTA *)lparam;
         put_value(" style", (DWORD)cs->style);
         put_value(" ex_style", cs->ex_style);
-    } else if (msg == 0x0003u || msg == 0x0005u || msg == 0x0018u) {
+    } else if (msg == 0x0003u || msg == 0x0005u || msg == 0x0018u || msg == 0x007Fu) {
         put_value(" wparam", wparam);
         put_value(" lparam", (DWORD)lparam);
     }
     put("\r\n");
+    SetLastError(error);
     result = DefWindowProcA(hwnd, msg, wparam, lparam);
+    error = GetLastError();
     put_value("  end", msg);
     put_value(" result", (DWORD)result);
+    if (msg == 0x0046u || msg == 0x0047u) {
+        put_value(" error", error);
+    }
     put("\r\n");
+    SetLastError(error);
     return result;
 }
 

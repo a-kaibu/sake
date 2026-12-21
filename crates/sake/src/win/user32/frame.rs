@@ -58,6 +58,8 @@ const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILD
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
+/// WS_EX_TOOLWINDOW (枠の無いポップアップでは作るときのメッセージも長方形も変えない。Windows 実機 guest/toolpopup.golden)。
+const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 /// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
 /// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す)。
 const FRAME_NEUTRAL_EX: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
@@ -734,8 +736,8 @@ pub struct Placement {
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
     let overlapped = style & WS_POPUP == 0;
-    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。
-    if ex_style & !FRAME_NEUTRAL_EX != 0 || (ex_style != 0 && !overlapped) {
+    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。
+    if ex_style & !FRAME_NEUTRAL_EX != 0 && overlapped {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
@@ -755,7 +757,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
         // 最大化のボタン・大きさを変える枠を足したもの (guest/popsized.golden の maximizable・thick) も同じく WS_EX_WINDOWEDGE を
         // 足し、大きさを変える枠のあるものだけが WM_GETMINMAXINFO を受ける。
-        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
+        let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(API, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
         return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max });
@@ -764,24 +766,26 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
     Ok(Placement { style, ex_style, rect, overlapped, min_max: true })
 }
 
-/// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
+/// ポップアップの様式 `style` と渡した拡張の様式 `ex_style` の、作ったウィンドウの拡張の様式と、WM_GETMINMAXINFO を送るか。
 ///
 /// # 契約
-/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
-/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain) @test(sake::guests popsized::the_default_host_matches_windows) @kani(user_popup_frame)
+/// - 拒む: 枠の無いものの WS_EX_TOOLWINDOW の他の拡張の様式と、枠のあるものの全ての拡張の様式は `ExtendedStyle`。WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外は `OtherThanHiddenPopup` (どちらも Windows で測っていない)
+/// - 後: 枠の無いものは渡した拡張の様式 (0 か WS_EX_TOOLWINDOW) と偽 @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain) @test(sake::guests popsized::the_default_host_matches_windows) @kani(user_popup_frame)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
-#[must_use]
-pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
+#[flux_rs::spec(fn(u32, u32) -> Result<(u32, bool), User32Case>)]
+pub(in crate::win::user32) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool), User32Case> {
     let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+    if ex_style != 0 && !(body == 0 && ex_style == WS_EX_TOOLWINDOW) {
+        return Err(User32Case::ExtendedStyle);
+    }
     if body == 0 {
-        return Some((0, false));
+        return Ok((ex_style, false));
     }
     if body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
-        return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
+        return Ok((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
     }
-    None
+    Err(User32Case::OtherThanHiddenPopup)
 }
 
 /// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
