@@ -193,6 +193,14 @@ register_batch gdi-device-1 \
     win::gdi32::proofs::gdi_halftone_flags \
     win::gdi32::text::fontfile::proofs::gdi_font_file_flags
 
+register_batch kernel-lookup-1 \
+    win::kernel32::dynamic::proofs::proc_lookup_decision \
+    win::kernel32::dynamic::proofs::module_lookup_decisions \
+    win::kernel32::event::proofs::event_mark_counts \
+    win::kernel32::find::proofs::find_dot_entries \
+    win::kernel32::fls::proofs::fls_index_rules \
+    win::kernel32::folders::proofs::directory_name_answer
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
