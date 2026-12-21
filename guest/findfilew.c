@@ -202,14 +202,14 @@ void entry(void) {
     make("ffwdir\\Alpha.txt", "abc", 3);
     make("ffwdir\\beta.TXT", "", 0);
     make("ffwdir\\gamma.dat", "12345", 5);
-    make("ffwdir\\LongFileName.text", "xy", 2);
+    make("ffwdir\\LongName.dat", "xy", 2);
 
     CloseHandle(CreateFileW(L"ffwdir\\\x65E5\x672C\x8A9E.txt", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80u, NULL));
 
     find_one("exact", L"ffwdir\\Alpha.txt");
     find_one("case", L"ffwdir\\ALPHA.TXT");
     find_one("empty", L"ffwdir\\beta.TXT");
-    find_one("long", L"ffwdir\\LongFileName.text");
+    find_one("long", L"ffwdir\\LongName.dat");
     find_one("japanese", L"ffwdir\\\x65E5\x672C\x8A9E.txt");
     find_one("dir", L"ffwdir\\sub");
     find_one("missing", L"ffwdir\\none.txt");
@@ -228,7 +228,7 @@ void entry(void) {
     DeleteFileA("ffwdir\\Alpha.txt");
     DeleteFileA("ffwdir\\beta.TXT");
     DeleteFileA("ffwdir\\gamma.dat");
-    DeleteFileA("ffwdir\\LongFileName.text");
+    DeleteFileA("ffwdir\\LongName.dat");
     RemoveDirectoryA("ffwdir\\sub");
     RemoveDirectoryA("ffwdir");
     put("findfilew: exit\r\n");

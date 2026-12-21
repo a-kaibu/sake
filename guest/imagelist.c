@@ -40,6 +40,7 @@ typedef struct {
     RECT rect;
 } IMAGEINFO;
 
+IMPORT int WINAPI GetDIBits(HDC dc, HBITMAP bitmap, UINT start, UINT lines, void *bits, void *info, UINT usage);
 IMPORT HANDLE WINAPI ImageList_Read(Stream *stream);
 IMPORT BOOL WINAPI ImageList_Destroy(HANDLE list);
 IMPORT int WINAPI ImageList_GetImageCount(HANDLE list);
@@ -58,6 +59,10 @@ static DWORD at;
 static BOOL loud;
 /* 流れの終わりで S_OK と少ないバイト数を返すか、E_FAIL を返すか。 */
 static LONG short_answer;
+/* 画素の上の 8 ビット。 */
+static BYTE high;
+/* 流れの後ろに足すバイトの数。 */
+static DWORD tail;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -255,7 +260,7 @@ static void put_bitmap(DWORD width, DWORD height, DWORD bpp) {
         w32(i * (0x00FFFFFFu / (colors - 1)));
     }
     for (i = 0; i < row * height; i++) {
-        data[size++] = (bpp == 32 && (i & 3) == 3) ? 0 : (BYTE)(i * 7 + (i >> 5));
+        data[size++] = (bpp == 32 && (i & 3) == 3) ? high : (BYTE)(i * 7 + (i >> 5));
     }
 }
 
@@ -266,6 +271,40 @@ static void whole(const Head *head, DWORD bpp) {
     if (head->flags & ILC_MASK) {
         put_bitmap(head->cx * 4, head->cy * rows, 1);
     }
+}
+
+/* 画素を 32 ビットで GetDIBits で読み、行ごとの初めの三つの画素と全ての画素の要約を書く。 */
+static void show_pixels(HBITMAP bitmap, LONG width, LONG height) {
+    static BITMAPINFO256 info;
+    static DWORD pixels[64 * 144];
+    HDC dc = CreateCompatibleDC(NULL);
+    LONG x;
+    LONG y;
+    int got;
+    info.header.size = sizeof(BITMAPINFOHEADER);
+    info.header.width = width;
+    info.header.height = -height;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    info.header.compression = BI_RGB;
+    got = GetDIBits(dc, bitmap, 0, (UINT)height, pixels, &info, DIB_RGB_COLORS);
+    put_value("  lines", (DWORD)got);
+    put("\r\n");
+    for (y = 0; y < height; y++) {
+        DWORD hash = 2166136261u;
+        for (x = 0; x < width; x++) {
+            hash = (hash ^ pixels[y * width + x]) * 16777619u;
+        }
+        put("  ");
+        put_hex(pixels[y * width]);
+        put(" ");
+        put_hex(pixels[y * width + 1]);
+        put(" ");
+        put_hex(pixels[y * width + 2]);
+        put_value(" hash", hash);
+        put("\r\n");
+    }
+    DeleteDC(dc);
 }
 
 static void show_bitmap(const char *name, HBITMAP bitmap) {
@@ -284,21 +323,7 @@ static void show_bitmap(const char *name, HBITMAP bitmap) {
     put_value(" bpp", shape.bits_pixel);
     put_value(" bits", shape.bits != NULL);
     put("\r\n");
-    if (shape.bits != NULL && shape.bits_pixel == 32) {
-        const DWORD *pixels = (const DWORD *)shape.bits;
-        int x;
-        int y;
-        for (y = 0; y < shape.height; y++) {
-            DWORD hash = 2166136261u;
-            for (x = 0; x < shape.width; x++) {
-                hash = (hash ^ pixels[y * shape.width + x]) * 16777619u;
-            }
-            put_value("  row", (DWORD)y);
-            put_value(" first", pixels[y * shape.width]);
-            put_value(" hash", hash);
-            put("\r\n");
-        }
-    }
+    show_pixels(bitmap, shape.width, shape.height);
 }
 
 static void show_info(HANDLE list, int index) {
@@ -331,8 +356,12 @@ static void read_list(const char *name, DWORD bytes, BOOL detail) {
     int cx = 77;
     int cy = 77;
     BOOL got;
+    DWORD i;
     if (bytes != KEEP) {
         size = bytes;
+    }
+    for (i = 0; i < tail; i++) {
+        data[size++] = (BYTE)(0x11u * (i % 15 + 1));
     }
     at = 0;
     loud = detail;
@@ -345,6 +374,7 @@ static void read_list(const char *name, DWORD bytes, BOOL detail) {
     put_value(" error", GetLastError());
     put_value(" at", at);
     put("\r\n");
+    loud = FALSE;
     if (list == NULL) {
         return;
     }
@@ -433,6 +463,36 @@ void entry(void) {
         }
     }
     line("full", full);
+    whole(&SMALL, 32);
+    read_list("end.fail", KEEP, TRUE);
+    short_answer = 1;
+    whole(&SMALL, 32);
+    read_list("end.false", KEEP, FALSE);
+    short_answer = 0;
+    for (tail = 1; tail <= 64; tail += tail == 1 ? 21 : 42) {
+        whole(&SMALL, 32);
+        read_list("tail", KEEP, TRUE);
+    }
+    tail = 0;
+    high = 0x80;
+    whole(&SMALL, 32);
+    read_list("alpha", KEEP, TRUE);
+    high = 0;
+    whole(&SMALL, 24);
+    read_list("bpp24", KEEP, TRUE);
+    whole(&SMALL, 8);
+    read_list("bpp8", KEEP, TRUE);
+    head = SMALL;
+    head.flags = 0x0021u;
+    whole(&head, 32);
+    read_list("flags.color32_mask.detail", KEEP, TRUE);
+    head.flags = 0x0020u;
+    whole(&head, 32);
+    read_list("flags.color32.detail", KEEP, TRUE);
+    head = SMALL;
+    head.count = 10;
+    whole(&head, 32);
+    read_list("count.over", KEEP, TRUE);
     SetLastError(MARK);
     line("null.size", (DWORD)ImageList_GetIconSize(NULL, &cx, &cy));
     line("null.size.error", GetLastError());

@@ -139,3 +139,5 @@ AddFontResourceExW@12
 RemoveFontResourceExW@12
 GetTextMetricsW@8
 GetGlyphOutlineW@28
+GetOutlineTextMetricsA@12
+GetTextExtentPoint32W@16

@@ -40,6 +40,7 @@ IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 #define WM_SETCURSOR 0x0020u
 #define WM_GETOBJECT 0x003Du
 #define WM_NCCREATE 0x0081u
+#define WM_PARENTNOTIFY 0x0210u
 #define WM_SETICON 0x0080u
 #define WM_GETICON 0x007Fu
 #define ICON_BIG 1
@@ -182,6 +183,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         break;
     case WM_GETMINMAXINFO:
     case WM_SETICON:
+        break;
+    case WM_PARENTNOTIFY:
+        put_value(" lparam_set", lparam != 0);
         break;
     case WM_NCCREATE:
     case WM_CREATE:
