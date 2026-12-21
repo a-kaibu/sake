@@ -3,7 +3,8 @@
  * では "Te" が 1 ピクセル狭い) を、機械の ANSI コードページの文字で探す。体験版 4025deebff58・2199ecb690a9 のメニューの行を並べる
  * のに要る。測り方は guest/menuchars.c と同じ (WM_UAHMEASUREMENUITEM の語 12)。
  *
- * - "pair.XX" (XX は先の文字のバイト): 0x20 から 0x7E の組のうち、和と違うもの "続く文字のバイト:差"。& は書けないので問わない。
+ * - "ascii": 0x20 から 0x7E の一文字ずつの幅 "文字のバイト:幅"。
+ * - "pair.XX" (XX は先の文字のバイト): 0x20 から 0x7E の組のうち、和と違うもの "続く文字のバイト:差"。& は && と書く。
  * - "long.XX" (932 だけ): 先の文字 a と漢字でない全ての文字 b (先頭のバイト 81-84・87 と半角のカタカナと 0x20 から 0x7E) を
  *   "a b a b' ... a" と RUN 個ずつ並べた名前のうち、幅が和と違うものの差の絶対値の合計。その後の "wide.XX" は、違ったときの組 "a b" の差。
  * - "kanji.XX" (932 だけ): 0x20 から 0x7E の文字と全ての漢字を同じように並べた幅が和と違うもの。"kanji.all" は漢字だけの並び。
@@ -54,9 +55,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return result;
 }
 
+/* 文字を一つ描く名前の続きを書く。& は && と書く。 */
 static char *add(char *at, unsigned short code) {
     if (code > 0xFF) {
         *at++ = (char)(code >> 8);
+    } else if (code == '&') {
+        *at++ = '&';
     }
     *at++ = (char)code;
     return at;
@@ -123,9 +127,7 @@ static void collect(void) {
     DWORD lead;
     DWORD byte;
     for (byte = 0x20; byte <= 0x7E; byte++) {
-        if (byte != '&') {
-            chars[total++] = (unsigned short)byte;
-        }
+        chars[total++] = (unsigned short)byte;
     }
     if (GetACP() != 932) {
         return;
@@ -282,14 +284,25 @@ void entry(void) {
     line("chars", total);
     line("kanji", kanjis);
     alone(chars, single, total);
-    for (i = 0; i < ASCII - 1; i++) {
-        pairs("pair.", i, ASCII - 1);
+    put("ascii");
+    for (i = 0; i < ASCII; i++) {
+        put(" ");
+        put_code(chars[i]);
+        put(":");
+        put_code((unsigned short)single[i]);
+    }
+    put("\r\n");
+    for (i = 0; i < ASCII; i++) {
+        pairs("pair.", i, ASCII);
     }
     for (i = 0; i < sizeof texts / sizeof texts[0]; i++) {
         DWORD width = width_of(texts[i]);
         DWORD sum = 0;
         const char *at;
         for (at = texts[i]; *at != 0; at++) {
+            if (*at == '&' && *++at == 0) {
+                break;
+            }
             sum += single_of((unsigned char)*at);
         }
         put("text ");
@@ -303,7 +316,7 @@ void entry(void) {
     if (kanjis != 0) {
         alone(kanji, kanji_widths, kanjis);
         report("kanji.all", NO_CODE, runs(NO_CODE, 0, kanji, kanji_widths, kanjis));
-        for (j = 0; j < ASCII - 1; j++) {
+        for (j = 0; j < ASCII; j++) {
             report("kanji.", chars[j], runs(chars[j], single[j], kanji, kanji_widths, kanjis));
         }
         for (j = 0; j < total; j++) {
