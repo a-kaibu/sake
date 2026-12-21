@@ -2220,6 +2220,11 @@ about = "DefWindowProcA の WM_CTLCOLOR* と WM_PARENTNOTIFY の既定の処理�
 golden = true
 
 [[guest]]
+name = "createkids"
+about = "作り終えたウィンドウへ子を足した後で、WM_CREATE の中で子を作るウィンドウを作ったときの最後のエラーを確かめるゲスト (`guest/createkids.c`)。"
+golden = true
+
+[[guest]]
 name = "createend"
 about = "CreateWindowExA が WM_CREATE の後で最後のエラーを 0 にする条件 (最初か、子かフォーカスがあるか、他のウィンドウがあるか) を確かめるゲスト (`guest/createend.c`)。"
 golden = true

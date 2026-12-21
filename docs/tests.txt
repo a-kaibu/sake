@@ -128,6 +128,7 @@ sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mu
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
+sake win::user32::shared::tests::a_point_over_a_shown_child_has_no_parent_target
 sake win::user32::shared::tests::placing_a_window_carries_its_children
 sake win::user32::shared::tests::rows_outside_either_surface_are_refused
 sake win::user32::shared::tests::topmost_windows_stay_in_front
@@ -710,6 +711,8 @@ sake::guests createerr::any_working_host_matches_windows
 sake::guests createerr::the_default_host_matches_windows
 sake::guests createfont::any_working_host_matches_windows
 sake::guests createfont::the_default_host_matches_windows
+sake::guests createkids::any_working_host_matches_windows
+sake::guests createkids::the_default_host_matches_windows
 sake::guests critsec::any_working_host_matches_windows
 sake::guests critsec::the_default_host_matches_windows
 sake::guests critsecex::any_working_host_matches_windows

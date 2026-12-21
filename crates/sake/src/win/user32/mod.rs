@@ -473,6 +473,9 @@ pub struct User {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
     /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。

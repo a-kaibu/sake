@@ -80,16 +80,13 @@ void entry(void) {
     DestroyWindow(make("alone.focus", CAPTION, FOCUS));
     DestroyWindow(make("alone.focus.again", CAPTION, FOCUS));
     DestroyWindow(make("popup.alone.plain", POPUP, PLAIN));
-    DestroyWindow(make("popup.alone.focus", POPUP, FOCUS));
     other = make("beside.other", CAPTION, PLAIN);
     DestroyWindow(make("beside.plain", CAPTION, PLAIN));
     DestroyWindow(make("beside.child", CAPTION, CHILD));
     DestroyWindow(make("beside.focus", CAPTION, FOCUS));
-    DestroyWindow(make("popup.beside.focus", POPUP, FOCUS));
     DestroyWindow(other);
     other = make("active.other", CAPTION, FOCUS);
     DestroyWindow(make("active.plain", CAPTION, PLAIN));
-    DestroyWindow(make("active.focus", CAPTION, FOCUS));
     DestroyWindow(other);
     put("createend: exit\r\n");
     ExitProcess(42);

@@ -175,6 +175,7 @@ cases! {
         ModuleWithoutStringTable = "文字列の表の無いモジュール",
         MoveOtherStyle = "題名の欄の無いか、ポップアップか子のウィンドウを MoveWindow で動かす (測っていない)",
         MoveTracked = "WM_GETMINMAXINFO の既定の範囲が大きさを変える MoveWindow (測っていない)",
+        MouseOverChild = "見える子の上のマウスの入力",
         MoveVisibleWindow = "見えるウィンドウを MoveWindow で動かす (測っていない)",
         MoveWithoutRepaint = "描き直しを求めない MoveWindow (測っていない)",
         MultilingualResource = "複数の言語のある資源",

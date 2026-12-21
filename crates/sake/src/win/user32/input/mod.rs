@@ -393,7 +393,7 @@ fn deliver_leaving(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Re
 pub(super) fn mouse_move(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
     moved_out(user, process, env)?;
     let pt = user.desktop.cursor;
-    let Some((hwnd, captured)) = mouse_target(user, pt, false) else { return Ok(()) };
+    let Some((hwnd, captured)) = mouse_target(user, pt, false)? else { return Ok(()) };
     deliver_leaving(user, process, env)?;
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
@@ -408,15 +408,26 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 /// 押していなければ、他のアプリの上の動きは捕まえたウィンドウへ届かない (guest/capture.golden)。
 ///
 /// # 契約
-/// - 拒む: 宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows)
-fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
+/// - 拒む: 捕まえておらず、点が見える子の上なら `End`。宛先が無ければ `None`
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_has_no_parent_target)
+/// - 失敗: 何も変えない
+pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
     let under = user.window_at(pt);
-    match user.desktop.capture {
-        Some(hwnd) if under.is_some() || button || user.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),
-        Some(_) => None,
-        None => under.map(|hwnd| (hwnd, false)),
+    match (user.desktop.capture, under) {
+        (Some(hwnd), _) if under.is_some() || button || user.desktop.mk() & BUTTONS != 0 => Ok(Some((hwnd, true))),
+        (Some(_), _) | (None, None) => Ok(None),
+        (None, Some(hwnd)) if over_child(user, hwnd, pt) => Err(unsupported(INPUT, User32Case::MouseOverChild)),
+        (None, Some(hwnd)) => Ok(Some((hwnd, false))),
     }
+}
+
+/// 点 `pt` がウィンドウ `hwnd` の見える子孫の上か。
+///
+/// # 契約
+/// - 拒む: 見える子孫のどれの上でもなければ偽
+/// - 後: 点を含む長方形の見える子孫があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
+fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
+    super::family::descendants(user, hwnd).into_iter().any(|child| super::family::shown(user, child) && user.window(child.0).is_some_and(|window| window.window.contains(pt.x, pt.y)))
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -493,7 +504,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
         InputEvent::Button { button, down } => {
             user.desktop.keys.press_async(button_vk(button), None, down);
             let pt = user.desktop.cursor;
-            let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
+            let Some((hwnd, captured)) = mouse_target(user, pt, true)? else { return Ok(()) };
             deliver_leaving(user, process, env)?;
             if down && (!user.desktop.focused || user.desktop.active != Some(hwnd)) {
                 return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));

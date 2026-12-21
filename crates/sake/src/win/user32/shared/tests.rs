@@ -3,7 +3,8 @@
 use super::{Shared, run};
 use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
 use crate::win::user32::frame::WS_EX_TOPMOST;
-use crate::win::user32::{Family, Hwnd, Life, Rect, Role, User, Window};
+use crate::win::user32::input::mouse_target;
+use crate::win::user32::{Family, Hwnd, Life, Point, Rect, Role, User, Window};
 
 /// 長方形 (左, 上, 幅, 高さ)。
 const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect {
@@ -56,6 +57,24 @@ fn topmost_windows_stay_in_front() {
     };
     assert_eq!([raise(2), raise(4), raise(6), raise(8)], [vec![2], vec![4, 2], vec![4, 6, 2], vec![8, 4, 6, 2]]);
     assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
+}
+
+/// 見える子の上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。子の外と、隠れた子の上は親。
+#[test]
+fn a_point_over_a_shown_child_has_no_parent_target() {
+    let mut user = User::default();
+    user.windows.insert(Hwnd(2), Window { visible: true, ..window(rect(0, 0, 100, 50), 0, Family::Top, vec![Hwnd(4)]) });
+    user.windows.insert(Hwnd(4), Window { visible: true, ..window(rect(10, 10, 20, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()) });
+    user.raise(Hwnd(2));
+    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false).ok();
+    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some(Some((Hwnd(2), false))), None, Some(Some((Hwnd(2), false))), Some(None)]);
+    user.desktop.capture = Some(Hwnd(2));
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), true))));
+    user.desktop.capture = None;
+    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
+        child.visible = false;
+    }
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), false))));
 }
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。
