@@ -15,7 +15,7 @@ targets = [
   ],
   [
     "abort", "amsgexit", "classexw", "ddraw", "decode", "differential", "dsound", "gate",
-    "guest", "headless", "ieee", "input", "mcistring", "muldiv", "native_host", "printf",
+    "guest", "headless", "ieee", "input", "mcistring", "mpegdec", "muldiv", "native_host", "printf",
     "process", "profile", "reclaim", "session", "sjispath", "trace", "translateaccel", "translated",
     "translated_api", "user_values", "vmfail", "window"
   ]

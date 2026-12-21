@@ -284,3 +284,7 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、25 ビットまでの全ての幅
+levels_are_odd	1	全ての係数・倍率・重み
+high_products_are_floors	1	全ての 16 ビットの二つの値
+averages_round_half_up	1	全ての四つの画素

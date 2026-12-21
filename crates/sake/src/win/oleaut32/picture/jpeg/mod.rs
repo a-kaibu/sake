@@ -49,12 +49,7 @@ use Refusal::{Invariant, Unsupported};
 use bits::{Bits, Huffman, extend};
 use color::{Plane, Sampling, colors};
 use idct::idct;
-
-/// ジグザグの順の位置から区画の中の位置 (jpeg_natural_order)。
-const NATURAL: [u8; BLOCK] = [
-    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23,
-    30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
-];
+use sake_mpeg1::ZIGZAG;
 
 /// 一つの成分の宣言 (SOF0)。
 #[derive(Clone, Copy, Debug)]
@@ -147,7 +142,7 @@ impl Header {
             let bytes = rest.get(..BLOCK.wrapping_mul(size)).ok_or(Unsupported(Oleaut32Case::TruncatedQuantTable))?;
             let mut table = [0i32; BLOCK];
             for (zigzag, value) in bytes.chunks(size).enumerate() {
-                let natural = usize::from(*NATURAL.get(zigzag).ok_or(Invariant("量子化の表の位置"))?);
+                let natural = usize::from(*ZIGZAG.get(zigzag).ok_or(Invariant("量子化の表の位置"))?);
                 let number = value.iter().fold(0i32, |sum, byte| sum.wrapping_shl(8) | i32::from(*byte));
                 *table.get_mut(natural).ok_or(Invariant("量子化の表の位置"))? = number;
             }
@@ -473,7 +468,7 @@ fn block(bits: &mut Bits<'_>, quant: &[i32; BLOCK], dc: &Huffman, ac: &Huffman, 
             continue;
         }
         k = k.wrapping_add(run);
-        let natural = usize::from(*NATURAL.get(k).ok_or(Unsupported(Oleaut32Case::AcPositionOver63))?);
+        let natural = usize::from(*ZIGZAG.get(k).ok_or(Unsupported(Oleaut32Case::AcPositionOver63))?);
         let value = extend(bits.number(size)?, size);
         let q = quant.get(natural).copied().ok_or(Invariant("量子化の表"))?;
         *coefficients.get_mut(natural).ok_or(Invariant("係数"))? = value.wrapping_mul(q);
