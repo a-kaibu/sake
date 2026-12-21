@@ -232,7 +232,10 @@ const fn drive_strings_answer(count: u32, size: u32) -> (u32, u32) {
 fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
     let count = u32::try_from(DRIVE_ROOTS.len()).map_err(|_| state("ドライブの数"))?;
     let (written, returned) = drive_strings_answer(count, size);
-    let roots = DRIVE_ROOTS.iter().take(crate::guest::host_len(written)).copied().flatten().copied().collect::<Vec<u8>>();
+    let mut roots = Vec::new();
+    for root in DRIVE_ROOTS.iter().take(crate::guest::host_len(written)) {
+        roots.extend_from_slice(root.as_slice());
+    }
     if !roots.is_empty() && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, &roots).or_raise(ctx.at())? {
         return Ok(reply);
     }

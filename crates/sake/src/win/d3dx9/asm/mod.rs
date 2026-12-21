@@ -384,7 +384,7 @@ impl<'a> Assembler<'a> {
                 return Ok(Some(D3DXERR_INVALIDDATA));
             }
         };
-        if matches!(self.faults.as_slice(), [(Fault::InvalidRegister(_), _)]) {
+        if self.faults.len() == 1 && self.faults.iter().all(|(fault, _)| matches!(fault, Fault::InvalidRegister(_))) {
             return Ok(Some(D3DXERR_INVALIDDATA));
         }
         let fault = self.written.finish()?;

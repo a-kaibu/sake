@@ -8,6 +8,7 @@ pub mod cases;
 pub mod api;
 pub mod buffer;
 mod gain;
+mod device;
 mod lock;
 mod needs;
 pub mod notify;
@@ -16,6 +17,7 @@ pub(crate) mod playback;
 mod proofs;
 #[cfg(test)]
 mod cursor_tests;
+mod stage;
 pub mod vtables;
 mod version;
 
@@ -25,6 +27,7 @@ use kome::{Instant, ObjectId, ThreadId};
 
 use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
+use stage::Stage;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -45,6 +48,8 @@ pub(crate) enum Kind {
     DeviceUnknown {
         /// IDirectSound のオブジェクト。
         device: u32,
+        /// 装置の参照を一つ持つか (CoCreateInstance が IID_IUnknown で作った装置は、この facade だけが支える)。
+        holds: bool,
     },
     /// IDirectSoundBuffer。
     Buffer(Buffer),
@@ -81,6 +86,8 @@ pub(crate) enum Version {
 pub(crate) struct Device {
     /// 作った関数の版。
     pub(crate) version: Version,
+    /// Initialize を済ませたか。
+    pub(crate) stage: Stage,
     /// 協調レベル (0 はまだ据えていない)。
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。

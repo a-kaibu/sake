@@ -40,7 +40,7 @@ fn dsound_notification_distance() {
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
 }
 
-/// DSBUFFERDESC の大きさは、0x14 が短い形、0x24 が算法つきの形で、他は止める。
+/// DSBUFFERDESC の大きさは 0x14 が短い形、0x24 が算法つきの形、他は止める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
