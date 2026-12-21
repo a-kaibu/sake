@@ -12,6 +12,8 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
+pub(super) mod slist;
+
 /// 不可分の操作の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "InitializeSListHead", initialize_slist_head),

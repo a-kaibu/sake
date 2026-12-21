@@ -138,6 +138,27 @@ verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit
 
 [[api]]
 module = "kernel32"
+name = "GetComputerNameA"
+contract = "sake の機械の名前 SAKE を書き、0 を含まない長さを大きさの所へ書いて TRUE と ERROR_ENVVAR_NOT_FOUND。足りなければ 0 を含めた要る大きさを書いて FALSE と ERROR_BUFFER_OVERFLOW。読めないか書けなければアクセス違反の例外。"
+unsupported = []
+verified = ["wideenv.golden: computer.ansi, computer.same"]
+
+[[api]]
+module = "kernel32"
+name = "GetComputerNameW"
+contract = "GetComputerNameA と同じ名前を UTF-16 で書く。大きさと長さは単位の数。"
+unsupported = []
+verified = ["wideenv.golden: computer.full, computer.length, computer.counts, computer.same, computer.short, computer.short.size, computer.short.first, computer.query, computer.query.size, computer.exact, computer.exact.size"]
+
+[[api]]
+module = "kernel32"
+name = "GetCurrentDirectoryW"
+contract = "現在のディレクトリの名前を UTF-16 で書いて長さを返す。収まらなければ何も書かずに 0 を含めた要る単位の数。どちらも最後のエラーを変えない。書けなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
+verified = ["wideenv.golden: dir.full, dir.same, dir.query, dir.short, dir.short.first, dir.exact, dir.exact.end"]
+
+[[api]]
+module = "kernel32"
 name = "GetDriveTypeA"
 contract = "NULL・\\・C: の根 (C:\\、c:\\、C:、C:/、\\\\?\\C:\\) は DRIVE_FIXED (3)、空の名前と C: 以外のドライブの根は DRIVE_NO_ROOT_DIR (1)。在るディレクトリは区切りで終われば 3 (最後のエラーを ERROR_NOT_A_REPARSE_POINT にする)、終わらなければ 1。"
 unsupported = ["Kernel32Case::DriveTypeUnmeasuredPath"]
@@ -149,6 +170,13 @@ name = "GetMapMode"
 contract = "DC の写像の形 MM_TEXT (1) を返し、最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.get.after, null.get"]
+
+[[api]]
+module = "kernel32"
+name = "GetEnvironmentVariableW"
+contract = "GetEnvironmentVariableA と同じ変数を UTF-16 で読む。大きさと長さは単位の数。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない。収まらなければ先頭に 0 だけを書いて (大きさ 0 なら書かない) 0 を含めた要る単位の数。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないか書けなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::NameOver32767Chars"]
+verified = ["wideenv.golden: env.same, env.lower, env.exact, env.short, env.one, env.query, env.missing, env.missing_query, env.empty, env.empty_one, env.empty_query, env.equals, env.no_name, env.foreign"]
 
 [[api]]
 module = "kernel32"
@@ -229,6 +257,41 @@ verified = ["nativeinfo.golden: native.error, native.architecture, native.reserv
 
 [[api]]
 module = "kernel32"
+name = "GetTempPathW"
+contract = "TMP・TEMP・USERPROFILE の順に最初にある変数の値の完全な名前に `\\` を足して書き、入れ物の残りを 0 で埋めて長さを返す。値が収まらなければ全てを 0 にし、終わりの区切りだけが収まらなければ区切りの無い名前を書いて、0 を含めた要る長さを返す。最後のエラーは変えない。書けなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::TempPathGrows"]
+verified = ["temppathw.golden: (全ての行)", "wideenv.golden: temp.full, temp.exact, temp.short, temp.query"]
+
+[[api]]
+module = "kernel32"
+name = "GetVersionExW"
+contract = "GetVersionExA と同じ版を OSVERSIONINFOW (276) か OSVERSIONINFOEXW (284) に書いて TRUE で、最後のエラーを変えない。szCSDVersion は終わりの 0 の一文字だけを書く。他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = ["Kernel32Case::UnreadablePlace", "Kernel32Case::UnwritablePlace"]
+verified = ["wideenv.golden: version.plain, version.ex, version.odd, version.zero"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedFlushSList"
+contract = "リストを空にして前の先頭の項目 (空なら NULL) を返す。最後のエラーは変えない。読み書きできなければアクセス違反の例外。"
+unsupported = []
+verified = ["slist.golden: flush, flush.empty"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedPopEntrySList"
+contract = "先頭の項目を外して返す (項目の中は変えない)。空なら NULL。深さが 1 減り、頭の最後の 2 バイトは変えない。最後のエラーは変えない。読み書きできなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::SListDepth"]
+verified = ["slist.golden: pop.empty, pop.3, pop.last, pop.none"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedPushEntrySList"
+contract = "項目を一方向のリストの先頭に入れて前の先頭 (無ければ NULL) を返す。深さが 1 増え、頭の最後の 2 バイトは変えない。最後のエラーは変えない。読み書きできなければアクセス違反の例外。"
+unsupported = ["Kernel32Case::SListDepth"]
+verified = ["slist.golden: push.1, push.2, push.3, push.4, push.again"]
+
+[[api]]
+module = "kernel32"
 name = "IsWow64Process"
 contract = "自分のプロセス (疑似ハンドルか PROCESS_QUERY_LIMITED_INFORMATION で開いたハンドル) なら 1 (64 ビットの Windows の 32 ビットのプロセス)、NULL のハンドルなら 0 を書いて TRUE。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::WithoutQueryLimitedInformation", "Kernel32Case::ChildProcessWow64", "Kernel32Case::Wow64NotProcess", "Kernel32Case::UnwritableOut"]
@@ -299,9 +362,16 @@ verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime
 
 [[api]]
 module = "kernel32"
+name = "QueryDepthSList"
+contract = "リストの項目の数を返す。最後のエラーは変えない。読めなければアクセス違反の例外。"
+unsupported = []
+verified = ["slist.golden: init, push.3, flush"]
+
+[[api]]
+module = "kernel32"
 name = "SetFilePointerEx"
 contract = "ファイルの位置を始め・今の位置・終わりから 64 ビットの距離だけ動かし、受け取り先が NULL でなければ新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、ファイルでないハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["fileinfo.golden: move.start, move.begin3, move.current2, move.back1, move.end, move.end-2, move.past, move.past4g, move.huge, move.huge.current, move.negative, move.negative.current, move.negative.null, move.method3, move.null, move.event"]
 
 [[api]]
@@ -1882,21 +1952,21 @@ verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.m
 module = "kernel32"
 name = "GetFileSize"
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileType"
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -5317,6 +5387,7 @@ unsupported = [
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ReadConsoleOutput",
     "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::SocketHandle",
 ]
 verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count"]
 
@@ -5887,7 +5958,7 @@ verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "res
 module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -6351,23 +6422,93 @@ verified = ["wsastart.golden: cleanup.before, start.v2_2, start.v1_1"]
 
 [[api]]
 module = "ws2_32"
+name = "WSASetLastError"
+contract = "呼び出したスレッドの最後のエラーを渡した番号にする (GetLastError と WSAGetLastError が返す)。"
+unsupported = []
+verified = ["sockopen.golden: wsa.set, wsa.get"]
+
+[[api]]
+module = "ws2_32"
 name = "WSAStartup"
 contract = "WSADATA に使う版 (頼んだ版、2.2 より上なら 2.2)・最高の版 2.2・説明 WinSock 2.0・状態 Running・ソケットの最大数と UDP の最大の大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。主の版 0 は WSAVERNOTSUPPORTED を返し、始めた数に入れない。プロセスで最初の成功は最後のエラーを 0 にし、他は変えない。"
-unsupported = ["Ws2_32Case::UnmeasuredWinsockVersion", "Ws2_32Case::NullWsaData", "Ws2_32Case::RestartAfterCleanup", "Ws2_32Case::UnwritableWsaData"]
-verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.description, start.v2_2.status, start.v1_1, start.v1_1.data, start.v2_0, start.v2_0.data, start.v0_0, start.v0_0.data, start.v3_3, start.v3_3.data"]
+unsupported = ["Ws2_32Case::UnmeasuredWinsockVersion", "Ws2_32Case::NullWsaData", "Ws2_32Case::UnwritableWsaData"]
+verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.description, start.v2_2.status, start.v1_1, start.v1_1.data, start.v2_0, start.v2_0.data, start.v0_0, start.v0_0.data, start.v3_3, start.v3_3.data", "sockend.golden: open.restart"]
+
+[[api]]
+module = "ws2_32"
+name = "closesocket"
+contract = "ソケットを閉じて 0 と最後のエラー 0。CloseHandle で先に閉じた番号も一度だけ成功する。下位の 2 ビットを立てた番号も閉じ、元の番号でもう一度成功する。ソケットでなければ WSAENOTSOCK、始めていなければ WSANOTINITIALISED で SOCKET_ERROR。"
+unsupported = ["Ws2_32Case::SocketHandleClosed"]
+verified = ["sockopen.golden: cold.close, udp4.close, bad.close", "sockend.golden: handle.close, handle.closesocket, event.closesocket, event.set, zero.closesocket, low_bits.closesocket, low_bits.after, open.closesocket_stopped, open.closesocket_again, open.handle"]
+
+[[api]]
+module = "ws2_32"
+name = "getpeername"
+contract = "繋がっていないソケットは WSAENOTCONN で SOCKET_ERROR (sake にソケットを繋ぐ関数は無い)。何も書かない。ソケットでなければ WSAENOTSOCK。"
+unsupported = ["Ws2_32Case::SocketHandleClosed", "Ws2_32Case::SocketLowBits"]
+verified = ["sockopen.golden: (peer の行)"]
+
+[[api]]
+module = "ws2_32"
+name = "getsockname"
+contract = "名前の付いていないソケットは WSAEINVAL で SOCKET_ERROR (sake にソケットへ名前を付ける関数は無い)。何も書かない。ソケットでなければ WSAENOTSOCK。"
+unsupported = ["Ws2_32Case::SocketHandleClosed", "Ws2_32Case::SocketLowBits"]
+verified = ["sockopen.golden: (name の行)"]
+
+[[api]]
+module = "ws2_32"
+name = "getsockopt"
+contract = "TCP_NODELAY は 1 バイト、SO_TYPE と SO_ERROR は 4 バイトの値と長さを書いて 0 と最後のエラー 0。足りない長さは WSAEFAULT、UDP の TCP_NODELAY は長さを 0 にして WSAEINVAL、ソケットでなければ WSAENOTSOCK で SOCKET_ERROR。"
+unsupported = ["Ws2_32Case::UnmeasuredSocketOption", "Ws2_32Case::SocketBadPointer", "Ws2_32Case::SocketHandleClosed", "Ws2_32Case::SocketLowBits"]
+verified = ["sockend.golden: nodelay.get, nodelay.get_one, nodelay.get_none, type.get_short, type.get_long, udp.type"]
+
+[[api]]
+module = "ws2_32"
+name = "htons"
+contract = "下位の 16 ビットの二つのバイトを入れ替えて返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["sockopen.golden: htons"]
+
+[[api]]
+module = "ws2_32"
+name = "ioctlsocket"
+contract = "FIONBIO で待たないソケットにするか戻して 0 と最後のエラー 0。ソケットでなければ WSAENOTSOCK で SOCKET_ERROR。"
+unsupported = ["Ws2_32Case::UnmeasuredSocketCommand", "Ws2_32Case::SocketBadPointer", "Ws2_32Case::SocketHandleClosed", "Ws2_32Case::SocketLowBits"]
+verified = ["sockopen.golden: (nonblocking)", "sockend.golden: (ioctl の行)"]
+
+[[api]]
+module = "ws2_32"
+name = "ntohs"
+contract = "下位の 16 ビットの二つのバイトを入れ替えて返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["sockopen.golden: ntohs"]
+
+[[api]]
+module = "ws2_32"
+name = "setsockopt"
+contract = "TCP_NODELAY を値の初めのバイトで立てるか下ろして 0 と最後のエラー 0。NULL の値と長さ 0 は WSAEFAULT、UDP は WSAEINVAL、ソケットでなければ WSAENOTSOCK で SOCKET_ERROR。"
+unsupported = ["Ws2_32Case::UnmeasuredSocketOption", "Ws2_32Case::SocketBadPointer", "Ws2_32Case::SocketHandleClosed", "Ws2_32Case::SocketLowBits"]
+verified = ["sockend.golden: nodelay.set_256, nodelay.set_zero, nodelay.set_short, nodelay.set_none, nodelay.set_null"]
+
+[[api]]
+module = "ws2_32"
+name = "socket"
+contract = "AF_INET と AF_INET6 の TCP と UDP のソケットを作ってハンドルを返し、最後のエラーを 0 にする。WSAStartup の前と最後の WSACleanup の後は WSANOTINITIALISED、測った誤りの組合せはそのエラーで INVALID_SOCKET。"
+unsupported = ["Ws2_32Case::UnmeasuredSocketArgs", "Ws2_32Case::SocketsExhausted"]
+verified = ["sockopen.golden: cold, udp6, udp4, udp4.named, tcp4.named, bad.family, bad.kind, bad.protocol, unspecified, unspecified.stream, after"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken", "Kernel32Case::WaitSocket"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait", "filemap2.golden: wait.ret, wait.error"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObjectEx"
 contract = "WaitForSingleObject と同じ待ち。sake には APC を積む API が無いので、警告可能な待ちも同じ答えになる (WAIT_IO_COMPLETION は無い)。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken"]
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken", "Kernel32Case::WaitSocket"]
 verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain, ex_event_unset, ex_event_set, ex_null"]
 
 [[api]]
@@ -6398,6 +6539,7 @@ unsupported = [
     "CoreCase::PseudoHandle",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::SocketHandle",
 ]
 verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
 
@@ -7362,6 +7504,7 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddver.golden: dd4-waitvb0"]
+
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::AddRef"

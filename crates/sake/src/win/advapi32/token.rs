@@ -166,6 +166,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::Key(..)
             | Object::Desktop
             | Object::Station
+            | Object::Socket(_)
             | Object::Process(_)
             | Object::Timer(_)
             | Object::ChildProcess(_)

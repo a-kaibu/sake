@@ -21,7 +21,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::read_name;
-use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, PathError, SPACE, ascii_eq, current_units, decode, encode_units, is_device, separator};
+use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, PathError, SPACE, ascii_eq, current_units, decode, encode_units, is_device, separator, terminated};
 use crate::win::{Reply, access_violation, state};
 
 /// 完全な名前の関数。
@@ -173,7 +173,7 @@ fn device(name: &[u16]) -> Result<Option<&[u16]>, Kernel32Case> {
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 #[flux_rs::spec(fn(&[u16], &HostPath) -> Result<Option<Full<u16>>, Kernel32Case>)]
-fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full<u16>>, Kernel32Case> {
+pub(super) fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full<u16>>, Kernel32Case> {
     let kept = name.iter().rposition(|&unit| unit != SPACE).map_or(0, |at| at.saturating_add(1));
     let trimmed = name.get(..kept).unwrap_or_default();
     if trimmed.is_empty() {
@@ -329,8 +329,7 @@ fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
     let fits = length < size;
     if size != 0 {
         let shown = if fits { full.bytes.as_slice() } else { &[] };
-        let bytes: Vec<u8> = shown.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect();
-        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(shown))? {
             return Ok(reply);
         }
     }

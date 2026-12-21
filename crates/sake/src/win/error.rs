@@ -48,6 +48,17 @@ impl WinError {
         WinError(code)
     }
 
+    /// ゲストが最後のエラーとして渡した番号 (WSASetLastError)。
+    ///
+    /// # 契約
+    /// - 後: 番号が `code` @test(sake::guests sockopen::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストは u32 の全ての値を渡せる
+    #[flux_rs::sig(fn(u32) -> WinError)]
+    pub(in crate::win) const fn of_guest(code: u32) -> WinError {
+        WinError(code)
+    }
+
     /// 番号 (`GetLastError` がゲストへ返す値)。
     ///
     /// # 契約
@@ -108,6 +119,8 @@ impl WinError {
     pub const DIR_NOT_EMPTY: WinError = WinError(145);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
+    /// ERROR_BUFFER_OVERFLOW (GetComputerNameW の足りない入れ物、guest/wideenv.golden の computer.short)
+    pub const BUFFER_OVERFLOW: WinError = WinError(111);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalizeW の長すぎるパス、guest/pathcanon.golden)
@@ -204,6 +217,20 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null)
+    pub const WSA_FAULT: WinError = WinError(10014);
+    /// WSAEINVAL (guest/sockopen.golden の unspecified)
+    pub const WSA_INVALID: WinError = WinError(10022);
+    /// WSAENOTSOCK (guest/sockend.golden の closed)
+    pub const WSA_NOT_SOCKET: WinError = WinError(10038);
+    /// WSAEPROTONOSUPPORT (guest/sockopen.golden の bad.protocol)
+    pub const WSA_PROTOCOL_NOT_SUPPORTED: WinError = WinError(10043);
+    /// WSAESOCKTNOSUPPORT (guest/sockopen.golden の bad.kind)
+    pub const WSA_KIND_NOT_SUPPORTED: WinError = WinError(10044);
+    /// WSAEAFNOSUPPORT (guest/sockopen.golden の bad.family)
+    pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
+    /// WSAENOTCONN (guest/sockopen.golden の peer)
+    pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

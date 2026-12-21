@@ -144,6 +144,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
         Object::Key(..) | Object::Desktop | Object::Station => Some(Kernel32Case::RegistryKeyHandle),
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
+        Object::Socket(_) => Some(Kernel32Case::WaitSocket),
         Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) => None,
     }
 }
@@ -164,7 +165,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
-        Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_))) => {
+        Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_) | Object::Socket(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..)) => Waitable::Failed(Unwaitable::Section),

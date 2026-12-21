@@ -343,3 +343,9 @@ stat_fields	53	times・attribute_data・handle_information の全ての属性・
 thread_objects	6	thread_id の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
 user_object_sizes	1	sized の全ての u32 の入れ物の大きさと 2^30 より短い長さ、A と W。
 user_object_texts	1	デスクトップとウィンドウステーションの、全ての u32 の番号。
+environ_wide_answer	1	GetEnvironmentVariableW の書くもの (answer)。全 u32 の値の長さと入れ物の大きさ。入れ物を超えて書かず、返す値から収まったかが分かる
+computer_name_answer	1	GetComputerNameA・GetComputerNameW の入れ物の答え (answer)。全 u32 の大きさ。伝えた要る大きさで呼び直せば収まる
+slist_push_pop	9	一方向のリストの頭 (Head)。全ての 8 バイトと番地。バイトへ往復し、入れて取れば元に戻る
+temp_path_answers	1	GetTempPathW の書くものと返す値 (temp_answer)。32767 単位までの全ての名前の長さと、全 u32 の大きさ
+ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
+ws2_option_answers	5	ソケットの設定の答え (option_of・got) と htons の入れ替え (swapped)。全 u32 の段・番号・長さ・値

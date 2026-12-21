@@ -4,7 +4,7 @@
 //! - WSAStartup は WSADATA に、使う版・最高の版 2.2・説明 "WinSock 2.0"・状態 "Running"・ソケットの最大数と UDP の最大の
 //!   大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。使う版は頼んだ版 (2.2 より上なら 2.2)。主の版 0 は
 //!   WSAVERNOTSUPPORTED (10092) を返すが、WSADATA は 2.2 として書き、始めた数に入れない。
-//! - プロセスで最初の成功した WSAStartup は最後のエラーを 0 にし、二度目からと失敗は変えない。
+//! - 始めた数が 0 のときに成功した WSAStartup は最後のエラーを 0 にし (全て返した後も。guest/sockend.golden の open.restart)、他と失敗は変えない。
 //! - WSACleanup は始めた数があれば一つ減らして 0 と最後のエラー 0、無ければ SOCKET_ERROR (-1) と WSANOTINITIALISED (10093)。
 //! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
 
@@ -91,9 +91,6 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
     if data == 0 {
         return Err(unsupported(API, Ws2_32Case::NullWsaData));
     }
-    if negotiated.supported && ctx.dll().started == 0 && ctx.dll().ever_started {
-        return Err(unsupported(API, Ws2_32Case::RestartAfterCleanup));
-    }
     let [v0, v1] = negotiated.version.to_le_bytes();
     let [h0, h1] = HIGHEST.to_le_bytes();
     let mut head = vec![v0, v1, h0, h1];
@@ -108,10 +105,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
     if !negotiated.supported {
         return Ok(Reply::Return(WSAVERNOTSUPPORTED));
     }
-    let first = !ctx.dll().ever_started;
+    let first = ctx.dll().started == 0;
     let state = ctx.dll_mut();
     state.started = state.started.saturating_add(1);
-    state.ever_started = true;
     if first {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -122,7 +118,7 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
 ///
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
+/// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。最後の一つなら全てのソケットの覚えを消す (guest/sockend.golden の open.*)。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で最後のエラーを書く途中で止まる
 ///
@@ -131,6 +127,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
 fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     let Some(left) = ctx.dll().started.checked_sub(1) else { return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR) };
     ctx.dll_mut().started = left;
+    if left == 0 {
+        ctx.dll_mut().sockets.forget();
+    }
     ctx.fail(WinError::SUCCESS, 0)
 }
 

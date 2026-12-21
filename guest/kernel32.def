@@ -244,3 +244,13 @@ CompareFileTime@8
 LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20
 GetDiskFreeSpaceExA@16
+GetEnvironmentVariableW@12
+GetVersionExW@4
+GetCurrentDirectoryW@8
+GetTempPathW@8
+GetComputerNameA@8
+GetComputerNameW@8
+InterlockedPushEntrySList@8
+InterlockedPopEntrySList@4
+InterlockedFlushSList@4
+QueryDepthSList@4

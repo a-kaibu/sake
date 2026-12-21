@@ -1323,8 +1323,14 @@ sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows
 sake::guests sleepgrid::the_default_host_matches_windows
+sake::guests slist::any_working_host_matches_windows
+sake::guests slist::the_default_host_matches_windows
 sake::guests slots::any_working_host_matches_windows
 sake::guests slots::the_default_host_matches_windows
+sake::guests sockend::any_working_host_matches_windows
+sake::guests sockend::the_default_host_matches_windows
+sake::guests sockopen::any_working_host_matches_windows
+sake::guests sockopen::the_default_host_matches_windows
 sake::guests sortkey::any_working_host_matches_windows
 sake::guests sortkey::the_default_host_matches_windows
 sake::guests sortkeyja_matches_japanese_windows
@@ -1368,6 +1374,8 @@ sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
+sake::guests temppathw::any_working_host_matches_windows
+sake::guests temppathw::the_default_host_matches_windows
 sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
@@ -1431,6 +1439,8 @@ sake::guests waittimer::any_working_host_matches_windows
 sake::guests waittimer::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
+sake::guests wideenv::any_working_host_matches_windows
+sake::guests wideenv::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
 sake::guests widefiles::the_default_host_matches_windows
 sake::guests wincurver::any_working_host_matches_windows

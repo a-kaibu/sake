@@ -1,0 +1,5 @@
+--- guest/wideenv.golden
++++ windows-2025/wideenv
+@@ -53 +53 @@
+-  tail2=0x00010300
++  tail2=0x00030190

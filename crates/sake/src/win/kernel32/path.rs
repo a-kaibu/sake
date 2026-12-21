@@ -321,6 +321,17 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
     encode_units(&name.to_units(), code_page)
 }
 
+/// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
+///
+/// # 契約
+/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
+pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
+    units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect()
+}
+
 /// 現在のディレクトリ `current` の名前の UTF-16 の単位。
 ///
 /// # 契約

@@ -10,7 +10,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, ending_of, resolve, resolve_ending, resolve_wide};
+use crate::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, resolve, resolve_ending, resolve_wide};
 use crate::win::{Env, Reply, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
@@ -19,9 +19,11 @@ use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::Wtf8;
 use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::fullpath::{full_name, name_error};
+use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::svc::stamps::Entry;
 use crate::svc::attributes::{self, Attributes, Marks};
+
+pub(super) mod wide;
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 14] = [
@@ -461,21 +463,34 @@ struct Out {
 /// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
 ///
 /// # 契約
-/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`
-/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 拒む: [`write_name`] の拒むもの
+/// - 後: [`write_name`] で名前と終わりの 0 を書く (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, &[u8]) -> Result<Reply, End>)]
-fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
-    let at = ctx.at();
+fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out, name: &[u8]) -> Result<Reply, End> {
+    write_name(ctx, api, out, name.len(), &[name, &[0]].concat())
+}
+
+/// 長さ `length` 文字の名前を `buffer` (大きさ `size` 文字) へ書く。`text` は名前と終わりの 0 のバイト。
+///
+/// # 契約
+/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`。書けなければ例外
+/// - 後: 名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
+fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
         return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }
-    let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
+    let length = u32::try_from(length).map_err(|_| state("ディレクトリの名前の長さ"))?;
     let (writes, returned) = directory_answer(length, size);
-    if writes && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), name).or_raise(at)? {
+    if writes && let Err(reply) = ctx.write_or_raise(Va::new(buffer), text)? {
         return Ok(reply);
     }
     Ok(Reply::Return(returned))
@@ -528,11 +543,41 @@ fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32
 /// GetTempPathA が順に読む環境変数 (Windows 実機 guest/temppath.golden: TMP、無ければ TEMP、無ければ USERPROFILE)。
 const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
 
+/// 一時のディレクトリの名前の元 (GetTempPathA・GetTempPathW)。
+pub(super) struct TempName {
+    /// 環境変数の値の単位。変数が無ければ [`TempName::full`] と同じ。
+    raw: Vec<u16>,
+    /// 値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ。終わりの区切りは足さない)。
+    full: Vec<u16>,
+}
+
+/// 一時のディレクトリの名前の元を探す。
+///
+/// # 契約
+/// - 拒む: 空の値、[`full_units`] の拒む値なら `api` の `Unsupported`
+/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値とその完全な名前、どれも無ければ Windows のディレクトリの名前。存在しないディレクトリでもそのまま (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows) @test(sake::guests temppathw::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName, End> {
+    let environment = &ctx.dll().environment;
+    match TEMP_VARIABLES.into_iter().find_map(|name| environment.value(name)) {
+        Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
+        Some(value) => {
+            let raw = decode(value, ctx.core().code_page).map_err(|error| name_error(api, error))?;
+            let full = full_units(&raw, &ctx.dll().current_dir).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
+            Ok(TempName { raw, full })
+        }
+        None => {
+            let full = current_units(&HostPath::new(vec![Wtf8::from(WINDOWS)]));
+            Ok(TempName { raw: full.clone(), full })
+        }
+    }
+}
+
 /// 一時のディレクトリの名前。
 ///
 /// # 契約
-/// - 拒む: 空の値、[`full_name`] の拒む値なら `Unsupported`。`write_directory` の拒むもの
-/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ)、どれも無ければ Windows のディレクトリの名前に、区切りで終わらなければ `\\` を足して `write_directory` で書く。存在しないディレクトリでもそのまま。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
+/// - 拒む: [`temp_name`]・[`encode_units`]・`write_directory` の拒むもの
+/// - 後: [`temp_name`] の完全な名前に、区切りで終わらなければ `\\` を足した ANSI のバイトを `write_directory` で書く。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -540,20 +585,11 @@ const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTempPathA";
-    let code_page = ctx.core().code_page;
-    let found = TEMP_VARIABLES.into_iter().find_map(|name| ctx.dll().environment.value(name)).map(<[u8]>::to_vec);
-    let mut name = match found {
-        Some(value) if value.is_empty() => return Err(unsupported(API, Kernel32Case::TempPathEmptyValue)),
-        Some(value) => match full_name(&value, code_page, &ctx.dll().current_dir) {
-            Ok(Some(full)) => full.bytes,
-            Ok(None) => return Err(unsupported(API, Kernel32Case::TempPathInvalidName)),
-            Err(error) => return Err(name_error(API, error)),
-        },
-        None => current_name(&HostPath::new(vec![Wtf8::from(WINDOWS)]), code_page).map_err(|error| name_error(API, error))?,
-    };
-    if name.last() != Some(&b'\\') {
-        name.push(b'\\');
+    let mut units = temp_name(ctx, API)?.full;
+    if units.last() != Some(&BACKSLASH) {
+        units.push(BACKSLASH);
     }
+    let name = encode_units(&units, ctx.core().code_page).map_err(|error| name_error(API, error))?;
     write_directory(ctx, API, Out { buffer, size }, &name)
 }
 

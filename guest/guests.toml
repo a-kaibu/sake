@@ -2443,3 +2443,28 @@ codepage = 1252
 [[guest]]
 name = "loadpath"
 about = "完全な名前で指した DLL を後から読み込むゲスト (`guest/loadpath.c`、体験版 c02c の Inno Setup の子): DLL にした自分の写しを新しいディレクトリへ書いて LoadLibraryA で読み込み、DllMain の知らせ・数・放した後・断る DllMain・DLL でないファイルを確かめる。"
+
+[[guest]]
+name = "wideenv"
+about = "起動で環境を尋ねる W 版の関数 (GetEnvironmentVariableW・GetVersionExW・GetCurrentDirectoryW・GetTempPathW・GetComputerNameW) のゲスト (`guest/wideenv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "temppathw"
+about = "GetTempPathW が入れ物に書く範囲を大きさごとに書くゲスト (`guest/temppathw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "slist"
+about = "一方向の不可分のリスト (InterlockedPushEntrySList・InterlockedPopEntrySList・InterlockedFlushSList・QueryDepthSList) のゲスト (`guest/slist.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sockopen"
+about = "ソケットを作って閉じ、設定と名前を読むゲスト (`guest/sockopen.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sockend"
+about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
+golden = true

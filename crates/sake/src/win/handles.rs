@@ -49,6 +49,8 @@ pub enum Object {
     Desktop,
     /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
     Station,
+    /// ソケット (`socket`)。
+    Socket(super::ws2_32::socket::SocketKey),
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、

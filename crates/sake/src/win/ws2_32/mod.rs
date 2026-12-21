@@ -2,6 +2,7 @@
 
 pub mod cases;
 mod needs;
+pub(super) mod socket;
 pub(super) mod startup;
 
 /// ws2_32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
@@ -9,8 +10,8 @@ pub(super) mod startup;
 pub struct Ws2_32 {
     /// WSAStartup が成功して、まだ WSACleanup で返していない数。
     pub(in crate::win) started: u32,
-    /// プロセスで一度でも WSAStartup が成功したか (最初の成功だけが最後のエラーを 0 にする)。
-    pub(in crate::win) ever_started: bool,
+    /// ソケットの表。
+    sockets: socket::Sockets,
 }
 
 impl crate::win::ctx::DllState for Ws2_32 {
@@ -24,7 +25,9 @@ impl crate::win::ctx::DllState for Ws2_32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ws2_32`] の [`crate::win::api::Dll::tables`])。win/ws2_32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
+    &socket::APIS,
+    &socket::options::APIS,
     &startup::APIS,
 ];
 

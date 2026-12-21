@@ -343,3 +343,21 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 0x7FFE0000 の共有のページは、確保の先頭が自分の 1 ページだけの PAGE_READONLY の MEM_PRIVATE。
 - DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
 - DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。
+
+## UTF-16 の環境変数・版・現在のディレクトリ・計算機の名前 (guest/wideenv.golden、808、2026-12-21、体験版 35b2 の mono.dll)
+
+- GetEnvironmentVariableW: 収まれば値と終わりの 0 を書いて長さ、収まらなければ先頭に 0 だけを書いて 0 を含めた長さ (GetEnvironmentVariableA は何も書かない)。大きさ 0 は書かない。どれも最後のエラーを変えない。無い変数・`=` を含む名前・空の名前・ANSI で表せない名前は 0 と ERROR_ENVVAR_NOT_FOUND (203)。空の値は 0 を返す。
+- GetVersionExW は 276 バイトと 284 バイトの形だけを受け取り、他の大きさは ERROR_INSUFFICIENT_BUFFER (122) で何も書かない。szCSDVersion は先頭の一単位だけを 0 にする。wSuiteMask と wProductType は GetVersionExA と同じく機械で違う (scripts/ci/windows-2025/wideenv.diff)。
+- GetCurrentDirectoryW は GetCurrentDirectoryA と同じ規則を単位で数える。収まらなければ何も書かない。
+- GetComputerNameA・W は成功しても W だけが最後のエラーを ERROR_ENVVAR_NOT_FOUND (203) にする。足りなければ FALSE と ERROR_BUFFER_OVERFLOW (111)、大きさの欄は 0 を含めた長さ。
+
+## GetTempPathW (guest/temppathw.golden、808)
+
+- 大きさの全体を書く: 名前と終わりの 0 の後ろも 0 で埋める。
+- 変数の値が終わりの 0 と一緒に収まらなければ全体を 0 にし、値に区切りを足して 0 を含めた長さを返す。値は収まるが足した区切りが収まらなければ、区切りの無い名前を書いて 0 を含めた長さを返す。
+- 最後のエラーは変えない。
+
+## SList (guest/slist.golden、808)
+
+- 頭は 8 バイト: 先頭の項目、深さ (16 ビット)、最後の 16 ビット。入れても取っても最後の 16 ビットは 0 のまま。
+- InterlockedPushEntrySList は前の先頭を、InterlockedPopEntrySList は取った項目を、InterlockedFlushSList は前の先頭を返す。取った項目の次の番地は残る。空なら NULL。最後のエラーは変えない。

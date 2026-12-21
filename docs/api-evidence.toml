@@ -2057,3 +2057,39 @@ apis = ["advapi32!RegQueryValueExA"]
 clauses = []
 kani = "registry_query_delivery"
 domain = "受け取り先の有無と入れ物の大きさの全ての組で書くもの。文字の写しは guest/registry.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetEnvironmentVariableW"]
+clauses = []
+kani = "environ_wide_answer"
+domain = "入れ物の大きさの答え。変数を探すこととゲストのメモリへの書き込みは guest/wideenv.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetComputerNameA", "kernel32!GetComputerNameW"]
+clauses = []
+kani = "computer_name_answer"
+domain = "入れ物の大きさの答え。書き込みは guest/wideenv.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!InterlockedPushEntrySList", "kernel32!InterlockedPopEntrySList", "kernel32!InterlockedFlushSList", "kernel32!QueryDepthSList"]
+clauses = []
+kani = "slist_push_pop"
+domain = "リストの頭の変わり方。項目の読み書きは guest/slist.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetTempPathW"]
+clauses = []
+kani = "temp_path_answers"
+domain = "入れ物に書くものと返す値。変数を探すことと完全な名前は guest/temppathw.c の縦断試験"
+
+[[check]]
+apis = ["ws2_32!socket", "ws2_32!closesocket"]
+clauses = []
+kani = "ws2_socket_choices"
+domain = "作るソケットの決め方。ハンドルの表は guest/sockopen.c・sockend.c の縦断試験"
+
+[[check]]
+apis = ["ws2_32!getsockopt", "ws2_32!setsockopt", "ws2_32!ioctlsocket", "ws2_32!getsockname", "ws2_32!getpeername", "ws2_32!htons", "ws2_32!ntohs", "ws2_32!WSASetLastError"]
+clauses = []
+kani = "ws2_option_answers"
+domain = "設定の答えとバイトの入れ替え。ゲストのメモリの読み書きは guest/sockopen.c・sockend.c の縦断試験"
