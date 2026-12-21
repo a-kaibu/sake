@@ -111,6 +111,10 @@ fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_o
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer, length, written): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTokenInformation";
+    // トークンの疑似ハンドル (-4・-5・-6) は表に無い。
+    if token >= 0xFFFF_FFFA {
+        return Err(unsupported(API, Advapi32Case::NotToken));
+    }
     let access = match ctx.core().handles.get(Handle(token)) {
         Some(Object::Token(access)) => access,
         Some(
@@ -127,13 +131,12 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::ChildProcess(_)
             | Object::ChildThread(_),
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
-        // トークンの疑似ハンドル (-4・-5・-6) は表に無い。
-        None if token >= 0xFFFF_FFFA => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let answer = token_answer(access, class, length).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
-    if let Answer::Value(value) = answer {
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+    match answer {
+        Answer::Value(value) => abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?,
+        Answer::Short => {}
     }
     abi::write_u32(ctx.process(), ctx.env(), Va::new(written), DWORD_LEN).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     match answer {
