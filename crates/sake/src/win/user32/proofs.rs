@@ -513,3 +513,19 @@ fn user_shown_move_case() {
     };
     assert_eq!(got, expected);
 }
+
+/// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
+/// 作った番号で呼ばれる)。任意のハンドルと番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_timer_reply() {
+    let hwnd: u32 = kani::any();
+    let id: u32 = kani::any();
+    let got = crate::win::user32::msg::timer_reply(hwnd, id);
+    if hwnd != 0 && id == 0 {
+        assert!(got == 1);
+    } else {
+        assert!(got == id);
+    }
+    assert!(hwnd == 0 || got != 0);
+}

@@ -1384,3 +1384,9 @@ apis = ["kernel32!lstrcmpiA", "kernel32!lstrcmpA", "kernel32!CompareStringA"]
 clauses = []
 kani = "kernel_sort_primary_order"
 domain = "長さ 2 までの主の重みの列"
+
+[[check]]
+apis = ["user32!SetTimer"]
+clauses = []
+kani = "user_timer_reply"
+domain = "user32 のタイマ"

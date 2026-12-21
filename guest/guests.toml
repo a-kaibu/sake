@@ -1563,9 +1563,10 @@ codepage = 1252
 
 [[guest]]
 name = "lcmapex"
-about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。"
+about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。全ての UTF-16 単位を 8 つの名前で引くので一度の実行が重く (偽のホストの既定で 2 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
+behaviors = false
 
 [[guest]]
 name = "localesex"
@@ -2133,3 +2134,8 @@ exit = 42
 [[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
+
+[[guest]]
+name = "timerzero"
+about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
+golden = true

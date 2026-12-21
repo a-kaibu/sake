@@ -974,7 +974,6 @@ sake::guests krkrpaths::any_working_host_matches_windows
 sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
-sake::guests lcmapex::any_working_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
@@ -1269,6 +1268,8 @@ sake::guests timecaps::any_working_host_matches_windows
 sake::guests timecaps::the_default_host_matches_windows
 sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
+sake::guests timerzero::any_working_host_matches_windows
+sake::guests timerzero::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
 sake::guests tmpattr::any_working_host_matches_windows

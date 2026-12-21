@@ -328,9 +328,24 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
+/// 置いたタイマに SetTimer が返す値。
+///
+/// Windows 実機 (guest/timerzero.golden): ウィンドウのタイマの番号 0 は番号 0 のまま置き (WM_TIMER の wParam は 0)、
+/// SetTimer は 1 を返す。他のウィンドウのタイマはその番号、スレッドのタイマは作った番号。
+///
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、ウィンドウのタイマの番号 0、またはタイマを覚えられなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号
+/// - 後: ウィンドウのタイマ (`hwnd` が 0 でない) の番号 0 は 1、他は `id` @test(sake::guests timerzero::the_default_host_matches_windows) @kani(user_timer_reply)
+///
+/// 篩型で絞らない: ハンドルと番号はどの値でも (0 かを見るだけ)
+#[must_use]
+#[flux_rs::sig(fn(u32, u32) -> u32)]
+pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
+    if hwnd != 0 && id == 0 { 1 } else { id }
+}
+
+/// # 契約
+/// - 拒む: 別のスレッドのウィンドウ、またはタイマを覚えられなければ `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号。ウィンドウのタイマの番号 0 は番号 0 のまま置いて 1 を返す (Windows 実機) @test(sake::guests timerzero::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -347,13 +362,10 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
         if window.thread != at.thread {
             return Err(unsupported(API, User32Case::OtherThreadWindowTimer));
         }
-        if id == 0 {
-            return Err(unsupported(API, User32Case::WindowTimerZero));
-        }
     }
     let now = ctx.now();
     let id = ctx.dll_mut().set_timer(at.thread, hwnd, id, elapse, proc_addr, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    Ok(Reply::Return(id))
+    Ok(Reply::Return(timer_reply(hwnd, id)))
 }
 
 /// # 契約

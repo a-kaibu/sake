@@ -116,6 +116,7 @@ proofs = [
     "sake:dsound_buffer8",
     "sake:user_shown_move_case",
     "sake:kernel_sort_ordinal_932",
+    "sake:user_timer_reply",
   ],
   [
     "sake:user_metric_wide_history_scope",

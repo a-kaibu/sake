@@ -379,7 +379,6 @@ cases! {
         WindowExtraOver1024 = "1024 バイトを超えるウィンドウの追加のバイト",
         WindowPosRewritten = "手続きが書き換えた WINDOWPOS",
         WindowPosSizeOtherStyle = "大きさの変わりうる子のウィンドウの WM_WINDOWPOSCHANGING の既定の処理 (測っていない)",
-        WindowTimerZero = "ウィンドウのタイマの番号 0",
         WindowWithoutClass = "クラスの無いウィンドウ",
         WrongSizeAndNotMenu = "大きさの誤りとメニューでないハンドルの組",
         ZeroLengthMissingString = "長さ 0 で無い文字列",

@@ -69,6 +69,10 @@ check() {
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2
+        if [ -s "$err" ]; then
+            echo "($who の $name の標準エラー:)" >&2
+            cat "$err" >&2
+        fi
         failed=1
         return
     fi
