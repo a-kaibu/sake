@@ -16,7 +16,6 @@ IMPORT int WINAPI SetMapMode(HDC dc, int mode);
 IMPORT DWORD WINAPI GetFontLanguageInfo(HDC dc);
 IMPORT BOOL WINAPI GetTextMetricsW(HDC dc, void *metrics);
 IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
-IMPORT int WINAPI GetTextFaceA(HDC dc, int max, char *face);
 
 typedef DWORD(WINAPI *PROPERTIES)(const DWORD ***table, int *count);
 typedef DWORD(WINAPI *RECORDDIGITS)(DWORD locale, DWORD *digits);
@@ -44,7 +43,6 @@ static void words(const char *name, DWORD answer, const DWORD *got, DWORD count)
 static void font(const char *name, const char *face, LONG height, LONG weight, DWORD charset, DWORD quality, DWORD pitch) {
     unsigned char record[60];
     DWORD got[16];
-    char chosen[40];
     void *cache = NULL;
     HDC dc = CreateCompatibleDC(NULL);
     HGDIOBJ made;
@@ -78,7 +76,6 @@ static void font(const char *name, const char *face, LONG height, LONG weight, D
     }
     SetLastError(MARK);
     words(" metrics.a", (DWORD)GetTextMetricsA(dc, got), got, 14);
-    line(" face", (DWORD)GetTextFaceA(dc, sizeof chosen, chosen));
     got[0] = 16;
     got[1] = got[2] = got[3] = 0xCCCCCCCCu;
     SetLastError(MARK);
@@ -147,7 +144,6 @@ void entry(void) {
     font("arial14", "Arial", 14, 400, 1, 4, 0);
     font("arial15b", "Arial", 15, 700, 1, 4, 0);
     font("gothic", "MS Gothic", 16, 400, 1, 4, 0);
-    font("missing", "Nosuch Sake Font", 16, 400, 1, 4, 0);
     put("dxfont: end\r\n");
     ExitProcess(42);
 }

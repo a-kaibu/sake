@@ -9,6 +9,10 @@
 #include "out.h"
 #include "d3d9.h"
 
+#ifndef WM_GETICON
+#define WM_GETICON 0x007Fu
+#endif
+
 #define DEFAULT 0u
 #define MANAGED 1u
 #define SYSTEMMEM 2u
@@ -18,6 +22,16 @@ static void *dev;
 static DWORD count_of(void *object) {
     SLOT(CALL0, object, 1)(object);
     return SLOT(CALL0, object, 2)(object);
+}
+
+/* 装置を作る・消す間に窓へ届くメッセージを書く。 */
+static int watching;
+
+static LRESULT CALLBACK watch(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (watching && msg < 0xC000u && msg != WM_GETICON && msg != 0x003Du) {
+        line("window.message", msg);
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
 /* x87 の制御語と MXCSR (下の状態の旗を除く)。 */
@@ -182,7 +196,7 @@ void entry(void) {
     put("d3d9init: start\r\n");
     instance = GetModuleHandleA(NULL);
     wc.style = 0;
-    wc.proc = DefWindowProcA;
+    wc.proc = watch;
     wc.class_extra = 0;
     wc.window_extra = 0;
     wc.instance = instance;
@@ -215,7 +229,10 @@ void entry(void) {
     words[13] = 0x80000000u;
     float_controls("float.before");
     SetLastError(1234);
+    watching = 1;
     hr = SLOT(CALL6, d3d, 16)(d3d, 0, 1, (DWORD)window, 0x20, (DWORD)words, (DWORD)&dev);
+    watching = 0;
+    line("device.error", GetLastError());
     words[7] = (HWND)words[7] == window;
     d3d_words("device", hr, words, 14);
     if (hr != 0) {
@@ -255,6 +272,8 @@ void entry(void) {
     line("target.same", target == back);
     line("target.refs", count_of(target));
     line("target1", SLOT(CALL2, dev, 38)(dev, 1, (DWORD)&other));
+    line("target1.out", other == NULL ? 0u : (other == d3d ? 2u : 1u));
+    line("target4", SLOT(CALL2, dev, 38)(dev, 4, (DWORD)&other));
     line("depth", SLOT(CALL1, dev, 40)(dev, (DWORD)&depth));
     surface_desc("depth.desc", depth);
     d3d_release("depth.release", depth);
@@ -287,6 +306,9 @@ void entry(void) {
         line("level0", SLOT(CALL2, tex, 18)(tex, 0, (DWORD)&level));
         line("level0.again", SLOT(CALL2, tex, 18)(tex, 0, (DWORD)&level2));
         line("level0.same", level == level2);
+        other = d3d;
+        line("level11", SLOT(CALL2, tex, 18)(tex, 11, (DWORD)&other));
+        line("level11.out", other == NULL ? 0u : (other == d3d ? 2u : 1u));
         line("tex.refs", count_of(tex));
         line("level.refs", count_of(level));
         d3d_release("level.release", level2);
@@ -331,6 +353,21 @@ void entry(void) {
         line("managed1.unlock", SLOT(CALL1, tex, 20)(tex, 0));
         d3d_release("tex.release", tex);
     }
+    tex = texture("dynamic1", 32, 32, 1, 0x200, D3DFMT_X8R8G8B8, DEFAULT);
+    if (tex != NULL) {
+        lock_texture("dynamic1.lock", tex, 0, NULL, 0x8000, &pitch);
+        line("dynamic1.unlock", SLOT(CALL1, tex, 20)(tex, 0));
+        lock_texture("dynamic1.lock", tex, 0, NULL, 0x2000, &pitch);
+        line("dynamic1.unlock", SLOT(CALL1, tex, 20)(tex, 0));
+        line("dynamic1.unlock", SLOT(CALL1, tex, 20)(tex, 0));
+        d3d_release("tex.release", tex);
+    }
+    tex = texture("system1", 1024, 1024, 1, 0, D3DFMT_X8R8G8B8, SYSTEMMEM);
+    if (tex != NULL) {
+        lock_texture("system1.lock", tex, 0, NULL, 0x8000, &pitch);
+        line("system1.unlock", SLOT(CALL1, tex, 20)(tex, 0));
+        d3d_release("tex.release", tex);
+    }
     tex = texture("managed0", 100, 30, 0, 0, D3DFMT_X8R8G8B8, MANAGED);
     if (tex != NULL) {
         d3d_release("tex.release", tex);
@@ -370,7 +407,9 @@ void entry(void) {
     d3d_release("memory.release", memory);
     d3d_release("target.release", target);
     d3d_release("block.release", block);
+    watching = 1;
     d3d_release("dev.release", dev);
+    watching = 0;
     float_controls("float.released");
     for (i = 0; i < 4; i++) {
         static const DWORD behaviors[] = {0x40, 0x42, 0x24, 0x44};
