@@ -167,12 +167,31 @@ fn at(s: &[u16], i: usize) -> u16 {
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer, usize))]
 fn cut_trimmed(form: Form, s: &[u16], buffer: &mut Buffer, t: usize) {
     buffer.set(t, NUL);
-    if let Some(before) = heads(form.walk(), s).into_iter().take_while(|&i| i < t).last()
+    if let Some(before) = head_before(form.walk(), s, t)
         && at(s, before) == BACKSLASH
         && !root_only(form, s.get(..t).unwrap_or(s))
     {
         buffer.set(before, NUL);
     }
+}
+
+/// `limit` より前の最後の字の頭 (前の字の位置)。
+///
+/// # 契約
+/// - 後: `heads` のうち `limit` より小さい最後のもの @kani(path_rules_never_panic)
+/// - 拒む: 空の文字列か `limit` が 0 なら `None`
+///
+/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Walk, &[u16], usize) -> Option<usize>)]
+fn head_before(walk: Walk, s: &[u16], limit: usize) -> Option<usize> {
+    let mut found = None;
+    for head in heads(walk, s) {
+        if head >= limit {
+            break;
+        }
+        found = Some(head);
+    }
+    found
 }
 
 /// 字の頭の位置の並び (`Walk::Japanese` では 932 の先頭のバイトと次の単位を一つの字とする。次が終わりなら 1 単位)。
@@ -216,7 +235,7 @@ pub(crate) fn remove_file_spec(form: Form, s: &[u16], buffer: &mut Buffer) -> bo
         && slash != root
     {
         buffer.set(slash, NUL);
-        if let Some(before) = heads(form.walk(), s).into_iter().take_while(|&i| i < slash).last()
+        if let Some(before) = head_before(form.walk(), s, slash)
             && at(s, before) == BACKSLASH
         {
             buffer.set(before, NUL);
