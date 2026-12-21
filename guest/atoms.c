@@ -93,8 +93,9 @@ static void integer(const char *name, LPCSTR text_name) {
     }
 }
 
-/* 数字の後に文字が続く名前は文字列のアトム。消した別の名前の番号と比べない。 */
-static ATOM hash_prefixed_name(void) {
+/* Atom IDs may be recycled; check the name bytes, not a stale ID. */
+static ATOM hash_prefixed_name(LPCSTR requested, UINT size,
+                               const char *kind, const char *add_error, const char *name_matches) {
     char name[8];
     DWORD error;
     ATOM value;
@@ -102,19 +103,21 @@ static ATOM hash_prefixed_name(void) {
     BOOL matches = FALSE;
     unsigned i;
     SetLastError(MARK);
-    value = GlobalAddAtomA("#12a");
+    value = GlobalAddAtomA(requested);
     error = GetLastError();
     is_string = value >= 0xC000;
-    line("int.12a.is_string", (DWORD)is_string);
-    line("int.12a.add_error", error);
-    if (is_string) {
+    line(kind, (DWORD)is_string);
+    line(add_error, error);
+    if (is_string && size < sizeof(name)) {
         for (i = 0; i < sizeof(name); i++) {
             name[i] = (char)0xEE;
         }
-        matches = GlobalGetAtomNameA(value, name, sizeof(name)) == 4 &&
-            name[0] == '#' && name[1] == '1' && name[2] == '2' && name[3] == 'a' && name[4] == 0;
+        matches = GlobalGetAtomNameA(value, name, sizeof(name)) == size && name[size] == 0;
+        for (i = 0; i < size; i++) {
+            matches = matches && name[i] == requested[i];
+        }
     }
-    line("int.12a.name", (DWORD)matches);
+    line(name_matches, (DWORD)matches);
     return is_string ? value : 0;
 }
 
@@ -166,6 +169,7 @@ void entry(void) {
     ATOM again;
     ATOM other;
     ATOM hash_name;
+    ATOM hash_only;
     UINT message;
     int i;
     WNDCLASSA wc;
@@ -209,8 +213,8 @@ void entry(void) {
     integer("int.49152", "#49152");
     integer("int.65535", "#65535");
     integer("int.65536", "#65536");
-    hash_name = hash_prefixed_name();
-    integer("int.empty", "#");
+    hash_name = hash_prefixed_name("#12a", 4, "int.12a.is_string", "int.12a.add_error", "int.12a.name");
+    hash_only = hash_prefixed_name("#", 1, "int.empty.is_string", "int.empty.add_error", "int.empty.name");
     integer("int.make7", NAME_ATOM(7));
     integer("int.make0", NAME_ATOM(0));
     integer("int.makeC000", NAME_ATOM(0xC000));
@@ -328,6 +332,9 @@ void entry(void) {
     /* 後の測定で再利用される番号を変えないよう、この参照は最後に放す。 */
     if (hash_name != 0) {
         GlobalDeleteAtom(hash_name);
+    }
+    if (hash_only != 0) {
+        GlobalDeleteAtom(hash_only);
     }
     put("atoms: exit\r\n");
     ExitProcess(42);

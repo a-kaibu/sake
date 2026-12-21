@@ -2385,7 +2385,7 @@ module = "kernel32"
 name = "GlobalAddAtomA"
 contract = "名前のアトムは 0xC000 以上の番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、256 バイトの名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName", "Kernel32Case::AtomsExhausted"]
-verified = ["atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a.is_string, int.12a.add_error, int.12a.name, int.empty, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
+verified = ["atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a.is_string, int.12a.add_error, int.12a.name, int.empty.is_string, int.empty.add_error, int.empty.name, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
 
 [[api]]
 module = "kernel32"
