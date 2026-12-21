@@ -64,6 +64,7 @@ pub const RULES: &[Rule] = &[
         ],
     },
     crate::clippy_conf::RULE,
+    crate::outside_locks::RULE,
     Rule {
         id: "replay-complete", kind: crate::Kind::Structure,
         about: "記録が名乗る kome の revision とどの Cargo.lock の kome もワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
@@ -112,6 +113,12 @@ pub const RULES: &[Rule] = &[
         about: "縦断シナリオのゲストの入口は、書く前に標準出力のハンドルを取る",
         check: crate::guest::stdout_first,
         breaks: &[crate::guest::missing_stdout],
+    },
+    Rule {
+        id: "guest-width-error", kind: crate::Kind::Structure,
+        about: "ゲストは GetTextExtentPoint32 の後の最後のエラーをそのまま書かない (同じ Windows でも実行によって元のままか 0 になり、記録と合ったり合わなかったりする)",
+        check: crate::guest::width_error,
+        breaks: &[crate::guest::raw_width_error],
     },
     Rule {
         id: "guest-seh", kind: crate::Kind::Structure,

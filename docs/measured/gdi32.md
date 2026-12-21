@@ -170,7 +170,7 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - GLYPHMETRICS の gmBlackBoxY と原点は行の箱 (上がりと下がり) の外を切った値で、必要な大きさと書かれる行は切らない。行は DWORD に揃える。
 - 空白は必要な大きさ 0、黒い箱 1 × 1、原点 (0, 0)。バッファが NULL か大きさ 0 なら GLYPHMETRICS だけを書く。足りないバッファは何も書かずに GDI_ERROR、大きいバッファは渡した大きさの全体を書く (後ろは 0)。NULL の DC と既定のフォントは何も書かずに GDI_ERROR。最後のエラーは変えない。
 - 20・24・36・48・64 画素の GRAY8 と、24 画素の GRAY2・GRAY4・BITMAP・太さ 700 は CP932 の字で全て一致する。em の単位の座標が 1/64 画素の整数にならない 18・33 画素は輪郭の丸めが skrifa と違い、20 画素の BITMAP は埋め込みのビットマップになるので、どちらも扱わない。
-- GetTextExtentPoint32W の NULL の DC は 0 と ERROR_INVALID_PARAMETER (87) で SIZE を書かない。成功は最後のエラーを変えない。
+- GetTextExtentPoint32W の NULL の DC は 0 と ERROR_INVALID_PARAMETER (87) で SIZE を書かない。空でない文字列の成功の後の最後のエラーは、かなと漢字では 0、ASCII では同じ CI の Windows でも実行によって元のままか 0 (2 回の実行で分かれた)。sake はいつも 0 にする。空の文字列は変えない。
 
 ## GetOutlineTextMetricsA と EnumFontsA (guest/outlinetm.ja-golden・guest/enumfonts.ja-golden、808、2026-12-21、体験版 9ecf)
 

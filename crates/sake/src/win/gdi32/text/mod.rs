@@ -365,7 +365,8 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// GetTextExtentPoint32W: UTF-16 の文字列の幅と高さ。
 ///
 /// Windows 実機 (guest/fonttrial.golden): NULL の DC は ERROR_INVALID_PARAMETER で FALSE (GetTextExtentPoint32A と違う)。
-/// 空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。
+/// 空でない文字列の成功は最後のエラーを 0 にし、空なら変えない (Windows は ASCII だけの文字列では、実行によって
+/// 元のままにもする)。
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、機械のフォントでないフォント、文字の間隔、負の長さ、読めない文字列、制御文字と

@@ -3,7 +3,7 @@
  * 高さ -24・SHIFTJIS_CHARSET の ＭＳ Ｐゴシックで、文字ごとに幅を尋ねてから GGO_GRAY8_BITMAP の形を受け取って描く。
  *
  * 名前は英語 (MS PGothic) で選ぶ (コードページ 1252 の Windows でも 932 でも同じ面を選ぶ)。各呼び出しの前に
- * 最後のエラーを 1234 にし、変わったときだけ書く。
+ * 最後のエラーを 1234 にし、変わったときだけ書く (幅を尋ねた後の 0 は実行ごとに変わるので書かない)。
  * - 幅: ASCII・かな・漢字・半角カナの 1 文字、いくつかの文字列、長さ 0。
  * - 形: GLYPHMETRICS、必要な大きさ、GGO_GRAY8_BITMAP の行 (0-64 を '0' からの 1 文字で書く、行末の 0 は書かない)。
  * - 4 つの文字は GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP も。
@@ -55,6 +55,16 @@ static void put_error(void) {
     }
 }
 
+/*
+ * 文字の幅を尋ねた後の最後のエラー。同じ CI の Windows でも、ASCII の幅の後は実行によって 1234 のままにも 0 にもなる
+ * (かなと漢字の後はどちらの実行でも 0)。実行ごとに変わる値は書かないので、1234 と 0 のどちらでもない時だけ書く。
+ */
+static void put_width_error(void) {
+    if (GetLastError() != 0) {
+        put_error();
+    }
+}
+
 static void extent(HDC dc, const char *name, const WCHAR *text, int len) {
     DWORD size[2] = { 0xEEEEEEEEu, 0xEEEEEEEEu };
     BOOL ok;
@@ -63,7 +73,7 @@ static void extent(HDC dc, const char *name, const WCHAR *text, int len) {
     put(name);
     put(" extent=");
     put_hex((DWORD)ok);
-    put_error();
+    put_width_error();
     put(" ");
     put_hex(size[0]);
     put_hex(size[1]);

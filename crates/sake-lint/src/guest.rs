@@ -35,6 +35,39 @@ pub(crate) fn missing_stdout(repo: &mut Repo) {
     repo.edit("guest/gui.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
 }
 
+/// 文字列の幅を尋ねる呼び出し。成功した後の最後のエラーは、同じ Windows でも実行によって元のままか 0 になる。
+const WIDTH_CALL: &str = "= GetTextExtentPoint32";
+/// 最後のエラーをそのまま書く形。
+const RAW_ERROR: [&str; 2] = ["put_error()", "GetLastError()"];
+/// 幅を尋ねた後の最後のエラーを書いてよい関数 (0 を書かない)。
+const WIDTH_ERROR: &str = "put_width_error()";
+/// 自己試験に使う、幅を尋ねるゲスト。
+const WIDTH_GUEST: &str = "guest/fonttrial.c";
+
+/// 幅を尋ねた答えを受け取った関数の残りで、最後のエラーをそのまま書かない。
+pub fn width_error(repo: &Repo, report: &mut Report) {
+    if !repo.text(WIDTH_GUEST).contains(WIDTH_ERROR) {
+        report.add(WIDTH_GUEST, 1, format!("幅を尋ねた後の最後のエラーを書く関数 {WIDTH_ERROR} が無い"));
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c") {
+        let mut measured = false;
+        for (at, line) in text.lines().enumerate() {
+            if line.starts_with('}') || line.contains("SetLastError(") {
+                measured = false;
+            } else if line.contains(WIDTH_CALL) {
+                measured = true;
+            } else if measured && RAW_ERROR.iter().any(|raw| line.contains(raw)) {
+                report.add(path, at.saturating_add(1), format!("GetTextExtentPoint32 の後の最後のエラーは実行ごとに変わる (元のままか 0): {WIDTH_ERROR} で書く"));
+            }
+        }
+    }
+}
+
+/// 自己試験: 幅を尋ねた後の最後のエラーをそのまま書く。
+pub(crate) fn raw_width_error(repo: &mut Repo) {
+    repo.edit(WIDTH_GUEST, |text| text.replace(&format!("    {WIDTH_ERROR};\n"), "    put_error();\n"));
+}
+
 /// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
 pub fn seh(repo: &Repo, report: &mut Report) {
     seh_images(repo, report);

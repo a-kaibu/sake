@@ -74,6 +74,7 @@ mod then_snapshots;
 mod test_targets;
 mod arch_doc;
 mod clippy_conf;
+mod outside_locks;
 mod fallbacks;
 mod lint_classes;
 mod evict;
