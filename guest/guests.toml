@@ -2163,3 +2163,8 @@ about = "932 の ASCII でない文字の並べ方の主の重みを書くゲス
 name = "timerzero"
 about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
 golden = true
+
+[[guest]]
+name = "movecopy"
+about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
+golden = true
