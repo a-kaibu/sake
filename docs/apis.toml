@@ -938,7 +938,7 @@ module = "user32"
 name = "DeleteMenu"
 contract = "MF_BYCOMMAND で ID の項目 (区切りも) を消して TRUE、無ければ FALSE。MF_BYPOSITION はその位置の項目を消し (サブメニューなら壊し) て TRUE、範囲の外か負の位置は FALSE。どちらも最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。消したメニューを付けたウィンドウはメニューの行を並べ直すまで項目の長方形を持たない。MF_BYPOSITION のメニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["User32Case::OtherMenuFlags", "User32Case::IdOver16Bits", "User32Case::UnmeasuredMissingMenu"]
-verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after", "killmenu.golden: pos.popup7, pos.popup7.menu.count, pos.popup7.sub.count, pos.popup7.nested.count, pos.popup2, pos.popup2.menu.count, pos.popup2.sub.count, pos.command, pos.command.menu.count, pos.out, pos.negative, pos.out.menu.count, command.nested, command.missing, bad", "menusep.golden: delete.sep, delete.id0, deleted.count"]
+verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after", "sysmenuvis.golden: maximize, size, move, menu count", "killmenu.golden: pos.popup7, pos.popup7.menu.count, pos.popup7.sub.count, pos.popup7.nested.count, pos.popup2, pos.popup2.menu.count, pos.popup2.sub.count, pos.command, pos.command.menu.count, pos.out, pos.negative, pos.out.menu.count, command.nested, command.missing, bad", "menusep.golden: delete.sep, delete.id0, deleted.count"]
 
 [[api]]
 module = "gdi32"
@@ -2173,9 +2173,9 @@ verified = ["uilang.ja-golden: user_ui"]
 [[api]]
 module = "user32"
 name = "GetSystemMenu"
-contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップと WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
+contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップ (隠れたものも WS_VISIBLE で作った見えるものも) と WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuvis.golden: system.call, system, same, menu count", "sysmenuthick.golden: system, system.again, menu count"]
 
 [[api]]
 module = "user32"

@@ -1267,6 +1267,8 @@ sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmenuthick::any_working_host_matches_windows
 sake::guests sysmenuthick::the_default_host_matches_windows
+sake::guests sysmenuvis::any_working_host_matches_windows
+sake::guests sysmenuvis::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows
 sake::guests sysmisc::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows

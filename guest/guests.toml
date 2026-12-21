@@ -2144,6 +2144,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sysmenuvis"
+about = "WS_VISIBLE で作った見える大きさ 0 のポップアップのシステムメニュー (GetSystemMenu・DeleteMenu) を確かめるゲスト (`guest/sysmenuvis.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spianim"
 about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
 golden = true
