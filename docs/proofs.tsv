@@ -288,3 +288,5 @@ user_kept_style	1	任意の 32 ビットの様式と親の有無
 user_show_activates	1	任意の 32 ビットの命令と、活性と形の全ての組
 user_title_count	1	任意の 32 ビットの題名の長さと入れ物の大きさ、二つの文字種
 user_text_messages	1	任意の 32 ビットのメッセージの番号
+user_monitor_info_form	1	二つの文字種と、任意の 32 ビットの cbSize
+advapi_crypt_param_answers	1	任意の 32 ビットの受け取り先・大きさ・要る大きさと、任意の開いていないハンドル

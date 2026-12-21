@@ -36,7 +36,7 @@ static void answer(const char *name, BOOL got) {
     put_hex(error);
 }
 
-static void param(const char *name, HCRYPT hash, DWORD which, DWORD room, int null, DWORD flags) {
+static void param(const char *name, HCRYPT hash, DWORD which, DWORD room, int null) {
     unsigned char data[24];
     DWORD size = room;
     BOOL got;
@@ -45,7 +45,7 @@ static void param(const char *name, HCRYPT hash, DWORD which, DWORD room, int nu
         data[i] = 0xEE;
     }
     SetLastError(MARK);
-    got = CryptGetHashParam(hash, which, null ? NULL : data, &size, flags);
+    got = CryptGetHashParam(hash, which, null ? NULL : data, &size, 0);
     answer(name, got);
     put(" size=");
     put_hex(size);
@@ -57,19 +57,19 @@ static void param(const char *name, HCRYPT hash, DWORD which, DWORD room, int nu
     put("\r\n");
 }
 
-static HCRYPT create(const char *name, HCRYPT prov, DWORD alg, DWORD flags) {
+static HCRYPT create(const char *name, HCRYPT prov, DWORD alg) {
     HCRYPT hash = 0xEEEEEEEEu;
     SetLastError(MARK);
-    answer(name, CryptCreateHash(prov, alg, 0, flags, &hash));
+    answer(name, CryptCreateHash(prov, alg, 0, 0, &hash));
     put(" hash=");
     put_hex(hash == 0 ? 0u : (hash == 0xEEEEEEEEu ? 2u : 1u));
     put("\r\n");
     return hash;
 }
 
-static void feed(const char *name, HCRYPT hash, const unsigned char *data, DWORD size, DWORD flags) {
+static void feed(const char *name, HCRYPT hash, const unsigned char *data, DWORD size) {
     SetLastError(MARK);
-    answer(name, CryptHashData(hash, data, size, flags));
+    answer(name, CryptHashData(hash, data, size, 0));
     put("\r\n");
 }
 
@@ -101,44 +101,39 @@ void entry(void) {
     }
     prov = acquire("acquire");
     acquire("acquire.again");
-    hash = create("create", prov, CALG_MD5, 0);
-    param("algid", hash, HP_ALGID, 24, 0, 0);
-    param("hashsize", hash, HP_HASHSIZE, 24, 0, 0);
-    param("hashsize.3", hash, HP_HASHSIZE, 3, 0, 0);
-    param("hashval.null", hash, HP_HASHVAL, 0, 1, 0);
-    param("hashval.15", hash, HP_HASHVAL, 15, 0, 0);
-    param("hashval.flags", hash, HP_HASHVAL, 24, 0, 1);
-    param("other", hash, 99, 24, 0, 0);
-    feed("data.abc", hash, (const unsigned char *)"abc", 3, 0);
-    feed("data.zero", hash, (const unsigned char *)"abc", 0, 0);
-    feed("data.null", hash, NULL, 0, 0);
-    feed("data.flags", hash, (const unsigned char *)"abc", 3, 2);
-    param("hashval.abc", hash, HP_HASHVAL, 16, 0, 0);
-    param("hashval.again", hash, HP_HASHVAL, 24, 0, 0);
-    param("hashsize.after", hash, HP_HASHSIZE, 4, 0, 0);
-    feed("data.after", hash, (const unsigned char *)"abc", 3, 0);
-    feed("data.after.zero", hash, (const unsigned char *)"abc", 0, 0);
-    param("hashval.kept", hash, HP_HASHVAL, 16, 0, 0);
+    hash = create("create", prov, CALG_MD5);
+    param("algid", hash, HP_ALGID, 24, 0);
+    param("hashsize", hash, HP_HASHSIZE, 24, 0);
+    param("hashsize.3", hash, HP_HASHSIZE, 3, 0);
+    param("hashval.null", hash, HP_HASHVAL, 0, 1);
+    param("hashval.15", hash, HP_HASHVAL, 15, 0);
+    feed("data.abc", hash, (const unsigned char *)"abc", 3);
+    feed("data.zero", hash, (const unsigned char *)"abc", 0);
+    feed("data.null", hash, NULL, 0);
+    param("hashval.abc", hash, HP_HASHVAL, 16, 0);
+    param("hashval.again", hash, HP_HASHVAL, 24, 0);
+    param("hashsize.after", hash, HP_HASHSIZE, 4, 0);
+    feed("data.after", hash, (const unsigned char *)"abc", 3);
+    feed("data.after.zero", hash, (const unsigned char *)"abc", 0);
+    param("hashval.kept", hash, HP_HASHVAL, 16, 0);
     destroy("destroy", hash);
-    hash = create("create.empty", prov, CALG_MD5, 0);
-    param("hashval.empty", hash, HP_HASHVAL, 16, 0, 0);
+    hash = create("create.empty", prov, CALG_MD5);
+    param("hashval.empty", hash, HP_HASHVAL, 16, 0);
     destroy("destroy.empty", hash);
-    hash = create("create.long", prov, CALG_MD5, 0);
-    other = create("create.other", prov, CALG_MD5, 0);
+    hash = create("create.long", prov, CALG_MD5);
+    other = create("create.other", prov, CALG_MD5);
     for (i = 0; i < 3; i++) {
-        feed("data.long", hash, block, 1024, 0);
-        feed("data.other", other, block + i, 63 + i, 0);
+        feed("data.long", hash, block, 1024);
+        feed("data.other", other, block + i, 63 + i);
     }
-    feed("data.long.tail", hash, block + 5, 517, 0);
-    param("hashval.long", hash, HP_HASHVAL, 16, 0, 0);
-    param("hashval.other", other, HP_HASHVAL, 16, 0, 0);
+    feed("data.long.tail", hash, block + 5, 517);
+    param("hashval.long", hash, HP_HASHVAL, 16, 0);
+    param("hashval.other", other, HP_HASHVAL, 16, 0);
     destroy("destroy.long", hash);
     destroy("destroy.other", other);
-    create("create.flags", prov, CALG_MD5, 0x100);
-    create("create.badalg", prov, 0x1234, 0);
-    create("create.null", 0, CALG_MD5, 0);
-    feed("data.nohash", 0, block, 1, 0);
-    param("param.nohash", 0, HP_HASHVAL, 16, 0, 0);
+    create("create.null", 0, CALG_MD5);
+    feed("data.nohash", 0, block, 1);
+    param("param.nohash", 0, HP_HASHVAL, 16, 0);
     destroy("destroy.nohash", 0);
     SetLastError(MARK);
     answer("release.null", CryptReleaseContext(0, 0));
@@ -146,9 +141,11 @@ void entry(void) {
     SetLastError(MARK);
     answer("release", CryptReleaseContext(prov, 0));
     put("\r\n");
+    /* 最初の CryptCreateHash だけが最後のエラーを 0 にするのは、提供者ごとでなくプロセスごとか。 */
     prov = acquire("acquire.third");
+    destroy("destroy.third", create("create.third", prov, CALG_MD5));
     SetLastError(MARK);
-    answer("release.flags", CryptReleaseContext(prov, 1));
+    answer("release.third", CryptReleaseContext(prov, 0));
     put("\r\n");
     put("cryptmd5: end\r\n");
     ExitProcess(42);

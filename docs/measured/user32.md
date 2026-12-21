@@ -129,3 +129,9 @@
 - WindowFromDC はウィンドウの DC なら描く先のウィンドウ、GetDC(NULL) の DC ならデスクトップのウィンドウ、メモリの DC と NULL なら 0。最後のエラーは変えない。
 - 隠れた、クライアントの空の、題名のある重なるウィンドウへの SetWindowPos (SWP_FRAMECHANGED|SWP_NOZORDER) は、WM_WINDOWPOSCHANGING 0x24、WM_NCCALCSIZE 0x182C、WM_WINDOWPOSCHANGED 0x2C を送る。
 - 他のプロセスが前面にあるときの ShowWindow は WM_NCACTIVATE が 0 で、前面のウィンドウは変わらない (CI の Windows)。808 では 1 になり、前面になる。
+
+## 様式ごとのシステムメニュー・GetMonitorInfoW・大きさを変えた後の ShowWindow (guest/sysmenustyle・monitorw・showsized.golden、808、2026-12-21、体験版 9e38)
+
+- GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
+- GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
+- SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。

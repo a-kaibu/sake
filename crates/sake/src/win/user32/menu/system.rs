@@ -21,6 +21,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
+use crate::win::user32::frame::{SystemMenu, system_menu};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -74,8 +75,9 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
-    if !crate::win::user32::frame::has_measured_system_menu(window.style) {
-        return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
+    match system_menu(window.style).ok_or(unsupported(API, User32Case::SystemMenuUnmeasuredStyle))? {
+        SystemMenu::Absent => return Ok(Reply::Return(0)),
+        SystemMenu::Standard => {}
     }
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));

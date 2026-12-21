@@ -2208,3 +2208,27 @@ codepage = 1252
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "sysmenustyle"
+about = "様式ごとのシステムメニューの項目を確かめるゲスト (`guest/sysmenustyle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monitorw"
+about = "GetMonitorInfoW の cbSize と装置名を確かめるゲスト (`guest/monitorw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showsized"
+about = "大きさを変えて活性になった後に SW_SHOWDEFAULT で見せるウィンドウを確かめるゲスト (`guest/showsized.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptmd5"
+about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
+golden = true
+codepage = 1252

@@ -204,16 +204,16 @@ fn user_overlapped_style() {
     }
 }
 
-/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN はあってもなくても) と、WS_OVERLAPPEDWINDOW に
-/// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
+/// システムメニューは、題名の欄のある重なるウィンドウかポップアップの測った様式だけで答え、WS_SYSMENU の有無だけで決まる。
+/// 任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
+    use crate::win::user32::frame::{SystemMenu, system_menu};
     let style: u32 = kani::any();
-    let rest = style & !0x0200_0000;
-    let popup = rest == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
-    let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
-    assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
+    let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
+    assert!(system_menu(style) == measured.then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の

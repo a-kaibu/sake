@@ -1746,3 +1746,15 @@ apis = ["user32!ShowWindow"]
 clauses = []
 kani = "user_show_activates"
 domain = "活性のウィンドウと形ごとの、全ての命令"
+
+[[check]]
+apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
+clauses = []
+kani = "user_monitor_info_form"
+domain = "二つの文字種と全ての cbSize"
+
+[[check]]
+apis = ["advapi32!CryptAcquireContextW", "advapi32!CryptReleaseContext", "advapi32!CryptCreateHash", "advapi32!CryptHashData", "advapi32!CryptGetHashParam", "advapi32!CryptDestroyHash"]
+clauses = []
+kani = "advapi_crypt_param_answers"
+domain = "受け取り先の大きさの判定と、開いていないハンドルのうち 0 だけを無効な引数にすること。MD5 の値は試験の実測との照合"

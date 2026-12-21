@@ -37,5 +37,5 @@ fn user_show_activates() {
     };
     let got = show_activates(command, active, shape);
     assert_eq!(got == Ok(true), command == 10 && active == ActiveNow::Nobody);
-    assert_eq!(got == Ok(false), command == 5 && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar);
+    assert_eq!(got == Ok(false), (command == 5 || command == 10) && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar);
 }

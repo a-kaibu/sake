@@ -222,15 +222,15 @@ pub enum ActiveNow {
 /// 形 `shape` の隠れた枠つきのウィンドウを `command` で見せるとき、活性にする段を送るか。
 ///
 /// # 契約
-/// - 拒む: 測った組 (SW_SHOWDEFAULT で活性のウィンドウが無い、SW_SHOW でそのウィンドウがもう活性でメニューの行が無く WM_SIZE と WM_MOVE をまだ送っていない) でなければ、その場合 @kani(user_show_activates)
-/// - 後: 活性のウィンドウが無ければ真、もう活性なら偽 (Windows 実機 guest/widewin.golden の show: 活性化のメッセージは来ない) @kani(user_show_activates) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 拒む: 測った組 (SW_SHOWDEFAULT で活性のウィンドウが無い、SW_SHOW か SW_SHOWDEFAULT でそのウィンドウがもう活性でメニューの行が無く WM_SIZE と WM_MOVE をまだ送っていない) でなければ、その場合 @kani(user_show_activates)
+/// - 後: 活性のウィンドウが無ければ真、もう活性なら偽 (Windows 実機 guest/widewin.golden・guest/showsized.golden の show: 活性化のメッセージは来ない) @kani(user_show_activates) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, ActiveNow, FramedShow) -> Result<bool, User32Case>)]
 pub const fn show_activates(command: u32, active: ActiveNow, shape: FramedShow) -> Result<bool, User32Case> {
     match (command, active, shape) {
         (SW_SHOWDEFAULT, ActiveNow::Nobody, _) => Ok(true),
-        (SW_SHOW, ActiveNow::This, FramedShow::WithoutMenuBar) => Ok(false),
+        (SW_SHOW | SW_SHOWDEFAULT, ActiveNow::This, FramedShow::WithoutMenuBar) => Ok(false),
         (SW_SHOWDEFAULT, ActiveNow::This | ActiveNow::Other, _) => Err(User32Case::ShowFramedForegroundElsewhere),
         (_, _, _) => Err(User32Case::OtherShowForFramed),
     }

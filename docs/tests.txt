@@ -699,6 +699,8 @@ sake::guests crt::any_working_host_matches_windows
 sake::guests crt::the_default_host_matches_windows
 sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
+sake::guests cryptmd5::any_working_host_matches_windows
+sake::guests cryptmd5::the_default_host_matches_windows
 sake::guests csreinit::any_working_host_matches_windows
 sake::guests csreinit::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
@@ -1091,6 +1093,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests monitorw::any_working_host_matches_windows
+sake::guests monitorw::the_default_host_matches_windows
 sake::guests movecopy::any_working_host_matches_windows
 sake::guests movecopy::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
@@ -1264,6 +1268,8 @@ sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
 sake::guests showpopcap::any_working_host_matches_windows
 sake::guests showpopcap::the_default_host_matches_windows
+sake::guests showsized::any_working_host_matches_windows
+sake::guests showsized::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows
@@ -1297,6 +1303,8 @@ sake::guests swpmove::any_working_host_matches_windows
 sake::guests swpmove::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
+sake::guests sysmenustyle::any_working_host_matches_windows
+sake::guests sysmenustyle::the_default_host_matches_windows
 sake::guests sysmenuthick::any_working_host_matches_windows
 sake::guests sysmenuthick::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows

@@ -2327,9 +2327,9 @@ verified = ["uilang.ja-golden: user_ui"]
 [[api]]
 module = "user32"
 name = "GetSystemMenu"
-contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップと WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
+contract = "題名の欄のある隠れた重なるウィンドウとポップアップで、WS_SYSMENU があれば (枠とボタンの様式によらず) システムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。WS_SYSMENU が無ければ NULL。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "sysmenustyle.golden: style"]
 
 [[api]]
 module = "user32"
@@ -8811,3 +8811,52 @@ name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
 verified = ["filemap.golden: unmap.middle:, unmap.again:, unmap.null:, unmap.private:, closed.unmap:, closed.unmap_copy:", "filemap2.golden: views_only.unmap, reserve.unmap_middle:"]
+
+[[api]]
+module = "user32"
+name = "GetMonitorInfoW"
+contract = "GetMonitorInfoA と同じ答えで、cbSize は 40 (MONITORINFO) と 104 (MONITORINFOEXW) だけを受ける (72 も ERROR_INVALID_PARAMETER)。104 なら装置名 \"\\\\.\\DISPLAY1\" を UTF-16 で NUL まで書き、その後ろは書かない。"
+unsupported = ["User32Case::UnmeasuredWorkArea"]
+verified = ["monitorw.golden: info.40, info.104, info.72, info.0, info.44, info.105, info.null, info.null.0"]
+
+[[api]]
+module = "advapi32"
+name = "CryptAcquireContextW"
+contract = "名前の無い PROV_RSA_FULL の CRYPT_VERIFYCONTEXT の提供者のハンドルを書いて TRUE (最後のエラーは 0)。書けなければ access violation。"
+unsupported = ["Advapi32Case::OtherCryptProvider"]
+verified = ["cryptmd5.golden: acquire, acquire.again, acquire.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptReleaseContext"
+contract = "提供者を閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::ReleaseWithOpenHash"]
+verified = ["cryptmd5.golden: release, release.null, release.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptCreateHash"
+contract = "CALG_MD5 の空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE (受け取り先は変えない)。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::OtherHashAlgorithm"]
+verified = ["cryptmd5.golden: create, create.empty, create.long, create.other, create.null, create.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptHashData"
+contract = "データを足して TRUE (最後のエラーは変えない)。大きさ 0 は、番地が NULL でも値を取り出した後でも TRUE。値を取り出した後の 0 でない大きさは NTE_BAD_HASH_STATE で FALSE。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読めなければ access violation。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle"]
+verified = ["cryptmd5.golden: data.abc, data.zero, data.null, data.after, data.after.zero, data.long, data.other, data.long.tail, data.nohash"]
+
+[[api]]
+module = "advapi32"
+name = "CryptGetHashParam"
+contract = "HP_ALGID は CALG_MD5、HP_HASHSIZE は 16 (どちらも 4 バイト)、HP_HASHVAL は MD5 の 16 バイトを書き、*size を要る大きさにして TRUE (最後のエラーは変えない)。受け取り先が NULL なら大きさだけを書いて TRUE、足りなければ大きさだけを書いて ERROR_MORE_DATA で FALSE。値を書けたときだけ、もうデータを足せなくなる。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::OtherHashParam"]
+verified = ["cryptmd5.golden: algid, hashsize, hashsize.3, hashval.null, hashval.15, hashval.abc, hashval.again, hashsize.after, hashval.kept, hashval.empty, hashval.long, hashval.other, param.nohash"]
+
+[[api]]
+module = "advapi32"
+name = "CryptDestroyHash"
+contract = "ハッシュを閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Advapi32Case::ForeignCryptHandle"]
+verified = ["cryptmd5.golden: destroy, destroy.empty, destroy.long, destroy.other, destroy.nohash, destroy.third"]

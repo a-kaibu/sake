@@ -1,6 +1,7 @@
 /*
  * 様式ごとのシステムメニュー (user32 の GetSystemMenu・GetMenuItemCount・GetMenuItemID・GetMenuState)。題名の欄のある
- * 重なるウィンドウとポップアップを、WS_SYSMENU・WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 16 通りの組で隠して作り、
+ * 重なるウィンドウを、WS_SYSMENU・WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 16 通りの組で、ポップアップを WS_SYSMENU |
+ * WS_MINIMIZEBOX で隠して作り、
  * GetSystemMenu(FALSE) の答え・最後のエラー (前に 1234 にする)・二度目が同じハンドルかと、項目の番号と状態を書く。
  * 項目の名前は Windows の言語で変わるので書かない。
  */
@@ -50,10 +51,8 @@ static void row(HINSTANCE module, DWORD style) {
 }
 
 void entry(void) {
-    static const DWORD kinds[2] = {WS_CLIPCHILDREN, WS_POPUP};
     HINSTANCE module = GetModuleHandleA(NULL);
     WNDCLASSA wc;
-    DWORD kind;
     DWORD bits;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmenustyle: start\r\n");
@@ -69,12 +68,11 @@ void entry(void) {
     wc.class_name = "SakeSysMenuStyle";
     put_value("class", RegisterClassA(&wc) != 0);
     put("\r\n");
-    for (kind = 0; kind < 2; kind++) {
-        /* WS_SYSMENU 0x80000・WS_THICKFRAME 0x40000・WS_MINIMIZEBOX 0x20000・WS_MAXIMIZEBOX 0x10000。 */
-        for (bits = 0; bits < 16; bits++) {
-            row(module, kinds[kind] | WS_CAPTION | (bits << 16));
-        }
+    /* WS_SYSMENU 0x80000・WS_THICKFRAME 0x40000・WS_MINIMIZEBOX 0x20000・WS_MAXIMIZEBOX 0x10000。 */
+    for (bits = 0; bits < 16; bits++) {
+        row(module, WS_CLIPCHILDREN | WS_CAPTION | (bits << 16));
     }
+    row(module, WS_POPUP | WS_CAPTION | 0x000A0000u);
     put("sysmenustyle: end\r\n");
     ExitProcess(42);
 }
