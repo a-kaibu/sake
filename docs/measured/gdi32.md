@@ -161,3 +161,24 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
 - 808 のメイリオと Meiryo UI の ntmFlags は 0x40 (前に guest/fontenum.932.txt を取った PC は 0x240040)。fontenum.932.txt はこの 36 行を 808 の値にして、808 の出力と同じバイト列にした。
+
+## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/glyphhash.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
+
+- MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (FreeType の FT_LOAD_TARGET_MONO・skrifa の Target::Mono と同じ点) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
+- 細い所は SCANTYPE 1 (先端を除く) で標本を補う。列の隙間は上から順に見て、足した標本も灯りに数える (縦に隣り合う二つの隙間は上だけが埋まる。U+8956 など 13 字の 24 画素の BITMAP で分かった)。補う標本が輪郭の範囲の外になれば端の標本を灯す。
+- 太さ 700 は濃さを右へ 1 画素ずらして足し、k² で止める。黒い箱も 1 画素広がる。
+- GLYPHMETRICS の gmBlackBoxY と原点は行の箱 (上がりと下がり) の外を切った値で、必要な大きさと書かれる行は切らない。行は DWORD に揃える。
+- 空白は必要な大きさ 0、黒い箱 1 × 1、原点 (0, 0)。バッファが NULL か大きさ 0 なら GLYPHMETRICS だけを書く。足りないバッファは何も書かずに GDI_ERROR、大きいバッファは渡した大きさの全体を書く (後ろは 0)。NULL の DC と既定のフォントは何も書かずに GDI_ERROR。最後のエラーは変えない。
+- 20・24・36・48・64 画素の GRAY8 と、24 画素の GRAY2・GRAY4・BITMAP・太さ 700 は CP932 の字で全て一致する。em の単位の座標が 1/64 画素の整数にならない 18・33 画素は輪郭の丸めが skrifa と違い、20 画素の BITMAP は埋め込みのビットマップになるので、どちらも扱わない。
+- GetTextExtentPoint32W の NULL の DC は 0 と ERROR_INVALID_PARAMETER (87) で SIZE を書かない。成功は最後のエラーを変えない。
+
+## GetOutlineTextMetricsA と EnumFontsA (guest/outlinetm.ja-golden・guest/enumfonts.ja-golden、808、2026-12-21、体験版 9ecf)
+
+- OUTLINETEXTMETRICA は 212 バイトで、後ろに族・面・様式・全体の名前の NUL で終わる ANSI の文字列が並ぶ (既定のコードページの言語の名前)。寸法は表の値を最も近い画素 (半分は上) にする。太さ 700 は合成で、fsSelection は BOLD。
+- 出力先が小さいとき: 3 バイト以下は OUTLINETEXTMETRICW の大きさの下のバイトを書いてその大きさ、212 バイトまでは文字列の位置を 0 にした初めの部分を書いてその大きさ (otmSize も)、文字列だけが入らなければ otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE (1003)。出力先 NULL は全体の大きさ。NULL の DC は 0 と ERROR_INVALID_HANDLE。
+- EnumFontsA は EnumFontFamiliesA と同じ書体・順・答え。
+
+## 互換ビットマップの GetDIBits と GetDIBColorTable (guest/compatbits.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
+
+- 画面と互換のビットマップを 32 ビットで読むと、WHITENESS で塗った画素は 0xFFFFFFFF、BLACKNESS と作ったままの画素は 0。24・16 ビットと行の向き・走査線の番号の規則は、同じ形の DIB セクションと同じ。
+- GetDIBColorTable は装置のビットマップと 16・24・32 ビットの DIB で 0 と ERROR_INVALID_HANDLE、数 0 は 0 で最後のエラーを変えない。既定のビットマップは黒と白の 2 色。

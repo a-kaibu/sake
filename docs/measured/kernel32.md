@@ -274,3 +274,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## GetStringTypeA・LCMapStringA の写し・InterlockedCompareExchange・FindFirstFileW (guest/ctypea.golden・guest/lcmapsize.golden・guest/cmpxchg.golden・guest/findfilew.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
+
+- GetStringTypeA と LCMapStringA は、地域 (0x411 は 932、0x409 は 1252、0 は既定) の ANSI コードページで UTF-16 にしてから W の表を引く。932 で変換できない組は U+30FB になる。無い地域 0x7777 は ERROR_INVALID_PARAMETER。種類 0・3 と旗 0・両方の旗は ERROR_INVALID_FLAGS。
+- LCMapStringA (LCMAP_LOWERCASE・LCMAP_UPPERCASE) は成功すると、UTF-16 で 128 文字までの列は最後のエラーを変えず、長い列は 0 にする。足りない入れ物は入る文字まで書いて (二バイトの文字は分けない) ERROR_INSUFFICIENT_BUFFER。1252 の ƒ の大文字 U+0191 は 0x83 に戻る。
+- InterlockedCompareExchange は 4 の倍数でない番地でも動き、最後のエラーを変えない。
+- FindFirstFileW は FindFirstFileA と同じ型紙・順・誤り。WIN32_FIND_DATAW の dwReserved0・dwReserved1 には触れない (A は 0 を書く)。
