@@ -4,7 +4,7 @@ cases! {
     /// dsound の、扱わない使い方。
     DsoundCase, Dsound {
         AlgorithmOnVersion7 = "版 7 の装置への 3D の算法の GUID のある DSBUFFERDESC",
-        BufferDescNot0x14 = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
+        BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         Ctrl3dAlgorithm = "DSBCAPS_CTRL3D と 3D の算法の GUID を併せた DSBUFFERDESC",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
@@ -23,6 +23,7 @@ cases! {
         OtherLockFlags = "測っていない Lock の旗 (再生中のバッファの旗、二つ以上の旗)",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
+        PrimaryBufferFlags = "DSBCAPS_CTRLVOLUME・DSBCAPS_STICKYFOCUS・DSBCAPS_GLOBALFOCUS のどれか一つの他を足した一次バッファの旗",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
         TooManyNotifications = "大きすぎる通知の列",
         UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",

@@ -32,6 +32,12 @@
 - 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
 - 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。
 
+## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
+
+- DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。
+- 一次バッファの旗は DSBCAPS_PRIMARYBUFFER だけか、CTRLVOLUME か STICKYFOCUS を足して作れ、GetCaps は LOCSOFTWARE (8) を足した旗を返す。GLOBALFOCUS (0x8001) は E_INVALIDARG で、出力先に触れない (NULL も書かない)。
+- 二次バッファ (0x80E0) の GetCaps は 0x80E8。複製も同じ。IDirectSoundBuffer8 の照会は E_NOINTERFACE。
+
 ## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
 
 - Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・

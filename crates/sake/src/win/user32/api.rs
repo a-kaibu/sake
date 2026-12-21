@@ -549,7 +549,9 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
     let at = At { thread, eip: win.cpu(thread).map_or(0, |cpu| cpu.eip) };
     match then {
         Then::Result => Ok(Reply::Return(result)),
+        Then::Unhandled => Ok(Reply::Return(crate::win::kernel32::exception::unhandled(result))),
         Then::Value(value) => Ok(Reply::Return(value)),
+        Then::Painted { hwnd, answer } => super::paint::painted(&mut Ctx::new(win, env, at), hwnd, answer, result),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
