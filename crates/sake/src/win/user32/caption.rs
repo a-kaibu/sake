@@ -19,6 +19,8 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
+/// GWL_STYLE (WM_STYLECHANGED の wParam)。
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
@@ -43,11 +45,11 @@ pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     steps
 }
 
-/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 前と後の様式が同じなら尋ねない。違うなら、測った形 (拡張様式
-/// (GWL_EXSTYLE) の変化、題名の欄があってメニューの無いウィンドウ) で、まだ尋ねていないウィンドウだけが尋ねる。
+/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 題名の欄があってメニューの無いウィンドウは、前と後の様式が同じでも
+/// (guest/dxutwin.golden の restyle、GWL_STYLE)、まだ尋ねていなければ尋ねる。他のウィンドウは、様式が同じなら尋ねない。
 ///
 /// # 契約
-/// - 拒む: 様式が変わり、拡張様式でない (GWL_STYLE など) か、題名の欄が無いかメニューのあるウィンドウ (Windows で測っていない) ならその場合
+/// - 拒む: 様式と拡張様式の他の番号で様式が変わるか、題名の欄が無いかメニューのあるウィンドウの様式が変わる (Windows で測っていない) ならその場合
 /// - 後: 上の答え @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -55,13 +57,14 @@ pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<bool, User32Case>)]
 pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<bool, User32Case> {
-    if old == new {
+    let measured = captioned && !menu;
+    if old == new && !measured {
         return Ok(false);
     }
-    if index != GWL_EXSTYLE {
+    if index != GWL_EXSTYLE && index != GWL_STYLE {
         return Err(User32Case::StyleChangedOtherIndex);
     }
-    if !captioned || menu {
+    if !measured {
         return Err(User32Case::StyleChangedOtherWindow);
     }
     Ok(!asked)

@@ -8,6 +8,8 @@
  * CW_USEDEFAULT の置き場所は起動のたびにずれるので、SetWindowPos で置くまでの長方形は左上からの差で書く。他の窓 (IME) への
  * メッセージは書かない。
  *
+ * カーソルは窓の外 (1020, 764) に置く。
+ *
  * 各呼び出しの答えと最後のエラー、その間に窓に届くメッセージを guest/swpmove.c と同じ書き方で全て書く。資源は guest/iconerr.rc。
  */
 #include "out.h"
@@ -27,6 +29,7 @@ IMPORT HICON WINAPI ExtractIconA(HINSTANCE instance, LPCSTR file, UINT index);
 IMPORT DWORD WINAPI GetModuleFileNameA(HINSTANCE module, char *path, DWORD size);
 IMPORT BOOL WINAPI AdjustWindowRect(RECT *rect, DWORD style, BOOL menu);
 IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *out, UINT flags);
+IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT BOOL WINAPI ClipCursor(const RECT *rect);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -246,6 +249,7 @@ void entry(void) {
     keys("sticky.badsize", 0x3Au, 12);
     keys("toggle.badsize", 0x34u, 12);
     keys("filter.badsize", 0x32u, 8);
+    SetCursorPos(1020, 764);
     module = GetModuleHandleA(NULL);
     GetModuleFileNameA(NULL, path, sizeof path);
     SetLastError(MARK);

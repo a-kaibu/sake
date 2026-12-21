@@ -21,11 +21,13 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
+use super::frame::WS_CLIPSIBLINGS;
 use super::menu::set::Reframe;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// ウィンドウを置く関数。
@@ -56,6 +58,10 @@ const CALC_TOP: u32 = REFRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_
 const SWP_NOMOVE: u32 = 0x0002;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 const SWP_NOCOPYBITS: u32 = 0x0100;
+/// SWP_NOSIZE | SWP_SHOWWINDOW (DXUT がウィンドウを見せる旗)。
+const SHOW_KEEP_SIZE: u32 = 0x0001 | SWP_SHOWWINDOW;
+/// 左上も大きさも変えずに見せた WM_WINDOWPOSCHANGED の旗 (guest/dxutwin.golden の show)。
+const SHOWN_IN_PLACE: u32 = 0x1000_0000 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | SHOW_KEEP_SIZE | SWP_NOMOVE;
 /// WM_NCCALCSIZE の WINDOWPOS の flags (SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE が付く。Windows 実機)。
 const SWP_CALC: u32 = 0x0000_1942;
 /// WM_WINDOWPOSCHANGED の flags (Windows 実機)。
@@ -123,6 +129,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
     }
+    if let Some(shape) = hidden_shape(flags) {
+        return place_hidden(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed), shape);
+    }
     if flags != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
         return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
     }
@@ -154,6 +163,100 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
         Step::Effect(Effect::Arranged),
     ];
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// 隠れた重なるウィンドウへの SetWindowPos(HWND_NOTOPMOST) の形 (DXUT。Windows 実機 guest/dxutwin.golden の move と show)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum HiddenPlace {
+    /// 旗 0: 置いて活性にする (隠れたまま)。
+    Activated,
+    /// SWP_NOSIZE | SWP_SHOWWINDOW: 活性のウィンドウを見せる。
+    Shown,
+}
+
+/// SetWindowPos(HWND_NOTOPMOST) の旗の、隠れた重なるウィンドウに測った形。
+///
+/// # 契約
+/// - 拒む: 旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW でなければ `None`
+/// - 後: その旗の形 @kani(user_hidden_shape)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::sig(fn(u32) -> Option<HiddenPlace>)]
+pub(in crate::win::user32) const fn hidden_shape(flags: u32) -> Option<HiddenPlace> {
+    match flags {
+        0 => Some(HiddenPlace::Activated),
+        SHOW_KEEP_SIZE => Some(HiddenPlace::Shown),
+        _ => None,
+    }
+}
+
+/// 隠れた重なるウィンドウを、今と同じ左上 (旗 0 なら同じ大きさ) へ置いて活性にするか、活性のウィンドウを見せる。
+///
+/// Windows 実機 (guest/dxutwin.golden): 初めに最後のエラーを 0 にする。旗 0 は WM_WINDOWPOSCHANGING (渡した値、既定の処理が
+/// WM_GETMINMAXINFO を送る) の後、Z 順の WM_WINDOWPOSCHANGING と、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・
+/// WM_ACTIVATE・フォーカス) だけを送り、WM_WINDOWPOSCHANGED は送らない。SWP_NOSIZE | SWP_SHOWWINDOW は WM_WINDOWPOSCHANGING・
+/// WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送る。
+///
+/// # 契約
+/// - 拒む: 見えるか題名の欄の無いか重なるウィンドウでない、左上か (旗 0 で) 大きさが変わる、旗 0 で他のアプリが前面か活性のウィンドウがある、見せるのに活性でないなら `Unsupported`
+/// - 後: 上の列を始めて TRUE @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
+/// - 順序: 移す先を覚えてから列を始める
+///
+/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], HiddenPlace) -> Result<Reply, End>)]
+fn place_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], shape: HiddenPlace) -> Result<Reply, End> {
+    const API: &str = "SetWindowPos";
+    let at = ctx.at();
+    let handle = Hwnd(hwnd);
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if window.visible || window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || window.style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
+        return Err(unsupported(API, User32Case::VisibleOrFrameless));
+    }
+    let [left, top, cx, cy] = rect;
+    let current = window.window;
+    let target = match shape {
+        HiddenPlace::Activated => Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) },
+        HiddenPlace::Shown => Rect { left, top, ..current },
+    };
+    if target != current {
+        return Err(unsupported(API, User32Case::HiddenPlaceMoves));
+    }
+    let desktop = &ctx.dll().desktop;
+    let ready = match shape {
+        HiddenPlace::Activated => desktop.focused && desktop.active.is_none(),
+        HiddenPlace::Shown => desktop.active == Some(handle),
+    };
+    if !ready {
+        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
+    }
+    ctx.set_last_error(WinError::SUCCESS)?;
+    ctx.dll_mut().placing.insert(handle, target);
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let changing = |rect, flags| send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags }), Check::Nothing);
+    let steps = match shape {
+        HiddenPlace::Activated => vec![
+            changing(rect, 0),
+            Step::Effect(Effect::Unplace(handle)),
+            changing([0; 4], SWP_ZORDER),
+            Step::Effect(Effect::ActivateBehind(handle)),
+            send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+            send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+            send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+            Step::FocusIfNone(handle),
+        ],
+        HiddenPlace::Shown => vec![
+            changing(rect, SHOW_KEEP_SIZE),
+            Step::Effect(Effect::Unplace(handle)),
+            Step::Effect(Effect::Show(handle)),
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SHOWN_IN_PLACE }, Check::Nothing),
+            Step::Effect(Effect::Arranged),
+        ],
+    };
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
@@ -366,12 +469,24 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
     }
 }
 
-/// SetWindowLongA の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
+/// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
+/// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。
+///
+/// # 契約
+/// - 後: 子なら `value`、他は WS_CLIPSIBLINGS を足した様式 @kani(user_kept_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを足すだけ)
+#[flux_rs::sig(fn(u32, bool) -> u32)]
+pub(super) const fn kept_style(value: u32, child: bool) -> u32 {
+    if child { value } else { value | WS_CLIPSIBLINGS }
+}
+
+/// SetWindowLongA の GWL_STYLE: 後の様式が今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
 /// WM_STYLECHANGED を送る)。
 ///
 /// # 契約
-/// - 拒む: 今と違う様式なら `End`
-/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: [`kept_style`] が今と違う様式なら `End`
+/// - 後: WM_STYLECHANGING (GWL_STYLE、前と渡した様式) と WM_STYLECHANGED (前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -380,9 +495,10 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
 pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
-    if old != value {
+    let kept = kept_style(value, old & WS_CHILD != 0);
+    if old != kept {
         return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
     }
-    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
+    let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
+    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), send(WM_STYLECHANGED, kept)], Done::Value(old))
 }

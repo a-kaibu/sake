@@ -371,20 +371,21 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+/// WM_STYLECHANGED の既定の処理は、題名の欄があってメニューの無いウィンドウだけが、まだ尋ねていなければ尋ね、他のウィンドウは
+/// 様式が変わらなければ尋ねない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
-    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
+    let known = index == crate::win::user32::caption::GWL_EXSTYLE || index == crate::win::user32::caption::GWL_STYLE;
+    let window = captioned && !menu;
     match answer {
-        Ok(true) => assert!(old != new && measured && !asked),
-        Ok(false) => assert!(old == new || (measured && asked)),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Ok(true) => assert!(known && window && !asked),
+        Ok(false) => assert!((old == new && !window) || (known && window && asked)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(!known && (old != new || window)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(known && old != new && !window),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -553,4 +554,27 @@ fn user_access_actions() {
         }
         Some(Access::Set(_)) => assert!(known && number % 2 == 1),
     }
+}
+
+/// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_style() {
+    use super::place::kept_style;
+    let value: u32 = kani::any();
+    let child: bool = kani::any();
+    let kept = kept_style(value, child);
+    assert_eq!(kept & !0x0400_0000, value & !0x0400_0000);
+    assert_eq!(kept & 0x0400_0000 != 0, !child || value & 0x0400_0000 != 0);
+    assert_eq!(kept_style(kept, child), kept);
+}
+
+/// 隠れたウィンドウを置く形は旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_shape() {
+    use super::place::{HiddenPlace, hidden_shape};
+    let flags: u32 = kani::any();
+    let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
+    assert_eq!(hidden_shape(flags), expected);
 }

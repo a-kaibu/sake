@@ -7,7 +7,7 @@ use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
 use super::richedit::get_class_info_ex_a;
 use super::defproc::def_window_proc_a;
-use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
+use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, clip_cursor, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Life, Rect, Window, class_key};
@@ -22,7 +22,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 42] = [
+pub static APIS: [Api; 43] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -51,6 +51,7 @@ pub static APIS: [Api; 42] = [
     api!(User32, "SetFocus", set_focus),
     api!(User32, "GetFocus", get_focus),
     api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ClipCursor", clip_cursor),
     api!(User32, "GetCursorPos", get_cursor_pos),
     api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetKeyState", get_key_state),
@@ -398,6 +399,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         drawn: false,
         size_pending: placement.overlapped,
         caption_icons_asked: false,
+        ime_status_open: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         big_icon: 0,

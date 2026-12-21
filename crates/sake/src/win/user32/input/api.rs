@@ -624,3 +624,20 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     }
     Ok(Reply::Return(TRUE))
 }
+
+/// ClipCursor: カーソルの動ける範囲。範囲を狭める長方形は受けないので、いつも画面の全体。
+///
+/// # 契約
+/// - 拒む: NULL でない長方形なら `Unsupported`
+/// - 後: NULL は範囲を画面の全体にして TRUE。最後のエラーは変えない @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
+    if rect != 0 {
+        return Err(unsupported("ClipCursor", User32Case::ClipCursorRect));
+    }
+    Ok(Reply::Return(TRUE))
+}

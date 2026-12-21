@@ -355,6 +355,8 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// 入力文脈を得たときに IMN_OPENSTATUSWINDOW を知らせたか (知らせていなければ、失っても IMN_CLOSESTATUSWINDOW を知らせない)。
+    pub ime_status_open: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
