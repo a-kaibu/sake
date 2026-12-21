@@ -10,7 +10,7 @@ targets = [
   ],
   [
     "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
-    "divide", "exec", "exports", "filesec", "gdi", "handles", "host", "iced", "ledger", "link",
+    "divide", "exec", "exports", "exportsdm", "filesec", "gdi", "handles", "host", "iced", "ledger", "link",
     "memory", "messages", "moduleowner", "node", "path", "peekquiet", "scratch", "update"
   ],
   [

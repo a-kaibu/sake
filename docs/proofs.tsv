@@ -280,3 +280,14 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+user_hidden_move	1	位置と大きさが変わるかの全ての組。ゲストのメモリとメッセージの列を除く
+user_quiet_show_case	1	u32 の全ての様式と真偽の組
+user_redraw_hidden	1	全ての旗と真偽の組
+user_saver	1	SystemParametersInfoA の全ての操作・uiParam・fWinIni と出力先が NULL か。書く語と最後のエラーの書き込みを除く
+user_scroll_set_empty	1	任意の縦横の範囲 (無いものも) と大きさ。ゲストのメモリの読み書きを除く
+oleaut_bstr_room	1	全ての u32 の長さ。ヒープとゲストのメモリの読み書きを除く
+user_scroll_info_words	1	任意の縦横の範囲と置く大きさ。ゲストのメモリの読み書きを除く
+user_active_word	1	全ての u32 のハンドルと呼んだスレッドのものか
+oleaut_bstr_block	1	8 の倍数の全ての u32 の番地
+comctl_flat_idle	1	版 6 か否かと二つの関数の全ての組。manifest の読み取りを除く
+ddraw_primary_description	48	全てのコードページと説明の全ての位置

@@ -100,24 +100,36 @@ pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<O
     heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
 }
 
-/// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する。使っていなければ `None`。
+/// プロセスのヒープの使っているブロックの先頭か。
 ///
 /// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `None`
-/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す)。確保できなければ中が `None` (前のブロックは残る) @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 後: 使っているブロックの先頭なら真 @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープの表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> bool)]
+pub(super) fn heap_holds(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::size_of(&Ctx::new(win, env, at), start).is_some()
+}
+
+/// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する。
+///
+/// # 契約
+/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
+/// - 拒む: 確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す) @test(sake::guests bstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Option<Option<u32>>, End>)]
-pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32, size: u32) -> Result<Option<Option<u32>>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32, size: u32) -> Result<Option<u32>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    let mut kernel = Ctx::new(win, env, at);
-    if heap::size_of(&kernel, start).is_none() {
-        return Ok(None);
-    }
-    heap::resize_bytes(&mut kernel, start, size, false, true).map(Some)
+    heap::resize_bytes(&mut Ctx::new(win, env, at), start, size, false, true)
 }
 
 /// プロセスのヒープの使っているブロック `start` を解放する。

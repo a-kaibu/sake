@@ -23,6 +23,59 @@ pub static APIS: [Api; 3] = [
     api!(Comctl32, "InitializeFlatSB", initialize_flat_sb),
 ];
 
+#[cfg(kani)]
+mod proofs;
+
+/// 何もしない平らなスクロールバーの関数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Idle {
+    /// InitializeFlatSB。
+    Initialize,
+    /// FlatSB_SetScrollProp。
+    SetProp,
+}
+
+impl Idle {
+    /// 関数の名前。
+    ///
+    /// # 契約
+    /// - 後: 関数の名前
+    const fn api(self) -> &'static str {
+        match self {
+            Idle::Initialize => "InitializeFlatSB",
+            Idle::SetProp => "FlatSB_SetScrollProp",
+        }
+    }
+
+    /// 版 6 (`version6`) での答え。
+    ///
+    /// # 契約
+    /// - 拒む: 版 6 でなければ `None`
+    /// - 後: InitializeFlatSB は TRUE、FlatSB_SetScrollProp は 0 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(comctl_flat_idle)
+    ///
+    /// 篩型で絞らない: 版のどちらでも (選ぶだけ)
+    #[flux_rs::spec(fn(Self, bool) -> Option<u32>)]
+    const fn answer(self, version6: bool) -> Option<u32> {
+        match self {
+            Idle::Initialize if version6 => Some(TRUE),
+            Idle::SetProp if version6 => Some(0),
+            Idle::Initialize | Idle::SetProp => None,
+        }
+    }
+}
+
+/// 何もしない関数 `call` の答えを返す。
+///
+/// # 契約
+/// - 拒む: [`is_version6`] でない実行ファイルなら `End`
+/// - 後: [`Idle::answer`]。最後のエラーは変えない @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
+fn idle(ctx: &mut Ctx<'_, '_, Comctl32>, call: Idle) -> Result<Reply, End> {
+    let version6 = is_version6(ctx)?;
+    call.answer(version6).map(Reply::Return).ok_or(unsupported(call.api(), Comctl32Case::FlatWithoutVersion6))
+}
+
 /// manifest の資源の種類 (RT_MANIFEST)。
 const RT_MANIFEST: u16 = 24;
 /// 実行ファイルの manifest の番号 (CREATEPROCESS_MANIFEST_RESOURCE_ID)。
@@ -57,17 +110,6 @@ fn wants_version6(text: &str) -> bool {
         attribute(tag, "name").is_some_and(|name| name.eq_ignore_ascii_case("Microsoft.Windows.Common-Controls"))
             && attribute(tag, "version").is_some_and(|version| version.starts_with("6."))
     })
-}
-
-/// 実行ファイルの manifest がコモンコントロール版 6 を求めることを確かめる。
-///
-/// # 契約
-/// - 拒む: 求めない (manifest が無い、UTF-8 で読めないものを含む) なら `api` の `End`
-/// - 後: 求める ([`is_version6`]) @test(sake::guests flatsb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを覚えた後で拒む
-fn version6(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str) -> Result<(), End> {
-    if is_version6(ctx)? { Ok(()) } else { Err(unsupported(api, Comctl32Case::FlatWithoutVersion6)) }
 }
 
 /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか。
@@ -106,7 +148,7 @@ fn read_manifest(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<Option<String>, End>
 }
 
 /// # 契約
-/// - 拒む: [`version6`] の拒む実行ファイルなら `End`
+/// - 拒む: [`is_version6`] でない実行ファイルなら `End`
 /// - 後: 何もせず、最後のエラーを変えずに TRUE @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
@@ -114,12 +156,11 @@ fn read_manifest(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<Option<String>, End>
 /// 篩型で絞らない: ハンドルはどの値でも (見ない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_flat_sb(ctx: &mut Ctx<'_, '_, Comctl32>, (_hwnd,): (u32,)) -> Result<Reply, End> {
-    version6(ctx, "InitializeFlatSB")?;
-    Ok(Reply::Return(TRUE))
+    idle(ctx, Idle::Initialize)
 }
 
 /// # 契約
-/// - 拒む: [`version6`] の拒む実行ファイルなら `End`
+/// - 拒む: [`is_version6`] でない実行ファイルなら `End`
 /// - 後: 何もせず、最後のエラーを変えずに 0 @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
@@ -127,12 +168,11 @@ fn initialize_flat_sb(ctx: &mut Ctx<'_, '_, Comctl32>, (_hwnd,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (見ない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (_hwnd, _index, _value, _redraw): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    version6(ctx, "FlatSB_SetScrollProp")?;
-    Ok(Reply::Return(0))
+    idle(ctx, Idle::SetProp)
 }
 
 /// # 契約
-/// - 拒む: [`version6`] の拒む実行ファイル、[`super::needs::set_scroll_info`] の拒むものなら `End`
+/// - 拒む: [`is_version6`] でない実行ファイル、[`super::needs::set_scroll_info`] の拒むものなら `End`
 /// - 後: user32 の SetScrollInfo と同じ @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
@@ -141,7 +181,9 @@ fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (_hwnd, _index, _value,
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FlatSB_SetScrollInfo";
-    version6(ctx, API)?;
+    if !is_version6(ctx)? {
+        return Err(unsupported(API, Comctl32Case::FlatWithoutVersion6));
+    }
     super::needs::set_scroll_info(ctx, API, args)
 }
 

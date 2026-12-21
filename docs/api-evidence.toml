@@ -1674,3 +1674,69 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_hidden_move"
+domain = "位置と大きさが変わるかの全ての組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_quiet_show_case"
+domain = "全ての様式と真偽の組"
+
+[[check]]
+apis = ["user32!RedrawWindow"]
+clauses = []
+kani = "user_redraw_hidden"
+domain = "全ての旗と真偽の組"
+
+[[check]]
+apis = ["user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_saver"
+domain = "全ての操作・uiParam・fWinIni"
+
+[[check]]
+apis = ["comctl32!FlatSB_SetScrollInfo"]
+clauses = []
+kani = "user_scroll_set_empty"
+domain = "任意の縦横の範囲と大きさ"
+
+[[check]]
+apis = ["user32!GetScrollInfo"]
+clauses = []
+kani = "user_scroll_info_words"
+domain = "任意の縦横の範囲"
+
+[[check]]
+apis = ["user32!GetActiveWindow"]
+clauses = []
+kani = "user_active_word"
+domain = "全てのハンドル"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen"]
+clauses = []
+kani = "oleaut_bstr_room"
+domain = "全ての長さ"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
+clauses = []
+kani = "oleaut_bstr_block"
+domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
+clauses = []
+kani = "comctl_flat_idle"
+domain = "版 6 か否かと二つの関数の全ての組"
+
+[[check]]
+apis = ["ddraw!DirectDrawEnumerateA"]
+clauses = []
+kani = "ddraw_primary_description"
+domain = "全てのコードページと位置"

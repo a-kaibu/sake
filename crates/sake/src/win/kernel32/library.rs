@@ -149,7 +149,10 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// # 契約
 /// - 後: .ax で終わる名前はそのまま、他は ".dll" を足した名前 @test(module_files_are_the_inverse_of_stems)
 pub(in crate::win) fn module_file(stem: &str) -> String {
-    if stem.ends_with(".ax") { stem.to_owned() } else { [stem, ".dll"].concat() }
+    match stem.rsplit_once('.') {
+        Some((_, "ax")) => stem.to_owned(),
+        _ => [stem, ".dll"].concat(),
+    }
 }
 
 /// NULL は実行ファイルの基底、名前はそのモジュールの基底。

@@ -118,3 +118,22 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## 道具のポップアップと有効にせずに見せる SetWindowPos (guest/toolpopup.golden、808、2026-12-21、体験版 b502)
+
+- 隠れた大きさ 0 のポップアップ (様式 0x80000000、拡張 WS_EX_TOOLWINDOW) は枠が無く、作る間に届くのは WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE。読み返す様式は 0x84000000 (WS_CLIPSIBLINGS が付く)、拡張は 0x80 のまま。
+- 大きさ 0 の題名の欄のあるポップアップ (0x84CA0000) を SetWindowPos(NULL, .., NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | SHOWWINDOW = 0x57) で見せると、WM_WINDOWPOSCHANGING (渡した値、旗 0x57)、WM_WINDOWPOSCHANGED (今の長方形、旗 0x10001857)、WM_GETICON (2・0・1) だけが届く。活性にもフォーカスにもならない。TRUE で最後のエラーは 0。
+- 見えているウィンドウにもう一度呼ぶと WM_WINDOWPOSCHANGING だけで、最後のエラーは前のまま。
+- 見えるポップアップを壊すと WM_UAHDESTROYWINDOW、WM_WINDOWPOSCHANGING (0x97)、WM_WINDOWPOSCHANGED (0x20001897)、WM_DESTROY、WM_NCDESTROY。活性のウィンドウを壊した後の GetActiveWindow は NULL。
+
+## スクリーンセーバーの設定 (guest/spisaver.golden、808、2026-12-21、体験版 b502)
+
+- SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE) は fWinIni 0 から 3 のどれでも TRUE で 0 を書く。最後のエラーは、プロセスで最初の呼び出しだけ 0、後は前のまま。受け手が NULL なら FALSE と ERROR_NOACCESS。
+- SPI_SETSCREENSAVEACTIVE (uiParam 0・1、fWinIni 0・SPIF_SENDCHANGE) は TRUE で最後のエラーを変えず、読む値は 0 のまま (1 を渡しても変わらない)。このスレッドの隠れたトップレベルのウィンドウには何も届かない。
+
+## 隠れたフォームの RedrawWindow・WM_SETFONT・大きさと位置の変更 (guest/flatsb.golden、808、2026-12-21、体験版 b502)
+
+- 隠れたウィンドウへの RedrawWindow (0x485、RDW_UPDATENOW 付き) は何も送らず TRUE、最後のエラーは変えない。
+- DefWindowProcA の WM_SETFONT と WM_GETFONT は 0 (書体を覚えない)。
+- 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
+- GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。

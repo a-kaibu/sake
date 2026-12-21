@@ -13,3 +13,17 @@ fn ddraw_fast_key() {
     };
     assert_eq!(super::surface::fast_key(flags, key), expected);
 }
+
+/// 最初の表示の装置の説明は、どのコードページでも終わりにだけ 0 を持つ空でない文字列で、1252 では ASCII。全てのコードページ。
+#[kani::proof]
+#[kani::unwind(48)]
+fn ddraw_primary_description() {
+    let western: bool = kani::any();
+    let page = if western { crate::run::CodePage::Western } else { crate::run::CodePage::Japanese };
+    let text = super::api::primary_description(page);
+    let at: usize = kani::any();
+    kani::assume(at < text.len());
+    assert!(text.len() > 1);
+    assert_eq!(text[at] == 0, at + 1 == text.len());
+    assert!(!western || text[at].is_ascii());
+}

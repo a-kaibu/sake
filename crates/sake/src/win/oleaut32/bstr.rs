@@ -7,6 +7,9 @@
 //! - 成功は最後のエラーを 0 にする (SysFreeString も。NULL なら変えない)。長さが 0x80000000 以上なら最後のエラーを変えずに
 //!   失敗し、ヒープに入らない長さは ERROR_NOT_ENOUGH_MEMORY。失敗した SysReAllocStringLen は前の BSTR を残す。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -73,6 +76,29 @@ pub(super) const fn room(length: u32) -> Room {
     }
 }
 
+/// BSTR `string` のヒープのブロックの先頭。
+///
+/// # 契約
+/// - 拒む: NULL なら `None`
+/// - 後: 前の語の番地 ([`string_of`] の逆) @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_block)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+const fn block_of(string: u32) -> Option<u32> {
+    if string == 0 { None } else { Some(string.wrapping_sub(PREFIX)) }
+}
+
+/// ヒープのブロック `block` に置いた BSTR の番地。
+///
+/// # 契約
+/// - 後: 前の語の後の番地 @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_block)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(u32) -> u32)]
+const fn string_of(block: u32) -> u32 {
+    block.wrapping_add(PREFIX)
+}
+
 /// 元の文字列 `text` の `bytes` バイト。NULL なら `None`。
 ///
 /// # 契約
@@ -119,7 +145,7 @@ const CHUNK: u32 = 0x1_0000;
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, Option<Vec<u8>>) -> Result<u32, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, block: u32, bytes: u32, contents: Option<Vec<u8>>) -> Result<u32, End> {
-    let string = block.wrapping_add(PREFIX);
+    let string = string_of(block);
     let end = string.wrapping_add(bytes);
     let parts = [(block, bytes.to_le_bytes().to_vec()), (string, contents.unwrap_or_default()), (end, vec![0; 2])];
     for (at, part) in parts {
@@ -171,10 +197,10 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     };
     let old = ctx.read_or_raise::<u32>(Va::new(place))?.or(Err(unsupported(API, Oleaut32Case::BstrUnreadable)))?;
     let contents = source(ctx, API, text, bytes)?;
-    let block = if old == 0 {
-        needs::heap_alloc(ctx, size)?
-    } else {
-        needs::heap_resize(ctx, old.wrapping_sub(PREFIX), size)?.ok_or(unsupported(API, Oleaut32Case::BstrNotAllocated))?
+    let block = match block_of(old) {
+        None => needs::heap_alloc(ctx, size)?,
+        Some(old) if needs::heap_holds(ctx, old) => needs::heap_resize(ctx, old, size)?,
+        Some(_) => return Err(unsupported(API, Oleaut32Case::BstrNotAllocated)),
     };
     let block = block.ok_or(unsupported(API, Oleaut32Case::BstrResizeFailed))?;
     let string = fill(ctx, API, block, bytes, contents)?;
@@ -194,33 +220,9 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn sys_free_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    if string == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if !needs::heap_free(ctx, string.wrapping_sub(PREFIX)) {
+    let Some(block) = block_of(string) else { return Ok(Reply::Return(0)) };
+    if !needs::heap_free(ctx, block) {
         return Err(unsupported("SysFreeString", Oleaut32Case::BstrNotAllocated));
     }
     ctx.fail(WinError::SUCCESS, 0)
-}
-
-#[cfg(kani)]
-mod proofs {
-    use super::{Room, room};
-
-    /// 置き場所の大きさは 32 ビットであふれず、中身と前の語と終わりの 0 が丁度入る。全ての長さ。
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn oleaut_bstr_room() {
-        let length: u32 = kani::any();
-        match room(length) {
-            Room::Fits { bytes, size } => {
-                assert!(length < 0x3FFF_FFFF);
-                assert_eq!(u64::from(bytes), u64::from(length) * 2);
-                assert_eq!(u64::from(size), u64::from(length) * 2 + 6);
-            }
-            Room::Refused => assert!(length >= 0x8000_0000),
-            Room::TooLong => assert!(length >= 0x3FFF_FFFF && length <= 0x7FFF_FFF0),
-            Room::Unmeasured => assert!(length > 0x7FFF_FFF0 && length < 0x8000_0000),
-        }
-    }
 }

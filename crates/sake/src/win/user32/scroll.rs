@@ -8,6 +8,9 @@
 //! - ウィンドウの様式と長方形は変わらず、メッセージは送らない (まだ尋ねていない題名の欄のアイコンだけを尋ねる
 //!   ([`super::caption::ask_icons`]))。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -101,6 +104,21 @@ pub(super) const fn set_empty(bars: Option<Bars>, side: Side, page: u32) -> Opti
     if other.min == 0 && other.max == 0 { None } else { Some(bars) }
 }
 
+/// 範囲の入れ物 `bars` の `side` を、fMask が [`INFO_ALL`] の SCROLLINFO に書く 7 語。
+///
+/// # 契約
+/// - 後: 大きさ、fMask、`side` の最小・最大・大きさ・位置と、引いている位置 (引いていないので位置と同じ) @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_info_words)
+///
+/// 篩型で絞らない: 範囲はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Bars, Side) -> [u32; 7])]
+const fn info_words(bars: Bars, side: Side) -> [u32; 7] {
+    let bar = match side {
+        Side::Horizontal => bars.horizontal,
+        Side::Vertical => bars.vertical,
+    };
+    [INFO_SIZE, INFO_ALL, bar.min.cast_unsigned(), bar.max.cast_unsigned(), bar.page, bar.pos.cast_unsigned(), bar.pos.cast_unsigned()]
+}
+
 /// SCROLLINFO の先頭の二語 (cbSize と fMask) を確かめて、7 語を読む。
 ///
 /// # 契約
@@ -134,12 +152,7 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u3
     let side = side(bar).ok_or(unsupported(API, User32Case::ScrollBarOther))?;
     read_info(ctx, API, info)?;
     let Some(bars) = bars else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
-    let bar = match side {
-        Side::Horizontal => bars.horizontal,
-        Side::Vertical => bars.vertical,
-    };
-    let words = [INFO_SIZE, INFO_ALL, bar.min.cast_unsigned(), bar.max.cast_unsigned(), bar.page, bar.pos.cast_unsigned(), bar.pos.cast_unsigned()];
-    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+    let bytes: Vec<u8> = crate::guest::le_bytes(&info_words(bars, side));
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::ScrollInfoForm));
     }

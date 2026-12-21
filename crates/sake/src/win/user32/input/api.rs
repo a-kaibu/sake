@@ -401,6 +401,20 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
 }
 
+/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests toolpopup::the_default_host_matches_windows) @kani(user_active_word)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
+pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
+    match active {
+        Some(hwnd) if own => hwnd.0,
+        Some(_) | None => 0,
+    }
+}
+
 /// # 契約
 /// - 拒む: なし
 /// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests toolpopup::the_default_host_matches_windows)
@@ -408,8 +422,9 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let active = ctx.dll().desktop.active.filter(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
-    Ok(Reply::Return(active.map_or(0, |hwnd| hwnd.0)))
+    let active = ctx.dll().desktop.active;
+    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
+    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約

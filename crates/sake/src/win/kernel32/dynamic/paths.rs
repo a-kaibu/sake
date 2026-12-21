@@ -46,6 +46,7 @@ pub(in crate::win) const NAMED_DLLS: [NamedDll; 4] = [
 /// 名前だけの DLL `stem`。
 ///
 /// # 契約
+/// - 拒む: 上に無い名前なら `None`
 /// - 後: [`NAMED_DLLS`] の同じ名前の行、無ければ `None` @test(sake::guests loaddmo::the_default_host_matches_windows)
 pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
     NAMED_DLLS.iter().find(|dll| dll.name == stem)
@@ -54,6 +55,7 @@ pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
 /// 表の DLL `stem` を名前だけで初めて読み込んだときの最後のエラー (`None` は変えない)。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 名前だけの DLL は [`NamedDll::loaded`]、他は 0 @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 pub(super) fn fresh_error(stem: &str) -> Option<WinError> {
     named_dll(stem).map_or(Some(WinError::SUCCESS), |dll| dll.loaded)

@@ -289,3 +289,9 @@
   (既定 0)。面のキーがあるとき生のテクセルが key.low と完全一致すれば画素を描かない —
   high は見ない (範囲キーは low だけが効く)。比較は形式の生のビットで、広げる前。
   線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)
+
+## DirectDrawEnumerateA (guest/ddenuma.golden・ddenuma.ja-golden、808 (932) と CI の Windows (1252)、2026-12-21、体験版 b502)
+
+- 主の表示装置を一度だけ知らせる: GUID は NULL、名前は `display`、説明は利用者の言語 (英語は `Primary Display Driver`、日本語は `プライマリ ディスプレイ ドライバー` の 932)。渡した文脈をそのまま渡す。
+- 手続きが続ける (1) と答えても止める (0) と答えても DD_OK で、呼ばれるのは一度。最後のエラーは手続きが残した値のまま。
+- 手続きが NULL なら呼ばずに DDERR_INVALIDPARAMS (0x80070057)、最後のエラーは変えない。

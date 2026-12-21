@@ -36,6 +36,20 @@ const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\
 /// 最初の表示の装置の名前。
 const PRIMARY_NAME: &[u8] = b"display\0";
 
+/// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
+///
+/// # 契約
+/// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
+///
+/// 篩型で絞らない: コードページのどちらでも (選ぶだけ)
+#[flux_rs::spec(fn(CodePage) -> &[u8])]
+pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
+    match page {
+        CodePage::Western => PRIMARY_ENGLISH,
+        CodePage::Japanese => PRIMARY_JAPANESE,
+    }
+}
+
 /// DirectDrawEnumerateA — 最初の表示の装置だけを呼び返しに渡す。
 ///
 /// # 契約
@@ -50,10 +64,7 @@ fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (u
     if callback == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let description = match ctx.core().code_page {
-        CodePage::Western => PRIMARY_ENGLISH,
-        CodePage::Japanese => PRIMARY_JAPANESE,
-    };
+    let description = primary_description(ctx.core().code_page);
     let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context)];
     Ok(Reply::Call(Callback { target: callback, args, then: Then::Value(DD_OK) }))
 }

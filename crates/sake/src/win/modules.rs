@@ -452,8 +452,9 @@ mod tests {
         for extension in LISTED_EXTENSIONS {
             assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_some(), "{extension}");
         }
-        assert!(crate::win::Windows::absent_dll("notepad.exe").is_none());
-        assert!(crate::win::Windows::absent_dll("sake_no_such_library.xyz").is_none());
+        for extension in ["exe", "xyz"] {
+            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
+        }
     }
 
     #[test]

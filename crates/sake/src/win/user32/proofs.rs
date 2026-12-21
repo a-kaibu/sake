@@ -470,35 +470,14 @@ fn user_move_window_case() {
     }
 }
 
-/// 隠れたウィンドウの動かし方の旗: 変わらない位置と大きさに SWP_NOMOVE・SWP_NOSIZE とクライアントの印を足し、大きさが変わる
-/// ときだけ WM_NCCALCSIZE を送る。全ての組。
+/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_hidden_move() {
-    use crate::win::user32::place::{HiddenMove, hidden_move};
-    let (moved, sized): (bool, bool) = (kani::any(), kani::any());
-    let keep = |kept: bool, bits: u32| if kept { bits } else { 0 };
-    let expected = 0x1C | keep(!sized, 0x0801) | keep(!moved, 0x1002);
-    match hidden_move(moved, sized) {
-        HiddenMove::Same => assert!(!moved && !sized),
-        HiddenMove::Moved { placed } => assert!(moved && !sized && placed == expected),
-        HiddenMove::Sized { calc, placed } => assert!(sized && placed == expected && calc == placed | 0x1800),
-    }
-}
-
-/// 活性にせずに見せる測った形: 題名の欄・システムメニュー・最小化のボタンのある、メニューも大きさも無いポップアップで、他に
-/// 見えるウィンドウが無い。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_quiet_show_case() {
-    let style: u32 = kani::any();
-    let (menu, empty, alone): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let result = crate::win::user32::place::quiet_show_case(style, menu, empty, alone);
-    let popup = style & !0x1200_0000 == 0x84CA_0000;
-    assert_eq!(result.is_ok(), popup && !menu && empty && alone);
-    if !popup || menu {
-        assert_eq!(result, Err(User32Case::QuietShowOtherStyle));
-    }
+fn user_active_word() {
+    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
+    let word = crate::win::user32::input::api::active_word(Some(Hwnd(hwnd)), own);
+    assert_eq!(word, if own { hwnd } else { 0 });
+    assert_eq!(crate::win::user32::input::api::active_word(None, own), 0);
 }
 
 /// RedrawWindow は隠れたウィンドウの全体への二つの旗だけを通す。任意の旗。
@@ -508,35 +487,6 @@ fn user_redraw_hidden() {
     let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
     let measured = crate::win::user32::paint::redraws_nothing(visible, whole, flags);
     assert_eq!(measured, !visible && whole && (flags == 0x485 || flags == 0x585));
-}
-
-/// スクロールの範囲: 中身の無い範囲を片方に置くと、もう片方も空なら範囲の入れ物ごと無くなる。置いた側の大きさは 1 以下。
-/// 任意の範囲と大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_scroll_set_empty() {
-    use crate::win::user32::scroll::{Bar, Bars, Side, set_empty};
-    let any = || Bar { min: kani::any(), max: kani::any(), page: kani::any(), pos: kani::any() };
-    let old = if kani::any() { Some(Bars { horizontal: any(), vertical: any() }) } else { None };
-    let side = if kani::any() { Side::Horizontal } else { Side::Vertical };
-    let page: u32 = kani::any();
-    let other = |bars: Bars| match side {
-        Side::Horizontal => bars.vertical,
-        Side::Vertical => bars.horizontal,
-    };
-    let kept = old.map_or(Bar { min: 0, max: 100, page: 0, pos: 0 }, other);
-    match set_empty(old, side, page) {
-        None => assert!(kept.min == 0 && kept.max == 0),
-        Some(bars) => {
-            assert_eq!(other(bars), kept);
-            assert!(kept.min != 0 || kept.max != 0);
-            let set = match side {
-                Side::Horizontal => bars.horizontal,
-                Side::Vertical => bars.vertical,
-            };
-            assert_eq!(set, Bar { min: 0, max: 0, page: if page == 0 { 0 } else { 1 }, pos: 0 });
-        }
-    }
 }
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
