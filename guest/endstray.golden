@@ -1,0 +1,39 @@
+window=0x00000001
+show
+  end result=0x00000001 error=0x000004d2
+normal
+  end result=0x00000001 error=0x000004d2
+  first paints=0x00000001 erases=0x00000001
+  second paints=0x00000000 erases=0x00000000
+  rest paints=0x00000000 erases=0x00000000
+zero
+  end result=0x00000001 error=0x00000591
+  first paints=0x00000001 erases=0x00000001
+  end result=0x00000001 error=0x00000591
+  second paints=0x00000001 erases=0x00000000
+  end result=0x00000001 error=0x000004d2
+  rest paints=0x00000001 erases=0x00000000
+zero_default
+  end result=0x00000001 error=0x00000591
+  first paints=0x00000001 erases=0x00000001
+  second paints=0x00000000 erases=0x00000000
+  rest paints=0x00000000 erases=0x00000000
+twice
+  end result=0x00000001 error=0x000004d2
+  end.again result=0x00000001 error=0x000004d2
+  first paints=0x00000001 erases=0x00000001
+  second paints=0x00000000 erases=0x00000000
+  rest paints=0x00000000 erases=0x00000000
+got
+  end result=0x00000001 error=0x000004d2
+  release=0x00000000
+  release.error=0x000004d2
+  first paints=0x00000001 erases=0x00000001
+  end result=0x00000001 error=0x000004d2
+  release=0x00000000
+  release.error=0x000004d2
+  second paints=0x00000001 erases=0x00000000
+  end result=0x00000001 error=0x000004d2
+  rest paints=0x00000001 erases=0x00000000
+outside result=0x00000001 error=0x00000591
+destroy=0x00000001

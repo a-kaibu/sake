@@ -13,9 +13,11 @@
 //!   メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。
 //! - GetClassLongA(GCL_HICON) はクラスのアイコン。SetClassLongA(GCL_HICON) は前のアイコンを返し、最後のエラーを
 //!   ERROR_INVALID_HANDLE にする (成功しても、前のアイコンが無くても)。
+//! - GetClassLongA(GCL_STYLE) はクラスの様式。SetClassLongA(GCL_STYLE) は前の様式を返して替え、同じクラスの全てのウィンドウと
+//!   GetClassInfoA から見える。どちらも最後のエラーは変えない (guest/classstyle.golden)。
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
-//! GCL_HICON の他の番号、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
+//! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -66,6 +68,10 @@ pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF00
 const PICTURED: [u16; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
+/// GCL_STYLE。
+const GCL_STYLE: u32 = (-26i32).cast_unsigned();
+/// 読み書きを測ったクラスの様式の印 (CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS)。
+const MEASURED_STYLES: u32 = 0x1 | 0x2 | 0x8;
 /// MF_BYCOMMAND。
 const MF_BYCOMMAND: u32 = 0;
 /// MF_BYPOSITION。
@@ -175,9 +181,45 @@ fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16
     ctx.dll().windows.get(&Hwnd(hwnd)).map(|window| window.atom).ok_or_else(|| unsupported(api, User32Case::UnmeasuredMissingWindow))
 }
 
+/// SetClassLongA・GetClassLongA の扱う欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum ClassField {
+    /// アイコン。
+    Icon,
+    /// 様式。
+    Style,
+}
+
+/// 番号 `index` の指すクラスの欄。
+///
 /// # 契約
-/// - 拒む: GCL_HICON の他の番号、NULL のアイコン、無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: GCL_HICON と GCL_STYLE の他の番号 (Windows で測っていない) は `None`
+/// - 後: GCL_HICON は `Icon`、GCL_STYLE は `Style` @kani(user_class_fields)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<ClassField>)]
+pub(in crate::win::user32) const fn class_field(index: u32) -> Option<ClassField> {
+    match index {
+        GCL_HICON => Some(ClassField::Icon),
+        GCL_STYLE => Some(ClassField::Style),
+        _ => None,
+    }
+}
+
+/// 様式 `style` が、読み書きを測った印だけか。
+///
+/// # 契約
+/// - 後: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の他の印が無ければ真 @kani(user_class_fields)
+///
+/// 篩型で絞らない: 様式はどの値でも (印を見るだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(in crate::win::user32) const fn measured_style(style: u32) -> bool {
+    style & !MEASURED_STYLES == 0
+}
+
+/// # 契約
+/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、NULL のアイコン、測っていない印のある今か新しい様式、無いウィンドウは `Unsupported`
+/// - 後: GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない @test(sake::guests classstyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
 ///
@@ -185,22 +227,30 @@ fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetClassLongA";
-    if index != GCL_HICON {
-        return Err(unsupported(API, User32Case::OtherClassIndex));
-    }
-    if value == 0 {
-        return Err(unsupported(API, User32Case::UnmeasuredNullIcon));
-    }
+    let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
-    let old = core::mem::replace(&mut class.icon, value);
-    class.icon_replaced = true;
-    ctx.fail(WinError::INVALID_HANDLE, old)
+    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    match field {
+        ClassField::Icon => {
+            if value == 0 {
+                return Err(unsupported(API, User32Case::UnmeasuredNullIcon));
+            }
+            let old = core::mem::replace(&mut class.icon, value);
+            class.icon_replaced = true;
+            ctx.fail(WinError::INVALID_HANDLE, old)
+        }
+        ClassField::Style => {
+            if !measured_style(class.style) || !measured_style(value) {
+                return Err(unsupported(API, User32Case::UnmeasuredClassStyle));
+            }
+            Ok(Reply::Return(core::mem::replace(&mut class.style, value)))
+        }
+    }
 }
 
 /// # 契約
-/// - 拒む: GCL_HICON の他の番号と無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコン。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、測っていない印のある様式、無いウィンドウは `Unsupported`
+/// - 後: クラスのアイコンか様式。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -208,10 +258,12 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassLongA";
-    if index != GCL_HICON {
-        return Err(unsupported(API, User32Case::OtherClassIndex));
-    }
+    let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let icon = ctx.dll().classes.get(&atom).map(|class| class.icon).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
-    Ok(Reply::Return(icon))
+    let class = ctx.dll().classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    match field {
+        ClassField::Icon => Ok(Reply::Return(class.icon)),
+        ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),
+        ClassField::Style => Err(unsupported(API, User32Case::UnmeasuredClassStyle)),
+    }
 }

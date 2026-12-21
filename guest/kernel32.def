@@ -222,6 +222,10 @@ FlushViewOfFile@8
 MoveFileA@8
 MoveFileExA@12
 CopyFileA@12
+CreateToolhelp32Snapshot@8
+Process32First@8
+Process32Next@8
+UnhandledExceptionFilter@4
 SetThreadIdealProcessor@8
 GetUserDefaultLangID@0
 CompareFileTime@8

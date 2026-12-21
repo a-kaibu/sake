@@ -40,8 +40,32 @@ pub struct Env<'a> {
     pub outputs: &'a mut Vec<crate::host::Output>,
 }
 
-/// 書き込み時の複製のページを写してアクセスをやり直す回数の上限 (32 ビットの空間のページの数)。
-const COPY_RETRIES: u32 = 1 << 20;
+/// ページを直してからやり直せば通る、ゲストのアクセスの失敗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Repair {
+    /// 書き込み時の複製のページを写す。
+    Copy(kome::GuestAddr),
+    /// まだ置いていない関数の入口のページを置く。
+    Gate(kome::GuestAddr),
+}
+
+impl Repair {
+    /// kome から見た失敗 `fault` の直し方。
+    ///
+    /// # 契約
+    /// - 拒む: 直せない失敗なら `None`
+    /// - 後: 書き込み時の複製は `Copy`、関数の入口の範囲の何も無いページは `Gate` @test(only_copies_and_entries_are_repaired)
+    pub(crate) fn of(fault: kome::MemFault) -> Option<Repair> {
+        match fault.kind() {
+            kome::MemFaultKind::CopyOnWrite => Some(Repair::Copy(fault.addr())),
+            kome::MemFaultKind::Unmapped => crate::win::kernel32::vm::is_gate(fault.addr()).then(|| Repair::Gate(fault.addr())),
+            kome::MemFaultKind::Reserved | kome::MemFaultKind::Denied | kome::MemFaultKind::Guarded => None,
+        }
+    }
+}
+
+/// ページを直してアクセスをやり直す回数の上限 (32 ビットの空間のページの数)。
+const REPAIRS: u32 = 1 << 20;
 
 impl<'a> Env<'a> {
     /// 実行統括が持つ部分を互換層へ貸す。
@@ -75,28 +99,42 @@ impl<'a> Env<'a> {
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     fn mem<R>(&mut self, process: ProcessId, mut access: impl FnMut(&mut Memory<'_>) -> R) -> Result<R, End> {
-        // 書き込み時の複製のページに当たるたびに一つのページを写すので、やり直しは利用者の範囲のページの数で尽きる。
-        for _ in 0..COPY_RETRIES {
+        // 直せるページに当たるたびに一つのページを写すか置くので、やり直しは利用者の範囲のページの数で尽きる。
+        for _ in 0..REPAIRS {
             let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
             let result = access(&mut memory);
             let guarded = memory.guarded();
-            let copying = memory.fault().filter(|fault| fault.kind() == kome::MemFaultKind::CopyOnWrite);
+            let repair = memory.fault().and_then(Repair::of);
             if let Some(broken) = memory.broken() {
                 return Err(End::Broken(Broken::Memory(broken)));
             }
-            if copying.is_some() && !memory.roll_back() {
-                return Err(End::Broken(Broken::State("書き込み時の複製の前に書いた内容を戻せない")));
+            if repair.is_some() && !memory.roll_back() {
+                return Err(End::Broken(Broken::State("ページを直す前に書いた内容を戻せない")));
             }
             if let Some(addr) = guarded {
                 self.unguard(process, addr)?;
             }
-            match copying {
-                // 書いた所を戻したので、写したページへ同じアクセスをはじめからやり直す。
-                Some(fault) => self.privatize(process, fault.addr())?,
+            match repair {
+                // 書いた所を戻したので、直したページへ同じアクセスをはじめからやり直す。
+                Some(repair) => self.repair(process, repair)?,
                 None => return Ok(result),
             }
         }
-        Err(End::Broken(Broken::State("書き込み時の複製のページを写しても同じアクセスが止まり続ける")))
+        Err(End::Broken(Broken::State("ページを直しても同じアクセスが止まり続ける")))
+    }
+
+    /// 失敗したアクセスのページを直す。
+    ///
+    /// # 契約
+    /// - 拒む: ページを写せないか置けなければ `End`
+    /// - 後: 書き込み時の複製のページは写し ([`Env::privatize`])、関数の入口のページは置いた @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests apistub::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 実体を作った後で写すか置く途中で止まる
+    pub(crate) fn repair(&mut self, process: ProcessId, repair: Repair) -> Result<(), End> {
+        match repair {
+            Repair::Copy(addr) => self.privatize(process, addr),
+            Repair::Gate(addr) => crate::win::kernel32::vm::place_gate(self, process, addr),
+        }
     }
 
     /// `addr` を含む書き込み時の複製のページを、このプロセスだけの新しい実体へ写して書ける権限にする
@@ -110,7 +148,7 @@ impl<'a> Env<'a> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
-    pub(crate) fn privatize(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+    fn privatize(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
         let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
         let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("写すページの範囲")))?;
         let backing = or_limit(self.kernel.create_backing(process, u64::from(sake_guestmem::PAGE)))?.map_err(End::Limit)?;
@@ -291,5 +329,25 @@ impl<'a> Env<'a> {
     /// - 変える: self.outgoing
     pub fn send(&mut self, io: IoId, outgoing: Outgoing) {
         self.outgoing.insert(io, outgoing);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Repair;
+    use kome::{GuestAddr, MemFault, MemFaultKind};
+
+    /// 直すのは書き込み時の複製と、関数の入口の範囲の何も無いページだけ。
+    #[test]
+    fn only_copies_and_entries_are_repaired() {
+        let entry = GuestAddr::new(u64::from(crate::win::GATE_FIRST));
+        let below = GuestAddr::new(u64::from(crate::win::USER_LAST));
+        let of = |addr, kind| Repair::of(MemFault::new(addr, kind));
+        assert_eq!(of(below, MemFaultKind::CopyOnWrite), Some(Repair::Copy(below)));
+        assert_eq!(of(entry, MemFaultKind::Unmapped), Some(Repair::Gate(entry)));
+        assert_eq!(of(below, MemFaultKind::Unmapped), None);
+        for kind in [MemFaultKind::Reserved, MemFaultKind::Denied, MemFaultKind::Guarded] {
+            assert_eq!(of(entry, kind), None);
+        }
     }
 }

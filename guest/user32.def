@@ -160,5 +160,6 @@ FindWindowExA@16
 ShowCursor@4
 MoveWindow@24
 CallWindowProcA@20
+wvsprintfA@12
 SetKeyboardState@4
 IsIconic@4
