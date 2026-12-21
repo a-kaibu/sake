@@ -36,3 +36,12 @@
 - 序数 1 は DirectSoundCreate。
 - DirectSoundCreate の装置は 0x24 の DSBUFFERDESC の guid3DAlgorithm を、DS3DALG_NO_VIRTUALIZATION でなければ読まない: 知らない値でも DSBCAPS_CTRL3D の有無に依らず DS_OK。DirectSoundCreate8 の装置は知らない値を E_INVALIDARG にする (dsound8.golden)。
 - DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ一次・二次とも E_INVALIDARG (出力先は 0)、あれば DS_OK。
+
+## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
+
+- Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・
+  GetSpeakerConfig・SetSpeakerConfig は DSERR_UNINITIALIZED (0x887800AA) で、出力先にも最後のエラーにも触れない。
+- Initialize(NULL) は DS_OK と最後のエラー 0、二度目は DSERR_ALREADYINITIALIZED で最後のエラーを変えない。後の答えは DirectSoundCreate の装置と同じ。
+- 7 の装置も 0x24 の DSBUFFERDESC (guid3DAlgorithm が 0) を受ける。
+- DuplicateSoundBuffer の NULL のバッファは E_INVALIDARG で、出力先に触れない。
+- GetSpeakerConfig は毎回最後のエラーを 0x36B7 にする (DirectSoundCreate の装置でも、COM を初期化していなくても)。DirectSoundCreate の成功は最後のエラーを 0 にする。

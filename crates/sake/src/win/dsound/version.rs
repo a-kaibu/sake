@@ -53,11 +53,11 @@ pub(super) enum DescShape {
     WithAlgorithm,
 }
 
-/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (7 の装置も 8 の装置も同じ)。
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版に依らない)。
 ///
 /// # 契約
 /// - 拒む: 0x14 でも 0x24 でもない大きさなら `None` @kani(dsound_desc_shape)
-/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsoundseven.golden の second.short・second.zero) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、7 の装置は guest/comdsound.golden の seven.create_buffer24・guest/dsoundseven.golden の second.short・second.zero) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<DescShape>)]

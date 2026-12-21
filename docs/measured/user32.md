@@ -125,3 +125,10 @@
 - InsertMenuA の MF_BYPOSITION は、数を越えた位置と 0xffffffff なら末尾に足す。MF_BYCOMMAND は入れ子の下のメニューまで探してその前に入れ、見つからなければ呼んだメニューの末尾に足す。
 - MF_POPUP の項目の GetMenuItemID は 0xffffffff。GetMenuState の上のバイトは下のメニューの項目の数。区切りは state 0x803 (MF_SEPARATOR と MFS_GRAYED)・番号 0・文なし。
 - ModifyMenuA は同じ探し方で、項目を渡した旗・番号・文で置き換え、前の印は残らない。サブメニューの項目を文の項目に替えるとサブメニューは残り、別のサブメニューに替えると前のものを壊す。見つからなければ ERROR_MENU_ITEM_NOT_FOUND (0x5b0)、壊したメニューのハンドルは 0x579。
+
+## 大きさのある題名つきのポップアップの ShowWindow(SW_SHOW) (guest/showpoparea.golden、808、2026-12-21)
+
+- 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。
+- WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
+- 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
+- CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
