@@ -22,7 +22,7 @@
 //!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
 //! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
 //!   PR の run が自分の ref にだけ残し、他の PR からは見えず、毎回 1 分作っていた)。
-//! - Swatinem/rust-cache は、他のリポジトリを取り出す前に置く。鍵の一部だけが合うキャッシュを戻すと target の知らない
+//! - Swatinem/rust-cache は、target/ の下を使う段 (他のリポジトリの取り出しなど) の前に置く。鍵の一部だけが合うキャッシュを戻すと target の知らない
 //!   中身を消し、target の下に取り出した kikizake の .git も消えた (2026-12-21、Cargo.lock を変えた PR だけが落ちた)。
 //!   取り出した Cargo.toml や rust-toolchain.toml は鍵にも入り、保存した側と鍵が合わなくなる。
 
@@ -33,8 +33,6 @@ const WEEKLY: &str = ".github/workflows/weekly.yml";
 const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
 const KANI_PY: &str = "scripts/ci/kani.py";
-/// リンターは最適化した試験のビルドで動かす (既定の dev では構文木の走査が 8 倍遅い)。
-const LINTER: &str = "        run: cargo run -q --locked --profile test -p sake-lint\n";
 /// CI が全ての証明を解く段と、その照合の自己試験の段。
 const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
 /// crate ごとに一度の `cargo kani` の呼び方。
@@ -42,6 +40,8 @@ const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// PR の CI に置かない、shard に分ける変異試験の段。
 const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
 
+/// target とツールチェーンのキャッシュを戻す段。
+const CACHE: &str = "uses: Swatinem/rust-cache@";
 /// closed の run でジョブを動かさない条件。
 const OPEN: &str = "github.event.action != 'closed'";
 /// PR の受ける種類。
@@ -49,12 +49,9 @@ const TYPES: &str = "    types: [opened, synchronize, reopened, ready_for_review
 /// 下書きの PR でジョブを動かさない条件。
 const READY: &str = "!github.event.pull_request.draft";
 /// 下書きの PR でも走らせる早いジョブ。
-const LIGHT: [&str; 4] = ["lint", "test_shards", "test", "windows"];
+const LIGHT: [&str; 3] = ["lint", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
-const TOOLS: [&str; 2] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh"];
-/// target を戻す段と、他のリポジトリを取り出す段の行。
-const CACHE: &str = "Swatinem/rust-cache@";
-const OTHER_REPO: &str = "          repository: ";
+const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
@@ -120,10 +117,6 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     drafts(&found, report);
-    cache_first(&found, report);
-    if !ci.contains(LINTER) {
-        report.add(CI, 1, format!("CI が `{}` を走らせていない", LINTER.trim()));
-    }
     for step in SHARDED {
         if let Some(at) = ci.lines().position(|row| row.contains(step)) {
             report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
@@ -145,6 +138,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     for workflow in [CI, WEEKLY, NIGHTLY] {
+        cache_first(workflow, &jobs(repo.text(workflow)), report);
         for (at, row) in repo.text(workflow).lines().enumerate() {
             if row.trim() == "CARGO_INCREMENTAL: \"1\"" {
                 report.add(workflow, at.saturating_add(1), "ワークフローの env の CARGO_INCREMENTAL=1 は rust-cache の GITHUB_ENV に負けて効かない (scripts/ci/mutants.py が渡す)");
@@ -168,15 +162,13 @@ fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
     }
 }
 
-/// target を戻す段が、他のリポジトリを取り出す段より前にある。
-fn cache_first(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
+/// rust-cache で target を戻す前に、target/ の下を使うジョブが無い。鍵が部分一致のとき、rust-cache は戻した後に target/ の
+/// 知らない中身を消す (kikizake の checkout の .git が消え、固定した revision のファイルを読めなくなった)。
+fn cache_first(path: &str, found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
     for (name, line, body) in found {
-        let cache = body.iter().position(|row| row.contains(CACHE));
-        let other = body.iter().position(|row| row.starts_with(OTHER_REPO));
-        if let (Some(cache), Some(other)) = (cache, other)
-            && other < cache
-        {
-            report.add(CI, *line, format!("ジョブ {name} が他のリポジトリを取り出した後で rust-cache を戻す (鍵の合わないキャッシュを戻すと target の中の取り出した物が消える)"));
+        let Some(cache) = body.iter().position(|row| row.contains(CACHE)) else { continue };
+        if body.iter().take(cache).any(|row| !row.trim_start().starts_with('#') && row.contains(" target/")) {
+            report.add(path, *line, format!("ジョブ {name} が rust-cache より前に target/ の下を使う (鍵が部分一致のとき消される。rust-cache を先に置く)"));
         }
     }
 }
@@ -197,6 +189,11 @@ fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
     }
 }
 
+/// 自己試験: rust-cache より前に kikizake を target/ の下へ置く。
+fn checkout_before_cache(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen("      # 鍵が部分一致のとき、", "      - run: git clone kikizake target/kikizake-src\n      # 鍵が部分一致のとき、", 1));
+}
+
 /// 自己試験: closed を受けない。
 fn no_closed(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(TYPES, ""));
@@ -215,11 +212,6 @@ fn heavy_on_draft(repo: &mut Repo) {
 /// 自己試験: 早いジョブが下書きの PR で走らない。
 fn light_skipped(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: {OPEN} && {READY}\n"), 1));
-}
-
-/// 自己試験: リンターを最適化せずに動かす。
-fn slow_linter(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replace(LINTER, "        run: cargo run -q --locked -p sake-lint\n"));
 }
 
 /// 自己試験: 変異試験の道具をソースから作る。
@@ -249,7 +241,7 @@ fn open_job(repo: &mut Repo) {
 
 /// 自己試験: 取り消された run でも始まる集約のジョブ。
 fn always_job(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replacen("!cancelled() &&", "always() &&", 1));
+    repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: always() && {OPEN}\n"), 1));
 }
 
 /// 自己試験: 夜間の差分の変異を固定の 8 個の shard に戻す。
@@ -297,16 +289,11 @@ fn kani_picked(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(KANI_STEPS[0], &format!("{}      - run: cargo kani -p sake --harness user_rect_geometry\n", KANI_STEPS[0])));
 }
 
-/// 自己試験: 他のリポジトリを取り出した後で rust-cache を戻す。
-fn cache_late(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replacen("      # target を戻すのは", "      - uses: actions/checkout@v4\n        with:\n          repository: komodaru/kikizake\n      # target を戻すのは", 1));
-}
-
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、リンターは最適化したビルドで動かし、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は他のリポジトリを取り出す前に戻す",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の run は取り消さない)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は target/ の下を使う前に戻す",
     check: ci_queue,
-    breaks: &[no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, slow_linter, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, cache_late],
+    breaks: &[checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_shared, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
 };
