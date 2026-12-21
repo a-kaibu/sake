@@ -42,6 +42,8 @@ tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆�
 tick_clock_scale_is_exact	1	全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる
 tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミリ秒未満の余り。整数ミリ秒での誤差は -16 から +1。タイマー配送を除く
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
+user_metrics_control_created	1	子の準備の全3種と、二つの準備の全5状態・ダイアログの準備の両方。済ませる準備だけが済みになること。どの子が済ませるかは縦断試験
+user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの準備・riched32 の読み込みのそれぞれ両方。どちらも済んでいない最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
@@ -159,12 +161,12 @@ gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の
 gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
 user_dialog_font_case	1	基準の単位を決められない全ての理由 (機械のフォントの理由も全て)。結びつかない・機械のフォントの寸法・他の扱わない使い方。ダイアログを作る流れを除く
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
-user_family_long_words	1	任意の親の番号と子の番号の子、親の無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
+user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_window_disabled_style	1	任意の u32 の様式と止めるか否か。WS_DISABLED だけが替わり、IsWindowEnabled の答えがその逆であること。メッセージの送り方を除く
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
 user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い、任意の親と番号の子) と任意の親と番号。並びの順で最初の当たる子。ウィンドウの表から並びを作る所を除く
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
-user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウと任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
+user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
@@ -281,3 +283,5 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
+ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く

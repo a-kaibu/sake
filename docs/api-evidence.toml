@@ -1680,3 +1680,9 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["ole32!CLSIDFromString"]
+clauses = []
+kani = "ole_clsid_braced"
+domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"

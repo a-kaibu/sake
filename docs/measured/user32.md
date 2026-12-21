@@ -118,3 +118,20 @@
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## CS_SAVEBITS・持ち主のあるモーダルのダイアログ (guest/savebits.golden・dlgowner.golden・dlgfirst.golden・dlgcombo.golden・dlgrich.golden、808、2026-12-21、体験版 2061)
+
+- CS_SAVEBITS (0x800) は登録でき、GetClassInfoA もその様式を返す。隠れたポップアップと題名の欄のあるウィンドウを作って壊す間の
+  メッセージ・長方形・最後のエラーは様式 0 のクラスと同じ
+- DialogBoxParamA の hWndParent が隠れたダイアログ (WM_INITDIALOG の処理中) のとき、持ち主へ WM_CANCELMODE (まだ動いている)、
+  WS_DISABLED を付けて WM_ENABLE (0) を送ってから、中のダイアログを作る。無い雛形なら何も送らない。どれも最後のエラーを変えない
+- hWndParent が子のコントロールなら、その一番上の親が持ち主になる。GetParent・GetWindow(GW_OWNER)・GWL_HWNDPARENT はどれも持ち主
+- DS_CENTER は持ち主でなく作業の領域の真ん中 (小さい中のダイアログの center_dx が 0)
+- EndDialog は持ち主の WS_DISABLED を外して WM_ENABLE (1) を送ってから、中のダイアログへ SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送る
+- プロセスで最初のダイアログは、WM_INITDIALOG の答え (真でも偽でも) の後で最後のエラーを 0 にする (WM_CHANGEUISTATE の入口で見える)。
+  後のダイアログでは変わらない。最初の WS_TABSTOP の子の種類にはよらない (押しボタン・像と文字と刻んだ線と枠の Static・Edit・
+  コンボボックス。guest/dlgcombo.golden・dlgowner.golden)。進み具合の棒を作るか riched32.dll (か riched20.dll) を読み込むとこの準備も済み、最初のダイアログでも変わらない (oncedialog.golden・
+  dlgfirst.golden・dlgrich.golden)。uxtheme・msctf・ole32・oleaut32・usp10 の読み込みでは済まない
+- 最初の GetSystemMetrics(SM_CXSIZE) の準備は、コンボボックス・進み具合の棒・RichEdit を持つダイアログだけが済ませる (riched32.dll の読み込みは済ませない)。他の子のダイアログの後の
+  最初の SM_CXSIZE は最後のエラーを 0 にする (guest/dlgfirst.golden)。最初の GetSystemMetrics の準備はどのダイアログも済ませる
+- Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR (RICHEDIT だけのメッセージ) は 0 を返し、最後のエラーを変えない

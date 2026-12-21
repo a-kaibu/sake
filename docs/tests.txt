@@ -669,6 +669,10 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
+sake::guests clsidole::any_working_host_matches_windows
+sake::guests clsidole::the_default_host_matches_windows
+sake::guests clsidprog::any_working_host_matches_windows
+sake::guests clsidprog::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
@@ -828,6 +832,14 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dlgcombo::any_working_host_matches_windows
+sake::guests dlgcombo::the_default_host_matches_windows
+sake::guests dlgfirst::any_working_host_matches_windows
+sake::guests dlgfirst::the_default_host_matches_windows
+sake::guests dlgowner::any_working_host_matches_windows
+sake::guests dlgowner::the_default_host_matches_windows
+sake::guests dlgrich::any_working_host_matches_windows
+sake::guests dlgrich::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
@@ -1209,6 +1221,8 @@ sake::guests richedit::any_working_host_matches_windows
 sake::guests richedit::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows
 sake::guests rootfind::the_default_host_matches_windows
+sake::guests savebits::any_working_host_matches_windows
+sake::guests savebits::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
