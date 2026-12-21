@@ -1,0 +1,54 @@
+VirtualAlloc
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080
+VirtualProtect
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080
+GlobalAlloc
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080
+LoadLibraryA
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080
+MapViewOfFile
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080
+lstrlenA
+  first=0x8bff558b
+  second=0xec5dff25
+  last=0xcccccccc
+  target.state=0x00001000
+  state=0x00001000
+  protect=0x00000020
+  type=0x01000000
+  allocation_protect=0x00000080

@@ -15,6 +15,9 @@
 //!   SPI_SETSCREENSAVEACTIVE は受けて TRUE を返すが、スクリーンセーバーの選ばれていない機械では読む値は 0 のまま変わらず、
 //!   SPIF_SENDCHANGE を付けても呼んだスレッドのウィンドウに WM_SETTINGCHANGE は届かない。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;

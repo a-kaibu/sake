@@ -163,3 +163,4 @@ CallWindowProcA@20
 GetActiveWindow@0
 GetScrollInfo@12
 RedrawWindow@16
+wvsprintfA@12

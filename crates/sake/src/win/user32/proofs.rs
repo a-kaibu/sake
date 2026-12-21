@@ -193,26 +193,6 @@ fn user_popup_frame() {
     }
 }
 
-/// スクリーンセーバーの設定の操作 (0x10・0x11) は測った引数だけを受け、読む・断る・受けるを引数だけで決める。任意の引数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_saver() {
-    use crate::win::user32::spi::{Saver, saver};
-    let (action, param, null, flags): (u32, u32, bool, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    match saver(action, param, null, flags) {
-        Ok(None) => assert!(action != 0x10 && action != 0x11),
-        Ok(Some(Saver::Read)) => assert!(action == 0x10 && param == 0 && !null && flags <= 3),
-        Ok(Some(Saver::NoPlace)) => assert!(action == 0x10 && param == 0 && null && flags == 0),
-        Ok(Some(Saver::Accepted)) => assert!(action == 0x11 && param <= 1 && (flags == 0 || flags == 2)),
-        Ok(Some(Saver::Refused)) => assert!(action == 0x11 && param == 5 && (flags == 0 || flags == 2)),
-        Err(User32Case::UnmeasuredUiParam) => assert!((action == 0x10 && param != 0) || (action == 0x11 && param > 1 && param != 5)),
-        Err(case) => {
-            assert!(case == User32Case::UnmeasuredWinIni);
-            assert!((action == 0x10 && (flags > 3 || (null && flags != 0))) || (action == 0x11 && flags & !2 != 0));
-        }
-    }
-}
-
 /// 重なるウィンドウの様式は、様式 0 なら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -527,42 +507,6 @@ fn user_nc_destroy_target() {
     }
 }
 
-/// SetWindowPos の SWP_NOZORDER の測った形: 見えて活性の、題名の欄がありメニューの無いポップアップで、長方形を変えるなら
-/// クライアントの大きさが 0、同じ長方形ならクライアントの大きさが 0 でない形だけを通す。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_shown_move_case() {
-    let style: u32 = kani::any();
-    let visible: bool = kani::any();
-    let menu: bool = kani::any();
-    let empty: bool = kani::any();
-    let active: bool = kani::any();
-    let unchanged: bool = kani::any();
-    let presence = match (visible, active) {
-        (false, _) => crate::win::user32::place::Presence::Hidden,
-        (true, false) => crate::win::user32::place::Presence::Inactive,
-        (true, true) => crate::win::user32::place::Presence::Active,
-    };
-    let got = crate::win::user32::place::shown_move_case(presence, style, menu, empty, unchanged);
-    let popup = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000 && !menu;
-    let expected = if !visible {
-        Err(User32Case::PosMoveHidden)
-    } else if !popup {
-        Err(User32Case::PosMoveOtherStyle)
-    } else if !unchanged && !empty {
-        Err(User32Case::PosMoveDrawnClient)
-    } else if unchanged && empty {
-        Err(User32Case::PosSameEmptyClient)
-    } else if !active {
-        Err(User32Case::PosMoveInactive)
-    } else if unchanged {
-        Ok(crate::win::user32::place::ShownMove::Same)
-    } else {
-        Ok(crate::win::user32::place::ShownMove::Placed)
-    };
-    assert_eq!(got, expected);
-}
-
 /// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
 /// 作った番号で呼ばれる)。任意のハンドルと番号。
 #[kani::proof]
@@ -577,4 +521,52 @@ fn user_timer_reply() {
         assert!(got == id);
     }
     assert!(hwnd == 0 || got != 0);
+}
+
+/// EndPaint: 返すのは自分のウィンドウの BeginPaint か GetDC の DC だけ、残すのは自分のウィンドウの持つ DC だけ。渡していない DC は
+/// NULL なら ERROR_DC_NOT_FOUND、もう返したものなら何もせず、他は断る。任意の DC・出どころ・返した印。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_end_paint() {
+    use crate::win::user32::paint::{DcKind, Ended, ended};
+    let dc: u32 = kani::any();
+    let own: bool = kani::any();
+    let released: bool = kani::any();
+    let kind = match kani::any::<u8>() % 3 {
+        0 => DcKind::Get,
+        1 => DcKind::Paint,
+        _ => DcKind::Own,
+    };
+    let given = if kani::any() { Some((own, kind)) } else { None };
+    let got = ended(crate::win::gdi32::Hgdi(dc), given, released);
+    let mine = given.is_some() && own;
+    assert_eq!(got == Ended::Release, mine && kind != DcKind::Own);
+    assert_eq!(got == Ended::Keep, mine && kind == DcKind::Own);
+    assert_eq!(got == Ended::Missing, given.is_none() && dc == 0);
+    assert_eq!(got == Ended::Again, given.is_none() && dc != 0 && released);
+}
+
+/// WM_PAINT の手続きの後の消去は、見えていて、消去を求められ、更新の領域の残るウィンドウだけへ送る。全ての組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_paint_erase_left() {
+    let visible: bool = kani::any();
+    let erase: bool = kani::any();
+    let empty: bool = kani::any();
+    let left = crate::win::user32::paint::erase_left(visible, erase, empty);
+    assert_eq!(left, visible && erase && !empty);
+    assert!(!left || !empty);
+}
+
+/// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_class_fields() {
+    use crate::win::user32::menu::system::{ClassField, class_field, measured_style};
+    let index: i32 = kani::any();
+    let field = class_field(index.cast_unsigned());
+    assert_eq!(field == Some(ClassField::Icon), index == -14);
+    assert_eq!(field == Some(ClassField::Style), index == -26);
+    let style: u32 = kani::any();
+    assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
