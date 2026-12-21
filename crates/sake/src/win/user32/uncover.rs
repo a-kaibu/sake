@@ -32,13 +32,26 @@ impl Window {
         true
     }
 
-    /// 画面の座標の長方形 `rect` の、クライアントの座標の範囲。
+    /// 画面の座標の長方形 `rect` の、このウィンドウのクライアントの座標の範囲。
     ///
     /// # 契約
-    /// - 後: 四辺からクライアントの左上を引いた範囲 @test(sake::guests childshow::the_default_host_matches_windows)
+    /// - 後: [`local`] にクライアントの左上を渡した範囲 @test(sake::guests childshow::the_default_host_matches_windows)
     fn local(&self, rect: Rect) -> Area {
-        let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
-        let (left, top) = (self.client.left, self.client.top);
-        Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
+        local(rect, (self.client.left, self.client.top))
     }
 }
+
+/// 画面の座標の長方形 `rect` の、`origin` を原点とする範囲。
+///
+/// # 契約
+/// - 後: 画面の点が `rect` の中にあるのは、点から `origin` を引いた点が範囲の中にあるとき @kani(user_uncover_local)
+///
+/// 篩型で絞らない: 座標はどの値でも (64 ビットで引く)
+#[flux_rs::spec(fn(Rect, (i32, i32)) -> Area)]
+fn local(rect: Rect, (left, top): (i32, i32)) -> Area {
+    let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
+    Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
+}
+
+#[cfg(kani)]
+mod proofs;

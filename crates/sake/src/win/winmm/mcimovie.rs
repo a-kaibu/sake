@@ -125,7 +125,7 @@ impl Motion {
     /// 時刻 `now` の動画の時刻。
     ///
     /// # 契約
-    /// - 後: 進んでいれば、進み始めた時刻からの経過を足した時刻 @test(a_motion_follows_the_clock)
+    /// - 後: 進んでいれば、進み始めた時刻からの経過を足した時刻 @test(a_motion_follows_the_clock) @kani(winmm_movie_motion)
     const fn position(self, now: Instant) -> Duration {
         match self {
             Motion::Stopped { at } => at,
@@ -683,6 +683,9 @@ pub(in crate::win) fn service(win: &mut Windows, env: &mut Env<'_>, thread: Thre
     let eip = Windows::wave_service_gate();
     serve(&mut Ctx::new(win, env, At { thread, eip }))
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

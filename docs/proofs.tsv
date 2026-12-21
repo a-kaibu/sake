@@ -309,3 +309,5 @@ user_child_reorder_edge	1	任意の後ろの窓と旗
 user_tool_window	1	任意の様式と拡張の様式
 user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
 user_control_preparations	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
+user_uncover_local	1	任意の長方形・原点・点
+winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻

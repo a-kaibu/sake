@@ -1803,3 +1803,13 @@ kani = "user_control_preparations"
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
 clauses = []
 kani = "user_class_usage"
+
+[[check]]
+apis = ["user32!UpdateWindow"]
+clauses = []
+kani = "user_uncover_local"
+
+[[check]]
+apis = ["winmm!mciSendCommandA"]
+clauses = []
+kani = "winmm_movie_motion"
