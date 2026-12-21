@@ -61,8 +61,10 @@ jobs:
             fuzz
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: sake-lint
-        run: cargo run -q --locked --profile test -p sake-lint
+      - name: nextest を入れる
+        run: scripts/ci/nextest.sh
+      - name: sake-lint (リポジトリに違反が無いことと、全ての規則が自分の壊し方を検出すること)
+        run: scripts/ci/test.sh lint
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホスト、wasm32)
@@ -73,16 +75,13 @@ jobs:
             (cd "$(dirname "$manifest")" && cargo clippy --all-targets --locked -- -D warnings)
           done
 
-  test_shards:
-    name: test shard ${{ matrix.shard }}/4
+  test:
+    # リンター以外の全ての試験。一つのジョブで一度だけビルドする: 四つに分けていたときは、どの分割も同じ crate を作り直して
+    # 時間の半分をビルドに使い、枠を四つ塞いでいた。
+    name: test
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        shard: [0, 1, 2, 3]
     env:
       # 失敗箇所の行番号は残し、多数のテスト実行ファイルに完全なデバッグ情報を入れない。
       CARGO_PROFILE_TEST_DEBUG: line-tables-only
@@ -93,46 +92,15 @@ jobs:
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: test-shard-${{ matrix.shard }}
+          key: test
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: nextest を入れる
-        run: scripts/ci/nextest.sh
-      - name: SMT のソルバ (Guest SSA の翻訳の検証)
-        if: matrix.shard == 1
-        run: command -v z3 || sudo apt-get install -y --no-install-recommends z3
+      - name: nextest と SMT のソルバ (Guest SSA の翻訳の検証)
+        run: scripts/ci/nextest.sh && scripts/ci/z3.sh
       - name: Node と wasm32
-        if: matrix.shard == 2
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: scripts/ci/test.sh --shard "$SHARD"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: sake-test-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/sake-test-receipt.json
-          if-no-files-found: error
-          retention-days: 1
-
-  # 必須チェックの名前は同じ。一つでも欠けたら合格しない。
-  test:
-    name: test
-    needs: test_shards
-    if: ${{ !cancelled() && github.event.action != 'closed' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.test_shards.result == 'success'
-        with:
-          pattern: sake-test-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/sake-test-results
-      - name: 全分割の照合
-        env:
-          TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
-        run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
+        run: scripts/ci/test.sh product
 
   mutants:
     # PR ごとの最小の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 差分の行の変異が
@@ -156,60 +124,13 @@ jobs:
       - name: 変異試験の道具
         run: |
           test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
-          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
       - name: 差分の変異 (30 件まで)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/mutants.py pr "$BASE"
-
-  kikizake:
-    if: github.event.action != 'closed' && !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # target を戻すのは、target の下に kikizake を取り出す前。鍵が合わないキャッシュを戻すと rust-cache は target の
-      # 知らない中身 (取り出した .git も) を消す。
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          # trials のジョブと同じ、release の sake の依存 (保存は trials がする)。
-          shared-key: sake-release
-          save-if: false
-      - id: pin
-        run: echo "rev=$(cat docs/kikizake.rev)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: komodaru/kikizake
-          ref: ${{ steps.pin.outputs.rev }}
-          path: target/kikizake-src
-          persist-credentials: false
-      - name: 照合と台帳の自己試験
-        run: python3 -B scripts/ci/test_kikizake.py
-      - name: API ごとの検証範囲
-        shell: bash
-        run: |
-          python3 -B scripts/ci/api_evidence.py target/kikizake-src | tee -a "$GITHUB_STEP_SUMMARY"
-          {
-            echo '### 検証範囲を登録した API'
-            echo '全 API は target/kikizake/api-evidence.tsv に出力。未登録は未検証として扱う。'
-            echo '~~~'
-            awk -F '\t' '$3 != "-" || $5 != "-"' target/kikizake/api-evidence.tsv
-            echo '~~~'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: api-evidence
-          path: target/kikizake/*.tsv
-          if-no-files-found: error
-      - name: x86 の Windows ゲスト用ツール
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
-      - run: cargo build --release --locked -p sake-cli
-      - name: Windows の記録と sake の照合
-        run: python3 scripts/ci/kikizake.py target/kikizake-src
 
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
@@ -269,6 +190,7 @@ jobs:
           key: sake-bench-built-${{ github.sha }}
 
   trials:
+    # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
@@ -284,11 +206,45 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+      # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: sake-release
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - id: pin
+        run: echo "rev=$(cat docs/kikizake.rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: komodaru/kikizake
+          ref: ${{ steps.pin.outputs.rev }}
+          path: target/kikizake-src
+          persist-credentials: false
+      - name: 照合と台帳の自己試験
+        run: python3 -B scripts/ci/test_kikizake.py
+      - name: API ごとの検証範囲
+        shell: bash
+        run: |
+          python3 -B scripts/ci/api_evidence.py target/kikizake-src | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### 検証範囲を登録した API'
+            echo '全 API は target/kikizake/api-evidence.tsv に出力。未登録は未検証として扱う。'
+            echo '~~~'
+            awk -F '\t' '$3 != "-" || $5 != "-"' target/kikizake/api-evidence.tsv
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: api-evidence
+          path: target/kikizake/*.tsv
+          if-no-files-found: error
+      - name: x86 の Windows ゲスト用ツール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
+      - run: cargo build --release --locked -p sake-cli
+      - name: Windows の記録と sake の照合
+        run: python3 scripts/ci/kikizake.py target/kikizake-src
       - name: trials
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -307,7 +263,8 @@ jobs:
           if-no-files-found: warn
 
   oracle:
-    # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
+    # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べ、80 ビットの浮動小数点 (sake-cpu の
+    # f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
     name: oracle
     if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -318,27 +275,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: oracle
-          workspaces: checks/x86-oracle
+          workspaces: |
+            checks/x86-oracle
+            checks/testfloat
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
         run: scripts/ci/oracle.sh
-
-  testfloat:
-    # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
-    name: testfloat
-    if: github.event.action != 'closed' && !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: testfloat
-          workspaces: checks/testfloat
-          cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: testfloat_gen
         run: sh checks/testfloat/build.sh
       - name: testfloat

@@ -16,48 +16,33 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
-scripts/ci/fonts.sh
+# 引数なしは全ての試験。CI は、リンターの試験 (lint) をリンターを作るジョブで、残り (product) を試験のジョブで動かす。
+part="${1:-all}"
+packages=(--workspace)
+case "$part" in
+    all) ;;
+    lint) packages=(-p sake-lint) ;;
+    product) packages=(--workspace --exclude sake-lint) ;;
+    *) echo 'usage: scripts/ci/test.sh [lint|product]' >&2; exit 2 ;;
+esac
+# sake-guestbuild は doctest では通常のライブラリとしても作る。先に作るビルド用と行番号情報をそろえ、ゲストと依存する
+# ライブラリの作り直しを避ける。
+cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
 
-# 引数なしは常に従来と同じ全試験。CI の分割だけが追加のターゲットを渡す。
-shard=""
-selectors=()
-require_tests=()
-cargo_profile=()
-if (( $# )); then
-    if [[ $# != 2 || $1 != --shard || ! $2 =~ ^[0-3]$ ]]; then
-        echo 'usage: scripts/ci/test.sh [--shard 0|1|2|3]' >&2
-        exit 2
-    fi
-    shard=$2
-    selected=$(python3 -I scripts/ci/test_shards.py select "$shard")
-    mapfile -t selectors <<<"$selected"
-    require_tests=(--no-tests fail)
-fi
-
-# Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
-if [[ -z "$shard" || "$shard" == 2 ]]; then
+if [[ "$part" != lint ]]; then
+    # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+    scripts/ci/fonts.sh
+    # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
     cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 fi
-# 全対象を指定しない nextest が通常ビルドする example を分割でも落とさない。
-if [[ "$shard" == 0 ]]; then
-    # sake-guestbuild は doctest では通常のライブラリとしても作る。先に作るビルド用と
-    # 行番号情報をそろえ、ゲストと依存するライブラリの作り直しを避ける。
-    cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
-    cargo build --workspace --examples --profile test --locked "${cargo_profile[@]}"
-fi
 junit="target/nextest/ci/junit.xml"
-if [[ -n "$shard" ]]; then
-    # 分割では今回の nextest が新しく作った結果だけを受け付ける。
-    rm -f -- "$junit"
-fi
-cargo nextest run --workspace --locked --no-run "${cargo_profile[@]}" "${selectors[@]}"
+# 今回の nextest が新しく作った結果だけを読む。
+rm -f -- "$junit"
+cargo nextest run "${packages[@]}" --locked --no-run "${cargo_profile[@]}"
 started=$SECONDS
-cargo nextest run --workspace --locked --profile ci "${cargo_profile[@]}" "${selectors[@]}" "${require_tests[@]}"
+cargo nextest run "${packages[@]}" --locked --profile ci "${cargo_profile[@]}"
 elapsed=$((SECONDS - started))
-if [[ -z "$shard" || "$shard" == 0 ]]; then
-    cargo test --workspace --locked --doc "${cargo_profile[@]}"
-fi
+cargo test "${packages[@]}" --locked --doc "${cargo_profile[@]}"
 
 read -r tests skipped < <(python3 -I - "$junit" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -85,17 +70,15 @@ if [ "$skipped" -ne 0 ]; then
     echo "走らなかった試験がある" >&2
     exit 1
 fi
-if [[ -n "$shard" ]]; then
-    # 全工程が成功してから、CI の集計用に試験名だけを渡す。
-    python3 -I scripts/ci/test_shards.py write "$shard"
-    exit 0
-fi
-python3 -I - "$junit" docs/tests.txt <<'PY'
+python3 -I - "$junit" docs/tests.txt "$part" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 ran = {f"{case.get('classname')} {case.get('name')}" for case in root.iter("testcase")}
 with open(sys.argv[2], encoding="utf-8") as listed_file:
     listed = {line.strip() for line in listed_file if line.strip()}
+# 分けて動かすときは、受け持つ crate の行とだけ照合する (どの行も lint か product のちょうど一方が受け持つ)。
+if sys.argv[3] != "all":
+    listed = {name for name in listed if name.startswith(("sake-lint ", "sake-lint::")) == (sys.argv[3] == "lint")}
 gone = sorted(listed - ran)
 new = sorted(ran - listed)
 for name in gone:
