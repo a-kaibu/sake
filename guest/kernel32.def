@@ -224,3 +224,8 @@ MoveFileExA@12
 CopyFileA@12
 SetThreadIdealProcessor@8
 GetUserDefaultLangID@0
+CompareFileTime@8
+LocalFileTimeToFileTime@8
+GetDiskFreeSpaceA@20
+GetDiskFreeSpaceExA@16
+SetFileAttributesA@8

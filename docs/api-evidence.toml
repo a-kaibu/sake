@@ -1620,3 +1620,57 @@ apis = ["kernel32!CopyFileA"]
 clauses = []
 kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
+
+[[check]]
+apis = ["kernel32!CompareFileTime"]
+clauses = []
+kani = "file_time_order_is_unsigned_and_antisymmetric"
+domain = "任意の二つの u64 の FILETIME"
+
+[[check]]
+apis = ["kernel32!LocalFileTimeToFileTime"]
+clauses = []
+kani = "local_and_utc_round_trip"
+domain = "任意の u64 の FILETIME と i32 のずれ (分)"
+
+[[check]]
+apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
+clauses = []
+kani = "volume_values_are_consistent"
+domain = "任意の 32 ビットのクラスタの数"
+
+[[check]]
+apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
+clauses = []
+kani = "drive_names"
+domain = "3 バイトまでの全ての名前"
+
+[[check]]
+apis = ["kernel32!SetFileAttributesA"]
+clauses = []
+kani = "set_attributes_by_kind"
+domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
+
+[[check]]
+apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
+clauses = []
+kani = "attributes_keep_only_settable_bits"
+domain = "任意の 32 ビットの属性の値と前の印"
+
+[[check]]
+apis = ["kernel32!DeleteFileA", "kernel32!RemoveDirectoryA"]
+clauses = []
+kani = "read_only_refuses_removal"
+domain = "任意の 32 ビットの属性の値と全ての変更の種類"
+
+[[check]]
+apis = ["kernel32!CreateFileA"]
+clauses = []
+kani = "create_file_refuses_marked_files"
+domain = "任意の 32 ビットの属性・開き方・旗と書くかどうか"
+
+[[check]]
+apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
+clauses = []
+kani = "copied_marks"
+domain = "任意の 32 ビットの元と先の属性の値と立つ所"
