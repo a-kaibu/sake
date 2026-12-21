@@ -254,3 +254,5 @@ user_message_filter_outcome	1	メッセージと指定の全ての値と三つ�
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
 advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
 user_in_send_ex	1	一番内側の送り手の三つの形
+version_condition_mask	2	64 ビットの任意の前の値・0 から 8 の一番上のビットと任意の下のビット・任意の条件、9 から 31 のビット
+version_verify_answer	2	任意の条件の印・任意の求める版 5 欄

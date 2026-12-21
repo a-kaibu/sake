@@ -2381,6 +2381,20 @@ unsupported = ["Kernel32Case::UnreadablePlace", "Kernel32Case::UnwritablePlace"]
 verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzero, after, size0, size0.major, smaller, larger", "versionex.golden: ex, ex.again, size, major, minor, build, platform, csd.first, csd.nonzero, sp.major, sp.minor, suite, product, reserved, after"]
 
 [[api]]
+module = "kernel32"
+name = "VerSetConditionMask"
+contract = "種類の印の一番上のビット (0 から 8) の番号の 3 倍の場所に条件の下の 3 ビットを前の値へ OR で足し、最上位のビット (63) を立てた値を EDX:EAX で返す。種類の印 0 は前の値のまま。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::UnmeasuredVersionType"]
+verified = ["versionmask.golden: bit0, bit1, bit2, bit3, bit4, bit5, bit6, bit7, bit8, major.cond0, major.cond1, major.cond7, major.cond8, major.cond9, type0, minor_major, all, over, keep, or_greater"]
+
+[[api]]
+module = "kernel32"
+name = "VerifyVersionInfoW"
+contract = "互換の宣言の無い実行ファイルに見せる版 6.2.9200 (プラットフォーム 2、サービスパック 0) と比べ、成り立てば TRUE で最後のエラーを変えず、成り立たなければ FALSE と ERROR_OLD_WIN_VERSION。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS。条件 0 の欄は比べない。major・minor・サービスパックの以上は辞書の順。OSVERSIONINFOEXA の大きさ (156) もサービスパックを比べなければ受け取る。"
+unsupported = ["Kernel32Case::UnreadablePlace", "Kernel32Case::UnmeasuredVersionInfoSize", "Kernel32Case::UnmeasuredVersionComparison"]
+verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, major.equal6, major.equal5, build.ge9200, build.ge9201, platform.equal2, type0, mask0, size156"]
+
+[[api]]
 module = "user32"
 name = "GetWindowLongA"
 contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (最上位は 0、子は親)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"

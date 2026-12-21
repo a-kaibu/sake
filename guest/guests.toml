@@ -531,6 +531,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "versionmask"
+about = "VerSetConditionMask の条件の印と VerifyVersionInfoW の版の比べのゲスト (`guest/versionmask.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true

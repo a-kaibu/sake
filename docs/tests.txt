@@ -1330,6 +1330,8 @@ sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
 sake::guests versionex::any_working_host_matches_windows
 sake::guests versionex::the_default_host_matches_windows
+sake::guests versionmask::any_working_host_matches_windows
+sake::guests versionmask::the_default_host_matches_windows
 sake::guests verw::any_working_host_matches_windows
 sake::guests verw::the_default_host_matches_windows
 sake::guests vmfail::any_working_host_matches_windows

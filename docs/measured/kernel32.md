@@ -249,3 +249,8 @@
 - wSuiteMask と wProductType は Windows の版で変わる (Home の値)。sake の既定のホストは 808 の値を見せる。
 - 2 回続けて呼んでも同じ。3 回とも同じ (sha256 DEB99BEC…、636 バイト)。
 - CI の windows-2025 (Windows Server): wSuiteMask 0x190、wProductType 3 (VER_NT_SERVER)。他の欄は 808 と同じ (scripts/ci/windows-2025/versionex.diff)。
+
+## VerSetConditionMask・VerifyVersionInfoW (guest/versionmask.golden、808、2026-12-21、体験版 c02c)
+
+- VerSetConditionMask: 種類の印の一番上のビット (0 から 8) の番号 × 3 の場所に、条件の下の 3 ビット (8 は 0、9 は 1) を前の値へ OR で足し、最上位のビット (63) を立てる。下のビットは見ない (0xFF は 7 番の欄だけ)。種類の印 0 は前の値のまま。既にある欄も OR (全部 1 の値は全部 1 のまま)。最後のエラーは変えない。
+- VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。

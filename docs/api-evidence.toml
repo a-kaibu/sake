@@ -1516,3 +1516,15 @@ apis = ["user32!InSendMessageEx"]
 clauses = []
 kani = "user_in_send_ex"
 domain = "InSendMessageEx の答え"
+
+[[check]]
+apis = ["kernel32!VerSetConditionMask"]
+clauses = []
+kani = "version_condition_mask"
+domain = "VerSetConditionMask の条件の印"
+
+[[check]]
+apis = ["kernel32!VerifyVersionInfoW"]
+clauses = []
+kani = "version_verify_answer"
+domain = "VerifyVersionInfoW の版の比べ"

@@ -53,6 +53,7 @@ pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
 pub(super) mod threading;
+pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
@@ -165,7 +166,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 52] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 53] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -215,6 +216,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 52] = [
     &sync::APIS,
     &thread::APIS,
     &threading::APIS,
+    &verify::APIS,
     &version::APIS,
     &wait::APIS,
     &waitable::APIS,

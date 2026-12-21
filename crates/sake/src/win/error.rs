@@ -33,6 +33,10 @@ impl WinError {
     pub const INVALID_PARAMETER: WinError = WinError(87);
     /// ERROR_INVALID_SID
     pub const INVALID_SID: WinError = WinError(1337);
+    /// ERROR_OLD_WIN_VERSION
+    pub const OLD_WIN_VERSION: WinError = WinError(1150);
+    /// ERROR_BAD_ARGUMENTS
+    pub const BAD_ARGUMENTS: WinError = WinError(160);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
     /// ERROR_INSUFFICIENT_BUFFER
