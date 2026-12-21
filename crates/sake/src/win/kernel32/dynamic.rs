@@ -46,9 +46,9 @@ pub static APIS: [Api; 6] = [
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
 const MAX_NAME: usize = 260;
 /// ERROR_PROC_NOT_FOUND。
-const PROC_NOT_FOUND: WinError = WinError(127);
+const PROC_NOT_FOUND: WinError = WinError::code::<127>();
 /// ERROR_INVALID_ORDINAL。
-const INVALID_ORDINAL: WinError = WinError(182);
+const INVALID_ORDINAL: WinError = WinError::code::<182>();
 
 /// export の表に無い名前か序数を引いたときの最後のエラー: 名前は ERROR_PROC_NOT_FOUND、序数は
 /// ERROR_INVALID_ORDINAL (guest/dynamic.golden の exe.missing と exe.ordinal.outside)。
