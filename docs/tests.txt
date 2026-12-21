@@ -118,6 +118,7 @@ sake-bench tests::the_scenarios_of_shard_5_exit
 sake-census tests::every_kind_has_a_distinct_name
 sake-census tests::the_path_skips_exits_and_follows_branches_out
 sake-cli::cli bad_arguments_exit_with_usage
+sake-cli::cli machine_fonts_are_part_of_the_recorded_program
 sake-cli::cli replay_takes_its_settings_from_the_record
 sake-cli::cli the_command_applies_profiles_only_to_their_target
 sake-cli::cli the_command_clicks_a_waiting_guest_with_bench
@@ -218,6 +219,7 @@ sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
 sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-host-native tests::a_program_is_read_with_the_dlls_beside_it
+sake-host-native tests::machine_fonts_are_read_from_their_directory
 sake-host-native tests::the_meter_clock_moves_forward
 sake-host-native::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point
 sake-host-native::bench bench::any_split_of_the_output_gives_the_same_clicks
