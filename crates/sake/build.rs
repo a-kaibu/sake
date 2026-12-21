@@ -13,6 +13,7 @@
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports.golden から作る (build/exports.rs)。
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作る (build/sortkey.rs)。
+//! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
@@ -131,6 +132,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &exports_golden, "exports_table.rs", exports::generate)?;
     let sortkey_golden = guest.join("sortkey.golden");
     emit(&out, &sortkey_golden, "sortkey_table.rs", sortkey::generate)?;
+    let sortkey_932 = guest.join("sortkey932.txt");
+    emit(&out, &sortkey_932, "sortkey932_table.rs", sortkey::generate_932)?;
     let oemchar = guest.join("oemchar.golden");
     emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
@@ -147,7 +150,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, fontfam, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), sortkey_932, menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, fontfam, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

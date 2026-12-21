@@ -1296,3 +1296,15 @@ apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA"]
 clauses = []
 kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"
+
+[[check]]
+apis = ["kernel32!lstrcmpiA", "kernel32!lstrcmpA", "kernel32!CompareStringA"]
+clauses = []
+kani = "kernel_sort_ordinal_932"
+domain = "932 の全ての文字の値"
+
+[[check]]
+apis = ["kernel32!lstrcmpiA", "kernel32!lstrcmpA", "kernel32!CompareStringA"]
+clauses = []
+kani = "kernel_sort_primary_order"
+domain = "長さ 2 までの主の重みの列"

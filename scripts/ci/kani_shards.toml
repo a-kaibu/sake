@@ -106,6 +106,7 @@ proofs = [
     "sake:user_nc_destroy_target",
     "sake:dsound_buffer8",
     "sake:user_shown_move_case",
+    "sake:kernel_sort_ordinal_932",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -222,5 +223,6 @@ proofs = [
     "sake:dsound_desc_shape",
     "sake:dsound_device_query",
     "sake:gdi_font_name_matches",
+    "sake:kernel_sort_primary_order",
   ],
 ]

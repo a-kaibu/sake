@@ -230,7 +230,7 @@ verified = ["lstrcmpa.golden: first, second, lstrcmpA, compare-2, null-first, nu
 [[api]]
 module = "kernel32"
 name = "lstrcmpiA"
-contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。"
+contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。932 の設定で ASCII でない文字を含む列は、808 で測った一文字ずつの主の重み (guest/sortkey932.txt) を並べた列の順で決まるときだけ答える。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
 verified = ["trialmisc.golden: cmpi.same_case, cmpi.less, cmpi.greater, cmpi.letters, cmpi.empty, cmpi.prefix, cmpi.prefix_rev, cmpi.longer, cmpi.underscore, cmpi.hyphen, cmpi.hyphen_rev, cmpi.digit, cmpi.space, cmpi.bracket, cmpi.dot_ext, cmpi.null_left, cmpi.null_right, cmpi.null_both"]
 

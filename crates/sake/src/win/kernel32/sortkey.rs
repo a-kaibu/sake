@@ -13,7 +13,8 @@
 //! - 日本語 (日本) の地域 (932 の設定) では 0x5C (円記号として並ぶ) の主の重みが 07 9A。他の ASCII の文字の重みと
 //!   キーの形は英語 (米国) と同じ (808 の日本語の環境で同じ guest/sortkey.c を測り、違ったのはこの一行だけ)。
 //!
-//! 0x00 と ASCII でないバイトは測っていない (扱わない使い方として止める)。
+//! 0x00 は測っていない (扱わない使い方として止める)。932 の日本語 (日本) の地域の ASCII でない文字は主の重みだけを
+//! 測った (sortkey/primary.rs)。キーは作らず、主の重みで順の決まる比べ方だけを答える。
 
 use std::cmp::Ordering;
 
@@ -111,14 +112,24 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> O
 /// 二つの列をキーの順に比べる。
 ///
 /// # 契約
-/// - 拒む: どちらかが [`sort_key`] の拒むバイトを含めば `None`
-/// - 後: キーのバイトの列の辞書順 @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 拒む: 0x00 を含むか、英語 (米国) の地域で ASCII でないバイトを含むか、932 の日本語 (日本) の地域で ASCII でないバイトを含み主の重みで順が決まらなければ `None`
+/// - 後: ASCII だけならキーのバイトの列の辞書順、他は主の重みの列の順 ([`primary::order`]) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(the_measured_pairs_order_like_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
 pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
-    Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?))
+    let ascii = first.iter().chain(second).all(|&byte| byte < 0x80);
+    match (ascii, code_page) {
+        (true, CodePage::Western | CodePage::Japanese) => Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?)),
+        (false, CodePage::Western) => None,
+        (false, CodePage::Japanese) => {
+            let (a, b) = (primary::primaries(first)?, primary::primaries(second)?);
+            primary::order(&a.known, a.cut, &b.known, b.cut)
+        }
+    }
 }
+
+mod primary;
 
 #[cfg(kani)]
 mod proofs;
