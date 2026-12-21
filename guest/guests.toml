@@ -2170,6 +2170,12 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "nativeinfo"
+about = "GetNativeSystemInfo の欄を GetSystemInfo と比べるゲスト (`guest/nativeinfo.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spianim"
 about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
 golden = true

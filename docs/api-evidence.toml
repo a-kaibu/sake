@@ -1474,3 +1474,9 @@ apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProp
 clauses = []
 kani = "uxtheme_app_themed_answer"
 domain = "テーマの有無の問いと、前に IsAppThemed を呼んだか"
+
+[[check]]
+apis = ["kernel32!GetNativeSystemInfo"]
+clauses = []
+kani = "processor_view_fields"
+domain = "見る側"

@@ -159,6 +159,13 @@ verified = ["sysmisc.golden: info.error, info.architecture, info.reserved, info.
 
 [[api]]
 module = "kernel32"
+name = "GetNativeSystemInfo"
+contract = "64 ビットの OS そのもののシステムの情報 (AMD64 の 9、範囲 0x10000 から 0xFFFEFFFF、型 8664。頁・確保の単位・プロセッサーのマスクと数・系列とリビジョンは GetSystemInfo と同じ) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["nativeinfo.golden: native.error, native.architecture, native.reserved, native.page_size, native.minimum, native.maximum, native.processor_type, native.granularity, native.active_mask_is_system_mask, native.processors_are_mask_bits, native.level_is_wow_level, native.revision_is_wow_revision"]
+
+[[api]]
+module = "kernel32"
 name = "HeapSetInformation"
 contract = "HeapCompatibilityInformation は長さ 4 未満で ERROR_INSUFFICIENT_BUFFER、値 2 なら TRUE、他は ERROR_GEN_FAILURE、値が読めなければアクセス違反の例外。HeapEnableTerminationOnCorruption は TRUE。HeapOptimizeResources は値の置き場が NULL なら ERROR_INVALID_PARAMETER。他の種類は TRUE。"
 unsupported = ["Kernel32Case::HeapOptimizeWithInformation"]

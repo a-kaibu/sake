@@ -183,6 +183,7 @@ GetSystemDefaultLCID@0
 EnumCalendarInfoA@16
 LoadLibraryExW@12
 GetSystemInfo@4
+GetNativeSystemInfo@4
 HeapSetInformation@16
 DisableThreadLibraryCalls@4
 FlsAlloc@4

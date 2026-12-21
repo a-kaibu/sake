@@ -227,3 +227,8 @@
 - 子が動いている間の GetExitCodeProcess は TRUE で STILL_ACTIVE (0x103)、最後のエラーを変えない。子が ExitProcess(7) で終わった後は、プロセスのハンドルとスレッドのハンドルの待機が WAIT_OBJECT_0 (最後のエラーを変えない)、GetExitCodeProcess と GetExitCodeThread がどちらも 7。終わったプロセスの待機は何度でも WAIT_OBJECT_0。CloseHandle はどちらも TRUE で最後のエラーを変えない。
 - 無い実行ファイル ("sake-childproc-missing.exe") は FALSE と ERROR_FILE_NOT_FOUND (2) で、PROCESS_INFORMATION を書かない。
 - 実行ファイルの名前の切り方 (引用符・空白の前までを短い順に)、.exe を足すこと、探すディレクトリの順は Windows の文書に従う (引用符で囲んだ完全な名前と、区切りの無い無い名前だけを測った)。
+
+## GetNativeSystemInfo (guest/nativeinfo.golden、808、2026-12-21、体験版 c02c)
+
+- 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
+- 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。

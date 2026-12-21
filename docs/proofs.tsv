@@ -247,3 +247,4 @@ user_msgwait_masks	5	任意の待つ種類
 user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 uxtheme_app_themed_answer	1	テーマの有無の問いの答え
+processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄

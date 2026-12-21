@@ -252,5 +252,6 @@ proofs = [
     "sake:user_msgwait_masks",
     "sake:user_animation_shape",
     "sake:uxtheme_app_themed_answer",
+    "sake:processor_view_fields",
   ],
 ]

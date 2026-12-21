@@ -13,9 +13,10 @@ use crate::win::kernel32::Kernel32;
 use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", get_system_info),
+    api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
 ];
 
 /// CPUID の表のどこのビットか。
@@ -166,6 +167,37 @@ const GRANULARITY: u32 = 0x1_0000;
 const MINIMUM_ADDRESS: u32 = 0x1_0000;
 /// PROCESSOR_INTEL_PENTIUM (x86 の dwProcessorType)。
 const PROCESSOR_INTEL_PENTIUM: u32 = 586;
+/// PROCESSOR_AMD_X8664 (x64 の dwProcessorType)。
+const PROCESSOR_AMD_X8664: u32 = 8664;
+/// PROCESSOR_ARCHITECTURE_INTEL。
+const ARCHITECTURE_INTEL: u16 = 0;
+/// PROCESSOR_ARCHITECTURE_AMD64。
+const ARCHITECTURE_AMD64: u16 = 9;
+/// 64 ビットの OS から見た 32 ビットのプロセスの番地の上限 (Windows 実機 guest/nativeinfo.golden の native.maximum)。
+const NATIVE_USER_LIMIT: u32 = 0xFFFE_FFFF;
+
+/// SYSTEM_INFO を見る側。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum View {
+    /// 32 ビットのプロセス (GetSystemInfo)。
+    Wow,
+    /// 64 ビットの OS そのもの (GetNativeSystemInfo)。
+    Native,
+}
+
+/// 見る側 `view` で変わる欄 (wProcessorArchitecture、lpMaximumApplicationAddress、dwProcessorType)。
+///
+/// # 契約
+/// - 後: Wow は (0 (x86)、プロセスの番地の上限 0x7FFEFFFF、586)、Native は (9 (AMD64)、0xFFFEFFFF、8664) (guest/sysmisc.golden の info.*、guest/nativeinfo.golden の native.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests nativeinfo::the_default_host_matches_windows) @kani(processor_view_fields)
+///
+/// 篩型で絞らない: 見る側を受け取るだけ
+#[flux_rs::spec(fn(View) -> (u16, u32, u32))]
+pub(super) const fn view_fields(view: View) -> (u16, u32, u32) {
+    match view {
+        View::Wow => (ARCHITECTURE_INTEL, super::vm::USER_LIMIT, PROCESSOR_INTEL_PENTIUM),
+        View::Native => (ARCHITECTURE_AMD64, NATIVE_USER_LIMIT, PROCESSOR_AMD_X8664),
+    }
+}
 
 /// CPUID の番号 1 の EAX から、SYSTEM_INFO の wProcessorLevel (表示の系列) と wProcessorRevision
 /// (表示のモデル << 8 | ステッピング)。系列 6 と 15 はモデルに拡張のモデルを足し、15 は系列に拡張の系列を足す。
@@ -190,15 +222,39 @@ const fn level_and_revision(signature: u32) -> (u16, u16) {
 ///
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
-/// - 後: wProcessorArchitecture 0 (x86)、予約 0、ページ 0x1000、範囲 0x10000 から 0x7FFEFFFF、プロセッサーのマスクはシステムの親和性のマスク、数はそのビットの数、型 586、確保の単位 0x10000、系列とリビジョンは sake-cpu の CPUID の番号 1 から。最後のエラーは変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
+/// - 後: [`write_system_info`] の [`View::Wow`] の欄 @test(sake::guests sysmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+    write_system_info(ctx, info, View::Wow)
+}
+
+/// `GetNativeSystemInfo`: 64 ビットの Windows の 32 ビットのプロセス (WOW64) から、OS そのもののシステムの情報を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければアクセス違反の例外
+/// - 後: [`write_system_info`] の [`View::Native`] の欄 (他の欄は GetSystemInfo と同じ。最後のエラーは変えない) @test(sake::guests nativeinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+    write_system_info(ctx, info, View::Native)
+}
+
+/// 見る側 `view` の SYSTEM_INFO を `info` に書く。
+///
+/// # 契約
+/// - 拒む: 書けなければアクセス違反の例外
+/// - 後: wProcessorArchitecture・lpMaximumApplicationAddress・dwProcessorType は [`view_fields`]、予約 0、ページ 0x1000、下限 0x10000、プロセッサーのマスクはシステムの親和性のマスク、数はそのビットの数、確保の単位 0x10000、系列とリビジョンは sake-cpu の CPUID の番号 1 から。最後のエラーは変えない @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests nativeinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn write_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, view: View) -> Result<Reply, End> {
     let mask = super::affinity::PROCESSORS;
     let (level, revision) = level_and_revision(leaf(1)[0]);
+    let (architecture, maximum, processor_type) = view_fields(view);
     let mut bytes = Vec::with_capacity(36);
-    bytes.extend_from_slice(&[0, 0, 0, 0]);
-    for word in [sake_guestmem::PAGE, MINIMUM_ADDRESS, super::vm::USER_LIMIT, mask, mask.count_ones(), PROCESSOR_INTEL_PENTIUM, GRANULARITY] {
+    bytes.extend_from_slice(&architecture.to_le_bytes());
+    bytes.extend_from_slice(&[0, 0]);
+    for word in [sake_guestmem::PAGE, MINIMUM_ADDRESS, maximum, mask, mask.count_ones(), processor_type, GRANULARITY] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&level.to_le_bytes());

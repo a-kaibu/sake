@@ -1,0 +1,14 @@
+nativeinfo: start
+native.error=0x000004d2
+native.architecture=0x00000009
+native.reserved=0x00000000
+native.page_size=0x00001000
+native.minimum=0x00010000
+native.maximum=0xfffeffff
+native.processor_type=0x000021d8
+native.granularity=0x00010000
+native.active_mask_is_system_mask=0x00000001
+native.processors_are_mask_bits=0x00000001
+native.level_is_wow_level=0x00000001
+native.revision_is_wow_revision=0x00000001
+nativeinfo: end
