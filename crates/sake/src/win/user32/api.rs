@@ -209,7 +209,7 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
     let class = ctx.dll().classes.get(&atom).ok_or(state("消すクラスが無い"))?;
     require_ansi("UnregisterClassA", class.encoding)?;
-    if class.windows > 0 {
+    if class.windows.alive() {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
     }
     ctx.dll_mut().classes.remove(&atom);
@@ -395,7 +395,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
     require_ansi(API, class.encoding)?;
-    let (icon, used) = (class.icon, class.used);
+    let (icon, used) = (class.icon, class.windows.ever());
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
     let entry_error = entry_error(ctx, API, icon, used)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
@@ -413,8 +413,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
     let Some(class) = atom.and_then(|atom| ctx.dll_mut().classes.get_mut(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
-    class.windows = class.windows.saturating_add(1);
-    class.used = true;
+    class.windows = class.windows.created();
     let (atom, proc_addr, extra) = (class.atom, class.proc_addr, class.window_extra);
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     let rect = placement.rect;

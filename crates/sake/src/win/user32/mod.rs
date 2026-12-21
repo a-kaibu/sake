@@ -53,6 +53,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod usage;
 mod richedit;
 pub use class::class_key;
 
@@ -287,11 +288,8 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
-    /// このクラスのウィンドウを一度でも作ったか (IDI_APPLICATION のアイコンのクラスの最初の CreateWindowExA だけが最後の
-    /// エラーを ERROR_INVALID_HANDLE にする)。
-    pub used: bool,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
 pub use family::{Family, Role};
@@ -752,7 +750,7 @@ impl User {
             self.menus.destroy(menu);
         }
         if let Some(class) = self.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+            class.windows = class.windows.closed();
         }
         Some(window)
     }

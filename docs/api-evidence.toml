@@ -1745,3 +1745,8 @@ kani = "winmm_mmio_memory_info"
 apis = ["winmm!mmioRead"]
 clauses = []
 kani = "winmm_mmio_readable"
+
+[[check]]
+apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
+clauses = []
+kani = "user_class_usage"

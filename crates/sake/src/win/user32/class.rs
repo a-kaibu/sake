@@ -5,6 +5,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
+use super::usage::Usage;
 use super::{Class, ClassEncoding, User};
 use crate::end::End;
 use crate::guest::Va;
@@ -149,7 +150,7 @@ fn register_ansi(ctx: &mut Ctx<'_, '_, User>, api: &'static str, fields: [u32; 1
     }
     let class = Class {
         encoding: ClassEncoding::Ansi, key: class_key(&text), name: text.clone(), atom: 0, instance, proc_addr, style, window_extra,
-        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: 0, used: false,
+        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class)
 }
@@ -194,7 +195,7 @@ impl WideInput {
         }
         Ok(Class {
             encoding: ClassEncoding::Wide, name: key.clone(), key, atom: 0, instance: self.instance, proc_addr: self.proc_addr,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0, used: false,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         })
     }
 }
@@ -368,7 +369,7 @@ mod tests {
         assert_eq!(user.find_class(&key, 0x0050_0000), None);
         let expected = Class {
             encoding: ClassEncoding::Wide, key: key.clone(), name: key.clone(), atom, instance: owner, proc_addr: proc,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0, used: false,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         for (api, encoding) in [("RegisterClassExW", ClassEncoding::Wide), ("RegisterClassA", ClassEncoding::Ansi)] {
             let duplicate = Class { encoding, atom: 0, proc_addr: 0x0040_1080, ..expected.clone() };
