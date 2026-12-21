@@ -45,9 +45,9 @@ mod user_values {
 
         #[test]
         fn class_names_compare_in_ascii_upper_case(name in prop::collection::vec(any::<u8>(), 0..16)) {
-            let key = class_key(&name);
-            prop_assert_eq!(class_key(&key), key.clone(), "冪等");
-            prop_assert_eq!(class_key(&name.to_ascii_lowercase()), key);
+            let key = class_key(name.clone());
+            prop_assert_eq!(class_key(key.clone()), key.clone(), "冪等");
+            prop_assert_eq!(class_key(name.to_ascii_lowercase()), key);
         }
     }
 

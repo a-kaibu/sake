@@ -189,7 +189,7 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let found = match name(ctx, "UnregisterClassA", class_name)? {
-        Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
+        Ok(Ok(text)) => ctx.dll().find_class(&class_key(text), instance),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -239,7 +239,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     }
     let found = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
-            let key = class_key(&text);
+            let key = class_key(text);
             module_class(ctx, API, &key, instance)?
         }
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
@@ -330,7 +330,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32;
         // ダイアログの子に作る RichEdit (riched32 を読み込んだ後の、ゲストのクラスに無い RichEdit の名前)。
         let rich = match class::class_name(ctx, api, encoding, class_name)? {
             Ok(Ok(text)) => {
-                let key = class_key(&text);
+                let key = class_key(text);
                 if ctx.dll().find_class(&key, instance).is_some() { None } else { super::richedit::present(ctx, &key) }
             }
             Ok(Err(_)) => None,
@@ -352,7 +352,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32;
     }
     let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
-            let key = class_key(&text);
+            let key = class_key(text);
             if encoding == Encoding::Ansi && key.as_slice() == b"STATIC" && parent == 0 && menu == 0 {
                 return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
             }

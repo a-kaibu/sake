@@ -11,16 +11,17 @@ use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::error::WinError;
 
-/// クラスの名前を比べるための形 (ASCII の大文字)。
+/// クラスの名前を比べるための形 (ASCII の大文字)。渡した名前の領域をそのまま使い、写さない。元の綴りも要るなら、呼ぶ側が写しを渡す。
 ///
 /// # 契約
 /// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
-pub fn class_key(name: &[u8]) -> Vec<u8> {
-    name.to_ascii_uppercase()
+#[flux_rs::spec(fn(Vec<u8>) -> Vec<u8>)]
+pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
+    name.make_ascii_uppercase();
+    name
 }
 use crate::win::{Reply, access_violation};
 
@@ -168,7 +169,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
         Ok(Err(_)) => return Err(unsupported(api, User32Case::ClassNameByAtom)),
         Err(reply) => return Ok(reply),
     };
-    let key = class_key(&text);
+    let key = class_key(text.clone());
     if encoding == Encoding::Wide && (key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice())) {
         return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
     }
@@ -255,7 +256,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         return Err(unsupported(API, User32Case::OtherClassQuery));
     }
     let key = match self::class_name(ctx, API, Encoding::Wide, class_name)? {
-        Ok(Ok(text)) => class_key(&text),
+        Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::OtherClassQuery)),
         Err(reply) => return Ok(reply),
     };
@@ -341,13 +342,13 @@ mod tests {
         let mut user = User::default();
         let owner = 0x0040_0000;
         let proc_addr = 0x0040_1040;
-        let key = class_key(b"SakeObserveWideClass");
+        let key = class_key(b"SakeObserveWideClass".to_vec());
         let class = |encoding, proc_addr| Class {
             encoding, key: key.clone(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
             style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
         };
         let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
-        assert_eq!(user.find_class(&class_key(b"sakeobservewideclass"), owner), Some(atom));
+        assert_eq!(user.find_class(&class_key(b"sakeobservewideclass".to_vec()), owner), Some(atom));
         assert_eq!(user.find_class(&key, 0x0050_0000), None);
         for (api, encoding) in [("RegisterClassExW", Encoding::Wide), ("RegisterClassA", Encoding::Ansi)] {
             assert_eq!(install(&mut user, api, class(encoding, 0x0040_1080)), Ok(None));

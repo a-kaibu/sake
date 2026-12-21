@@ -257,7 +257,7 @@ fn folded(units: &[u16]) -> Vec<u16> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End>)]
 fn wanted(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class_name: u32, window_name: u32) -> Result<Result<(ClassWanted, Option<Vec<u16>>), Reply>, End> {
     let class = match super::api::name(ctx, api, class_name)? {
-        Ok(Ok(text)) => ClassWanted::Key(class_key(&text)),
+        Ok(Ok(text)) => ClassWanted::Key(class_key(text)),
         Ok(Err(0)) => ClassWanted::Any,
         Ok(Err(atom)) => ClassWanted::Atom(atom),
         Err(reply) => return Ok(Err(reply)),

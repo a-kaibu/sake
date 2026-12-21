@@ -197,7 +197,7 @@ impl SystemClass {
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
-    let key = super::class_key(class.name());
+    let key = super::class_key(class.name().to_vec());
     let found = match class.atom() {
         Some(atom) => ctx.dll().classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),

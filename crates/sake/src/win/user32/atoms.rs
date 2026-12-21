@@ -239,7 +239,7 @@ fn register_name(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, text: 
     if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
         return Err(unsupported(api, User32Case::NameOver255BytesOrNonAscii));
     }
-    let key = class_key(&text);
+    let key = class_key(text);
     if let Some(&atom) = ctx.dll().messages.get(&key) {
         return Ok(Reply::Return(u32::from(atom)));
     }
