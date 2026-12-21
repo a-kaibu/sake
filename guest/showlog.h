@@ -1,7 +1,8 @@
 /*
  * ウィンドウを見せる測定のゲストに共通の、メッセージを入れ子の深さをつけて全て書く手続き (`proc`) と、値と長方形の書き方。
  * WM_GETMINMAXINFO・WM_NCCREATE・WM_CREATE の lParam (番地)、他のプロセスが送る WM_GETOBJECT は書かない。
- * out.h と user.h の後に読む。
+ * SHOWLOG_IME_VARIES を定めると、IME の状態で変わる WM_IME_NOTIFY と WM_SETFOCUS のときの最後のエラー、合成器の都合で
+ * ときどき届く WM_SYNCPAINT も書かない。out.h と user.h の後に読む。
  */
 #ifndef SHOWLOG_H
 #define SHOWLOG_H
@@ -30,6 +31,18 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 #define WM_GETOBJECT 0x003Du
 #define WM_NCCREATE 0x0081u
 #define WM_GETMINMAXINFO 0x0024u
+
+#define WM_SYNCPAINT 0x0088u
+#define WM_IME_NOTIFY 0x0282u
+#define WM_SETFOCUS 0x0007u
+
+#ifdef SHOWLOG_IME_VARIES
+#define VARIES(msg) ((msg) == WM_SYNCPAINT || (msg) == WM_IME_NOTIFY)
+#define ERROR_VARIES(msg) ((msg) == WM_SETFOCUS)
+#else
+#define VARIES(msg) 0
+#define ERROR_VARIES(msg) 0
+#endif
 
 static int depth;
 static HICON class_icon;
@@ -63,14 +76,16 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || VARIES(msg)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
     indent();
     put("proc");
     put_value(" msg", msg);
-    put_value(" error", entered);
+    if (!ERROR_VARIES(msg)) {
+        put_value(" error", entered);
+    }
     if (msg != WM_ERASEBKGND && msg != WM_PAINT && msg != WM_SETCURSOR) {
         put_value(" wparam", wparam);
     }

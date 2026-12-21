@@ -2243,6 +2243,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showmoved"
+about = "作った後で MoveWindow で動かした、隠れた枠つきのウィンドウを SW_SHOW で見せる縦断シナリオのゲスト (`guest/showmoved.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dslock"
 about = "IDirectSoundBuffer::Lock の NULL の出力先と旗のゲスト (`guest/dslock.c`、体験版 e155)。"
 golden = true
