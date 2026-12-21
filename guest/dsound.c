@@ -535,12 +535,20 @@ void entry(void) {
             {
                 HANDLE idle = CreateEventA(NULL, 1, 0, NULL);
                 DWORD pp = 0, wp = 0;
+                DWORD waits;
                 line("play-hr", (DWORD)((PLAY)bv[12])(buf, 0, 0, 0));
                 st = 0;
                 ((GETSTATUS)bv[9])(buf, &st);
                 line("status-playing", st);
-                WaitForSingleObject(idle, 60);
-                ((GETPOS)bv[4])(buf, &pp, &wp);
+                /* 装置が鳴らし始めるまでの時間は機械による (CI の仮想の装置は 60 ms で動かないことがある)。
+                   位置が動くまで 20 ms ずつ、2 秒まで待つ。 */
+                for (waits = 0; waits < 100; waits++) {
+                    WaitForSingleObject(idle, 20);
+                    ((GETPOS)bv[4])(buf, &pp, &wp);
+                    if (pp != 0) {
+                        break;
+                    }
+                }
                 line("pos-advanced", pp != 0 ? 1 : 0);
                 line("pos-write-nonzero", wp != 0 ? 1 : 0);
                 line("stop-hr", (DWORD)((STOPF)bv[18])(buf));

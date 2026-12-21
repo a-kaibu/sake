@@ -5,6 +5,9 @@
  * - <場合>.<何個目>: 期限の後に取り出したメッセージ (message wParam lParam が手続きか hwnd: 1 自分、0 NULL、2 他)、無ければ none。
  * - <場合>.kill: KillTimer の答えと最後のエラー。kill2 は同じものをもう一度。
  *
+ * 周期は 200 ms で、300 ms 待ってから取り出す (二つの取り出しの間に次の周期が来ないように。50 ms では CI の Windows で
+ * 二つ目の WM_TIMER が来ることがあった)。
+ *
  * 場合: zero (番号 0・手続きなし)、again (番号 0 を置き直す)、proczero (番号 0・手続きあり)、one (比べに番号 1)。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -38,7 +41,7 @@ static void drain(void) {
 static void set(const char *name, UINT_PTR id, TIMERPROC callback) {
     UINT_PTR got;
     SetLastError(MARK);
-    got = SetTimer(win, id, 50, callback);
+    got = SetTimer(win, id, 200, callback);
     put(name);
     put(".set=");
     put_hex((DWORD)got);
@@ -95,7 +98,7 @@ void entry(void) {
     drain();
 
     set("zero", 0, NULL);
-    Sleep(100);
+    Sleep(300);
     take("zero", 2);
     kill("zero.kill", 0);
     kill("zero.kill2", 0);
@@ -103,19 +106,19 @@ void entry(void) {
 
     set("again", 0, NULL);
     set("again2", 0, NULL);
-    Sleep(100);
+    Sleep(300);
     take("again", 2);
     kill("again.kill", 0);
     drain();
 
     set("proczero", 0, tick);
-    Sleep(100);
+    Sleep(300);
     take("proczero", 2);
     kill("proczero.kill", 0);
     drain();
 
     set("one", 1, NULL);
-    Sleep(100);
+    Sleep(300);
     take("one", 2);
     kill("one.kill", 1);
     drain();
