@@ -5,6 +5,8 @@
  * - "rate.<旗>": 答え。"rate.<旗>.count": 呼び返しの数。
  * - "rate.<旗>.<番号>": 幅・高さ・深さ・リフレッシュレート。
  * - "old.<版>.<旗>"・"old.<版>.<旗>.<番号>": 前の版 (1・2・4) の同じ問い。行の終わりは記述の大きさ。最初の 4 つだけを書く。
+ * - "old.<版>.first": 前の版の旗 1 の最初の記述の全ての語。
+ * - "now.<版>"・"now.<版>.words": 今のモードの GetDisplayMode の答えと、記述の全ての語。
  * - "rate.<旗>.first": 最初の記述の、縦横とリフレッシュレートと深さの他の語 (大きさ・旗・画素の形式・能力)。
  */
 #include "out.h"
@@ -81,6 +83,19 @@ static void ask(DD *device, DWORD flags) {
     words(".first", (const DWORD *)&modes[0], sizeof modes[0] / sizeof(DWORD));
 }
 
+static void now(DD *device, DWORD version, DWORD size) {
+    static DDSURFACEDESC2 desc;
+    HRESULT result;
+    desc.size = size;
+    result = device->vtbl->get_display_mode(device, &desc);
+    put("now.");
+    put_hex(version);
+    line("", (DWORD)result);
+    put("now.");
+    put_hex(version);
+    words(".words", (const DWORD *)&desc, size / sizeof(DWORD));
+}
+
 static void ask_old(DD *latest, const GUID *iid, DWORD version, DWORD flags) {
     DD *device = NULL;
     HRESULT result;
@@ -100,6 +115,11 @@ static void ask_old(DD *latest, const GUID *iid, DWORD version, DWORD flags) {
     put(",");
     put_hex(count);
     put("\r\n");
+    if (flags == 1) {
+        put("old.");
+        put_hex(version);
+        words(".first", (const DWORD *)&modes[0], modes[0].size / sizeof(DWORD));
+    }
     for (i = 0; i < count && i < 4; i++) {
         DWORD values[5];
         values[0] = modes[i].width;
@@ -115,6 +135,9 @@ static void ask_old(DD *latest, const GUID *iid, DWORD version, DWORD flags) {
         put_hex(i);
         words("", values, 5);
     }
+    if (flags == 0) {
+        now(device, version, version < 4 ? 0x6C : sizeof modes[0]);
+    }
     device->vtbl->release(device);
 }
 
@@ -125,6 +148,7 @@ void entry(void) {
     put("ddrate: start\r\n");
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&device, &IID_DD7, NULL));
     line("cooperative", (DWORD)device->vtbl->set_cooperative_level(device, NULL, 8));
+    now(device, 7, sizeof modes[0]);
     ask(device, 0);
     ask(device, 1);
     ask(device, 2);
