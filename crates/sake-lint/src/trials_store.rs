@@ -23,6 +23,8 @@ use crate::{Repo, Report, Rule};
 const LIST: &str = "docs/trials.tsv";
 /// 継続ベンチの基準の置き場。
 const BENCH: &str = "docs/trial-bench/";
+/// 基準に書かない、API の一覧だけで決まる数。
+const API_ONLY: &str = "missing.count\t";
 /// CI が動かす台本。
 const SCRIPT: &str = "scripts/ci/trials.sh";
 /// 置き場から取る手順。
@@ -67,7 +69,10 @@ pub fn trials_store(repo: &Repo, report: &mut Report) {
         }
         listed.push(*sha);
     }
-    for (path, _) in repo.under(BENCH, ".tsv") {
+    for (path, text) in repo.under(BENCH, ".tsv") {
+        if let Some(at) = text.lines().position(|line| line.starts_with(API_ONLY)) {
+            report.add(path, at.saturating_add(1), "まだ無い関数の数は動きによらず API の一覧だけで決まる。基準に書くと、関数を足す全ての PR が衝突する (この行を消す)");
+        }
         let sha = path.trim_start_matches(BENCH).trim_end_matches(".tsv");
         if !listed.contains(&sha) {
             report.add(path, 1, format!("{sha} は {LIST} に無い (基準だけ残っている)"));
@@ -115,6 +120,11 @@ fn first_row(repo: &mut Repo, change: impl Fn(&mut Vec<String>)) {
         }
         out
     });
+}
+
+/// 自己試験: まだ無い関数の数を基準に戻す。
+fn absent_count(repo: &mut Repo) {
+    repo.append("docs/trial-bench/0b719b12ff7d.tsv", "missing.count\t71\n");
 }
 
 /// 自己試験: 層を固定しない。
@@ -177,7 +187,7 @@ pub(crate) fn cut_pipe(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "trials-store",
     kind: crate::Kind::Ledger,
-    about: "docs/trials.tsv の体験版は GitHub Packages に置いた層のダイジェストで固定し、行ごとに docs/trial-bench/<sha>.tsv の基準がある。CI の trials.sh は外から取らず、継続ベンチを仮想の時計で動かす",
+    about: "docs/trials.tsv の体験版は GitHub Packages に置いた層のダイジェストで固定し、行ごとに docs/trial-bench/<sha>.tsv の基準があり (API の一覧だけで決まる数は書かない)、CI の trials.sh は外から取らず、継続ベンチを仮想の時計で動かす",
     check: trials_store,
-    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock, cut_pipe, marker_inside, in_place],
+    breaks: &[absent_count, unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock, cut_pipe, marker_inside, in_place],
 };
