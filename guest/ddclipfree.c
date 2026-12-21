@@ -90,8 +90,6 @@ static HWND framed(int x, int y) {
     HWND window = CreateWindowExA(0, "SakeClipFree", "SakeClipFree", WS_FRAMED, x, y, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
     line("show", (DWORD)ShowWindow(window, SW_SHOWDEFAULT));
-    /* 開く動き (と、前のウィンドウの閉じる動き) の間に主面へ写すと、混ざった画素のまま残る (CI の Windows)。終わるまで待つ。 */
-    Sleep(1000);
     return window;
 }
 
@@ -227,9 +225,11 @@ void entry(void) {
     origin.y = 0;
     ClientToScreen(window, &origin);
     blt("off", primary, source, origin.x, origin.y, origin.x + client.right, origin.y + client.bottom);
-    at("off.middle", window, client.right / 2 - 1, client.bottom / 2 - 1);
-    at("off.right", window, client.right - 1, client.bottom / 2 - 1);
-    at("off.below", window, client.right / 2 - 1, client.bottom - 1);
+    /* 非整数倍の拡大は、色の境目の画素が実機の描画基盤で変わる (CI の Windows は隣の画素と混ぜる。guest/ddstretch.c) ので、
+       境目から離れた画素を書く。 */
+    at("off.middle", window, 70, 35);
+    at("off.right", window, client.right - 1, 35);
+    at("off.below", window, 70, client.bottom - 1);
     at("off.last", window, client.right - 1, client.bottom - 1);
     line("off.destroy", (DWORD)DestroyWindow(window));
 
