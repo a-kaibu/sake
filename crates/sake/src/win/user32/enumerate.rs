@@ -1,4 +1,13 @@
-//! 最上位のウィンドウの列挙 (user32 の `EnumWindows`) と、ウィンドウの持ち主 (`GetWindowThreadProcessId`)。
+//! 最上位のウィンドウの列挙 (user32 の `EnumWindows`)、名前で探す (`FindWindowA`)、ウィンドウの持ち主
+//! (`GetWindowThreadProcessId`)。
+//!
+//! `FindWindowA` を Windows 実機 (guest/findwin.golden、一つのクラスの隠れた三つのポップアップ) で測った規則:
+//! - クラスは名前 (大文字と小文字を区別しない) かアトム、NULL なら全て。題は NULL なら全て、空の文字列は空の題の
+//!   ウィンドウだけ、他は大文字と小文字を区別せずに全体が等しいもの (前の部分だけでは当たらない)。
+//! - 当たるウィンドウのうち新しく作ったもの (Z 順の上) を返す。無ければ 0。登録していないクラスでも 0 で、
+//!   どの場合も最後のエラーは変えない。
+//! - 題の大文字と小文字は、名前の照合と同じ大文字の表 ([`crate::host::fold_unit`]) で UTF-16 の単位ごとに畳んで比べる
+//!   (測ったのは ASCII の題)。
 //!
 //! Windows 実機 (guest/krkrmisc.golden、隠れた三つのポップアップ) で測った規則:
 //! - 呼び返しを (ウィンドウ、データ) で、新しく作ったウィンドウから順 (Z 順) に呼ぶ。
@@ -14,7 +23,8 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
-use super::{Hwnd, Life};
+use super::{Hwnd, Life, class_key};
+use crate::run::CodePage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -22,9 +32,13 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 最上位のウィンドウの列挙の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(User32, "EnumWindows", enum_windows),
+    api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
 ];
 
@@ -71,6 +85,13 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> R
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
     for (hwnd, window) in &ctx.dll().windows {
+        // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
+        if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
+            return Err(unsupported(API, User32Case::ComboListWindow));
+        }
+        if !super::family::listed(window.family) {
+            continue;
+        }
         if window.visible {
             return Err(unsupported(API, User32Case::EnumWithVisible));
         }
@@ -118,4 +139,86 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
     }
     Ok(Reply::Return(id))
+}
+
+/// 題を比べるための形: 既定の ANSI コードページから UTF-16 にし、名前の照合の大文字の表で畳んだ単位。
+///
+/// # 契約
+/// - 拒む: 932 の置き換える変換が失敗すれば `None`
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ単位 (変換できない組は置き換える)、1252 は MultiByteToWideChar(1252, 0) と同じ表の単位を、
+///   `fold_unit` で畳んだもの @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
+fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
+    let units: Vec<u16> = match code_page {
+        CodePage::Western => text.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
+        CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(text, crate::win::kernel32::codepage::cp932::Invalid::Replace).ok()?,
+    };
+    Some(units.into_iter().map(crate::host::fold_unit).collect())
+}
+
+/// 探すクラス。
+enum ClassWanted {
+    /// 全てのクラス (NULL)。
+    Any,
+    /// アトム。
+    Atom(u16),
+    /// 名前 (`class_key` の形)。
+    Key(Vec<u8>),
+}
+
+/// # 契約
+/// - 拒む: 256 バイトを超える名前、HIWORD が 0 で 0 でない題、1252 で ASCII でない題、作成か破棄の途中のウィンドウ、当たる見えるウィンドウがあれば `Unsupported`。名前を読めなければ access violation
+/// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければ 0。最後のエラーは変えない @test(sake::guests findwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn find_window_a(ctx: &mut Ctx<'_, '_, User>, (class_name, window_name): (u32, u32)) -> Result<Reply, End> {
+    const FIND: &str = "FindWindowA";
+    let class = match super::api::name(ctx, FIND, class_name)? {
+        Ok(Ok(text)) => ClassWanted::Key(class_key(&text)),
+        Ok(Err(0)) => ClassWanted::Any,
+        Ok(Err(atom)) => ClassWanted::Atom(atom),
+        Err(reply) => return Ok(reply),
+    };
+    let code_page = ctx.core().code_page;
+    let title = match super::api::name(ctx, FIND, window_name)? {
+        Ok(Ok(text)) => Some(folded_title(&text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))?),
+        Ok(Err(0)) => None,
+        Ok(Err(_)) => return Err(unsupported(FIND, User32Case::NameOver256Bytes)),
+        Err(reply) => return Ok(reply),
+    };
+    let user = ctx.dll();
+    let mut found = None;
+    // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
+    for (hwnd, window) in user.windows.iter().rev() {
+        if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
+            return Err(unsupported(FIND, User32Case::ComboListWindow));
+        }
+        if !super::family::listed(window.family) {
+            continue;
+        }
+        if window.life != Life::Alive {
+            return Err(unsupported(FIND, User32Case::FindWithDyingWindow));
+        }
+        let class_matches = match &class {
+            ClassWanted::Any => true,
+            ClassWanted::Atom(atom) => window.atom == *atom,
+            ClassWanted::Key(key) => user.classes.get(&window.atom).is_some_and(|registered| registered.key == *key),
+        };
+        let title_matches = match &title {
+            None => true,
+            Some(wanted) => folded_title(&window.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted,
+        };
+        if class_matches && title_matches {
+            if window.visible {
+                return Err(unsupported(FIND, User32Case::FindAmongVisible));
+            }
+            found = found.or(Some(*hwnd));
+        }
+    }
+    Ok(Reply::Return(found.map_or(0, |hwnd| hwnd.0)))
 }

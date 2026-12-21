@@ -4,9 +4,13 @@ pub mod cases;
 mod needs;
 pub(super) mod affinity;
 pub mod atoms;
+pub(super) mod calendar;
+pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
+pub(super) mod condition;
+mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
 pub(super) mod dostime;
@@ -22,28 +26,36 @@ pub(super) mod global;
 pub(super) mod heap;
 pub(super) mod interlocked;
 pub(super) mod library;
+pub(super) mod localename;
 pub(super) mod lstr;
 pub(super) mod memory;
 pub(super) mod memstatus;
+pub(super) mod message;
 pub mod muldiv;
+pub mod inifile;
 pub(super) mod mutex;
 pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
 pub mod path;
+pub(super) mod pointer;
 pub(super) mod priority;
+pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
+pub(super) mod tempname;
 pub(super) mod semaphore;
 pub(in crate::win) mod slots;
+pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
 pub(super) mod threading;
 pub(super) mod version;
 pub mod vm;
 pub(super) mod wait;
+pub(in crate::win) mod waitable;
 pub mod codepage;
 pub(super) mod seh;
 
@@ -77,6 +89,12 @@ pub struct Kernel32 {
     pub(in crate::win) table_modules: dynamic::TableModules,
     /// `TlsAlloc` の番号。
     pub(in crate::win) slots: slots::Slots,
+    /// `FlsAlloc` の番号とスレッドごとの値。
+    pub(in crate::win) fls: fls::Fls,
+    /// FormatMessage が一度引いた、Windows に資源の無い言語。
+    pub(in crate::win) missing_languages: message::MissingLanguages,
+    /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
+    pub(in crate::win) eras_read: bool,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -91,6 +109,8 @@ pub struct Kernel32 {
     pub(in crate::win) globals: global::Globals,
     /// グローバルのアトムの表。
     pub(in crate::win) atoms: atoms::Atoms,
+    /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
+    pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
 }
 
 impl Kernel32 {
@@ -98,7 +118,7 @@ impl Kernel32 {
     ///
     /// # 契約
     /// - 拒む: なし
-    /// - 後: どの表も空で、標準のハンドルは 0、並べ方は未準備
+    /// - 後: 表の DLL は初めから読み込まれている ntdll・kernel32・kernelbase だけで、他の表は空で、標準のハンドルは 0、並べ方は未準備
     /// - 変える: なし
     /// - 失敗: 何も変えない
     pub(in crate::win) fn new() -> Self {
@@ -113,8 +133,11 @@ impl Kernel32 {
             section_records: sync::Records::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
-            table_modules: dynamic::TableModules::new(),
+            table_modules: dynamic::resident_modules(),
             slots: slots::Slots::default(),
+            fls: fls::Fls::default(),
+            missing_languages: message::MissingLanguages::default(),
+            eras_read: false,
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -122,6 +145,7 @@ impl Kernel32 {
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
+            profile_reads: BTreeMap::new(),
         }
     }
 }
@@ -137,13 +161,17 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 50] = [
+    &tempname::APIS,
     &affinity::APIS,
     &atoms::APIS,
+    &calendar::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
+    &codepage::valid::APIS,
     &compare::APIS,
+    &condition::APIS,
     &console::APIS,
     &ctype::APIS,
     &dostime::APIS,
@@ -159,24 +187,31 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &heap::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &localename::APIS,
     &lstr::APIS,
     &memory::APIS,
     &memstatus::APIS,
+    &message::APIS,
     &muldiv::APIS,
+    &inifile::APIS,
     &mutex::APIS,
     &nls::APIS,
     &open::APIS,
+    &pointer::APIS,
     &priority::APIS,
+    &processor::APIS,
     &process::APIS,
     &seek::APIS,
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
+    &fls::APIS,
     &sync::APIS,
     &thread::APIS,
     &threading::APIS,
     &version::APIS,
     &wait::APIS,
+    &waitable::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}

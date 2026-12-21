@@ -1,0 +1,14 @@
+regslash: start
+open.user.lead_software=0x000000a1 error=0x000004d2 out=null
+open.user.lead_system=0x000000a1 error=0x000004d2 out=null
+open.user.lead_missing=0x000000a1 error=0x000004d2 out=null
+open.user.trail_software=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.user.double=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.user.slash_only=0x000000a1 error=0x000004d2 out=null
+open.user.two_slashes=0x000000a1 error=0x000004d2 out=null
+open.machine.lead_software=0x000000a1 error=0x000004d2 out=null
+open.machine.lead_deep=0x000000a1 error=0x000004d2 out=null
+open.machine.trail_deep=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.machine.double=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.machine.slash_only=0x000000a1 error=0x000004d2 out=null
+regslash: exit

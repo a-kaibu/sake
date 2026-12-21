@@ -1010,7 +1010,7 @@ tests = [
     "sake::guests charlower::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/bytemap.rs lower_byte",
+    "crates/sake/src/win/user32/bytemap.rs letter_byte",
 ]
 
 [[guard]]
@@ -1346,7 +1346,7 @@ tests = [
     "sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid",
 ]
 functions = [
-    "crates/sake/src/win/user32/api.rs hide_steps",
+    "crates/sake/src/win/user32/destroy.rs hide_steps",
     "crates/sake/src/win/user32/menu/mod.rs Bar::relaid_flags",
     "crates/sake/src/win/user32/menu/mod.rs Menu::relaid_flags",
     "crates/sake/src/win/user32/menu/mod.rs calc_size",

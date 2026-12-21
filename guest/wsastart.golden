@@ -1,0 +1,28 @@
+wsastart: start
+cleanup.before=0xffffffff error=0x0000276d wsa=0x0000276d
+start.v2_2=0x00000000 error=0x00000000 wsa=0x00000000
+start.v2_2.data version=0x00000202 high=0x00000202 max_sockets=0x00000000 max_udp=0x00000000 vendor_null=0x00000000
+start.v2_2.description=WinSock 2.0
+start.v2_2.status=Running
+start.v1_1=0x00000000 error=0x000004d2 wsa=0x000004d2
+start.v1_1.data version=0x00000101 high=0x00000202 max_sockets=0x00007fff max_udp=0x0000ffbb vendor_null=0x00000000
+start.v1_1.description=WinSock 2.0
+start.v1_1.status=Running
+start.v2_0=0x00000000 error=0x000004d2 wsa=0x000004d2
+start.v2_0.data version=0x00000002 high=0x00000202 max_sockets=0x00000000 max_udp=0x00000000 vendor_null=0x00000000
+start.v2_0.description=WinSock 2.0
+start.v2_0.status=Running
+start.v0_0=0x0000276c error=0x000004d2 wsa=0x000004d2
+start.v0_0.data version=0x00000202 high=0x00000202 max_sockets=0x00000000 max_udp=0x00000000 vendor_null=0x00000000
+start.v0_0.description=WinSock 2.0
+start.v0_0.status=Running
+start.v3_3=0x00000000 error=0x000004d2 wsa=0x000004d2
+start.v3_3.data version=0x00000202 high=0x00000202 max_sockets=0x00000000 max_udp=0x00000000 vendor_null=0x00000000
+start.v3_3.description=WinSock 2.0
+start.v3_3.status=Running
+cleanup.first=0x00000000 error=0x00000000 wsa=0x00000000
+cleanup.second=0x00000000 error=0x00000000 wsa=0x00000000
+cleanup.third=0x00000000 error=0x00000000 wsa=0x00000000
+cleanup.fourth=0x00000000 error=0x00000000 wsa=0x00000000
+cleanup.fifth=0xffffffff error=0x0000276d wsa=0x0000276d
+wsastart: exit

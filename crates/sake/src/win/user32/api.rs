@@ -4,26 +4,28 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, require_ansi};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::gdi32::{fill_rect, frame_rect, invert_rect};
-use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
+use crate::win::callback::{Arg, Callback, CreateStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
+use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 39] = [
+pub static APIS: [Api; 41] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
-    api!(User32, "GetClassInfoA", get_class_info_a),
+    api!(User32, "GetClassInfoA", get_class_info_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "DestroyWindow", destroy_window),
     api!(User32, "IsWindow", is_window),
@@ -31,6 +33,7 @@ pub static APIS: [Api; 39] = [
     api!(User32, "GetWindowLongA", get_window_long_a),
     api!(User32, "SetWindowLongA", set_window_long_a),
     api!(User32, "SendMessageA", send_message_a),
+    api!(User32, "CallWindowProcA", call_window_proc_a),
     api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
     api!(User32, "GetMessageA", get_message_a),
@@ -194,8 +197,8 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 ///
@@ -218,6 +221,9 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     require_ansi(API, class.encoding)?;
     if class.icon_replaced {
         return Err(unsupported(API, User32Case::ClassIconReplaced));
+    }
+    if class.menu_name.is_some() {
+        return Err(unsupported(API, User32Case::ClassMenuNameInfo));
     }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
@@ -254,10 +260,10 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows)
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
+/// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -265,15 +271,12 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateWindowExA";
-    let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
+    let [ex_style, class_name, title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
     let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
     if parent != 0 {
         return Err(unsupported(API, User32Case::ParentOrOwner));
     }
     if menu != 0 {
-        if !placement.overlapped {
-            return Err(unsupported(API, User32Case::PopupWithMenu));
-        }
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(API, User32Case::NotMenuMenuHandle));
         }
@@ -284,11 +287,15 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     let atom = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(&text);
+            if key.as_slice() == b"STATIC" && parent == 0 && menu == 0 {
+                return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
+            }
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Err(unsupported(API, User32Case::SystemClass));
             }
             ctx.dll().find_class(&key, instance)
         }
+        Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -297,7 +304,20 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     };
     require_ansi(API, class.encoding)?;
     let icon = class.icon;
+    let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
     let entry_error = entry_error(ctx, API, icon, placement.overlapped)?;
+    // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
+    // Windows 実機 guest/classmenu.golden)。
+    // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
+    // スレッドの最初のウィンドウの WM_NCCREATE の後の 0 で測った。他のウィンドウのあるスレッドは測っていない。
+    let menu = match class_menu {
+        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, API, module, &name)? {
+            Some(handle) => handle,
+            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(API, User32Case::MissingClassMenuWithWindows)),
+            None => 0,
+        },
+        None => menu,
+    };
     let Some(class) = atom.and_then(|atom| ctx.dll_mut().classes.get_mut(&atom)) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
@@ -325,11 +345,14 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         surface: Vec::new(),
         drawn: false,
         size_pending: placement.overlapped,
+        caption_icons_asked: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         big_icon: 0,
         system_menu: None,
-        frame_changed: false,
+        family: super::Family::Top,
+        children: Vec::new(),
+        role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
@@ -337,7 +360,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     if let Some(error) = entry_error {
         ctx.set_last_error(error)?;
     }
-    if placement.overlapped {
+    if placement.min_max {
         let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
@@ -419,7 +442,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
                 return Err(unsupported(API, User32Case::CreateRefused));
             }
             if window.size_pending {
-                return Ok(created_window(ctx, hwnd));
+                return created_window(ctx, thread, hwnd);
             }
             let (width, height) = window.client.size();
             let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
@@ -430,137 +453,33 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
             let origin = low(window.client.top) << 16 | low(window.client.left);
             send(ctx, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next(CreateStep::Move))
         }
-        CreateStep::Move => Ok(created_window(ctx, hwnd)),
+        CreateStep::Move => created_window(ctx, thread, hwnd),
     }
 }
 
-/// 作成を終える: ウィンドウを生かし、作成の引数を忘れてハンドルを返す。
+/// 作成を終える: ウィンドウを生かし、作成の引数を忘れてハンドルを返す。題名の欄のある親の無いウィンドウには、DWM の
+/// WM_DWMNCRENDERINGCHANGED (1) を作ったスレッドへ投函する (Windows 実機 guest/movewin.golden: 隠れたままでも作った直後に
+/// 取り出せる)。
 ///
 /// # 契約
-/// - 後: ウィンドウがあれば生かし、作成の引数を忘れて、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 投函の kome の失敗なら `End`
+/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
-fn created_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
+/// - 失敗: 変えうる ctx — ウィンドウを生かした後で投函の途中で止まる
+pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.life = Life::Alive;
+        rendered = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION && super::family::parent_word(window.family) == 0;
     }
     ctx.dll_mut().creating.remove(&hwnd);
-    Reply::Return(hwnd.0)
-}
-
-/// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
-///
-/// # 契約
-/// - 拒む: 作成か破棄の途中のウィンドウなら `End`
-/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
-/// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "DestroyWindow";
-    let window = match window_or_fail(ctx, hwnd, FALSE)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    if window.thread != at.thread {
-        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    if rendered {
+        let time = super::TickCount::at(ctx.now());
+        let pt = ctx.dll().desktop.cursor;
+        let (user, core, env) = ctx.parts();
+        super::msg::post(user, core.process, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
     }
-    match window.life {
-        Life::Alive => {}
-        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
-    }
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
-        window.life = Life::Destroying;
-    }
-    // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
-    ctx.set_last_error(WinError::SUCCESS)?;
-    send(ctx, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
-}
-
-/// # 契約
-/// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
-/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
-fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
-    match step {
-        DestroyStep::UahDestroy => {
-            if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
-                let steps = hide_steps(ctx, hwnd)?;
-                return super::seq::run(ctx, thread, steps, super::seq::Done::Destroy { hwnd, done });
-            }
-            destroy_hidden(ctx, hwnd, done)
-        }
-        DestroyStep::Destroy => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
-        DestroyStep::NcDestroy => {
-            let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
-            super::needs::release_props(ctx, &window.props);
-            Ok(Reply::Return(done))
-        }
-    }
-}
-
-/// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
-///
-/// # 契約
-/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。最後に並べ直しの段
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
-    use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
-    const API: &str = "DestroyWindow";
-    const SWP_HIDE: u32 = 0x0097;
-    const SWP_HIDDEN: u32 = 0x2000_1897;
-    let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
-    let rect = window.window;
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
-    let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
-    let mut steps = vec![
-        send(super::input::WM_WINDOWPOSCHANGING, pos([0; 4], SWP_HIDE)),
-        Step::Effect(Effect::Hide(hwnd)),
-        send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
-    ];
-    if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.visible);
-        if others {
-            return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
-        }
-        let behind = ctx.dll().desktop.behind;
-        ctx.dll_mut().desktop.active = None;
-        ctx.dll_mut().desktop.behind = false;
-        // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
-        if behind {
-            steps.push(Step::DropFocus);
-        } else {
-            steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
-        }
-    }
-    steps.push(Step::Effect(Effect::Arranged));
-    Ok(steps)
-}
-
-/// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
-    send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
+    Ok(Reply::Return(hwnd.0))
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
@@ -581,7 +500,9 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
-        Then::Destroy { hwnd, step, done } => destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
+        Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
         Then::DsoundEnum { target, context, next } => crate::win::dsound::api::enumerate_returned(target, context, next, result),
@@ -589,39 +510,55 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
         Then::DDrawEnumSurfaces { target, context, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, target, context, rest, result),
         Then::DDrawEnumModes { target, context, next } => crate::win::ddraw::query::enum_modes_returned(target, context, next, result),
+        Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
+        Then::Fls { pending, done } => crate::win::kernel32::fls::returned(win, env, thread, pending, done),
     }
 }
 
 /// # 契約
-/// - 拒む: `begin_destroy` の拒むもの
+/// - 拒む: [`super::destroy::begin_destroy`] の拒むもの
 /// - 後: 壊し始め、壊し終えたら TRUE を返す
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — `begin_destroy` の失敗
+/// - 失敗: 変えうる ctx — [`super::destroy::begin_destroy`] の失敗
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
-    begin_destroy(ctx, hwnd, TRUE)
+    super::destroy::begin_destroy(ctx, hwnd, TRUE)
 }
 
 /// # 契約
 /// - 拒む: なし
-/// - 後: ウィンドウがあれば 1、無ければ 0
+/// - 後: ウィンドウかデスクトップなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(ctx.dll().window(hwnd).is_some())))
+    Ok(Reply::Return(u32::from(hwnd == desktop::DESKTOP || ctx.dll().window(hwnd).is_some())))
+}
+
+/// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
+/// Windows の内部の欄) を指すか。
+///
+/// # 契約
+/// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
+///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> bool)]
+pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
+    control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
 }
 
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、親と番号は 0、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -629,6 +566,9 @@ fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
+    if hwnd == desktop::DESKTOP {
+        return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported("GetWindowLongA", User32Case::UnmeasuredDesktopLong));
+    }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -636,10 +576,12 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
     let value = match index {
         GWL_WNDPROC => window.proc_addr,
         GWL_HINSTANCE => window.instance,
-        GWL_HWNDPARENT | GWL_ID => 0,
+        GWL_HWNDPARENT => super::family::parent_word(window.family),
+        GWL_ID => super::family::id_word(window.family),
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
         offset => match extra_word(&window.extra, offset) {
             Some(value) => value,
             None => return ctx.fail(WinError::INVALID_INDEX, 0),
@@ -661,7 +603,7 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号の書き換えなら `End`
+/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号・コントロールの追加のバイトの書き換えなら `End`
 /// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
@@ -682,6 +624,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }
+        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

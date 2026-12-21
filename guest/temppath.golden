@@ -1,0 +1,12 @@
+temppath: start
+path.none returned=0x0000000b error=0x000004d2 text=C:\Windows\
+path.userprofile returned=0x0000000f error=0x000004d2 text=C:\SakeProfile\
+path.temp returned=0x0000000c error=0x000004d2 text=C:\SakeTemp\
+path.temp_slash returned=0x0000000c error=0x000004d2 text=C:\SakeTemp\
+path.tmp returned=0x0000000b error=0x000004d2 text=C:\SakeTmp\
+path.tmp_forward returned=0x00000011 error=0x000004d2 text=c:\SakeTmp\Inner\
+size.0x00000000 returned=0x00000009 error=0x000004d2 bytes=################
+size.0x00000008 returned=0x00000009 error=0x000004d2 bytes=################
+size.0x00000009 returned=0x00000008 error=0x000004d2 bytes=C:\Sake\0#######
+size.0x0000000a returned=0x00000008 error=0x000004d2 bytes=C:\Sake\0#######
+temppath: end

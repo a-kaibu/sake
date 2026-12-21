@@ -11,6 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+scripts/ci/fonts.sh
 # Quiet Cargo output hides where the time between comparison loops goes.
 build_timed() {
     local phase="$1" started=$SECONDS status=0
@@ -28,9 +30,10 @@ build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
 guests=()
-declare -A files=() exits=() options=()
-while IFS=$'\t' read -r name file exit codepage _stderr; do
+declare -A files=() exits=() options=() on_sake=()
+while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     guests+=("$name")
+    on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
     if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
@@ -66,6 +69,10 @@ check() {
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2
+        if [ -s "$err" ]; then
+            echo "($who の $name の標準エラー:)" >&2
+            cat "$err" >&2
+        fi
         failed=1
         return
     fi
@@ -112,9 +119,12 @@ for name in "${guests[@]}"; do
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
         continue
     fi
+    # 実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
+    if [ "${on_sake[$name]}" != sake ]; then continue; fi
     set +e
+    # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
     # shellcheck disable=SC2086
-    timeout 120 target/release/sake run "$(exe_of "$name")" ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+    timeout 120 target/release/sake run "$(exe_of "$name")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
     code=$?
     set -e
     check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"

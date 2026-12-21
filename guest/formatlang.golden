@@ -1,0 +1,12 @@
+formatlang: start
+ja.w1 n=0x00000000 error=0x00003afc untouched
+ja.w2 n=0x00000000 error=0x00003b01 untouched
+ja.a1 n=0x00000000 error=0x00003b01 untouched
+ja.a2 n=0x00000000 error=0x00003b01 untouched
+ja.w3 n=0x00000000 error=0x00003b01 untouched
+ko.a1 n=0x00000000 error=0x00003afc untouched
+ko.a2 n=0x00000000 error=0x00003b01 untouched
+ko.w1 n=0x00000000 error=0x00003b01 untouched
+zh.w1 n=0x00000000 error=0x00003afc untouched
+zh.a1 n=0x00000000 error=0x00003b01 untouched
+formatlang: end

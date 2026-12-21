@@ -114,14 +114,23 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
-/// - 後: 選んでいたビットマップを放し、DC を消して TRUE
+/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)、消した表示の装置の DC (測っていない) なら `End`
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    match ctx.dll().display(Hgdi(dc)).map(super::display::delete_answer) {
+        Some(super::display::Delete::Unmeasured) => return Err(unsupported("DeleteDC", Gdi32Case::DeletedDisplayDc)),
+        Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
+        Some(super::display::Delete::Remove) => {
+            ctx.dll_mut().delete_display(Hgdi(dc));
+            return Ok(Reply::Return(TRUE));
+        }
+        None => {}
+    }
     dc_ref_of(ctx.dll(), "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
     ctx.dll_mut().retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))
@@ -139,8 +148,8 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 }
 
 /// # 契約
-/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
+/// - 拒む: 色表のあるビット数 (1・4・8) の DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 範囲の外の使い方 (2 以上) は ppvBits へ NULL を書いて ERROR_INVALID_PARAMETER で NULL。他はページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す。色表の無いビット数の DIB_PAL_COLORS は DIB_RGB_COLORS と同じ (Windows 実機 guest/dibpal.golden) @test(sake::guests dibpal::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
@@ -149,8 +158,12 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, Gdi32Case::DibPalColors));
+    let usage = dib_usage(usage);
+    if usage == DibUsage::Invalid {
+        if bits_out != 0 {
+            abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits_out), &0u32.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableBitsPointer)?;
+        }
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if section != 0 {
         return Err(unsupported(API, Gdi32Case::FileMapping));
@@ -181,6 +194,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let height = header_word(&header, 8).cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     let palette = match depth {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
@@ -200,6 +214,36 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
+}
+
+/// CreateDIBSection の使い方 (iUsage)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DibUsage {
+    /// DIB_RGB_COLORS: 色表は RGBQUAD。
+    Rgb,
+    /// DIB_PAL_COLORS: 色表は DC のパレットの番号。
+    Palette,
+    /// 範囲の外 (2 以上): ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で失敗する。
+    Invalid,
+}
+
+/// DIB_PAL_COLORS。
+const DIB_PAL_COLORS: u32 = 1;
+
+/// CreateDIBSection の使い方を分ける (Windows 実機 guest/dibpal.golden)。
+///
+/// # 契約
+/// - 後: 0 は `Rgb`、1 は `Palette`、他は `Invalid` @kani(gdi_dib_usage)
+///
+/// 篩型で絞らない: 使い方はどの値でも (範囲で分けるだけ)
+#[flux_rs::spec(fn(u32) -> DibUsage)]
+#[must_use]
+pub const fn dib_usage(usage: u32) -> DibUsage {
+    match usage {
+        DIB_RGB_COLORS => DibUsage::Rgb,
+        DIB_PAL_COLORS => DibUsage::Palette,
+        _ => DibUsage::Invalid,
+    }
 }
 
 /// DIB の画素のメモリの長さ (ページの倍数)。

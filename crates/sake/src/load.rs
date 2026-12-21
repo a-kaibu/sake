@@ -8,6 +8,9 @@ use kome::{Access, BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 use crate::end::{Broken, End, Unsupported};
 use crate::guest::{GRANULE, PAGE, Va, host_len};
+
+#[cfg(kani)]
+mod proofs;
 use crate::pe::{Image, Import};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
@@ -71,18 +74,19 @@ fn patch<F: FnOnce(u32) -> u32>(contents: &mut [u8], at: u32, f: F) -> Result<()
 pub struct Placed {
     /// 選んだ基底。
     pub base: Va,
-    /// 書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭 (昇順)。
+    /// 書き込める節のうち、置くときに再配置で書き換えたページの先頭 (昇順)。import の表へ書いたページは含まない
+    /// (Windows は私有の PAGE_READWRITE と答える。guest/imgiat.golden)。
     pub patched: Vec<u32>,
 }
 
 /// イメージを `process` へ置き、基底と書き換えた書き込めるページを返す。`bind` は import ごとに境界の
 /// 入口のアドレスを返す。イメージを受け取り、内容をその場で書き換えて実体へ写す (内容を複製しない)。
-/// 書き込める節のページは、置くときに書き換えたものを除いて書くまでの写しにする ([`crate::copies`])。
+/// 置いたページは、置くときに書き換えたものを除いて書くまでの写しにする ([`crate::copies`])。
 ///
 /// # 契約
 /// - 前: `image` は読んだ PE のイメージ @caller
 /// - 拒む: 置けない (基底を選べない、`bind` が失敗する、場所がイメージの外、実体を作れない・覚えられない、写せない) なら `End`
-/// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの置き方の並びごとに写して置き、基底と、書き換えた書き込めるページを返す。書き込める節の他のページは書くまでの写し。以後は写したマッピングだけが実体を生かす @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
+/// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの置き方の並びごとに写して置き、基底と、書き換えた書き込めるページを返す。書き換えていない他の置いたページは書くまでの写し。以後は写したマッピングだけが実体を生かす @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
@@ -100,10 +104,12 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     let size = image.size();
     let Image { mut contents, pages, relocations, imports, .. } = image;
     let delta = base.wrapping_sub(image.preferred_base);
-    // 書き込める節のページ (書くまでの写し)。置くときに書き換えたページは写しから外して覚える。
+    // 置いたページは全て書くまでの写し (Windows は後から VirtualProtect で書ける権限にしたページも、書くまで
+    // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
+    // 再配置で書き換えた書き込める節のページを覚える。
     let mut copies = vec![0u64; pages.len().div_ceil(64)];
     for (index, prot) in pages.iter().enumerate() {
-        if prot.is_some_and(|prot| prot.allows(Access::Write)) && let Some(bits) = copies.get_mut(index / 64) {
+        if prot.is_some() && let Some(bits) = copies.get_mut(index / 64) {
             *bits |= 1 << (index % 64);
         }
     }
@@ -111,13 +117,16 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for &at in &relocations {
             patch(&mut contents, at, |value| value.wrapping_add(delta))?;
-            touch(&mut copies, &mut patched, base, at);
+            touch(&mut copies, &mut patched, (base, &pages), at);
         }
     }
+    // import の表へ書いたページも写しから外す。Windows はそのページを私有の PAGE_READWRITE と答える (guest/imgiat.golden)
+    // ので、VirtualQuery が断る `patched` (再配置で書き換えたページ) には足さない。
+    let mut bound = Vec::new();
     for import in &imports {
         let target = bind(import)?;
         patch(&mut contents, import.slot, |_| target)?;
-        touch(&mut copies, &mut patched, base, import.slot);
+        touch(&mut copies, &mut bound, (base, &pages), import.slot);
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;
@@ -151,23 +160,24 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     Ok(Placed { base: Va::new(base), patched })
 }
 
-/// 内容の `at` から 4 バイトにかかる書くまでの写しのページを、写しから外して `patched` に足す
-/// (基底 `base` でのページの先頭)。
+/// 内容の `at` から 4 バイトにかかる書くまでの写しのページを写しから外し、書き込める節 (`pages` の権限が
+/// 書ける) のページなら `patched` に足す (基底 `base` でのページの先頭)。
 ///
 /// # 契約
-/// - 後: `at` と `at + 3` のページは写しでなく、写しだったページは `patched` に一度だけある
+/// - 後: `at` と `at + 3` のページは写しでなく、写しだった書き込める節のページは `patched` に一度だけある @kani(load_touch_marks_writable_pages)
 /// - 変える: copies, patched
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, u32, u32))]
-fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
+#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, (u32, &[Option<Prot>]), u32))]
+fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Option<Prot>]), at: u32) {
     for byte in [at, at.saturating_add(3)] {
         let Ok(index) = usize::try_from(byte / PAGE) else { continue };
         let Some(bits) = copies.get_mut(index / 64) else { continue };
         let bit = 1 << (index % 64);
         if *bits & bit != 0 {
             *bits &= !bit;
-            if let Ok(page) = page_at(base, index) {
+            let writable = pages.get(index).copied().flatten().is_some_and(|prot| prot.allows(Access::Write));
+            if writable && let Ok(page) = page_at(base, index) {
                 patched.push(page);
             }
         }

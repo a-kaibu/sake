@@ -17,7 +17,7 @@ mod sjispath {
     use sake::run::CodePage;
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
-    use sake::win::kernel32::path::{FullName, PathError, full_name, resolve};
+    use sake::win::kernel32::path::{FullName, PathError, encode_text, full_name, resolve};
     use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 
     #[test]
@@ -37,11 +37,24 @@ mod sjispath {
         // 変換できない組は ・ (U+30FB) の名前になる。
         assert_eq!(parts(b"\x81\x7f.txt"), parts(b"\x81\x45.txt"));
         assert_eq!(parts(b"\x95\x20x.txt"), parts(b"\x81\x45x.txt"));
-        // 1252 では ASCII だけを扱う。
-        assert!(matches!(resolve(b"\x95\x5c.txt", CodePage::Western, &HostPath::new(Vec::new())), Err(PathError::Unsupported(_))));
         // 完全な名前。
         assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\..\\\x95\x5c.txt", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(FullName { bytes: b"C:\\\x95\x5c.txt".to_vec(), part: Some(3) }));
         assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(FullName { bytes: b"C:\\\x83\x5c\x83\x74\x83\x67\\".to_vec(), part: None }));
+    }
+
+    /// 1252 の名前は MultiByteToWideChar(1252, 0) と WideCharToMultiByte(1252, 0) の表のそのままの対応 (guest/exename の
+    /// `naïve_é.exe` を Windows 実機と sake の両方で同じ根の一覧に出す)。表に無い文字は最も近い文字に置き換えず拒む。
+    #[test]
+    fn western_names_follow_the_1252_table() {
+        let root = HostPath::new(Vec::new());
+        let parts = |name: &[u8]| resolve(name, CodePage::Western, &root).map(|path| path.parts().to_vec());
+        assert_eq!(parts(b"na\xefve_\xe9.exe"), Ok(vec!["naïve_é.exe".to_owned()]));
+        // 0x80 から 0x9F は表の文字 (0x95 は •)、0x5C は区切り。
+        assert_eq!(parts(b"\x80\x95\\x.txt"), Ok(vec!["€•".to_owned(), "x.txt".to_owned()]));
+        assert_eq!(full_name(b"na\xefve_\xe9.exe", CodePage::Western, &root), Ok(FullName { bytes: b"C:\\na\xefve_\xe9.exe".to_vec(), part: Some(3) }));
+        assert_eq!(full_name(b"\x80\x95", CodePage::Western, &root), Ok(FullName { bytes: b"C:\\\x80\x95".to_vec(), part: Some(3) }));
+        assert!(matches!(encode_text("Ā", CodePage::Western), Err(PathError::Unsupported(_))));
+        assert_eq!(encode_text("naïve_é", CodePage::Western), Ok(b"na\xefve_\xe9".to_vec()));
     }
 
     /// 日本語版 Windows 実機が同じ名前と見なした組 (guest/sjispath.ja-golden の case.* と open.large_a)。

@@ -61,6 +61,12 @@ mod user_values {
         assert_eq!(user.take_atom(), None, "尽きた後も無い");
         let hwnds: Vec<u32> = (0..1000).map_while(|_| user.take_hwnd()).map(|hwnd| hwnd.0).collect();
         assert_eq!(hwnds.first(), Some(&0x0001_0002));
-        assert!(hwnds.windows(2).all(|pair| pair.get(1).copied() == pair.first().map(|first| first.wrapping_add(2))));
+        // デスクトップのハンドル (0x0001000C) は飛ばし、他は 2 ずつ増える。
+        assert!(!hwnds.contains(&0x0001_000C));
+        assert!(hwnds.windows(2).all(|pair| match (pair.first().copied(), pair.get(1).copied()) {
+            (Some(0x0001_000A), Some(next)) => next == 0x0001_000E,
+            (Some(first), Some(next)) => next == first.wrapping_add(2),
+            _ => false,
+        }));
     }
 }

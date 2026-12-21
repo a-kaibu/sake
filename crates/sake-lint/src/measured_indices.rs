@@ -32,7 +32,7 @@ const OEM_RS: &str = "crates/sake/src/win/user32/bytemap.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 16] = [
+const FORBIDS: [(&str, &str, &str); 17] = [
     (FONTLIST_RS, "FONT_ROWS:", "書体の列挙の表を手で書いた表"),
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
@@ -49,6 +49,7 @@ const FORBIDS: [(&str, &str, &str); 16] = [
     (OEM_RS, "TO_CHAR: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "TO_OEM: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "to_ascii_lowercase", "小文字を ASCII だけと思い込む (1252 の Š・À なども実機は写す)"),
+    (OEM_RS, "to_ascii_uppercase", "大文字を ASCII だけと思い込む (1252 の š・à なども実機は写す)"),
 ];
 
 /// 表は測った出力から作り (build.rs が golden を読み、作った表を include! する。外せばビルドか試験が落ちる)、手で書いた表を置かない。
@@ -68,9 +69,9 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
 
 /// 一度だけの準備を測ったゲスト (guest/*.c)。前置きとして測ったと表の行 (`FirstUse` の BOTH・CALLED・SIZED) に書く
 /// user32 の関数は、どれもこのどれかが準備の前に呼ぶ (測らずに足さない)。
-const PREFIX_GUESTS: [&str; 18] = [
-    "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
-    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame",
+const PREFIX_GUESTS: [&str; 27] = [
+    "oncerect", "onceclassex", "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
+    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev",
 ];
 /// 前置きとして測ったことを表す表の行の属性。
 const MEASURED_ATTRS: [&str; 3] = ["FirstUse::BOTH)", "FirstUse::CALLED)", "FirstUse::SIZED)"];
@@ -151,7 +152,12 @@ fn hand_oem(repo: &mut Repo) {
 
 /// 自己試験: 小文字を ASCII だけにする。
 fn ascii_lower(repo: &mut Repo) {
-    repo.edit(OEM_RS, |text| text.replace("use crate::win::kernel32::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
+    repo.edit(OEM_RS, |text| text.replace("use crate::win::kernel32::ctype::{lower, upper};", "use crate::win::kernel32::ctype::upper;\nfn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
+}
+
+/// 自己試験: 大文字の写しを ASCII だけにする (CharUpperA の 1252 の š・à なども実機は写す)。
+fn ascii_upper(repo: &mut Repo) {
+    repo.edit(OEM_RS, |text| text.replace("use crate::win::kernel32::ctype::{lower, upper};", "use crate::win::kernel32::ctype::lower;\nfn upper(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_uppercase())) }"));
 }
 
 /// 自己試験: 書体の列挙の表を手で書く。
@@ -159,7 +165,7 @@ fn hand_fonts(repo: &mut Repo) {
     repo.edit(FONTLIST_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "static FONT_ROWS: [Listed; 0] = [];\nstatic FONT_LISTS: [(u8, &str, &[u16]); 0] = [];"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 12] = [hand_fonts, hand_table, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, ascii_lower];
+pub(crate) const BREAKS: [fn(&mut Repo); 13] = [hand_fonts, hand_table, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, ascii_lower, ascii_upper];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

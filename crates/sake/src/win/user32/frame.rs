@@ -14,6 +14,7 @@ use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FirstUse, Measured, TRUE, api, unsupported};
+use crate::win::user32::desktop;
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
@@ -22,7 +23,7 @@ pub static APIS: [Api; 8] = [
     api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
     api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
     api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetWindowRect", get_window_rect),
+    api!(User32, "GetWindowRect", get_window_rect, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClientRect", get_client_rect),
     api!(User32, "ClientToScreen", client_to_screen),
     api!(User32, "ScreenToClient", screen_to_client),
@@ -57,6 +58,9 @@ const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILD
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
+/// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
+/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す)。
+const FRAME_NEUTRAL_EX: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
 
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]
@@ -163,6 +167,8 @@ const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
 const CAPTION_INDEX: i32 = 4;
 const SM_CXSIZE: i32 = 0x1E;
+/// マウスがあるか (プロセスで最初の呼び出しの準備を済ませる、guest/oncemouse.golden)。
+const SM_MOUSEPRESENT: i32 = 19;
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -344,8 +350,8 @@ impl Insets {
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
-/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] 以外の拡張の様式など) は `api` の `End`
+/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] は幅を変えない @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -354,7 +360,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE) != 0 {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX) != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -459,8 +465,8 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {
-        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測。題名は空の前置きか W だけで測った。
-        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | 0x4A) => true,
+        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測、SM_MOUSEPRESENT は guest/oncemouse.golden。題名は空の前置きか W だけで測った。
+        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | SM_MOUSEPRESENT | 0x4A) => true,
         History::Pending | History::WidePending if index == CAPTION_INDEX => true,
         History::Pending | History::SharedPending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
         History::WidePending | History::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
@@ -561,13 +567,17 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation
+/// - 後: デスクトップは画面の全体を書いて TRUE (guest/desktopwin.golden)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(&Window) -> Rect) -> Result<Reply, End>)]
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
+    if hwnd == desktop::DESKTOP {
+        let at = ctx.at();
+        return write_rect(ctx, at, rect, desktop::desktop_rect(), TRUE);
+    }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -698,8 +708,11 @@ const CW_USEDEFAULT: u32 = 0x8000_0000;
 const DEFAULT_POSITION: (i32, i32) = (26, 26);
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
-const CAPTIONED_POPUP: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS;
-const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
+const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
+/// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
+const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+/// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
+const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
 /// CreateWindowExA が決める様式と長方形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -710,53 +723,92 @@ pub struct Placement {
     pub ex_style: u32,
     /// 画面の座標のウィンドウの長方形 (WM_GETMINMAXINFO の前)。
     pub rect: Rect,
-    /// 重なるウィンドウか (WM_GETMINMAXINFO を送り、大きさを追う大きさの範囲に収める)。
+    /// 重なるウィンドウか (メニューを持て、IDI_APPLICATION のアイコンで最後のエラーを書き、作った後で大きさを知らせる)。
     pub overlapped: bool,
+    /// WM_GETMINMAXINFO を送り、大きさを追う大きさの範囲に収めるか (重なるウィンドウと、大きさを変える枠のポップアップ)。
+    pub min_max: bool,
 }
 
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ (枠の無いものと、WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、ポップアップの CW_USEDEFAULT、位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは様式も長方形もそのままで、題名の欄があれば WS_EX_WINDOWEDGE を足す。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u32, [u32; 4]) -> Result<Placement, End>)]
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
-    if ex_style != 0 {
+    let overlapped = style & WS_POPUP == 0;
+    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。
+    if ex_style & !FRAME_NEUTRAL_EX != 0 || (ex_style != 0 && !overlapped) {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
-    if [cx, cy].contains(&CW_USEDEFAULT) {
-        return Err(unsupported(API, User32Case::DefaultSize));
-    }
-    let overlapped = style & WS_POPUP == 0;
-    let (style, ex_style, (left, top)) = if overlapped {
-        if style & !OVERLAPPED_STYLES != 0 || style & WS_CAPTION != WS_CAPTION {
-            return Err(unsupported(API, User32Case::OtherOverlappedStyle));
+    let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
+        if [cx, cy].contains(&CW_USEDEFAULT) {
+            return Err(unsupported(API, User32Case::DefaultSize));
         }
+        let style = overlapped_style(style).ok_or(unsupported(API, User32Case::OtherOverlappedStyle))?;
         let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
             (true, true) => DEFAULT_POSITION,
             (false, false) => (x.cast_signed(), y.cast_signed()),
             (true, false) | (false, true) => return Err(unsupported(API, User32Case::DefaultOnlyOneCoordinate)),
         };
-        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, origin)
+        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE | ex_style, origin, (cx, cy))
     } else {
-        // 実機で測った二つ: 枠の無いポップアップと、Delphi の TApplication の題名の欄・システムメニュー・最小化のボタンの
-        // あるポップアップ (WS_CLIPSIBLINGS 付き。様式はそのままで WS_EX_WINDOWEDGE を足す、guest/delphiapp.golden)。
-        let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN) {
-            0 | WS_CLIPSIBLINGS => 0,
-            CAPTIONED_POPUP => WS_EX_WINDOWEDGE,
-            _ => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
-        };
-        if [x, y].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(API, User32Case::PopupDefaultPosition));
-        }
-        (style, ex_style, (x.cast_signed(), y.cast_signed()))
+        // 実機で測った様式: 枠の無いポップアップと、題名の欄・システムメニュー・最小化のボタンのあるポップアップ (Delphi の
+        // TApplication の WS_CLIPSIBLINGS 付きと、guest/popdefault.golden の WS_CLIPSIBLINGS 無し)。どちらも WS_CLIPSIBLINGS を
+        // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
+        // 最大化のボタン・大きさを変える枠を足したもの (guest/popsized.golden の maximizable・thick) も同じく WS_EX_WINDOWEDGE を
+        // 足し、大きさを変える枠のあるものだけが WM_GETMINMAXINFO を受ける。
+        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
+        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
+        let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
+        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max });
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
-    Ok(Placement { style, ex_style, rect, overlapped })
+    Ok(Placement { style, ex_style, rect, overlapped, min_max: true })
+}
+
+/// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
+///
+/// # 契約
+/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
+/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain) @test(sake::guests popsized::the_default_host_matches_windows) @kani(user_popup_frame)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
+#[must_use]
+pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
+    let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+    if body == 0 {
+        return Some((0, false));
+    }
+    if body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
+        return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
+    }
+    None
+}
+
+/// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
+///
+/// # 契約
+/// - 拒む: CW_USEDEFAULT が四つの全てでも、どれでもないのでもなければ (Windows で測っていない) `None`
+/// - 後: 四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 (guest/popdefault.golden の window)。どれでもなければ渡した値 @test(sake::guests popdefault::the_default_host_matches_windows) @kani(user_popup_default_placement)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([u32; 4]) -> Option<((i32, i32), (u32, u32))>)]
+#[must_use]
+pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
+    let defaults = given.iter().filter(|value| **value == CW_USEDEFAULT).count();
+    let [x, y, cx, cy] = given;
+    match defaults {
+        0 => Some(((x.cast_signed(), y.cast_signed()), (cx, cy))),
+        4 => Some(((0, 0), (0, 0))),
+        _ => None,
+    }
 }
 
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
@@ -769,6 +821,22 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
 #[flux_rs::spec(fn(u32) -> bool)]
 pub const fn is_captioned_popup(style: u32) -> bool {
     style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
+}
+
+/// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
+const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
+
+/// システムメニューを Windows 実機で測った様式か: 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
+/// 重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。guest/sysmenuthick.golden)。どちらも項目は同じ 7 つ。
+///
+/// # 契約
+/// - 後: [`is_captioned_popup`] か、WS_POPUP が無く WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+#[must_use]
+pub const fn has_measured_system_menu(style: u32) -> bool {
+    is_captioned_popup(style) || (style & WS_POPUP == 0 && style & !WS_CLIPCHILDREN == OVERLAPPED_WINDOW)
 }
 
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
@@ -789,6 +857,9 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let fit = |value: i32, min: i32, max: i32| value.min(max).max(min).max(0);
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
+
+mod styles;
+pub use styles::overlapped_style;
 
 #[cfg(kani)]
 mod proofs;

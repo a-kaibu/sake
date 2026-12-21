@@ -27,6 +27,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
     Ok(match opcode {
         0x0B => Op::Trap(Trap::InvalidOpcode),
         0xA2 => Op::Cpuid,
+        0x31 => Op::Rdtsc,
         0x1F => {
             let (_, rm) = modrm(cur, prefixes)?;
             let _ = rm.place(wide);

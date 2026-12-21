@@ -1,0 +1,46 @@
+// guest/dialog.c の資源: WinRAR の自己解凍書庫 (体験版 206195984562) の STARTDLG と同じ並びのダイアログ。
+// 書体だけ guest/sakedlg.h の試験の書体 SakeDlg Probe 8 にする (STARTDLG は ＭＳ Ｐゴシック 9)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 BITMAP "loadbitmap/four.bmp"
+
+PROBEDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake dialog probe"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 100, "Static", 0x5000000e, 6, 9, 61, 186
+    CONTROL "Destination &folder", -1, "Static", 0x50020000, 75, 147, 84, 8
+    CONTROL "", 101, "ComboBox", 0x50210042, 75, 157, 196, 24
+    CONTROL "B&rowse...", 102, "Button", 0x50010000, 278, 156, 60, 14
+    CONTROL "line one", 103, "Edit", 0x50010844, 75, 9, 264, 131
+    CONTROL "Progress", -1, "Static", 0x50020000, 75, 175, 84, 8
+    CONTROL "", 104, "msctls_progress32", 0x50800001, 75, 185, 264, 10
+    CONTROL "", -1, "Static", 0x50000010, 0, 201, 349, 1
+    CONTROL "Install", 1, "Button", 0x50010001, 211, 207, 60, 14
+    CONTROL "Cancel", 2, "Button", 0x50010000, 278, 207, 60, 14
+END
+
+// 枠の様式の子: 刻んだ線と枠 (SS_ETCHEDHORZ・SS_ETCHEDVERT・SS_ETCHEDFRAME)、SS_SUNKEN、WS_BORDER の静的・編集・ボタン・
+// 進み具合の棒の長方形と様式の変わり方を問う。214 は STARTDLG の像の Static と同じ SS_BITMAP | SS_REALSIZEIMAGE。
+EDGEDLG DIALOG 0, 0, 360, 200
+STYLE 0x90ca08c0
+CAPTION "Sake edge probe"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 201, "Static", 0x50000010, 0, 10, 349, 1
+    CONTROL "", 202, "Static", 0x50000010, 3, 20, 100, 5
+    CONTROL "", 203, "Static", 0x50000010, 3, 30, 101, 8
+    CONTROL "", 204, "Static", 0x50000011, 120, 10, 1, 50
+    CONTROL "", 205, "Static", 0x50000011, 130, 10, 5, 50
+    CONTROL "", 206, "Static", 0x50000012, 140, 10, 50, 30
+    CONTROL "text", 207, "Static", 0x50001000, 200, 10, 50, 10
+    CONTROL "text", 208, "Static", 0x50800000, 200, 30, 50, 10
+    CONTROL "", 209, "Edit", 0x50810080, 200, 50, 50, 12
+    CONTROL "push", 210, "Button", 0x50810000, 200, 70, 50, 14
+    CONTROL "", 211, "msctls_progress32", 0x50000000, 200, 90, 50, 10
+    CONTROL "", 212, "Static", 0x5000000e, 3, 50, 1, 1
+    CONTROL "", 213, "Static", 0x50000008, 3, 60, 40, 20
+    CONTROL "", 214, "Static", 0x5000080e, 50, 90, 20, 20
+END

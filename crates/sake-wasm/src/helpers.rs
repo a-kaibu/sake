@@ -47,7 +47,7 @@ pub const MAX_RESULTS: usize = 5;
 const _: () = {
     assert!(MAX_ARGS == 5 && MAX_RESULTS == 5);
     let mut rest: &[Import] = &Import::ALL;
-    while let [first, more @ ..] = rest {
+    while let Some((first, more)) = rest.split_first() {
         let (params, results) = first.arity();
         assert!(params <= 5 && results <= 5);
         rest = more;

@@ -1,0 +1,5 @@
+fontfile: start
+missing.private=0x00000000 error=0x00000002
+missing.public=0x00000000 error=0x00000002
+missing.remove=0x00000000 error=0x00000002
+fontfile: exit

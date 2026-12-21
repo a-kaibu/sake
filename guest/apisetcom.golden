@@ -1,0 +1,11 @@
+apisetcom: start
+load=0x00000000 error=0x00000002
+same_combase=0x00000001
+same_ole32=0x00000000
+proc.RoActivateInstance=0x00000000 error=0x000004d2
+proc.RoGetActivationFactory=0x00000000 error=0x000004d2
+proc.RoInitialize=0x00000000 error=0x000004d2
+proc.CoInitializeEx=0x00000000 error=0x000004d2
+proc.CoCreateInstance=0x00000000 error=0x000004d2
+proc.CoTaskMemAlloc=0x00000000 error=0x000004d2
+apisetcom: exit

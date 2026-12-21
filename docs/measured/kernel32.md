@@ -1,0 +1,196 @@
+# kernel32 の、Windows 実機で測った規則
+
+実機の出力から決めた規則。英語は CI の Windows (1252、`guest/<名前>.golden`)、日本語は日本語版 Windows (808、ACP 932、`guest/<名前>.ja-golden`)。実装はこの規則に従い、規則を変えるときは測り直す。
+
+## FormatMessageA・FormatMessageW (formatmsg.ja-golden・trialmisc.golden で確定)
+
+- FROM_SYSTEM | IGNORE_INSERTS (0x1200、ARGUMENT_ARRAY 0x2000 を足しても同じ)。言語 0 と 0x400 は画面の言語 (日本語版なら日本語)、0x409 は英語、0x411 は日本語
+- 文の終わりは CRLF。返す長さは終わりの 0 を数えない (A 版はバイト、W 版は UTF-16 の単位)。成功は最後のエラーを変えない
+- W 版: 入れ物が長さ + 1 単位に足りなければ大きさ - 1 単位までと 0 を書き、0 を返して ERROR_INSUFFICIENT_BUFFER (0x7a)。大きさ 0 は何も書かない
+- A 版: 大きさを W 版の単位の数と見て、W 版の長さ以下なら何も書かない (8 バイトの入れ物は 'Z' のまま)。超えれば 932 のバイトへ変え、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでと 0 を書く (どちらも 0x7a で 0)。測ったのは切る所が CR か LF の場合だけ
+- 無い番号 (0xFFFF) は ERROR_MR_MID_NOT_FOUND (0x13d) で 0、入れ物は変えない
+- 幅 0xFF (MAX_WIDTH_MASK) は終わりの CRLF を空白一つにする (長さは 1 減る)
+- ALLOCATE_BUFFER は同じ文を LocalAlloc のブロックに置いて指し先を書く。LocalFree で NULL が返る
+- 英語版 Windows に資源の無い言語 (0x411・0x412・0x804) を渡すと、その言語をプロセスで初めて引いたときは ERROR_MUI_FILE_NOT_FOUND (0x3afc)、二度目からは ERROR_MUI_FILE_NOT_LOADED (0x3b01) で 0。A 版・W 版を問わず、言語ごとに数える (formatlang.golden)
+
+## IsProcessorFeaturePresent (cpufeature.golden)
+
+- 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
+- 61 (MOVDIR64B) は CI の実行機で 0 と 1 に分かれた: CPUID の番号 7 の ECX 28
+
+## ソートキー (sortkey.golden、日本語版は 808 の出力)
+
+- 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)
+
+## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
+
+- 地域の暦: 英語 (米国) 1・2、日本語 (日本) 1・3・2 (ENUM_ALL_CALENDARS の順)。地域に無い暦は ERROR_INVALID_PARAMETER
+- 種類 1..=0x37 の外 (0・0x38..0x3F・0x1000) は ERROR_INVALID_FLAGS で、暦の誤りより先
+- 文字列は地域の ANSI コードページ。CAL_USE_CP_ACP と CAL_RETURN_NUMBER は既定の ANSI コードページ (英語版では漢字が `?`)
+- 呼び戻しが 0 を返すと残りの暦も止まり TRUE。呼び戻しの後に最後のエラーを書き換えない
+- 和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする (呼び戻しの前)
+
+
+## GetTempPathA (guest/temppath.golden)
+
+- 環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値を使い、どれも無ければ Windows のディレクトリ (C:\Windows)。
+- 値は完全な名前にし (`c:/SakeTmp/Inner` は `c:\SakeTmp\Inner\`、ドライブの文字の大文字と小文字は保つ)、区切りで終わらなければ `\` を足す。
+  存在しないディレクトリでもそのまま返す。
+- 入れ物が名前と終わりの 0 を収められなければ、何も書かずに終わりの 0 を含む長さを返す。収まれば名前の長さ。最後のエラーは変えない。
+- 空の値の TMP では長さ 1 を返した (中身は測っていない。sake は Unsupported)。
+
+## FlushInstructionCache (guest/flushic.golden)
+
+- プロセスのハンドル (今のプロセス、NULL、でたらめな値、スレッドの擬似ハンドル) と範囲 (NULL、自分の命令、割り当てていない番地、
+  0x80000000、長さ 0xFFFFFFFF) のどの組でも TRUE。最後のエラーは変えない。
+
+## InitializeCriticalSectionEx (guest/critsecex.golden、測った範囲)
+
+- 回る回数の上の 8 ビットのどれかが立てば FALSE と ERROR_INVALID_PARAMETER で、構造に何も書かない
+  (InitializeCriticalSectionAndSpinCount は上の 8 ビットを落とすだけ)。
+- 旗 0: InitializeCriticalSectionAndSpinCount と同じ欄 (DebugInfo -1、0 の回数は 0x020007D0)。
+- CRITICAL_SECTION_NO_DEBUG_INFO (0x01000000): SpinCount に 0x01000000 を足す (0 の回数は 0x030007D0)。
+- RTL_CRITICAL_SECTION_FLAG_DYNAMIC_SPIN (0x02000000): 渡した回数を使わず 0x020007D0。
+- RTL_CRITICAL_SECTION_FLAG_STATIC_INIT (0x04000000): 構造に何も書かずに TRUE。
+- RTL_CRITICAL_SECTION_FLAG_RESOURCE_TYPE (0x08000000): SpinCount に 0x08000000 を足す。
+- 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
+  ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
+
+## GetCommandLineW (guest/process.golden)
+
+- いつも同じ指し先で、GetCommandLineA とは別の所。各語は A 版の各バイトと同じ (ASCII のパス)。
+
+## LoadLibraryA の完全な名前 (guest/loadfull.golden)
+
+- `C:\Windows\system32\<名前>` (区切りは `\` か `/`、大文字と小文字は問わない) は名前だけのときと同じハンドル。
+- 初めて読み込むと GetModuleFileNameA は渡した綴りを返す (名前だけなら `C:\Windows\System32\<名前>`)。
+- 最後のエラー: version.dll は初めてでも変えない (名前だけで初めてなら 0 にする)。user32.dll を完全な名前で初めて読み込むと
+  ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
+- usp10.dll も読み込める (sake の表に無いので sake では見つからない)。
+
+## EnumSystemLocalesA と地域の表 (guest/locales.golden・locales.ja-golden)
+
+- 0・LCID_INSTALLED・LCID_SUPPORTED は同じ 259 の地域、LCID_ALTERNATE_SORTS は 14 の地域。番号は 8 桁の小文字の 16 進。
+- LCID_INSTALLED | LCID_SUPPORTED と 8 は呼ばずに FALSE と ERROR_INVALID_FLAGS。呼び戻しが FALSE なら止めて TRUE。
+  最後のエラーは変えない。英語版 (CI) と日本語版 (808) で同じ順と同じ地域。
+- GetLocaleInfoA の英語の名前の A 版はその地域の ANSI コードページのバイトで、既定の ANSI コードページによらない
+  (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
+  コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
+
+## LCMapStringEx (guest/lcmapex.golden)
+
+- en-US・ja-JP・!x-sys-default-locale・空 (不変)・EN-us・NULL の LCMAP_LOWERCASE・LCMAP_UPPERCASE は、全ての単位
+  (0000..FFFF) で LCMapStringW(0x411) と同じ写し。知らない形の名前 xx-ZZ も誤りにならず同じ答え。
+- 誤りは LCMapStringW と同じ (足りない入れ物は書かずに 0 と ERROR_INSUFFICIENT_BUFFER、長さ 0・NULL の列・NULL の入れ物は
+  ERROR_INVALID_PARAMETER、旗 0 は ERROR_INVALID_FLAGS)。成功は最後のエラーを変えない。
+- 予約の引数は見ない。大きさの欄が 0 の版の情報 (NLSVERSIONINFO) は書かずに 0 と ERROR_INSUFFICIENT_BUFFER。
+  並べ方のハンドル 1 は 0 と ERROR_INVALID_PARAMETER。
+- Visual C++ 2015 以後の C 実行時ライブラリは起動で GetUserDefaultLocaleName の名前 (日本語版は ja-JP) と 256 単位で問う。
+
+## GetModuleFileNameW と InitializeSListHead (guest/process.golden・sysmisc.golden)
+
+- GetModuleFileNameW は A 版と同じ長さ・同じ文字 (ASCII のパス) を単位で書き、切り詰め (size - 1 単位と 0、size と
+  ERROR_INSUFFICIENT_BUFFER)・成功で最後のエラー 0・知らない基底の ERROR_MOD_NOT_FOUND も A 版と同じ。
+- InitializeSListHead は頭の 8 バイトだけを 0 にする。8 の倍数でない番地も同じ。最後のエラーは変えない。
+- GetSystemInfo の wProcessorRevision: 拡張のモデルは元の系列 (拡張の系列を足す前) が 6 か 15 のときに足す
+  (AMD の CPUID 0x00A10F11 は系列 0x19、リビジョン 0x1101)。
+
+## IsValidCodePage・条件変数・CloseHandle の疑似ハンドル (guest/sysmisc.golden)
+
+- IsValidCodePage: 既定の名前 (CP_ACP 0・CP_OEMCP 1・CP_MACCP 2・CP_THREAD_ACP 3)、1200・1201 (UTF-16)、51932、
+  65535、12345 は FALSE。37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・
+  54936・65000・65001 は TRUE。最後のエラーはどれも変えない。
+- InitializeConditionVariable は 0 を書く。Wake(All)ConditionVariable は待つものが無ければ何もしない。
+- CloseHandle(GetCurrentProcess()・GetCurrentThread()) は TRUE で最後のエラーを変えない。AreFileApisANSI は TRUE。
+
+## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
+
+- EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
+  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+- GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
+  単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
+- GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
+  だけ: LOCALE_SLANGUAGE (2)・LOCALE_SLOCALIZEDDISPLAYNAME (0x72)・LOCALE_SNATIVEDISPLAYNAME (0x73) は国の名前を付けない
+  ("Japanese"・"日本語")、LOCALE_SNAME (0x5c) は "ja"・"en"、LOCALE_SPARENT (0x6d) は空、LOCALE_INEUTRAL (0x71) は 1。
+- GetLocaleInfoW (guest/localedef.golden の wsame.*・wshort.*): 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・
+  0 は、その名前 (0 と既定の二つは既定の地域) の GetLocaleInfoEx と全ての種類で同じ答え。足りない入れ物は何も書かずに
+  0 と ERROR_INSUFFICIENT_BUFFER。
+- GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
+  0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。
+
+## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
+
+- SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
+- 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
+- 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
+
+## 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、guest/profile.golden、808)
+
+- 区切り (`\`・`/`) もドライブも無いファイルの名前は Windows のディレクトリから探す (現在のディレクトリに在っても既定の値で
+  ERROR_FILE_NOT_FOUND)。`.\名前` と完全な名前は現在のディレクトリから読む。
+- `;` で始まる行は注釈、`=` の無い行は鍵でない (一覧にも出ない)。節の名前・鍵・値・引数の節と鍵の名前は前後の空白と
+  タブを除く。値が同じ引用符 (`"`・`'`) で囲まれていれば外し、対にならない `"` は残す。値は最初の `=` の後の全て。
+  最後の行は CR LF が無くてもよい。
+- 節と鍵の名前は ASCII の大文字と小文字を区別しない。同じ名前の節 (Main と main) は最初だけを読み (後の節の鍵は無い)、
+  同じ鍵は最初が勝つ。鍵の一覧は重なる鍵も、節の一覧は重なる節も全て出す。
+- 見つけた値は最後のエラーを 0 にする (空の値も)。既定の値はファイルが在っても ERROR_FILE_NOT_FOUND で、後ろの空白を除き、
+  NULL なら空。
+- 入らない値: `大きさ - 1` 文字と 0、`大きさ - 1` を返して ERROR_MORE_DATA (既定の値なら ERROR_FILE_NOT_FOUND)。
+- 一覧 (鍵か節が NULL): 名前を 0 で終えて並べ最後に 0。入れば 0 を含めた並びの長さ (最後の 0 を除く) で最後のエラーは 0。
+  入らなければ `大きさ - 2` バイト (名前の途中でも切る) と 0 を二つで `大きさ - 2`、ERROR_MORE_DATA。
+- GetPrivateProfileIntA: 符号、`0x` の 16 進、10 進を数字でない文字まで (`42abc` は 42、`abc` は 0)、4294967295 は
+  0xFFFFFFFF、`-17` は 2 の補数。空や空白だけの値は既定の値で最後のエラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND。
+
+## W 版のディレクトリ (SetCurrentDirectoryW・RemoveDirectoryW、guest/curdirw.golden、808)
+
+- A 版と同じ規則で、日本語の名前のディレクトリへも移れて消せる。SetCurrentDirectoryW の空の名前は ERROR_INVALID_NAME
+  (A 版の名前の解決では PATH_NOT_FOUND になる形)。
+
+## FindResourceW (guest/findresw.golden、808、2026-12-20)
+
+- UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。
+
+## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
+
+- GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 待機可能タイマ (guest/waittimer.c、808 で測定)
+
+- CreateWaitableTimerA (名前無し、手動も自動も) は止まって合図の無いタイマを作り、最後のエラーを 0 にする。
+- SetWaitableTimer は成功で最後のエラーを 0 にし、合図を解く (合図したタイマに 10 秒の期限を設定すると、0 ミリ秒の待ちは WAIT_TIMEOUT)。期限 0 (絶対の 1601 年) は過ぎた期限としてすぐ合図する。
+- CancelWaitableTimer は動いているタイマにも止まったタイマにも TRUE を返し、最後のエラーを変えない。合図した状態は解かない。
+- タイマでないハンドル (イベント)・NULL・閉じたハンドルへの SetWaitableTimer と CancelWaitableTimer は FALSE と ERROR_INVALID_HANDLE。
+- 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
+- WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
+- 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
+
+## SetEndOfFile (guest/setend.golden、808、2026-12-20)
+
+- 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
+- GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。
+
+## ResetEvent (guest/resetevent.golden、808、2026-12-21)
+
+- 手動・自動のイベントを非通知にして TRUE。既に非通知でも TRUE。最後のエラーは変えない (SetEvent も同じ)。
+- 閉じたハンドルと mutex のハンドルは FALSE と ERROR_INVALID_HANDLE。
+
+## lstrcpyW (guest/lstrw.golden、808、2026-12-21)
+
+- 2 バイトの単位で 0 の単位まで写して書き先を返す。最後のエラーは変えない。
+- NULL・読めない読み元・書けない書き先は NULL を返し、そこまでに書いた単位は残る。書き先が 2 バイトに揃わずページを跨ぐ単位は書かない (cpy.odd は 'Z' のまま)。読み元の跨ぐ単位も読まない。
+
+## lstrcmpA (guest/lstrcmpa.golden、808、2026-12-21、体験版 f5b8)
+
+- 答えは測った 20 の ASCII の組の全てで CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値と同じ: 小文字は大文字より前 (a < A)、ハイフンとアポストロフィは後ろに回り (a-b > ab)、空白は前 (a b < ab)。
+- プロセスで最初の lstrcmpA だけが最後のエラーを 0 にする。NULL は空の列より前、両方 NULL は 0 で、どれも最後のエラーは ERROR_INVALID_PARAMETER。
+
+## 932 の ASCII でない文字の並べ方の主の重み (guest/sortkey932.c → guest/sortkey932.txt、808 の日本語の Windows、2026-12-21、体験版 f5b8)
+
+- LCMapStringA(LOCALE_USER_DEFAULT, LCMAP_SORTKEY) の一文字ずつのキーの最初の区切り 01 の前 (主の重み) を、ASCII でない 1 バイトの文字と全ての先頭 (0x81-0x9F・0xE0-0xFC)・後 (0x40-0x7E・0x80-0xFC) の組で測った。LCMapStringA が失敗する文字は無く、NORM_IGNORECASE の有無で主の重みは変わらない。主の重みの長さは 0 (ﾞ・ﾟ・゛・゜ など 8 文字)、2、3、4 バイト。全角の英字は半角と同じ主の重み (Ｍ と M)。
+- "a" + 文字・文字 + "a"・"ア" + 文字 の主の重みは一文字ずつの主の重みを並べたものと同じ。ただし ｰ (0xB0)・ヽヾゝゞ (0x8152-0x8155)・々 (0x8158)・ー (0x815B)・‐ (0x815C) は前の文字の主の重みを繰り返す (一文字だけなら ffff などの自分の重み)。
+- lstrcmpiA の確かめ: "Symbol" と "ＭＳ ゴシック" は greater、"メイリオ"・"游ゴシック"・"ＳＹＭＢＯＬ" は less、"ア" と "ｱ" は greater、"Arial" と "Ａrial" は less。主の重みが同じ組 (後の 3 つ) は後の重み (幅・かなの種類) で決まり、それは測っていない。
+- sake は主の重みの列が違う組 (区切り 01 は主の重みのバイトより小さいので、短い方が他方の先頭なら短い方が先) だけを答え、主の重みが同じか、繰り返しの文字で切れた所までで決まらない組は止める。
+
+## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
+
+- ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。

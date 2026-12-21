@@ -1,0 +1,11 @@
+devshare: start
+SICE.invalid=0x00000001 error=0x00000002
+NTICE.invalid=0x00000001 error=0x00000002
+DBXSTAND.invalid=0x00000001 error=0x00000002
+EXSTAND.invalid=0x00000001 error=0x00000002
+TRW.invalid=0x00000001 error=0x00000002
+FILEVXD.invalid=0x00000001 error=0x00000002
+FILEMON.invalid=0x00000001 error=0x00000002
+REGVXD.invalid=0x00000001 error=0x00000002
+REGMON.invalid=0x00000001 error=0x00000002
+devshare: exit

@@ -1,5 +1,6 @@
 //! user32 のバイトごとの写し: OemToCharA・CharToOemA・OemToCharBuffA・CharToOemBuffA (OEM と ANSI の文字の変換) と
-//! CharLowerA・CharLowerBuffA・CharLowerW (小文字への写し)、CharNextA (次の文字)。
+//! CharLowerA・CharLowerBuffA・CharLowerW (小文字への写し)、CharUpperA・CharUpperBuffA・CharUpperW (大文字への写し)、
+//! CharNextA (次の文字)。大文字は小文字と同じ形で LCMAP_UPPERCASE の写し (guest/charupper.golden・charupper.ja-golden)。
 //!
 //! Windows 実機 (CI は OEM 437・ANSI 1252) で測った規則:
 //! - OEM と ANSI (guest/oemchar.golden): バイトごとの写しで、表 (`OEM_TO_CHAR`・`CHAR_TO_OEM`) は golden から build.rs が
@@ -19,8 +20,10 @@
 //! - OEM と ANSI は同じコードページなので、どのバイトもそのまま写す (先頭のバイトも文字の無いバイトも)。
 //! - CharLowerA の一つの文字は、932 の表で一つの文字に読めればその小文字 (一バイトに戻せるとき)、先頭のバイトは
 //!   そのまま。0x80 以上の一バイトの文字には小文字が無いので、変わるのは ASCII だけ。
-//! - CharLowerA・CharLowerBuffA の文字列は、932 の列として読み (変換できない組と終わりの先頭のバイトは U+30FB)、
-//!   小文字にして 932 へ戻し、元の長さで切る (1 バイトの文字列の先頭のバイトは 0x81、U+30FB の 81 45 の前半)。
+//! - CharLowerA・CharLowerBuffA (と Upper) の文字列は、終わりの 0 も含めて 932 の列として読み (変換できない組と終わりの
+//!   先頭のバイトは U+30FB。先頭のバイトと終わりの 0 も一つの組で U+30FB)、小文字にして 932 へ戻し、元の長さ (終わりの
+//!   0 を含む) で切る。`a` 82 0 は `A` 81 45 (終わりの 0 を上書きする)、1 バイトの文字列の先頭のバイトは 81 45 の前半の
+//!   0x81 になる (guest/charlower.ja-golden・charupper.ja-golden の str.lead_end と as)。
 //! - CharNextA は先頭のバイトと 0 でない次のバイトなら 2 つ後ろ、先頭のバイトの次が 0 なら 1 つ後ろ。
 
 use crate::win::cases::User32Case;
@@ -33,11 +36,11 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::kernel32::ctype::lower;
+use crate::win::kernel32::ctype::{lower, upper};
 use crate::win::Reply;
 
 /// バイトごとの写しの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 11] = [
     api!(User32, "OemToCharA", oem_to_char_a),
     api!(User32, "CharToOemA", char_to_oem_a),
     api!(User32, "OemToCharBuffA", oem_to_char_buff_a),
@@ -45,6 +48,9 @@ pub static APIS: [Api; 8] = [
     api!(User32, "CharLowerA", char_lower_a),
     api!(User32, "CharLowerBuffA", char_lower_buff_a),
     api!(User32, "CharLowerW", char_lower_w),
+    api!(User32, "CharUpperA", char_upper_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharUpperBuffA", char_upper_buff_a),
+    api!(User32, "CharUpperW", char_upper_w),
     api!(User32, "CharNextA", char_next_a),
 ];
 
@@ -57,8 +63,33 @@ pub(super) enum Mapping {
     ToChar,
     /// ANSI から OEM (CharToOem*)。
     ToOem,
-    /// ANSI の小文字 (CharLower*)。
+    /// ANSI の小文字か大文字 (CharLower*・CharUpper*)。
+    Letter(Letter),
+}
+
+/// 小文字か大文字か。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Letter {
+    /// LCMAP_LOWERCASE (CharLower*)。
     Lower,
+    /// LCMAP_UPPERCASE (CharUpper*)。
+    Upper,
+}
+
+impl Letter {
+    /// UTF-16 の一つの単位の写し。
+    ///
+    /// # 契約
+    /// - 後: 小文字は LCMAP_LOWERCASE、大文字は LCMAP_UPPERCASE の写し @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Self, u16) -> u16)]
+    pub(super) fn apply(self, unit: u16) -> u16 {
+        match self {
+            Self::Lower => lower(unit),
+            Self::Upper => upper(unit),
+        }
+    }
 }
 
 /// 日本語の設定の、932 の一バイトの文字。
@@ -92,15 +123,15 @@ fn japanese_byte(unit: u16) -> Option<u8> {
     }
 }
 
-/// ANSI のバイトの小文字 (CharLowerA の一つの文字)。
+/// ANSI のバイトの小文字か大文字 (CharLowerA・CharUpperA の一つの文字)。
 ///
 /// # 契約
-/// - 拒む: 小文字が一バイトで表せなければ `None`
-/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows)
+/// - 拒む: 日本語の設定で、写した文字が一バイトで表せなければ `None`
+/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(CodePage, u8) -> Option<u8>)]
-pub(super) fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
+#[flux_rs::spec(fn(CodePage, Letter, u8) -> Option<u8>)]
+pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u8> {
     let unit = match pages {
         CodePage::Western => western_unit(byte),
         CodePage::Japanese => match japanese_unit(byte) {
@@ -108,13 +139,13 @@ pub(super) fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
             None => return Some(byte),
         },
     };
-    let lowered = lower(unit);
-    if lowered == unit {
+    let mapped = letter.apply(unit);
+    if mapped == unit {
         return Some(byte);
     }
     match pages {
-        CodePage::Western => western(lowered),
-        CodePage::Japanese => japanese_byte(lowered),
+        CodePage::Western => Some(western(mapped).unwrap_or(byte)),
+        CodePage::Japanese => japanese_byte(mapped),
     }
 }
 
@@ -122,13 +153,13 @@ pub(super) fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: 小文字が一バイトで表せなければ `None`
-/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
+/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字と大文字は `letter_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(CodePage, Mapping, u8) -> Option<u8>)]
 pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
-        (Mapping::Lower, _) => return lower_byte(pages, byte),
+        (Mapping::Letter(letter), _) => return letter_byte(pages, letter, byte),
         (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return Some(byte),
         (Mapping::ToChar, CodePage::Western) => &OEM_TO_CHAR,
         (Mapping::ToOem, CodePage::Western) => &CHAR_TO_OEM,
@@ -166,8 +197,8 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
     if reads_back(from, bytes.len(), to) {
         return Err(unsupported(api, User32Case::DestInsideSourceTail));
     }
-    let mapped = if mapping == Mapping::Lower && ctx.core().code_page == CodePage::Japanese {
-        japanese_lower(&bytes)
+    let mapped = if let (Mapping::Letter(letter), CodePage::Japanese) = (mapping, ctx.core().code_page) {
+        japanese_letters(&bytes, letter)
     } else {
         let mut mapped = Vec::with_capacity(bytes.len());
         for byte in &bytes {
@@ -184,20 +215,18 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
     Ok(())
 }
 
-/// 日本語の設定の、932 の文字列の小文字 (終わりの 0 があればその前まで写し、0 はそのまま)。
+/// 日本語の設定の、932 の文字列の小文字か大文字 (終わりの 0 も列の一つの文字として読む)。
 ///
 /// # 契約
-/// - 後: 932 の列として読み (変換できない組は U+30FB)、LCMAP_LOWERCASE で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows)
+/// - 後: 終わりの 0 も含めて 932 の列として読み (変換できない組は U+30FB、先頭のバイトと終わりの 0 も一つの組)、`letter` で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
-fn japanese_lower(bytes: &[u8]) -> Vec<u8> {
-    let text = bytes.strip_suffix(&[0]).unwrap_or(bytes);
-    let units: Vec<u16> = cp932::decode(text, Invalid::Replace).unwrap_or_default().into_iter().map(lower).collect();
+#[flux_rs::spec(fn(&[u8], Letter) -> Vec<u8>)]
+fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
+    let units: Vec<u16> = cp932::decode(bytes, Invalid::Replace).unwrap_or_default().into_iter().map(|unit| letter.apply(unit)).collect();
     let [default, _] = CP932_INFO.default_char;
     let mut out = encode_into(&units, true, default, None).bytes;
-    out.truncate(text.len());
-    out.extend_from_slice(bytes.get(text.len()..).unwrap_or_default());
+    out.truncate(bytes.len());
     out
 }
 
@@ -297,70 +326,145 @@ fn single(arg: u32) -> Option<u16> {
     u16::try_from(arg).ok()
 }
 
+/// CharLowerA と CharUpperA。
+///
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
+/// - 後: 実機の CharLowerA・CharUpperA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "CharLowerA";
+#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, u32) -> Result<Reply, End>)]
+fn letters_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, text: u32) -> Result<Reply, End> {
     if let Some(unit) = single(text) {
         let Ok(byte) = u8::try_from(unit) else {
-            return Err(unsupported(API, User32Case::UnmeasuredWideChar));
+            return Err(unsupported(api, User32Case::UnmeasuredWideChar));
         };
-        let Some(lowered) = lower_byte(ctx.core().code_page, byte) else {
-            return Err(unsupported(API, User32Case::Cp932DoubleByteOrUnmapped));
+        let Some(mapped) = letter_byte(ctx.core().code_page, letter, byte) else {
+            return Err(unsupported(api, User32Case::Cp932DoubleByteOrUnmapped));
         };
-        return Ok(Reply::Return(u32::from(lowered)));
+        return Ok(Reply::Return(u32::from(mapped)));
     }
-    rewrite(API, Mapping::Lower, Length::Terminated, ctx, [text, text])?;
+    rewrite(api, Mapping::Letter(letter), Length::Terminated, ctx, [text, text])?;
     Ok(Reply::Return(text))
+}
+
+/// CharLowerBuffA と CharUpperBuffA。
+///
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerBuffA・CharUpperBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn letters_buff_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) -> Result<Reply, End> {
+    if length == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if text == 0 {
+        return Err(unsupported(api, User32Case::UnmeasuredNullNonzeroLength));
+    }
+    rewrite(api, Mapping::Letter(letter), Length::Counted(length), ctx, [text, text])?;
+    Ok(Reply::Return(length))
+}
+
+/// CharLowerW と CharUpperW。
+///
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerW・CharUpperW と同じ答えと中身 (LCMapStringW と全ての単位で同じ) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, u32) -> Result<Reply, End>)]
+fn letters_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, text: u32) -> Result<Reply, End> {
+    if let Some(unit) = single(text) {
+        return Ok(Reply::Return(u32::from(letter.apply(unit))));
+    }
+    let Some(units) = read_units(ctx.process(), ctx.env(), text, Length::Terminated)? else {
+        return Err(unsupported(api, User32Case::UnreadableWritableMemory));
+    };
+    let data: Vec<u8> = units.iter().flat_map(|unit| letter.apply(*unit).to_le_bytes()).collect();
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(text), &data).or_fault()?.is_err() {
+        return Err(unsupported(api, User32Case::UnreadableWritableMemory));
+    }
+    Ok(Reply::Return(text))
+}
+
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    letters_a("CharLowerA", Letter::Lower, ctx, text)
 }
 
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CharLowerBuffA";
-    if length == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if text == 0 {
-        return Err(unsupported(API, User32Case::UnmeasuredNullNonzeroLength));
-    }
-    rewrite(API, Mapping::Lower, Length::Counted(length), ctx, [text, text])?;
-    Ok(Reply::Return(length))
+fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+    letters_buff_a("CharLowerBuffA", Letter::Lower, ctx, args)
 }
 
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "CharLowerW";
-    if let Some(unit) = single(text) {
-        return Ok(Reply::Return(u32::from(lower(unit))));
-    }
-    let Some(units) = read_units(ctx.process(), ctx.env(), text, Length::Terminated)? else {
-        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
-    };
-    let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(text), &data).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
-    }
-    Ok(Reply::Return(text))
+    letters_w("CharLowerW", Letter::Lower, ctx, text)
+}
+
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharUpperA と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    letters_a("CharUpperA", Letter::Upper, ctx, text)
+}
+
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharUpperBuffA と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+    letters_buff_a("CharUpperBuffA", Letter::Upper, ctx, args)
+}
+
+/// # 契約
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharUpperW と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写したものを書けなければ止める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    letters_w("CharUpperW", Letter::Upper, ctx, text)
 }
 
 /// # 契約
@@ -423,7 +527,9 @@ pub(super) fn japanese_byte_maps_hold(first: u8, second: u8) {
     assert_eq!(map(CodePage::Japanese, Mapping::ToChar, first), Some(first));
     assert_eq!(map(CodePage::Japanese, Mapping::ToOem, first), Some(first));
     let lowered = if first.is_ascii() { u8::try_from(lower(u16::from(first))).ok() } else { Some(first) };
-    assert_eq!(lower_byte(CodePage::Japanese, first), lowered);
+    assert_eq!(letter_byte(CodePage::Japanese, Letter::Lower, first), lowered);
+    let raised = if first.is_ascii() { u8::try_from(upper(u16::from(first))).ok() } else { Some(first) };
+    assert_eq!(letter_byte(CodePage::Japanese, Letter::Upper, first), raised);
     let step = match first {
         0 => 0,
         _ if cp932::is_lead(first) && second != 0 => 2,

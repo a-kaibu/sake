@@ -108,7 +108,7 @@ impl<B: Backing + Clone + PartialEq + core::fmt::Debug> Pair<B> {
                     between(self, round);
                 }
                 Exit::Trap(Trap::Privileged) => return round,
-                other @ (Exit::Budget | Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_)) => panic!("{other:?}"),
+                other @ (Exit::Budget | Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp) => panic!("{other:?}"),
             }
         }
     }

@@ -247,6 +247,6 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),
         // x87 の状態はブロックの外 (参照実行器) にある。命令の前で抜けて、参照実行器が実行する。
-        Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid => e.exit(Code::Interpret, eip),
+        Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid | Op::Rdtsc => e.exit(Code::Interpret, eip),
         }
 }

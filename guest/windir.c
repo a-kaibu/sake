@@ -5,6 +5,7 @@
  * - 足りる入れ物: 返す長さ、書いた名前 (CI の Windows 実機は C:\Windows)、終わりの区切りの有無、最後のエラー。
  * - 大きさ 0 と NULL、名前の長さちょうど (終わりの 0 が入らない)、1、名前の長さ + 1 の入れ物。
  * - Windows のディレクトリと、その下の temp (NScripter が "\temp\" を足す) がディレクトリとしてあるか。
+ * - システムのディレクトリ (GetSystemDirectoryA) も同じ入れ物で問い、ディレクトリとしてあるか。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -12,6 +13,7 @@
 
 IMPORT DWORD WINAPI GetWindowsDirectoryA(char *buffer, DWORD size);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
+IMPORT DWORD WINAPI GetSystemDirectoryA(char *buffer, DWORD size);
 
 #define MARK 1234u
 #define BIG 300u
@@ -72,6 +74,25 @@ void entry(void) {
     full[len + 6] = 0;
     SetLastError(MARK);
     result("attr.temp.slash", GetFileAttributesA(full));
+    SetLastError(MARK);
+    len = GetSystemDirectoryA(full, BIG);
+    result("sys.full", len);
+    line("sys.full.length_matches", len == length(full));
+    put("sys.full.text=");
+    put(full);
+    put("\r\n");
+    SetLastError(MARK);
+    result("sys.query", GetSystemDirectoryA(NULL, 0));
+    small[0] = 'Z';
+    SetLastError(MARK);
+    n = GetSystemDirectoryA(small, len);
+    result("sys.short", n);
+    line("sys.short.untouched", small[0] == 'Z');
+    SetLastError(MARK);
+    n = GetSystemDirectoryA(small, len + 1);
+    result("sys.exact", n);
+    SetLastError(MARK);
+    result("sys.attr", GetFileAttributesA(full));
     put("windir: exit\r\n");
     ExitProcess(42);
 }

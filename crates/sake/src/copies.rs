@@ -1,7 +1,7 @@
-//! イメージの書き込める節のページの、最初の書き込みまでの写し (Windows の copy-on-write)。
+//! イメージのページの、最初の書き込みまでの写し (Windows の copy-on-write)。
 //!
-//! Windows はイメージの書き込める節を、書くまで共有の写し (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY) として
-//! 置き、最初の書き込み (ゲストの命令でも、関数がゲストのバッファへ書くのでも、同じ値でも) でそのページを
+//! Windows はイメージのページを、書くまで共有の写しとして置き (書ける権限のページは PAGE_WRITECOPY・
+//! PAGE_EXECUTE_WRITECOPY と見せ、VirtualProtect で後から書ける権限にしたページも同じ。guest/vprotimg.golden)、最初の書き込み (ゲストの命令でも、関数がゲストのバッファへ書くのでも、同じ値でも) でそのページを
 //! 私有の PAGE_READWRITE・PAGE_EXECUTE_READWRITE に変える (guest/imgwrite.golden)。
 //!
 //! sake はそのページを kome では書いた後の権限で置き、まだ書いていないページをここに覚える。ページへの
@@ -71,7 +71,7 @@ impl Copies {
     /// ビットが立ったページの番号) を覚える。写しのページが無ければ何も覚えない。
     ///
     /// # 契約
-    /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
+    /// - 前: 立ったビットのページはイメージの置いたページ @caller
     /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.images
     ///

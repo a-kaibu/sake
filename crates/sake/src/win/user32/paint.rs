@@ -16,6 +16,7 @@ use crate::guest::Va;
 use crate::host::{Frame, Output};
 use crate::win::api::{TRUE, unsupported};
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::display::Release;
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Reply, access_violation, state};
 
@@ -99,9 +100,22 @@ fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
     Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: now, pixels })
 }
 
+/// GetDC・ReleaseDC で画面の DC を指すウィンドウか: NULL とデスクトップのウィンドウ (Windows 実機 guest/deskdc.golden:
+/// GetDC(GetDesktopWindow()) は画面の DC を返し、ReleaseDC(NULL, その DC) でも返せる)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `hwnd` が 0 か [`super::desktop::DESKTOP`] なら真 @kani(user_screen_window)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(super) const fn screen_window(hwnd: u32) -> bool {
+    hwnd == 0 || hwnd == super::desktop::DESKTOP
+}
+
 /// # 契約
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 ///
@@ -110,7 +124,7 @@ fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
 pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetDC";
-    if hwnd == 0 {
+    if screen_window(hwnd) {
         return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
@@ -127,8 +141,8 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
-/// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC、デスクトップのウィンドウへ返す CreateDCA の DC (Windows で測っていない) なら `End`
+/// - 後: CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して TRUE、消した後なら 0 と ERROR_DC_NOT_FOUND @test(sake::guests createdc::the_default_host_matches_windows)。画面の DC (hWnd が NULL かデスクトップのウィンドウ) なら消して TRUE。デスクトップのウィンドウへ画面の DC でもウィンドウの DC でもない (返した後の) DC を返すと、最後のエラーを変えずに 0 (guest/deskdc.golden)。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
 ///
@@ -136,9 +150,26 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
-    if hwnd == 0 && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
+    if hwnd == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc)) {
+        return match crate::win::gdi32::display::release_answer(display) {
+            Release::Keep => {
+                super::needs::release_display_dc(ctx, Hgdi(dc));
+                Ok(Reply::Return(TRUE))
+            }
+            Release::Fail(error) => ctx.fail(error, 0),
+            Release::Unmeasured => Err(unsupported(API, User32Case::ReleasedDisplayDc)),
+        };
+    }
+    let desktop = hwnd == super::desktop::DESKTOP;
+    if screen_window(hwnd) && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
         super::needs::discard_dc(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));
+    }
+    if desktop && super::needs::display_dc(ctx, Hgdi(dc)).is_some() {
+        return Err(unsupported(API, User32Case::DesktopDisplayDc));
+    }
+    if desktop && !ctx.dll().dcs.contains_key(&Hgdi(dc)) {
+        return Ok(Reply::Return(0));
     }
     match ctx.dll().dcs.get(&Hgdi(dc)).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner.0 == hwnd => {}

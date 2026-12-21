@@ -98,6 +98,13 @@ pub enum Then {
         /// 次に呼ぶ形式の番号。
         next: usize,
     },
+    /// EnumCalendarInfoA・EnumSystemLocalesA・EnumSystemLocalesEx の次の文字列 ([`crate::win::kernel32::text_calls`])。
+    Texts {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
+        rest: Vec<Vec<Arg>>,
+    },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
@@ -113,6 +120,31 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
+    /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
+    Fls {
+        /// 残りの関数と値。
+        pending: Vec<FlsCleanup>,
+        /// 呼び終えた後。
+        done: FlsDone,
+    },
+    /// DialogBoxParamA の続き ([`crate::win::user32::dialog::step`])。
+    Dialog {
+        /// 作っているダイアログ。
+        hwnd: Hwnd,
+        /// 戻ってきたメッセージ。
+        step: crate::win::user32::dialog::DialogStep,
+    },
+    /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`crate::win::user32::dialog::def_dlg_returned`])。
+    DefDlg {
+        /// ダイアログ。
+        hwnd: Hwnd,
+        /// メッセージ。
+        message: u32,
+        /// 引数。
+        wparam: u32,
+        /// 引数。
+        lparam: u32,
+    },
     /// DestroyWindow の続き。
     Destroy {
         /// 壊しているウィンドウ。
@@ -122,6 +154,33 @@ pub enum Then {
         /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
         done: u32,
     },
+}
+
+/// FLS の後始末の関数の呼び出し一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlsCleanup {
+    /// 後始末の関数 (`FlsAlloc` に渡したもの)。
+    pub function: u32,
+    /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
+    pub value: u32,
+}
+
+/// FLS の後始末を呼び終えた後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlsDone {
+    /// 関数 (`FlsFree`) の結果としてこの値を返す。
+    Return(u32),
+    /// スレッドかプロセスの終わりの続き。
+    End(Ending),
+}
+
+/// スレッドかプロセスの終わり (FLS の後始末の後に DLL へ知らせて終える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// DLL_THREAD_DETACH を知らせてスレッドをこの終了コードで終える。
+    Thread(u32),
+    /// DLL_PROCESS_DETACH を知らせてプロセスをこの終了コードで終える。
+    Process(u32),
 }
 
 /// 知らせ終えた後。
@@ -159,6 +218,10 @@ pub enum DestroyStep {
     Destroy,
     /// WM_NCDESTROY。
     NcDestroy,
+    /// 子孫 (親が先の順の `0` 番目) の WM_DESTROY。
+    ChildDestroy(u32),
+    /// 子を持たない最初の子孫の WM_NCDESTROY。
+    ChildNcDestroy,
 }
 
 /// ゲストの関数の呼び出し。

@@ -17,7 +17,7 @@ mod execute;
 mod ops;
 pub(crate) mod x87;
 mod sse;
-mod cpuid;
+pub mod cpuid;
 
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +129,9 @@ pub enum Exit {
     Trap(Trap),
     /// この実行器が扱わない命令。ゲストの誤りではない。状態は命令の前のままである。
     Unsupported(Unsupported),
+    /// RDTSC (2 バイト) に当たった。時計は実行器の外にあるので、状態は命令の前のままで、実行の統括が EDX:EAX を書いて
+    /// EIP を 2 進める。
+    TimeStamp,
 }
 
 /// 実行器から外 (API の呼び出し、スレッドの終わり) へ出る境界のアドレス範囲。
@@ -698,7 +701,7 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
         Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
-        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_))) => return Err(exit),
+        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp)) => return Err(exit),
     };
     if let Some(store) = done.store
         && let Err(exit) = store.write(bus)
@@ -753,7 +756,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)
-        | Exit::Unsupported(_) => 0,
+        | Exit::Unsupported(_)
+        | Exit::TimeStamp => 0,
     }
 }
 

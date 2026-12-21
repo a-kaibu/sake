@@ -4,7 +4,7 @@
 //! import として止まる。IUnknown の facade (実機は本体とは別のポインタを返す) は同じ表を指す —
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
-use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config};
+use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config, verify_certification};
 use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};
@@ -26,6 +26,26 @@ pub static IDIRECTSOUND: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", get_speaker_config)),
         Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", set_speaker_config)),
         Slot::Api(api!(Dsound, "IDirectSound::Initialize", initialize)),
+    ],
+};
+
+/// IDirectSound8 — IDirectSound の方法に VerifyCertification を足した表 (DirectSoundCreate8 の装置)。
+pub static IDIRECTSOUND8: Interface = Interface {
+    module: crate::win::api::Dll::Dsound,
+    name: "IDirectSound8",
+    slots: &[
+        Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
+        Slot::Api(api!(Dsound, "IDirectSound::AddRef", add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSound::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSound::CreateSoundBuffer", create_sound_buffer)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetCaps", get_device_caps)),
+        Slot::Api(api!(Dsound, "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetCooperativeLevel", set_cooperative_level)),
+        Slot::Api(api!(Dsound, "IDirectSound::Compact", compact)),
+        Slot::Api(api!(Dsound, "IDirectSound::GetSpeakerConfig", get_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::SetSpeakerConfig", set_speaker_config)),
+        Slot::Api(api!(Dsound, "IDirectSound::Initialize", initialize)),
+        Slot::Api(api!(Dsound, "IDirectSound8::VerifyCertification", verify_certification)),
     ],
 };
 
@@ -75,6 +95,38 @@ pub static IDIRECTSOUNDBUFFER: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", stop)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", unlock)),
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", restore)),
+    ],
+};
+
+/// IDirectSoundBuffer8 — IDirectSoundBuffer の方法に効果と資源の方法を足した表 (DirectSoundCreate8 の装置の二次バッファ)。
+pub static IDIRECTSOUNDBUFFER8: Interface = Interface {
+    module: crate::win::api::Dll::Dsound,
+    name: "IDirectSoundBuffer8",
+    slots: &[
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::AddRef", add_ref)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Release", release)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCaps", get_caps)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetCurrentPosition", get_current_position)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFormat", get_format)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetVolume", get_volume)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetPan", get_pan)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetFrequency", get_frequency)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::GetStatus", get_status)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Initialize", buffer_initialize)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Lock", lock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Play", play)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetCurrentPosition", set_current_position)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFormat", set_format)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetVolume", set_volume)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetPan", set_pan)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::SetFrequency", set_frequency)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Stop", stop)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Unlock", unlock)),
+        Slot::Api(api!(Dsound, "IDirectSoundBuffer::Restore", restore)),
+        Slot::Missing("IDirectSoundBuffer8::SetFX"),
+        Slot::Missing("IDirectSoundBuffer8::AcquireResources"),
+        Slot::Missing("IDirectSoundBuffer8::GetObjectInPath"),
     ],
 };
 

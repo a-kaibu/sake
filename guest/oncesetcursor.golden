@@ -1,0 +1,6 @@
+oncesetcursor: start
+arrow=0x00000001
+setcursor.error=0x000004d2
+setcursor.again.error=0x000004d2
+adjustex=0x00000001 error=0x00000000
+oncesetcursor: end

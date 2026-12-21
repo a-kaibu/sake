@@ -43,7 +43,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
-const MARK: u32 = 1234;
+pub const MARK: u32 = 1234;
 /// SM_CXSIZE (プロセスで最初の一度だけ最後のエラーを 0 にすると分かった番号。guest/metricfirst.c が最後に呼ぶ)。
 const SIZE_METRIC: i32 = 0x1E;
 /// guest/metricfirst.c の区切りが飛ばす番号 (SM_CXSIZE と SM_CXSMSIZE と、実行ごとに値が変わる 0x5D)。
@@ -69,7 +69,7 @@ fn signed(text: &str) -> Result<i32, String> {
 }
 
 /// `V error=E` を値と最後のエラーへ。
-fn value_error(text: &str) -> Result<(i32, u32), String> {
+pub fn value_error(text: &str) -> Result<(i32, u32), String> {
     let (value, error) = text.split_once(" error=").ok_or_else(|| format!("error の無い行: {text}"))?;
     Ok((signed(value)?, hex(error)?))
 }
@@ -447,7 +447,7 @@ fn written_words(text: &str) -> Result<Vec<u32>, String> {
 /// フォントの名前を 31 バイトに NUL で埋めた、バイト文字列の中身。
 fn padded_face(face: &str) -> String {
     let mut bytes = face.as_bytes().to_vec();
-    bytes.resize(31, 0);
+    bytes.resize(32, 0);
     bytes.iter().flat_map(|byte| std::ascii::escape_default(*byte)).map(char::from).collect()
 }
 

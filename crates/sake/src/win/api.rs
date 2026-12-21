@@ -42,6 +42,8 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// コモンコントロール。
+    Comctl32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
     /// DirectSound。
@@ -66,11 +68,15 @@ pub enum Dll {
     Version,
     /// 音・時計・ジョイスティック・MCI。
     Winmm,
+    /// Windows ソケット。
+    Ws2_32,
+    /// IME の入力文脈。
+    Imm32,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 13] = [Dll::Advapi32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm];
+    pub const ALL: [Dll; 16] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -80,6 +86,7 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Comctl32 => "comctl32",
             Dll::Ddraw => "ddraw",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
@@ -92,6 +99,8 @@ impl Dll {
             Dll::User32 => "user32",
             Dll::Version => "version",
             Dll::Winmm => "winmm",
+            Dll::Ws2_32 => "ws2_32",
+            Dll::Imm32 => "imm32",
         }
     }
 
@@ -106,6 +115,7 @@ impl Dll {
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
@@ -118,6 +128,8 @@ impl Dll {
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
+            Dll::Ws2_32 => &super::ws2_32::TABLES,
+            Dll::Imm32 => &super::imm32::TABLES,
         }
     }
 
@@ -249,8 +261,8 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 }
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
-/// (NScripter は oleaut32 を序数だけで import する)。
-pub static ORDINALS: [(Dll, u16, &str); 1] = [(Dll::Oleaut32, 418, "OleLoadPicture")];
+/// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
+pub static ORDINALS: [(Dll, u16, &str); 6] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
 
 /// import の記号 (名前か序数) の関数。
 ///

@@ -16,6 +16,7 @@ mod proofs;
 #[cfg(test)]
 mod cursor_tests;
 pub mod vtables;
+mod version;
 
 use std::collections::BTreeMap;
 
@@ -63,9 +64,22 @@ pub(crate) enum Kind {
     },
 }
 
+/// 装置を作った関数の版 (DirectSoundCreate は 7、DirectSoundCreate8 は 8)。8 の装置は IDirectSound8 の照会と
+/// VerifyCertification と 0x24 バイトの DSBUFFERDESC を受け、その装置のバッファは IDirectSoundBuffer8 の照会を受ける
+/// (Windows 実機 guest/dsound8.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Version {
+    /// DirectSoundCreate の装置。
+    Seven,
+    /// DirectSoundCreate8 の装置。
+    Eight,
+}
+
 /// IDirectSound の状態。
 #[derive(Debug)]
 pub(crate) struct Device {
+    /// 作った関数の版。
+    pub(crate) version: Version,
     /// 協調レベル (0 はまだ据えていない)。
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。
@@ -95,6 +109,8 @@ pub(crate) struct Notification {
 /// IDirectSoundBuffer の状態。
 #[derive(Debug)]
 pub(crate) struct Buffer {
+    /// 作った装置の版。
+    pub(crate) version: Version,
     /// 一次バッファか。
     pub(crate) primary: bool,
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。

@@ -14,6 +14,7 @@ fn gdi_rop3_bit() {
 
 /// kikizake GDI.ROP2.TRUTH と GDI.ROP2.ZERO。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_rop2_bit() {
     let mode: u32 = kani::any();
     kani::assume(mode <= 16);
@@ -38,6 +39,7 @@ fn gdi_rect_membership() {
 
 /// 有効な深さの必要十分条件を、符号つきの広い整数で照合する。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_restore_index() {
     let depth: usize = kani::any();
     let level: i32 = kani::any();
@@ -53,6 +55,7 @@ fn gdi_restore_index() {
 
 /// CreateBitmap・SetBitmapBits の白黒の行の幅: 偶数バイトで、幅のビットを収める最小の 16 ビットの倍数。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_mono_stride() {
     let width: u32 = kani::any();
     kani::assume(width <= u32::MAX - 15);
@@ -65,6 +68,7 @@ fn gdi_mono_stride() {
 
 /// TextOutA の長さの道: 負の長さ・既定のフォントの長さ 0・それ以外を、全ての u32 の長さで分ける。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_text_length() {
     use super::text::draw::{TextLength, text_length};
     let len: u32 = kani::any();
@@ -77,4 +81,123 @@ fn gdi_text_length() {
         TextLength::Draw
     };
     assert_eq!(text_length(len, stock), wanted);
+}
+
+/// GetTextFaceA のメモリのフォントの名前: NUL の前の ASCII の字はそのまま 1 バイトになり、ASCII でない字があれば拒む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_face_ascii() {
+    let units: [u16; 3] = kani::any();
+    let got = super::text::ascii_face(&units);
+    let end = if units[0] == 0 { 0 } else if units[1] == 0 { 1 } else if units[2] == 0 { 2 } else { 3 };
+    let ascii = (0..end).all(|at| units[at] < 0x80);
+    match got {
+        Some(bytes) => {
+            assert!(ascii);
+            assert_eq!(bytes.len(), end);
+            for at in 0..end {
+                assert_eq!(u16::from(bytes[at]), units[at]);
+            }
+        }
+        None => assert!(!ascii),
+    }
+}
+
+/// GetObjectA の消したフォント: DC に選んだままなら拒み、他は 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_deleted_font_object() {
+    let selected: bool = kani::any();
+    assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::win::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
+}
+
+/// SetMapMode の形: MM_TEXT は通し、0 と 9 以上は範囲の外、2 から 8 は拒む。任意の形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_map_mode_step() {
+    use super::attrs::{MapStep, map_mode_step};
+    let mode: u32 = kani::any();
+    let expected = match mode {
+        1 => Ok(MapStep::Text),
+        2..=8 => Err(crate::win::cases::Gdi32Case::MapModeUnmeasured),
+        _ => Ok(MapStep::OutOfRange),
+    };
+    assert_eq!(map_mode_step(mode), expected);
+}
+
+/// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_usage() {
+    use super::api::{DibUsage, dib_usage};
+    let usage: u32 = kani::any();
+    let expected = match usage {
+        0 => DibUsage::Rgb,
+        1 => DibUsage::Palette,
+        _ => DibUsage::Invalid,
+    };
+    assert_eq!(dib_usage(usage), expected);
+}
+
+/// DIBSECTION の残り: 色表のあるビット数は拒み、他は大きさ 40・正の高さ・行の幅と高さの積・解像度と色の数 0・section NULL。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_section_rest() {
+    use super::surface::Depth;
+    let pick: u8 = kani::any();
+    let depth = match pick % 7 {
+        0 => Depth::Indexed1,
+        1 => Depth::Indexed4,
+        2 => Depth::Indexed8,
+        3 => Depth::Rgb555,
+        4 => Depth::Rgb565,
+        5 => Depth::Rgb24,
+        _ => Depth::Rgb32,
+    };
+    let width: u32 = kani::any();
+    let height: u32 = kani::any();
+    let stride: u32 = kani::any();
+    match super::object::dib_section_rest(depth, width, height, stride) {
+        None => assert!(matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8)),
+        Some(rest) => {
+            assert!(!matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8));
+            assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
+            assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
+            assert_eq!(rest[5], stride.wrapping_mul(height));
+            assert!(rest[6] == 0 && rest[7] == 0 && rest[8] == 0 && rest[9] == 0 && rest[13] == 0 && rest[14] == 0);
+            assert_eq!(rest[4] == 3, matches!(depth, Depth::Rgb555 | Depth::Rgb565));
+        }
+    }
+}
+
+/// 中間調のパレットの表: 256 項目で、0 から 9 と 246 から 255 は旗 0、他は旗 PC_NOCOLLAPSE (4)。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_halftone_flags() {
+    let index: usize = kani::any();
+    kani::assume(index < 256);
+    let entries = &super::palette::HALFTONE_ENTRIES;
+    assert_eq!(entries.len(), 256);
+    let flags = entries[index] >> 24;
+    assert_eq!(flags, if index < 10 || index >= 246 { 0 } else { 4 });
+}
+
+/// 書体の列挙の名前の照合: 両方 NULL、または ASCII の大文字と小文字を除いて同じ 2 バイトまでの名前だけが合う。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gdi_font_name_matches() {
+    use crate::win::gdi32::text::fontlist::name_matches;
+    let known: [u8; 2] = kani::any();
+    let asked: [u8; 2] = kani::any();
+    let known_len: usize = kani::any();
+    let asked_len: usize = kani::any();
+    kani::assume(known_len <= 2 && asked_len <= 2);
+    let known = &known[..known_len];
+    let asked = &asked[..asked_len];
+    let fold = |byte: u8| if byte.is_ascii_uppercase() { byte + 32 } else { byte };
+    let same = known_len == asked_len && known.iter().zip(asked).all(|(a, b)| fold(*a) == fold(*b));
+    assert_eq!(name_matches(Some(known), Some(asked)), same);
+    assert!(name_matches(None, None));
+    assert!(!name_matches(None, Some(asked)));
+    assert!(!name_matches(Some(known), None));
 }

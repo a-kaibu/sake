@@ -5,3 +5,4 @@ SectionWait@4
 SectionWake@4
 TlsExpand@8
 PeekMessageHost@20
+ControlProc@16

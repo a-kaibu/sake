@@ -5,6 +5,9 @@
 //! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
 //! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -166,20 +169,54 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
+/// 隠れた枠つきのウィンドウを SW_SHOWDEFAULT で見せるときの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FramedShow {
+    /// メニューの行があり、WM_SIZE と WM_MOVE をまだ送っていない (guest/showframed.golden の列)。
+    MenuBar,
+    /// メニューの行が無く、WM_SIZE と WM_MOVE を作ったときに送った大きさ 0 のポップアップ (guest/showpopcap.golden の列)。
+    EmptyPopup,
+    /// メニューの行があり、WM_SIZE と WM_MOVE を送った後 (測っていない)。
+    AfterSizeMove,
+    /// メニューの行が無く、WM_SIZE と WM_MOVE をまだ送っていない (guest/showplain.golden の列: MenuBar から WM_UAHINITMENU を除いたもの)。
+    WithoutMenuBar,
+    /// メニューの行が無く、大きさがある (測っていない)。
+    PopupWithArea,
+}
+
+/// メニューの行の有無・WM_SIZE と WM_MOVE をまだ送っていないか・大きさが 0 かから、見せるときの形。
+///
+/// # 契約
+/// - 後: メニューの行があれば送っていないかで MenuBar か AfterSizeMove、無ければ送っていなければ WithoutMenuBar、送っていれば大きさ 0 なら EmptyPopup で他は PopupWithArea @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @kani(user_framed_show)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool, bool, bool) -> FramedShow)]
+#[must_use]
+pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedShow {
+    match (menu, size_pending, empty) {
+        (true, true, _) => FramedShow::MenuBar,
+        (true, false, _) => FramedShow::AfterSizeMove,
+        (false, true, _) => FramedShow::WithoutMenuBar,
+        (false, false, true) => FramedShow::EmptyPopup,
+        (false, false, false) => FramedShow::PopupWithArea,
+    }
+}
+
 /// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
 /// (guest/showframed.golden、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
 /// (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・
 /// フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、WM_UAHINITMENU、まだ送っていない WM_SIZE と WM_MOVE。
-/// Z 順の後ろの窓はどれも他のアプリのウィンドウ。見せた後で DWM の WM_DWMNCRENDERINGCHANGED (1) が投函される。
+/// Z 順の後ろの窓はどれも他のアプリのウィンドウ。DWM の WM_DWMNCRENDERINGCHANGED (1) は作ったときに投函してある
+/// (guest/movewin.golden)。
 /// ウィンドウは前面のアプリのウィンドウの後ろに出るので、カーソルの下のウィンドウは変わらず、マウスのメッセージは
 /// 作らない (Windows 実機: 画面の中央のカーソルがウィンドウの長方形の内でも WM_SETCURSOR・WM_MOUSEMOVE が来ない)。
 ///
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
-/// - 拒む: SW_SHOWDEFAULT の他、見えるウィンドウ、メニューの行の無いウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
-/// - 後: WM_DWMNCRENDERINGCHANGED を投函し、上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 拒む: SW_SHOWDEFAULT の他、見えるウィンドウ、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、送った後の大きさのあるメニューの行の無いウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
+/// - 後: 上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 投函するか WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
+/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
@@ -193,27 +230,43 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if window.visible {
         return Err(unsupported(API, User32Case::ShowVisibleFramed));
     }
-    if window.menu.is_none() {
-        return Err(unsupported(API, User32Case::ShowFramedWithoutMenuBar));
-    }
-    if !window.size_pending {
-        return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove));
+    let (width, height) = window.window.size();
+    match framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0) {
+        FramedShow::MenuBar | FramedShow::EmptyPopup | FramedShow::WithoutMenuBar => {}
+        FramedShow::AfterSizeMove => return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove)),
+        FramedShow::PopupWithArea => return Err(unsupported(API, User32Case::ShowFramedPopupWithArea)),
     }
     if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
+    let menu_bar = window.menu.is_some();
+    let size_pending = window.size_pending;
     let client = window.client;
     let (width, height) = client.size();
-    let time = crate::win::user32::TickCount::at(ctx.now());
-    let pt = ctx.dll().desktop.cursor;
-    let (user, core, env) = ctx.parts();
-    post(user, core.process, env, at.thread, Message { hwnd: handle.0, message: crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.size_pending = false;
     }
     let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let steps = vec![
+    if !menu_bar && !size_pending {
+        // 大きさの無いポップアップ: 描く所が無いので WM_NCPAINT・WM_ERASEBKGND を送らず、WM_SIZE と WM_MOVE は作ったときに
+        // 送ってある (Windows 実機 guest/showpopcap.golden)。
+        let steps = vec![
+            send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+            Step::Succeed,
+            send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
+            Step::Effect(Effect::Show(handle)),
+            send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
+            Step::Effect(Effect::ActivateBehind(handle)),
+            send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+            send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+            send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+            Step::FocusIfNone(handle),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
+        ];
+        return seq::run(ctx, at.thread, steps, Done::Value(0));
+    }
+    let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
@@ -227,10 +280,12 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
-        send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)),
-        Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
-        Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
     ];
+    // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
+    // (guest/showplain.golden)。
+    steps.extend(menu_bar.then_some(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT))));
+    steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
+    steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 

@@ -1,0 +1,33 @@
+//! IsProcessorFeaturePresent の番号の答え (`present`) と GetSystemInfo の系列とリビジョン
+//! (`level_and_revision`) の性質。CPU に依るビットの値そのものと Windows 実機との照合は guest/cpufeature.c・
+//! guest/sysmisc.c の縦断試験。
+
+use super::{Feature, bit, level_and_revision, present};
+
+#[kani::proof]
+#[kani::unwind(2)]
+fn processor_feature_rules() {
+    let feature: u32 = kani::any();
+    let answer = present(Feature(feature));
+    // 測った CPU に依らない番号と、表の外。
+    if feature >= 64 || feature == 11 {
+        assert!(!answer);
+    }
+    if feature == 9 || feature == 12 || feature == 23 {
+        assert!(answer);
+    }
+    let (value, at): (u32, u32) = (kani::any(), kani::any());
+    assert_eq!(bit(value, at), at < 32 && (value >> (at & 31)) & 1 == 1);
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn processor_level_revision() {
+    let signature: u32 = kani::any();
+    let (level, revision) = level_and_revision(signature);
+    let base_family = (signature >> 8) & 0xF;
+    let extended = if base_family == 0xF { (signature >> 20) & 0xFF } else { 0 };
+    assert_eq!(u32::from(level), base_family + extended);
+    let model = ((signature >> 4) & 0xF) | if base_family == 6 || base_family == 0xF { ((signature >> 16) & 0xF) << 4 } else { 0 };
+    assert_eq!(u32::from(revision), (model << 8) | (signature & 0xF));
+}

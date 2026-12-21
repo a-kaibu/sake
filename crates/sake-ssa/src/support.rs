@@ -48,6 +48,8 @@ pub enum Unlifted {
     Mmx,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
+    /// RDTSC (時計は実行の統括が持つ)。
+    Rdtsc,
 }
 }
 
@@ -109,5 +111,6 @@ pub const fn support(op: Op) -> Support {
         }
         Op::Mmx(_) => Support::Stops(Unlifted::Mmx),
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
+        Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
     }
 }

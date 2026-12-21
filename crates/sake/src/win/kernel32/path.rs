@@ -14,6 +14,7 @@ use crate::win::cases::Kernel32Case;
 use crate::host::HostPath;
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
+use crate::win::kernel32::codepage::{western, western_unit};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。
@@ -36,15 +37,15 @@ const fn forbidden(c: char) -> bool {
 /// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でないバイトは扱わない
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+/// - 拒む: 932 の置き換える変換が失敗するか、表の文字が代用対なら `Unsupported` (1252 は拒まない)
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は MultiByteToWideChar(1252, 0) と同じ表の文字 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Result<String, PathError>)]
 fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
     match code_page {
-        CodePage::Western if name.is_ascii() => Ok(name.iter().map(|byte| char::from(*byte)).collect()),
-        CodePage::Western => Err(PathError::Unsupported(Kernel32Case::NameNonAsciiIn1252)),
+        // 表の文字はどれも代用対でないので、置き換えは起きない。
+        CodePage::Western => Ok(String::from_utf16_lossy(&name.iter().map(|byte| western_unit(*byte)).collect::<Vec<u16>>())),
         CodePage::Japanese => {
             let mut text = String::with_capacity(name.len());
             let mut rest = name;
@@ -83,6 +84,25 @@ fn is_device(part: &str) -> bool {
 
 /// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
 pub const MAX_PATH_CHARS: usize = 259;
+
+/// Windows 実機で無いと測ったデバイスの名前 (SoftICE などのデバッガと監視の道具のドライバー、guest/devopen.golden・
+/// guest/devshare.golden)。ASCII の大文字で書く。
+const ABSENT_DEVICES: [&[u8]; 12] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b"ICEEXT", b"DBXSTAND", b"EXSTAND", b"TRW", b"FILEVXD", b"FILEMON", b"REGVXD", b"REGMON"];
+
+/// 名前 `name` がデバイスの名前空間 (`\\.\`、区切りは `\` か `/`) の、Windows 実機で無いと測ったデバイスか。
+///
+/// # 契約
+/// - 後: 区切り二つと `.` と区切りの後が [`ABSENT_DEVICES`] のどれか (ASCII の大文字と小文字を区別しない) なら真 @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows) @kani(absent_device_names)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::sig(fn(&[u8]) -> bool)]
+#[must_use]
+pub fn absent_device(name: &[u8]) -> bool {
+    // 残りの切れ端の型紙 (`[first, second, b'.', third, rest @ ..]`) は Flux が扱えないので、位置で読む。
+    let separator = |byte: u8| byte == b'\\' || byte == b'/';
+    let (Some(&first), Some(&second), Some(&dot), Some(&third), Some(rest)) = (name.first(), name.get(1), name.get(2), name.get(3), name.get(4..)) else { return false };
+    separator(first) && separator(second) && dot == b'.' && separator(third) && ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
+}
 
 /// Win32 のファイル名を解釈する。
 ///
@@ -178,8 +198,8 @@ pub struct FullName {
 /// 文字を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: そのコードページに無い文字は扱わない
-/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+/// - 拒む: そのコードページに無い文字は扱わない (最も近い文字への置き換えは測っていない)
+/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は表のそのままの対応 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&str, CodePage) -> Result<Vec<u8>, PathError>)]
@@ -187,7 +207,7 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         match code_page {
-            CodePage::Western => out.push(u8::try_from(c).ok().filter(u8::is_ascii).ok_or(PathError::Unsupported(Kernel32Case::Non1252AsciiChar))?),
+            CodePage::Western => out.push(u16::try_from(u32::from(c)).ok().and_then(western).ok_or(PathError::Unsupported(Kernel32Case::CharNotIn1252))?),
             CodePage::Japanese => {
                 let unit = u16::try_from(u32::from(c)).map_err(|_| PathError::Unsupported(Kernel32Case::CharOutsideBmp))?;
                 match encode(unit, false) {
@@ -205,7 +225,7 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
 ///
 /// # 契約
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
-/// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
@@ -214,8 +234,10 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
     let Some((last, parents)) = path.parts().split_last() else {
         return Err(PathError::Unsupported(Kernel32Case::RootFullName));
     };
-    let trailing = decode(name, code_page)?.ends_with(['\\', '/']);
-    let mut text = String::from("C:\\");
+    let decoded = decode(name, code_page)?;
+    let trailing = decoded.ends_with(['\\', '/']);
+    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
+    let mut text = String::from(if decoded.starts_with("c:") { "c:\\" } else { "C:\\" });
     for parent in parents {
         text.push_str(parent);
         text.push('\\');

@@ -643,6 +643,7 @@ impl Exec<'_> {
             | Op::Into
             | Op::Mmx(_)
             | Op::Cpuid
+            | Op::Rdtsc
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

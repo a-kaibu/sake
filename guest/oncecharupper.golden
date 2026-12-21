@@ -1,0 +1,4 @@
+oncecharupper: start
+upper.error=0x000004d2 text=SAKE.INI
+adjustex=0x00000001 error=0x00000000
+oncecharupper: end

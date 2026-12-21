@@ -24,7 +24,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-harness` | 試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない | `sake-cpu`、`sake-guestmem` |
 | `sake-guestbuild` | ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う) | (なし) |
 | `sake-crt` | C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす | `sake-guestbuild` |
-| `sake-testkit` | ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具) | `sake-guestbuild`、`serde`、`toml` |
+| `sake-testkit` | ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具) | `sake-guestbuild`、`serde`、`sha2`、`toml` |
 | `sake-rawread-ci` | Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない | `sake`、`sake-host-native`、`sake-testkit` |
 | `sake-lint` | 設計上の規則の検査 | `kome-contract`、`proc-macro2`、`quote`、`serde`、`syn`、`toml` |
 | `sake-census` | 生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う | `sake-ssa`、`sake-wasm`、`wasmparser` |

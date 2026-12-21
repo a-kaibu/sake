@@ -1,0 +1,6 @@
+rdtsc: start
+rdtsc.runs=0x00000001
+rdtsc.monotonic=0x00000001
+rdtsc.sleep=0x00000001
+cpuid.ext=0x00000001
+rdtsc: exit

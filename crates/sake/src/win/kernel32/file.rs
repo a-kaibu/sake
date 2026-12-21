@@ -1,8 +1,12 @@
-//! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile)。
+//! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile・SetEndOfFile)。
+//!
+//! SetEndOfFile (Windows 実機 guest/setend.golden): ファイルの長さを今の位置にする (縮めるか、0 で伸ばす)。位置は動かさず、
+//! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
+//! FALSE。
 
 use crate::win::cases::Kernel32Case;
 use kome::{
-    Deadline, Interruptible, IoLinks, WaitMode, WaitStart,
+    Deadline, Interruptible, IoId, IoLinks, IoOutcome, WaitMode, WaitStart,
 };
 
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -12,16 +16,18 @@ use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::Transfer;
+use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
+use crate::svc::files::{FileKey, Share};
 use sake_cpu::exec::Access;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetStdHandle", get_std_handle),
     api!(Kernel32, "ReadFile", read_file),
     api!(Kernel32, "WriteFile", write_file),
+    api!(Kernel32, "SetEndOfFile", set_end_of_file),
 ];
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
@@ -45,6 +51,43 @@ fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<R
         _ => return ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
     };
     Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
+/// - 拒む: 疑似ハンドル、ファイルでないカーネルのオブジェクトかコンソールかレジストリのハンドル (Windows で測っていない)、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED で FALSE。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置を変えず最後のエラーも変えずに TRUE @test(sake::guests setend::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "SetEndOfFile";
+    pseudo(API, handle)?;
+    let Some(object) = ctx.core().handles.get(Handle(handle)) else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    };
+    let key = match object {
+        Object::File(key) => key,
+        Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
+        Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => {
+            return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
+        }
+    };
+    let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+    if !open.writable() {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if open.busy() {
+        return Err(unsupported(API, Kernel32Case::ConcurrentSyncReadWrite));
+    }
+    let (token, len) = (open.token(), open.position());
+    let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Resize { file: token, len }), Some(key))? else {
+        return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
+    };
+    let direction = Direction::Resize { len };
+    Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), count: Va::new(0), error: None, fault: None, settled: false }))
 }
 
 /// 同期の読み書きの、向きごとに違う部分。
@@ -95,8 +138,6 @@ fn transfer(
     buffer_access: Access,
 ) -> Result<Reply, End> {
     let at = ctx.at();
-    let thread = ctx.thread();
-    let process = ctx.process();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
         return Err(unsupported(api, Kernel32Case::OverlappedGiven));
@@ -119,7 +160,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -162,24 +203,123 @@ fn transfer(
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
-    let io_done = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.io_done;
-    let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
+    let file = file_state.map(|(key, _, _)| key);
+    let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
+    Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+}
+
+/// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無い、終端の通知が要求の前に届いている、または kome の失敗なら `End`
+/// - 後: kome の要求か待機を作れなければ何も出さずに `None`。そうでなければ待機を登録してから要求を出し、ファイル `file` を転送中にし、要求をスレッドの待ちに結んで `Some` @test(short_transfers_are_continued_until_the_request_is_whole)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 要求を作った後で待機か発行の途中で止まる
+/// - 順序: 待機を登録してから要求を出す @test(short_transfers_are_continued_until_the_request_is_whole)
+///
+/// 篩型で絞らない: 要求はどの値でも (kome へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
+pub(in crate::win) fn issue(ctx: &mut Ctx<'_, '_, Kernel32>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let io_done = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.io_done;
+    let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return Ok(None) };
     // 待機を先に登録する。登録できなければ、要求はまだ出していないので取り下げられる。
     match or_limit(ctx.env().kernel.wait(thread, &[io_done], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {}
         Ok(WaitStart::Done(_)) => return Err(state("終端の通知が要求の前に届いている")),
         Err(_) => {
             ctx.env().kernel.release_io(io)?;
-            return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
+            return Ok(None);
         }
     }
     ctx.env().send(io, outgoing);
     ctx.env().kernel.issue_io(io)?;
-    let file = file_state.map(|(key, _, _)| key);
     if let Some(key) = file {
         ctx.parts().1.files.begin(key);
     }
-    let thread = ctx.thread();
     ctx.parts().1.transfers.insert(io, thread);
-    Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+    Ok(Some(io))
+}
+
+/// ファイル全体の読み込みを始めた結果 ([`read_whole`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Started {
+    /// ファイルが無い。
+    Missing,
+    /// 空のファイル (開いて閉じた)。
+    Empty,
+    /// 読み込みを出してスレッドを止めた: 要求と、開いたままのファイル。
+    Reading(IoId, FileKey),
+}
+
+/// ファイル全体の読み込みを始められない理由 (どれも Windows で測っていない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Unstarted {
+    /// 無いの他の理由で開けない (途中の無い道筋、ディレクトリ、アクセスの拒否)。
+    Unopenable,
+    /// 書くために開いているファイルと共有できない。
+    Shared,
+    /// 4 GiB を超える。
+    TooLarge,
+    /// kome の要求か待機を作れない。
+    NoResources,
+}
+
+/// 道筋 `path` のファイルを読むために開き、空でなければ全体の読み込みを出して呼び出し元のスレッドを止める
+/// (初期化ファイルとファイルのフォント)。読み終えたらスレッドの待ちの [`Pending::Whole`] で答える。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無い、または kome の失敗なら `End`
+/// - 後: 無いファイルは `Missing`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
+///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読み書きを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
+/// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(in crate::win) fn read_whole(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+        Ok(opened) => opened,
+        Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),
+        Err(_) => return Ok(Err(Unstarted::Unopenable)),
+    };
+    // Windows が読むときの共有の条件は測っていないので、読み書きを許して開いているものとだけ並べる。
+    let share = Share { read: true, write: true, delete: false };
+    if ctx.core().files.conflicts(path, true, false, share) {
+        ctx.env().host.close(opened.file);
+        return Ok(Err(Unstarted::Shared));
+    }
+    let Ok(len) = u32::try_from(opened.len) else {
+        ctx.env().host.close(opened.file);
+        return Ok(Err(Unstarted::TooLarge));
+    };
+    if len == 0 {
+        ctx.env().host.close(opened.file);
+        return Ok(Ok(Started::Empty));
+    }
+    let key = ctx.parts().1.files.insert(opened.file, path.clone(), true, false, share, opened.len);
+    let outgoing = Outgoing::Storage(Transfer::Read { file: opened.file, offset: 0, len });
+    let Some(io) = issue(ctx, outgoing, Some(key))? else {
+        let (_, core, env) = ctx.parts();
+        core.files.close(key, env.host);
+        return Ok(Err(Unstarted::NoResources));
+    };
+    Ok(Ok(Started::Reading(io, key)))
+}
+
+/// 全体を読んだ要求の終端 `outcome` と中身 `data` から、読んだバイトを取り出す。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない転送量か転送量より短い中身なら `End`
+/// - 後: 失敗か取消の終端、またはファイルの表の長さと違う転送量 (読む途中で変わった) なら `None`。他は読んだバイト @test(sake::guests profile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
+    let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
+    Ok((transferred == expected).then_some(whole))
 }

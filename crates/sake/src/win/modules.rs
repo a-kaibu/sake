@@ -39,6 +39,9 @@ pub(super) struct Module {
     pub(super) resources: crate::win::user32::resource::ModuleResources,
     /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(super) handlers: crate::pe::Handlers,
+    /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
+    /// (`DisableThreadLibraryCalls` で知らせなくなる)。
+    pub(super) thread_calls: bool,
 }
 
 impl Module {
@@ -64,6 +67,9 @@ pub(super) struct Library {
 
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
 const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
+
+/// Windows が覚えている kernelbase.dll のパス (大文字の綴り、guest/loadexw.golden の start.kernelbase.dll)。
+pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBASE.dll";
 
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
@@ -91,7 +97,8 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
         .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Cow::Owned(library.bytes.to_vec()) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        libraries.insert(name.to_owned(), Library { path: format!("{SYSTEM_DIR}{name}"), bytes: Cow::Borrowed(bytes) });
+        let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { format!("{SYSTEM_DIR}{name}") };
+        libraries.insert(name.to_owned(), Library { path, bytes: Cow::Borrowed(bytes) });
     }
     libraries
 }
@@ -187,7 +194,7 @@ impl Windows {
         let placed = self.place_image(env, image)?;
         let base = placed.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
+        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true });
         Ok(())
     }
 
@@ -306,7 +313,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: TLS の関数の表を読めなければ `End`
-    /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える
+    /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える。スレッドの初めと終わりは `DisableThreadLibraryCalls` した DLL を除く
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     ///
@@ -318,8 +325,15 @@ impl Windows {
             TlsReason::ProcessAttach | TlsReason::ProcessDetach => 1,
             TlsReason::ThreadAttach | TlsReason::ThreadDetach => 0,
         };
-        let dlls: Vec<(u32, u32, u32)> =
-            self.core.modules.iter().filter_map(|loaded| loaded.entry.map(|entry| (entry, loaded.base, reserved))).collect();
+        let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
+        let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
+        for loaded in &self.core.modules {
+            if let Some(entry) = loaded.entry
+                && (!thread || loaded.thread_calls)
+            {
+                dlls.push((entry, loaded.base, reserved));
+            }
+        }
         let tls: Vec<(u32, u32, u32)> = match self.core.tls {
             Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),
             None => Vec::new(),

@@ -7,8 +7,8 @@
 //! - first: 吉里吉里2 と同じ前置き (GetSystemMetrics を含む) の後の最初の SystemParametersInfoA。準備を GetSystemMetrics と
 //!   共にするので最後のエラーは変えず (1234)、他は同じ操作の get の行と同じでなければならない。
 //!
-//! guest/spifirst.golden (書き方は guest/spifirst.c) の行 `NAME=V` と `NAME.error=E` からは、プロセスで最初の user32 の関数と
-//! しての SystemParametersInfoA([`FIRST_ACTION`]) が最後のエラーを 0 にし (`spi`)、その後の最初の GetSystemMetrics が 0 に
+//! guest/spifirst.golden・spiwork.golden (書き方は guest/spifirst.c) の行 `NAME=V` と `NAME.error=E` からは、プロセスで最初の user32 の関数と
+//! しての SystemParametersInfoA([`FIRST_ACTIONS`]) が最後のエラーを 0 にし (`spi`)、その後の最初の GetSystemMetrics が 0 に
 //! しない (`metric`)、最初の SPI_GETNONCLIENTMETRICS が 0 にし (`nonclient`)、その後の最初の SM_CXSIZE が 0 にしない
 //! (`size`) ことを確かめ、`SPI_FIRST` を作る。
 //! - param: uiParam [`PARAM_MEASURED`] で読む。get の行と同じでなければならない。
@@ -32,8 +32,9 @@ const PARAM_MEASURED: u32 = 4;
 const FLAGS_MEASURED: u32 = 3;
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;
-/// guest/spifirst.c がプロセスで最初に呼ぶ操作 (SPI_GETWHEELSCROLLLINES)。
-const FIRST_ACTION: u32 = 0x68;
+/// プロセスで最初の user32 の関数として測った操作と、その golden の名前 (guest/spifirst.c は SPI_GETWHEELSCROLLLINES、
+/// guest/spiwork.c は SPI_GETWORKAREA)。
+pub const FIRST_ACTIONS: [(u32, &str); 2] = [(0x68, "spifirst"), (0x30, "spiwork")];
 
 /// guest/spifirst.golden の `NAME.error=E` の E。
 ///
@@ -83,7 +84,7 @@ fn words(words: &[u32]) -> String {
 /// # 契約
 /// - 拒む: 行の書き方の違い、モジュールの説明の確かめに合わない行、欠けた行なら `Err`
 /// - 後: `SPI_SIMPLE`・`SPI_FIRST`・`SPI_PARAMS`・`SPI_FLAGS`・`SPI_NULLS` と構造の中身の定数の Rust のソース
-pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, String> {
+pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Result<String, String> {
     let mut lines = BTreeMap::new();
     let mut order = Vec::new();
     for text in golden.lines() {
@@ -141,9 +142,11 @@ pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, Str
             _ => {}
         }
     }
-    match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
-        [0, MARK, 0, MARK] => first.push(format!("{FIRST_ACTION:#x}")),
-        errors => return Err(format!("SystemParametersInfoA と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
+    for (action, first_golden) in first_goldens {
+        match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
+            [0, MARK, 0, MARK] => first.push(format!("{action:#x}")),
+            errors => return Err(format!("SystemParametersInfoA({action:#x}) と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
+        }
     }
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
     let full = nonclient(&lines, &order)?;

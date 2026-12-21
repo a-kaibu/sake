@@ -55,6 +55,7 @@ fn kind(op: &Op) -> &'static str {
         Op::Sse(_) => "Sse",
         Op::Mmx(_) => "Mmx",
         Op::Cpuid => "Cpuid",
+        Op::Rdtsc => "Rdtsc",
     }
 }
 

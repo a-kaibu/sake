@@ -3,7 +3,7 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`HostPath`]) で同じファイルを見分ける。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::host::{FileToken, HostPath, Namespace};
 
@@ -106,9 +106,34 @@ pub struct Files {
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
     lengths: BTreeMap<HostPath, u64>,
+    /// FILE_ATTRIBUTE_TEMPORARY で作ったファイルの道筋 (sake の記憶域は属性を持たないので、実行の間だけ覚える)。
+    temporary: BTreeSet<HostPath>,
 }
 
 impl Files {
+    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つかを `temporary` にする (作ったときと消したとき)。
+    ///
+    /// # 契約
+    /// - 後: `temporary` なら `path` を覚え、偽なら忘れる @test(sake::guests tmpattr::the_default_host_matches_windows)
+    /// - 変える: self.temporary
+    /// - 失敗: 何も変えない @test(sake::guests tmpattr::the_default_host_matches_windows)
+    pub fn set_temporary(&mut self, path: HostPath, temporary: bool) {
+        if temporary {
+            self.temporary.insert(path);
+        } else {
+            self.temporary.remove(&path);
+        }
+    }
+
+    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つか。
+    ///
+    /// # 契約
+    /// - 後: [`Files::set_temporary`] で最後に覚えた値 (覚えていなければ偽) @test(sake::guests tmpattr::the_default_host_matches_windows)
+    #[must_use]
+    pub fn temporary(&self, path: &HostPath) -> bool {
+        self.temporary.contains(path)
+    }
+
     /// `path` を `read`・`write`・`share` で開くと、既に開いているものと共有の条件が衝突するか。
     ///
     /// # 契約
@@ -217,6 +242,21 @@ impl Files {
             *len = (*len).max(file.position);
         }
         self.sweep(key, storage);
+    }
+
+    /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば、その道筋の長さを `len` にする (位置はそのまま) @test(sake::guests setend::the_default_host_matches_windows)
+    /// - 変える: self.lengths
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
+    pub fn resize(&mut self, key: FileKey, len: u64) {
+        let Some(file) = self.open.get(&key) else { return };
+        if let Some(known) = self.lengths.get_mut(&file.path) {
+            *known = len;
+        }
     }
 
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。

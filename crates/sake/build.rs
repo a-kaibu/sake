@@ -9,18 +9,25 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
-//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
+//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と中間調のパレット (`OUT_DIR/halftone_table.rs`、build/halftone.rs) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/halftone.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
+//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports.golden から作る (build/exports.rs)。
+//! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作る (build/sortkey.rs)。
+//! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
-//! (932 の日本語の Windows の PC で測った出力) から作る (build/fontlist.rs)。
+//! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC) から作る (build/fontlist.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
+//! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
+//! 作る (build/localenames.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
+#[path = "build/exports.rs"]
+mod exports;
 #[path = "build/fontlist.rs"]
 mod fontlist;
 #[path = "build/literal.rs"]
@@ -29,14 +36,20 @@ mod literal;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
+#[path = "build/halftone.rs"]
+mod halftone;
 #[path = "build/indexed.rs"]
 mod indexed;
+#[path = "build/localenames.rs"]
+mod localenames;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/mixer.rs"]
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/sortkey.rs"]
+mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
 
@@ -46,6 +59,38 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+/// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書き、golden が変われば作り直すよう cargo に伝える。
+fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+    println!("cargo:rerun-if-changed={}", golden.display());
+    let table = generate(&fs::read_to_string(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+    fs::write(out.join(name), literal::readable(&table))?;
+    Ok(())
+}
+
+/// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙) から
+/// `OUT_DIR/fontlist_table.rs` に書き、読んだ三つのファイルを返す。
+fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
+    let fontenum = guest.join("fontenum.golden");
+    let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
+    let fontenum_932 = guest.join("fontenum.932.txt");
+    table.push_str(&fontlist::generate(&fs::read(&fontenum_932)?, 932, "_932").map_err(|error| format!("{}: {error}", fontenum_932.display()))?);
+    let fontfam = guest.join("fontfam.ja-golden");
+    table.push_str(&fontlist::generate_families(&fs::read(&fontfam)?).map_err(|error| format!("{}: {error}", fontfam.display()))?);
+    fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
+    Ok([fontenum, fontenum_932, fontfam])
+}
+
+/// SystemParametersInfoA の表を guest/spi.golden と、最初の呼び出しの golden ([`spi::FIRST_ACTIONS`]) から `OUT_DIR/spi_table.rs` に書く。
+fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn Error>> {
+    let mut first_goldens = Vec::new();
+    for (action, name) in spi::FIRST_ACTIONS {
+        first_goldens.push((action, fs::read_to_string(guest.join(format!("{name}.golden")))?));
+    }
+    let table = spi::system_parameters(&fs::read_to_string(parameters)?, &first_goldens).map_err(|error| format!("{}: {error}", parameters.display()))?;
+    fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
+    Ok(())
+}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
@@ -70,6 +115,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
     fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
+    emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
     fs::write(out.join("stock_table.rs"), literal::readable(&table))?;
@@ -77,32 +123,35 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
     fs::write(out.join("icons_table.rs"), literal::readable(&table))?;
     let parameters = guest.join("spi.golden");
-    let spifirst = guest.join("spifirst.golden");
-    let table = spi::system_parameters(&fs::read_to_string(&parameters)?, &fs::read_to_string(&spifirst)?).map_err(|error| format!("{}: {error}", parameters.display()))?;
-    fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
+    spi_table(&guest, &out, &parameters)?;
     let ctype = guest.join("ctype.golden");
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
+    let exports_golden = guest.join("exports.golden");
+    emit(&out, &exports_golden, "exports_table.rs", exports::generate)?;
+    let sortkey_golden = guest.join("sortkey.golden");
+    emit(&out, &sortkey_golden, "sortkey_table.rs", sortkey::generate)?;
+    let sortkey_932 = guest.join("sortkey932.txt");
+    emit(&out, &sortkey_932, "sortkey932_table.rs", sortkey::generate_932)?;
     let oemchar = guest.join("oemchar.golden");
-    let table = oem::generate(&fs::read_to_string(&oemchar)?).map_err(|error| format!("{}: {error}", oemchar.display()))?;
-    fs::write(out.join("oem_table.rs"), literal::readable(&table))?;
+    emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
-    let fontenum = guest.join("fontenum.golden");
-    let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
-    let fontenum_932 = guest.join("fontenum.932.txt");
-    table.push_str(&fontlist::generate(&fs::read(&fontenum_932)?, 932, "_932").map_err(|error| format!("{}: {error}", fontenum_932.display()))?);
-    fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
+    let [fontenum, fontenum_932, fontfam] = fontlist_tables(&guest, &out)?;
     let menu_golden = guest.join("menu.golden");
     let menu_rc = guest.join("menu.rc");
     let table = menu::generate(&fs::read_to_string(&menu_golden)?, &fs::read_to_string(&menu_rc)?).map_err(|error| format!("{}: {error}", menu_golden.display()))?;
     fs::write(out.join("menu_table.rs"), literal::readable(&table))?;
+    let localesex = guest.join("localesex.golden");
+    emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
+    let localedef = guest.join("localedef.golden");
+    emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
-    let table = mixer::generate(&fs::read_to_string(&mixer_golden)?).map_err(|error| format!("{}: {error}", mixer_golden.display()))?;
-    fs::write(out.join("mixer_table.rs"), literal::readable(&table))?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), sortkey_932, menu_golden.clone(), menu_rc.clone(), localesex.clone(), localedef.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, fontfam, parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -147,11 +196,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", ctype.display());
     println!("cargo:rerun-if-changed={}", casemap.display());
     println!("cargo:rerun-if-changed={}", oemchar.display());
+    println!("cargo:rerun-if-changed={}", exports_golden.display());
+    println!("cargo:rerun-if-changed={}", sortkey_golden.display());
     println!("cargo:rerun-if-changed={}", menu_golden.display());
     println!("cargo:rerun-if-changed={}", menu_rc.display());
+    println!("cargo:rerun-if-changed={}", localesex.display());
     println!("cargo:rerun-if-changed={}", mixer_golden.display());
     println!("cargo:rerun-if-changed={}", parameters.display());
-    println!("cargo:rerun-if-changed={}", spifirst.display());
+    for (_, name) in spi::FIRST_ACTIONS { println!("cargo:rerun-if-changed={}", guest.join(format!("{name}.golden")).display()); }
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
     println!("cargo:rerun-if-changed={}", guest.join("crt").display());
     println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());

@@ -4,6 +4,9 @@
 //! 比べる。CI の `windows` ジョブが実機の側を確かめる。
 
 pub mod synth;
+mod fonts;
+
+pub use fonts::{MACHINE_FONTS, machine_fonts};
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
@@ -16,15 +19,27 @@ pub struct JapaneseGolden(pub &'static [u8]);
 /// Shift_JIS の名前の縦断シナリオのゲストが日本語版 Windows 実機で書く標準出力。
 pub const SJISPATH_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/sjispath.ja-golden"));
 
+/// システムのメッセージの文を問うゲストが日本語版 Windows 実機 (808) で書く標準出力 (guest/formatmsg.c)。
+pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/formatmsg.ja-golden"));
+
+/// 地域を列挙するゲストが日本語版 Windows 実機 (808) で書く標準出力 (guest/locales.c)。地域にコードページの無い名前
+/// (Māori) だけが 1252 の出力と違う。
+pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 6] = [
+pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 12] = [
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
+    ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
+    ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
+    ("fontfam", JapaneseGolden(include_bytes!("../../../guest/fontfam.ja-golden"))),
+    ("fontfilew", JapaneseGolden(include_bytes!("../../../guest/fontfilew.ja-golden"))),
+    ("fontw", JapaneseGolden(include_bytes!("../../../guest/fontw.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
     ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
+    ("uilang", JapaneseGolden(include_bytes!("../../../guest/uilang.ja-golden"))),
 ];
 
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
@@ -53,6 +68,8 @@ pub struct Guest {
     pub exit: u32,
     /// sake (実ホスト) を動かす ANSI コードページ (無ければ sake の既定)。
     pub codepage: Option<u16>,
+    /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
+    pub sake: bool,
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

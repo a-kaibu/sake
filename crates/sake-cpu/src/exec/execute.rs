@@ -298,6 +298,7 @@ impl<B: Bus> Ctx<'_, B> {
                 }
                 Done::NOTHING
             }
+            Op::Rdtsc => return Err(Exit::TimeStamp),
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

@@ -12,8 +12,8 @@
  * - 送られたメッセージ (WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP) の DefWindowProcA の答え。
  * 受けたメッセージには受けたウィンドウ (`to=plain`・`to=menu`) を書く (MSG のウィンドウでなく渡したウィンドウが受ける)。
  *
- * 引数の一文字の手順は sake の試験だけが使う (実機の出力として比べない): `g` は灰色の項目の GetMenuState、`d` は灰色の
- * 最上段の項目を持つメニューの行を描かせ、`s` は Shift を押した後の TranslateAcceleratorA を行う。
+ * 引数の一文字の手順は sake の試験だけが使う (実機の出力として比べない): `d` は灰色の最上段の
+ * 項目を持つメニューの行を描かせ、`s` は Shift を押した後の TranslateAcceleratorA を行う。
  */
 #include "out.h"
 #include "user.h"
@@ -23,7 +23,6 @@ IMPORT int WINAPI TranslateAcceleratorA(HWND hwnd, HANDLE table, MSG *msg);
 IMPORT HANDLE WINAPI LoadMenuA(HINSTANCE instance, LPCSTR name);
 IMPORT HANDLE WINAPI GetMenu(HWND hwnd);
 IMPORT HANDLE WINAPI GetSubMenu(HANDLE menu, int position);
-IMPORT UINT WINAPI GetMenuState(HANDLE menu, UINT item, UINT flags);
 IMPORT BOOL WINAPI SetMenu(HWND hwnd, HANDLE menu);
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
@@ -122,9 +121,7 @@ static void cases(const char *kind, HWND hwnd, HANDLE table) {
 /* sake の試験だけが使う手順。どれも sake では対応範囲の外として止まるので、戻れば 43 で終わる。 */
 static void local(char mode, HINSTANCE instance, HWND plain, HWND menu, HANDLE table) {
     MSG msg;
-    if (mode == 'g') {
-        GetMenuState(GetMenu(menu), 106, 0);
-    } else if (mode == 'd') {
+    if (mode == 'd') {
         SetMenu(plain, LoadMenuA(instance, "GRAYBAR"));
         ShowWindow(plain, 10);
         DrawMenuBar(plain);

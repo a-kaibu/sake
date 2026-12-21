@@ -4,7 +4,9 @@
 //!
 //! Windows 実機 (guest/delphiapp.golden、題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ) で測った規則:
 //! - GetSystemMenu(FALSE) は何度呼んでも同じハンドルを返し、項目は SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・
-//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。
+//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。WS_OVERLAPPEDWINDOW の重なるウィンドウも同じ
+//!   (guest/sysmenuthick.golden)。GetMenuState は区切りが 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・
+//!   SC_CLOSE が 0x20000000、SC_MOVE・SC_SIZE が 0 (隠れた、最大化していないウィンドウでも SC_RESTORE は灰色にならない)。
 //! - DeleteMenu(MF_BYCOMMAND) は ID の項目を消して TRUE、無ければ FALSE。どちらも最後のエラーは変えない。
 //! - DeleteMenu(MF_BYPOSITION) (guest/killmenu.golden、NScripter の体験版のメニュー) は位置の項目を消して TRUE。ポップアップの
 //!   項目ならサブメニューを入れ子まで壊す。範囲の外と負の位置は FALSE。最後のエラーは変えず、メッセージは送らない。
@@ -35,12 +37,26 @@ pub static APIS: [Api; 4] = [
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
 pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
+/// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目 (SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE)。
+const PICTURED: [u16; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// MF_BYCOMMAND。
 const MF_BYCOMMAND: u32 = 0;
 /// MF_BYPOSITION。
 const MF_BYPOSITION: u32 = 0x0400;
+
+/// 番号 `id` のシステムメニューの項目 (0 は区切り)。
+///
+/// # 契約
+/// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u16) -> Item)]
+pub(in crate::win::user32) fn system_item(id: u16) -> Item {
+    let target = if id == 0 { Target::Separator(0) } else { Target::Command(id) };
+    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), data: 0, measured: false }
+}
 
 /// # 契約
 /// - 拒む: GetSystemMenu(TRUE)、無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
@@ -58,13 +74,13 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
-    if !crate::win::user32::frame::is_captioned_popup(window.style) {
+    if !crate::win::user32::frame::has_measured_system_menu(window.style) {
         return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
     }
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, grayed: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
+    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
@@ -73,8 +89,8 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
 }
 
 /// # 契約
-/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の区切りの ID・16 ビットを超える ID・無いメニューは `Unsupported`
-/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
+/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の 16 ビットを超える ID・無いメニューは `Unsupported`
+/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目 (区切りも。guest/menusep.golden の delete.id0) を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MF_BYPOSITION のメニューでないハンドルの最後のエラーを書く途中で止まる。メニューは変えない
 ///
@@ -84,9 +100,6 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
     const API: &str = "DeleteMenu";
     let deleted = match flags {
         MF_BYCOMMAND => {
-            if item == 0 {
-                return Err(unsupported(API, User32Case::SeparatorId));
-            }
             let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IdOver16Bits))?;
             if ctx.dll().menus.get(menu).is_none() {
                 return Err(unsupported(API, User32Case::UnmeasuredMissingMenu));

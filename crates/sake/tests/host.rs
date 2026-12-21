@@ -67,6 +67,7 @@ mod host {
         prop_oneof![
             (any::<u64>(), any::<u32>()).prop_map(|(offset, len)| Transfer::Read { file: FileToken(1), offset, len }),
             (any::<u64>(), prop::collection::vec(any::<u8>(), 0..48)).prop_map(|(offset, data)| Transfer::Write { file: FileToken(1), offset, data: Payload::new(data) }),
+            any::<u64>().prop_map(|len| Transfer::Resize { file: FileToken(1), len }),
         ]
     }
 
@@ -75,12 +76,16 @@ mod host {
         match transfer {
             Transfer::Read { len, .. } => u64::from(*len),
             Transfer::Write { data, .. } => u64::try_from(data.bytes().len()).unwrap_or(u64::MAX),
+            // 長さを変える要求はバイトを運ばない。
+            Transfer::Resize { .. } => 0,
         }
     }
 
     fn offset(transfer: &Transfer) -> u64 {
         match transfer {
             Transfer::Read { offset, .. } | Transfer::Write { offset, .. } => *offset,
+            // 長さを変える要求は位置を持たない。
+            Transfer::Resize { .. } => 0,
         }
     }
 

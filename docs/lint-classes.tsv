@@ -9,6 +9,7 @@ ARCH004-mutable-globals	意味
 ARCH005-unsafe	意味	
 ARCH006-test-isolation	意味	
 agents-env	体裁	AGENTS.md の節の形
+apc-free	意味	
 api-ledger	意味	
 api-shadow	番人	処理の関数は名前を引数 api で受ける。規則は同じ名前を const API で書き直すことを止める
 architecture-doc	意味	
@@ -22,6 +23,7 @@ codepage-measured	意味
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
+crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
@@ -59,6 +61,7 @@ link-table-owner	意味
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
+merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験
@@ -73,6 +76,7 @@ no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
 oracle-tests	意味	
+own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める

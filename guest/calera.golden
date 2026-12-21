@@ -1,0 +1,10 @@
+calera: start
+enum calendar=0x00000001 type=0x00000004: returned=0x00000001 calls=0x00000001
+enum calendar=0x00000003 type=0x00000001: returned=0x00000001 calls=0x00000001
+enum calendar=0x00000003 type=0x00000004: returned=0x00000001 error=0x00000000 calls=0x00000005
+enum calendar=0x00000003 type=0x00000004: returned=0x00000001 calls=0x00000005
+enum calendar=0x00000003 type=0x00000003: returned=0x00000001 calls=0x00000005
+enum calendar=0xffffffff type=0x00000004: returned=0x00000001 calls=0x00000007
+enum calendar=0x00000003 type=0x00000004: returned=0x00000001 error=0x0000162e calls=0x00000005
+enum calendar=0xffffffff type=0x00000003: returned=0x00000001 error=0x0000162e calls=0x00000005
+calera: end

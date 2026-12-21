@@ -1,4 +1,4 @@
-//! カーソル: CreateCursor・DestroyCursor・GetCursor・SetCursor と、ポインタの位置を比べる PtInRect。
+//! カーソル: CreateCursor・DestroyCursor・GetCursor・SetCursor・ShowCursor と、ポインタの位置を比べる PtInRect。
 //!
 //! 今のカーソルはスレッドごとに持つ (guest/cursor.golden の Windows 実機: 始めの GetCursor は NULL で
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
@@ -19,11 +19,12 @@ use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
 /// カーソルの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "CreateCursor", create_cursor),
+    api!(User32, "ShowCursor", show_cursor),
     api!(User32, "DestroyCursor", destroy_cursor),
     api!(User32, "GetCursor", get_cursor),
-    api!(User32, "SetCursor", set_cursor),
+    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
     api!(User32, "PtInRect", pt_in_rect),
 ];
 
@@ -70,6 +71,23 @@ pub struct Cursors {
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
+    /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
+    shown: BTreeMap<ThreadId, i32>,
+}
+
+/// カーソルの表示の数の始め (Windows 実機 guest/showcursor.golden: 最初の ShowCursor(FALSE) は -2)。
+pub const FIRST_SHOWN: i32 = -1;
+
+/// ShowCursor の後の表示の数: 見せるなら 1 増やし、隠すなら 1 減らす (32 ビットで回る)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `show` なら `count + 1`、他は `count - 1` (32 ビットで回る) @kani(user_cursor_shown_after)
+///
+/// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
+#[flux_rs::spec(fn(i32, bool) -> i32)]
+pub const fn shown_after(count: i32, show: bool) -> i32 {
+    if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
 
 impl Cursors {
@@ -219,6 +237,21 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
     }
     cursors.cursors.remove(&handle);
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 呼んだスレッドの表示の数を [`shown_after`] で変えて新しい数を返す。最後のエラーは変えない (Windows 実機 guest/showcursor.golden) @test(sake::guests showcursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let count = ctx.dll_mut().cursors.shown.entry(at.thread).or_insert(FIRST_SHOWN);
+    *count = shown_after(*count, show != 0);
+    Ok(Reply::Return(count.cast_unsigned()))
 }
 
 /// # 契約

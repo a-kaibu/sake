@@ -20,10 +20,14 @@ use env::abi;
 pub mod gdi32;
 pub mod geom;
 mod division;
+mod exports;
 pub mod pixels;
 mod mpr;
+mod ws2_32;
+mod imm32;
 pub mod shell32;
 pub mod version;
+pub mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
@@ -189,6 +193,11 @@ pub enum Direction {
     },
     /// ゲストの内容を書き出す。
     Write,
+    /// ファイルの長さを変える (SetEndOfFile)。転送量を書く先は無い。
+    Resize {
+        /// 新しい長さ。
+        len: u64,
+    },
 }
 
 /// スレッドが止まっている理由。
@@ -234,6 +243,35 @@ pub enum Pending {
         /// 終端したか。
         settled: bool,
     },
+    /// ファイル全体の読み込み ([`Whole`] の関数)。終端したら中身で答える。
+    Whole {
+        /// kome の要求。
+        io: IoId,
+        /// 読んでいるファイル (答えたら閉じる)。
+        file: FileKey,
+        /// 読み終えたら答える関数の種類。
+        reader: Whole,
+        /// 終端したときに決まった答え。
+        answer: Option<Answered>,
+    },
+}
+
+/// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whole {
+    /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
+    Profile,
+    /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
+    FontFile,
+}
+
+/// 決まった答え: 戻り値と最後のエラー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Answered {
+    /// 戻り値。
+    pub value: u32,
+    /// 最後のエラー。
+    pub error: WinError,
 }
 
 /// 生きているスレッドの状態。
@@ -303,10 +341,16 @@ pub struct Windows {
     advapi32: advapi32::Advapi32,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// ws2_32 の状態 (始めた数)。
+    ws2_32: ws2_32::Ws2_32,
+    /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
+    imm32: imm32::Imm32,
     /// shell32 の状態 (無い)。
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
     version: version::Version,
+    /// comctl32 の状態。
+    comctl32: comctl32::Comctl32,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
 }
@@ -470,10 +514,14 @@ impl Windows {
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
             mpr: mpr::Mpr,
+            ws2_32: ws2_32::Ws2_32::default(),
+            imm32: imm32::Imm32::default(),
             shell32: shell32::Shell32,
             version: version::Version,
+            comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
         };
+        win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
         win.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));

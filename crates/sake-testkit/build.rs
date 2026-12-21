@@ -44,6 +44,10 @@ struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     own: bool,
+    /// golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows のジョブは実機だけで動かし、
+    /// crates/sake/tests/<name>.rs が表として使う)。own のゲストだけが持てる。
+    #[serde(default)]
+    measured_only: bool,
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
     #[serde(default = "behaviors_default")]
     behaviors: bool,
@@ -79,6 +83,9 @@ fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
             if wanted != guest.join(format!("{}.{suffix}", entry.name)).is_file() {
                 return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
             }
+        }
+        if entry.measured_only && !entry.own {
+            return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));
         }
         if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{}.rs", entry.name)).is_file()) {
             return Err(format!("{}: {} は own なのに crates/sake/tests/{}.rs が無い", path.display(), entry.name, entry.name));
@@ -132,9 +139,10 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage}, sake: {} }},",
             literal(name),
             literal(&file),
+            !entry.measured_only,
         )?;
     }
     let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();
@@ -159,7 +167,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 13] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "version", "shell32", "mpr", "dsound"];
+const DLLS: [&str; 15] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "version", "shell32", "mpr", "dsound", "ws2_32", "imm32"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;

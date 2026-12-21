@@ -21,6 +21,11 @@ fixed.inside=0x00000001 error=0x000004d2
 fixed.destroy=0x00000001 error=0x000004d2
 smallmax.nonzero=0x00000001 error=0x000004d2
 smallmax.destroy=0x00000001 error=0x000004d2
+raises.nonzero=0x00000001 error=0x000004d2
+raises.alloc=0x00000001 error=0x000004d2
+raises.realloc=0x00000001 error=0x000004d2
+raises.free=0x00000001 error=0x000004d2
+raises.destroy=0x00000001 error=0x000004d2
 free=0x00000001 error=0x000004d2
 destroy.other=0x00000001 error=0x000004d2
 destroy=0x00000001 error=0x000004d2

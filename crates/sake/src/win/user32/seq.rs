@@ -21,6 +21,7 @@ use kome::ThreadId;
 
 use super::retrieve::Retrieve;
 use super::{Hwnd, input};
+use super::control::OwnControl;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
@@ -125,6 +126,8 @@ pub enum Param {
         hwnd: Hwnd,
         /// 枠を変える前のクライアントの長方形 (画面の座標)。
         client: super::Rect,
+        /// 後ろの窓 (WINDOWPOS の hwndInsertAfter)。
+        after: u32,
         /// SWP_* の組。
         flags: u32,
     },
@@ -189,6 +192,18 @@ impl Send {
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
+
+    /// 手続きが ControlProc のままのコントロールへ、値の引数で、結果を使わない。
+    ///
+    /// # 契約
+    /// - 後: 値の引数で、結果を確かめない送る段 (受けるのは ControlProc) @test(sake::guests dialog::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(OwnControl, u32, u32, u32) -> Send)]
+    pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
+        Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
+    }
 }
 
 /// 状態を変える段。
@@ -208,6 +223,8 @@ pub enum Effect {
     Deactivate,
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
     Arranged,
+    /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
+    Invalidate(Hwnd),
     /// 更新の領域を空にする (描き直しを済ませた)。
     Validate(Hwnd),
     /// メニューの行を、非活性の色で (`inactive`) か活性の色で描いたことにする (UAHMENU の旗)。
@@ -216,6 +233,15 @@ pub enum Effect {
         menu: u32,
         /// 非活性の色で描くか。
         inactive: bool,
+    },
+    /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
+    Unplace(Hwnd),
+    /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
+    ExStyle {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい拡張様式。
+        value: u32,
     },
 }
 
@@ -238,6 +264,8 @@ pub enum Step {
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
+    /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
+    Error(crate::win::error::WinError),
 }
 
 /// 送り終えたときの続き。
@@ -409,6 +437,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
                 Vec::new()
             }
+            Step::Error(error) => {
+                ctx.set_last_error(error)?;
+                Vec::new()
+            }
         };
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         for step in expanded.into_iter().rev() {
@@ -499,7 +531,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 dc = Some(handle);
                 Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
-            Param::Framed { hwnd, client, flags } => {
+            Param::Framed { hwnd, client, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let moved = (window.client.left, window.client.top) != (client.left, client.top);
                 let sized = window.client.size() != client.size();
@@ -508,7 +540,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                     (true, true) => flags,
                     (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
-                let value = WindowPos { hwnd, after: 0, rect: position(window.window), flags };
+                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -555,7 +587,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -568,7 +600,12 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
-            Ok(vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)), Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0))])
+            let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
+            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
+            if super::needs::ime_detached(ctx, hwnd) {
+                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
+            }
+            Ok(vec![context, set_focus])
         }
     }
 }
@@ -604,7 +641,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
-        Done::Destroy { hwnd, done } => super::api::destroy_hidden(ctx, hwnd, done),
+        Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),

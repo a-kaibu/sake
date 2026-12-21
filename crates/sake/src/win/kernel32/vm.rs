@@ -99,9 +99,11 @@ pub const MEM_PRIVATE: u32 = 0x2_0000;
 pub const MEM_IMAGE: u32 = 0x100_0000;
 /// PAGE_EXECUTE_WRITECOPY (イメージの確保の時の権限)
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
+/// PAGE_WRITECOPY
+const PAGE_WRITECOPY: u32 = 0x08;
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
-const USER_LIMIT: u32 = 0x7FFE_FFFF;
+pub(super) const USER_LIMIT: u32 = 0x7FFE_FFFF;
 /// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
 /// 確保の先頭。VirtualQuery は [`HIGH_FIRST`] から [`HIGH_END`] の前までを、この先頭の予約だけの確保
 /// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。
@@ -188,6 +190,23 @@ pub enum Protect {
     Invalid,
     /// 対応範囲に無い指定。
     Unsupported(Kernel32Case),
+}
+
+/// 確定したページの `VirtualQuery` の見え方の `PAGE_*`。イメージのまだ書いていないページは、書ける権限なら
+/// 書くまでの写し (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)、書けない権限ならその権限 (guest/vprotimg.golden の
+/// header.rw・header.back・data.ro)。
+///
+/// # 契約
+/// - 拒む: 五つの指定のどれの権限でもなければ内部の状態の誤り
+/// - 後: 書くまでの写しで書ける権限なら [`copy_protect`]、そうでなければ権限の `PAGE_*` @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
+#[flux_rs::sig(fn(Shown) -> Result<u32, End>)]
+fn shown_protect(shown: Shown) -> Result<u32, End> {
+    if shown.copy && shown.prot.allows(kome::Access::Write) {
+        return Ok(copy_protect(shown.prot));
+    }
+    Ok(PageProtect::from_prot(shown.prot).ok_or(state("PAGE_* に無い権限"))?.value())
 }
 
 /// `PAGE_*` の値を解釈する。
@@ -453,6 +472,25 @@ impl Windows {
         }
     }
 
+    /// `addr` を含む、`VirtualProtect` が権限を変えられる確保 (VirtualAlloc の領域と実行ファイル・DLL の
+    /// イメージ) の先頭と長さ。
+    ///
+    /// # 契約
+    /// - 拒む: VirtualAlloc の領域でもイメージでもない確保の中なら `End`
+    /// - 後: `addr` を含む VirtualAlloc の領域かイメージの先頭と長さ。どの確保にも入らなければ `None` @test(sake::guests vprotimg::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: アドレスはゲストの値で、u32 の全ての値をとる
+    #[flux_rs::sig(fn(&Self, &str, u32) -> Result<Option<(u32, u32)>, End>)]
+    fn protectable_region(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
+        match self.allocation_of(addr) {
+            None => Ok(None),
+            Some((base, Allocation { len, protect: _, origin: Origin::Virtual | Origin::Image })) => Ok(Some((base, len))),
+            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
+                Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
+            }
+        }
+    }
+
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
     ///
     /// # 契約
@@ -691,14 +729,14 @@ impl Windows {
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let next = page.wrapping_add(size);
-        if allocation.origin == Origin::Image && self.core.patched_pages.range(page..=next).next().is_some() {
-            // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
+        if allocation.origin == Origin::Image && self.core.patched_pages.range(page..next).next().is_some() {
+            // 置くときに再配置で書き換えた書き込めるページを Windows がどう答えるかは測っていない (import の表へ書いた
+            // ページは書いたページと同じ PAGE_READWRITE。guest/imgiat.golden)。
             return Err(unsupported(Kernel32Case::RelocatedWritablePage));
         }
         let (mem_state, protect) = match state_of {
             None => (MEM_RESERVE, 0),
-            Some(Shown { prot, copy: true }) => (MEM_COMMIT, copy_protect(prot)),
-            Some(Shown { prot, copy: false }) => (MEM_COMMIT, PageProtect::from_prot(prot).ok_or(state("PAGE_* に無い権限"))?.value()),
+            Some(shown) => (MEM_COMMIT, shown_protect(shown)?),
         };
         Ok(Ok(BasicInfo { base: page, allocation: allocation_base, allocation_protect: allocation.protect, size, state: mem_state, protect, kind }))
     }
@@ -715,9 +753,10 @@ impl Windows {
     #[flux_rs::spec(fn(&Self, &Env, Pages) -> Result<(Option<Shown>, u32), End>)]
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Shown>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
+        let looks = head.map(shown_protect).transpose()?;
         while at < pages.end {
             let (committed, next) = self.mapping_run(env, at, pages.end)?;
-            if committed != head {
+            if committed.map(shown_protect).transpose()? != looks {
                 break;
             }
             at = next;
@@ -891,8 +930,8 @@ impl Windows {
     /// `VirtualProtect`。成功すれば、変える前の先頭のページの権限 (`PAGE_*`)。
     ///
     /// # 契約
-    /// - 拒む: 扱わない権限か確保なら `End`
-    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
+    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     ///
@@ -900,27 +939,33 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
-        let page_protect = match protect(protect_value) {
-            Protect::Valid(page_protect) => page_protect,
-            Protect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
-            Protect::Unsupported(case) => return Err(End::Unsupported(Unsupported::Api { api: API, case: case.into() })),
+        let image = self.allocation_of(addr).is_some_and(|(_, allocation)| allocation.origin == Origin::Image);
+        let page_protect = match (protect(protect_value), protect_value) {
+            (Protect::Valid(page_protect), _) => page_protect,
+            // イメージのページの書くまでの写しの指定は、書いた後の権限で置き、まだ書いていないページは写しのまま
+            // 見せる (guest/vprotimg.golden の data.writecopy・data.after_write・text.exec_writecopy)。
+            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_WRITECOPY) if image => PageProtect::ReadWrite,
+            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_EXECUTE_WRITECOPY) if image => PageProtect::ExecuteReadWrite,
+            (Protect::Invalid, _) => return Ok(Err(WinError::INVALID_PARAMETER)),
+            (Protect::Unsupported(case), _) => return Err(End::Unsupported(Unsupported::Api { api: API, case: case.into() })),
         };
         if size == 0 {
             return Ok(Err(WinError::INVALID_PARAMETER));
         }
         let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-        let Some((base, len)) = self.region_of(API, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+        let Some((base, len)) = self.protectable_region(API, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
         if !pages.within(base, len) {
             return Ok(Err(WinError::INVALID_ADDRESS));
         }
         let runs = self.runs(env, pages)?;
-        let mut old = None;
-        for (_run, committed) in &runs {
-            let Some(prot) = committed else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-            if old.is_none() {
-                old = Some(PageProtect::from_prot(*prot).ok_or(state("PAGE_* に無い権限"))?.value());
-            }
+        if runs.iter().any(|(_, committed)| committed.is_none()) {
+            return Ok(Err(WinError::INVALID_ADDRESS));
         }
+        // 前の権限は先頭のページの見え方 (書くまでの写しなら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。
+        let old = match self.mapping_run(env, pages.first, pages.end)? {
+            (Some(shown), _) => shown_protect(shown)?,
+            (None, _) => return Ok(Err(WinError::INVALID_ADDRESS)),
+        };
         for (run, committed) in runs {
             let Some(current) = committed else { return Ok(Err(WinError::INVALID_ADDRESS)) };
             if current != page_protect.prot() {
@@ -928,7 +973,7 @@ impl Windows {
                 or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
-        Ok(Ok(old.unwrap_or(0)))
+        Ok(Ok(old))
     }
 
     /// 新しい領域を予約する。`commit` なら全体を確定する。

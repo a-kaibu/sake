@@ -1,0 +1,45 @@
+commctl: start
+module=0x00000001
+ordinal17_is_init_common_controls=0x00000001
+init.error=0x000004d2
+ex.ok returned=0x00000001 error=0x000004d2
+ex.all returned=0x00000000 error=0x000004d2
+ex.unknown_bits returned=0x00000001 error=0x000004d2
+ex.zero_kinds returned=0x00000001 error=0x000004d2
+ex.small returned=0x00000000 error=0x000004d2
+ex.big returned=0x00000000 error=0x000004d2
+ex.bit00 returned=0x00000001 error=0x00000582
+ex.bit01 returned=0x00000001 error=0x00000582
+ex.bit02 returned=0x00000001 error=0x00000582
+ex.bit03 returned=0x00000001 error=0x00000582
+ex.bit04 returned=0x00000001 error=0x00000582
+ex.bit05 returned=0x00000001 error=0x00000582
+ex.bit06 returned=0x00000001 error=0x00000582
+ex.bit07 returned=0x00000001 error=0x00000582
+ex.bit08 returned=0x00000001 error=0x000004d2
+ex.bit09 returned=0x00000001 error=0x000004d2
+ex.bit10 returned=0x00000001 error=0x000004d2
+ex.bit11 returned=0x00000001 error=0x000004d2
+ex.bit12 returned=0x00000001 error=0x000004d2
+ex.bit13 returned=0x00000001 error=0x000004d2
+ex.bit14 returned=0x00000000 error=0x000004d2
+ex.bit15 returned=0x00000000 error=0x000004d2
+ex.bit16 returned=0x00000000 error=0x000004d2
+ex.bit17 returned=0x00000000 error=0x000004d2
+ex.bit18 returned=0x00000000 error=0x000004d2
+ex.bit19 returned=0x00000000 error=0x000004d2
+ex.bit20 returned=0x00000000 error=0x000004d2
+ex.bit21 returned=0x00000000 error=0x000004d2
+ex.bit22 returned=0x00000000 error=0x000004d2
+ex.bit23 returned=0x00000000 error=0x000004d2
+ex.bit24 returned=0x00000000 error=0x000004d2
+ex.bit25 returned=0x00000000 error=0x000004d2
+ex.bit26 returned=0x00000000 error=0x000004d2
+ex.bit27 returned=0x00000000 error=0x000004d2
+ex.bit28 returned=0x00000000 error=0x000004d2
+ex.bit29 returned=0x00000000 error=0x000004d2
+ex.bit30 returned=0x00000000 error=0x000004d2
+ex.bit31 returned=0x00000001 error=0x000004d2
+ex.win95 returned=0x00000001 error=0x00000582
+ex.standard returned=0x00000000 error=0x000004d2
+commctl: end

@@ -22,6 +22,21 @@ fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<
     data.get(..crate::guest::host_len(done)).map(Some).ok_or(state("転送量より短い内容"))
 }
 
+/// RDTSC の刻みの周波数 (1 GHz)。実機の周波数は CPU ごとに違い、ゲームは時計と比べて測る (BGI は 1 秒の
+/// timeGetTime の間の差を 1000000 で割って MHz にする) ので、決まった値を名乗る。
+pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
+
+/// 時刻 `now` の RDTSC の値。
+///
+/// # 契約
+/// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
+#[flux_rs::spec(fn(kome::Instant) -> u64)]
+pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
+    now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
+}
+
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
 ///
 /// # 契約
@@ -171,6 +186,20 @@ impl Windows {
         self.resume(env, thread, frame, low)
     }
 
+    /// スレッド `thread` が RDTSC に当たった (CPU は命令の前の状態)。時刻の刻みの数を EDX:EAX に書いて次の命令へ進める。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: EDX:EAX を kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] の 1 GHz で刻む数。時刻とともに減らない)、EIP を RDTSC の次 (2 バイト先) にして実行待ちへ戻す @test(sake::guests rdtsc::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — レジスタを書いた後でスレッドを続けられずに止まる @test(sake::guests rdtsc::the_default_host_matches_windows)
+    pub fn time_stamp(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+        self.quiet_ended(env)?;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let frame = Frame { ret: cpu.eip.wrapping_add(2), esp: cpu.reg(Reg::Esp) };
+        self.resume64(env, thread, frame, time_stamp_count(env.kernel.now()))
+    }
+
     /// 登録してあった待機の結果が確定した。
     ///
     /// # 契約
@@ -226,6 +255,16 @@ impl Windows {
                     None => self.resume(env, thread, frame, 1),
                 }
             }
+            Pending::Whole { io, file: _, reader: _, answer } => {
+                let Some(answer) = answer else { return Err(state("答えの決まっていないファイル全体の読み込みの待機が解けた")) };
+                if !matches!(outcome, WaitOutcome::Signaled { .. }) {
+                    return Err(state("ファイル全体の読み込みの待機が合図の他で解けた"));
+                }
+                env.kernel.release_io(io)?;
+                self.core.transfers.remove(&io);
+                self.set_last_error(env, thread, answer.error)?;
+                self.resume(env, thread, frame, answer.value)
+            }
         }
     }
 
@@ -234,7 +273,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
-    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量と最後のエラーと例外を待ちに書いて、終端したと覚える @test(short_transfers_are_continued_until_the_request_is_whole)
+    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (長さを変える要求は書かない) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
@@ -248,6 +287,16 @@ impl Windows {
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
         let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (eip, pending) = (entry.cpu.eip, entry.pending);
+        if let Some((Pending::Whole { io: waited, file, reader, answer: None }, frame)) = pending {
+            let at = api::At { thread, eip };
+            let answer = match reader {
+                Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+            };
+            let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+            entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
+            return Ok(());
+        }
         let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
@@ -279,12 +328,20 @@ impl Windows {
         if error.is_some() {
             done = 0;
         }
-        let count_written = abi::write_u32(process, env, count, done).or_fault()?;
+        let count_written = match direction {
+            Direction::Resize { .. } => Ok(()),
+            Direction::Read { .. } | Direction::Write => abi::write_u32(process, env, count, done).or_fault()?,
+        };
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         entry.pending = Some((Pending::Transfer { io: waited, direction, file, count, error, fault: fault.or(kept), settled: true }, frame));
         if let Some(key) = file {
+            if let Direction::Resize { len } = direction
+                && error.is_none()
+            {
+                self.core.files.resize(key, len);
+            }
             self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
         }
         Ok(())
@@ -313,6 +370,18 @@ impl Windows {
                 self.core.files.end(key, 0, false, env.host);
             }
         }
+        if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
+            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+            self.core.transfers.remove(&io);
+            match reader {
+                Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
+                Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+            }
+            if answer.is_none() {
+                self.core.files.end(file, 0, false, env.host);
+                self.core.files.close(file, env.host);
+            }
+        }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
             super::kernel32::sync::abandon(&mut self.kernel32, cs)?;
         }
@@ -321,6 +390,7 @@ impl Windows {
         }
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
+        self.kernel32.fls.forget(thread);
         let (queue, props) = self.user32.thread_exited(thread);
         super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
         if alive {
@@ -395,6 +465,8 @@ impl Windows {
         self.core.records.clear();
         self.kernel32.allocations.clear();
         self.core.transfers.clear();
+        self.kernel32.profile_reads.clear();
+        self.gdi32.font_reads.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }

@@ -108,6 +108,30 @@ impl Periods {
         let next = (due / interval).saturating_add(1).saturating_mul(interval.get());
         Instant::from_nanos(next.saturating_sub(TICK_PHASE_NANOS))
     }
+
+    /// 期限 `due` の待機可能タイマが通知する時刻: `due` 以後 (同じ時刻を含む) の最初の時計の割り込み
+    /// (guest/waittimer.golden、808 の guest/waitgrid の測り)。
+    ///
+    /// # 契約
+    /// - 後: 位相を足した `due` を割り込みの間隔で切り上げた割り込みの時刻 @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_expiry_on_the_grid)
+    ///
+    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
+    #[must_use]
+    #[flux_rs::spec(fn(&Periods, Instant) -> Instant)]
+    pub fn expiry(&self, due: Instant) -> Instant {
+        Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
+    }
+}
+
+/// [`Periods::expiry`] の計算: 位相を足した `due` を `interval` で切り上げ、位相を戻したナノ秒。
+///
+/// # 契約
+/// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
+#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
+pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
+    due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
 /// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。

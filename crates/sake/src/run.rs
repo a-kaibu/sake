@@ -37,7 +37,7 @@ mod slice;
 
 pub use executor::{Executor, Metered, Reference};
 pub use slice::{Pause, Requests, Slice, Wait};
-pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
+pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -663,7 +663,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
@@ -682,21 +682,19 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let frame = match ran.exit {
             Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
-            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Frame::Phase(Phase::Exception),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
         let captured = match ran.exit {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
-            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => None,
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => None,
         };
         let mut env = self.env();
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
-            Exit::Fault(MemFault { addr, access, cause: _ }) => {
-                let violation = Violation { addr, access: crate::win::touch(access) };
-                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(violation) })
-            }
+            Exit::Fault(MemFault { addr, access, cause: _ }) => win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(Violation { addr, access: crate::win::touch(access) }) }),
+            Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();

@@ -69,6 +69,7 @@ void entry(void) {
     HANDLE heap;
     HANDLE other;
     HANDLE fixed;
+    HANDLE raising;
     BYTE *a;
     BYTE *b;
     BYTE *c;
@@ -138,6 +139,21 @@ void entry(void) {
         SetLastError(MARK);
         result("smallmax.destroy", (DWORD)HeapDestroy(fixed));
     }
+
+    SetLastError(MARK);
+    raising = HeapCreate(4, 0, 0);
+    result("raises.nonzero", raising != NULL);
+    SetLastError(MARK);
+    c = (BYTE *)HeapAlloc(raising, 0, 64);
+    result("raises.alloc", c != NULL);
+    fill(c, 64, 7);
+    SetLastError(MARK);
+    c = (BYTE *)HeapReAlloc(raising, 0, c, 4096);
+    result("raises.realloc", c != NULL && same(c, 64, 7));
+    SetLastError(MARK);
+    result("raises.free", (DWORD)HeapFree(raising, 0, c));
+    SetLastError(MARK);
+    result("raises.destroy", (DWORD)HeapDestroy(raising));
 
     SetLastError(MARK);
     result("free", (DWORD)HeapFree(heap, 0, b));

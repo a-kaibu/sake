@@ -675,6 +675,48 @@ contract = "今の多バイトのコードページで下位の 8 ビットが�
 verified = ["mbcs.golden: start.lead.81, lead.81, lead.181, lead.41, leads"]
 
 [[function]]
+module = "msvcrt"
+name = "floor"
+contract = "x 以下の最大の整数。±0・無限大・整数はそのまま。NaN は静かにして返し errno を EDOM。"
+verified = ["floatlib.golden: floor.01, floor.03, floor.18, floor.20, floor.22, floor.27"]
+
+[[function]]
+module = "msvcrt"
+name = "ceil"
+contract = "x 以上の最小の整数 (負の小数は -0 になりうる)。±0・無限大・整数はそのまま。NaN は静かにして返し errno を EDOM。"
+verified = ["floatlib.golden: ceil.03, ceil.05, ceil.19, ceil.21, ceil.27"]
+
+[[function]]
+module = "msvcrt"
+name = "ldexp"
+contract = "x * 2^exp を 80 ビットで求めて double へ丸める (非正規化数の範囲は 0 へ向けて切り捨て)。あふれれば符号つきの無限大と ERANGE、消えて 0 になっても errno は変えない。±0 と無限大はそのまま、NaN は静かにして EDOM。"
+verified = ["floatlib.golden: ldexp.02.10, ldexp.03.02, ldexp.03.04, ldexp.18.00, ldexp.20.00, ldexp.23.09, ldexp.26.07"]
+
+[[function]]
+module = "msvcrt"
+name = "frexp"
+contract = "x を [0.5, 1) の仮数と 2 の指数に分ける。±0 は +0 と指数 0、非正規化数も正規化して数える。無限大は NaN の不定値と EDOM と指数 -1、NaN は静かにして EDOM と指数 -1。"
+verified = ["floatlib.golden: frexp.01, frexp.01.exp, frexp.02, frexp.02.exp, frexp.18, frexp.18.exp, frexp.20, frexp.20.exp"]
+
+[[function]]
+module = "msvcrt"
+name = "_ftol"
+contract = "ST(0) を 0 へ向けて切り捨てた 64 ビットの整数を EDX:EAX に返して ST(0) を取り除き、制御語は呼ぶ前に戻す。範囲の外と NaN は 0x8000000000000000。"
+verified = ["floatlib.golden: ftol.027f.09, ftol.027f.15, ftol.0e7f.27, ftol.007f.24"]
+
+[[function]]
+module = "msvcrt"
+name = "_CIpow"
+contract = "ST(1) を x、ST(0) を y として取り除き、pow(x, y) を ST(0) に積む。NaN が先 (y が 0 でも EDOM)、y が 0 なら 1、y が無限大・x が無限大・x が ±0 (y < 0 は ERANGE)・負の x と整数でない y (EDOM) の規則を Windows 実機どおりに分け、他は呼び出し側の精度で 2^(y log2|x|) を求めて double へ丸める (非正規化数は切り捨て、あふれれば ERANGE)。"
+verified = ["floatlib.golden: pow.00.03, pow.02.10, pow.03.06, pow.04.06, pow.11.02, pow.12.06, pow.13.03, pow.r"]
+
+[[function]]
+module = "msvcrt"
+name = "_adjust_fdiv"
+contract = "Pentium の FDIV の誤りを避けるかの印 (DATA)。0。"
+verified = ["floatlib.golden: adjust_fdiv"]
+
+[[function]]
 module = "kernelbase"
 name = "EnterCriticalSection"
 contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
@@ -715,6 +757,12 @@ module = "kernelbase"
 name = "GetCurrentProcessId"
 contract = "ゲストに見せるプロセス ID (0 でない 4 の倍数で、いつも同じ。スレッドの ID と違う。最後のエラーは変えない)。"
 verified = ["procid.golden: id.nonzero, id.align, id.again, id.thread"]
+
+[[function]]
+module = "kernelbase"
+name = "IsDebuggerPresent"
+contract = "TEB が指す PEB の BeingDebugged の 1 バイトを返す (sake はデバッガを付けないので 0)。最後のエラーは変えない。export の番地には読める命令がある。"
+verified = ["trialmisc.golden: debugger"]
 
 [[function]]
 module = "kernelbase"

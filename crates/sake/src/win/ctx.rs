@@ -311,6 +311,18 @@ impl FromArg for Va {
     }
 }
 
+/// ゲストが渡した入れ物の大きさ (バイトか要素の数)。数としての意味は処理の関数が決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Capacity(pub(crate) u32);
+
+impl FromArg for Capacity {
+    /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
+    #[flux_rs::sig(fn(u32) -> Capacity)]
+    fn from_arg(raw: u32) -> Self {
+        Capacity(raw)
+    }
+}
+
 impl FromArg for Hwnd {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)

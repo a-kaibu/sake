@@ -14,7 +14,7 @@ use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!(User32, "SetRect", set_rect),
+    api!(User32, "SetRect", set_rect, crate::win::api::FirstUse::CALLED),
     api!(User32, "SetRectEmpty", set_rect_empty),
     api!(User32, "CopyRect", copy_rect),
     api!(User32, "InflateRect", inflate_rect),

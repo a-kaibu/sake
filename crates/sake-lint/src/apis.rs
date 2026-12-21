@@ -51,7 +51,7 @@ pub(crate) fn api_rows(code: &str) -> Vec<(String, &str)> {
             let rest = code.get(at.saturating_add(found.len())..)?;
             let (dll, rest) = rest.split_once(',')?;
             let dll = dll.trim();
-            if dll.is_empty() || !dll.chars().all(|c| c.is_ascii_alphanumeric()) || !dll.starts_with(|c: char| c.is_ascii_uppercase()) {
+            if dll.is_empty() || !dll.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || !dll.starts_with(|c: char| c.is_ascii_uppercase()) {
                 return None;
             }
             let name = rest.trim_start().strip_prefix('"')?.split_once('"')?.0;
@@ -181,5 +181,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replacen("\"User32Case::Broadcast\", \"User32Case::SendToOtherThreadWindow\"", "\"User32Case::Broadcast\"", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
+        // 名前に `_` のある DLL (ws2_32) の表の行も読む。
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"WSAStartup\"", "name = \"WSAStartupEx\"", 1)),
     ],
 };

@@ -45,6 +45,7 @@ mod quiet;
 mod teb_offsets;
 mod listed;
 mod outputs;
+mod leftovers;
 mod owned;
 mod payload;
 mod mutants;
@@ -64,6 +65,7 @@ mod oracle_tests;
 mod rounding;
 mod block_limit;
 mod decode_once;
+mod apc_free;
 mod miss_links;
 mod kept_links;
 mod test_targets;
@@ -147,6 +149,11 @@ impl Repo {
                     text
                 };
                 self.files.insert(path, text.into());
+            } else if path.ends_with(".ja-golden") {
+                // 日本語版 Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
+                // UTF-8 でないバイトを置き換えて持つ。
+                let bytes = std::fs::read(entry.path())?;
+                self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
             }
         }
         Ok(())

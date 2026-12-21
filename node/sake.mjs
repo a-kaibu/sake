@@ -261,6 +261,16 @@ export class Sake {
           return -BigInt(storageError(error));
         }
       },
+      host_resize: (token, len) => {
+        const fd = this.files.get(token);
+        if (fd === undefined) return NOT_FOUND;
+        try {
+          fs.ftruncateSync(fd, Number(len));
+          return 0;
+        } catch (error) {
+          return storageError(error);
+        }
+      },
       host_now: () => process.hrtime.bigint() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,

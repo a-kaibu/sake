@@ -31,6 +31,21 @@ typedef struct {
     HANDLE error;
 } StartupInfo;
 IMPORT void WINAPI GetStartupInfoA(StartupInfo *info);
+typedef struct {
+    DWORD cb;
+    unsigned short *reserved;
+    unsigned short *desktop;
+    unsigned short *title;
+    DWORD x, y, x_size, y_size, x_chars, y_chars, fill;
+    DWORD flags;
+    unsigned short show;
+    unsigned short reserved2_size;
+    void *reserved2;
+    HANDLE input;
+    HANDLE output;
+    HANDLE error;
+} StartupInfoW;
+IMPORT void WINAPI GetStartupInfoW(StartupInfoW *info);
 
 static long WINAPI first_filter(void *pointers) {
     (void)pointers;
@@ -138,12 +153,49 @@ static void startup(void) {
     line("startup.output", (DWORD)(info.output == GetStdHandle(STD_OUTPUT_HANDLE)));
 }
 
+/* 0 で終わる UTF-16 の文字列が、0 で終わる 1 バイトの文字列 (ASCII) を 1 文字ずつ広げたものと同じか。 */
+static DWORD widened(const unsigned short *wide, const char *narrow) {
+    int i;
+    if (wide == NULL || narrow == NULL) {
+        return 0;
+    }
+    for (i = 0; narrow[i] != 0; i++) {
+        if (wide[i] != (unsigned char)narrow[i]) {
+            return 0;
+        }
+    }
+    return wide[i] == 0;
+}
+
+/* GetStartupInfoW: 欄は A 版と同じ形で、デスクトップの名前と題は A 版の文字列を広げた UTF-16 (別の場所)。 */
+static void startup_wide(void) {
+    StartupInfo narrow;
+    StartupInfoW info;
+    DWORD *words = (DWORD *)&info;
+    int i;
+    for (i = 0; i < (int)(sizeof(info) / sizeof(DWORD)); i++) {
+        words[i] = 0xCCCCCCCCu;
+    }
+    GetStartupInfoA(&narrow);
+    SetLastError(1234);
+    GetStartupInfoW(&info);
+    line("startupw.error", GetLastError());
+    line("startupw.cb", info.cb);
+    line("startupw.desktop_widened", widened(info.desktop, narrow.desktop));
+    line("startupw.title_widened", widened(info.title, narrow.title));
+    line("startupw.desktop_apart", (DWORD)((void *)info.desktop != (void *)narrow.desktop));
+    line("startupw.std_handles", info.flags & 0x100u);
+    line("startupw.output", (DWORD)(info.output == GetStdHandle(STD_OUTPUT_HANDLE)));
+    line("startupw.layout", (DWORD)(info.x == narrow.x && info.y == narrow.y && info.x_size == narrow.x_size && info.y_size == narrow.y_size && info.x_chars == narrow.x_chars && info.y_chars == narrow.y_chars && info.fill == narrow.fill && info.flags == narrow.flags && info.show == narrow.show && info.input == narrow.input && info.error == narrow.error));
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("modules: start\r\n");
     modules();
     filters();
     startup();
+    startup_wide();
     put("modules: done\r\n");
     ExitProcess(42);
 }

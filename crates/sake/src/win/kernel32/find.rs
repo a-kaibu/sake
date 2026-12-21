@@ -4,7 +4,7 @@
 //! - 名前の最後の部分は型紙 (`*`・`?` を NT の型紙にした DOS の決まり。[`crate::win::kernel32::path::matches`])。根でない
 //!   ディレクトリは `.`・`..` が先、その後は NTFS の名前の順 (大文字にして比べる)。名前は置かれた綴りのまま。
 //! - 見つかれば WIN32_FIND_DATAA を書いて検索のハンドルを返し、最後のエラーは変えない。属性はファイルが
-//!   FILE_ATTRIBUTE_ARCHIVE、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
+//!   FILE_ATTRIBUTE_ARCHIVE (FILE_ATTRIBUTE_TEMPORARY で作ったものはそれも)、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
 //!   GetFileAttributesA と同じ)。8.3 の別名は空 (CI の実機は 8.3 の名前を作らない)。dwReserved0 は実機が決まった値を
 //!   書かないので 0。三つの時刻は、sake の記憶域が時刻を持たないので今の時刻 (実機で作ったばかりのファイルの時刻は
 //!   今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
@@ -13,21 +13,37 @@
 //! - FindNextFileA は次を書いて TRUE (最後のエラーは変えない)、終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。
 //! - FindClose は TRUE (最後のエラーは変えない)、閉じたハンドルをもう一度閉じると FALSE と ERROR_NOACCESS。
 //!
-//! 測っていない使い方 (根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、閉じたハンドルの
+//! 測っていない使い方 (ファイルの中を探す道筋、閉じたハンドルの
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
 
+
+/// ディレクトリ `dir` の中の名前 `entry` の、畳んだ道筋 (開いているファイルの表と属性の鍵)。
+///
+/// # 契約
+/// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
+#[flux_rs::spec(fn(&HostPath, &str) -> HostPath)]
+fn entry_path(dir: &HostPath, entry: &str) -> HostPath {
+    let mut parts = dir.parts().to_vec();
+    parts.push(entry.to_owned());
+    HostPath::new(parts).folded()
+}
+
+#[cfg(kani)]
+mod proofs;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
+use crate::win::kernel32::folders::{FILE_ATTRIBUTE_DIRECTORY, file_attribute_bits, read_name};
 use crate::win::kernel32::path::{PathError, encode_text, matches, ntfs_order, search};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{ListedKind, StorageError};
+use crate::host::{HostPath, ListedKind, StorageError};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -118,9 +134,21 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
 
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
 ///
+/// 一覧の先頭に置く `.` と `..` の数。
+///
 /// # 契約
-/// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
-/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
+/// - 後: 根のディレクトリは 0 (Windows 実機 guest/rootfind.golden)、他は 2 (guest/findfile.golden) @test(sake::guests rootfind::the_default_host_matches_windows) @kani(find_dot_entries)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool) -> usize)]
+#[must_use]
+pub const fn dot_entries(root: bool) -> usize {
+    if root { 0 } else { 2 }
+}
+
+/// # 契約
+/// - 拒む: 名前の誤りは `Fail`。ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
+/// - 後: 合うものの並び (空もある。根のディレクトリには `.`・`..` が無い @test(sake::guests rootfind::the_default_host_matches_windows))。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か記憶域で止まる
 ///
@@ -146,15 +174,11 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
     };
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
     let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
-    let root = wanted.dir.parts().is_empty();
-    if root && dots.iter().any(|(dot, _)| matches(&wanted.pattern, dot)) {
-        return Err(unsupported(API, Kernel32Case::PatternMatchesRootDots));
-    }
+    // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
+    // のどれも、C:\Windows\*.* と違って一つも返さない)。
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
-    if !root {
-        all.extend(dots);
-    }
+    all.extend(dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty())));
     all.extend(listed.into_iter().map(|entry| (entry.name, entry.kind)));
     for (entry, kind) in all {
         if !matches(&wanted.pattern, &entry) {
@@ -162,7 +186,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         }
         let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
         let (attributes, len) = match kind {
-            ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
+            ListedKind::File { len } => (file_attribute_bits(ctx.core().files.temporary(&entry_path(&wanted.dir, &entry))), len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
         };
         found.push(Found { name, attributes, len });

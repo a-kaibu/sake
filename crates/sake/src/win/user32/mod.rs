@@ -24,9 +24,11 @@ pub mod rects;
 pub mod paint;
 pub(crate) mod place;
 pub(crate) mod display;
+pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
+pub(super) mod bitmap;
 pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
@@ -36,6 +38,7 @@ pub(crate) mod atoms;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
+mod printf;
 pub mod retrieve;
 pub mod seq;
 #[cfg(kani)]
@@ -44,6 +47,12 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+pub(super) mod charprev;
+pub(in crate::win) mod caption;
+pub(crate) mod dialog;
+pub(crate) mod control;
+pub(crate) mod family;
+mod destroy;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -251,6 +260,8 @@ pub struct Class {
     pub encoding: ClassEncoding,
     /// 名前 (大文字にした ASCII で比べる)。
     pub key: Vec<u8>,
+    /// 登録した綴りの名前 (GetClassNameA が返す)。
+    pub name: Vec<u8>,
     /// アトム。
     pub atom: u16,
     /// 登録したモジュール。
@@ -263,15 +274,22 @@ pub struct Class {
     pub window_extra: u32,
     /// クラスのアイコン (hIcon)。
     pub icon: u32,
+    /// RegisterClassExA で渡した小さいアイコン (hIconSm)。WNDCLASSA の登録と W の登録では 0。
+    pub icon_small: u32,
     /// SetClassLongA (GCL_HICON) でアイコンを替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
     pub icon_replaced: bool,
     /// 背景のブラシ。
     pub background: u32,
     /// クラスのカーソル (hCursor)。
     pub cursor: u32,
+    /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
+    /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
+    pub menu_name: Option<rescursor::MenuName>,
     /// このクラスの生きているウィンドウの数。
     pub windows: u32,
 }
+
+pub use family::{Family, Role};
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -330,6 +348,10 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
+    /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
+    /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
+    pub caption_icons_asked: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -338,9 +360,12 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
-    /// 枠を変えた (SetMenu・DrawMenuBar) ことがあるか (Windows 実機 guest/menuicon.golden: ウィンドウで最初に枠を変えると
-    /// 最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る)。
-    pub frame_changed: bool,
+    /// 家族の中の位置 (親と子の番号)。
+    pub family: Family,
+    /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
+    pub children: Vec<Hwnd>,
+    /// 手続きの持ち主。
+    pub role: Role,
 }
 
 impl Window {
@@ -441,6 +466,9 @@ impl Queue {
 /// user32 の状態。
 #[derive(Debug, Default)]
 pub struct User {
+    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
+    pub caption_icons_loaded: bool,
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
     /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
@@ -453,6 +481,8 @@ pub struct User {
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
+    /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
+    pub dialogs: BTreeMap<Hwnd, dialog::template::Template>,
     /// 画面とポインタとキーボードと活性化。
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
@@ -478,6 +508,30 @@ pub struct User {
     next_hwnd: u32,
     next_thread_timer: u32,
     next_order: u64,
+}
+
+/// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
+///
+/// # 契約
+/// - 拒む: 32 ビットを超えれば `None`
+/// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`desktop::DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
+///
+/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
+#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
+pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
+    let hwnd = if next == 0 { FIRST_HWND } else { next };
+    let hwnd = if hwnd == desktop::DESKTOP {
+        match hwnd.checked_add(2) {
+            Some(skipped) => skipped,
+            None => return None,
+        }
+    } else {
+        hwnd
+    };
+    match hwnd.checked_add(2) {
+        Some(after) => Some((hwnd, after)),
+        None => None,
+    }
 }
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。
@@ -526,12 +580,12 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 32 ビットを超えれば尽きて `None`
-    /// - 後: 0x0001_0002 から 2 ずつの、前に返していないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 後: 0x0001_0002 から 2 ずつの、前に返していない、デスクトップ ([`desktop::DESKTOP`]) でないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out) @kani(user_desktop_longs)
     /// - 変える: self.next_hwnd
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
-        let hwnd = if self.next_hwnd == 0 { FIRST_HWND } else { self.next_hwnd };
-        self.next_hwnd = hwnd.checked_add(2)?;
+        let (hwnd, next) = next_window_handle(self.next_hwnd)?;
+        self.next_hwnd = next;
         Some(Hwnd(hwnd))
     }
 
@@ -684,10 +738,15 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
+        if let Family::Child { parent, .. } = window.family
+            && let Some(entry) = self.windows.get_mut(&parent)
+        {
+            entry.children.retain(|child| *child != hwnd);
+        }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         for queue in self.queues.values_mut() {
             queue.posted.retain(|message| message.hwnd != hwnd.0);
@@ -719,8 +778,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -732,6 +791,7 @@ impl User {
         let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
+            self.dialogs.remove(&hwnd);
             if let Some(window) = self.forget(hwnd) {
                 props.extend(window.props);
             }
@@ -752,16 +812,22 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
+    &charprev::APIS,
+    &dialog::APIS,
+    &dialog::items::APIS,
+    &family::APIS,
     &cursor::APIS,
+    &desktop::APIS,
     &display::APIS,
     &enumerate::APIS,
     &frame::APIS,
     &icons::APIS,
+    &input::buttons::APIS,
     &input::capture::APIS,
     &input::keyboard::APIS,
     &input::track::APIS,
@@ -773,8 +839,10 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
     &menu::system::APIS,
     &monitors::APIS,
     &place::APIS,
+    &printf::APIS,
     &rects::APIS,
     &resource::APIS,
+    &bitmap::APIS,
     &spi::APIS,
     &syscolor::APIS,
     &wintext::APIS,

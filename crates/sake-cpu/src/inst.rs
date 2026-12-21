@@ -359,7 +359,8 @@ impl Op {
             | Op::X87(_)
             | Op::Sse(_)
             | Op::Mmx(_)
-            | Op::Cpuid => return false,
+            | Op::Cpuid
+            | Op::Rdtsc => return false,
         };
         matches!(place, Place::Mem(_))
     }
@@ -679,6 +680,9 @@ pub enum Op {
     Mmx(mmx::Mmx),
     /// CPUID: EAX の番号の CPU の機能の表を EAX・EBX・ECX・EDX へ書く (sake-cpu の決まった表)。
     Cpuid,
+    /// RDTSC: 時刻の刻みの数を EDX:EAX へ書く。時計は実行器の外にあるので、参照実行器は命令の前の状態のまま
+    /// [`crate::exec::Exit::TimeStamp`] で止まり、実行の統括が書いて次の命令へ進める。
+    Rdtsc,
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。

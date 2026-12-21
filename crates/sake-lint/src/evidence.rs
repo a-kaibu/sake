@@ -14,13 +14,19 @@ pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
     kind: crate::Kind::Ledger,
-    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致する",
+    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致し、Rust の証明の #[kani::unwind] が表の展開の上限と同じ",
     check: proofs_listed,
     breaks: &[
         |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
         |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
         |repo| repo.append("guest/crt/proofs/kernelbase.c", "/* cbmc::proof */\nvoid unlisted_c_proof(void) {\n}\n"),
         |repo| repo.edit("guest/crt/proofs/kernelbase.c", |text| text.replacen("void kernelbase_last_error(void) {", "void kernelbase_last_error(int broken) {", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/calendar/proofs.rs", |text| text.replacen("#[kani::proof]\n#[kani::unwind(3)]\nfn calendar_text_ascii", "#[kani::proof]\nfn calendar_text_ascii", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/calendar/proofs.rs", |text| text.replacen("#[kani::unwind(3)]\nfn calendar_text_ascii", "#[kani::unwind(2)]\nfn calendar_text_ascii", 1)),
+        |repo| repo.edit(PROOFS_TSV, |text| {
+            let row = text.lines().find(|line| line.starts_with("calendar_text_ascii\t")).unwrap_or("").replacen("\t3\t", "\t1\t", 1);
+            format!("{text}{row}\n")
+        }),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
     ],
@@ -29,16 +35,23 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
 /// 全ての証明が表にあり、表の全ての行が証明を指す。
 pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     let mut proofs = BTreeSet::new();
+    // Rust の証明の展開の上限 (`#[kani::unwind(N)]`): 無いと cargo kani は輪を際限なく展開し、CI の 300 秒を超える。
+    let mut unwinds: Vec<(&str, usize, String, Option<String>)> = Vec::new();
     for (path, text) in repo.under("crates/", "/proofs.rs") {
         let mut marked = false;
-        for line in text.lines() {
+        let mut unwind = None;
+        for (at, line) in text.lines().enumerate() {
             if line.trim() == "#[kani::proof]" {
                 marked = true;
+                unwind = None;
+            } else if marked && let Some(bound) = line.trim().strip_prefix("#[kani::unwind(").and_then(|rest| rest.strip_suffix(")]")) {
+                unwind = Some(bound.to_owned());
             } else if marked && let Some(rest) = line.strip_prefix("fn ") {
                 let name = rest.split('(').next().unwrap_or("");
                 if !proofs.insert(name.to_owned()) {
                     report.add(path, 1, format!("証明の名前が重複している: {name}"));
                 }
+                unwinds.push((path, at.saturating_add(1), name.to_owned(), unwind.take()));
                 marked = false;
             }
         }
@@ -59,8 +72,30 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    let listed: BTreeSet<String> =
-        repo.text(PROOFS_TSV).lines().filter(|line| !line.starts_with('#') && !line.is_empty()).map(|line| line.split('\t').next().unwrap_or("").to_owned()).collect();
+    let rows: Vec<(&str, &str)> = repo
+        .text(PROOFS_TSV)
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| {
+            let mut columns = line.split('\t');
+            (columns.next().unwrap_or(""), columns.next().unwrap_or(""))
+        })
+        .collect();
+    let mut listed: BTreeSet<String> = BTreeSet::new();
+    // 同じ証明の二つの行 (マージで両方の行を残したもの) は、どちらの展開の上限が正しいか決まらない。
+    for (name, _) in &rows {
+        if !listed.insert((*name).to_owned()) {
+            report.add(PROOFS_TSV, 1, format!("証明 {name} の行が二つある"));
+        }
+    }
+    for (path, at, name, unwind) in &unwinds {
+        let Some((_, bound)) = rows.iter().find(|(listed, _)| listed == name) else { continue };
+        match unwind {
+            None => report.add(path, *at, format!("証明 {name} に #[kani::unwind({bound})] が無い (無いと輪を際限なく展開する)")),
+            Some(unwind) if unwind != bound => report.add(path, *at, format!("証明 {name} の #[kani::unwind({unwind})] が docs/proofs.tsv の展開の上限 {bound} と違う")),
+            Some(_) => {}
+        }
+    }
     if proofs.is_empty() {
         report.add(PROOFS_RS, 1, "証明が一つも無い");
     }

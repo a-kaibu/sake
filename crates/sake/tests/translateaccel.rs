@@ -21,12 +21,11 @@ mod translateaccel {
         run_program(&mut host, &mut Reference, program, Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end
     }
 
-    /// 灰色の項目の扱いは測っていない: GetMenuState と、灰色の最上段の項目を持つメニューの行を並べる (描く前に必ず
-    /// 並べる) ことは止まる。
+    /// 灰色の最上段の項目を持つメニューの行を並べる (描く前に必ず並べる) ことは測っていないので止まる
+    /// (灰色の項目の GetMenuState は guest/menusep.golden で測った)。
     /// 押した修飾のキーとアクセラレータの行の合い方も測っていないので、Shift を押していれば止まる。
     #[test]
     fn unmeasured_cases_stop() {
-        assert_eq!(local("g", false), End::Unsupported(Unsupported::Api { api: "GetMenuState", case: Case::User32(User32Case::GrayItem) }));
         assert_eq!(local("d", false), End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: Case::User32(User32Case::LayOutGrayTopItem) }));
         assert_eq!(local("s", true), End::Unsupported(Unsupported::Api { api: "TranslateAcceleratorA", case: Case::User32(User32Case::ModifierHeldByThread) }));
     }

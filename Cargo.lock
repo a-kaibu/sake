@@ -625,6 +625,7 @@ version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
  "serde",
+ "sha2",
  "toml",
 ]
 

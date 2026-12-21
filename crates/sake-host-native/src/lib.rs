@@ -164,7 +164,7 @@ impl NativeHost {
 
     /// # 契約
     /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
+    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
     /// - 変える: self.open, 外のファイル
     /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
     ///
@@ -186,6 +186,10 @@ impl NativeHost {
                 file.seek(SeekFrom::Start(*offset))?;
                 file.write_all(data.bytes())?;
                 Ok((len64(data.bytes().len()), Vec::new()))
+            }
+            Transfer::Resize { file, len } => {
+                self.open.get_mut(file).ok_or_else(missing)?.set_len(*len)?;
+                Ok((0, Vec::new()))
             }
         }
     }
@@ -512,6 +516,8 @@ pub struct ProgramFiles {
     pub libraries: Vec<(String, Vec<u8>)>,
     /// 実行ファイルのファイルの名前。
     pub file: String,
+    /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
+    pub fonts: Vec<(String, Vec<u8>)>,
 }
 
 /// 実行ファイル `exe` と、同じディレクトリの DLL を読む。
@@ -539,7 +545,38 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     }
     libraries.sort();
     let file = exe.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
-    Ok(ProgramFiles { image, libraries, file })
+    Ok(ProgramFiles { image, libraries, file, fonts: Vec::new() })
+}
+
+/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf、大文字と小文字は区別しない) を読む。
+///
+/// # Errors
+///
+/// ディレクトリかファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由。
+///
+/// # 契約
+/// - 拒む: ディレクトリかフォントのファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由の文 @test(machine_fonts_are_read_from_their_directory)
+/// - 後: 拡張子が .ttc か .ttf (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
+/// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
+///
+/// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<(String, Vec<u8>)>, String>)]
+pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let mut fonts = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let font = entry.path().extension().is_some_and(|extension| extension.eq_ignore_ascii_case("ttc") || extension.eq_ignore_ascii_case("ttf"));
+        if font && entry.path().is_file() {
+            let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
+            fonts.push((name, bytes));
+        }
+    }
+    if fonts.is_empty() {
+        return Err(format!("{}: フォントのファイル (.ttc・.ttf) が無い", dir.display()));
+    }
+    fonts.sort();
+    Ok(fonts)
 }
 
 impl ProgramFiles {
@@ -551,11 +588,12 @@ impl ProgramFiles {
     ///
     /// # 契約
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
-    /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
+    /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
     pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
         let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes }).collect();
+        let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
         let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
-        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
+        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
     }
 }
 
@@ -564,7 +602,7 @@ mod tests {
     use sake_harness::Scratch;
     use sake_meter::recorder::Clock as _;
 
-    use super::{MeterClock, read_program};
+    use super::{MeterClock, read_fonts, read_program};
 
     #[test]
     fn the_meter_clock_moves_forward() {
@@ -602,5 +640,27 @@ mod tests {
         let mut japanese = files;
         japanese.file = "ゲーム.com".to_owned();
         assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
+    }
+
+    #[test]
+    fn machine_fonts_are_read_from_their_directory() {
+        let dir = Scratch::new("fonts").unwrap();
+        // フォントのファイルが無いディレクトリは拒む。
+        std::fs::write(dir.join("readme.txt"), b"text").unwrap();
+        assert!(read_fonts(&dir.join(".")).unwrap_err().contains("フォントのファイル"));
+        assert!(read_fonts(&dir.join("none")).unwrap_err().contains("none"));
+        std::fs::write(dir.join("b.TTF"), b"ttf").unwrap();
+        std::fs::write(dir.join("a.ttc"), b"ttc").unwrap();
+        std::fs::create_dir_all(dir.join("c.ttc")).unwrap();
+        let fonts = read_fonts(&dir.join(".")).unwrap();
+        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec())]);
+        assert!(dir.join("readme.txt").exists());
+        // 実行するものはフォントを持つ。
+        std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
+        let mut files = read_program(&dir.join("game.com")).unwrap();
+        assert_eq!(files.with(|program| program.fonts.len()).unwrap(), 0);
+        files.fonts = fonts;
+        let seen = files.with(|program| program.fonts.iter().map(|font| (font.name.to_owned(), font.bytes.len())).collect::<Vec<_>>()).unwrap();
+        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3)]);
     }
 }

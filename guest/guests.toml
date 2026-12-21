@@ -16,6 +16,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
+#   own のゲストだけが持てる。
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
@@ -450,6 +452,16 @@ own = true
 [[guest]]
 name = "classexw"
 about = "通常のゲストの WNDCLASSEXW と、同じ名前を使う A の登録。"
+golden = true
+
+[[guest]]
+name = "resetevent"
+about = "イベントの印を下ろす ResetEvent と SetEvent の最後のエラーを確かめるゲスト (`guest/resetevent.c`)。"
+golden = true
+
+[[guest]]
+name = "lstrw"
+about = "kernel32 の lstrcpyW の縦断シナリオのゲスト (`guest/lstrw.c`)。"
 golden = true
 
 [[guest]]
@@ -1029,6 +1041,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pointer"
+about = "指し先を隠す関数 (EncodePointer・DecodePointer) を確かめるゲスト (`guest/pointer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "perfcounter"
 about = "高分解能の時計 (QueryPerformanceFrequency・QueryPerformanceCounter) を確かめるゲスト (`guest/perfcounter.c`)。"
 golden = true
@@ -1229,6 +1247,12 @@ codepage = 1252
 [[guest]]
 name = "oncesetitem"
 about = "SM_CXSIZE の準備 (oncesetitem)を確かめるゲスト (`guest/oncesetitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncedialog"
+about = "最初の GetSystemMetrics と SM_CXSIZE の準備をモーダルのダイアログの道筋が済ませるかを確かめるゲスト (`guest/oncedialog.c`、資源は `guest/oncedialog.rc`)。"
 golden = true
 codepage = 1252
 
@@ -1455,6 +1479,16 @@ name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
 [[guest]]
+name = "fontfilew"
+about = "ファイルのフォントの登録 (AddFontResourceExW・RemoveFontResourceExW) と GetTextMetricsW を日本語版 Windows (932) と比べるゲスト (`guest/fontfilew.c`)。"
+exit = 42
+
+[[guest]]
+name = "fontw"
+about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
+exit = 42
+
+[[guest]]
 name = "sjispath"
 about = "Shift_JIS の名前のファイルとディレクトリの縦断シナリオのゲスト (`guest/sjispath.c`)。"
 exit = 42
@@ -1466,3 +1500,602 @@ about = "LoadStringW の戻り方と GetSystemMetrics の準備を測った i686
 [[guest]]
 name = "tickcount64"
 about = "仮想時計に 32 ビットの境をまたがせるゲスト (Windows 実機の golden は持たない)。"
+
+[[guest]]
+name = "cpufeature"
+about = "処理器の機能の問い合わせ (IsProcessorFeaturePresent) が CPUID と合うかを確かめるゲスト (`guest/cpufeature.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spincount"
+about = "回る回数を渡すクリティカルセクションの初期化 (InitializeCriticalSectionAndSpinCount) を確かめるゲスト (`guest/spincount.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "critsecex"
+about = "旗を渡すクリティカルセクションの初期化 (InitializeCriticalSectionEx) を確かめるゲスト (`guest/critsecex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "findwin"
+about = "最上位のウィンドウを名前で探す (FindWindowA) を確かめるゲスト (`guest/findwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "temppath"
+about = "一時のディレクトリの名前 (GetTempPathA) を確かめるゲスト (`guest/temppath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flushic"
+about = "命令のキャッシュを捨てる関数 (FlushInstructionCache) を確かめるゲスト (`guest/flushic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bytealign"
+about = "クラスの様式 CS_BYTEALIGNWINDOW・CS_BYTEALIGNCLIENT のウィンドウの位置を確かめるゲスト (`guest/bytealign.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "locales"
+about = "地域の列挙 (EnumSystemLocalesA) と列挙した地域の GetLocaleInfoA を確かめるゲスト (`guest/locales.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadfull"
+about = "システムのディレクトリの DLL を完全な名前で読み込む (LoadLibraryA) を確かめるゲスト (`guest/loadfull.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menusep"
+about = "区切りを含む資源のメニューと項目の印を変える関数 (CheckMenuItem・EnableMenuItem・AppendMenuA)を確かめるゲスト (`guest/menusep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmapex"
+about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。全ての UTF-16 単位を 8 つの名前で引くので一度の実行が重く (偽のホストの既定で 2 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "localesex"
+about = "地域の名前の列挙 (EnumSystemLocalesEx・GetLocaleInfoEx) を確かめるゲスト (`guest/localesex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "createdc"
+about = "名前で作る画面の DC (CreateDCA) を確かめるゲスト (`guest/createdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "popdefault"
+about = "CW_USEDEFAULT のポップアップ (CreateWindowExA) を確かめるゲスト (`guest/popdefault.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shmalloc"
+about = "シェルの割り当て器 (SHGetMalloc・CoGetMalloc と IMalloc の各関数)を確かめるゲスト (`guest/shmalloc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localedef"
+about = "既定の地域 ja-JP・en-US の GetLocaleInfoEx の全ての種類の値を確かめるゲスト (`guest/localedef.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classexa"
+about = "WNDCLASSEXA のクラスの登録 (RegisterClassExA の cbSize と hIconSm)を確かめるゲスト (`guest/classexa.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontfile"
+about = "ファイルのフォントの登録 (AddFontResourceExA・RemoveFontResourceExA の無いファイルと TrueType のファイル)を確かめるゲスト (`guest/fontfile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncerect"
+about = "SetRect・FindWindowA の後のプロセスで最初の GetSystemMetrics の準備を確かめるゲスト (`guest/oncerect.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "popsized"
+about = "位置と大きさを渡したポップアップ (CreateWindowExA) を確かめるゲスト (`guest/popsized.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shfolder"
+about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceclassex"
+about = "RegisterClassExA・GetClassInfoA の後のプロセスで最初の GetSystemMetrics の準備を確かめるゲスト (`guest/onceclassex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "devopen"
+about = "デバイスの名前空間 (\\\\.\\) の CreateFileA を確かめるゲスト (`guest/devopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgunassigned"
+about = "システムのメッセージに無い番号の FormatMessageA・FormatMessageW を確かめるゲスト (`guest/msgunassigned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemouse"
+about = "プロセスで最初の GetSystemMetrics(SM_MOUSEPRESENT) を確かめるゲスト (`guest/oncemouse.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regopen"
+about = "RegOpenKeyA と HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Direct3D を確かめるゲスト (`guest/regopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tmpname"
+about = "一時ファイルの名前 (GetTempFileNameA) を確かめるゲスト (`guest/tmpname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wsastart"
+about = "Windows ソケットの始まりと終わり (WSAStartup・WSACleanup) を確かめるゲスト (`guest/wsastart.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "devshare"
+about = "デバイスの名前空間のデバッガを探す名前を FILE_SHARE_READ で開く (CreateFileA)を確かめるゲスト (`guest/devshare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tmpattr"
+about = "FILE_ATTRIBUTE_TEMPORARY で作るファイルの属性 (CreateFileA・GetFileAttributesA)を確かめるゲスト (`guest/tmpattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "semname"
+about = "名前つきのセマフォ (CreateSemaphoreA・OpenSemaphoreA・ReleaseSemaphore)を確かめるゲスト (`guest/semname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mutexw"
+about = "名前つきのミューテックスの UTF-16 版 (CreateMutexW・OpenMutexW)を確かめるゲスト (`guest/mutexw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rootfind"
+about = "根のディレクトリの一覧の . と .. (FindFirstFileA・FindNextFileA)を確かめるゲスト (`guest/rootfind.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "apisetcom"
+about = "API の集まりの名前で COM の DLL を読む (LoadLibraryExW・GetProcAddress)を確かめるゲスト (`guest/apisetcom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verw"
+about = "版の情報の大きさの UTF-16 版 (GetFileVersionInfoSizeW)を確かめるゲスト (`guest/verw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "desktopwin"
+about = "デスクトップのウィンドウ (GetDesktopWindow)を確かめるゲスト (`guest/desktopwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "popmenu"
+about = "メニューつきのポップアップ (CreateWindowExA)を確かめるゲスト (`guest/popmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classmenu"
+about = "クラスのメニューの資源の番号 (RegisterClassExA・CreateWindowExA)を確かめるゲスト (`guest/classmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "immctx"
+about = "IME の入力文脈を外す (ImmGetContext・ImmAssociateContext)を確かめるゲスト (`guest/immctx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imgiat"
+about = "書き込める節に置いた import の表の VirtualQuery を確かめるゲスト (`guest/imgiat.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "secdir"
+about = "CreateDirectoryA にセキュリティ属性を渡す縦断シナリオのゲスト (`guest/secdir.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncedesk"
+about = "wsprintfA・GetDesktopWindow・GetWindowRect の後のプロセスで最初の GetSystemMetrics の準備を確かめるゲスト (`guest/oncedesk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showpopcap"
+about = "題名の行のあるメニューの無いポップアップを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showpopcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncactcap"
+about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verinfow"
+about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spiwork"
+about = "プロセスで最初の user32 の関数としての SystemParametersInfoA(SPI_GETWORKAREA) の準備を確かめるゲスト (`guest/spiwork.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncereg"
+about = "RegisterWindowMessageA の後の最初の GetSystemMetrics と SPI_GETNONCLIENTMETRICS の準備を確かめるゲスト (`guest/oncereg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "thickframe"
+about = "太い枠と最大化のボタンのある重なるウィンドウを画面より大きく作る (CreateWindowExA)を確かめるゲスト (`guest/thickframe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "utf8conv"
+about = "コードページ 65001 (UTF-8) の WideCharToMultiByte・MultiByteToWideChar を確かめるゲスト (`guest/utf8conv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charupper"
+about = "大文字への写しのゲスト (`guest/charupper.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "curdirw"
+about = "現在のディレクトリを W 版で移るゲスト (`guest/curdirw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "profile"
+about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rdtsc"
+about = "RDTSC と CPUID の拡張の範囲の縦断シナリオのゲスト (`guest/rdtsc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regslash"
+about = "区切りの形の変わったキーの名前を RegOpenKeyExA で開く縦断シナリオのゲスト (`guest/regslash.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classnomenu"
+about = "資源の無いクラスのメニュー (RegisterClassA の lpszMenuName・CreateWindowExA)を確かめるゲスト (`guest/classnomenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncesetcursor"
+about = "SetCursor が一度だけの GetSystemMetrics の準備を済ませないか (SetCursor・AdjustWindowRectEx)を確かめるゲスト (`guest/oncesetcursor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exbits"
+about = "枠の大きさを変えない拡張の様式 (AdjustWindowRectEx・CreateWindowExA)を確かめるゲスト (`guest/exbits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swapbutton"
+about = "SwapMouseButton(FALSE) の答えと一度だけの準備 (SwapMouseButton・AdjustWindowRect)を確かめるゲスト (`guest/swapbutton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncecharupper"
+about = "CharUpperA が一度だけの GetSystemMetrics の準備を済ませないか (CharUpperA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharupper.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "findresw"
+about = "実行ファイルの資源を UTF-16 の名前で引く (FindResourceW)を確かめるゲスト (`guest/findresw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uilang"
+about = "画面の言語 (GetUserDefaultUILanguage・GetSystemDefaultUILanguage)を確かめるゲスト (`guest/uilang.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "waittimer"
+about = "待機可能タイマ (CreateWaitableTimerA・SetWaitableTimer・CancelWaitableTimer・WaitForSingleObjectEx)を確かめるゲスト (`guest/waittimer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysmenuthick"
+about = "太い枠の重なるウィンドウのシステムメニューに項目を足す (GetSystemMenu・InsertMenuItemA・DrawMenuBar・SetWindowPos・DeleteMenu)を確かめるゲスト (`guest/sysmenuthick.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charprev"
+about = "前の文字へ戻る CharPrevA (1252 と 932 の先頭のバイト)を確かめるゲスト (`guest/charprev.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "setend"
+about = "ファイルの終わりを今の位置にする SetEndOfFile (縮める・伸ばす・読むだけのハンドル)を確かめるゲスト (`guest/setend.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dragaccept"
+about = "ファイルを落とせるようにする DragAcceptFiles (拡張の様式とメッセージ)を確かめるゲスト (`guest/dragaccept.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "deskdc"
+about = "デスクトップのウィンドウの DC (GetDC(GetDesktopWindow())・GetDeviceCaps・ReleaseDC)を確かめるゲスト (`guest/deskdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "calinfo"
+about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "calera"
+about = "暦の情報の列挙 (EnumCalendarInfoA) がプロセスで初めて元号を読む問い合わせで最後のエラーを 0 にするかのゲスト (`guest/calera.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "floatlib"
+about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadbitmap"
+about = "資源のビットマップを読むゲスト (`guest/loadbitmap.c`、資源は `guest/loadbitmap.rc` と `guest/loadbitmap/`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadexw"
+about = "API セットの名前などを旗つきで読み込む (LoadLibraryExW) ことを確かめるゲスト (`guest/loadexw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysmisc"
+about = "起動で呼ばれる小さな kernel32 の関数 (GetSystemInfo・HeapSetInformation・DisableThreadLibraryCalls) を確かめるゲスト (`guest/sysmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fls"
+about = "ファイバーごとの記憶域 (FlsAlloc・FlsGetValue・FlsSetValue・FlsFree) を確かめるゲスト (`guest/fls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flsorder"
+about = "FlsAlloc が返す番号の決まり方を問うゲスト (`guest/flsorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vprotimg"
+about = "イメージのページへの VirtualProtect を問うゲスト (`guest/vprotimg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "commctl"
+about = "comctl32 の初期化 (InitCommonControls・InitCommonControlsEx) を問うゲスト (`guest/commctl.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exports"
+about = "Windows の DLL が export する名前を全て書くゲスト (`guest/exports.c`)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "flsexit"
+about = "スレッドとプロセスの終わりの FLS の後始末と TLS の関数の順を問うゲスト (`guest/flsexit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "trialmisc"
+about = "体験版が起動で呼ぶ小さな関数 (GetDriveTypeA・lstrcmpiA・SystemTimeToFileTime・OpenMutexA・wsprintfA など) のゲスト (`guest/trialmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formatlang"
+about = "言語の資源が無い言語を FormatMessageA・FormatMessageW に渡したときの最後のエラーが版で決まるか呼んだ順で決まるかのゲスト (`guest/formatlang.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formatmsg"
+about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sortkey"
+about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dialog"
+about = "モーダルのダイアログ (DialogBoxParamA・EndDialog・項目の関数) とダイアログの手続きが受けるメッセージの順を問うゲスト (`guest/dialog.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysfont"
+about = "システムのフォント (msgothic.ttc の三つの面) の名前の一致と寸法を測るゲスト (`guest/sysfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showcursor"
+about = "カーソルの表示回数 (ShowCursor) をスレッドごとに確かめるゲスト (`guest/showcursor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mapmode"
+about = "写像モード (SetMapMode・GetMapMode) の戻り値と誤りを確かめるゲスト (`guest/mapmode.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "halftone"
+about = "ハーフトーンのパレット (CreateHalftonePalette) の 256 色を確かめるゲスト (`guest/halftone.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibpal"
+about = "8 ビットより深い DIB セクションに DIB_PAL_COLORS を渡したときと、使い方が範囲外のとき (CreateDIBSection) を確かめるゲスト (`guest/dibpal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "movewin"
+about = "隠れた枠付きウィンドウの移動 (MoveWindow) で送られるメッセージを確かめるゲスト (`guest/movewin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showplain"
+about = "メニューのない枠付きウィンドウの表示 (ShowWindow・UpdateWindow) で送られるメッセージを確かめるゲスト (`guest/showplain.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ovlzero"
+about = "様式 0 の重なるウィンドウを位置も大きさも 0 で作る (CreateWindowExA)を確かめるゲスト (`guest/ovlzero.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ovlstatic"
+about = "システムのクラス STATIC の親の無いウィンドウを作って手続きを差し替える (CreateWindowExA・SetWindowLongA・CallWindowProcA)を確かめるゲスト (`guest/ovlstatic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncecharprev"
+about = "プロセスで最初の GetSystemMetrics の準備を CharPrevA が済ませないか (CharPrevA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharprev.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dsound8"
+about = "DirectSoundCreate8 の作成・照会・VerifyCertification・0x24 バイトの DSBUFFERDESC・IDirectSoundBuffer8 のゲスト (`guest/dsound8.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swpmove"
+about = "見せた題名の欄のあるポップアップを SetWindowPos (SWP_NOZORDER) で動かして大きさを変えるゲスト (`guest/swpmove.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lstrcmpa"
+about = "lstrcmpA の大文字と小文字を区別する順・最初の呼び出しの最後のエラー・NULL を確かめるゲスト (`guest/lstrcmpa.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontfam"
+about = "書体の家族の列挙 EnumFontFamiliesA を日本語版 Windows (932) と比べるゲスト (`guest/fontfam.c`、体験版 f5b8)。"
+exit = 42
+
+[[guest]]
+name = "sortkey932"
+about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
+
+[[guest]]
+name = "timerzero"
+about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
+golden = true

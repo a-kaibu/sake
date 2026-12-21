@@ -8,12 +8,14 @@ pub mod cases;
 pub mod api;
 mod arc;
 mod dc;
+pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod object;
+pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
 pub mod regions;
@@ -95,6 +97,24 @@ pub enum Bitmap {
     Device(Device),
 }
 
+impl Bitmap {
+    /// 幅と高さ (画素)。
+    ///
+    /// # 契約
+    /// - 後: 既定のビットマップは 1×1、DIB セクションは並びの幅と高さ、装置のビットマップは作った幅と高さ @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさは作ったときに確かめた値を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
+    pub const fn size(&self) -> (u32, u32) {
+        match self {
+            Self::Default => (1, 1),
+            Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
+            Self::Device(device) => (device.width, device.height),
+        }
+    }
+}
+
 /// 装置のビットマップの形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -115,6 +135,9 @@ pub struct Device {
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
     pub pixels: Vec<surface::Rgb>,
+    /// 32 ビットの BI_RGB の資源から読んだ画素の上の 8 ビット (LoadBitmapA。`None` は全て 0)。残したビットマップへの
+    /// 描画は上の 8 ビットの扱いを測っていないので断る。
+    pub spare: Option<Vec<u8>>,
 }
 
 /// DC が描く先。
@@ -299,10 +322,16 @@ pub struct Gdi {
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
-    /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
-    pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
-    /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
+    /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
+    displays: BTreeMap<Hgdi, display::Display>,
+    /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
+    pub(crate) memfonts: Vec<text::font::Registered>,
+    /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
     pub(crate) next_memfont: u32,
+    /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
+    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
+    pub(crate) system: Vec<text::sysface::FontFile>,
 }
 
 impl Default for Gdi {
@@ -312,7 +341,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), memfonts: Vec::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new() }
     }
 }
 
@@ -753,10 +782,11 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
+    &display::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
@@ -765,6 +795,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &text::draw::APIS,
     &text::font::APIS,
     &text::fontlist::APIS,
+    &text::fontfile::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdi {}
