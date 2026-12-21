@@ -20,7 +20,9 @@
 //!   type_env.rs が「unexpected type with free vars」で止まった (作業の領域の 4 語、spi.rs)。`get(i)` で読む。
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
 //!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
-//!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
+//!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。組の参照でない形の閉包の map
+//!   (`.filter(|(other, entry)| ..).map(|(_, entry)| entry.thread).collect()`) も、`.iter()` に同じ行で続ければ同じく止まった
+//!   (他の見えるウィンドウを集める、user32/destroy.rs)。for 文で書く。
 //! - 文字列を split で分けた繰り返しに閉包の filter を続ける
 //!   (`path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()`): 同じく projections.rs が
 //!   「impossible case reached」で止まった (偽の記憶域の道筋、sake-host-fake)。for 文で集める。
@@ -363,8 +365,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
             }
-            if line.contains(".filter(|(") && line.contains(".map(|&(") {
-                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
+            if (line.contains(".filter(|(") && line.contains(".map(|&(")) || (line.contains(".iter().filter(|(") && line.contains(".map(|(")) {
+                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
             if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
                 report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
@@ -556,7 +558,14 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 40] = [take_while_last, flattened_copy, self_field_call, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
+pub(crate) const BREAKS: [fn(&mut Repo); 41] = [filter_then_map_tuple, take_while_last, flattened_copy, self_field_call, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
+
+/// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
+fn filter_then_map_tuple(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/destroy.rs", |text| {
+        format!("{text}\nfn broken(windows: &[(u32, u32)]) -> Vec<u32> {{ windows.iter(){}other, _)| *other != 0){}_, thread)| *thread).collect() }}\n", ".filter(|(", ".map(|(")
+    });
+}
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

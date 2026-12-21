@@ -233,6 +233,12 @@
 - 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
 - 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
 
+## GetSystemWow64DirectoryA (guest/wow64dir.golden、CI の Windows Server 2025、2026-12-21、3 回同じ、体験版 c02c)
+
+- 足りる入れ物: `C:\Windows\SysWOW64` を書き、終わりの 0 を除く長さ 0x13。大きさがちょうど 0x14 でも同じ。
+- NULL と大きさ 0、大きさ 0、1、0x13: 終わりの 0 を含む長さ 0x14 を返し、入れ物に何も書かない。
+- 最後のエラーはどれも変えない。ディレクトリの属性は 0x10。
+
 ## IsWow64Process (guest/wow64.golden、808、2026-12-21、体験版 c02c)
 
 - 自分のプロセスの疑似ハンドル (2 回とも)、OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) で開いた自分のプロセスのハンドル: TRUE、`*wow64` = 1。

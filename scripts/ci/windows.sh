@@ -47,7 +47,7 @@ build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-c
 failed=0
 
 # 測定: golden のまだ無いゲストの出力を 3 回記録する。
-for name in fgchain wow64dir; do for turn in 1 2 3; do
+for name in fgchain wow64dir wincurver; do for turn in 1 2 3; do
     code=$(timeout 120 target/debug/exit-code "$out/$name.exe" "target/measure-$name-$turn.txt" "target/measure-$name-$turn.err") || true
     echo "測定 $name $turn: 終了コード ${code:-無し} $(sha256sum "target/measure-$name-$turn.txt")"
     echo "測定 base64 $name $turn: $(base64 -w0 "target/measure-$name-$turn.txt")"

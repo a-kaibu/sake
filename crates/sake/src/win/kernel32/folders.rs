@@ -21,7 +21,7 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 17] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -36,6 +36,7 @@ pub static APIS: [Api; 16] = [
     api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
+    api!(Kernel32, "GetSystemWow64DirectoryA", get_system_wow64_directory_a),
     api!(Kernel32, "GetTempPathA", get_temp_path_a),
     api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
 ];
@@ -47,11 +48,13 @@ const TEMP: &str = "Temp";
 /// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
 /// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
 const SYSTEM: &str = "system32";
+/// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
+const SYSTEM_WOW64: &str = "SysWOW64";
 
 /// 起動のときに C: にあるディレクトリ (記憶域の根からの部分): Windows のディレクトリと、その下の一時の
 /// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
 /// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
-const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS], &[WINDOWS, TEMP], &[WINDOWS, SYSTEM]];
+const SYSTEM_DIRS: [&[&str]; 4] = [&[WINDOWS], &[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDOWS, SYSTEM_WOW64]];
 
 /// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
 ///
@@ -694,6 +697,20 @@ mod proofs;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(size)): (Va, Capacity)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemDirectoryA", &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size })
+}
+
+/// 32 ビットのシステムのディレクトリの名前を読む。
+///
+/// # 契約
+/// - 拒む: `write_directory` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で `C:\\Windows\\SysWOW64` を書く @test(sake::guests wow64dir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWow64DirectoryA", &[WINDOWS, SYSTEM_WOW64], Out { buffer, size })
 }
 
 /// C: の根からの部分 `parts` のシステムのディレクトリの名前を書く。

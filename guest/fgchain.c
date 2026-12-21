@@ -192,8 +192,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     case WM_ACTIVATEAPP:
         /* lParam は他のスレッドの ID (実行ごとに違う)。 */
         break;
+    case 0x0086u:
     case WM_ACTIVATE:
-        /* lParam は他のウィンドウ (他のプロセスのものもある): 0、自分、他。 */
+        /* WM_NCACTIVATE と WM_ACTIVATE の lParam は他のウィンドウ (他のプロセスのものもある): 0、自分、他。 */
         put_value(" lparam_kind", lparam == 0 ? 0u : ((HWND)lparam == hwnd ? 1u : 2u));
         break;
     case WM_NCCREATE:

@@ -184,7 +184,12 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
     if ctx.dll().desktop.active == Some(hwnd) {
         // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。
         let process = ctx.core().process;
-        let visible_tops: Vec<_> = ctx.dll().windows.iter().filter(|(other, entry)| **other != hwnd && entry.family == super::Family::Top && entry.visible).map(|(_, entry)| entry.thread).collect();
+        let mut visible_tops = Vec::new();
+        for (other, entry) in &ctx.dll().windows {
+            if *other != hwnd && entry.family == super::Family::Top && entry.visible {
+                visible_tops.push(entry.thread);
+            }
+        }
         let mut others = false;
         for thread in visible_tops {
             others |= ctx.env().kernel.process_of(thread).map_err(End::from)? == process;

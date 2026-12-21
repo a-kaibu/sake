@@ -13,6 +13,8 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
+#   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
@@ -2277,6 +2279,7 @@ golden = true
 [[guest]]
 name = "fgchain"
 about = "他のプロセスの見えるウィンドウが前面のときに見えるポップアップを作るゲスト (`guest/fgchain.c`、体験版 c02c の Inno Setup の鎖): 見えるポップアップを出したまま runas で自分を起こし直して待ち、その子が起こした孫が WS_VISIBLE のポップアップを作る間のメッセージ・前面・活性・焦点と、待つ親のウィンドウが受けるメッセージを確かめる。"
+gui = true
 
 [[guest]]
 name = "childclass"
@@ -2345,4 +2348,10 @@ codepage = 1252
 [[guest]]
 name = "wow64dir"
 about = "32 ビットのシステムのディレクトリ (GetSystemWow64DirectoryA) を確かめるゲスト (`guest/wow64dir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wincurver"
+about = "HKEY_LOCAL_MACHINE の Windows\\CurrentVersion の Program Files などの値を読むゲスト (`guest/wincurver.c`、体験版 c02c の Inno Setup の子)。"
 codepage = 1252

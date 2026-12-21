@@ -138,6 +138,13 @@ verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sy
 
 [[api]]
 module = "kernel32"
+name = "GetSystemWow64DirectoryA"
+contract = "C:\\Windows\\SysWOW64 を GetSystemDirectoryA と同じ入れ物の決まりで書く。足りなければ終わりの 0 を含む長さを返して何も書かない。最後のエラーは変えない。"
+unsupported = []
+verified = ["wow64dir.golden: full, full.length_matches, full.text, query, zero, one, short, exact, attr"]
+
+[[api]]
+module = "kernel32"
 name = "GetTempFileNameA"
 contract = "名前はディレクトリ (区切りで終わらなければ \\ を足す)・接頭辞の先頭の 3 文字・番号の 16 進の大文字 (0 を詰めない)・.tmp。0 でない番号は下位 16 ビットの名前を書いてその番号を返し、ファイルは作らず最後のエラーは変えない。番号 0 は GetTickCount の下位 16 ビットから、ファイルの無い最初の番号でファイルを作って閉じ、名前を書いてその番号を返し最後のエラーは 0 (0 は失敗の答えなので番号に使わない)。無いディレクトリは 0 と ERROR_DIRECTORY で名前を書かない。"
 unsupported = ["Kernel32Case::NonAsciiTempPrefix", "Kernel32Case::UnmeasuredTempDirectoryName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::EveryTempNameTaken", "Kernel32Case::TempNumberLowZero", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
