@@ -27,7 +27,7 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	1
-missing.count	16
+missing.count	15
 peak.backings	15
 peak.compiled	121534827
 peak.guest_bytes	5312512
