@@ -362,7 +362,7 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 fn show_popup_in_front(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
+    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported("ShowWindow", User32Case::ShowFramedForegroundElsewhere));
     }
     let mut steps = framed_steps(handle, Place::Front, Painted::Frame);
