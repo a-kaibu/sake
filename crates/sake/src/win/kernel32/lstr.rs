@@ -123,7 +123,7 @@ const fn next_unit(encoding: Encoding, at: Va) -> Va {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, Encoding, u32) -> Result<u32, MemFault>)]
-fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: u32) -> Result<u32, MemFault> {
+pub(super) fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: u32) -> Result<u32, MemFault> {
     let mut at = Va::new(text);
     let mut len = 0u32;
     loop {

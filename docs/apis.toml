@@ -89,6 +89,20 @@ verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disabl
 
 [[api]]
 module = "kernel32"
+name = "FindFirstFileW"
+contract = "UTF-16 の名前の FindFirstFileA: 同じ型紙と順と誤りで、WIN32_FIND_DATAW (名前は置かれた綴りの UTF-16、dwReserved0・dwReserved1 には触れない) を書く。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: exact, case, empty, long, japanese, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry"]
+
+[[api]]
+module = "kernel32"
+name = "FindNextFileW"
+contract = "FindFirstFileW か FindFirstFileA の検索の残りがあれば次を UTF-16 の名前で書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
+unsupported = ["Kernel32Case::NotOpenFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: all.entry, all.end, list.again, list.again.error"]
+
+[[api]]
+module = "kernel32"
 name = "FlsAlloc"
 contract = "使っている最も大きい番号の次 (無ければ 1) を返し、後始末の関数を覚える。4080 に着けば ERROR_NOT_ENOUGH_MEMORY で FLS_OUT_OF_INDEXES。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::FlsReuseAfterTop"]
@@ -201,6 +215,13 @@ verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.s
 
 [[api]]
 module = "kernel32"
+name = "InterlockedCompareExchange"
+contract = "32 ビットの値が比べる値と同じなら新しい値を書き、どちらでも前の値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["cmpxchg.golden: same, other, zero, negative, sign, odd.same, odd.other"]
+
+[[api]]
+module = "kernel32"
 name = "LCMapStringA"
 contract = "LOCALE_USER_DEFAULT の LCMAP_SORTKEY (NORM_IGNORECASE も) で、ASCII の 0x01-0x7F と日本語の地域の測った 2 バイトの文字 (漢字・かな・全角の記号、sortkeyja.ja-golden) の列の並べ方のキー (主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終える) を書き、キーのバイトの数を返す。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::OtherLocale", "Kernel32Case::OtherMapFlags", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes", "Kernel32Case::SortKeyTargetTooSmall"]
@@ -233,6 +254,20 @@ name = "lstrcmpiA"
 contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。932 の設定で ASCII でない文字を含む列は、808 で測った一文字ずつの主の重み (guest/sortkey932.txt) を並べた列の順で決まるときだけ答える。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
 verified = ["trialmisc.golden: cmpi.same_case, cmpi.less, cmpi.greater, cmpi.letters, cmpi.empty, cmpi.prefix, cmpi.prefix_rev, cmpi.longer, cmpi.underscore, cmpi.hyphen, cmpi.hyphen_rev, cmpi.digit, cmpi.space, cmpi.bracket, cmpi.dot_ext, cmpi.null_left, cmpi.null_right, cmpi.null_both", "sortkeyja.ja-golden: cmp.Path, cmp.SavePath, cmp.Silent, cmp.Overwrite, cmp.Title, cmp.Text, cmp.License, cmp.Setup, cmp.Presetup, cmp.TempMode, cmp.Shortcut, cmp.Delete, cmp.ExtSign"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcmpW"
+contract = "二つの UTF-16 の列を大文字と小文字を区別する並べ方のキーの順に比べ -1・0・1 を返す (同じ文字の lstrcmpA と同じ答え)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["cmpw.golden: lstrcmpW"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcmpiW"
+contract = "二つの UTF-16 の列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す (同じ文字の lstrcmpiA と同じ答え)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["cmpw.golden: first, second, lstrcmpiW"]
 
 [[api]]
 module = "user32"
@@ -6453,6 +6488,20 @@ unsupported = []
 verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.dbcs"]
 
 [[api]]
+module = "kernel32"
+name = "lstrlenW"
+contract = "終わりの 0 を含めない UTF-16 の単位の数。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["cmpw.golden: length, length.empty, length.null, length.edge, length.last"]
+
+[[api]]
+module = "kernel32"
+name = "OutputDebugStringW"
+contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセスではゲストに見える変化が無い)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["dbgstrw.golden: escaped, caught, error, code, params, info0, info1"]
+
+[[api]]
 module = "winmm"
 name = "mciSendStringA"
 contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
@@ -8311,6 +8360,13 @@ name = "wsprintfA"
 contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
 verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty", "oncedesk.golden: wsprintf"]
+
+[[api]]
+module = "user32"
+name = "wsprintfW"
+contract = "wsprintfA と同じ書式を UTF-16 の書式と %s で書く。%c は一単位。書いた単位の数を返し、終わりの 0 を書く。最後のエラーは変えず、GetSystemMetrics の一度だけの準備もしない。"
+unsupported = ["User32Case::PrintfUnmeasuredFormat"]
+verified = ["wsprintfw.golden: trial.name, trial.number, trial.number3, trial.path, int, width, hex, text, wide, null, long, unknown, empty, metrics, metrics.error"]
 
 [[api]]
 module = "user32"

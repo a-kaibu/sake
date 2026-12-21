@@ -79,6 +79,7 @@ lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X・FYL2XP1・F2XM1。級数と log2 は本物の範囲 (2^-20000 から 2^20) の任意の値に置き換える (値は実機と libm の比較)
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
+printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、二つの文字種。書式の読み方とゲストの読み書きは試験。
 kernelbase_last_error	4	kernelbase.c の SetLastError・GetLastError (CBMC)。任意の 32 ビットのエラーコードと TEB の他の欄。TEB は 4 KiB の配列で置き、fs の読み書き (インラインアセンブリ) を除く
 kernelbase_debugger_present	4	kernelbase.c の IsDebuggerPresent (CBMC)。PEB の BeingDebugged の任意の 1 バイトと任意の最後のエラー。fs の読み書きを除く
 kernelbase_thread_ids	4	kernelbase.c の GetCurrentThreadId・GetCurrentProcessId (CBMC)。任意の 32 ビットの ID と最後のエラー。fs の読み書きを除く
@@ -245,7 +246,7 @@ gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・�
 user_changing_sizes	1	u32 の全ての旗と様式
 user_move_window_case	1	u32 の全ての様式と真偽
 gdi_halftone_flags	1	256 の全ての番号
-lstrcpy_unit_ends	3	全ての 2 バイト
+lstrcpy_unit_ends	3	二つの文字種の全ての 2 バイトと、任意の 32 ビットの番地
 event_mark_counts	1	2 つの変え方
 gdi_font_padded	34	GDI のフォントの名前の欄
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
@@ -290,3 +291,4 @@ user_title_count	1	任意の 32 ビットの題名の長さと入れ物の大き
 user_text_messages	1	任意の 32 ビットのメッセージの番号
 user_monitor_info_form	1	二つの文字種と、任意の 32 ビットの cbSize
 advapi_crypt_param_answers	1	任意の 32 ビットの受け取り先・大きさ・要る大きさと、任意の開いていないハンドル
+interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメモリの読み書きを除く

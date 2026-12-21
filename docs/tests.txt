@@ -673,6 +673,10 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
+sake::guests cmpw::any_working_host_matches_windows
+sake::guests cmpw::the_default_host_matches_windows
+sake::guests cmpxchg::any_working_host_matches_windows
+sake::guests cmpxchg::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
 sake::guests coinit::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
@@ -772,6 +776,8 @@ sake::guests d3d7zbuf::any_working_host_matches_windows
 sake::guests d3d7zbuf::the_default_host_matches_windows
 sake::guests d3dver::any_working_host_matches_windows
 sake::guests d3dver::the_default_host_matches_windows
+sake::guests dbgstrw::any_working_host_matches_windows
+sake::guests dbgstrw::the_default_host_matches_windows
 sake::guests dcstate::any_working_host_matches_windows
 sake::guests dcstate::the_default_host_matches_windows
 sake::guests ddcaps::any_working_host_matches_windows
@@ -868,6 +874,8 @@ sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
+sake::guests findfilew::any_working_host_matches_windows
+sake::guests findfilew::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
 sake::guests findresw::any_working_host_matches_windows
@@ -1375,6 +1383,8 @@ sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests wsastart::any_working_host_matches_windows
 sake::guests wsastart::the_default_host_matches_windows
+sake::guests wsprintfw::any_working_host_matches_windows
+sake::guests wsprintfw::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows

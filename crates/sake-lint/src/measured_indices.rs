@@ -69,9 +69,9 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
 
 /// 一度だけの準備を測ったゲスト (guest/*.c)。前置きとして測ったと表の行 (`FirstUse` の BOTH・CALLED・SIZED) に書く
 /// user32 の関数は、どれもこのどれかが準備の前に呼ぶ (測らずに足さない)。
-const PREFIX_GUESTS: [&str; 29] = [
+const PREFIX_GUESTS: [&str; 30] = [
     "oncerect", "onceclassex", "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
-    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev", "loadiconw", "widewin",
+    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev", "loadiconw", "widewin", "wsprintfw",
 ];
 /// 前置きとして測ったことを表す表の行の属性。
 const MEASURED_ATTRS: [&str; 3] = ["FirstUse::BOTH)", "FirstUse::CALLED)", "FirstUse::SIZED)"];

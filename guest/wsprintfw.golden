@@ -12,4 +12,6 @@ null count=0x00000002 error=0x000004d2 units=[] kept=0x00000001
 long count=0x0000000d error=0x000004d2 units=-5|7|-3|65535 kept=0x00000001
 unknown count=0x00000008 error=0x000004d2 units=[q][][<0x00003055>] kept=0x00000001
 empty count=0x00000000 error=0x000004d2 units= kept=0x00000001
+metrics=0x00000001
+metrics.error=0x00000000
 wsprintfw: end

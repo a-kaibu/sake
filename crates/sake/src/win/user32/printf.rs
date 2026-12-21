@@ -126,6 +126,7 @@ fn piece(api: &'static str, format: &[u16], mut at: usize) -> Result<(Piece, usi
 /// 文字の単位 `unit` の ASCII の値。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 128 より小さければその値、他は `None` @kani(printf_units)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)

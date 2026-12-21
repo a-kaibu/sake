@@ -2210,6 +2210,16 @@ about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFi
 golden = true
 
 [[guest]]
+name = "cmpxchg"
+about = "InterlockedCompareExchange の置き換えと前の値を確かめるゲスト (`guest/cmpxchg.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "findfilew"
+about = "UTF-16 の名前のファイルの検索 (FindFirstFileW・FindNextFileW) を確かめるゲスト (`guest/findfilew.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "sysmenustyle"
 about = "様式ごとのシステムメニューの項目を確かめるゲスト (`guest/sysmenustyle.c`)。"
 golden = true
@@ -2244,3 +2254,10 @@ name = "cmpw"
 about = "lstrcmpW・lstrcmpiW・lstrlenW を確かめるゲスト (`guest/cmpw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dbgstrw"
+about = "デバッガの付いていないプロセスの OutputDebugStringW を確かめるゲスト (`guest/dbgstrw.c`)。"
+golden = true
+codepage = 1252
+safeseh = false

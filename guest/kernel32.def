@@ -230,3 +230,7 @@ SetFileAttributesA@8
 lstrcmpW@8
 lstrcmpiW@8
 lstrlenW@4
+OutputDebugStringW@4
+InterlockedCompareExchange@12
+FindFirstFileW@8
+FindNextFileW@8

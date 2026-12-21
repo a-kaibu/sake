@@ -376,13 +376,13 @@ kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA", "kernel32!lstrcmpW", "kernel32!lstrcmpiW"]
 clauses = []
 kani = "sort_key_shape_and_case"
 domain = "一文字の重み char_weight とキーに足すもの part の一バイトの全ての値 × 地域 × IGNORECASE。キーの組み立て (欄の並び) と長さ 2 以上の並べ方、ゲストの文字列の読み書きは guest/sortkey.c と guest/sortkeyja.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA", "kernel32!lstrcmpW", "kernel32!lstrcmpiW"]
 clauses = []
 kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
@@ -551,10 +551,16 @@ kani = "f80_div_never_panics"
 domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
 
 [[check]]
-apis = ["user32!wsprintfA"]
+apis = ["user32!wsprintfA", "user32!wsprintfW"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+
+[[check]]
+apis = ["user32!wsprintfA", "user32!wsprintfW"]
+clauses = []
+kani = "printf_units"
+domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!FormatMessageA", "kernel32!FormatMessageW"]
@@ -1022,10 +1028,10 @@ kani = "user_framed_show"
 domain = "ShowWindow の枠つきのウィンドウの形"
 
 [[check]]
-apis = ["kernel32!FindFirstFileA"]
+apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
 clauses = []
 kani = "find_dot_entries"
-domain = "FindFirstFileA の . と .. の数"
+domain = "一覧の . と .. の数"
 
 [[check]]
 apis = ["kernel32!GetEnvironmentStringsW", "kernel32!GetFullPathNameA", "kernel32!SetCurrentDirectoryA"]
@@ -1326,7 +1332,7 @@ kani = "reorder_index"
 domain = "SetWindowPos の重ね順の入れ直しの位置"
 
 [[check]]
-apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA"]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
 clauses = []
 kani = "file_attribute_bits_of_files"
 domain = "ファイルの属性のビット"
@@ -1452,7 +1458,7 @@ kani = "gdi_halftone_flags"
 domain = "全ての番号"
 
 [[check]]
-apis = ["kernel32!lstrcpyW"]
+apis = ["kernel32!lstrcpyW", "kernel32!lstrlenW", "kernel32!OutputDebugStringW"]
 clauses = []
 kani = "lstrcpy_unit_ends"
 domain = "lstrcpyW の終わりの見分け (全ての 2 バイト)。読めない・書けない所での止まり方は guest/lstrw.c の縦断試験。"
@@ -1674,6 +1680,12 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
+
+[[check]]
+apis = ["kernel32!InterlockedCompareExchange"]
+clauses = []
+kani = "interlocked_compared"
+domain = "任意の三つの 32 ビットの語"
 
 [[check]]
 apis = ["user32!CreateWindowExW"]

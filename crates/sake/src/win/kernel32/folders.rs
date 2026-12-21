@@ -16,7 +16,7 @@ use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
-use crate::text::Wtf8;
+use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 use crate::svc::attributes::{self, Attributes, Marks};
@@ -195,13 +195,9 @@ pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static st
             resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)
         }
         Chars::Wide => {
-            if name == 0 {
-                return Err(unsupported(api, Kernel32Case::NullName));
-            }
-            let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
-                Ok(Some(text)) => text,
-                Ok(None) => return Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
-                Err(fault) => return Ok((Named::Raise(Reply::Raise(access_violation(at.eip, fault))), Ending::Name)),
+            let text = match read_name_units(ctx, api, name)? {
+                Ok(text) => text,
+                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
             };
             resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))
         }
@@ -240,6 +236,28 @@ pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'st
     }
     // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
     abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_raise(at)
+}
+
+/// W 版のファイルの関数 `api` の名前の引数 `name` の単位 (終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Wide, Reply>, End>)]
+pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Wide, Reply>, End> {
+    if name == 0 {
+        return Err(unsupported(api, Kernel32Case::NullName));
+    }
+    let eip = ctx.at().eip;
+    match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS.saturating_add(1)).or_fault()? {
+        Ok(Some(text)) => Ok(Ok(text)),
+        Ok(None) => Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
+        Err(fault) => Ok(Err(Reply::Raise(access_violation(eip, fault)))),
+    }
 }
 
 /// 名前 `name` の道筋を `change` で変える。

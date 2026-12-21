@@ -72,6 +72,6 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append(CODEPAGE_RS, "static PAGES: [(u32, Option<PageInfo>); 0] = [];"),
         |repo| repo.append(CP932_RS, "fn whatwg(bytes: &[u8]) -> bool { encoding_rs::SHIFT_JIS.decode_without_bom_handling(bytes).1 }"),
         |repo| repo.append("crates/sake/src/win/kernel32/path.rs", "fn plain(name: &[u8], code_page: CodePage) -> bool { matches!(code_page, CodePage::Western if name.is_ascii()) }"),
-        |repo| repo.edit(SAKE_TOML, |text| text.replace("sha2.workspace = true\nsake-meter", "sha2.workspace = true\nencoding_rs.workspace = true\nsake-meter")),
+        |repo| repo.edit(SAKE_TOML, |text| text.replacen("sake-meter.workspace = true\n", "sake-meter.workspace = true\nencoding_rs.workspace = true\n", 1)),
     ],
 };

@@ -6,6 +6,7 @@
 
 typedef const unsigned short *LPCWSTR;
 IMPORT int __cdecl wsprintfW(unsigned short *out, LPCWSTR format, ...);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
 
@@ -47,6 +48,8 @@ static void printed(const char *name, int count) {
 }
 
 void entry(void) {
+    DWORD metrics;
+    DWORD error;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wsprintfw: start\r\n");
     fill();
@@ -63,6 +66,11 @@ void entry(void) {
     printed("long", wsprintfW(text, L"%ld|%lu|%hd|%hu", -5L, 7UL, -3, 65535));
     printed("unknown", wsprintfW(text, L"[%q][%5][%\x3055]"));
     printed("empty", wsprintfW(text, L""));
+    SetLastError(1234);
+    metrics = (DWORD)(GetSystemMetrics(0) > 0);
+    error = GetLastError();
+    line("metrics", metrics);
+    line("metrics.error", error);
     put("wsprintfw: end\r\n");
     ExitProcess(42);
 }
