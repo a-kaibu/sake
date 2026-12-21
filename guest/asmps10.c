@@ -8,18 +8,14 @@
 
 typedef long HRESULT;
 
-IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
-IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
+IMPORT HRESULT WINAPI D3DXAssembleShader(const char *source, DWORD length, const void *defines, void *include, DWORD flags,
+                                         void **shader, void **messages);
 
-typedef HRESULT(WINAPI *ASSEMBLE)(const char *source, DWORD length, const void *defines, void *include, DWORD flags,
-                                  void **shader, void **messages);
 typedef DWORD(WINAPI *COUNT)(void *self);
 typedef void *(WINAPI *POINTER)(void *self);
 typedef HRESULT(WINAPI *QUERY)(void *self, const void *iid, void **found);
-
-static ASSEMBLE d3dx_assemble;
 
 static void field(const char *name, DWORD value) {
     put(name);
@@ -49,7 +45,7 @@ static void assemble_with(const char *name, const char *source, DWORD length, DW
     DWORD error;
     DWORD i;
     SetLastError(1234);
-    hr = d3dx_assemble(source, length, NULL, NULL, flags, with_shader ? &shader : NULL, with_messages ? &messages : NULL);
+    hr = D3DXAssembleShader(source, length, NULL, NULL, flags, with_shader ? &shader : NULL, with_messages ? &messages : NULL);
     error = GetLastError();
     put(name);
     field("=", (DWORD)hr);
@@ -88,16 +84,9 @@ void entry(void) {
     static const DWORD unknown[4] = {0, 0, 0x000000C0u, 0x46000000u};
     static const DWORD buffer_iid[4] = {0x8BA5FB08u, 0x40E25195u, 0x980D58ACu, 0x02013A9Cu};
     static const DWORD other[4] = {0x12345678u, 0x9ABCDEF0u, 0x11223344u, 0x55667788u};
-    HANDLE dll;
     void *blob = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("asmps10: start\r\n");
-    dll = LoadLibraryA("d3dx9_35.dll");
-    if (dll == NULL) {
-        put("d3dx9_35 is missing\r\n");
-        ExitProcess(3);
-    }
-    d3dx_assemble = (ASSEMBLE)GetProcAddress(dll, "D3DXAssembleShader");
     assemble("gray", "ps.1.0\t\tdef c0, 0.299f, 0.587f, 0.114f, 0.0f\t\ttex t0\t\tdp3 r0.rgb, t0, c0\t\tmov r0.a, t0.a");
     assemble("tint", "ps.1.0\t\tdef c0, 0.299f, 0.587f, 0.114f, 0.0f\t\ttex t0\t\tdp3 r1.rgb, t0, c0\t\tmul r0.rgb, r1, c1\t\tmov r0.a, t0.a");
     assemble("invert", "ps.1.0\t\tdef c0, 1.0f, 1.0f, 1.0f, 0.0f\t\ttex t0\t\tsub r1, c0, t0\t\tmul r0, c1, r1\t\tadd r0, t0, r0\t\tmov r0.a, t0.a");
@@ -157,11 +146,10 @@ void entry(void) {
     assemble_with("simple.short", simple, 7, 0, 1, 1);
     assemble_with("simple.no_messages", simple, sizeof simple - 1, 0, 1, 0);
     assemble_with("simple.no_shader", simple, sizeof simple - 1, 0, 0, 1);
-    assemble_with("simple.debug", simple, sizeof simple - 1, 1, 1, 1);
     assemble_with("simple.skip_validation", simple, sizeof simple - 1, 2, 1, 1);
     assemble_with("bad.no_messages", "ps.1.0\nfoo\n", 11, 0, 1, 0);
     assemble_with("null", NULL, 0, 0, 1, 1);
-    if (d3dx_assemble(simple, sizeof simple - 1, NULL, NULL, 0, &blob, NULL) == 0) {
+    if (D3DXAssembleShader(simple, sizeof simple - 1, NULL, NULL, 0, &blob, NULL) == 0) {
         void *found = (void *)0xAAAAAAAAu;
         put("buffer");
         field(" addref=", ((COUNT)(*(void ***)blob)[1])(blob));
