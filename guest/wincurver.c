@@ -1,6 +1,6 @@
 /*
  * HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion の値 (advapi32 の RegOpenKeyExA・RegQueryValueExA)。体験版
- * c02c の Inno Setup の子は、32 ビットの見え方でこのキーを開き、ProgramFilesDir と CommonFilesDir を読む。
+ * c02c の Inno Setup の子は、このキーを access の指定なしと KEY_WOW64_64KEY つきで開き、ProgramFilesDir と CommonFilesDir を読む。
  *
  * キーを開く答えと、値ごとの戻り値・種類・大きさ (受け取り先 NULL と、足りる入れ物) と中身を書く。無い値も問う。値の全てを
  * RegEnumValueA で番号の順に並べる。子のキーは
@@ -20,6 +20,8 @@ IMPORT LSTATUS WINAPI RegCloseKey(HKEY key);
 #define MARK 1234u
 #define KEY_QUERY_VALUE 1u
 #define KEY_READ 0x20019u
+#define KEY_WOW64_64KEY 0x100u
+#define KEY_WOW64_32KEY 0x200u
 #define HKLM ((HKEY)(unsigned int)0x80000002u)
 #define BIG 300u
 
@@ -123,11 +125,8 @@ static void every(HKEY key) {
     }
 }
 
-void entry(void) {
-    HKEY key;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("wincurver: start\r\n");
-    key = open("query", HKLM, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion", KEY_QUERY_VALUE);
+/* 値を名前で問い、全てを並べて、閉じる。 */
+static void values(HKEY key) {
     query(key, "ProgramFilesDir");
     query(key, "CommonFilesDir");
     query(key, "ProgramFilesDir (x86)");
@@ -141,12 +140,30 @@ void entry(void) {
     put("close=");
     put_hex(RegCloseKey(key));
     put("\r\n");
-    key = open("read", HKLM, "Software\\Microsoft\\Windows\\CurrentVersion", KEY_READ);
-    RegCloseKey(key);
-    key = open("windows", HKLM, "Software\\Microsoft\\Windows", KEY_READ);
-    RegCloseKey(key);
-    key = open("windows_nt", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
-    RegCloseKey(key);
+}
+
+static void open_only(const char *label, HKEY key, const char *name, DWORD access) {
+    HKEY got = open(label, key, name, access);
+    if (got != NULL) {
+        RegCloseKey(got);
+    }
+}
+
+void entry(void) {
+    static const char current[] = "Software\\Microsoft\\Windows\\CurrentVersion";
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("wincurver: start\r\n");
+    values(open("query", HKLM, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion", KEY_QUERY_VALUE));
+    values(open("view64", HKLM, current, KEY_QUERY_VALUE | KEY_WOW64_64KEY));
+    values(open("view32", HKLM, current, KEY_QUERY_VALUE | KEY_WOW64_32KEY));
+    open_only("read", HKLM, current, KEY_READ);
+    open_only("windows", HKLM, "Software\\Microsoft\\Windows", KEY_READ);
+    open_only("windows_nt", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
+    open_only("windows_nt64", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_64KEY);
+    open_only("windows_nt32", HKLM, "Software\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ | KEY_WOW64_32KEY);
+    open_only("missing64", HKLM, "Software\\SakeMissingVendor", KEY_READ | KEY_WOW64_64KEY);
+    open_only("missing32", HKLM, "Software\\SakeMissingVendor", KEY_READ | KEY_WOW64_32KEY);
+    open_only("both", HKLM, current, KEY_READ | KEY_WOW64_64KEY | KEY_WOW64_32KEY);
     put("wincurver: end\r\n");
     ExitProcess(42);
 }
