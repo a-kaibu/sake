@@ -223,6 +223,8 @@ pub enum Effect {
     Deactivate,
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
     Arranged,
+    /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
+    Invalidate(Hwnd),
     /// 更新の領域を空にする (描き直しを済ませた)。
     Validate(Hwnd),
     /// メニューの行を、非活性の色で (`inactive`) か活性の色で描いたことにする (UAHMENU の旗)。

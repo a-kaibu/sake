@@ -2072,3 +2072,9 @@ name = "dsound8"
 about = "DirectSoundCreate8 の作成・照会・VerifyCertification・0x24 バイトの DSBUFFERDESC・IDirectSoundBuffer8 のゲスト (`guest/dsound8.c`、体験版 f5b8)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "swpmove"
+about = "見せた題名の欄のあるポップアップを SetWindowPos (SWP_NOZORDER) で動かして大きさを変えるゲスト (`guest/swpmove.c`、体験版 f5b8)。"
+golden = true
+codepage = 1252

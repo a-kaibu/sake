@@ -648,11 +648,22 @@ pub fn deliver(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
     Ok(())
 }
 
+/// `window` のクライアントの全体を更新の領域にして消去を求める。
+///
+/// # 契約
+/// - 後: 更新の領域はクライアントの全体、消去を求める
+/// - 変える: window
+fn invalidate_all(window: &mut super::Window) {
+    let (width, height) = window.client.size();
+    window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+    window.erase = true;
+}
+
 /// 状態を変える段を処理する。
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -660,9 +671,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Show(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
-            let (width, height) = window.client.size();
-            window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
-            window.erase = true;
+            invalidate_all(window);
             window.style |= super::api::WS_VISIBLE;
             user.desktop.raise(hwnd);
         }
@@ -690,6 +699,9 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             user.desktop.behind = false;
         }
         Effect::Arranged => mouse_move(user, process, env)?,
+        Effect::Invalidate(hwnd) => {
+            invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
+        }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.update = Region::default();

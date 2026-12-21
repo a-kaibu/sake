@@ -105,6 +105,7 @@ proofs = [
     "sake:user_overlapped_style",
     "sake:user_nc_destroy_target",
     "sake:dsound_buffer8",
+    "sake:user_shown_move_case",
   ],
   [
     "sake:user_metric_wide_history_scope",

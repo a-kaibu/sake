@@ -396,6 +396,8 @@ fn user_changing_sizes() {
         Ok(false)
     } else if style & 0xC000_0000 == 0 {
         Ok(true)
+    } else if style & 0xC000_0000 == 0x8000_0000 {
+        Ok(false)
     } else {
         Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
     };
@@ -447,4 +449,36 @@ fn user_nc_destroy_target() {
         Some(leaf) => assert!(target == leaf && step == crate::win::callback::DestroyStep::ChildNcDestroy && !clears),
         None => assert!(target == hwnd && step == crate::win::callback::DestroyStep::NcDestroy && clears),
     }
+}
+
+/// SetWindowPos の SWP_NOZORDER の測った形: 見えて活性の、題名の欄がありメニューの無いポップアップで、クライアントの大きさが 0
+/// の形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_shown_move_case() {
+    use crate::win::cases::User32Case;
+    let style: u32 = kani::any();
+    let visible: bool = kani::any();
+    let menu: bool = kani::any();
+    let empty: bool = kani::any();
+    let active: bool = kani::any();
+    let presence = match (visible, active) {
+        (false, _) => crate::win::user32::place::Presence::Hidden,
+        (true, false) => crate::win::user32::place::Presence::Inactive,
+        (true, true) => crate::win::user32::place::Presence::Active,
+    };
+    let got = crate::win::user32::place::shown_move_case(presence, style, menu, empty);
+    let popup = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000 && !menu;
+    let expected = if !visible {
+        Err(User32Case::PosMoveHidden)
+    } else if !popup {
+        Err(User32Case::PosMoveOtherStyle)
+    } else if !empty {
+        Err(User32Case::PosMoveDrawnClient)
+    } else if !active {
+        Err(User32Case::PosMoveInactive)
+    } else {
+        Ok(())
+    };
+    assert_eq!(got, expected);
 }
