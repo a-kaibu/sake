@@ -36,6 +36,8 @@ pub struct Ttf {
     pub head_box: (i16, i16, i16, i16),
     /// hhea の ascender・descender・lineGap。
     pub hhea: Option<(i16, i16, i16)>,
+    /// hhea の minLeftSideBearing。
+    pub left_bearing: Option<i16>,
     /// maxp の numGlyphs。
     pub num_glyphs: u16,
     /// OS/2 表。
@@ -59,6 +61,7 @@ impl Clone for Ttf {
             upm: self.upm,
             head_box: self.head_box,
             hhea: self.hhea,
+            left_bearing: self.left_bearing,
             num_glyphs: self.num_glyphs,
             os2: self.os2,
             fixed_pitch: self.fixed_pitch,
@@ -476,7 +479,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
-    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
+    Some(Ttf { upm, head_box, hhea, left_bearing: header.as_ref().and_then(|header| header.i16(12)), num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
 }
 
 /// # 契約

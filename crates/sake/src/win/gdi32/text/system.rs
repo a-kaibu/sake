@@ -6,6 +6,7 @@
 
 use super::cleartype::{self, Image};
 use super::font::Font;
+use super::strike::Bitmap;
 use super::sysface::{CharRange, Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
@@ -54,11 +55,16 @@ pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, E
     Ok(files)
 }
 
+/// シェルのダイアログの書体の名前 (大文字) と、日本語版 Windows でそれが指す面の名前 (大文字)。レジストリの FontSubstitutes の値
+/// (guest/fontsubst.ja-golden で測った)。
+const SHELL_FACE: &str = "MS SHELL DLG";
+const SHELL_FACE_JAPANESE: &str = "MS UI GOTHIC";
+
 /// 名前 `face` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) の機械のフォントの面。
 ///
 /// # 契約
 /// - 拒む: 空の名前、コードページで読めない名前、どの面の名前 1 の綴り (全ての言語) とも LCMAP_UPPERCASE の写しで一致しなければ `None`
-/// - 後: ファイルの順・面の順で最初に一致する面 @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: ファイルの順・面の順で最初に一致する面。932 の MS Shell Dlg は MS UI Gothic @test(the_pgothic_dialog_font_has_measured_base_units) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[FontFile], &[u8], CodePage) -> Option<SystemFace>)]
@@ -67,7 +73,11 @@ pub(super) fn find(files: &[FontFile], face: &[u8], code_page: CodePage) -> Opti
     if name.is_empty() {
         return None;
     }
-    let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
+    let asked: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
+    let want = match code_page {
+        CodePage::Japanese if asked.iter().copied().eq(SHELL_FACE.encode_utf16()) => SHELL_FACE_JAPANESE.encode_utf16().collect(),
+        CodePage::Japanese | CodePage::Western => asked,
+    };
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(&want).all(|(have, want)| upper(*have) == *want)) {
@@ -310,12 +320,17 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: hmtx が空なら `NoFace`、[`Sized::widened`] の拒むもの
-    /// - 後: hmtx の送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx)
+    /// - 後: hmtx の送り幅の [`Sized::widened`]。等幅の面の全角 (xAvgCharWidth の 2 倍) は、画素にした半角の幅の 2 倍 (em が奇数の画素で em より 1 広い、Windows guest/textstrike.golden) @test(the_pgothic_advances_follow_hmtx) @test(sake::guests textstrike::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
     fn advance(&self, glyph: u16) -> Result<i32, SystemError> {
         let units = self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).ok_or(SystemError::NoFace)?;
+        let half = u32::try_from(self.face.average_width).map_err(|_| SystemError::Unmeasured)?;
+        if self.face.fixed_pitch && half.checked_mul(2) == Some(u32::from(*units)) {
+            let halves = scaled(half, self.ppem, self.face.upm).and_then(|half| half.checked_mul(2));
+            return halves.and_then(|width| width.checked_add(i32::from(self.bold))).ok_or(SystemError::Unsized);
+        }
         self.widened(u32::from(*units))
     }
 }
@@ -335,21 +350,36 @@ pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code
 
 /// 描く大きさの上限 (em の画素の数): 太字の合成と、そうでない面のまま。
 const LARGEST_BOLD: u32 = 100;
+/// 埋め込みのビットマップで描くと測った品質 (DEFAULT・NONANTIALIASED。guest/textstrike.golden で同じ画素)。
+const STRIKE_QUALITIES: [u8; 2] = [0, 3];
 const LARGEST: u32 = 200;
 /// ClearType で描く品質 (DEFAULT・DRAFT・PROOF・CLEARTYPE・CLEARTYPE_NATURAL)。
 pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 
-/// 文字の列 `codes` (Unicode の符号位置) を描く並び: tmAscent・行の高さと、文字ごとの (送り幅, 濃さの像)。
+/// 文字の列 `codes` (Unicode の符号位置) を描く並び: tmAscent・行の高さと、文字ごとの送り幅と画素。
+///
+/// Windows (guest/textstrike.golden): 面に埋め込みのビットマップがある大きさは、ビットマップの点をそのまま白黒で描き、送り幅は
+/// ビットマップの寸法でなく hmtx の [`scaled`]。
 ///
 /// # 契約
-/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、ClearType でない品質か、命令か埋め込みのビットマップを使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、埋め込みのビットマップの大きさで太字か [`STRIKE_QUALITIES`] でない品質かビットマップの無い文字、他の大きさで ClearType でない品質か、命令を使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
+/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
 pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line, SystemError> {
     let metrics = metrics(files, face, logical)?;
     let found = sized(files, face, logical)?;
+    if found.face.has_strike(found.ppem) {
+        if found.bold || !STRIKE_QUALITIES.contains(&logical.quality()) {
+            return Err(SystemError::Unmeasured);
+        }
+        let dots = codes.iter().map(|&code| {
+            let glyph = found.glyph(code)?;
+            Ok((found.advance(glyph)?, found.file.bitmap(found.face, found.ppem, glyph).ok_or(SystemError::Unmeasured)?))
+        });
+        return Ok(Line { ascent: metrics.ascent, height: metrics.height, letters: Letters::Dots(dots.collect::<Result<_, SystemError>>()?) });
+    }
     let largest = if found.bold { LARGEST_BOLD } else { LARGEST };
     if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || !found.face.draws_plain_outlines(found.ppem) || found.ppem > largest {
         return Err(SystemError::Unmeasured);
@@ -361,7 +391,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
         let image = cleartype::image(&contours, found.face.upm, |size| found.face.dropout(size), found.ppem, found.bold).ok_or(SystemError::Undrawable)?;
         glyphs.push((found.advance(glyph)?, image));
     }
-    Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
+    Ok(Line { ascent: metrics.ascent, height: metrics.height, letters: Letters::Images(glyphs) })
 }
 
 /// 描く文字の並び ([`line`])。
@@ -370,8 +400,16 @@ pub(super) struct Line {
     pub(super) ascent: i32,
     /// tmHeight。
     pub(super) height: i32,
-    /// 文字ごとの (送り幅, 濃さの像)。
-    pub(super) glyphs: Vec<(i32, Image)>,
+    /// 文字。
+    pub(super) letters: Letters,
+}
+
+/// 並べる文字ごとの、送り幅と画素。
+pub(super) enum Letters {
+    /// 埋め込みのビットマップの点 (白黒)。
+    Dots(Vec<(i32, Bitmap)>),
+    /// ClearType の濃さの像。
+    Images(Vec<(i32, Image)>),
 }
 
 /// tmHeight (ダイアログの基準の単位の高さ)。

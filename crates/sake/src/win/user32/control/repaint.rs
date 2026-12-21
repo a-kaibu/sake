@@ -226,7 +226,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     let enabled = window.style & crate::win::user32::family::WS_DISABLED == 0;
     let focused = ctx.dll().queues.get(&window.thread).and_then(|queue| queue.focus) == Some(hwnd);
     let size = window.client.size();
-    let (words, kind) = (window.text.clone(), control.kind.clone());
+    let (words, kind, font) = (window.text.clone(), control.kind.clone(), Hgdi(control.font));
     let prefix = window.style & SS_NOPREFIX == 0;
     if !crate::win::user32::needs::default_colors(ctx, dc, brush, text, back) {
         return Err(unsupported(API, User32Case::CustomControlColors));
@@ -236,14 +236,19 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     let (look, label) = match kind {
         Kind::PushButton { default, pressed } if enabled => (Look::Push { default, pressed, focused }, label(ctx, dc, &words, true, wide)?),
         Kind::CheckBox { checked, pressed } => {
-            (Look::Check { checked, pressed, focused, enabled }, label(ctx, dc, &words, true, wide.saturating_sub(look::CHECK_TEXT))?)
+            let left = look::check_text(crate::win::user32::needs::text_size(ctx, dc, b"0")?.width);
+            (Look::Check { checked, pressed, focused, enabled, left }, label(ctx, dc, &words, true, wide.saturating_sub(left))?)
         }
         Kind::GroupBox if enabled => (Look::Group, label(ctx, dc, &words, true, wide.saturating_sub(look::GROUP_TEXT))?),
         Kind::TextStatic if enabled => (Look::Text, label(ctx, dc, &words, prefix, wide)?),
-        Kind::ComboBox { .. } if !focused => (Look::Combo { enabled }, blank),
+        Kind::ComboBox { .. } if !focused => (Look::Combo { enabled, arrow: look::arrow_of(size.1).ok_or(unsupported(API, User32Case::UnmeasuredControlLook))? }, blank),
         Kind::Edit { .. } if !focused => match part {
             Part::Whole | Part::Back => (Look::EditBack, blank),
-            Part::Text => (Look::EditText { enabled }, label(ctx, dc, &words, false, wide)?),
+            Part::Text => {
+                let margin = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
+                let left = i64::from(margin);
+                (Look::EditText { enabled, left }, label(ctx, dc, &words, false, wide.saturating_sub(left))?)
+            }
         },
         Kind::PushButton { .. } | Kind::GroupBox | Kind::TextStatic | Kind::ComboBox { .. } | Kind::Edit { .. } | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic
         | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(unsupported(API, User32Case::UnmeasuredControlLook)),

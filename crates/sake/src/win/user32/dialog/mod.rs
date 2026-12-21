@@ -191,17 +191,18 @@ fn font_height(points: u16) -> i32 {
 /// UTF-16 の文字列を設定の code page (ANSI) のバイトにする。
 ///
 /// # 契約
-/// - 拒む: 1252 の ASCII でない文字、932 の文字の無い字なら `None`
-/// - 後: ASCII はそのまま、932 は WideCharToMultiByte(932) の厳密な変換のバイト @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 1252 の、ASCII でも仮名でも漢字 (U+4E00 から U+9FFF) でもない文字、932 の文字の無い字なら `None`
+/// - 後: ASCII はそのまま、932 は WideCharToMultiByte(932) の厳密な変換のバイト、1252 の仮名と漢字は `?` (Windows guest/dxmenuja.golden の text) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(CodePage, &[u16]) -> Option<Vec<u8>>)]
 fn ansi(code_page: CodePage, units: &[u16]) -> Option<Vec<u8>> {
-    if let Some(bytes) = units.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect::<Option<Vec<u8>>>() {
+    let ascii = |unit: u16| u8::try_from(unit).ok().filter(u8::is_ascii);
+    if let Some(bytes) = units.iter().map(|unit| ascii(*unit)).collect::<Option<Vec<u8>>>() {
         return Some(bytes);
     }
     match code_page {
-        CodePage::Western => None,
+        CodePage::Western => units.iter().map(|unit| ascii(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
         CodePage::Japanese => {
             let filled = crate::win::kernel32::codepage::encode_into(units, false, b'?', None);
             (!filled.used).then_some(filled.bytes)
@@ -757,7 +758,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// # 契約
 /// - 拒む: 既定の押しボタンの無い DM_GETDEFID、UIS_INITIALIZE (0) でない WM_CHANGEUISTATE、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
@@ -782,6 +783,12 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let thread = ctx.at().thread;
             super::seq::run(ctx, thread, vec![Step::Focus(first)], Done::Value(0))
+        }
+        // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
+        super::retrieve::WM_SETCURSOR => {
+            let thread = ctx.at().thread;
+            ctx.dll_mut().cursors.show_arrow(thread);
+            Ok(Reply::Return(0))
         }
         // 背景はダイアログ自身に色を問うて塗る。
         super::defproc::WM_ERASEBKGND => {

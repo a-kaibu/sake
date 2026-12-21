@@ -252,6 +252,8 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
+    /// Z 順の先頭へ置く。
+    Raise(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。

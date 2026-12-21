@@ -789,6 +789,10 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         super::seq::WM_SETFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_gained(ctx, handle),
         super::seq::WM_KILLFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_lost(ctx, handle),
         super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す。活性化とカーソルの問いは親へ渡る (Windows 実機 guest/dxclick.golden)。
+        super::retrieve::WM_NCHITTEST if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(super::retrieve::HTCLIENT)),
+        super::retrieve::WM_NCHITTEST if matches!(kind, Kind::TextStatic | Kind::GroupBox) => Ok(Reply::Return(super::hit::HTTRANSPARENT)),
+        super::retrieve::WM_MOUSEACTIVATE | super::retrieve::WM_SETCURSOR => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         button::BM_GETCHECK | button::BM_SETCHECK | button::BM_GETSTATE | super::input::WM_LBUTTONDOWN | super::input::WM_LBUTTONUP | super::input::WM_MOUSEMOVE
             if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) =>
         {

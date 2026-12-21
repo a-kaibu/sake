@@ -317,7 +317,7 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     let handle = Hwnd(hwnd);
     match ctx.dll().desktop.active {
         Some(active) if active == handle && ctx.dll().desktop.behind => {
-            return seq::run(ctx, at.thread, foreground_steps(handle), Done::Value(TRUE));
+            return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE));
         }
         Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
         Some(_) => {}
@@ -329,21 +329,27 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// 前面でない活性のウィンドウ `hwnd` を前面にする段 (Windows 実機 guest/sdlwindow.golden:
-/// WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED)。
+/// WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED)。もう一番前にある
+/// WS_EX_TOPMOST のウィンドウの Z 順は変わらないので、描き直しと WM_WINDOWPOSCHANGED は無い (guest/dxclick.golden)。
 ///
 /// # 契約
-/// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(the_sdlwindow_scenario_translated_matches_windows)
-fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
+/// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+pub(in crate::win::user32) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
-    vec![
+    let mut steps = vec![
         Step::Effect(Effect::Foreground),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
-        Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED }),
-        Step::Effect(Effect::Arranged),
-    ]
+    ];
+    if !user.window(hwnd.0).is_some_and(|window| window.ex_style & crate::win::user32::place::WS_EX_TOPMOST != 0) {
+        steps.extend([
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+            Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED }),
+            Step::Effect(Effect::Arranged),
+        ]);
+    }
+    steps
 }
 
 /// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、

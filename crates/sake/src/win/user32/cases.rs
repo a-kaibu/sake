@@ -192,6 +192,8 @@ cases! {
         NcActivateRefused = "非活性化を拒む WM_NCACTIVATE",
         NcCalcSizeMenuWindow = "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE",
         NcCalcSizeOtherWparam = "wParam が 0 と 1 でない WM_NCCALCSIZE",
+        MouseActivateAnswer = "WM_MOUSEACTIVATE の MA_ACTIVATE でない答え",
+        MouseActivateOffClient = "クライアントの外の当たりの WM_MOUSEACTIVATE",
         NcHitTestOnFrame = "枠の上の WM_NCHITTEST",
         NcPaintInactiveWithMenu = "メニューの行のある活性でないウィンドウの WM_NCPAINT",
         NegativeLength = "負の長さ",

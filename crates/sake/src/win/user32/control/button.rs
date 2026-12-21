@@ -155,8 +155,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             if !inside(lparam, window.client.size()) {
                 return Err(unsupported(API, User32Case::ButtonDragOutside));
             }
+            // 捕まえている間のポインタの動きは、押された見かけのまま描き直す。
             if message == WM_MOUSEMOVE {
-                return Ok(Reply::Return(0));
+                return seq::run(ctx, thread, draw, Done::Value(0));
             }
             let Family::Child { parent, id } = window.family else { return Err(state("親の無いボタン")) };
             let mut steps = vec![state_step(Change::Pressed(false))];

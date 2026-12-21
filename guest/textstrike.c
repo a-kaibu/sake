@@ -21,10 +21,14 @@ IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 static const char *const FACES[] = {"MS UI Gothic", "MS Gothic"};
 static const DWORD QUALITIES[] = {0, 3};
 
-static HGDIOBJ font(const CANVAS *c, int face, int ppem, DWORD quality) {
-    HGDIOBJ made = CreateFontA(-ppem, 0, 0, 0, 400, 0, 0, 0, SHIFTJIS_CHARSET, 0, 0, quality, 1, FACES[face]);
+static HGDIOBJ weighted(const CANVAS *c, int face, int ppem, int weight, DWORD quality) {
+    HGDIOBJ made = CreateFontA(-ppem, 0, 0, 0, weight, 0, 0, 0, SHIFTJIS_CHARSET, 0, 0, quality, 1, FACES[face]);
     SelectObject(c->dc, made);
     return made;
+}
+
+static HGDIOBJ font(const CANVAS *c, int face, int ppem, DWORD quality) {
+    return weighted(c, face, ppem, 400, quality);
 }
 
 static void unfont(const CANVAS *c, HGDIOBJ made) {
@@ -83,6 +87,23 @@ static void strings(const CANVAS *c, const char *text, int length, int face, int
     unfont(c, made);
 }
 
+/* 大きさ (ビットマップの無い 23 画素からも) ごとの、全角の文字の幅。 */
+static void doubles(const CANVAS *c, int face, int weight) {
+    int ppem;
+    put("doubles.");
+    put_hex((DWORD)face);
+    put(".");
+    put_hex((DWORD)weight);
+    put("=");
+    for (ppem = 10; ppem < 48; ppem++) {
+        HGDIOBJ made = weighted(c, face, ppem, weight, 0);
+        put_hex((DWORD)wide(c, "\x8b\x4e", 2));
+        put(" ");
+        unfont(c, made);
+    }
+    put("\r\n");
+}
+
 /* 小さな見本の全ての画素。 */
 static void picture(const CANVAS *c, const char *text, int length, int face, int ppem, DWORD quality) {
     HGDIOBJ made = font(c, face, ppem, quality);
@@ -130,6 +151,10 @@ int entry(void) {
                 strings(&deep, LATIN, sizeof LATIN - 1, face, ppem, QUALITIES[q]);
             }
         }
+    }
+    for (face = 0; face < 2; face++) {
+        doubles(&deep, face, 400);
+        doubles(&deep, face, 700);
     }
     for (q = 0; q < 2; q++) {
         picture(&small, "\x8b\x4e\"", 3, 0, 11, QUALITIES[q]);

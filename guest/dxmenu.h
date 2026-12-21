@@ -306,7 +306,7 @@ static void prepare(void) {
     line("enabled", (DWORD)IsWindowEnabled(other));
     line("error", GetLastError());
     GetWindowRect(dialog, &r);
-    line("move", (DWORD)SetWindowPos(dialog, NULL, 200, 150, 0, 0, 0x0001u | 0x0004u));
+    line("move", (DWORD)SetWindowPos(dialog, NULL, 200, 150, 0, 0, MOVE_FLAGS));
     line("move.error", GetLastError());
     screen_rect("moved", dialog);
 }
@@ -383,7 +383,10 @@ static void idle(void) {
         show("first");
 #if REAL_INPUT
         /* 他のアプリのウィンドウの後ろに出たダイアログを、活性化せずに一番前へ出す。 */
+        SetLastError(MARK);
         line("topmost", (DWORD)SetWindowPos(dialog, (HWND)-1, 0, 0, 0, 0, 0x0013u));
+        line("topmost.error", GetLastError());
+        line("ex", (DWORD)GetWindowLongA(dialog, -20));
 #endif
         button(1101, 1);
     } else if (stage == 2) {
@@ -420,7 +423,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         return 0;
     }
     /* ポインタの動きと当たりの問い、道具が外から送る問い (WM_GETICON・WM_GETOBJECT) は数が決まらない。 */
-    if (msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_MOUSEMOVE || msg == 0x00A0u || msg == 0x02A2u || msg == WM_GETICON ||
+    if ((msg == WM_SETCURSOR && (!REAL_INPUT || (DWORD)lparam >> 16 == WM_MOUSEMOVE)) || msg == WM_NCHITTEST || msg == WM_MOUSEMOVE || msg == 0x00A0u || msg == 0x02A2u || msg == WM_GETICON ||
         msg == 0x003Du || msg == 0x0060u || msg >= 0xC000u) {
         return 0;
     }
@@ -438,6 +441,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     /* WM_ACTIVATEAPP の、他のアプリのスレッドの番号は機械による。 */
     if (msg == 0x001Cu) {
         put("thread");
+    } else if (msg == WM_SETCURSOR || msg == WM_MOUSEACTIVATE) {
+        put_hex((DWORD)lparam);
     } else {
         word((DWORD)lparam);
     }

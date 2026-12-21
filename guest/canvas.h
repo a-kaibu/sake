@@ -18,7 +18,7 @@ typedef struct {
 
 static BITMAPINFO256 info;
 
-static CANVAS canvas(int width, int height, int bits) {
+static inline CANVAS canvas(int width, int height, int bits) {
     CANVAS c;
     c.width = width;
     c.height = height;
@@ -37,7 +37,7 @@ static CANVAS canvas(int width, int height, int bits) {
 }
 
 /* 面を 0 か、語ごとに変わる模様 (pattern) で埋める。 */
-static void wash(const CANVAS *c, int pattern) {
+static inline void wash(const CANVAS *c, int pattern) {
     DWORD *word = (DWORD *)c->bits;
     DWORD *end = (DWORD *)(c->bits + c->pitch * c->height);
     DWORD value = 0;
@@ -50,7 +50,7 @@ static void wash(const CANVAS *c, int pattern) {
 }
 
 /* 面の全ての語の FNV-1a。 */
-static DWORD digest(const CANVAS *c) {
+static inline DWORD digest(const CANVAS *c) {
     DWORD hash = 0x811C9DC5u;
     const DWORD *word = (const DWORD *)c->bits;
     const DWORD *end = (const DWORD *)(c->bits + c->pitch * c->height);
@@ -62,7 +62,7 @@ static DWORD digest(const CANVAS *c) {
 }
 
 /* 面の全ての画素 (一行ごと、0 のバイトは --)。 */
-static void dump(const CANVAS *c) {
+static inline void dump(const CANVAS *c) {
     static const char DIGITS[] = "0123456789ABCDEF";
     char pair[3];
     int x;

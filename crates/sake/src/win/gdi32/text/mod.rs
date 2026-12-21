@@ -23,6 +23,8 @@ use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
+use crate::run::CodePage;
+use crate::win::kernel32::codepage::wide;
 
 mod wire;
 mod encoding;
@@ -143,6 +145,27 @@ fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logica
         0x00..=0x1F | 0x7F => Err(unsupported(api, Gdi32Case::ControlCharacter)),
         _ => Err(unsupported(api, Gdi32Case::NonAsciiCharacter)),
     }
+}
+
+/// 機械のフォントで測るか描く文字列 `text` の符号位置。
+///
+/// # 契約
+/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、SHIFTJIS_CHARSET で 932 として読めなければ UnmeasuredCharacter、他の文字集合の 0x80 以上は NonAsciiCharacter
+/// - 後: SHIFTJIS_CHARSET なら 932 のバイトの文字、他は ASCII の文字 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&str, &font::Font, &[u8]) -> Result<Vec<u32>, End>)]
+fn system_codes(api: &'static str, logical: &font::Font, text: &[u8]) -> Result<Vec<u32>, End> {
+    if text.iter().any(u8::is_ascii_control) {
+        return Err(unsupported(api, Gdi32Case::ControlCharacter));
+    }
+    if logical.charset() == system::SHIFTJIS_CHARSET {
+        let units = wide(text, CodePage::Japanese).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
+        return Ok(units.into_iter().map(u32::from).collect());
+    }
+    if text.is_ascii() { Ok(text.iter().copied().map(u32::from).collect()) } else { Err(unsupported(api, Gdi32Case::NonAsciiCharacter)) }
 }
 
 /// 既定のフォントが選ばれているか。
@@ -331,8 +354,8 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、
-///   機械のフォントの 0x80 以上の文字と文字の間隔 (測っていない)、書けない出力先なら `End`
-/// - 後: 機械のフォントは各々の文字の [`system::advance`] の和と、空でなければ em の画素の数 (Windows 実機 guest/sysfont.golden の letters)。
+///   機械のフォントの [`system_codes`] の拒む文字と文字の間隔 (測っていない)、書けない出力先なら `End`
+/// - 後: 機械のフォントは各々の文字の [`system::advance`] の和と、空でなければ em の画素の数 (Windows 実機 guest/sysfont.golden の letters・guest/textstrike.golden)。
 ///   NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -370,8 +393,9 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         let len = usize::try_from(len).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
         let bytes = if len == 0 { Vec::new() } else { abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)? };
         let mut width = 0i32;
-        for &byte in &bytes {
-            width = width.checked_add(system_advance(gdi, API, face, logical, u32::from(byte))?).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+        for code in system_codes(API, logical, &bytes)? {
+            let step = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(API, error))?;
+            width = width.checked_add(step).ok_or(unsupported(API, Gdi32Case::TooWide))?;
         }
         let height = if len == 0 { 0 } else { system::height(&gdi.system, face, logical).map_err(|error| system_error(API, error))? };
         abi::write_bytes(core.process, env, Va::new(out), &wire::size_bytes(width, height)).or_unsupported(API, Gdi32Case::UnwritableOut)?;

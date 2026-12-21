@@ -93,6 +93,33 @@ pub const fn shown_after(count: i32, show: bool) -> i32 {
 }
 
 impl Cursors {
+    /// スレッド `thread` の今のカーソルを `next` にする。
+    ///
+    /// # 契約
+    /// - 後: 前のカーソル。壊すのを待っていてもう誰のカーソルでもなければ、壊して `None` @test(the_cursor_scenario_translated_matches_windows)
+    /// - 変える: self.current, self.doomed, self.cursors
+    fn show(&mut self, thread: ThreadId, next: Option<Hcursor>) -> Option<Hcursor> {
+        let previous = self.of(thread);
+        self.current.insert(thread, next);
+        match previous {
+            Some(previous) if self.doomed.contains(&previous) && !self.is_current(previous) => {
+                self.doomed.remove(&previous);
+                self.cursors.remove(&previous);
+                None
+            }
+            _ => previous,
+        }
+    }
+
+    /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
+    ///
+    /// # 契約
+    /// - 後: 今のカーソルは矢印 @test(sake::guests dxclick::the_default_host_matches_windows)
+    /// - 変える: self.current, self.doomed, self.cursors
+    pub(super) fn show_arrow(&mut self, thread: ThreadId) {
+        self.show(thread, Some(ARROW));
+    }
+
     /// カーソルを新しいハンドルで置く。
     ///
     /// # 契約
@@ -309,17 +336,8 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
     {
         return Err(unsupported("SetCursor", User32Case::UncreatedOrDyingCursor));
     }
-    let cursors = &mut ctx.dll_mut().cursors;
-    let previous = cursors.of(at.thread);
-    cursors.current.insert(at.thread, next);
-    match previous {
-        Some(previous) if cursors.doomed.contains(&previous) && !cursors.is_current(previous) => {
-            cursors.doomed.remove(&previous);
-            cursors.cursors.remove(&previous);
-            Ok(Reply::Return(0))
-        }
-        _ => Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0))),
-    }
+    let previous = ctx.dll_mut().cursors.show(at.thread, next);
+    Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0)))
 }
 
 /// # 契約

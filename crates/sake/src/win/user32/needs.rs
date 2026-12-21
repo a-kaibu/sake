@@ -259,6 +259,18 @@ pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32
     win.gdi32.base_units(font)
 }
 
+/// フォント `font` を選んだ Edit の、文字の左の余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::Gdi::edit_margin`] の拒むもの
+/// - 後: [`crate::win::gdi32::Gdi::edit_margin`] と同じ @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError>)]
+pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError> {
+    ctx.view().gdi32.edit_margin(font)
+}
+
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
 ///
 /// # 契約

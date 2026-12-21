@@ -237,16 +237,19 @@ impl Desktop {
 }
 
 impl super::User {
-    /// 画面の点の下の、見えるウィンドウ (Z 順の前から)。
+    /// 画面の点の下の、見えるウィンドウ (Z 順の前から。子の上なら最も内の子)。
     ///
     /// # 契約
     /// - 拒む: 点の下に見えるウィンドウが無ければ `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のもの @test(the_input_scenario_matches_windows)
+    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む見える子を内へ辿った先 @test(the_input_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        self.desktop.zorder.iter().copied().find(|hwnd| {
-            self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y))
-        })
+        let under = |hwnds: &[Hwnd]| hwnds.iter().copied().find(|hwnd| self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y)));
+        let mut found = under(&self.desktop.zorder)?;
+        while let Some(child) = self.window(found.0).and_then(|window| under(&window.children)) {
+            found = child;
+        }
+        Some(found)
     }
 }
 
@@ -507,8 +510,16 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
             deliver_leaving(user, process, env)?;
-            if down && (!user.desktop.focused || user.desktop.active != Some(hwnd)) {
-                return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+            if down {
+                let root = user.root_of(hwnd);
+                if !user.desktop.focused || user.desktop.active != Some(root) {
+                    return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+                }
+                // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
+                if user.desktop.behind {
+                    let steps = api::foreground_steps(user, root);
+                    deliver(user, process, env, root, steps)?;
+                }
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
@@ -695,6 +706,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             user.desktop.behind = true;
             user.desktop.raise(hwnd);
         }
+        Effect::Raise(hwnd) => user.desktop.raise(hwnd),
         Effect::Foreground => user.desktop.behind = false,
         Effect::Deactivate => {
             user.desktop.active = None;
@@ -723,7 +735,10 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             }
         }
         Effect::Present(hwnd) => super::paint::present(user, env, hwnd),
-        Effect::Capture(hwnd) => user.desktop.capture = hwnd,
+        Effect::Capture(hwnd) => {
+            user.desktop.capture = hwnd;
+            mouse_move(user, process, env)?;
+        }
         Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
         Effect::Move(hwnd) => user.place_tree(hwnd)?,
         Effect::Disabled { hwnd, disabled } => {

@@ -4,11 +4,12 @@
 //! Windows 実機 (guest/dxmenu.golden の pixels、視覚の様式の無いコントロール) の形:
 //! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。既定の
 //!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になる。フォーカスの点線は 4 だけ内。文字は、下線の 1 行を足した高さの真ん中。
-//! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から 17、フォーカスの点線は文字の左 1 から右 1 まで、
+//! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字の左 1 から右 1 まで、
 //!   高さの全体。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
 //!   使えないボタンの文字は、フォントの品質によらず白黒の画素。フォーカスの点線は、COLOR_3DFACE との排他的論理和。
 //! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
-//! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角。
+//! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
+//! - Edit: 文字の左に、フォントの余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
 
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing, TextSize, edges};
@@ -39,6 +40,8 @@ pub enum Look {
         focused: bool,
         /// 使えるか。
         enabled: bool,
+        /// 文字の左端 ([`check_text`])。
+        left: i64,
     },
     /// 組の枠。
     Group,
@@ -48,6 +51,8 @@ pub enum Look {
     Combo {
         /// 使えるか。
         enabled: bool,
+        /// 三角 ([`arrow_of`])。
+        arrow: Arrow,
     },
     /// Edit の背景。
     EditBack,
@@ -55,6 +60,8 @@ pub enum Look {
     EditText {
         /// 使えるか。
         enabled: bool,
+        /// 左の余白。
+        left: i64,
     },
 }
 
@@ -80,8 +87,8 @@ pub struct Paints {
 
 /// 箱の辺。
 const BOX: i64 = 13;
-/// チェック ボックスの文字の左端。
-pub(super) const CHECK_TEXT: i64 = 17;
+/// チェック ボックスの箱と文字の間の、「0」の幅の半分のほかの幅。
+const CHECK_GAP: i64 = 2;
 /// 組の枠の文字の左端。
 pub(super) const GROUP_TEXT: i64 = 9;
 /// 組の枠の文字の左右の、線を消す幅。
@@ -90,10 +97,44 @@ const GROUP_GAP: i64 = 2;
 const UNDERLINE: i64 = 1;
 /// 印の、箱の左上からの (列の始め, 列の終わり, 行)。
 const MARK: [(i64, i64, i64); 9] = [(9, 10, 3), (8, 10, 4), (3, 4, 5), (7, 10, 5), (3, 5, 6), (6, 9, 6), (3, 8, 7), (4, 7, 8), (5, 6, 9)];
-/// 三角の行ごとの、左端からの (列の始め, 列の終わり)。
-const ARROW: [(i64, i64); 4] = [(0, 7), (1, 6), (2, 5), (3, 4)];
-/// 三角の、開くボタンの左上からの位置。
-const ARROW_AT: (i64, i64) = (4, 6);
+
+/// 開くボタンの下向きの三角。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arrow {
+    /// ボタンの左上からの位置。
+    at: (i64, i64),
+    /// 行の数。一番上の行の幅は行の数の 2 倍より 1 狭く、一行ごとに左右が 1 縮む。
+    rows: i64,
+}
+
+/// 高さ `height` のコンボボックスの三角。
+///
+/// # 契約
+/// - 拒む: 20 と 19 の他は測っていないので `None`
+/// - 後: 20 は幅 7 の 4 行 (guest/dxmenu.golden)、19 は幅 5 の 3 行 (guest/dxmenuja.golden) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 高さはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<Arrow>)]
+#[must_use]
+pub const fn arrow_of(height: u32) -> Option<Arrow> {
+    match height {
+        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        19 => Some(Arrow { at: (6, 7), rows: 3 }),
+        _ => None,
+    }
+}
+
+/// 「0」の幅が `digit` のフォントの、チェック ボックスの文字の左端。
+///
+/// # 契約
+/// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden は 6 で 18 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 幅はどの値でも (飽和する)
+#[flux_rs::spec(fn(i64) -> i64)]
+#[must_use]
+pub const fn check_text(digit: i64) -> i64 {
+    BOX.saturating_add(CHECK_GAP).saturating_add(digit.wrapping_div(2))
+}
 
 /// 矩形 `area` を各辺から `by` だけ縮めたもの。
 ///
@@ -207,8 +248,8 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
 /// - 変える: ops
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool, bool))]
-fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, checked: bool, pressed: bool, focused: bool, enabled: bool) {
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool, bool, i64))]
+fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, checked: bool, pressed: bool, focused: bool, enabled: bool, left: i64) {
     ops.push(Op::Brush(whole, paints.brush));
     let top = middle(whole.bottom, BOX);
     let frame = Area { left: 0, top, right: BOX, bottom: top.saturating_add(BOX) };
@@ -223,15 +264,15 @@ fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, chec
             ops.push(Op::Fill(Area { left: from, top, right: to, bottom: top.saturating_add(1) }, rgb(ink)));
         }
     }
-    let at = (CHECK_TEXT, middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)));
+    let at = (left, middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)));
     if enabled {
         write(ops, label, at, paints.text, Smoothing::Font);
     } else {
         write_disabled(ops, label, at);
     }
     if focused {
-        let right = CHECK_TEXT.saturating_add(label.size.width).saturating_add(1);
-        ops.push(Op::Dots(Area { left: CHECK_TEXT.saturating_sub(1), top: 0, right: right.min(whole.right), bottom: whole.bottom }, rgb(Color::Face3d)));
+        let right = left.saturating_add(label.size.width).saturating_add(1);
+        ops.push(Op::Dots(Area { left: left.saturating_sub(1), top: 0, right: right.min(whole.right), bottom: whole.bottom }, rgb(Color::Face3d)));
     }
 }
 
@@ -256,7 +297,7 @@ fn group_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints) {
 /// # 契約
 /// - 後: `ops` の後ろに、縁・内の塗り・ボタン・三角の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ops
-fn combo_box(ops: &mut Vec<Op>, whole: Area, brush: Hgdi, enabled: bool) {
+fn combo_box(ops: &mut Vec<Op>, whole: Area, brush: Hgdi, enabled: bool, triangle: Arrow) {
     edge(ops, whole, Color::Shadow3d, Color::Hilight3d);
     edge(ops, nested(whole, 1), Color::DarkShadow3d, Color::Light3d);
     let inside = nested(whole, 2);
@@ -265,29 +306,29 @@ fn combo_box(ops: &mut Vec<Op>, whole: Area, brush: Hgdi, enabled: bool) {
     ops.push(Op::Fill(button, rgb(Color::Face3d)));
     edge(ops, button, Color::Light3d, Color::DarkShadow3d);
     edge(ops, nested(button, 1), Color::Hilight3d, Color::Shadow3d);
-    let at = (button.left.saturating_add(ARROW_AT.0), button.top.saturating_add(ARROW_AT.1));
+    let at = (button.left.saturating_add(triangle.at.0), button.top.saturating_add(triangle.at.1));
     if enabled {
-        arrow(ops, at, Color::ButtonText);
+        arrow(ops, at, triangle.rows, Color::ButtonText);
     } else {
-        arrow(ops, (at.0.saturating_add(1), at.1.saturating_add(1)), Color::Hilight3d);
-        arrow(ops, at, Color::Shadow3d);
+        arrow(ops, (at.0.saturating_add(1), at.1.saturating_add(1)), triangle.rows, Color::Hilight3d);
+        arrow(ops, at, triangle.rows, Color::Shadow3d);
     }
 }
 
-/// 下向きの三角を、左上 `at` に描く。
+/// `rows` 行の下向きの三角を、左上 `at` に描く。
 ///
 /// # 契約
-/// - 後: `ops` の後ろに四つの行の塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: `ops` の後ろに行ごとの塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ops
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
-#[flux_rs::spec(fn(&mut Vec<Op>, (i64, i64), Color))]
-fn arrow(ops: &mut Vec<Op>, at: (i64, i64), ink: Color) {
-    let mut top = at.1;
-    for (from, to) in ARROW {
-        let bottom = top.saturating_add(1);
-        ops.push(Op::Fill(Area { left: at.0.saturating_add(from), top, right: at.0.saturating_add(to), bottom }, rgb(ink)));
-        top = bottom;
+#[flux_rs::spec(fn(&mut Vec<Op>, (i64, i64), i64, Color))]
+fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
+    let width = rows.saturating_mul(2).saturating_sub(1);
+    for row in 0..rows {
+        let (left, top) = (at.0.saturating_add(row), at.1.saturating_add(row));
+        let right = at.0.saturating_add(width).saturating_sub(row);
+        ops.push(Op::Fill(Area { left, top, right, bottom: top.saturating_add(1) }, rgb(ink)));
     }
 }
 
@@ -304,15 +345,15 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
     let mut ops = Vec::new();
     match look {
         Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
-        Look::Check { checked, pressed, focused, enabled } => check_box(&mut ops, whole, label, paints, checked, pressed, focused, enabled),
+        Look::Check { checked, pressed, focused, enabled, left } => check_box(&mut ops, whole, label, paints, checked, pressed, focused, enabled, left),
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text => {
             ops.push(Op::Brush(whole, paints.brush));
             write(&mut ops, label, (0, 0), paints.text, Smoothing::Font);
         }
-        Look::Combo { enabled } => combo_box(&mut ops, whole, paints.brush, enabled),
+        Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
-        Look::EditText { enabled } => write(&mut ops, label, (0, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }

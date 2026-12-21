@@ -5,4 +5,5 @@
 #define REAL_INPUT 0
 #define PIXELS 1
 #define SAKE_FONT 0
+#define MOVE_FLAGS 0x0001u
 #include "dxmenu.h"

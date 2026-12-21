@@ -84,6 +84,29 @@ mod bench {
         assert_eq!(host.input(now), None);
     }
 
+    #[test]
+    fn a_script_delivers_its_inputs_at_their_times() {
+        let dir = sake_harness::Scratch::new("script-host").unwrap();
+        let script = sake::trace::text::inputs("# 押す\ninput 5000000 move 3 4\n\ninput 5000000 button left down\ninput 9000000 button left up\n").unwrap();
+        let mut host = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock().with_script(script);
+        assert_eq!(host.next_input(), Some(at(5)));
+        assert_eq!(host.input(at(4)), None);
+        assert_eq!(host.input(at(5)), Some(InputEvent::Move { x: 3, y: 4 }));
+        assert_eq!(host.input(at(5)), Some(InputEvent::Button { button: Button::Left, down: true }));
+        assert_eq!(host.input(at(5)), None);
+        assert_eq!(host.next_input(), Some(at(9)));
+        assert_eq!(host.input(at(9)), Some(InputEvent::Button { button: Button::Left, down: false }));
+        assert_eq!(host.next_input(), None);
+        assert!(!host.halted());
+    }
+
+    #[test]
+    fn a_script_refuses_a_line_that_is_not_an_input() {
+        for (text, line) in [("input 1 move 1 2\nsleep 3\n", 2), ("input 1 none\n", 1), ("#\ninput x move 1 2\n", 2)] {
+            assert!(matches!(sake::trace::text::inputs(text), Err(sake::trace::ReplayError::Format { line: at, .. }) if at == line), "{text}");
+        }
+    }
+
     /// 駆動の無い `sake run` では待ち続けるゲストが、`--bench` ではクリックを受けて進み、`BENCH-END` の
     /// 行の後に眠り続けるのを駆動が止めて成功で終わる。
     #[test]

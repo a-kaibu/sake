@@ -54,6 +54,8 @@ pub struct Face {
     pub fixed_pitch: bool,
     /// 文字の範囲 (OS/2 の usFirstCharIndex と usLastCharIndex)。
     pub char_range: CharRange,
+    /// hhea の minLeftSideBearing。
+    pub left_bearing: i16,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
     /// 目録の位置 (ファイルの頭から)。
@@ -172,7 +174,18 @@ impl Face {
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
         let behavior = self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem);
-        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
+        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.has_strike(ppem)
+    }
+
+    /// em が `ppem` 画素の大きさの埋め込みのビットマップがあるか。
+    ///
+    /// # 契約
+    /// - 後: EBLC にその大きさがあれば真 @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn has_strike(&self, ppem: u32) -> bool {
+        self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
     }
 }
 
@@ -322,7 +335,8 @@ impl FontFile {
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
+            let left_bearing = tables.get(*b"hhea")?.i16(12)?;
+            faces.push(Face { names, left_bearing, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
         }
         Some(FontFile { faces, bytes: bytes.into() })
     }

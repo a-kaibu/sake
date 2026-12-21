@@ -11,7 +11,7 @@ use crate::report::Weight;
 
 /// 使い方。
 pub const HELP: &str = "使い方:
-  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench] [--record <sake の記録>] [--virtual-clock]
+  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench|--input <入力の台本>] [--record <sake の記録>] [--virtual-clock]
   sake prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
   sake prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
   sake prof folded <記録> [--by <…>]
@@ -56,6 +56,17 @@ pub enum HostClock {
     Virtual,
 }
 
+/// ゲストへ届ける入力。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Device {
+    /// 入力の機器が無い。
+    Absent,
+    /// ベンチの台本に答える。
+    Bench,
+    /// 時刻を決めた入力の台本 (`sake::trace::text::inputs` の読むテキスト)。
+    Script(PathBuf),
+}
+
 /// 計測の仕方 (run と replay に共通)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Measure {
@@ -88,8 +99,8 @@ pub enum Command {
         steps: Option<u64>,
         /// ゲストの既定の ANSI コードページ。
         code_page: Option<CodePage>,
-        /// ベンチの台本に答える。
-        bench: bool,
+        /// ゲストへ届ける入力。
+        device: Device,
         /// ホストとのやり取りを sake の記録 (sake-trace) へも書く。
         record: Option<PathBuf>,
         /// 実ホストの時計。
@@ -196,6 +207,7 @@ struct Flags {
     args_limit: Option<u32>,
     code_page: Option<CodePage>,
     bench: bool,
+    input: Option<PathBuf>,
     record: Option<PathBuf>,
     virtual_clock: bool,
     list: bool,
@@ -272,6 +284,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
             }
             "--fonts" => flags.fonts = Some(PathBuf::from(value("--fonts")?)),
             "--bench" => flags.bench = true,
+            "--input" => flags.input = Some(PathBuf::from(value("--input")?)),
             "--record" => flags.record = Some(PathBuf::from(value("--record")?)),
             "--virtual-clock" => flags.virtual_clock = true,
             "--list" => flags.list = true,
@@ -292,6 +305,12 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
     if flags.args_limit.is_some() && flags.args.is_none() {
         return Err("--args-limit は --args と一緒に使う".to_owned());
     }
+    let device = match (flags.bench, flags.input) {
+        (false, None) => Device::Absent,
+        (true, None) => Device::Bench,
+        (false, Some(script)) => Device::Script(script),
+        (true, Some(_)) => return Err("--bench と --input は一緒に使えない".to_owned()),
+    };
     let measure = Measure {
         out: flags.out.clone().unwrap_or_else(|| PathBuf::from(DEFAULT_PROFILE)),
         engine: flags.engine.unwrap_or(Engine::Optimizing),
@@ -304,7 +323,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
     let (by, rows) = (flags.by.unwrap_or(Weight::Time), flags.rows.unwrap_or(DEFAULT_ROWS));
     let parsed = match command.as_str() {
-        "run" => Command::Run { exe: next("実行ファイル")?, measure, root: flags.root, steps: flags.steps, code_page: flags.code_page, bench: flags.bench, record: flags.record, clock: if flags.virtual_clock { HostClock::Virtual } else { HostClock::Real } },
+        "run" => Command::Run { exe: next("実行ファイル")?, measure, root: flags.root, steps: flags.steps, code_page: flags.code_page, device, record: flags.record, clock: if flags.virtual_clock { HostClock::Virtual } else { HostClock::Real } },
         "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("sake の記録")?, measure, cross: flags.cross },
         "top" => Command::Top { profile: next("記録")?, by, kind: flags.kind, rows },
         "folded" => Command::Folded { profile: next("記録")?, by },
@@ -336,7 +355,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
 /// - 後: そのコマンドで使える選択肢の一覧 @test(the_command_line_is_read_and_refused_with_reasons)
 fn allowed(command: &str) -> Result<&'static [&'static str], String> {
     Ok(match command {
-        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record", "--virtual-clock", "--fonts"],
+        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--input", "--record", "--virtual-clock", "--fonts"],
         "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--cross", "--fonts"],
         "top" => &["--by", "--kind", "-n"],
         "folded" => &["--by"],

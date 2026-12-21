@@ -1513,6 +1513,11 @@ about = "ファイルのフォントの登録 (AddFontResourceExW・RemoveFontRe
 exit = 42
 
 [[guest]]
+name = "fontsubst"
+about = "シェルのダイアログの書体 MS Shell Dlg の結びつきとダイアログのテンプレートの文字集合を日本語版 Windows (932) と比べるゲスト (`guest/fontsubst.c`、資源は `guest/fontsubst.rc`)。"
+exit = 42
+
+[[guest]]
 name = "fontw"
 about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
 exit = 42

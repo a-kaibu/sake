@@ -39,6 +39,12 @@ pub static APIS: [Api; 5] = [
     api!(User32, "GetParent", get_parent),
 ];
 
+/// WS_EX_TOPMOST。
+pub(in crate::win::user32) const WS_EX_TOPMOST: u32 = 0x0000_0008;
+/// HWND_TOPMOST。
+const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
+/// 位置も大きさも活性も変えない旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOACTIVATE)。
+const SWP_ORDER_ONLY: u32 = 0x0013;
 /// HWND_NOTOPMOST。
 const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
 /// HWND_TOP。
@@ -125,11 +131,14 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }
-    if flags == SWP_NOZORDER | SWP_NOSIZE && matches!(ctx.dll().window(hwnd).map(|window| &window.role), Some(super::Role::Dialog(_))) {
-        return move_dialog(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
+    if (flags == SWP_NOZORDER | SWP_NOSIZE || after == HWND_TOP && flags == SWP_NOSIZE) && matches!(ctx.dll().window(hwnd).map(|window| &window.role), Some(super::Role::Dialog(_))) {
+        return move_dialog(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed), flags);
     }
     if flags == SWP_NOZORDER {
         return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
+    }
+    if after == HWND_TOPMOST && flags == SWP_ORDER_ONLY {
+        return make_topmost(ctx, Hwnd(hwnd));
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if after != HWND_NOTOPMOST {
@@ -172,9 +181,39 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
-/// 隠れたダイアログ `handle` を `rect` の左上へ動かして活性にする (SetWindowPos の SWP_NOSIZE | SWP_NOZORDER。WM_INITDIALOG の中)。
+/// 見えるダイアログ `handle` を、活性も位置も替えずに常に手前 (WS_EX_TOPMOST) にする (SetWindowPos の HWND_TOPMOST と
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。
 ///
-/// Windows 実機 (guest/dxmenu.golden の move): WM_WINDOWPOSCHANGING (渡した値) と、Z 順の WM_WINDOWPOSCHANGING・
+/// Windows 実機 (guest/dxclick.golden の topmost): WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED だけを送る。
+///
+/// # 契約
+/// - 拒む: 見えるダイアログでないか、もう WS_EX_TOPMOST なら `End`
+/// - 後: 一番前へ出し、WS_EX_TOPMOST を立てて TRUE。最後のエラーは 0 @test(sake::guests dxclick::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    const API: &str = "SetWindowPos";
+    let thread = ctx.at().thread;
+    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if !window.visible || !matches!(window.role, super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
+        return Err(unsupported(API, User32Case::OtherZOrder));
+    }
+    let value = window.ex_style | WS_EX_TOPMOST;
+    ctx.set_last_error(WinError::SUCCESS)?;
+    let send = |message, lparam| Step::Send(Send { hwnd: handle, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
+    let steps = vec![
+        send(WM_WINDOWPOSCHANGING, Param::Pos(WindowPos { hwnd: handle, after: HWND_TOPMOST, rect: [0; 4], flags: SWP_ORDER_ONLY })),
+        Step::Effect(Effect::ExStyle { hwnd: handle, value }),
+        Step::Effect(Effect::Raise(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_ORDER_ONLY | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE }),
+        Step::Effect(Effect::Arranged),
+    ];
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
+/// 隠れたダイアログ `handle` を `rect` の左上へ動かして活性にする (SetWindowPos の旗 `flags`: SWP_NOSIZE | SWP_NOZORDER か、HWND_TOP と SWP_NOSIZE。WM_INITDIALOG の中)。
+///
+/// Windows 実機 (guest/dxmenu.golden と guest/dxmenuja.golden の move): WM_WINDOWPOSCHANGING (渡した値) と、Z 順の WM_WINDOWPOSCHANGING・
 /// WM_WINDOWPOSCHANGED (もう動いた後の位置)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス) の後、
 /// WM_WINDOWPOSCHANGED (既定の処理が WM_MOVE を送る) を送る。最後のエラーは 0 になる。
 ///
@@ -185,8 +224,8 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 長方形はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
-fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
+fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags: u32) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let at = ctx.at();
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
@@ -205,7 +244,7 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Res
     let changing = |rect, flags| send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags }));
     let changed = |flags| send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: 0, flags });
     let steps = vec![
-        changing(rect, SWP_NOSIZE | SWP_NOZORDER),
+        changing(rect, flags),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER })),
         Step::Effect(Effect::ActivateBehind(handle)),
         Step::Effect(Effect::Move(handle)),
@@ -214,7 +253,7 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Res
         send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(handle),
-        changed(SWP_NOSIZE | SWP_NOZORDER | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE),
+        changed(flags | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE),
     ];
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

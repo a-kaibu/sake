@@ -600,6 +600,36 @@ impl Gdi {
         Ok((i32::try_from(across).map_err(|_| BaseUnitsError::Unsized)?, i32::try_from(height).map_err(|_| BaseUnitsError::Unsized)?))
     }
 
+    /// フォント `font` を選んだ Edit の、文字の左の余白 (画素)。
+    ///
+    /// Windows (guest/dxmenu.golden と guest/dxmenuja.golden の pixels): 文字の枠の左へはみ出す字の無い面 (hhea の minLeftSideBearing が
+    /// 0 以上) は 0、はみ出す面は基準の単位の幅の半分。
+    ///
+    /// # 契約
+    /// - 拒む: [`Gdi::base_units`] の拒むもの、はみ出しが基準の単位の幅の半分より小さいか、hhea の無い面 (測っていない) なら `Unsized`
+    /// - 後: 上の余白 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+    pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
+        let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
+        let (bearing, upm) = match logical.bound {
+            Bound::Nothing => return Err(BaseUnitsError::Unbound),
+            Bound::Memory(id) => {
+                let ttf = self.registered(id).ok_or(BaseUnitsError::Unbound)?;
+                (ttf.left_bearing.ok_or(BaseUnitsError::Unsized)?, ttf.upm)
+            }
+            Bound::System(at) => {
+                let face = self.system.get(at.file).and_then(|file| file.faces.get(at.face)).ok_or(BaseUnitsError::Unbound)?;
+                (face.left_bearing, face.upm)
+            }
+        };
+        if bearing >= 0 {
+            return Ok(0);
+        }
+        let half = self.base_units(font)?.0.wrapping_div(2);
+        let ppem = logical.effective_height().unsigned_abs();
+        let over = super::system::scaled(u32::from(bearing.unsigned_abs()), ppem, upm).ok_or(BaseUnitsError::Unsized)?;
+        if over < half { Err(BaseUnitsError::Unsized) } else { Ok(half) }
+    }
+
 }
 
 /// 登録したフォントの出どころ。

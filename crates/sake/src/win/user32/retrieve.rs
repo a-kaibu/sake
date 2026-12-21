@@ -29,6 +29,10 @@ use crate::win::{Pending, Reply, access_violation, state};
 pub const WM_PAINT: u32 = 0x000F;
 /// WM_NCHITTEST。
 pub const WM_NCHITTEST: u32 = 0x0084;
+/// WM_MOUSEACTIVATE。
+pub const WM_MOUSEACTIVATE: u32 = 0x0021;
+/// `WM_MOUSEACTIVATE` の答え。窓を手前に出し、マウスの通知も捨てない。
+pub const MA_ACTIVATE: u32 = 1;
 /// WM_SETCURSOR。
 pub const WM_SETCURSOR: u32 = 0x0020;
 pub use super::hit::HTCLIENT;
@@ -62,6 +66,13 @@ pub enum Stage {
     Hitting {
         /// 入力の番号。
         serial: u64,
+    },
+    /// WM_MOUSEACTIVATE の戻りを待つ。
+    Activating {
+        /// 入力の番号。
+        serial: u64,
+        /// WM_NCHITTEST の答え。
+        hit: Hit,
     },
     /// WM_SETCURSOR の戻りを待つ。
     Cursoring {
@@ -236,8 +247,8 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 /// 取り出しの途中で呼んだ手続きが戻った。
 ///
 /// # 契約
-/// - 拒む: 取り出しの途中でない、下のウィンドウへ通す当たり (HTTRANSPARENT)、または続きを扱えなければ `End`
-/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
+/// - 拒む: 取り出しの途中でない、下のウィンドウへ通す当たり (HTTRANSPARENT)、MA_ACTIVATE でない WM_MOUSEACTIVATE の答え、または続きを扱えなければ `End`
+/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は (活性のウィンドウの子の上で押したなら WM_MOUSEACTIVATE を送って MA_ACTIVATE を受けてから) WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 ///
@@ -246,7 +257,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, result: u32) -> Result<Reply, End> {
     let serial = match retrieve.stage {
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
-        Stage::Hitting { serial } | Stage::Cursoring { serial, .. } => serial,
+        Stage::Hitting { serial } | Stage::Activating { serial, .. } | Stage::Cursoring { serial, .. } => serial,
     };
     let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input.iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
@@ -275,13 +286,42 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
                     let hwnd = Hwnd(entry.message.hwnd);
-                    let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
-                    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, lparam, retrieve.at(Stage::Cursoring { serial, hit }))
+                    // 活性のウィンドウの子の上で押すと、活性化を問う (活性のウィンドウそのものでは問わない: guest/nchit.golden)。
+                    if matches!(entry.kind, Kind::Mouse { button: Some((_, true)), .. }) && ctx.dll().desktop.active != Some(hwnd) {
+                        let root = ctx.dll().root_of(hwnd);
+                        return call(ctx, hwnd, WM_MOUSEACTIVATE, root.0, pointed(&entry, hit), retrieve.at(Stage::Activating { serial, hit }));
+                    }
+                    set_cursor(ctx, retrieve, &entry, hit)
                 }
             }
         }
+        Stage::Activating { hit, .. } => {
+            if result != MA_ACTIVATE {
+                return Err(unsupported("GetMessageA", User32Case::MouseActivateAnswer));
+            }
+            set_cursor(ctx, retrieve, &entry, hit)
+        }
         Stage::Cursoring { serial, hit } => finish(ctx, thread, retrieve, serial, hit),
     }
+}
+
+/// WM_MOUSEACTIVATE と WM_SETCURSOR の lParam: 下位は当たり、上位はマウスのメッセージ。
+///
+/// # 契約
+/// - 後: 当たりの番号の下位 16 ビットと、メッセージの番号 @test(the_input_scenario_matches_windows)
+const fn pointed(entry: &Queued, hit: Hit) -> u32 {
+    entry.message.message << 16 | (hit.code() & 0xFFFF)
+}
+
+/// マウスの入力の宛先へ WM_SETCURSOR を送る (戻れば取り出す)。
+///
+/// # 契約
+/// - 拒む: 送り先のウィンドウが無ければ `End`
+/// - 後: 手続きを、カーソルを決める段の続きとして呼ぶ答え @test(the_input_scenario_matches_windows)
+/// - 失敗: 何も変えない
+fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: Hit) -> Result<Reply, End> {
+    let hwnd = Hwnd(entry.message.hwnd);
+    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, pointed(entry, hit), retrieve.at(Stage::Cursoring { serial: entry.serial, hit }))
 }
 
 /// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。
