@@ -348,7 +348,7 @@ pub(crate) fn missing_export(repo: &mut Repo) {
 
 /// 自己試験: JavaScript のホストが名前を JavaScript の小文字の表で畳む。
 pub(crate) fn js_case_table(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("String.fromCharCode(foldUnit(name.charCodeAt(at)))", "name.charAt(at).toLowerCase()"));
+    repo.edit(SAKE_MJS, |text| text.replace("String.fromCharCode(foldUnit(unit))", "String.fromCharCode(unit).toLowerCase()"));
 }
 
 /// 自己試験: JavaScript のホストが測った大文字の表を使わない。

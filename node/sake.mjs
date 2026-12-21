@@ -51,9 +51,52 @@ function storageError(error) {
   return KNOWN_ERRORS[error?.code] ?? FAILED;
 }
 
+// 記憶域の名前と道筋は WTF-8 のバイト (Buffer) のまま扱う (crates/sake/src/text.rs の Wtf8)。W 版の関数の名前の対に
+// なっていないサロゲートも損なわない: Linux の fs はバッファの名前をそのまま OS へ渡し (実ホストの Unix と同じ
+// バイト)、readdir もバイトのまま返す。Windows の Node は名前を UTF-8 として UTF-16 へ変えるので、サロゲートの
+// 3 バイトを含む名前は別の名前になる。その名前は開かずに FAILED にする (別のファイルを作らない)。
+const SEPARATOR = Buffer.from(path.sep);
+
+// WTF-8 のバイトの UTF-16 の単位の並び (Rust の Wtf8::to_units と同じ)。並びは Rust が確かめた WTF-8 か、
+// readdir の名前 (WTF-8 でなければ Rust の parse_listing が拒む)。読めないバイトは一単位ずつ 0xFFFD にする。
+function wtf8Units(bytes) {
+  const units = [];
+  for (let at = 0; at < bytes.length; ) {
+    const first = bytes[at];
+    const len = first < 0x80 ? 1 : first >= 0xf0 ? 4 : first >= 0xe0 ? 3 : first >= 0xc0 ? 2 : 0;
+    if (len === 0 || at + len > bytes.length) {
+      units.push(0xfffd);
+      at++;
+      continue;
+    }
+    let code = len === 1 ? first : first & (0xff >> (len + 1));
+    for (let next = 1; next < len; next++) code = (code << 6) | (bytes[at + next] & 0x3f);
+    if (code >= 0x10000) {
+      code -= 0x10000;
+      units.push(0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff));
+    } else {
+      units.push(code);
+    }
+    at += len;
+  }
+  return units;
+}
+
+// 名前に対になっていないサロゲート (0xED 0xA0..0xBF で始まる 3 バイト) があるか。
+function hasSurrogate(bytes) {
+  for (let at = 0; at + 1 < bytes.length; at++) if (bytes[at] === 0xed && bytes[at + 1] >= 0xa0) return true;
+  return false;
+}
+
+// 道筋 `dir` (Buffer) の下の名前 `name` (Buffer) の道筋。
+function join(dir, name) {
+  return Buffer.concat([dir, SEPARATOR, name]);
+}
+
 // `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前。`fold` は名前を畳む関数 (Sake#fold)。
 function find(dir, name, fold) {
-  const exact = path.join(dir, name);
+  if (process.platform === "win32" && hasSurrogate(name)) throw Object.assign(new Error("名前のサロゲート"), { code: "SAKE_SURROGATE" });
+  const exact = join(dir, name);
   try {
     fs.lstatSync(exact);
     return exact;
@@ -61,8 +104,8 @@ function find(dir, name, fold) {
     if (error.code !== "ENOENT") throw error;
   }
   const wanted = fold(name);
-  for (const entry of fs.readdirSync(dir)) {
-    if (fold(entry) === wanted) return path.join(dir, entry);
+  for (const entry of fs.readdirSync(dir, { encoding: "buffer" })) {
+    if (fold(entry) === wanted) return join(dir, entry);
   }
   return null;
 }
@@ -85,7 +128,7 @@ export class Sake {
   // 繰り返し動かしても、新しいゲームで初めて訳したブロックと同じ費用で測る (性能のゲート・計測・試験で選べない。
   // docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
   constructor(root, { quiet = false, profile = false } = {}) {
-    this.root = root;
+    this.root = Buffer.from(root);
     this.quiet = quiet;
     this.profile = profile;
     this.start = process.hrtime.bigint();
@@ -146,6 +189,20 @@ export class Sake {
     return new Uint8Array(this.memory.buffer, ptr, len);
   }
 
+  // 0 で区切った名前 (WTF-8) の並び (host.rs の joined)。各々の Buffer は Wasm のメモリの写し。
+  names(ptr, len) {
+    const bytes = this.bytes(ptr, len);
+    const names = [];
+    let start = 0;
+    for (let at = 0; at <= len; at++) {
+      if (at === len || bytes[at] === 0) {
+        names.push(Buffer.from(bytes.subarray(start, at)));
+        start = at + 1;
+      }
+    }
+    return names;
+  }
+
   text(ptr, len) {
     return new TextDecoder().decode(this.bytes(ptr, len));
   }
@@ -164,12 +221,13 @@ export class Sake {
     const instantiated = process.hrtime.bigint();
     this.exports = instance.exports;
     this.memory = instance.exports.memory;
-    // 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): UTF-16 の各単位を
-    // Windows 実機の大文字の表 (sake_fold_unit) で写す。
+    // 名前 (WTF-8 の Buffer) の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ):
+    // UTF-16 の各単位を Windows 実機の大文字の表 (sake_fold_unit) で写した文字列 (JavaScript の文字列は対になって
+    // いないサロゲートも持てる)。
     const foldUnit = instance.exports.sake_fold_unit;
     this.fold = (name) => {
       let folded = "";
-      for (let at = 0; at < name.length; at++) folded += String.fromCharCode(foldUnit(name.charCodeAt(at)));
+      for (const unit of wtf8Units(name)) folded += String.fromCharCode(foldUnit(unit));
       return folded;
     };
     this.blockImports = this.makeBlockImports();
@@ -227,9 +285,9 @@ export class Sake {
 
   imports() {
     return {
-      host_open: (ptr, len, how, out) => this.open(this.text(ptr, len).split("\0"), how, out),
-      host_change: (ptr, len, change) => this.change(this.text(ptr, len).split("\0"), change),
-      host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.text(ptr, len).split("\0"), out, cap),
+      host_open: (ptr, len, how, out) => this.open(this.names(ptr, len), how, out),
+      host_change: (ptr, len, change) => this.change(this.names(ptr, len), change),
+      host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.names(ptr, len), out, cap),
       host_close: (token) => {
         const fd = this.files.get(token);
         if (fd !== undefined) fs.closeSync(fd);
@@ -368,7 +426,7 @@ export class Sake {
   open(parts, how, out) {
     try {
       const last = parts.pop();
-      if (last === undefined || last === "") return IS_DIRECTORY;
+      if (last === undefined || last.length === 0) return IS_DIRECTORY;
       let dir = this.root;
       for (const part of parts) {
         const found = find(dir, part, this.fold);
@@ -377,7 +435,7 @@ export class Sake {
       }
       const found = find(dir, last, this.fold);
       const existed = found !== null;
-      const target = found ?? path.join(dir, last);
+      const target = found ?? join(dir, last);
       if (existed && fs.statSync(target).isDirectory()) return IS_DIRECTORY;
       const create = how & 8 ? "missing" : how & 16 ? "new" : "never";
       if (!existed && create === "never") return NOT_FOUND;
@@ -404,7 +462,7 @@ export class Sake {
   change(parts, change) {
     try {
       const last = parts.pop();
-      if (last === undefined || last === "") return ACCESS_DENIED;
+      if (last === undefined || last.length === 0) return ACCESS_DENIED;
       let dir = this.root;
       for (const part of parts) {
         const found = find(dir, part, this.fold);
@@ -414,7 +472,7 @@ export class Sake {
       const found = find(dir, last, this.fold);
       if (change === 0) {
         if (found !== null) return ALREADY_EXISTS;
-        fs.mkdirSync(path.join(dir, last));
+        fs.mkdirSync(join(dir, last));
         return 0;
       }
       if (found === null) return NOT_FOUND;
@@ -444,9 +502,9 @@ export class Sake {
         dir = found;
       }
       const chunks = [];
-      for (const name of fs.readdirSync(dir)) {
-        const stat = fs.statSync(path.join(dir, name));
-        const encoded = Buffer.from(name, "utf8");
+      for (const name of fs.readdirSync(dir, { encoding: "buffer" })) {
+        const stat = fs.statSync(join(dir, name));
+        const encoded = name;
         const entry = Buffer.alloc(4 + encoded.length + 9);
         entry.writeUInt32LE(encoded.length, 0);
         encoded.copy(entry, 4);

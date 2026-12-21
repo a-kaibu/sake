@@ -14,6 +14,7 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
+use sake::text::Wtf8;
 
 mod namespace;
 
@@ -130,7 +131,7 @@ pub struct FakeHost {
     /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
     directories: BTreeSet<HostPath>,
     /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
-    spelled: BTreeMap<HostPath, String>,
+    spelled: BTreeMap<HostPath, Wtf8>,
     open: BTreeMap<FileToken, HostPath>,
     next_token: u64,
     /// 受けた順。
@@ -589,7 +590,7 @@ fn spelled_path(path: &str) -> HostPath {
     let mut parts = Vec::new();
     for part in path.split('/') {
         if !part.is_empty() {
-            parts.push(String::from(part));
+            parts.push(Wtf8::from(part));
         }
     }
     HostPath::new(parts)

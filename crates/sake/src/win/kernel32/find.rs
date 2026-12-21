@@ -23,10 +23,10 @@
 /// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
-#[flux_rs::spec(fn(&HostPath, &str) -> HostPath)]
-fn entry_path(dir: &HostPath, entry: &str) -> HostPath {
+#[flux_rs::spec(fn(&HostPath, &Wtf8) -> HostPath)]
+fn entry_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
     let mut parts = dir.parts().to_vec();
-    parts.push(entry.to_owned());
+    parts.push(entry.clone());
     HostPath::new(parts).folded()
 }
 
@@ -39,7 +39,8 @@ use std::collections::{BTreeMap, VecDeque};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::kernel32::folders::{FILE_ATTRIBUTE_DIRECTORY, file_attribute_bits, read_name};
-use crate::win::kernel32::path::{PathError, encode_text, matches, ntfs_order, search};
+use crate::win::kernel32::path::{PathError, encode_name, matches, ntfs_order, search};
+use crate::text::Wtf8;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
@@ -173,7 +174,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         Err(error @ (StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::Failed)) => return Err(End::Host(error)),
     };
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
-    let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
+    let dots = [".", ".."].map(|dot| (Wtf8::from(dot), ListedKind::Directory));
     // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
     // のどれも、C:\Windows\*.* と違って一つも返さない)。
     let mut found = Vec::new();
@@ -184,7 +185,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         if !matches(&wanted.pattern, &entry) {
             continue;
         }
-        let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
+        let name = encode_name(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
         let (attributes, len) = match kind {
             ListedKind::File { len } => (file_attribute_bits(ctx.core().files.temporary(&entry_path(&wanted.dir, &entry))), len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),

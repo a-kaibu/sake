@@ -261,7 +261,6 @@ cases! {
         UnmeasuredTempDirectoryName = "GetTempFileNameA の、名前の誤りのあるディレクトリか名前 (Windows で測っていない)",
         UnmeasuredVersionInfo = "大きさの欄が 0 でない LCMapStringEx の版の情報",
         UnloadedApisetHost = "API の集まりの名前で読み込んでいない、表の無い行き先の DLL (combase) を名前で読み込むこと",
-        UnpairedSurrogate = "対にならないサロゲート",
         UnreadableName = "読めない名前",
         UnreadablePlace = "読めない場所",
         UnreadableSecurityAttributes = "記述子の欄を読めないセキュリティ属性",
