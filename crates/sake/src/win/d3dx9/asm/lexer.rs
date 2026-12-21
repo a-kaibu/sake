@@ -164,11 +164,8 @@ impl<'a> Lexer<'a> {
         } else if point && fraction.is_empty() && self.rest.first() == Some(&b'f') {
             return Ok(Token::Number(value));
         }
-        match self.rest.first() {
-            Some(byte) if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'+' | b'-') => Err(D3dx9Case::UnmeasuredSource),
-            _ if value.is_infinite() => Err(D3dx9Case::UnmeasuredSource),
-            _ => Ok(Token::Number(value)),
-        }
+        let joined = self.rest.first().is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'+' | b'-'));
+        if joined || value.is_infinite() { Err(D3dx9Case::UnmeasuredSource) } else { Ok(Token::Number(value)) }
     }
 }
 
