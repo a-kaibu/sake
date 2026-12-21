@@ -279,5 +279,5 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
 - 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
-- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。

@@ -363,8 +363,8 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
-    /// 標準のスクロールバーの範囲 (一度も置いていないか、両方が空になったら無い)。
-    pub scroll: Option<scroll::Bars>,
+    /// 標準のスクロールバーの範囲の入れ物 (一度も置いていないか、両方が空になったら無い)。
+    pub scroll: Option<scroll::Emptied>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。

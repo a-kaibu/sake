@@ -1,48 +1,46 @@
-//! スクロールバーの範囲を置く規則の、任意の範囲と大きさについての性質。
+//! スクロールバーの範囲を置く規則の、任意の入れ物と大きさについての性質。
 
-use super::{Bar, Bars, Side, info_words, set_empty};
+use super::{Emptied, Side, info_words, set_empty};
 
-/// スクロールの範囲: 中身の無い範囲を片方に置くと、もう片方も空なら範囲の入れ物ごと無くなる。置いた側の大きさは 1 以下。
-/// 任意の範囲と大きさ。
+/// 任意の側。
+fn any_side() -> Side {
+    if kani::any() { Side::Horizontal } else { Side::Vertical }
+}
+
+/// スクロールの範囲: 空の範囲を片方に置くと、もう片方も空なら範囲の入れ物ごと無くなり、他は置いた側と 0 でない大きさかを覚える。
+/// 任意の入れ物と大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_scroll_set_empty() {
-    let any = || Bar { min: kani::any(), max: kani::any(), page: kani::any(), pos: kani::any() };
-    let old = if kani::any() { Some(Bars { horizontal: any(), vertical: any() }) } else { None };
-    let side = if kani::any() { Side::Horizontal } else { Side::Vertical };
+    let old = if kani::any() { Some(Emptied { side: any_side(), paged: kani::any() }) } else { None };
+    let side = any_side();
     let page: u32 = kani::any();
-    let other = |bars: Bars| match side {
-        Side::Horizontal => bars.vertical,
-        Side::Vertical => bars.horizontal,
-    };
-    let kept = old.map_or(Bar { min: 0, max: 100, page: 0, pos: 0 }, other);
+    let other_empty = matches!(old, Some(old) if old.side != side);
     match set_empty(old, side, page) {
-        None => assert!(kept.min == 0 && kept.max == 0),
-        Some(bars) => {
-            assert_eq!(other(bars), kept);
-            assert!(kept.min != 0 || kept.max != 0);
-            let set = match side {
-                Side::Horizontal => bars.horizontal,
-                Side::Vertical => bars.vertical,
-            };
-            assert_eq!(set, Bar { min: 0, max: 0, page: if page == 0 { 0 } else { 1 }, pos: 0 });
+        None => assert!(other_empty),
+        Some(after) => {
+            assert!(!other_empty);
+            assert_eq!(after, Emptied { side, paged: page > 0 });
         }
     }
 }
 
-/// SCROLLINFO に書く語は求めた側の範囲だけから決まり、置いた空の範囲は 0・0・1 以下の大きさ・位置 0 と読める。任意の範囲。
+/// SCROLLINFO に書く語: 置いた空の範囲は 0 から 0・1 以下の大きさ、もう片方は 0 から 100・大きさ 0。位置は 0。任意の入れ物。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_scroll_info_words() {
-    let any = || Bar { min: kani::any(), max: kani::any(), page: kani::any(), pos: kani::any() };
-    let bars = Bars { horizontal: any(), vertical: any() };
-    let (side, asked) = if kani::any() { (Side::Horizontal, bars.horizontal) } else { (Side::Vertical, bars.vertical) };
-    let [size, mask, min, max, page, pos, track] = info_words(bars, side);
-    assert_eq!((size, mask), (28, 0x17));
-    assert_eq!(Bar { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() }, asked);
-    assert_eq!(track, pos);
-    if let Some(after) = set_empty(Some(bars), side, kani::any()) {
-        let [_, _, min, max, page, pos, track] = info_words(after, side);
-        assert!((min, max, pos, track) == (0, 0, 0, 0) && page <= 1);
+    let page: u32 = kani::any();
+    let side = any_side();
+    let asked = any_side();
+    if let Some(scroll) = set_empty(None, side, page) {
+        let [size, mask, min, max, shown, pos, track] = info_words(scroll, asked);
+        assert_eq!((size, mask, min, pos, track), (28, 0x17, 0, 0, 0));
+        if asked == side {
+            assert_eq!((max, shown), (0, page.min(1)));
+        } else {
+            assert_eq!((max, shown), (100, 0));
+        }
+    } else {
+        assert!(false);
     }
 }
