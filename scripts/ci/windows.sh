@@ -128,8 +128,8 @@ for name in "${guests[@]}"; do
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")"; then failed=1; fi
         continue
     fi
-    # 待ちの格子のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
-    if [ "$name" = sleepgrid ] && ! python -B scripts/ci/timer_resolution.py; then
+    # 待ちの格子と時計の関係のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
+    if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]] && ! python -B scripts/ci/timer_resolution.py; then
         failed=1
         powercfg //requests >&2 || true
     fi
