@@ -1,7 +1,7 @@
 //! 並べ方のキー (`sort_key`・`compare_keys`) の、全ての一文字・二文字の列と両方の地域についての性質。重みの値と Windows 実機との照合は
 //! guest/sortkey.c と guest/trialmisc.c の縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
 
-use super::{Weight, compare_keys, sort_key, weight};
+use super::{Weight, compare_full_keys, sort_key, weight};
 use crate::run::CodePage;
 
 fn any_code_page() -> CodePage {
@@ -38,7 +38,7 @@ fn sort_order_follows_primary_weights() {
     let (first, second): (u8, u8) = (kani::any(), kani::any());
     let code_page = any_code_page();
     if let (Weight::Primary(a), Weight::Primary(b)) = (weight(first & 0x7F, code_page), weight(second & 0x7F, code_page)) {
-        assert_eq!(compare_keys(&[first & 0x7F], &[second & 0x7F], true, code_page), Some(a.cmp(&b)));
+        assert_eq!(compare_full_keys(&[first & 0x7F], &[second & 0x7F], true, code_page), Some(a.cmp(&b)));
     }
     // 大文字の重みは小文字と同じ主の重みを持つ。
     let byte: u8 = kani::any();

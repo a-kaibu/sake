@@ -120,13 +120,25 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> O
 pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
     let ascii = first.iter().chain(second).all(|&byte| byte < 0x80);
     match (ascii, code_page) {
-        (true, CodePage::Western | CodePage::Japanese) => Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?)),
+        (true, CodePage::Western | CodePage::Japanese) => compare_full_keys(first, second, ignore_case, code_page),
         (false, CodePage::Western) => None,
         (false, CodePage::Japanese) => {
             let (a, b) = (primary::primaries(first)?, primary::primaries(second)?);
             primary::order(&a.known, a.cut, &b.known, b.cut)
         }
     }
+}
+
+/// 二つの列を完全なキー (`sort_key`) のバイトの辞書順に比べる (ASCII だけの列の順)。
+///
+/// # 契約
+/// - 拒む: どちらかのキーが作れなければ (0x00、英語 (米国) の地域の ASCII でないバイト) `None`
+/// - 後: 二つのキーのバイトの列の辞書順 @test(sake::guests trialmisc::the_default_host_matches_windows) @kani(sort_order_follows_primary_weights)
+///
+/// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
+#[flux_rs::sig(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
+fn compare_full_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
+    Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?))
 }
 
 mod primary;
