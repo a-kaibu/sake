@@ -28,3 +28,5 @@
   取り戻す (WM_ACTIVATEAPP (1)・WM_NCACTIVATE・WM_ACTIVATE (1)・WM_IME_SETCONTEXT (1)・WM_SETFOCUS)。先に渡したウィンドウを隠していれば、
   渡したウィンドウには何も届かず、親に届くものは同じ。
 - 親が見えないか前面でなければ、活性のやりとりは前面にいるアプリに左右される (sake は断る)。
+- CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
+  (scripts/ci/windows-2025/mcivideo.diff)。他の順は同じ。
