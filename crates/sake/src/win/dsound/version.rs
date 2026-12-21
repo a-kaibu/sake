@@ -53,18 +53,18 @@ pub(super) enum DescShape {
     WithAlgorithm,
 }
 
-/// 版 `version` の装置の CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版に依らない)。
 ///
 /// # 契約
-/// - 拒む: 0x14 でも 0x24 でもない大きさ、7 の装置の 0x24 (Windows で測っていない) なら `None` @kani(dsound_desc_shape)
-/// - 後: 0x14 は `Short`、8 の装置の 0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 拒む: 0x14 でも 0x24 でもない大きさなら `None` @kani(dsound_desc_shape)
+/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、7 の装置は guest/comdsound.golden の seven.create_buffer24) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @kani(dsound_desc_shape)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Version, u32) -> Option<DescShape>)]
-pub(super) const fn desc_shape(version: Version, size: u32) -> Option<DescShape> {
-    match (version, size) {
-        (Version::Seven | Version::Eight, 0x14) => Some(DescShape::Short),
-        (Version::Eight, 0x24) => Some(DescShape::WithAlgorithm),
-        (Version::Seven | Version::Eight, _) => None,
+#[flux_rs::spec(fn(u32) -> Option<DescShape>)]
+pub(super) const fn desc_shape(size: u32) -> Option<DescShape> {
+    match size {
+        0x14 => Some(DescShape::Short),
+        0x24 => Some(DescShape::WithAlgorithm),
+        _ => None,
     }
 }
