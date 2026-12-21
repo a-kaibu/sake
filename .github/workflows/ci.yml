@@ -450,7 +450,7 @@ jobs:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
       - name: Compare release codegen units on the same runner (diagnostic)
-        if: github.head_ref == 'dot/windows-codegen-units-paired-diagnostic'
+        if: ${{ !cancelled() && github.head_ref == 'dot/windows-codegen-units-paired-diagnostic' }}
         timeout-minutes: 12
         run: |
           set -euo pipefail
