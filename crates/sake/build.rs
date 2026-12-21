@@ -42,6 +42,8 @@ mod literal;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
+#[path = "build/d3d9.rs"]
+mod d3d9;
 #[path = "build/dxfont.rs"]
 mod dxfont;
 #[path = "build/halftone.rs"]
@@ -96,6 +98,18 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Err
     table.push_str(&fontlist::generate_families(&fs::read(&fontfam)?).map_err(|error| format!("{}: {error}", fontfam.display()))?);
     fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
     Ok([fontenum, fontenum_932, fontfam])
+}
+
+/// Direct3D 9 のアダプターと装置の答えの表を guest/d3d9caps.golden と guest/d3d9init.golden から書き、二つの golden のパスを返す。
+fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let caps = guest.join("d3d9caps.golden");
+    let init = guest.join("d3d9init.golden");
+    for golden in [&caps, &init] {
+        println!("cargo:rerun-if-changed={}", golden.display());
+    }
+    let table = d3d9::generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
+    fs::write(out.join("d3d9_table.rs"), literal::readable(&table))?;
+    Ok([caps, init])
 }
 
 /// 文字の種類の表とフォントごとの測った値を guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) から書き、二つの golden のパスを返す。
@@ -182,6 +196,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
     let mut files = vec![dxutwin, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(dxfont);
+    files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

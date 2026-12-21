@@ -76,11 +76,13 @@ pub enum Dll {
     Shlwapi,
     /// 文字の種類とグリフ (Uniscribe)。
     Usp10,
+    /// Direct3D 9。
+    D3d9,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 19] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -107,6 +109,7 @@ impl Dll {
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
             Dll::Usp10 => "usp10",
+            Dll::D3d9 => "d3d9",
         }
     }
 
@@ -138,6 +141,7 @@ impl Dll {
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
             Dll::Usp10 => &super::usp10::TABLES,
+            Dll::D3d9 => &super::d3d9::TABLES,
         }
     }
 

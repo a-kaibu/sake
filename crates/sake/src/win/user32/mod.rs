@@ -355,7 +355,8 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
-    /// 入力文脈を得たときに IMN_OPENSTATUSWINDOW を知らせたか (知らせていなければ、失っても IMN_CLOSESTATUSWINDOW を知らせない)。
+    /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
+    /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     pub ime_status_open: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,

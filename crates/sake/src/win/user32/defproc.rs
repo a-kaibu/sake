@@ -334,13 +334,10 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
     if super::needs::ime_detached(ctx, handle) {
         return Ok(Reply::Return(0));
     }
-    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(crate::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
-    // 隠れたウィンドウは入力文脈を得ても状態の窓を開かず、開いていなければ閉じる知らせも無い。
-    let tell = if wparam != 0 { window.visible } else { window.ime_status_open };
-    if !tell {
+    let window = ctx.dll().window(handle.0).ok_or(crate::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
+    if !window.ime_status_open {
         return Ok(Reply::Return(0));
     }
-    window.ime_status_open = wparam != 0;
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
     seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
 }

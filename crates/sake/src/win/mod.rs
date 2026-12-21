@@ -25,6 +25,7 @@ pub mod pixels;
 mod mpr;
 mod ws2_32;
 mod imm32;
+mod d3d9;
 mod usp10;
 mod shlwapi;
 pub mod shell32;
@@ -347,6 +348,8 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
     usp10: usp10::Usp10,
     /// shlwapi の状態 (持たない)。
@@ -557,6 +560,7 @@ impl Windows {
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
             usp10: usp10::Usp10::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,

@@ -47,7 +47,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "dxfont", "exename", "expandenv", "fontfam", "fontfilew", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
