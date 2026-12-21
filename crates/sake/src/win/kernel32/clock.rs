@@ -18,13 +18,15 @@ use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
 /// 時計の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
     api!(Kernel32, "GetSystemTime", get_system_time),
     api!(Kernel32, "GetLocalTime", get_local_time),
     api!(Kernel32, "GetTimeZoneInformation", get_time_zone_information),
     api!(Kernel32, "FileTimeToLocalFileTime", file_time_to_local_file_time),
     api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
+    api!(Kernel32, "LocalFileTimeToFileTime", local_file_time_to_file_time),
+    api!(Kernel32, "CompareFileTime", compare_file_time),
     api!(Kernel32, "GetTickCount", get_tick_count),
     api!(Kernel32, "GetTickCount64", get_tick_count64),
     api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
@@ -121,6 +123,73 @@ fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
     };
     let local = to_local(utc, ctx.env().host.wall().bias);
     Ok(ctx.write_or_raise(Va::new(out), &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// 地方時の FILETIME を UTC へ変える。
+///
+/// # 契約
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ `input` にホストの今のずれ (分) を足した値を書いて TRUE (64 ビットで回る。`input` と `out` は同じ番地でもよい)。読めないか書けなければアクセス違反。最後のエラーは変えない (guest/fileattr.golden の local.*) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
+    let local = match read_file_time(ctx, input)? {
+        Ok(local) => local,
+        Err(reply) => return Ok(reply),
+    };
+    let utc = to_utc(local, ctx.env().host.wall().bias);
+    Ok(ctx.write_or_raise(Va::new(out), &utc.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// 二つの FILETIME を比べる。
+///
+/// # 契約
+/// - 拒む: 読めなければアクセス違反の返事
+/// - 後: 64 ビットの符号なしの値として `first` が小さければ -1、等しければ 0、大きければ 1 を返す。最後のエラーは変えない (guest/fileattr.golden の compare.*) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
+    let first = match read_file_time(ctx, first)? {
+        Ok(time) => time,
+        Err(reply) => return Ok(reply),
+    };
+    let second = match read_file_time(ctx, second)? {
+        Ok(time) => time,
+        Err(reply) => return Ok(reply),
+    };
+    Ok(Reply::Return(order_of(first, second)))
+}
+
+/// CompareFileTime の答え (LONG の -1・0・1 を 32 ビットで)。
+///
+/// # 契約
+/// - 後: `first < second` なら 0xFFFF_FFFF、等しければ 0、大きければ 1 @test(sake::guests fileattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u64, u64) -> u32)]
+fn order_of(first: u64, second: u64) -> u32 {
+    match first.cmp(&second) {
+        core::cmp::Ordering::Less => u32::MAX,
+        core::cmp::Ordering::Equal => 0,
+        core::cmp::Ordering::Greater => 1,
+    }
+}
+
+/// 地方時の FILETIME に、ずれ (UTC - 地方時、分) を足す ([`to_local`] の逆)。
+///
+/// # 契約
+/// - 後: `local` + `bias` 分 (64 ビットで回る) @test(sake::guests fileattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
+#[flux_rs::spec(fn(u64, i32) -> u64)]
+fn to_utc(local: u64, bias: i32) -> u64 {
+    local.wrapping_add(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
 }
 
 /// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。

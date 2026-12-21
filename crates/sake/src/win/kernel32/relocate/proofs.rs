@@ -2,7 +2,8 @@
 //! 全ての入力についての性質。名前の読み・開いているファイルとの共有・記憶域の操作と Windows 実機との照合は
 //! guest/movecopy.c の縦断試験。
 
-use super::{copy_error, move_error, move_flags};
+use super::{copied, copy_error, guarded, move_error, move_flags};
+use crate::svc::attributes::{Attributes, Marks};
 use crate::host::StorageError;
 use crate::win::error::WinError;
 
@@ -56,4 +57,22 @@ fn copy_errors() {
         StorageError::NotDirectory | StorageError::NotEmpty | StorageError::Failed => None,
     };
     assert_eq!(copy_error(error), expected);
+}
+
+/// 写した先の印は元のファイルの印に ARCHIVE と在った先のファイルの印を足したもの。拒む印はファイルの印だけが持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn copied_marks() {
+    let source_bits: u32 = kani::any();
+    let target_bits: u32 = kani::any();
+    let bits: u32 = kani::any();
+    let source = Attributes::set(source_bits);
+    let target = Attributes::set(target_bits);
+    let expected = source.archived().joined(target);
+    assert_eq!(copied(Some(Marks::File(source)), Some(Marks::File(target))), expected);
+    assert_eq!(copied(None, None), Attributes::FRESH_FILE);
+    assert_eq!(copied(Some(Marks::Directory(source)), Some(Marks::Directory(target))), Attributes::FRESH_FILE);
+    assert_eq!(guarded(Some(Marks::File(target)), bits), target.any(bits));
+    assert!(!guarded(Some(Marks::Directory(target)), bits));
+    assert!(!guarded(None, bits));
 }
