@@ -205,6 +205,27 @@ static void strings(const CANVAS *c, const char *text, int length, int height, i
     unfont(c, made);
 }
 
+/* 同じフォントで続けて描いたときの最後のエラー: 同じ字・別の字・空白・面の外・別のフォントへ替えて戻した後。 */
+static void errors(const CANVAS *c) {
+    static const char *const TEXTS[] = {"A", "A", "B", " ", " ", "A"};
+    HGDIOBJ made = font(c, 24, 0, 400, 0);
+    int i;
+    put("errors=");
+    for (i = 0; i < 6; i++) {
+        SetLastError(0x5A);
+        TextOutA(c->dc, i == 5 ? 5000 : 1, 1, TEXTS[i], 1);
+        put_hex(GetLastError());
+        put(" ");
+    }
+    SelectObject(c->dc, GetStockObject(13));
+    SelectObject(c->dc, made);
+    SetLastError(0x5A);
+    TextOutA(c->dc, 1, 1, "A", 1);
+    put_hex(GetLastError());
+    put("\r\n");
+    unfont(c, made);
+}
+
 /* 小さな見本の全ての画素 (一行ごと)。 */
 static void picture(const CANVAS *c, const char *text, int height, int weight) {
     static const char DIGITS[] = "0123456789ABCDEF";
@@ -238,7 +259,8 @@ int entry(void) {
     static const int WEIGHTS[] = {0, 100, 400, 550, 600, 700, 900};
     static const int SIZES[] = {23, 24, 31, 32, 48, 50, 51, 60, 64, 65, 66, 72, 96, 100};
     static const DWORD QUALITIES[] = {1, 2, 5, 6};
-    static const UINT ALIGNS[] = {TA_RIGHT, TA_CENTER, TA_BOTTOM, TA_BASELINE, TA_UPDATECP, TA_UPDATECP | TA_RIGHT | TA_BASELINE};
+    static const UINT ALIGNS[] = {TA_RIGHT, TA_CENTER, TA_BOTTOM, TA_BASELINE, TA_UPDATECP, TA_UPDATECP | TA_RIGHT | TA_BASELINE, TA_UPDATECP | TA_CENTER | TA_BOTTOM};
+    static const char TOUCHING[] = "WMQ@#%&_/\\";
     CANVAS small;
     CANVAS middle;
     CANVAS wide;
@@ -283,12 +305,20 @@ int entry(void) {
     strings(&wide, MIXED, 11, 60, 700, TRANSPARENT, 0, -20, -9);
     strings(&wide, "____", 4, 60, 700, TRANSPARENT, 0, 5, 1);
     strings(&wide, "____", 4, 60, 400, TRANSPARENT, 0, 5, 1);
+    /* 隣の字の縁が重なる記号と、同じ字の重なり。 */
+    strings(&wide, TOUCHING, 10, 60, 700, TRANSPARENT, 0, 5, 1);
+    strings(&wide, TOUCHING, 10, 60, 400, TRANSPARENT, 0, 5, 1);
+    strings(&wide, TOUCHING, 10, 32, 700, TRANSPARENT, 0, 5, 1);
+    strings(&wide, TOUCHING, 10, 23, 400, OPAQUE, 0, 5, 1);
+    strings(&wide, "\x81\x5b\x84\xb0\x84\xaa\x81\x5b", 8, 60, 700, OPAQUE, 0, 5, 1);
+    strings(&wide, "\x81\x5b\x84\xb0\x84\xaa\x81\x5b", 8, 24, 400, TRANSPARENT, 0, 5, 1);
     strings(&wide, "", 0, 24, 700, OPAQUE, 0, 5, 1);
     strings(&deep, " ", 1, 24, 700, OPAQUE, 0, 5, 1);
     strings(&deep, "|", 1, 32, 400, OPAQUE, 0, 5, 1);
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 7; i++) {
         strings(&deep, MIXED, 4, 24, 700, OPAQUE, ALIGNS[i], 90, 30);
     }
+    errors(&small);
     picture(&small, "\x82\xa0", 23, 400);
     picture(&small, "\x82\xa0", 24, 700);
     return 42;

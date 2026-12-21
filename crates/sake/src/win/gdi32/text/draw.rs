@@ -8,8 +8,8 @@
 //! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
 //!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
 //!
-//! 機械のフォント (MS ゴシック) の TextOutA は ClearType で描く ([`super::cleartype`]、guest/textsys.golden): 文字の順に
-//! 画素の三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
+//! 機械のフォント (MS ゴシック) の TextOutA は ClearType で描く ([`super::cleartype`]、guest/textsys.golden): 画素の
+//! 三色の濃さ (重なる文字は和) で文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
 use crate::win::cases::Gdi32Case;
@@ -82,7 +82,7 @@ fn advances(font: &Ttf, logical: &Font, cps: &[u32], extra: i64, dx: Option<&[i3
 /// 揃えを適用した描画の起点: (左上天揃えの x, y)。
 ///
 /// # 契約
-/// - 後: 起点
+/// - 後: 右揃えは幅、中央は幅の半分、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
@@ -117,8 +117,8 @@ struct Opts {
 enum Marks {
     /// 文字の色で書く画素。
     Solid(BTreeSet<(i64, i64)>),
-    /// 三色の濃さで混ぜる画素 (重なる文字は順に混ぜる)。
-    Blended(BTreeMap<(i64, i64), Vec<Levels>>),
+    /// 三色の濃さで混ぜる画素 (重なる文字は色ごとの濃さの和)。
+    Blended(BTreeMap<(i64, i64), Levels>),
 }
 
 /// 並べた文字列。
@@ -174,7 +174,7 @@ fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, cps: &[u32], extra:
 ///
 /// # 契約
 /// - 拒む: 文字の間隔が 0 でないか、[`system::line`] の拒むもの、和の溢れなら `End`
-/// - 後: 送り幅で並べたグリフの濃さ (基線から tmAscent 上・[`system::Line::below`] 下の外は除く) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: 送り幅で並べたグリフの濃さ (行の高さの外は除く、重なる画素は色ごとの濃さの和で、最大を超えない) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 (空の文字列は背景も無い) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
@@ -185,14 +185,16 @@ fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: 
     }
     let line = system::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
-    let bottom = ascent.saturating_add(i64::from(line.below));
-    let mut blended: BTreeMap<(i64, i64), Vec<Levels>> = BTreeMap::new();
+    let mut blended: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
     let (mut pen, mut left, mut right) = (0i64, -1i64, 0i64);
     for (step, image) in &line.glyphs {
         for ((column, row), levels) in image.lit() {
             let y = row.saturating_add(ascent);
-            if (0..bottom).contains(&y) {
-                blended.entry((pen.saturating_add(column), y)).or_default().push(levels);
+            if (0..height).contains(&y) {
+                let laid = blended.entry((pen.saturating_add(column), y)).or_default();
+                for (laid, level) in laid.iter_mut().zip(levels) {
+                    *laid = laid.saturating_add(level).min(cleartype::FULL);
+                }
             }
         }
         let (from, to) = image.columns();
@@ -200,7 +202,8 @@ fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: 
         right = right.max(pen.saturating_add(to));
         pen = pen.checked_add(i64::from(*step)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     }
-    Ok(Laid { width: pen, height, ascent, back: (left, right.max(pen.saturating_add(1))), marks: Marks::Blended(blended) })
+    let back = if cps.is_empty() { (0, 0) } else { (left, right.max(pen.saturating_add(1))) };
+    Ok(Laid { width: pen, height, ascent, back, marks: Marks::Blended(blended) })
 }
 
 /// 文字列のバイト `text` を、選んだフォントで並べる。
@@ -232,12 +235,12 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &O
 ///
 /// # 契約
 /// - 拒む: 24 ビットと 32 ビットの他の画素は測っていないので `SystemTextDepth`
-/// - 後: 文字の順に [`cleartype::mix`] で混ぜた色の生の画素 (32 ビットの上の 8 ビットは 0) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: [`cleartype::mix`] で混ぜた色の生の画素 (32 ビットの上の 8 ビットは 0) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 画素の値はどの値でも (色にして混ぜるだけ)
-#[flux_rs::spec(fn(&str, &Pixels, Rgb, u32, &[[u8; 3]]) -> Result<u32, End>)]
-fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: &[Levels]) -> Result<u32, End> {
+#[flux_rs::spec(fn(&str, &Pixels, Rgb, u32, [u8; 3]) -> Result<u32, End>)]
+fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Levels) -> Result<u32, End> {
     let refuse = || unsupported(api, Gdi32Case::SystemTextDepth);
     let depth = pixels.layout().depth();
     match depth {
@@ -245,8 +248,7 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: &[Lev
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(refuse()),
     }
     let under = from_raw(old, depth, pixels.palette()).ok_or_else(refuse)?;
-    let color = levels.iter().fold(under, |under, levels| cleartype::mix(ink, under, *levels));
-    to_raw(color, depth, pixels.palette()).ok_or_else(refuse)
+    to_raw(cleartype::mix(ink, under, levels), depth, pixels.palette()).ok_or_else(refuse)
 }
 
 /// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
@@ -254,7 +256,7 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: &[Lev
 /// # 契約
 /// - 前: `opts.dx` は文字の数の列か `None`
 /// - 拒む: 画素を読み書きできない、色が表せない、[`laid`]・[`blended`] の拒むものなら `End`
-/// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP ならペンの位置を進める
+/// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら左揃えは右端・右揃えは左端へペンの位置を移す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 ///
@@ -270,12 +272,13 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let Laid { width, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, attributes.extra, opts)?;
     let align = attributes.align;
 
-    // TA_UPDATECP: 現在の位置から描いて進める (測っていないので替えない振る舞いだけ)。
+    // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
     let (x, y) = if align & 1 != 0 {
         (i64::from(attributes.position[0]), i64::from(attributes.position[1]))
     } else {
         at
     };
+    let line = y;
     let (x, y) = aligned(align, x, y, width, height, ascent);
     // 装置の座標に (原点のずれだけ。拡大は測っていない)。
     if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
@@ -320,16 +323,21 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
             let at = (i64::from(px).wrapping_sub(ox), i64::from(py).wrapping_sub(oy));
             match &marks {
                 Marks::Solid(set) => Ok(if set.contains(&at) { raw } else { old }),
-                Marks::Blended(map) => map.get(&at).map_or(Ok(old), |levels| blended(api, &target.pixels, color, old, levels)),
+                Marks::Blended(map) => map.get(&at).map_or(Ok(old), |levels| blended(api, &target.pixels, color, old, *levels)),
             }
         })?;
     }
 
     // TA_UPDATECP なら位置を進める (論理の座標)。
     if align & 1 != 0 {
-        let nx = x.wrapping_add(width);
+        // 左揃えは右端へ、右揃えは左端へ、中央は動かない。縦は揃えに依らず動かない。
+        let nx = match align & 6 {
+            0 => x.wrapping_add(width),
+            2 => x,
+            _ => i64::from(attributes.position[0]),
+        };
         if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(y).unwrap_or(0)];
+            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(line).unwrap_or(0)];
         }
     }
     Ok(())
@@ -393,7 +401,7 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 /// # 契約
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
 /// - 拒む: 上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功では最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -416,7 +424,12 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
         TextLength::Draw => {}
     }
     let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    let system = sysfont_of(ctx.dll(), dc).is_some();
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &bytes, &Opts { plain: true, opaque: None, clip: None, dx: None })?;
+    // 機械のフォントで文字を描くと最後のエラーが 0 になる (guest/textsys.golden。空の文字列では変わらない)。
+    if system && !bytes.is_empty() {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(1))
 }
 
@@ -466,3 +479,6 @@ fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, le
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &bytes, &Opts { plain: false, opaque, clip: clipped, dx: dxs })?;
     Ok(Reply::Return(1))
 }
+
+#[cfg(kani)]
+mod proofs;

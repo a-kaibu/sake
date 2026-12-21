@@ -13,7 +13,7 @@ pub(super) const DOWN: i64 = 5;
 /// 画素の縦の標本の重み。
 const WEIGHTS: [u32; 5] = [4, 9, 10, 9, 4];
 /// 濃さの最大。
-pub(super) const FULL: u8 = 6;
+pub(in crate::win::gdi32::text) const FULL: u8 = 6;
 
 /// 一つの行の一つの画素の横 6 標本 (左が下のビット)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

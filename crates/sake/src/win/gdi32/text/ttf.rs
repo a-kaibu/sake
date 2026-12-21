@@ -255,8 +255,17 @@ type Outline = ((i16, i16, i16, i16), Vec<Vec<OutlinePoint>>);
 #[flux_rs::spec(fn(&[u8]) -> Option<Glyph>)]
 fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     let (bbox, contours) = outline(bytes)?;
-    let on = |contour: Vec<OutlinePoint>| contour.into_iter().filter(|point| point.on).map(|point| (point.x, point.y)).collect();
-    Some((bbox, contours.into_iter().map(on).collect()))
+    let mut curves = Vec::with_capacity(contours.len());
+    for contour in contours {
+        let mut on = Vec::new();
+        for point in contour {
+            if point.on {
+                on.push((point.x, point.y));
+            }
+        }
+        curves.push(on);
+    }
+    Some((bbox, curves))
 }
 
 /// 一つの軸の座標の列: 点ごとの印 `flags` の (1 バイトの差か, 正か前と同じか) の二つのビット `marks` で差を読んで足していく。

@@ -99,12 +99,14 @@ pub(super) const fn ppem(height: i32, line_is_em: bool) -> Option<u32> {
 /// システムのフォントの GetTextMetricsA の寸法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Metrics {
-    /// tmHeight (em の画素の数)。
+    /// tmHeight (tmAscent + tmDescent。丸めのため em の画素の数より 1 多いことがある)。
     pub height: i32,
     /// tmAscent。
     pub ascent: i32,
-    /// tmDescent (tmHeight - tmAscent)。
+    /// tmDescent。
     pub descent: i32,
+    /// tmInternalLeading (tmHeight - em の画素の数)。
+    pub internal: i32,
     /// tmAveCharWidth。
     pub average: i32,
     /// tmMaxCharWidth。
@@ -289,6 +291,21 @@ impl Sized<'_> {
         scaled(units, self.ppem, self.face.upm).and_then(|width| width.checked_add(i32::from(self.bold))).ok_or(SystemError::Unsized)
     }
 
+    /// 行の基線から上と下の画素の数 (tmAscent と tmDescent)。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `Unsized`
+    /// - 後: usWinAscent と usWinDescent の [`scaled`] @test(sake::guests textsys::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 寸法はどの値でも (溢れは断る)
+    #[flux_rs::spec(fn(&Self) -> Result<(i32, i32), SystemError>)]
+    fn rows(&self) -> Result<(i32, i32), SystemError> {
+        let above = u32::from(self.face.win_ascent);
+        let below = self.face.win_line.checked_sub(above).ok_or(SystemError::Unsized)?;
+        let rows = |units: u32| scaled(units, self.ppem, self.face.upm).ok_or(SystemError::Unsized);
+        Ok((rows(above)?, rows(below)?))
+    }
+
     /// グリフ `glyph` の送り幅。
     ///
     /// # 契約
@@ -326,7 +343,7 @@ const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 ///
 /// # 契約
 /// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、ClearType でない品質か、命令か埋め込みのビットマップを使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 [`Line::below`] の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
@@ -341,11 +358,10 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     for &code in codes {
         let glyph = found.glyph(code)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        let image = cleartype::image(&contours, found.face.upm, found.ppem, found.bold, |size| found.face.dropout(size)).ok_or(SystemError::Undrawable)?;
+        let image = cleartype::image(&contours, found.face, found.ppem, found.bold).ok_or(SystemError::Undrawable)?;
         glyphs.push((found.advance(glyph)?, image));
     }
-    let descent = found.face.win_line.checked_sub(u32::from(found.face.win_ascent)).and_then(|units| scaled(units, found.ppem, found.face.upm));
-    Ok(Line { ascent: metrics.ascent, height: metrics.height, below: descent.ok_or(SystemError::Unsized)?, glyphs })
+    Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
 }
 
 /// 描く文字の並び ([`line`])。
@@ -354,28 +370,27 @@ pub(super) struct Line {
     pub(super) ascent: i32,
     /// tmHeight。
     pub(super) height: i32,
-    /// 画素を描く基線から下の行の数: usWinDescent を [`scaled`] で大きさにした値 (丸めのため tmDescent より 1 行多いことがある)。
-    pub(super) below: i32,
     /// 文字ごとの (送り幅, 濃さの像)。
     pub(super) glyphs: Vec<(i32, Image)>,
 }
 
-/// tmHeight (em の画素の数。ダイアログの基準の単位の高さ)。
+/// tmHeight (ダイアログの基準の単位の高さ)。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、32 ビットに収まらなければ `Unsized`
-/// - 後: em の画素の数 @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 拒む: [`sized`]・[`Sized::rows`] の拒むもの、32 ビットに収まらなければ `Unsized`
+/// - 後: 行の上と下の画素の数の和 @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<i32, SystemError>)]
 pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<i32, SystemError> {
-    i32::try_from(sized(files, face, logical)?.ppem).map_err(|_| SystemError::Unsized)
+    let (ascent, descent) = sized(files, face, logical)?.rows()?;
+    ascent.checked_add(descent).ok_or(SystemError::Unsized)
 }
 
 /// GetTextMetricsA の寸法。
 ///
-/// Windows 実機 (guest/sysfont.golden): tmHeight は em の画素の数、tmAscent は usWinAscent を [`scaled`] で、
-/// tmDescent は残り、行間は 0、tmAveCharWidth は xAvgCharWidth、tmMaxCharWidth は head の xMax - xMin を [`scaled`] で。
+/// Windows 実機 (guest/sysfont.golden): tmAscent は usWinAscent、tmDescent は usWinDescent を [`scaled`] で、
+/// tmHeight はその和 (MS ゴシックの 32 と 96 画素では 1 多い)、tmInternalLeading は em との差、行間は 0、tmAveCharWidth は xAvgCharWidth、tmMaxCharWidth は head の xMax - xMin を [`scaled`] で。
 /// 太字の合成 (guest/textsys.golden の metrics) は二つの幅が 1 広く、tmWeight は 700。
 ///
 /// # 契約
@@ -392,14 +407,16 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         return Err(SystemError::Unmeasured);
     }
     let units = |value: i32| u32::try_from(value).map_err(|_| SystemError::Unmeasured);
-    let height = i32::try_from(sized.ppem).map_err(|_| SystemError::Unsized)?;
-    let ascent = scaled(u32::from(found.win_ascent), sized.ppem, found.upm).ok_or(SystemError::Unsized)?;
+    let ppem = i32::try_from(sized.ppem).map_err(|_| SystemError::Unsized)?;
+    let (ascent, descent) = sized.rows()?;
+    let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
     let average = sized.widened(units(i32::from(found.average_width))?)?;
     let maximum = sized.widened(units(found.box_width)?)?;
     Ok(Metrics {
         height,
         ascent,
-        descent: height.checked_sub(ascent).ok_or(SystemError::Unsized)?,
+        descent,
+        internal: height.checked_sub(ppem).ok_or(SystemError::Unsized)?,
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
