@@ -3,9 +3,10 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`HostPath`]) で同じファイルを見分ける。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::host::{FileToken, HostPath, Namespace};
+use crate::svc::attributes::Marks;
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -35,6 +36,8 @@ pub struct OpenFile {
     held: bool,
     /// 終端していない要求の数。
     in_flight: u32,
+    /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
+    wrote: bool,
 }
 
 impl OpenFile {
@@ -106,32 +109,41 @@ pub struct Files {
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
     lengths: BTreeMap<HostPath, u64>,
-    /// FILE_ATTRIBUTE_TEMPORARY で作ったファイルの道筋 (sake の記憶域は属性を持たないので、実行の間だけ覚える)。
-    temporary: BTreeSet<HostPath>,
+    /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
+    marks: BTreeMap<HostPath, Marks>,
 }
 
 impl Files {
-    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つかを `temporary` にする (作ったときと消したとき)。
+    /// 道筋 `path` の名前の属性を `marks` にする (作ったとき、属性を変えたとき、写した先)。
     ///
     /// # 契約
-    /// - 後: `temporary` なら `path` を覚え、偽なら忘れる @test(sake::guests tmpattr::the_default_host_matches_windows)
-    /// - 変える: self.temporary
-    /// - 失敗: 何も変えない @test(sake::guests tmpattr::the_default_host_matches_windows)
-    pub fn set_temporary(&mut self, path: HostPath, temporary: bool) {
-        if temporary {
-            self.temporary.insert(path);
+    /// - 後: `path` の印を `marks` にする。作った直後の印 (覚えていない名前と同じ答え) なら覚えずに忘れる (表を伸ばさない) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    pub fn mark(&mut self, path: HostPath, marks: Marks) {
+        if marks.is_fresh() {
+            self.marks.remove(&path);
         } else {
-            self.temporary.remove(&path);
+            self.marks.insert(path, marks);
         }
     }
 
-    /// 道筋 `path` のファイルが FILE_ATTRIBUTE_TEMPORARY を持つか。
+    /// 道筋 `path` の名前の属性を忘れる (消したとき)。
     ///
     /// # 契約
-    /// - 後: [`Files::set_temporary`] で最後に覚えた値 (覚えていなければ偽) @test(sake::guests tmpattr::the_default_host_matches_windows)
+    /// - 後: `path` の印は覚えていない @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    pub fn unmark(&mut self, path: &HostPath) {
+        self.marks.remove(path);
+    }
+
+    /// 道筋 `path` の名前の覚えている属性。
+    ///
+    /// # 契約
+    /// - 拒む: 忘れたか覚えていなければ `None`
+    /// - 後: [`Files::mark`] で最後に覚えた印 @test(sake::guests fileattr::the_default_host_matches_windows)
     #[must_use]
-    pub fn temporary(&self, path: &HostPath) -> bool {
-        self.temporary.contains(path)
+    pub fn marks(&self, path: &HostPath) -> Option<Marks> {
+        self.marks.get(path).copied()
     }
 
     /// `path` を `read`・`write`・`share` で開くと、既に開いているものと共有の条件が衝突するか。
@@ -178,22 +190,22 @@ impl Files {
         self.open.values().any(|file| file.path == *path)
     }
 
-    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・一時の印を `to` の下へ付け替え、移す前の `to` の長さと一時の印を忘れる。
+    /// 記憶域で `from` を `to` へ移した (MoveFileA)。`from` とその下の開いたファイルの道筋・長さ・属性を `to` の下へ付け替え、移す前の `to` の長さと属性を忘れる。
     ///
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
-    /// - 後: `from` で始まる道筋の開いたもの・長さ・一時の印は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと一時の印は消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.temporary
+    /// - 後: `from` で始まる道筋の開いたもの・長さ・属性は、同じ残りを `to` に付けた道筋のものになる。`to` の前の長さと属性は消える @test(open_files_follow_the_model)
+    /// - 変える: self.open, self.lengths, self.marks
     pub fn renamed(&mut self, from: &HostPath, to: &HostPath) {
         self.lengths.remove(to);
-        self.temporary.remove(to);
+        self.marks.remove(to);
         for file in self.open.values_mut() {
             if let Some(path) = rebased(&file.path, from, to) {
                 file.path = path;
             }
         }
         self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(path, len)| (rebased(&path, from, to).unwrap_or(path), len)).collect();
-        self.temporary = std::mem::take(&mut self.temporary).into_iter().map(|path| rebased(&path, from, to).unwrap_or(path)).collect();
+        self.marks = std::mem::take(&mut self.marks).into_iter().map(|(path, marks)| (rebased(&path, from, to).unwrap_or(path), marks)).collect();
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
@@ -222,7 +234,7 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0 });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false });
         key
     }
 
@@ -278,7 +290,7 @@ impl Files {
     /// 他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら書いた印を付けて道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
@@ -288,6 +300,7 @@ impl Files {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
+        file.wrote |= wrote;
         if wrote && let Some(len) = self.lengths.get_mut(&file.path) {
             *len = (*len).max(file.position);
         }
@@ -297,8 +310,8 @@ impl Files {
     /// ファイルの長さを変える要求 (SetEndOfFile) が済んだ。位置は変えない。
     ///
     /// # 契約
-    /// - 後: 表にあれば、その道筋の長さを `len` にする (位置はそのまま) @test(sake::guests setend::the_default_host_matches_windows)
-    /// - 変える: self.lengths
+    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足す @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.marks
     ///
     /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
@@ -307,16 +320,36 @@ impl Files {
         if let Some(known) = self.lengths.get_mut(&file.path) {
             *known = len;
         }
+        // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
+        let path = file.path.clone();
+        self.archive(&path);
+    }
+
+    /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
+    ///
+    /// # 契約
+    /// - 後: `path` の印がファイルの印なら ARCHIVE を足す。ディレクトリの印と覚えていない名前は変えない @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.marks
+    fn archive(&mut self, path: &HostPath) {
+        if let Some(Marks::File(marks)) = self.marks.get_mut(path) {
+            *marks = marks.archived();
+        }
     }
 
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じた印を付け、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model)
-    /// - 変える: self.lengths, self.open, storage
+    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.open, self.marks, storage
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
+        let mut written = None;
         if let Some(file) = self.open.get_mut(&key) {
             file.held = false;
+            written = file.wrote.then(|| file.path.clone());
+        }
+        // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
+        if let Some(path) = written {
+            self.archive(&path);
         }
         self.sweep(key, storage);
     }

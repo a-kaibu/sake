@@ -848,6 +848,8 @@ sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
 sake::guests expandenv_matches_japanese_windows
+sake::guests fileattr::any_working_host_matches_windows
+sake::guests fileattr::the_default_host_matches_windows
 sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
