@@ -66,12 +66,12 @@ pub const RULES: &[Rule] = &[
     crate::clippy_conf::RULE,
     Rule {
         id: "replay-complete", kind: crate::Kind::Structure,
-        about: "記録が名乗る kome の revision はワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
+        about: "記録が名乗る kome の revision とどの Cargo.lock の kome もワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
         check: replay::replay_complete,
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
-            replay::no_crt_bytes, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
+            replay::stale_lock, replay::no_crt_bytes, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["for dir in [&cra", "tes, "].concat(), "for dir in [")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
