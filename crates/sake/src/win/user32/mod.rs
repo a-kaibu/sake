@@ -60,6 +60,7 @@ mod form;
 mod usage;
 mod richedit;
 mod timer;
+mod uncover;
 pub use class::class_key;
 pub use timer::Timer;
 
@@ -393,43 +394,6 @@ impl Window {
         let width = i32::try_from(width).ok()?;
         let height = i32::try_from(height).ok()?;
         crate::win::gdi32::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi32::surface::Depth::Rgb32)
-    }
-
-    /// 上にあったウィンドウが消えたか現れた長方形 `rect` (画面の座標) の描き直しを求める。
-    ///
-    /// # 契約
-    /// - 後: `rect` のクライアントの中の部分を更新の領域に足し、空でなければ消去を求める @test(sake::guests mcivideo::the_default_host_matches_windows)
-    /// - 変える: self.erase, self.update
-    pub(super) fn uncover(&mut self, rect: Rect) {
-        let area = self.local(rect).intersect(self.local(self.client));
-        self.update.add(area);
-        self.erase |= !area.is_empty();
-    }
-
-    /// 上にあるウィンドウ (画面の座標の `rect`) が自分で描くので、更新の領域がその下に収まれば空にする。
-    ///
-    /// # 契約
-    /// - 拒む: 更新の領域が `rect` の外にもあれば偽で、何も変えない
-    /// - 後: 更新の領域が `rect` に収まるか元から空なら、空にして真 @test(sake::guests childshow::the_default_host_matches_windows)
-    /// - 変える: self.erase, self.update
-    pub(super) fn release(&mut self, rect: Rect) -> bool {
-        let Some(bounds) = self.update.bounds() else { return true };
-        if bounds.intersect(self.local(rect)) != bounds {
-            return false;
-        }
-        self.update = crate::win::gdi32::surface::Region::default();
-        self.erase = false;
-        true
-    }
-
-    /// 画面の座標の長方形 `rect` の、クライアントの座標の範囲。
-    ///
-    /// # 契約
-    /// - 後: 四辺からクライアントの左上を引いた範囲 @test(sake::guests childshow::the_default_host_matches_windows)
-    fn local(&self, rect: Rect) -> crate::win::gdi32::surface::Area {
-        let side = |value: i32, origin: i32| i64::from(value) - i64::from(origin);
-        let (left, top) = (self.client.left, self.client.top);
-        crate::win::gdi32::surface::Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
     }
 }
 

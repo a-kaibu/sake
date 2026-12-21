@@ -485,13 +485,12 @@ pub(super) fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
         Edge::Bottom => siblings.last(),
     };
     let stays = there == Some(&hwnd);
-    let corner = super::family::relative(user, window.family, window.window).ok_or(state("子の親が無い"))?;
-    let [_, _, width, height] = seq::position(window.window);
+    let Spot { place, .. } = spot(user, hwnd)?;
     let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
     let mut steps = vec![pos(WM_WINDOWPOSCHANGING, [x, y, cx, cy].map(u32::cast_signed), flags)];
     if !stays {
         steps.push(Step::Effect(Effect::Reorder { hwnd, end }));
-        steps.push(pos(WM_WINDOWPOSCHANGED, [corner.x, corner.y, width, height], REORDERED_FLAGS));
+        steps.push(pos(WM_WINDOWPOSCHANGED, place, REORDERED_FLAGS));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))

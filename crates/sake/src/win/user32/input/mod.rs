@@ -13,6 +13,7 @@ pub mod keys;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(crate) mod track;
+mod under;
 
 use crate::win::cases::User32Case;
 use kome::{ProcessId, ThreadId};
@@ -250,42 +251,6 @@ impl Desktop {
         self.serial = self.serial.wrapping_add(1);
         self.serial
     }
-}
-
-impl super::User {
-    /// 画面の点の下の、マウスのメッセージを受ける見えるウィンドウ (Z 順の前から)。
-    ///
-    /// 見えるゲストのクラスの子が点を含めば、その最も奥の子。動画を映すウィンドウ ([`super::screen`]) が点を含めば、メッセージは
-    /// 動画のスレッドへ届いてそこで捨てられるので、受けるゲストのウィンドウは無い。
-    ///
-    /// # 契約
-    /// - 拒む: 点の下に見えるウィンドウが無いか、動画を映すウィンドウがあれば `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の見えるゲストのクラスの子 (無ければそれ自身) @test(the_input_scenario_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
-    #[must_use]
-    pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        let holds = |hwnd: Hwnd| self.window(hwnd.0).filter(|window| window.visible && window.window.contains(pt.x, pt.y));
-        let mut at = self.desktop.zorder.iter().copied().find(|hwnd| holds(*hwnd).is_some())?;
-        loop {
-            let inner = self.window(at.0)?.children.iter().copied().find_map(|child| match holds(child)?.role {
-                super::Role::Guest => Some(Under::Guest(child)),
-                super::Role::Screen => Some(Under::Screen),
-                super::Role::Control(_) | super::Role::Dialog(_) => None,
-            });
-            match inner {
-                Some(Under::Guest(child)) => at = child,
-                Some(Under::Screen) => return None,
-                None => return Some(at),
-            }
-        }
-    }
-}
-
-/// 点の下の子のウィンドウ。
-enum Under {
-    /// ゲストのクラスの子。
-    Guest(Hwnd),
-    /// 動画を映すウィンドウ。
-    Screen,
 }
 
 impl super::User {

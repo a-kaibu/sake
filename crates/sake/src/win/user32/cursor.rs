@@ -53,7 +53,7 @@ impl Shared {
     /// # 契約
     /// - 後: winuser.h の IDC_* の番号 @test(sake::guests classcursor::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
+    #[flux_rs::spec(fn(Self) -> u32{v: 32512 <= v && v <= 32645})]
     pub const fn number(self) -> u32 {
         match self {
             Shared::Arrow => 32512,

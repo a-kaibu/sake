@@ -259,7 +259,7 @@ verified = ["gdiarc.golden: pie, null.pie"]
 [[api]]
 module = "user32"
 name = "BeginPaint"
-contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。CS_OWNDC のクラスのウィンドウは、描ける範囲を更新の領域にしたウィンドウの持つ DC を返す。"
+contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。見える親の中で見せた子の最初の BeginPaint は、その前に WM_NCPAINT (1) を送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。CS_OWNDC のクラスのウィンドウは、描ける範囲を更新の領域にしたウィンドウの持つ DC を返す。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
 verified = ["gui.golden: paint, paint.blt", "owndc.golden: own.paint.same"]
 
@@ -761,7 +761,6 @@ unsupported = [
     "User32Case::OtherThreadParent",
     "User32Case::ChildOfChild",
     "User32Case::ParentNotAlive",
-    "User32Case::ChildInShownParent",
     "User32Case::ChildClassSystem",
     "User32Case::ChildClassMenu",
     "User32Case::TopLevelSaveBits",
@@ -1054,12 +1053,11 @@ verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null", "r
 [[api]]
 module = "user32"
 name = "DestroyWindow"
-contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。そのウィンドウが持ち主のウィンドウは、持ち主へ 0x0090 を送った後、持ち主を隠す前に同じ順で壊す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の、子の無い WS_EX_NOPARENTNOTIFY のコントロールは TRUE で最後のエラーを変えず何も送らない。 子は最後のエラーを変えずに、WM_UAHDESTROYWINDOW、親へ WM_PARENTNOTIFY (WM_DESTROY)、WS_VISIBLE なら WM_SHOWWINDOW (0)、WM_DESTROY、WM_NCDESTROY の順。持ち主つきのウィンドウを隠す WM_WINDOWPOSCHANGED の旗は 0x1897。"
+contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。そのウィンドウが持ち主のウィンドウは、持ち主へ 0x0090 を送った後、持ち主を隠す前に同じ順で壊す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。見えないダイアログの中の、子の無い WS_EX_NOPARENTNOTIFY のコントロールは TRUE で最後のエラーを変えず何も送らない。 子は最後のエラーを変えずに、WM_UAHDESTROYWINDOW、親へ WM_PARENTNOTIFY (WM_DESTROY)、WS_VISIBLE なら見えない親の中では WM_SHOWWINDOW (0)、見える親の中では ShowWindow の SW_HIDE と同じ列、WM_DESTROY、WM_NCDESTROY の順。持ち主つきのウィンドウを隠す WM_WINDOWPOSCHANGED の旗は 0x1897。"
 unsupported = [
     "User32Case::DestroyDyingWindow",
     "User32Case::DestroyActiveWithOthers",
     "User32Case::DestroyManyOwned",
-    "User32Case::ChildInShownParent",
 ]
 verified = ["ownedpop.golden: destroy.popup result, destroy.owner result", "window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy", "ovlstatic.golden: destroy", "richedit.golden: destroy.edit", "childdlg.golden: destroy.first result", "childlate.golden: destroy.second result, destroy.parent result"]
 
@@ -4552,7 +4550,7 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 [[api]]
 module = "user32"
 name = "InvalidateRect"
-contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。 見えない子は何もせず TRUE。"
+contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。 見えない子と、動画を映す別のスレッドの子は何もせず TRUE。"
 unsupported = [
     "User32Case::AllWindows",
     "User32Case::MissingWindow",
@@ -5931,7 +5929,7 @@ verified = ["sdlwindow.golden: settext"]
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。 見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。 見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
@@ -5949,7 +5947,6 @@ unsupported = [
     "User32Case::NcActivateRefused",
     "User32Case::FocusFromOtherWindow",
     "User32Case::OtherShowForChild",
-    "User32Case::ChildInShownParent",
     "User32Case::ShowOwnedByVisible",
     "User32Case::ShowOwnedOtherForm",
     "User32Case::ShowWithShownChild",
@@ -6091,8 +6088,8 @@ verified = ["window.golden: unregister"]
 [[api]]
 module = "user32"
 name = "UpdateWindow"
-contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
+contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。子なら先に、親の更新の領域から子の下を除く。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::UpdateChildOverParent"]
 verified = ["gui.golden: update, update.again, apart.update"]
 
 [[api]]
@@ -6294,7 +6291,7 @@ verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.db
 module = "winmm"
 name = "mciSendCommandA"
 contract = "動画の装置 (mpegvideo) を一つ扱う。MCI_OPEN (種類と名前) はファイルを読んで番号 1 を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
-unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::ChildInShownParent"]
+unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
 verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close"]
 
 [[api]]

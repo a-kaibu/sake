@@ -106,6 +106,7 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_child
 sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
@@ -685,6 +686,8 @@ sake::guests childlate::any_working_host_matches_windows
 sake::guests childlate::the_default_host_matches_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
+sake::guests childshow::any_working_host_matches_windows
+sake::guests childshow::the_default_host_matches_windows
 sake::guests childwin::any_working_host_matches_windows
 sake::guests childwin::the_default_host_matches_windows
 sake::guests classcursor::any_working_host_matches_windows
@@ -1094,6 +1097,8 @@ sake::guests mcistop::any_working_host_matches_windows
 sake::guests mcistop::the_default_host_matches_windows
 sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
+sake::guests mcivideo::any_working_host_matches_windows
+sake::guests mcivideo::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
 sake::guests menuicon::any_working_host_matches_windows

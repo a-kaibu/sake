@@ -285,11 +285,13 @@ struct Progress {
 ///
 /// # 契約
 /// - 拒む: 復号できない所に来れば `Unsupported`
-/// - 後: 進んでいれば、進めた先の時刻と、映す絵と鳴らす音。装置が無いか止まっていれば `None` @test(sake::guests mcistop::the_default_host_matches_windows)
+/// - 後: 進んでいれば、進めた先の時刻と、映す絵と鳴らす音。止まっていれば `None` @test(sake::guests mcistop::the_default_host_matches_windows)
 /// - 変える: player
 /// - 失敗: 変えうる player — 復号できない所の手前まで進む
-fn progress(player: Option<&mut Player>, now: Instant) -> Result<Option<Progress>, End> {
-    let Some(player) = player.filter(|player| matches!(player.motion, Motion::Playing { .. })) else { return Ok(None) };
+fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> {
+    if !matches!(player.motion, Motion::Playing { .. }) {
+        return Ok(None);
+    }
     let at = player.motion.position(now);
     let step = player.movie.step(at).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
     Ok(Some(Progress { at, stage: player.stage, sounding: player.sounding, step }))
@@ -304,7 +306,8 @@ fn progress(player: Option<&mut Player>, now: Instant) -> Result<Option<Progress
 /// - 失敗: 変えうる ctx — 進めた後で、映すか知らせる途中で止まる
 fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let now = ctx.now();
-    let Some(Progress { at, stage, sounding, step }) = progress(ctx.dll_mut().movies.player.as_mut(), now)? else { return Ok(None) };
+    let Some(playing) = ctx.dll_mut().movies.player.as_mut() else { return Ok(None) };
+    let Some(Progress { at, stage, sounding, step }) = progress(playing, now)? else { return Ok(None) };
     if let (Some(picture), Some(stage)) = (&step.picture, stage) {
         needs::show_picture(ctx, stage.screen, picture)?;
     }
