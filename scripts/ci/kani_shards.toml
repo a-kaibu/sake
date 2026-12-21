@@ -255,5 +255,6 @@ proofs = [
     "sake:processor_view_fields",
     "sake:processor_wow64_answer",
     "sake:version_ex_tail",
+    "sake:user_message_filter_outcome",
   ],
 ]

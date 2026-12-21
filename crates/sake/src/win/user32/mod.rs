@@ -44,6 +44,7 @@ pub mod seq;
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+pub(crate) mod filter;
 pub use self::queue::{Queue, Queues};
 pub(crate) mod sent;
 #[cfg(kani)]
@@ -757,8 +758,9 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 35] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 36] = [
     &accel::APIS,
+    &filter::APIS,
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,

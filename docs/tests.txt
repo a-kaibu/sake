@@ -1061,6 +1061,8 @@ sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
+sake::guests msgfilter::any_working_host_matches_windows
+sake::guests msgfilter::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
 sake::guests msgtime::the_default_host_matches_windows
 sake::guests msgunassigned::any_working_host_matches_windows

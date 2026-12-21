@@ -2216,3 +2216,9 @@ golden = true
 name = "msgwait"
 about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c02c の起動役の待ち): 投函・覗き・取り出しの後の新しい入力、待つ種類、イベントとの順、fWaitAll、別のスレッドから送られたメッセージ、タイマ、NULL のハンドルを確かめる。"
 golden = true
+
+[[guest]]
+name = "msgfilter"
+about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252

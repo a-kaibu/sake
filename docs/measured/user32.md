@@ -154,3 +154,11 @@
 
 - cbSize 8 と uiParam 8 だけ ANIMATIONINFO を書いて TRUE (iMinAnimate は PC の視覚効果の設定で違う: 808 は 1、CI は 0。ゲストは書いたかだけを書く)。
 - cbSize 8 で uiParam が 0・1・4・16 (Delphi の VCL は 0) なら iMinAnimate を 0 にして FALSE。cbSize 0・4・16 と出力先 NULL は何も書かずに FALSE。どれも最後のエラーを変えない (先に GetSystemMetrics を呼んで一度だけの準備を済ませた後。準備がまだなら最初の呼び出しは 0 にする)。
+
+## ChangeWindowMessageFilter (guest/msgfilter.golden、808、2026-12-21、体験版 c02c)
+
+- MSGFLT_ADD (1): WM_COPYDATA・登録したメッセージ・0x400・0 は TRUE。同じメッセージを二度足しても二度とも TRUE。
+- MSGFLT_REMOVE (2): 足したメッセージは TRUE。除いた後にもう一度除くと FALSE と ERROR_INVALID_PARAMETER (87)。
+- 0x10000 を足す、指定 0・3: FALSE と 87。
+- TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 E9888742…、642 バイト)。
+- 測っていない: 一度も足していないメッセージを除く、4 以上の指定、0x10000 以上を除く (sake は `Unsupported`)。

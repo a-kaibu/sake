@@ -77,6 +77,8 @@ LoadIconA@8
 LoadCursorA@8
 DestroyIcon@4
 RegisterWindowMessageA@4
+ChangeWindowMessageFilter@8
+DisableProcessWindowsGhosting@0
 SetPropA@12
 GetPropA@8
 RemovePropA@8
