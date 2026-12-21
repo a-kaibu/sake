@@ -10,7 +10,10 @@ from kikizake import select
 class Cases(unittest.TestCase):
     def test_preserve_order_and_content(self):
         data = b"case b\r\n1\r\ncase skip\r\n0\r\ncase a\r\n2\r\n"
-        self.assertEqual(select(data, "[ab]", 2), (["b", "a"], b"case b\n1\ncase a\n2\n"))
+        self.assertEqual(
+            select(data, "[ab]", 2),
+            {"b": b"case b\n1\n", "a": b"case a\n2\n"},
+        )
 
     def test_missing_or_repeated(self):
         for data in [b"case a\n", b"case a\ncase a\n"]:

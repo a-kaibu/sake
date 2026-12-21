@@ -2033,6 +2033,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdixform"
+about = "座標の対応付け (写像モード・伸幅・原点・世界の変換・LPtoDP/DPtoLP) を確かめるゲスト (`guest/gdixform.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "halftone"
 about = "ハーフトーンのパレット (CreateHalftonePalette) の 256 色を確かめるゲスト (`guest/halftone.c`)。"
 golden = true

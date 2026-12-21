@@ -22,10 +22,12 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
+pub(crate) mod xform;
 mod needs;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
+pub(crate) use xform::Mapping;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -162,6 +164,8 @@ pub struct DcState {
     pub viewport: (i32, i32),
     /// ウィンドウの原点。
     pub window: (i32, i32),
+    /// 写像の状態 (マッピングモード・伸幅・世界の変換)。
+    pub mapping: Mapping,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
     pub clip: Option<Region>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
@@ -216,7 +220,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 }
 
@@ -229,7 +233,7 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn without_clips(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, mapping: self.mapping, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -245,17 +249,48 @@ impl DcState {
         }
     }
 
-    /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
+    /// 論理の座標を装置の座標にする。MM_TEXT で伸幅が等しければ 装置 = 論理 - ウィンドウの原点 +
+    /// ビューポートの原点 (整数の近道 — 画素ごとに呼ばれる)。伸幅や世界の変換があれば実機の
+    /// 単精度の逐次の写像: 入力は int_f32 に丸まり、伸幅の比は f32 で前計算した積、原点の加減も
+    /// f32 で、最後に一度だけ半は上へ丸める (xfprobe 群で確定 — kikizake xform が権威)。
     ///
     /// # 契約
-    /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
+    /// - 後: 装置の座標 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, i32, i32) -> (i64, i64))]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
-        let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
-        (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
+        let identity = self.mapping.world.is_identity();
+        if identity && self.mapping.viewport_ext == self.mapping.window_ext {
+            return (
+                i64::from(x).saturating_sub(i64::from(self.window.0)).saturating_add(i64::from(self.viewport.0)),
+                i64::from(y).saturating_sub(i64::from(self.window.1)).saturating_add(i64::from(self.viewport.1)),
+            );
+        }
+        let (xf, yf) = if identity {
+            (xform::int_f32(x), xform::int_f32(y))
+        } else {
+            xform::world_transform(&self.mapping.world, x, y)
+        };
+        let axis = |value: f32, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> i64 {
+            // 単精度の逐次 (xfprobe4-7 で実測): 入力は int_f32 に丸まり、伸幅の比は f32 で
+            // 前計算した ve/we の積、原点の加減も f32。最後に一度だけ半は上へ丸める。
+            let shifted = value - xform::int_f32(window);
+            let scaled = if window_ext == 0 {
+                0.0
+            } else {
+                shifted * (xform::int_f32(viewport_ext) / xform::int_f32(window_ext))
+            };
+            let total = scaled + xform::int_f32(viewport);
+            // 最近接で半は常に上へ (floor(v + 0.5) — kikizake xform worldorg-0: 12.5 は 13 で -6.5 は -6、
+            // aniso-3 の -22.5 は -22)。
+            xform::round_half_up(f64::from(total))
+        };
+        (
+            axis(xf, self.window.0, self.mapping.viewport_ext.0, self.mapping.window_ext.0, self.viewport.0),
+            axis(yf, self.window.1, self.mapping.viewport_ext.1, self.mapping.window_ext.1, self.viewport.1),
+        )
     }
 
     /// ゲストの語の組 (論理の x, y) の列をそれぞれ装置の座標にする ([`DcState::device`])。
@@ -538,7 +573,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), mapping: Mapping::INITIAL, clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
     /// 画面の DC か。
@@ -794,7 +829,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 14] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
@@ -808,6 +843,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
     &text::font::APIS,
     &text::fontlist::APIS,
     &text::fontfile::APIS,
+    &xform::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdi {}

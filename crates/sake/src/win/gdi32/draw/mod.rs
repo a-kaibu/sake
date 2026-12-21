@@ -210,22 +210,28 @@ const fn rop_code(rop: u32) -> u8 {
     code
 }
 
-/// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
+/// 論理の左上と大きさを装置の矩形にする。
 ///
 /// # 契約
-/// - 拒む: 負の幅か高さなら `End`
-/// - 後: 論理の左上を装置の座標にし、その大きさの矩形
+/// - 拒む: なし
+/// - 後: 論理の左上を装置の座標にし、その大きさの矩形。負の幅か高さは矩形を正規化するだけで反転はしない
+///   (bbprobe6 — 転送元も同じ分だけずれる)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&str, &DcState, u32, u32, u32, u32) -> Result<Area, End>)]
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
+    let _ = api;
     let (width, height) = (width.cast_signed(), height.cast_signed());
-    if width < 0 || height < 0 {
-        return Err(unsupported(api, Gdi32Case::NegativeWidthOrHeight));
+    // 負の幅か高さは矩形を正規化するだけで反転はしない (bbprobe6 — 転送元も同じ分だけずれる)。
+    let (mut left, mut top) = dc.device(x.cast_signed(), y.cast_signed());
+    if width < 0 {
+        left = left.wrapping_add(i64::from(width));
     }
-    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
-    Ok(Area::at(left, top, i64::from(width), i64::from(height)))
+    if height < 0 {
+        top = top.wrapping_add(i64::from(height));
+    }
+    Ok(Area::at(left, top, i64::from(width).abs(), i64::from(height).abs()))
 }
 
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、

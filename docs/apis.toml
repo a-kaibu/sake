@@ -125,9 +125,136 @@ verified = ["trialmisc.golden: drive.root, drive.lower, drive.no_slash, drive.fo
 [[api]]
 module = "gdi32"
 name = "GetMapMode"
-contract = "DC の写像の形 MM_TEXT (1) を返し、最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
+contract = "DC の写像の形を返し、最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.get.after, null.get"]
+
+[[api]]
+module = "gdi32"
+name = "SetGraphicsMode"
+contract = "1 (GM_COMPATIBLE) か 2 (GM_ADVANCED) なら前の形を返して描画の形を変える。他は 0 を返して変えない。DC でないハンドルは 0 と ERROR_INVALID_PARAMETER (membad プローブの setgfxmode.brush)。"
+unsupported = []
+verified = ["gdixform.golden: gmode.set"]
+
+[[api]]
+module = "gdi32"
+name = "GetGraphicsMode"
+contract = "描画の形を返す。DC でないハンドルなら 0。"
+unsupported = []
+verified = ["gdixform.golden: gmode.set"]
+
+[[api]]
+module = "gdi32"
+name = "SetWindowExtEx"
+contract = "MM_ISOTROPIC か MM_ANISOTROPIC なら伸幅を変えて TRUE (どちらかの軸が 0 だと FALSE で変えない)。MM_TEXT と固定モードでは変えずに TRUE (kikizake xform mapmode-*)。前の伸幅は SIZE があれば書く。MM_ISOTROPIC では両方の伸幅が自分で据えられてから、比の大きい軸のビューポートの伸幅を小さい方に合わせる (kikizake xform iso-*)。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["gdixform.golden: map2.setwext, aniso.setwext, aniso.setwext.ret, aniso.zero.x, aniso.zero.y"]
+
+[[api]]
+module = "gdi32"
+name = "SetViewportExtEx"
+contract = "SetWindowExtEx と同じ決まりでビューポートの伸幅を変える (kikizake xform iso-*・aniso-*)。"
+unsupported = []
+verified = ["gdixform.golden: iso.vext"]
+
+[[api]]
+module = "gdi32"
+name = "GetWindowExtEx"
+contract = "ウィンドウの伸幅を SIZE に書いて TRUE。書けなければ access violation、NULL の SIZE や DC でないハンドルなら FALSE。"
+unsupported = []
+verified = ["gdixform.golden: aniso.wext.old"]
+
+[[api]]
+module = "gdi32"
+name = "GetViewportExtEx"
+contract = "ビューポートの伸幅を SIZE に書いて TRUE。書けなければ access violation、NULL の SIZE や DC でないハンドルなら FALSE。"
+unsupported = []
+verified = ["gdixform.golden: iso.vext"]
+
+[[api]]
+module = "gdi32"
+name = "GetWindowOrgEx"
+contract = "ウィンドウの原点を POINT に書いて TRUE。書けなければ access violation、NULL や DC でないハンドルなら FALSE。"
+unsupported = []
+verified = ["gdixform.golden: map.default"]
+
+[[api]]
+module = "gdi32"
+name = "GetViewportOrgEx"
+contract = "ビューポートの原点を POINT に書いて TRUE。書けなければ access violation、NULL や DC でないハンドルなら FALSE。"
+unsupported = []
+verified = ["gdixform.golden: map.default"]
+
+[[api]]
+module = "gdi32"
+name = "OffsetWindowOrgEx"
+contract = "前の原点を書き、ウィンドウの原点を動かした値にして TRUE。DC でないハンドルは 0 と ERROR_INVALID_HANDLE (membad プローブの offsetvp.brush)。"
+unsupported = []
+verified = ["gdixform.golden: map.default"]
+
+[[api]]
+module = "gdi32"
+name = "OffsetViewportOrgEx"
+contract = "前の原点を書き、ビューポートの原点を動かした値にして TRUE。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["gdixform.golden: map.default"]
+
+[[api]]
+module = "gdi32"
+name = "ScaleWindowExtEx"
+contract = "MM_ISOTROPIC か MM_ANISOTROPIC なら伸幅を比で拡大縮小して TRUE (除算は零への切り捨て)。分母が 0 か結果が 0 を含むなら FALSE で変えない。前の伸幅は成功のときだけ書く (scaleprobe)。MM_TEXT と固定モードでは前の値を書いて TRUE で変わらない。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["gdixform.golden: scale.trunc, scale.trunc.now, scale.zeroresult, scale.zerodiv"]
+
+[[api]]
+module = "gdi32"
+name = "ScaleViewportExtEx"
+contract = "ScaleWindowExtEx と同じ決まりだが、前の値は検査の前に書く (gdixform.golden: scale.zeroresult.old)。"
+unsupported = []
+verified = ["gdixform.golden: scale.zeroresult.old, scale.zerodiv.old"]
+
+[[api]]
+module = "gdi32"
+name = "SetWorldTransform"
+contract = "GM_ADVANCED なら読めた行列で世界の変換を書き換えて TRUE。GM_COMPATIBLE では FALSE (kikizake xform world-0)。NULL や読めない XFORM は FALSE。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["gdixform.golden: world.compat, world.adv"]
+
+[[api]]
+module = "gdi32"
+name = "GetWorldTransform"
+contract = "世界の変換を XFORM に書いて TRUE。DC でないハンドルなら FALSE。"
+unsupported = []
+verified = ["gdixform.golden: world.get, world.bits"]
+
+[[api]]
+module = "gdi32"
+name = "ModifyWorldTransform"
+contract = "GM_ADVANCED なら形に従って世界の変換を変えて TRUE: 1 (MWT_IDENTITY) は単位行列、2 (MWT_LEFTMULTIPLY) は左から、3 (MWT_RIGHTMULTIPLY) は右から掛ける (行ベクトルの規約 — kikizake xform combinexform-*)。他は 0。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["gdixform.golden: world.mwtident, world.mwtleft"]
+
+[[api]]
+module = "gdi32"
+name = "CombineTransform"
+contract = "2 つの行列の積を out に書いて TRUE (行ベクトルの規約で左の変換の後に右の変換 — kikizake xform combinexform-0)。読めなければ FALSE。"
+unsupported = []
+verified = ["gdixform.golden: world.adv"]
+
+[[api]]
+module = "gdi32"
+name = "LPtoDP"
+contract = "点の列を論理の座標から装置の座標に写して TRUE。写像は実機の単精度の逐次: 入力は最近接の f32 に丸まり (2^24 を超えると下位が落ちる — xfprobe4/5)、伸幅の比は f32 の積、丸めは最後に一度だけ半は上へ (kikizake xform worldorg-0)。count が 100 万を超えるか NULL の列は FALSE。DC でないハンドルは 0 と ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["gdixform.golden: lptodp.p0, lptodp.p1, lptodp.p2, lptodp.p3, world.compatlptodp"]
+
+[[api]]
+module = "gdi32"
+name = "DPtoLP"
+contract = "点の列を装置の座標から論理の座標に写して TRUE (逆写像も単精度の逐次 — xfprobe8/9。GM_ADVANCED では世界の変換の逆行列を掛ける)。決まりは LPtoDP と同じ。"
+unsupported = []
+verified = ["gdixform.golden: lptodp.p0"]
+
 
 [[api]]
 module = "kernel32"
@@ -272,7 +399,6 @@ unsupported = [
     "Gdi32Case::DrawToScreenDc",
     "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
-    "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::RopWithSourceNullDc",
     "Gdi32Case::BltOutsideSourceBitmap",
     "Gdi32Case::PixelOutsideColorTable",
@@ -779,8 +905,8 @@ verified = ["critsec.golden: worker.entered, after.worker.lock_count, after.coun
 [[api]]
 module = "gdi32"
 name = "SetMapMode"
-contract = "DC の写像の形はいつも MM_TEXT。MM_TEXT は前の形 MM_TEXT (1) を返す。範囲の外の形 (0 と 9 以上) は 0 で形を変えない。どちらも最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::MapModeUnmeasured"]
+contract = "1 から 8 の形なら前の形を返して形を変える: 固定モード (2-7) では伸幅は画面から決まる値に、MM_TEXT では (1,1) に戻る (kikizake xform mapmode-*)。範囲の外の形は 0 を返して変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
+unsupported = ["Gdi32Case::NotDc"]
 verified = ["mapmode.golden: screen.text, screen.text.again, screen.zero, screen.nine, memory.text, memory.text.again, memory.zero, memory.nine, null.text"]
 
 [[api]]
@@ -4200,7 +4326,6 @@ unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
     "Gdi32Case::KeptSpareBytes",
-    "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::BltOutsideSourceBitmap",
 ]
 verified = ["olepicture.golden: pixels.width, memory"]
@@ -4928,7 +5053,6 @@ unsupported = [
     "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::RopWithSource",
-    "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::DibEmptyColorTable",
     "Gdi32Case::RopWithHollowBrush",
     "Gdi32Case::HatchBrushToMono",
@@ -5844,7 +5968,6 @@ unsupported = [
     "Gdi32Case::StretchModeAbove4",
     "Gdi32Case::MonoColorBlt",
     "Gdi32Case::NotDc",
-    "Gdi32Case::NegativeWidthOrHeight",
 ]
 verified = ["gdistr.golden: grow14, grow35, shrink42, null.dc, zero.width, neg.width"]
 

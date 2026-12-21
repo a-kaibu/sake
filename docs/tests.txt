@@ -939,6 +939,8 @@ sake::guests gditodev::any_working_host_matches_windows
 sake::guests gditodev::the_default_host_matches_windows
 sake::guests gditrans::any_working_host_matches_windows
 sake::guests gditrans::the_default_host_matches_windows
+sake::guests gdixform::any_working_host_matches_windows
+sake::guests gdixform::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
