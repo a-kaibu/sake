@@ -294,7 +294,7 @@ fn shape_of(object: &Object) -> Shape {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &[u32], u32) -> Result<(), End>)]
 fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32], out: u32) -> Result<(), End> {
-    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+    let bytes: Vec<u8> = crate::guest::le_bytes(words);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
     Ok(())
 }

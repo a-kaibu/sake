@@ -374,7 +374,7 @@ impl Windows {
     pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, args: &[u32]) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;
         let esp = at.wrapping_sub(count.wrapping_mul(4));
-        let words: Vec<u8> = crate::guest::le_bytes(&args);
+        let words: Vec<u8> = crate::guest::le_bytes(args);
         let record_at = block.record;
         let pieces: [(u32, &[u8]); 2] = [(at, &block.bytes(at)), (esp, words.as_slice())];
         if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {

@@ -597,7 +597,7 @@ struct Answer {
 fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
     match data {
         Data::Text(units) => {
-            let mut wide: Vec<u8> = crate::guest::le_bytes(&units);
+            let mut wide: Vec<u8> = crate::guest::le_bytes(units);
             if units.last() != Some(&0) {
                 wide.extend([0, 0]);
             }

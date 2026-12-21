@@ -189,7 +189,7 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &[u16]) -> Result<bool, End>)]
 fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Result<bool, End> {
-    let bytes: Vec<u8> = crate::guest::le_bytes(&units);
+    let bytes: Vec<u8> = crate::guest::le_bytes(units);
     Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_fault()?.is_ok())
 }
 

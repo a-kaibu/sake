@@ -261,7 +261,7 @@ mod tests {
 
     /// `at` から続けて語 `words` を書く。
     fn put_words(memory: &mut Flat, at: usize, words: &[u32]) {
-        put(memory, at, &crate::guest::le_bytes(&words));
+        put(memory, at, &crate::guest::le_bytes(words));
     }
 
     #[test]

@@ -225,7 +225,7 @@ fn written_path(units: &mut Vec<u16>, width: Width, fits: bool, keep: usize) -> 
     units.push(0);
     match width {
         Width::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
-        Width::Wide => crate::guest::le_bytes(&units),
+        Width::Wide => crate::guest::le_bytes(units),
     }
 }
 

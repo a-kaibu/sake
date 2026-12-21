@@ -30,10 +30,10 @@ fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
 }
 
 /// `sake` を引数 `args` で動かし、終了コードが `code` であることを確かめる (違えば標準エラーを見せる)。
-fn exits(args: &[&std::ffi::OsStr], code: i32) -> std::process::Output {
-    let output = sake(args).unwrap();
+fn exits(args: &[&std::ffi::OsStr], code: i32) -> std::io::Result<std::process::Output> {
+    let output = sake(args)?;
     assert_eq!(output.status.code(), Some(code), "{}", String::from_utf8_lossy(&output.stderr));
-    output
+    Ok(output)
 }
 
 /// ディレクトリ `dir` に headless のゲストとそのデータを置き、実行ファイルと記録のパスを返す。
@@ -49,21 +49,21 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     let dir = sake_harness::Scratch::new("trace").unwrap();
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
     let small = dir.join("small.trace");
-    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap());
+    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
     // 再生は実ホストのファイルを読まない。
     std::fs::remove_file(dir.join("data.txt")).unwrap();
-    let replayed = exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 0);
+    let replayed = exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 0).unwrap();
     assert!(replayed.stdout.is_empty());
-    exits(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()], 0);
-    exits(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()], 0);
+    exits(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()], 0).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()], 0).unwrap();
     let keep = |text: &str, code| exits(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str(), "--keep-output".as_ref(), text.as_ref()], code);
-    keep("write.read.text=sake-wrote", 0);
-    keep("not-in-the-output", 1);
+    keep("write.read.text=sake-wrote", 0).unwrap();
+    keep("not-in-the-output", 1).unwrap();
     let original = std::fs::read_to_string(&recorded).unwrap();
     let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
     std::fs::write(&recorded, broken).unwrap();
-    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1);
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
     drop(dir);
 }
 
@@ -77,14 +77,14 @@ fn machine_fonts_are_part_of_the_recorded_program() {
         std::fs::write(fonts.join(name), bytes).unwrap();
     }
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
-    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap());
+    let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
-    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0);
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0).unwrap();
     // フォントを添えない再生は、記録と違う実行するもの。
-    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1);
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
-    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2);
-    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2);
+    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2).unwrap();
+    exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2).unwrap();
 }
 
 #[test]

@@ -207,7 +207,7 @@ fn fragments(site: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut
                 for token in tokens {
                     let token = shape(token, bound, &mut numbers);
                     // 値を並べただけの表 (機械語の列など) は一つの字句にする: 表は値で比べる (table)。
-                    if token == "$lit" && shaped.len() >= 2 && shaped.last().is_some_and(|last| last == ",") && shaped.get(shaped.len() - 2).is_some_and(|last| last == "$lit") {
+                    if token == "$lit" && shaped.ends_with(&["$lit".to_owned(), ",".to_owned()]) {
                         shaped.pop();
                         continue;
                     }

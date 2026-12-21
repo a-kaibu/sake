@@ -209,7 +209,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
-    let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
+    let bytes: Vec<u8> = crate::guest::le_bytes(answer.words);
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }

@@ -52,15 +52,13 @@ mod guest {
         #[test]
         fn little_endian_lists_join_their_bytes(units in proptest::collection::vec(any::<u16>(), 0..8), words in proptest::collection::vec(any::<u32>(), 0..8)) {
             let wide = le_bytes(&units);
-            prop_assert_eq!(wide.len(), units.len() * 2);
-            for (pair, unit) in wide.chunks_exact(2).zip(&units) {
-                prop_assert_eq!(u16::from_le_bytes([pair[0], pair[1]]), *unit);
-            }
+            let (pairs, rest) = wide.as_chunks::<2>();
+            prop_assert!(rest.is_empty());
+            prop_assert_eq!(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect::<Vec<_>>(), units);
             let bytes = le_bytes(&words);
-            prop_assert_eq!(bytes.len(), words.len() * 4);
-            for (quad, word) in bytes.chunks_exact(4).zip(&words) {
-                prop_assert_eq!(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]), *word);
-            }
+            let (quads, rest) = bytes.as_chunks::<4>();
+            prop_assert!(rest.is_empty());
+            prop_assert_eq!(quads.iter().map(|quad| u32::from_le_bytes(*quad)).collect::<Vec<_>>(), words);
         }
     }
 }

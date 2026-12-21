@@ -26,17 +26,20 @@ impl Lines for String {
 }
 
 /// doc `doc` の付いた表 `head: [ty; N]` (`head` は `const NAME` など) の Rust。要素の字句は `items`。
+#[must_use]
 pub fn table(doc: &str, head: &str, ty: &str, items: &[String]) -> String {
     format!("/// {doc}\n{head}: [{ty}; {}] = [{}];\n", items.len(), items.join(", "))
 }
 
 /// doc `doc` の付いた表 `head: [ty; N]` の Rust。要素は `items` を Debug で書く。
+#[must_use]
 pub fn debug_table<T: std::fmt::Debug>(doc: &str, head: &str, ty: &str, items: &[T]) -> String {
     let listed: Vec<String> = items.iter().map(|item| format!("{item:?}")).collect();
     table(doc, head, ty, &listed)
 }
 
 /// doc `doc` の付いた `pub const name: [u32; N]` の表 (値は 8 桁の 16 進) の Rust。
+#[must_use]
 pub fn u32_table(doc: &str, name: &str, entries: &[u32]) -> String {
     let listed: Vec<String> = entries.iter().map(|entry| format!("{entry:#010x}")).collect();
     table(doc, &format!("pub const {name}"), "u32", &listed)

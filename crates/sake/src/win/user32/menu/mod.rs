@@ -521,7 +521,7 @@ impl Measure {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(Self) -> (Vec<u8>, Option<Vec<u8>>))]
     pub fn bytes(self) -> (Vec<u8>, Option<Vec<u8>>) {
-        let flat = |words: &[u32]| crate::guest::le_bytes(&words);
+        let flat = |words: &[u32]| crate::guest::le_bytes(words);
         match self {
             Self::Init { menu, dc, flags } => (flat(&[menu, dc.0, flags]), None),
             Self::Item { menu, dc, position, item, text, flags } => {

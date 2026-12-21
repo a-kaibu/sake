@@ -180,7 +180,7 @@ pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {
-    let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+    let bytes: Vec<u8> = crate::guest::le_bytes(words);
     write_out(ctx, api, addr, &bytes)
 }
 

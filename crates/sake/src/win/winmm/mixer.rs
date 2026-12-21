@@ -167,7 +167,7 @@ impl Control {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes(words: &[u32]) -> Vec<u8> {
-    crate::guest::le_bytes(&words)
+    crate::guest::le_bytes(words)
 }
 
 /// 名前と終わりの 0。

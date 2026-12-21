@@ -43,7 +43,7 @@ struct Kind {
 ///
 /// # 契約
 /// - 後: 単精度は f32、倍精度は f64 の命令と定数
-fn kind(size: Size) -> Kind {
+const fn kind(size: Size) -> Kind {
     match size {
         Size::Single => Kind {
             from_bits: Instruction::F32ReinterpretI32,
