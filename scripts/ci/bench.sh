@@ -14,21 +14,35 @@ guests=target/bench/guest
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$guests"
 wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
 
-# 変更前 (SAKE_BENCH_BASE。無ければ origin/main との分かれ目、HEAD が main の上なら一つ前) を別の作業木で作り、
-# 同じ機械で交互に測って時間の退行を確かめる (レビュー 4db864a F02)。
-base="${SAKE_BENCH_BASE:-}"
-if [ -z "$base" ]; then
-    base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
-    if [ -z "$base" ] || [ "$base" = "$(git rev-parse HEAD)" ]; then
-        base="HEAD^"
-    fi
-fi
-git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
+# 変更前 (scripts/ci/bench-base.sh) を別の作業木に出し、同じ機械で交互に測って時間の退行を確かめる (レビュー 4db864a F02)。
+base="$(scripts/ci/bench-base.sh)"
 before=target/bench/before
 git worktree remove --force "$before" 2>/dev/null || rm -rf "$before"
 git worktree prune
 git worktree add --detach "$before" "$base"
-(cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+
+# 変更前の sake_node.wasm と sake は、main の bench が自分のコミットの成果物として残したもの (CI のキャッシュ
+# sake-bench-built-<sha>) があれば使い、無ければ作業木で作る (作ると 2 分ほどかかる)。このコミットの成果物は、後の PR
+# の変更前として同じ置き場へ残す (CI は main への push のときだけ保存する)。置き場には一つのコミットの分だけを置く。
+built="${SAKE_BENCH_BUILT:-$HOME/.cache/sake-bench-built}"
+before_wasm="$before/target/wasm32-unknown-unknown/release/sake_node.wasm"
+before_sake="$before/target/release/sake"
+if [ -f "$built/$base/sake_node.wasm" ] && [ -x "$built/$base/sake" ]; then
+    echo "変更前 ($base) の成果物をキャッシュから使う"
+    mkdir -p "$(dirname "$before_wasm")" "$(dirname "$before_sake")"
+    cp "$built/$base/sake_node.wasm" "$before_wasm"
+    cp "$built/$base/sake" "$before_sake"
+else
+    echo "変更前 ($base) の成果物がキャッシュに無いので作る"
+    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
+    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+fi
+cargo build --release --locked -p sake-cli
+head="$(git rev-parse HEAD)"
+rm -rf "$built"
+mkdir -p "$built/$head"
+cp "$wasm" "$built/$head/sake_node.wasm"
+cp target/release/sake "$built/$head/sake"
 
 node node/bench.mjs "$wasm" "$guests" --against "$before"
 
@@ -37,7 +51,6 @@ node node/bench.mjs "$wasm" "$guests" --against "$before"
 # 置かない (PR ごとに書き直す表が衝突の元だった)。増えた数があれば落ち、減った数などは CI の要約に書く。
 # 増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main への push は合流済み
 # なので、増えた数も報告だけにする。
-(cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
 before_counts="$PWD/target/bench/before-counts"
 rm -rf "$before_counts"
 (cd "$before" && target/release/sake bench --update --table "$before_counts")
@@ -45,7 +58,6 @@ rm -rf "$before_counts"
 if [ ! -d "$before_counts/codegen" ] && [ -d "$before/docs/codegen" ]; then
     cp -r "$before/docs/codegen" "$before_counts/codegen"
 fi
-cargo build --release --locked -p sake-cli
 gate=(--table "$before_counts")
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     gate+=(--summary "$GITHUB_STEP_SUMMARY")
@@ -59,46 +71,67 @@ fi
 target/release/sake bench "${gate[@]}"
 
 # ゲートが退行を検出できることも確かめる: 呼び返しの数の基準を一つ減らした写し、実行時間の比の
-# 下限を測った比より上げた写し、記憶の予算を測った値より下げた写しでは落ちなければならない。
+# 下限を測った比より上げた写し、記憶の予算を測った値より下げた写しでは、その理由で落ちなければならない。
+# シナリオは動かし直さず、上で測った値 (target/bench/result.json) で確かめる (--measured)。
+result=target/bench/result.json
 broken="$(mktemp)"
-trap 'rm -f "$broken"' EXIT
+why="$(mktemp)"
+trap 'rm -f "$broken" "$why"' EXIT
+# 写しを渡した実行 ("$@") が落ち、その理由に $1 を含むことを確かめる。
+refused() {
+    local reason="$1"
+    shift
+    if "$@" > /dev/null 2> "$why"; then
+        return 1
+    fi
+    grep -qF -- "$reason" "$why"
+}
 for change in \
-    'bench.scenarios.headless_v8.baseline.helper_calls -= 1' \
-    'bench.scenarios.compute_v8.baseline.modules -= 1' \
-    'bench.speedups[0].min = 1000' \
-    'bench.scenarios.headless_v8.baseline.engine_bytes += 1'; do
+    'bench.scenarios.headless_v8.baseline.helper_calls -= 1|headless_v8.helper_calls' \
+    'bench.scenarios.compute_v8.baseline.modules -= 1|compute_v8.modules' \
+    'bench.speedups[0].min = 1000|下限 1000' \
+    'bench.scenarios.headless_v8.baseline.engine_bytes += 1|headless_v8.engine_bytes'; do
     node -e '
 const fs = require("node:fs");
 const bench = JSON.parse(fs.readFileSync("docs/bench.json", "utf8"));
 eval(process.argv[2]);
 fs.writeFileSync(process.argv[1], JSON.stringify(bench));
-' "$broken" "$change"
-    if SAKE_BENCH="$broken" node node/bench.mjs "$wasm" "$guests" > /dev/null 2>&1; then
-        echo "基準を変えた写し ($change) をゲートが通した (ゲートが効いていない)" >&2
+' "$broken" "${change%%|*}"
+    if ! SAKE_BENCH="$broken" refused "${change##*|}" node node/bench.mjs "$wasm" "$guests" --measured "$result"; then
+        echo "基準を変えた写し (${change%%|*}) をゲートが「${change##*|}」で拒まなかった (ゲートが効いていない)" >&2
+        cat "$why" >&2
         exit 1
     fi
-    echo "ok        退行した写し ($change) をゲートが拒んだ"
+    echo "ok        退行した写し (${change%%|*}) をゲートが拒んだ"
 done
-# 前後の比較の効き目: 変更後の実行の時間を 1.5 倍にすると落ちなければならない。
-if SAKE_BENCH_SLOWDOWN=1.5 node node/bench.mjs "$wasm" "$guests" --against "$before" > /dev/null 2>&1; then
-    echo "変更後を 1.5 倍に遅らせた実行を前後の比較が通した (時間の退行を検出できない)" >&2
+# 写しを変えなければ通る (上の拒みが --measured の読み違いでないこと)。
+if ! node node/bench.mjs "$wasm" "$guests" --measured "$result" > /dev/null; then
+    echo "測った値をそのまま渡した実行 (--measured) がゲートに落ちた" >&2
+    exit 1
+fi
+echo "ok        測った値をそのまま渡した実行はゲートを通った"
+# 前後の比較の効き目: 変更後の実行の時間を 1.5 倍にすると、その比較で落ちなければならない (一つのシナリオで足りる)。
+if ! SAKE_BENCH_SLOWDOWN=1.5 refused "二度とも上限" node node/bench.mjs "$wasm" "$guests" --measured "$result" --against "$before" --ab-only headless_v8; then
+    echo "変更後を 1.5 倍に遅らせた実行を前後の比較が拒まなかった (時間の退行を検出できない)" >&2
+    cat "$why" >&2
     exit 1
 fi
 echo "ok        変更後を遅らせた実行を前後の比較が拒んだ"
 budget="$(mktemp)"
-trap 'rm -f "$broken" "$budget"' EXIT
+trap 'rm -f "$broken" "$why" "$budget"' EXIT
 node -e '
 const fs = require("node:fs");
 const budget = JSON.parse(fs.readFileSync("docs/memory-budget.json", "utf8"));
 budget.parts.engine.max_bytes = 1;
 fs.writeFileSync(process.argv[1], JSON.stringify(budget));
 ' "$budget"
-if SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$guests" > /dev/null 2>&1; then
-    echo "Wasm の実行器の予算を 1 バイトにした写しをゲートが通した (予算が効いていない)" >&2
+if ! SAKE_BUDGET="$budget" refused "記憶の engine" node node/bench.mjs "$wasm" "$guests" --measured "$result"; then
+    echo "Wasm の実行器の予算を 1 バイトにした写しをゲートが拒まなかった (予算が効いていない)" >&2
+    cat "$why" >&2
     exit 1
 fi
 echo "ok        予算を超えた写しをゲートが拒んだ"
-# 契約が破れたら --update は基準を書き直さない。
+# 契約が破れたら --update は基準を書き直さない (--update は測り直す)。
 cp docs/bench.json "$broken"
 if SAKE_BENCH="$broken" SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$guests" --update > /dev/null 2>&1 || ! cmp -s docs/bench.json "$broken"; then
     echo "予算を超えたのに --update が通った、または基準を書き直した" >&2
@@ -110,7 +143,7 @@ echo "ok        予算を超えた --update は基準を書き直さなかった
 # の数を 1 割減らすと、変更後は増えたことになり、落ちなければならない。写しそのままと、増えたのを認めたときは通る。
 counts="$(mktemp -d)"
 probed="$(mktemp -d)"
-trap 'rm -f "$broken" "$budget"; rm -rf "$counts" "$probed"' EXIT
+trap 'rm -f "$broken" "$why" "$budget"; rm -rf "$counts" "$probed"' EXIT
 for scenario in headless.optimizing codegen.cmp-jb codegen.ram-loop; do
     target/release/sake bench --update --table "$probed" --only "$scenario" > /dev/null
 done
