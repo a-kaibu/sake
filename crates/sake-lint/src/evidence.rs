@@ -117,6 +117,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(WINDOWS_SH).contains(LIST_CALL) {
         report.add(WINDOWS_SH, 1, format!("{LIST_CALL} の一覧を実機で動かしていない"));
     }
+    if !repo.text(WINDOWS_SH).contains(TIMER_CALL) {
+        report.add(WINDOWS_SH, 1, "sleepgrid の前に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
+    }
     let guests = crate::guests::listed(repo, report);
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
@@ -161,6 +164,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
 
 /// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
 const LIST_CALL: &str = "--bin sake-guest -- --list";
+/// sleepgrid の前に時計の割り込みの間隔を確かめる呼び出し。
+const TIMER_CALL: &str = "if [ \"$name\" = sleepgrid ] && ! python -B scripts/ci/timer_resolution.py; then";
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 

@@ -128,6 +128,11 @@ for name in "${guests[@]}"; do
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")"; then failed=1; fi
         continue
     fi
+    # 待ちの格子のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
+    if [ "$name" = sleepgrid ] && ! python -B scripts/ci/timer_resolution.py; then
+        failed=1
+        powercfg //requests >&2 || true
+    fi
     set +e
     code=$(timeout 120 target/debug/exit-code "$(exe_of "$name")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
