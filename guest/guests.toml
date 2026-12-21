@@ -733,6 +733,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "filemapfile"
+about = "ファイルの写像の中身・WriteFile と ReadFile との一貫性・伸ばす写像・読むだけのファイル・縮める操作のゲスト (`guest/filemapfile.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "filemap2"
 about = "写像の見え方のアクセスの組・ハンドルの権利・指定・予約だけの写像への確定と権限のゲスト (`guest/filemap2.c`)。"
 golden = true
