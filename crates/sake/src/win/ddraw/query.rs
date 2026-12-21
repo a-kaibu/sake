@@ -453,7 +453,10 @@ pub struct Listing {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(usize, Refresh) -> Option<((u32, u32, u32), u32)>)]
 fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
-    MODES.iter().flat_map(|&mode| refresh.rates().iter().map(move |&rate| (mode, rate))).nth(next)
+    let rates = refresh.rates();
+    let mode = MODES.get(next.checked_div(rates.len())?)?;
+    let rate = rates.get(next.checked_rem(rates.len())?)?;
+    Some((*mode, *rate))
 }
 
 /// モードをひとつ列挙して呼び返しを呼ぶ。

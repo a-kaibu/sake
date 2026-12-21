@@ -41,6 +41,9 @@
 //!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
 //!   for 文と if で書く。
+//! - 参照の型紙の閉包の flat_map の中で、もう一つの表を参照の型紙の閉包で写して組にする
+//!   (`MODES.iter().flat_map(|&mode| rates.iter().map(move |&rate| (mode, rate))).nth(n)`): flux-infer の projections.rs が
+//!   「ambiguous substitution」で止まった (画面のモードとレートの組、ddraw/query.rs)。番号を割った商と余りで二つの表を引く。
 //! - 閉包の filter の行のすぐ次の行に閉包の filter_map を続ける (`.filter(|loaded| ..)` と次の行の
 //!   `.filter_map(|loaded| loaded.entry.map(..))`): flux-infer の projections.rs が「impossible case reached」で
 //!   止まった (DLL の入口の通知、modules.rs)。for 文と if で集める。
@@ -69,7 +72,8 @@
 //! - `Some(列挙::列挙子(..))` で中身を束ねる腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs)。
-//!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//!   `None` の腕の `| None` を分けても止まった。組の中の定数で分ける腕 (`Some(("pair" | "wide", before)) => ..`) と並べても
+//!   同じく止まった (メニューの字詰めの行、build/menu.rs)。条件を match の前に判定する。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
 //! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
@@ -247,6 +251,14 @@ fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 二つの表の組を、参照の型紙の閉包の flat_map と map で作る行か。
+///
+/// # 契約
+/// - 後: 「.flat_map(|&」の後に「.iter().map(move |&」がある行か
+fn paired_tables(line: &str) -> bool {
+    line.split_once(".flat_map(|&").is_some_and(|(_, rest)| rest.contains(".iter().map(move |&"))
+}
+
 /// `first` で始まる行のすぐ次の行が `second` で始まる位置。閉包の filter の次の閉包の filter_map と、組の形の
 /// 閉包の filter の次の組の形の閉包の map (BTreeMap の iter を選んで写す形。Windows の DLL の読み込みの
 /// unmeasured_loads で projections.rs の impossible case reached) を探す。
@@ -287,6 +299,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         let lines: Vec<&str> = text.lines().collect();
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
+        }
+        for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
+            report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
         }
         for at in written_through_variant(&lines) {
             report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
@@ -446,6 +461,13 @@ fn filtered_flat_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 画面のモードとレートの組を flat_map と map で並べる。
+fn table_pairs(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/ddraw/query.rs", |text| {
+        format!("{text}\nfn broken(modes: &[u32], rates: &[u32], next: usize) -> Option<(u32, u32)> {{\n    modes.iter(){}mode| rates.iter(){}rate| (mode, rate))).nth(next)\n}}\n", ".flat_map(|&", ".map(move |&")
+    });
+}
+
 /// 自己試験: 偽の記憶域のファイルの道筋を split と filter で分ける。
 fn split_filter(repo: &mut Repo) {
     repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
@@ -543,7 +565,7 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 39] = [advancing, take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
+pub(crate) const BREAKS: [fn(&mut Repo); 41] = [advancing, take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, table_pairs, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none, guards::guarded_none_pair];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

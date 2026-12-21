@@ -202,18 +202,16 @@ fn pairs(font: &mut Font, golden: &str, decoded: &BTreeMap<u16, u16>) -> Result<
             return Err(format!("計れなかった項目がある: {line}"));
         }
         let Some((name, rest)) = line.split_once(' ') else { continue };
-        let before = match name.split_once('.') {
-            Some(("pair" | "wide", before)) => char_of(before)?,
-            None if name == "ascii" => {
-                for one in rest.split(' ') {
-                    let (unit, width) = one.split_once(':').ok_or_else(|| format!("幅が無い: {one}"))?;
-                    insert(&mut font.chars, char_of(unit)?, u32::from(hex(width)?))?;
-                    ascii = ascii.saturating_add(1);
-                }
-                continue;
+        if name == "ascii" {
+            for one in rest.split(' ') {
+                let (unit, width) = one.split_once(':').ok_or_else(|| format!("幅が無い: {one}"))?;
+                insert(&mut font.chars, char_of(unit)?, u32::from(hex(width)?))?;
+                ascii = ascii.saturating_add(1);
             }
-            Some(_) | None => continue,
-        };
+            continue;
+        }
+        let Some(("pair" | "wide", before)) = name.split_once('.') else { continue };
+        let before = char_of(before)?;
         for one in rest.split(' ') {
             let (unit, kern) = one.split_once(':').ok_or_else(|| format!("差が無い: {one}"))?;
             let kern: i16 = kern.parse().map_err(|error| format!("{one}: {error}"))?;
