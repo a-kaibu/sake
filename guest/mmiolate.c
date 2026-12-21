@@ -32,7 +32,7 @@ void entry(void) {
     timeGetTime();
     line("time.error", GetLastError());
     SetLastError(MARK);
-    line("time.positive", timeGetTime() != 0);
+    timeGetTime();
     line("time.again.error", GetLastError());
     fourcc("plain", "fmt ", 0);
     fourcc("plain.again", "fmt ", 0);

@@ -289,6 +289,9 @@ pub struct Class {
     pub menu_name: Option<rescursor::MenuName>,
     /// このクラスの生きているウィンドウの数。
     pub windows: u32,
+    /// このクラスのウィンドウを一度でも作ったか (IDI_APPLICATION のアイコンのクラスの最初の CreateWindowExA だけが最後の
+    /// エラーを ERROR_INVALID_HANDLE にする)。
+    pub used: bool,
 }
 
 pub use family::{Family, Role};
@@ -302,6 +305,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 

@@ -1,0 +1,6 @@
+dsoundord: start
+loaded=0x00000001
+ordinal1_is_create=0x00000001
+ordinal2_is_enumerate=0x00000001
+ordinal11_is_create8=0x00000001
+dsoundord: end

@@ -2191,3 +2191,43 @@ golden = true
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "ownedpop"
+about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "kbstate"
+about = "スレッドのキーの状態を置く SetKeyboardState のゲスト (`guest/kbstate.c`)。"
+golden = true
+
+[[guest]]
+name = "idealproc"
+about = "スレッドの望みの CPU (SetThreadIdealProcessor) と利用者の言語 (GetUserDefaultLangID) のゲスト (`guest/idealproc.c`)。"
+golden = true
+
+[[guest]]
+name = "idealmove"
+about = "割り当てのマスクが望みの CPU を外したときの、次の望みの CPU のゲスト (`guest/idealmove.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiomem"
+about = "メモリの上の RIFF を開いて読む mmio の関数 (mmioOpenA・mmioDescend・mmioRead・mmioAscend・mmioClose) のゲスト (`guest/mmiomem.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "mmiofirst"
+about = "プロセスで最初の winmm の呼び出しが mmioStringToFOURCCA のときの最後のエラーのゲスト (`guest/mmiofirst.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiolate"
+about = "timeGetTime を先に呼んだプロセスで最初の mmio の関数の最後のエラーのゲスト (`guest/mmiolate.c`)。"
+golden = true
+
+[[guest]]
+name = "dsoundord"
+about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
+golden = true

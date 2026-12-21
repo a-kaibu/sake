@@ -1,0 +1,7 @@
+mmiofirst: start
+plain=0x20746d66 error=0x00000000
+empty.upper=0x20202020 error=0x000004d2
+upper=0x46464952 error=0x000036b7
+upper.again=0x45564157 error=0x000004d2
+digits.upper=0x5f203231 error=0x000004d2
+mmiofirst: end

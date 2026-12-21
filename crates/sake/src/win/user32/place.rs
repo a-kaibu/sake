@@ -29,11 +29,12 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "SetWindowPos", set_window_pos),
     api!(User32, "MoveWindow", move_window),
     api!(User32, "IsWindowVisible", is_window_visible),
     api!(User32, "IsZoomed", is_zoomed),
+    api!(User32, "IsIconic", is_iconic),
     api!(User32, "GetParent", get_parent),
 ];
 
@@ -73,17 +74,17 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
 ///
 /// # 契約
-/// - 拒む: 下の二つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
-/// - 後: HWND_NOTOPMOST と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
+/// - 拒む: 下の三つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
+/// - 後: HWND_NOTOPMOST か HWND_TOP と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
 ///   後ろの窓を他のアプリのウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOZORDER と SWP_NOREDRAW を足す (最後のエラーは
 ///   変えない)。HWND_TOP と SWP_NOOWNERZORDER の無い 0x33 は、初めに最後のエラーを 0 にし、後ろの窓を他のアプリの
-///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_frame_request)
+///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_frame_request)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Reframe>)]
 pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Option<Reframe> {
     match (after, flags) {
-        (HWND_NOTOPMOST, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
+        (HWND_NOTOPMOST | HWND_TOP, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
         (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true }),
         _ => None,
     }
@@ -353,7 +354,22 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 子はその親、親の無いウィンドウは (持ち主を持つウィンドウは作れないので) NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: ウィンドウは最小化できない (WS_MINIMIZE を持たない) ので FALSE (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+        Ok(_) => Ok(Reply::Return(FALSE)),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [`super::family::parent_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -361,7 +377,7 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => Ok(Reply::Return(super::family::parent_word(window.family))),
+        Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
         Err(reply) => Ok(reply),
     }
 }
