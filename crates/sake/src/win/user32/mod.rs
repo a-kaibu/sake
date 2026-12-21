@@ -11,6 +11,7 @@
 //! 進める。
 
 pub mod cases;
+mod accesskeys;
 pub mod api;
 mod class;
 mod defproc;
@@ -493,6 +494,8 @@ pub struct User {
     pub dcs: paint::Dcs,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// キー操作の補助の設定。
+    pub access: accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
