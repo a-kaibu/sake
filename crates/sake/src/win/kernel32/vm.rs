@@ -728,6 +728,22 @@ impl Windows {
         self.unmap(env, base, allocation.len)
     }
 
+    /// [`Windows::place_image`] で置いたイメージを外し、記録と、書き換えたページの覚えを消す。
+    ///
+    /// # 契約
+    /// - 拒む: 記録の無い先頭、イメージでない確保、または外せなければ `End`
+    /// - 後: 記録と、イメージの中の書き換えたページの覚えを消し、プロセスが生きていればマッピングを外す @test(sake::guests loadpath::the_default_host_matches_windows)
+    /// - 変える: env, self.kernel32, self.core
+    /// - 失敗: 変えうる env, self.kernel32, self.core — 記録を消した後で外せずに止まる
+    pub(in crate::win) fn release_image(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
+        let len = match self.kernel32.allocations.get(&base.get()) {
+            Some(Allocation { len, origin: Origin::Image, .. }) => *len,
+            Some(_) | None => return Err(state("記録の無いイメージを外す")),
+        };
+        self.core.patched_pages.retain(|page| page.wrapping_sub(base.get()) >= len);
+        self.release(env, base)
+    }
+
     /// プロセスとスレッドの環境のための一ページを確保する。
     ///
     /// # 契約

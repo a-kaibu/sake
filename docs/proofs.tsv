@@ -338,3 +338,5 @@ gdi_six_raised	1	全ての二つの標本の組
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
+later_library_counts	1	読み込んだ数の全域
+later_library_headed	1	65 バイトまでの全ての中身

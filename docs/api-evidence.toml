@@ -1985,3 +1985,15 @@ kani = "gdi_scan_corner"
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_bold"
+
+[[check]]
+apis = ["kernel32!FreeLibrary"]
+clauses = []
+kani = "later_library_counts"
+domain = "FreeLibrary の数"
+
+[[check]]
+apis = ["kernel32!LoadLibraryA"]
+clauses = []
+kani = "later_library_headed"
+domain = "LoadLibraryA が DLL として読むファイルの頭"

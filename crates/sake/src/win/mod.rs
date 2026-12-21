@@ -261,7 +261,7 @@ pub enum Pending {
         /// 読み終えたら答える関数の種類。
         reader: Whole,
         /// 終端したときに決まった答え。
-        answer: Option<Answered>,
+        answer: Option<Settled>,
     },
 }
 
@@ -276,6 +276,19 @@ pub enum Whole {
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
+    /// 後から読み込む完全な名前の DLL (LoadLibraryA、kernel32 の library_reads)。
+    Library,
+}
+
+/// ファイル全体を読み終えたときに決まった、待ちが解けたスレッドの続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Settled {
+    /// 値と最後のエラーを返す。
+    Value(Answered),
+    /// 値を返し、最後のエラーを変えない。
+    Kept(u32),
+    /// 置いた DLL (基底) の初期化の関数を呼ぶ ([`modules::later`])。
+    Attach(u32),
 }
 
 /// 決まった答え: 戻り値と最後のエラー。

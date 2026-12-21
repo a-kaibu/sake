@@ -601,6 +601,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
+        Then::Library { base, step } => win.library_returned(env, thread, base, step, result),
         Then::Fls { pending, done } => crate::win::kernel32::fls::returned(win, env, thread, pending, done),
     }
 }

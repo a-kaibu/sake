@@ -252,7 +252,7 @@ verified = ["lcmapex.golden: ex.en-US.lower, ex.ja-JP.upper, ex.system.lower, ex
 module = "kernel32"
 name = "LoadLibraryExW"
 contract = "Windows で測った名前 (api-ms-win-*・ext-ms-win-* と kernel32・kernelbase・user32・advapi32) は測った行き先の DLL (kernel32・kernelbase・kernel.appcore・combase・user32・advapi32) を読み込んだ数を増やしてハンドルを返し、最後のエラーを測ったとおりにする (winrt は ERROR_FILE_NOT_FOUND、user32 の LOAD_LIBRARY_SEARCH_SYSTEM32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない)。読み込んだゲストの DLL と実行ファイルはその基底、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。"
-unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll"]
+unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll", "Kernel32Case::LoaderBusy"]
 verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime-l1-1-1, api-ms-win-appmodel-runtime-l1-1-2, api-ms-win-core-datetime-l1-1-1, api-ms-win-core-fibers-l1-1-1, api-ms-win-core-file-l1-2-2, api-ms-win-core-file-l2-1-1, api-ms-win-core-localization-l1-2-1, api-ms-win-core-localization-obsolete-l1-2-0, api-ms-win-core-processthreads-l1-1-2, api-ms-win-core-string-l1-1-0, api-ms-win-core-synch-l1-2-0, api-ms-win-core-synch-l1-2-0.dll, api-ms-win-core-sysinfo-l1-2-1, api-ms-win-core-winrt-l1-1-0, api-ms-win-core-xstate-l2-1-0, api-ms-win-rtcore-ntuser-window-l1-1-0, api-ms-win-security-systemfunctions-l1-1-0, ext-ms-win-kernel32-package-current-l1-1-0, ext-ms-win-ntuser-dialogbox-l1-1-0, ext-ms-win-ntuser-windowstation-l1-1-0, kernel32, kernel32.dll, kernelbase, nosuch-sake-module, user32", "apisetcom.golden: load"]
 
 [[api]]
@@ -1448,9 +1448,9 @@ verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.n
 [[api]]
 module = "kernel32"
 name = "FreeLibrary"
-contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは読み込んだまま TRUE。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのは測っていないので止める。"
-unsupported = ["Kernel32Case::ClassDllRelease"]
-verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.again, kernel32.free, msvcrt.free, missing.free"]
+contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。初めから読み込んだゲストの DLL と実行ファイルは読み込んだまま TRUE。LoadLibraryA が完全な名前で読み込んだ DLL は数を一つ減らして TRUE、0 になれば DllMain(基底, 0, NULL) を呼んでから外して TRUE (最後のエラーは DllMain が残した値)。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのは測っていないので止める。"
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::LoaderBusy"]
+verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.again, kernel32.free, msvcrt.free, missing.free", "loadpath.golden: free, free.last, free.stale"]
 
 [[api]]
 module = "kernel32"
@@ -1999,9 +1999,9 @@ verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread
 [[api]]
 module = "kernel32"
 name = "GetModuleFileNameA"
-contract = "NULL と実行ファイルの基底は C:\\<名前> (既定の ANSI コードページのバイト)、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
+contract = "NULL と実行ファイルの基底は C:\\<名前> (既定の ANSI コードページのバイト)、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、LoadLibraryA が完全な名前で読み込んだ DLL は渡した綴り、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
 unsupported = ["Kernel32Case::ImportedTablePathUnmeasured"]
-verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error", "exename.golden: module"]
+verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error", "exename.golden: module", "loadpath.golden: path"]
 
 [[api]]
 module = "kernel32"
@@ -2013,9 +2013,9 @@ verified = ["process.golden: modulew.length_matches_a, modulew.units_match_a, mo
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleA"
-contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。riched32 を読み込んだ後は、実行ファイルの import の組ごとに測った読み込まれている DLL (guest/richedit.golden・richctl.golden の known) から答え、測っていないシステムの DLL と C のランタイムは止める。"
+contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。C: の完全な名前は読み込んだゲストの DLL のパスと比べ、別のディレクトリの同じ名前は見つからない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。riched32 を読み込んだ後は、実行ファイルの import の組ごとに測った読み込まれている DLL (guest/richedit.golden・richctl.golden の known) から答え、測っていないシステムの DLL と C のランタイムは止める。"
 unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll", "Kernel32Case::ClassDllCompanionLookup"]
-verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after", "richedit.golden: known", "richctl.golden: known"]
+verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after", "richedit.golden: known", "richctl.golden: known", "loadpath.golden: handle.name, handle.no_extension, handle.full, handle.other_directory, handle.once, handle.freed, handle.refused"]
 
 [[api]]
 module = "kernel32"
@@ -2204,7 +2204,7 @@ module = "kernel32"
 name = "GetProcAddress"
 contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL (kernelbase・kernel.appcore・combase を含む) は、Windows の DLL が export する名前 (exports.golden) なら表の関数 (kernelbase は kernel32 の表) か呼ばれたら止まる入口、export しない名前は NULL と ERROR_PROC_NOT_FOUND。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::OrdinalNotInBuiltinTable", "Kernel32Case::ExportsUnmeasured"]
-verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
+verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing", "loadpath.golden: proc, proc.call, proc.moved, proc.missing"]
 
 [[api]]
 module = "kernel32"
@@ -4764,9 +4764,9 @@ verified = ["keyboard.golden: load.us, load.activate"]
 [[api]]
 module = "kernel32"
 name = "LoadLibraryA"
-contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost"]
-verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32"]
+contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。システムのディレクトリの外の C: の完全な名前は、ファイルを読んで置き、DllMain(基底, 1, NULL) を呼ぶ (入ったときの最後のエラーは変えず、戻ったときは DllMain が残した値)。FALSE なら DllMain(基底, 0, NULL) の後に外して NULL と ERROR_DLL_INIT_FAILED。無いファイルか無いディレクトリは ERROR_MOD_NOT_FOUND、MZ で始まる 64 バイトの無いファイルは ERROR_BAD_EXE_FORMAT。読み込んである同じパス (大文字と小文字を区別しない、拡張子が無ければ .dll) か同じファイルの名前は、数を一つ増やして同じ基底 (最後のエラーは変えない)。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost", "Kernel32Case::SameNameLibraryElsewhere", "Kernel32Case::UnopenableLibrary", "Kernel32Case::UnreadableLibraryImage", "Kernel32Case::LibraryWithoutEntry", "Kernel32Case::LibraryImportsUnloaded", "Kernel32Case::LoaderBusy"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "loadpath.golden: absent, nodir, empty, text, mz, load, load.moved, again, case, bare_extension, name, refused, load.again"]
 
 [[api]]
 module = "kernel32"
@@ -4782,6 +4782,12 @@ unsupported = [
     "Kernel32Case::NameWithPath",
     "Kernel32Case::ServedDllByFullName",
     "Kernel32Case::LoadBesideExeLater",
+    "Kernel32Case::SameNameLibraryElsewhere",
+    "Kernel32Case::UnopenableLibrary",
+    "Kernel32Case::UnreadableLibraryImage",
+    "Kernel32Case::LibraryWithoutEntry",
+    "Kernel32Case::LibraryImportsUnloaded",
+    "Kernel32Case::LoaderBusy",
     "Kernel32Case::LoadCountOverflow",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::DatafileWithoutPath",

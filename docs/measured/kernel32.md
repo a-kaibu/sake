@@ -75,6 +75,21 @@
   ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
 - usp10.dll も読み込める。sake の表に無い DLL は、下の一覧にあれば Unsupported で止める (無いとは答えない)。
 
+## 後から読み込む完全な名前の DLL (guest/loadpath.golden)
+
+- 測り方: 808 (Windows 11) で自分の実行ファイルに DLL の印を付けて入口を DllMain に替えた写しを書き、LoadLibraryA で読み込む (3 回同じ)。
+- 無いファイルと無いディレクトリは NULL と 126。空・文字・`MZ` の 2 バイトだけのファイルは NULL と 193。
+- DllMain は (基底, 1, NULL)。入ったときの最後のエラーは LoadLibraryA を呼ぶ前の値、戻ったときは DllMain が残した値。望む基底が
+  埋まっていれば再配置する。
+- FALSE を返すと (基底, 0, NULL) でもう一度呼んでから外し、NULL と 1114。その後のファイルは消せる。
+- 読み込んである間は、同じパス (大文字と小文字は問わない、拡張子が無ければ `.dll`) でもファイルの名前だけでも同じ基底で、数が
+  一つ増え、最後のエラーは変わらない。
+- GetModuleHandleA はファイルの名前か完全な名前で見つかり、別のディレクトリの同じ名前は 126。GetModuleFileNameA は渡した綴り。
+- スレッドの初めと終わりは DllMain(基底, 2 / 3, NULL)。
+- FreeLibrary は数を減らして TRUE で、0 になれば DllMain(基底, 0, NULL) を呼んでから外す (最後のエラーは DllMain が残した値)。外した
+  ハンドルは FALSE と 126。
+- 読み込んだまま ExitProcess すると DllMain(基底, 0, NULL でない値)。
+
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 
 - 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が

@@ -409,15 +409,17 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// 読み込んだゲストの DLL か実行ファイルの名前なら、その基底。
 ///
 /// # 契約
-/// - 拒む: 読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `api` の `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、どちらでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 拒む: 読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) と [`crate::win::Core::count_library`] の拒むものは `api` の `Unsupported`
+/// - 後: 読み込んだゲストの DLL はその基底 (完全な名前で読み込んだ DLL は数を一つ増やす)、実行ファイルはその基底、どちらでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::Core::count_library`] の失敗
 ///
 /// 篩型で絞らない: 基底はゲストの番地で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&Ctx<Kernel32>, &str, &str) -> Result<Option<u32>, End>)]
-fn guest_module(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Option<u32>, End> {
-    if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.name == wanted) {
-        return Ok(Some(loaded.base));
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<u32>, End>)]
+fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Option<u32>, End> {
+    if let Some(base) = ctx.core().modules.iter().find(|loaded| loaded.name == wanted).map(|loaded| loaded.base) {
+        ctx.parts().1.count_library(api, base)?;
+        return Ok(Some(base));
     }
     if needs::exe_file_name(ctx).eq_ignore_ascii_case(wanted) {
         return Ok(Some(ctx.core().image_base));
@@ -481,15 +483,18 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
 ///
 /// # 契約
 /// - 拒む: 表の DLL の状態が無ければ `state` の失敗
-/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。初めから読み込んだゲストの DLL と実行ファイルは何もせずに TRUE、完全な名前で読み込んだゲストの DLL は [`Windows::free_guest_library`]。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == ctx.core().image_base || ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
+    if handle == ctx.core().image_base {
         return Ok(Reply::Return(TRUE));
+    }
+    if ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
+        return needs::free_guest_library(ctx, handle);
     }
     let Some(stem) = needs::table_named(ctx, handle) else {
         return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
@@ -729,6 +734,7 @@ mod absent;
 mod routes;
 use self::routes::{After, route_of, search_system32};
 mod fullname;
+pub(in crate::win) mod pathload;
 
 #[cfg(kani)]
 mod proofs;

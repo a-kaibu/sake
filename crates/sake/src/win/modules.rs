@@ -7,6 +7,11 @@
 //! 逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 
+pub(in crate::win) mod later;
+
+use core::num::NonZeroU32;
+
+use self::later::Phase;
 use super::*;
 use crate::pe::{Export, Exports};
 
@@ -50,6 +55,10 @@ pub(super) struct Module {
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
     pub(super) thread_calls: bool,
+    /// 初期化の関数の段階 (初めから読み込んだ DLL はいつも [`Phase::Ready`])。
+    phase: Phase,
+    /// 後から読み込んだ DLL の、読み込んだ数。初めから読み込んだ DLL (プロセスの終わりまで放さない) は `None`。
+    loads: Option<NonZeroU32>,
 }
 
 impl Module {
@@ -225,7 +234,7 @@ impl Windows {
         } else {
             &[]
         };
-        let mut image = match crate::pe::parse_dll_with_export_names(library.bytes.bytes(), static_names) {
+        let image = match crate::pe::parse_dll_with_export_names(library.bytes.bytes(), static_names) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -239,15 +248,30 @@ impl Windows {
             self.load_library(env, dependency, chain)?;
         }
         chain.pop();
+        self.add_module(env, image, (name, path), None)?;
+        Ok(())
+    }
+
+    /// 解析した DLL のイメージを置き、モジュールの並びの終わりに足す。`loads` は後から読み込んだ DLL の、読み込んだ数。
+    ///
+    /// # 契約
+    /// - 拒む: 置けなければ `End`
+    /// - 後: 名前 (小文字、拡張子つき) とパスが `names` のモジュールを並びの終わりに足し、置いた基底を返す。後から読み込んだ DLL は初期化の関数を呼ぶ途中の印を付ける @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests loadpath::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image, (String, String), Option<NonZeroU32>) -> Result<u32, End>)]
+    fn add_module(&mut self, env: &mut Env<'_>, mut image: Image, (name, path): (String, String), loads: Option<NonZeroU32>) -> Result<u32, End> {
         let exports = core::mem::take(&mut image.exports);
         let handlers = core::mem::take(&mut image.handlers);
         let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
-        let placed = self.place_image(env, image)?;
-        let base = placed.base;
+        let base = self.place_image(env, image)?.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true });
-        Ok(())
+        let phase = if loads.is_some() { Phase::Entering } else { Phase::Ready };
+        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, phase, loads });
+        Ok(base.get())
     }
 
     /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして
@@ -364,7 +388,7 @@ impl Windows {
     /// 並べる (Windows 実機の順)。
     ///
     /// # 契約
-    /// - 拒む: TLS の関数の表を読めなければ `End`
+    /// - 拒む: TLS の関数の表を読めないか、後から読み込む DLL の初期化の関数を呼んでいる途中 (Windows はローダーの鍵で待つ) なら `End`
     /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える。スレッドの初めと終わりは `DisableThreadLibraryCalls` した DLL を除く
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
@@ -380,7 +404,16 @@ impl Windows {
         let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
         let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
         for loaded in &self.core.modules {
+            if loaded.phase != Phase::Ready {
+                return Err(api::unsupported("DllMain", cases::Kernel32Case::LoaderBusy));
+            }
+            // 後から読み込んだ DLL の初めの知らせは LoadLibraryA が呼ぶ。
+            let told = match reason {
+                TlsReason::ProcessAttach => loaded.loads.is_none(),
+                TlsReason::ThreadAttach | TlsReason::ThreadDetach | TlsReason::ProcessDetach => true,
+            };
             if let Some(entry) = loaded.entry
+                && told
                 && (!thread || loaded.thread_calls)
             {
                 dlls.push((entry, loaded.base, reserved));

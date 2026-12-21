@@ -16,8 +16,8 @@ use crate::win::{Reply, state};
 /// 表に無い DLL は名前だけのときと同じく [`super::absent::unserved_or_missing`] が答える (Windows 実機にある DLL は止める)。
 ///
 /// # 契約
-/// - 拒む: システムのディレクトリの外の名前、初めて読み込むときの最後のエラーを測っていない表の DLL ([`full_name_fresh`]) は `Unsupported`
-/// - 後: 表の DLL は名前だけのときと同じハンドルで読み込んだ数を一つ増やす。初めてなら覚えるパスは渡した綴り (`/` は `\` にする) で、最後のエラーは [`full_name_fresh`] のとおり。読み込んであれば最後のエラーを変えない。表に無い DLL は、Windows 実機に無ければ NULL と ERROR_MOD_NOT_FOUND、あれば `Unsupported` @test(sake::guests loadfull::the_default_host_matches_windows)
+/// - 拒む: システムのディレクトリの外の名前は [`super::pathload::load_path`] の拒むもの、初めて読み込むときの最後のエラーを測っていない表の DLL ([`full_name_fresh`]) は `Unsupported`
+/// - 後: システムのディレクトリの外の名前は [`super::pathload::load_path`]。表の DLL は名前だけのときと同じハンドルで読み込んだ数を一つ増やす。初めてなら覚えるパスは渡した綴り (`/` は `\` にする) で、最後のエラーは [`full_name_fresh`] のとおり。読み込んであれば最後のエラーを変えない。表に無い DLL は、Windows 実機に無ければ NULL と ERROR_MOD_NOT_FOUND、あれば `Unsupported` @test(sake::guests loadfull::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を増やした後、最後のエラーを書く途中で止まる
 ///
@@ -25,7 +25,7 @@ use crate::win::{Reply, state};
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn load_full_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: &str) -> Result<Reply, End> {
     let Some(file) = system32_file(text) else {
-        return Err(unsupported(api, Kernel32Case::NameWithPath));
+        return super::pathload::load_path(ctx, api, text);
     };
     let stem = module_stem(&compared(file)).to_owned();
     if !served(&stem) {

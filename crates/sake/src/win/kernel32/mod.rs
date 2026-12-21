@@ -124,6 +124,8 @@ pub struct Kernel32 {
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
+    /// 読み込み中の、完全な名前の DLL (要求の番号ごと、[`crate::win::Whole::Library`])。
+    pub(in crate::win) library_reads: BTreeMap<kome::IoId, crate::win::modules::later::LibraryRead>,
 }
 
 impl Kernel32 {
@@ -162,6 +164,7 @@ impl Kernel32 {
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             launches: BTreeMap::new(),
+            library_reads: BTreeMap::new(),
         }
     }
 }

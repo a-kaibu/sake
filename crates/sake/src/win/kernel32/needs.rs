@@ -219,6 +219,20 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
     win.release(env, base)
 }
 
+/// 読み込んだゲストの DLL `base` を一つ放す ([`crate::win::Windows::free_guest_library`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::free_guest_library`] と同じ
+/// - 後: [`crate::win::Windows::free_guest_library`] と同じ
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::Windows::free_guest_library`] の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
+pub(super) fn free_guest_library(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, End> {
+    ctx.whole().0.free_guest_library(base)
+}
+
 /// 名前のモジュールの基底。
 ///
 /// # 契約

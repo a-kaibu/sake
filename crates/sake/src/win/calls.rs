@@ -271,8 +271,17 @@ impl Windows {
                 }
                 env.kernel.release_io(io)?;
                 self.core.transfers.remove(&io);
-                self.set_last_error(env, thread, answer.error)?;
-                self.resume(env, thread, frame, answer.value)
+                match answer {
+                    Settled::Value(Answered { value, error }) => {
+                        self.set_last_error(env, thread, error)?;
+                        self.resume(env, thread, frame, value)
+                    }
+                    Settled::Kept(value) => self.resume(env, thread, frame, value),
+                    Settled::Attach(base) => {
+                        let reply = self.enter_library(base, TlsReason::ProcessAttach, modules::later::LibraryStep::Attached)?;
+                        self.reply(env, thread, frame, reply)
+                    }
+                }
             }
         }
     }
@@ -299,10 +308,11 @@ impl Windows {
         if let Some((Pending::Whole { io: waited, file, reader, answer: None }, frame)) = pending {
             let at = api::At { thread, eip };
             let answer = match reader {
-                Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
+                Whole::Profile => Settled::Value(super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?),
+                Whole::FontFile => Settled::Value(super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?),
+                Whole::VersionInfo => Settled::Value(super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?),
+                Whole::Image => Settled::Value(self.launch_settled(env, waited, file, outcome, data)?),
+                Whole::Library => self.library_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
@@ -389,6 +399,7 @@ impl Windows {
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
                 Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
+                Whole::Library => drop(self.kernel32.library_reads.remove(&io)),
             }
             if answer.is_none() {
                 self.core.files.end(file, 0, false, env.host);
@@ -487,6 +498,7 @@ impl Windows {
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();
         self.kernel32.launches.clear();
+        self.kernel32.library_reads.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }

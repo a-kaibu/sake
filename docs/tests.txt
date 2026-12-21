@@ -63,6 +63,7 @@ sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::kernel32::dynamic::pathload::tests::full_names_keep_their_spelling
 sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
 sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
@@ -1066,6 +1067,8 @@ sake::guests loadexw::any_working_host_matches_windows
 sake::guests loadexw::the_default_host_matches_windows
 sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
+sake::guests loadpath::any_working_host_matches_windows
+sake::guests loadpath::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
 sake::guests loadstr_matches_japanese_windows

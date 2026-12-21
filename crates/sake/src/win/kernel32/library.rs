@@ -42,9 +42,9 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: パスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
+    /// - 拒む: パスを含む名前は [`super::dynamic::pathload::handle_at`] の拒むもの、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
     ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
-    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
+    /// - 後: パスを含む名前は [`super::dynamic::pathload::handle_at`]。実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     ///
@@ -52,7 +52,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
-            return Err(unsupported(api, Kernel32Case::NameWithPath));
+            return super::dynamic::pathload::handle_at(&self.core, self.exe_file_name(), api, name);
         }
         let wanted = compared(name);
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
