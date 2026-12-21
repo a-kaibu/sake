@@ -34,4 +34,19 @@ platform.equal2 returned=0x00000001 error=0x000004d2
 type0 returned=0x00000000 error=0x000000a0
 mask0 returned=0x00000001 error=0x000004d2
 size156 returned=0x00000001 error=0x000004d2
+or_greater4=0x80000000:0x0001b01b
+q6.0.0.0 returned=0x00000001 error=0x000004d2
+q6.2.0.0 returned=0x00000001 error=0x000004d2
+q6.2.0.1 returned=0x00000000 error=0x0000047e
+q6.1.9.9 returned=0x00000001 error=0x000004d2
+q6.2.1.0 returned=0x00000000 error=0x0000047e
+q6.3.0.0 returned=0x00000000 error=0x0000047e
+q5.9.0.0 returned=0x00000001 error=0x000004d2
+m6.1 returned=0x00000001 error=0x000004d2
+m6.2 returned=0x00000001 error=0x000004d2
+m6.3 returned=0x00000000 error=0x0000047e
+m7.0 returned=0x00000000 error=0x0000047e
+m5.9 returned=0x00000001 error=0x000004d2
+spminor0 returned=0x00000001 error=0x000004d2
+spminor1 returned=0x00000000 error=0x0000047e
 versionmask: end

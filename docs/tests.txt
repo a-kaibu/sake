@@ -2,6 +2,13 @@ sake pe::exports::tests::embedded_names_keep_the_same_exports
 sake pe::exports::tests::static_names_do_not_add_or_rescue_malformed_exports
 sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
+sake text::tests::ascii_wide_text_is_only_ascii
+sake text::tests::code_points_follow_the_units
+sake text::tests::mapping_units_is_mapping_the_unit_sequence
+sake text::tests::names_without_lone_surrogates_are_strings
+sake text::tests::only_wtf8_bytes_are_names
+sake text::tests::order_follows_code_points
+sake text::tests::wide_text_round_trips_through_wtf8
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
@@ -239,6 +246,7 @@ sake-host-native::native_host native_host::an_empty_root_is_the_current_director
 sake-host-native::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake-host-native::native_host native_host::listings_agree_between_the_native_and_fake_hosts
+sake-host-native::native_host native_host::lone_surrogate_names_survive_the_native_host
 sake-host-native::native_host native_host::names_are_matched_with_the_measured_upper_table
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
@@ -1011,6 +1019,8 @@ sake::guests localesex::any_working_host_matches_windows
 sake::guests localesex::the_default_host_matches_windows
 sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
+sake::guests lonename::any_working_host_matches_windows
+sake::guests lonename::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
 sake::guests lstr::the_default_host_matches_windows
 sake::guests lstrcmpa::any_working_host_matches_windows
@@ -1427,6 +1437,8 @@ sake::path path::dos_wildcards_match_like_windows
 sake::path path::names_fold_dots_like_the_model
 sake::path path::refused_forms_are_refused
 sake::path path::search_names_split_like_windows
+sake::path path::wide_names_keep_lone_surrogates
+sake::path path::wide_parts_are_the_units_between_separators
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object

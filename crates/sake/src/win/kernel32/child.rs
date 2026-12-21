@@ -24,6 +24,7 @@ use kome::{IoId, ObjectId, ProcessId};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
+use crate::text::Wtf8;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -189,7 +190,7 @@ fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>
     };
     let exe = resolve(&ctx.dll().process_text.exe_ansi, code_page, &root).map_err(refused)?;
     let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
-    let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| part.to_owned()).collect());
+    let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
     let mut dirs = vec![exe_dir, current, windows(&["Windows", "system32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
     if let Some(path) = ctx.dll().environment.value(b"PATH") {
         for dir in path.split(|&byte| byte == b';') {
@@ -253,7 +254,9 @@ fn create_process_a(
                 // 無いファイルと無いディレクトリは次の候補を探す。
                 Ok(Started::Missing) | Err(Unstarted::NoDirectory) => {}
                 Ok(Started::Reading(io, file)) => {
-                    let exe_path = format!("C:\\{}", path.parts().join("\\"));
+                    // CreateProcessA の名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
+                    let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
+                    let exe_path = format!("C:\\{}", parts.ok_or(unsupported(API, Kernel32Case::UnpairedSurrogate))?.join("\\"));
                     ctx.dll_mut().launches.insert(io, Launch { exe_path, command: units, information: Va::new(information) });
                     return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None }));
                 }

@@ -25,6 +25,7 @@ use crate::win::{Reply};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
+use crate::text::Wtf8;
 use crate::pe::Key;
 
 /// 何も書かずに失敗すると Windows で測った入れ物の大きさ (GetFileVersionInfoA、guest/krkrpaths.golden の small)。
@@ -75,7 +76,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
         Named::Fail(_) => return Err(unsupported(api, VersionCase::InvalidName)),
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
-    if path.folded() != HostPath::new(vec![super::needs::exe_file_name(ctx)]).folded() {
+    if path.folded() != HostPath::new(vec![Wtf8::from(super::needs::exe_file_name(ctx))]).folded() {
         return match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
             Err(StorageError::NotFound) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
             Ok(opened) => {
@@ -406,23 +407,12 @@ fn read_wide_sub(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, sub: u32) ->
     if sub == 0 {
         return Err(unsupported(api, crate::win::cases::Kernel32Case::NullName));
     }
-    let mut path = Vec::new();
-    loop {
-        let offset = u32::try_from(path.len().saturating_mul(2)).map_err(|_| unsupported(api, VersionCase::LongOrNonAsciiPath))?;
-        let mut pair = [0u8; 2];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), Va::new(sub.wrapping_add(offset)), &mut pair).or_fault()? {
-            return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault))));
-        }
-        let unit = u16::from_le_bytes(pair);
-        if unit == 0 {
-            return Ok(Ok(path));
-        }
-        let Some(byte) = ascii_unit(unit) else { return Err(unsupported(api, VersionCase::LongOrNonAsciiPath)) };
-        if path.len() >= SUB_LIMIT {
-            return Err(unsupported(api, VersionCase::LongOrNonAsciiPath));
-        }
-        path.push(byte);
-    }
+    let path = match abi::read_wide(ctx.process(), ctx.env(), Va::new(sub), SUB_LIMIT.saturating_add(1)).or_fault()? {
+        Ok(Some(path)) => path,
+        Ok(None) => return Err(unsupported(api, VersionCase::LongOrNonAsciiPath)),
+        Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+    };
+    path.units().iter().map(|unit| ascii_unit(*unit)).collect::<Option<Vec<u8>>>().map(Ok).ok_or(unsupported(api, VersionCase::LongOrNonAsciiPath))
 }
 
 /// VerQueryValueA・W (`chars` の道筋と文字の値) の答え。

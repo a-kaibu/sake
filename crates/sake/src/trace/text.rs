@@ -54,6 +54,7 @@ use kome::{HostError, Instant, IoOutcome};
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
 use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Speakers};
+use crate::text::Wtf8;
 
 /// 記録をテキストにする。
 ///
@@ -117,7 +118,7 @@ const fn error(error: StorageError) -> &'static str {
 }
 
 /// # 契約
-/// - 後: 部分が無ければ `.`、そうでなければ部分ごとの UTF-8 の 16 進を `/` でつないだ語
+/// - 後: 部分が無ければ `.`、そうでなければ部分ごとの WTF-8 の 16 進を `/` でつないだ語
 fn path(path: &HostPath) -> String {
     if path.parts().is_empty() {
         return ".".to_owned();
@@ -486,7 +487,7 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 拒む: 語が足りないか、部分が 16 進の UTF-8 でなければ誤り
+    /// - 拒む: 語が足りないか、部分が 16 進の WTF-8 でなければ誤り
     /// - 後: `.` なら部分の無い道筋、そうでなければ `/` で区切った部分ごとの道筋
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
@@ -495,7 +496,7 @@ impl<'a> Words<'a> {
         if word == "." {
             return Ok(HostPath::new(Vec::new()));
         }
-        let parts = word.split('/').map(|part| unhex(part).and_then(|bytes| String::from_utf8(bytes).ok())).collect::<Option<Vec<_>>>();
+        let parts = word.split('/').map(|part| unhex(part).and_then(Wtf8::from_bytes)).collect::<Option<Vec<_>>>();
         parts.map(HostPath::new).ok_or_else(|| self.bad("道筋の形でない"))
     }
 

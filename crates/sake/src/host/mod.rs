@@ -13,6 +13,8 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 
+use crate::text::{CodePoint, Wtf8};
+
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileToken(pub u64);
@@ -106,7 +108,7 @@ pub enum Change {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Listed {
     /// 名前 (記憶域に置かれた綴りのまま)。
-    pub name: String,
+    pub name: Wtf8,
     /// 種類。
     pub kind: ListedKind,
 }
@@ -148,8 +150,11 @@ pub struct Opened {
 }
 
 /// 記憶域の根からの道筋。名前の大文字と小文字を区別しない照合は、記憶域の実装が行う。
+///
+/// 名前は WTF-8 ([`Wtf8`]): W 版の関数の名前の対になっていないサロゲートも損なわずに記憶域へ渡す (Windows の
+/// NTFS は名前を UTF-16 の単位の並びのまま持つ。guest/lonename.golden)。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct HostPath(Vec<String>);
+pub struct HostPath(Vec<Wtf8>);
 
 impl HostPath {
     /// 区切った名前の列から作る。
@@ -159,8 +164,8 @@ impl HostPath {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (部品を持つだけ)
-    #[flux_rs::spec(fn(Vec<String>) -> HostPath)]
-    pub const fn new(parts: Vec<String>) -> HostPath {
+    #[flux_rs::spec(fn(Vec<Wtf8>) -> HostPath)]
+    pub const fn new(parts: Vec<Wtf8>) -> HostPath {
         HostPath(parts)
     }
 
@@ -171,8 +176,8 @@ impl HostPath {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[String])]
-    pub fn parts(&self) -> &[String] {
+    #[flux_rs::spec(fn(&Self) -> &[Wtf8])]
+    pub fn parts(&self) -> &[Wtf8] {
         &self.0
     }
 
@@ -182,7 +187,7 @@ impl HostPath {
     /// - 後: 各々の名前の文字を `fold_name` で畳んだ道筋 (冪等) @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn folded(&self) -> HostPath {
-        HostPath(self.0.iter().map(|part| fold_name(part)).collect())
+        HostPath(self.0.iter().map(fold_name).collect())
     }
 }
 
@@ -191,25 +196,27 @@ impl HostPath {
 /// Windows (NTFS) は名前の UTF-16 の単位を一つずつ大文字の表で写して照合する。表は LCMAP_UPPERCASE と同じ (guest/casemap.golden から作った写し)。Unicode の大文字・小文字の
 /// 決まりとは違う: ケルビン記号と k、Ω 記号と ω、ẞ と ß、ǅ と Ǆ、補助面の文字は Windows では別の名前
 /// (guest/namecase.golden)。全角の英字・ギリシャ文字・キリル文字・ローマ数字は同じ名前 (guest/sjispath.ja-golden)。
+/// 表はサロゲートを写さずサロゲートへも写さないので、対になったサロゲートは対のまま、対になっていないものはそのまま。
 ///
 /// # 契約
-/// - 後: 各々の文字を `fold_char` で写した名前 (冪等) @test(folding_follows_the_measured_upper_table) @test(sake::guests namecase::the_default_host_matches_windows)
+/// - 後: 各々の UTF-16 の単位を `fold_unit` で写した名前 (冪等) @test(folding_follows_the_measured_upper_table) @test(sake::guests namecase::the_default_host_matches_windows)
 #[must_use]
-pub fn fold_name(name: &str) -> String {
-    name.chars().map(fold_char).collect()
+pub fn fold_name(name: &Wtf8) -> Wtf8 {
+    name.map_units(fold_unit)
 }
 
-/// 一文字を名前の照合の大文字の表で写す。基本多言語面の文字は一単位なので表で写し、補助面の文字 (サロゲートの対)
-/// はそのまま (表はサロゲートを写さず、サロゲートへも写さない: 試験 the_upper_table_keeps_surrogates_apart)。
+/// 一つの符号点を名前の照合の大文字の表で写す。基本多言語面の文字と対になっていないサロゲートは一単位なので表で写し
+/// (表はサロゲートを写さない: 試験 the_upper_table_keeps_surrogates_apart)、補助面の文字はそのまま。
 ///
 /// # 契約
-/// - 後: 基本多言語面の文字は測った大文字の表で写した文字、補助面の文字はそのまま @test(folding_follows_the_measured_upper_table)
+/// - 後: 一単位の符号点は測った大文字の表で写した符号点、補助面の文字はそのまま @test(folding_follows_the_measured_upper_table)
 #[must_use]
-pub fn fold_char(c: char) -> char {
-    let mut units = [0u16; 2];
-    match c.encode_utf16(&mut units) {
-        [unit] => char::from_u32(u32::from(fold_unit(*unit))).unwrap_or(c),
-        _ => c,
+pub fn fold_code_point(code: CodePoint) -> CodePoint {
+    let mut units = Vec::with_capacity(2);
+    code.push_units(&mut units);
+    match units.as_slice() {
+        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().first().copied().unwrap_or(code),
+        _ => code,
     }
 }
 

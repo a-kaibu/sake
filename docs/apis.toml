@@ -28,7 +28,7 @@ verified = ["fontfile.golden: missing.private, missing.public"]
 module = "gdi32"
 name = "AddFontResourceExW"
 contract = "ファイルのフォントの登録 (旗 0 か FR_PRIVATE、NULL の予約): 無いファイルの名前は 0 と ERROR_FILE_NOT_FOUND。あるファイルは FR_PRIVATE なら全体を読み終えてからフォントとして登録し (名前で選べる)、フォントの数 (OS/2 に cp932 のカバレッジがあれば 2、なければ 1) を返して最後のエラーを ERROR_FILE_NOT_FOUND にする。 名前は UTF-16。"
-unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::PublicFileFont", "Gdi32Case::EmptyFontFile", "Gdi32Case::UnopenableFontFile", "Gdi32Case::FontFileReadFailed", "Gdi32Case::UnreadableTrueTypeFont", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate"]
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::PublicFileFont", "Gdi32Case::EmptyFontFile", "Gdi32Case::UnopenableFontFile", "Gdi32Case::FontFileReadFailed", "Gdi32Case::UnreadableTrueTypeFont", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["fontfilew.ja-golden: add, kz"]
 
 [[api]]
@@ -548,7 +548,7 @@ verified = ["secdir.golden: len4, len4.again, len0, len12, len12.inherit, len100
 module = "kernel32"
 name = "CreateDirectoryW"
 contract = "CreateDirectoryA と同じ (名前は UTF-16)。"
-unsupported = ["Kernel32Case::UnreadableSecurityAttributes", "Kernel32Case::SecurityDescriptorGiven", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::PathWithoutName"]
+unsupported = ["Kernel32Case::UnreadableSecurityAttributes", "Kernel32Case::SecurityDescriptorGiven", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::PathWithoutName"]
 verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
 
 [[api]]
@@ -594,7 +594,7 @@ verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXS
 module = "kernel32"
 name = "CreateFileW"
 contract = "CreateFileA と同じ (名前は UTF-16)。"
-unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
 
 [[api]]
@@ -681,7 +681,7 @@ verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
 module = "kernel32"
 name = "CreateProcessA"
 contract = "アプリケーションの名前・セキュリティ・継承・旗・環境・ディレクトリの無い呼び出しで、コマンド行の先頭の語 (引用符の中、または空白までを短い順に) に拡張子が無ければ .exe を足して、区切りの無い名前は実行ファイルのディレクトリ・現在のディレクトリ・system32・System・Windows・PATH の順に探す。見つかれば親の現在のディレクトリと環境を受け継ぐ子のプロセスを起こし、PROCESS_INFORMATION にプロセスとスレッドのハンドルと ID (親と違う) を書いて TRUE、最後のエラーは 0。無ければ FALSE と ERROR_FILE_NOT_FOUND で PROCESS_INFORMATION を書かない。"
-unsupported = ["Kernel32Case::UnmeasuredCreateProcess", "Kernel32Case::NullName", "Kernel32Case::CommandLineTooLong", "Kernel32Case::UnreadableCommandLine", "Kernel32Case::UnreadableStartupInfo", "Kernel32Case::UnmeasuredStartupInfo", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::UnreadableSearchDirectory", "Kernel32Case::EmptyExecutable", "Kernel32Case::UnopenableExecutable", "Kernel32Case::UnwritableProcessInformation", "Kernel32Case::ChildProcessImage"]
+unsupported = ["Kernel32Case::UnmeasuredCreateProcess", "Kernel32Case::NullName", "Kernel32Case::CommandLineTooLong", "Kernel32Case::UnreadableCommandLine", "Kernel32Case::UnreadableStartupInfo", "Kernel32Case::UnmeasuredStartupInfo", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::UnreadableSearchDirectory", "Kernel32Case::EmptyExecutable", "Kernel32Case::UnopenableExecutable", "Kernel32Case::UnwritableProcessInformation", "Kernel32Case::ChildProcessImage", "Kernel32Case::UnpairedSurrogate"]
 verified = ["childproc.golden: create, create.process, create.thread, create.process_id, create.thread_id, missing, missing.process"]
 
 [[api]]
@@ -915,7 +915,6 @@ contract = "DeleteFileA と同じ (名前は UTF-16 で読み、ANSI にでき�
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
-    "Kernel32Case::UnpairedSurrogate",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
     "Kernel32Case::ColonInName",
@@ -1671,7 +1670,7 @@ verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, att
 module = "kernel32"
 name = "GetFileAttributesW"
 contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root"]
 
 [[api]]
@@ -2385,14 +2384,14 @@ module = "kernel32"
 name = "VerSetConditionMask"
 contract = "種類の印の一番上のビット (0 から 8) の番号の 3 倍の場所に条件の下の 3 ビットを前の値へ OR で足し、最上位のビット (63) を立てた値を EDX:EAX で返す。種類の印 0 は前の値のまま。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredVersionType"]
-verified = ["versionmask.golden: bit0, bit1, bit2, bit3, bit4, bit5, bit6, bit7, bit8, major.cond0, major.cond1, major.cond7, major.cond8, major.cond9, type0, minor_major, all, over, keep, or_greater"]
+verified = ["versionmask.golden: bit0, bit1, bit2, bit3, bit4, bit5, bit6, bit7, bit8, major.cond0, major.cond1, major.cond7, major.cond8, major.cond9, type0, minor_major, all, over, keep, or_greater, or_greater4"]
 
 [[api]]
 module = "kernel32"
 name = "VerifyVersionInfoW"
-contract = "互換の宣言の無い実行ファイルに見せる版 6.2.9200 (プラットフォーム 2、サービスパック 0) と比べ、成り立てば TRUE で最後のエラーを変えず、成り立たなければ FALSE と ERROR_OLD_WIN_VERSION。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS。条件 0 の欄は比べない。major・minor・サービスパックの以上は辞書の順。OSVERSIONINFOEXA の大きさ (156) もサービスパックを比べなければ受け取る。"
+contract = "互換の宣言の無い実行ファイルに見せる版 6.2.9200 (プラットフォーム 2、サービスパック 0) と比べ、成り立てば TRUE で最後のエラーを変えず、成り立たなければ FALSE と ERROR_OLD_WIN_VERSION。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS。条件 0 の欄は比べない。major・minor・サービスパックの major・minor から選んだ組 (major+minor、+SP major、+SP minor、SP minor だけ) の以上は選んだ欄の辞書の順。OSVERSIONINFOEXA の大きさ (156) もサービスパックを比べなければ受け取る。"
 unsupported = ["Kernel32Case::UnreadablePlace", "Kernel32Case::UnmeasuredVersionInfoSize", "Kernel32Case::UnmeasuredVersionComparison"]
-verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, major.equal6, major.equal5, build.ge9200, build.ge9201, platform.equal2, type0, mask0, size156"]
+verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q6.0.0.0, q6.2.0.0, q6.2.0.1, q6.1.9.9, q6.2.1.0, q6.3.0.0, q5.9.0.0, m6.1, m6.2, m6.3, m7.0, m5.9, spminor0, spminor1, major.equal6, major.equal5, build.ge9200, build.ge9201, platform.equal2, type0, mask0, size156"]
 
 [[api]]
 module = "user32"
@@ -5335,7 +5334,6 @@ contract = "RemoveDirectoryA と同じ (名前は UTF-16 で読み、日本語�
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
-    "Kernel32Case::UnpairedSurrogate",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
     "Kernel32Case::ColonInName",
@@ -5371,7 +5369,7 @@ verified = ["fontfile.golden: missing.remove"]
 module = "gdi32"
 name = "RemoveFontResourceExW"
 contract = "ファイルのフォントを外す (旗 0 か FR_PRIVATE、NULL の予約): 同じ道筋の登録があれば一つ外して TRUE、無ければ (無いファイルも) 0。どちらも最後のエラーは ERROR_FILE_NOT_FOUND。 名前は UTF-16。"
-unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate"]
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["fontfilew.ja-golden: remove, remove.again"]
 
 [[api]]
@@ -5574,7 +5572,6 @@ contract = "SetCurrentDirectoryA と同じく移る (名前は UTF-16 で読み�
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
-    "Kernel32Case::UnpairedSurrogate",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
     "Kernel32Case::ColonInName",

@@ -208,6 +208,7 @@ mod memory {
         WriteWord(usize, u32, u32),
         ReadWord(usize, u32),
         Text(usize, u32, usize),
+        Wide(usize, u32, usize),
         Probe(usize, u32, usize, usize),
         Fetch(usize, u32, usize),
     }
@@ -221,6 +222,7 @@ mod memory {
             1 => (at.clone(), any::<u32>()).prop_map(|((page, offset), value)| Access::WriteWord(page, offset, value)),
             1 => at.clone().prop_map(|(page, offset)| Access::ReadWord(page, offset)),
             2 => (at.clone(), 0usize..12).prop_map(|((page, offset), limit)| Access::Text(page, offset, limit)),
+            2 => (at.clone(), 0usize..8).prop_map(|((page, offset), limit)| Access::Wide(page, offset, limit)),
             1 => (at.clone(), 0usize..10, 0usize..3).prop_map(|((page, offset), len, kind)| Access::Probe(page, offset, len, kind)),
             3 => (at, 1usize..16).prop_map(|((page, offset), len)| Access::Fetch(page, offset, len)),
         ]
@@ -245,6 +247,28 @@ mod memory {
             prop_assert_eq!((refetched.is_ok(), &again), (true, &out), "覚えた頁から読んでも同じ");
             prop_assert_eq!(memory.fetch_walks() == walks, at.wrapping_add(u64::try_from(len).unwrap()).wrapping_sub(1) >> 12 == at >> 12, "一つの頁に収まる取り出しだけが、覚えた頁から読む");
         }
+        Ok(())
+    }
+
+    /// UTF-16 の文字列は二バイトの単位ずつ前から読み、単位の二バイトのどちらかが見えなければ失敗。
+    fn check_wide(layout: &mut Layout, bytes: &Bytes, at: u64, limit: usize) -> Result<(), TestCaseError> {
+        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+        let mut expected = Ok(None);
+        let mut text = Vec::new();
+        for step in 0..limit {
+            let here = at.wrapping_add(u64::try_from(step).unwrap().wrapping_mul(2));
+            if !bytes.reaches(here, 2, |_| true) {
+                expected = Err(());
+                break;
+            }
+            let unit = u16::from_le_bytes([bytes.byte(here), bytes.byte(here.wrapping_add(1))]);
+            if unit == 0 {
+                expected = Ok(Some(text.clone()));
+                break;
+            }
+            text.push(unit);
+        }
+        prop_assert_eq!(memory.read_wide_string(Va::new(u32::try_from(at).unwrap()), limit).map_err(|_| ()), expected);
         Ok(())
     }
 
@@ -276,7 +300,7 @@ mod memory {
 
         /// 読み書きは、範囲の全てが見えていて許されていれば全てを読み書きし (同じ実体の別名の頁からも
         /// 同じ内容が見える)、そうでなければ何も変えずに失敗して理由を残す。32 ビットの値は小さい端から、
-        /// 0 で終わるバイト列は終わりの 0 を含めず、`limit` バイトで終わらなければ `None`。
+        /// 0 で終わるバイト列と UTF-16 の文字列は終わりの 0 を含めず、`limit` バイト (単位) で終わらなければ `None`。
         #[test]
         fn accesses_are_whole_or_change_nothing(accesses in prop::collection::vec(access(), 1..40)) {
             let mut layout = layout(Box::new(VecRegion::default()));
@@ -375,6 +399,9 @@ mod memory {
                             text.push(byte);
                         }
                         prop_assert_eq!(memory.read_c_string(Va::new(u32::try_from(at).unwrap()), limit).map_err(|_| ()), expected);
+                    }
+                    Access::Wide(page, offset, limit) => {
+                        check_wide(&mut layout, &bytes, addr(page, offset), limit)?;
                     }
                     Access::Probe(page, offset, len, kind) => {
                         let at = addr(page, offset);

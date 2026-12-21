@@ -278,7 +278,8 @@ tests = [
 functions = [
     "crates/sake/src/host/mod.rs fold_name",
     "crates/sake/src/host/mod.rs HostPath::folded",
-    "crates/sake/src/win/kernel32/path.rs upper",
+    "crates/sake/src/host/mod.rs fold_code_point",
+    "crates/sake/src/win/kernel32/path.rs glob_matches",
 ]
 
 [[guard]]

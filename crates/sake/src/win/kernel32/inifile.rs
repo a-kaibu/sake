@@ -372,8 +372,8 @@ pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
     let mut value: u32 = 0;
     let mut read = 0usize;
     for unit in digits {
-        let Some(digit) = char::from_u32(u32::from(*unit)).and_then(|c| c.to_digit(radix)) else { break };
-        // char::to_digit は全角の数字を数字としないので、ASCII の数字と英字だけを読む。
+        // 数字は ASCII の数字と英字だけ (char::to_digit は全角の数字を数字としない)。単位を一つずつ文字にしない。
+        let Some(digit) = u8::try_from(*unit).ok().filter(u8::is_ascii).and_then(|byte| char::from(byte).to_digit(radix)) else { break };
         value = value.checked_mul(radix).and_then(|v| v.checked_add(digit)).ok_or(Kernel32Case::ProfileIntOverflow)?;
         read = read.saturating_add(1);
     }
@@ -520,7 +520,7 @@ fn file_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> R
     let separated = units.iter().any(|unit| matches!(*unit, 0x5C | 0x2F));
     let drive = units.contains(&0x3A);
     let current = match (separated, drive) {
-        (false, false) => HostPath::new(vec![WINDOWS_DIR.to_owned()]),
+        (false, false) => HostPath::new(vec![crate::text::Wtf8::from(WINDOWS_DIR)]),
         (true, _) => ctx.dll().current_dir.clone(),
         (false, true) => return Err(unsupported(api, Kernel32Case::ProfileDriveRelativeName)),
     };

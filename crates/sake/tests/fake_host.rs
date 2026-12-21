@@ -59,7 +59,7 @@ mod fake_host {
     fn path(index: usize, upper: bool) -> (String, HostPath) {
         let name = NAMES.get(index).copied().unwrap_or("");
         let shown = if upper { name.to_ascii_uppercase() } else { name.to_owned() };
-        (name.to_owned(), HostPath::new(shown.split('/').filter(|part| !part.is_empty()).map(String::from).collect()))
+        (name.to_owned(), HostPath::new(shown.split('/').filter(|part| !part.is_empty()).map(sake::text::Wtf8::from).collect()))
     }
 
     /// 模型で `name` がディレクトリか (根、またはどれかのファイルの途中にある)。

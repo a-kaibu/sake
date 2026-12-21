@@ -253,4 +253,4 @@
 ## VerSetConditionMask・VerifyVersionInfoW (guest/versionmask.golden、808、2026-12-21、体験版 c02c)
 
 - VerSetConditionMask: 種類の印の一番上のビット (0 から 8) の番号 × 3 の場所に、条件の下の 3 ビット (8 は 0、9 は 1) を前の値へ OR で足し、最上位のビット (63) を立てる。下のビットは見ない (0xFF は 7 番の欄だけ)。種類の印 0 は前の値のまま。既にある欄も OR (全部 1 の値は全部 1 のまま)。最後のエラーは変えない。
-- VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。
+- VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。major・minor・SP major・SP minor の全部の以上 (0x33、c02c の子) と major・minor (0x3)・SP minor だけ (0x10) も、選んだ欄の辞書の順 (6.1 SP9.9 は TRUE、6.2 SP0.1 は FALSE)。
