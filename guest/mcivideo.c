@@ -26,7 +26,6 @@ IMPORT void *WINAPI LockResource(HANDLE data);
 IMPORT DWORD WINAPI SizeofResource(HINSTANCE module, HANDLE info);
 IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
-IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
@@ -62,9 +61,7 @@ static int foreign(UINT msg) {
 
 /* 引数のハンドルがどのウィンドウか。 */
 static void put_who(DWORD value) {
-    char text[64];
     HWND hwnd = (HWND)value;
-    DWORD process = 0;
     if (value < 2) {
         put_hex(value);
         return;
@@ -73,18 +70,7 @@ static void put_who(DWORD value) {
         put(hwnd == top ? "top" : (hwnd == child ? "child" : "screen"));
         return;
     }
-    if (GetWindowThreadProcessId(hwnd, &process) == 0) {
-        put("gone");
-        return;
-    }
-    if (process != GetCurrentProcessId()) {
-        put("foreign");
-        return;
-    }
-    text[0] = 0;
-    GetClassNameA(hwnd, text, sizeof text);
-    put("class:");
-    put(text);
+    put("other");
 }
 
 /* 実行のたびに変わらない引数 (番地は書かず、ハンドルはどのウィンドウか)。 */
@@ -131,7 +117,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_hex(wparam);
         put(" same_device=");
         put_hex((DWORD)lparam == device);
+        put(" default=");
+        put_hex((DWORD)DefWindowProcA(hwnd, msg, wparam, lparam));
         put("\r\n");
+        return 0;
     } else if (logging && msg < 0xC000u && !foreign(msg)) {
         put("  to=");
         put(who(hwnd));

@@ -49,7 +49,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_hex(wparam);
         put(" device=");
         put_hex((DWORD)lparam);
+        put(" default=");
+        put_hex((DWORD)DefWindowProcA(hwnd, msg, wparam, lparam));
         put("\r\n");
+        return 0;
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }

@@ -20,7 +20,7 @@ use crate::win::kernel32::file::{Started, Unstarted, whole_bytes};
 use crate::win::user32::Hwnd;
 use crate::win::{Answered, Env, Pending, Reply, Whole, Windows, state};
 
-use super::movie::Movie;
+use super::movie::{Movie, Step};
 use super::needs::{self, Service};
 use super::Winmm;
 use super::api::{RETRIES, read_words, write_word};
@@ -272,6 +272,29 @@ fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     waiting.map_or(Ok(()), |target| tell(ctx, target, Notice::Aborted))
 }
 
+/// 進めた動画の、映して鳴らすもの。
+struct Progress {
+    /// 進めた先の動画の時刻。
+    at: Duration,
+    stage: Option<Stage>,
+    sounding: bool,
+    step: Step,
+}
+
+/// 進んでいる動画 `player` を時刻 `now` まで進める。
+///
+/// # 契約
+/// - 拒む: 復号できない所に来れば `Unsupported`
+/// - 後: 進んでいれば、進めた先の時刻と、映す絵と鳴らす音。装置が無いか止まっていれば `None` @test(sake::guests mcistop::the_default_host_matches_windows)
+/// - 変える: player
+/// - 失敗: 変えうる player — 復号できない所の手前まで進む
+fn progress(player: Option<&mut Player>, now: Instant) -> Result<Option<Progress>, End> {
+    let Some(player) = player.filter(|player| matches!(player.motion, Motion::Playing { .. })) else { return Ok(None) };
+    let at = player.motion.position(now);
+    let step = player.movie.step(at).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
+    Ok(Some(Progress { at, stage: player.stage, sounding: player.sounding, step }))
+}
+
 /// 動画を今まで進める: 替わった絵を映し、鳴った音をホストへ渡す。終わりなら止めて知らせる。
 ///
 /// # 契約
@@ -281,12 +304,7 @@ fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 進めた後で、映すか知らせる途中で止まる
 fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let now = ctx.now();
-    let Some(player) = &mut ctx.dll_mut().movies.player else { return Ok(None) };
-    let Motion::Playing { .. } = player.motion else { return Ok(None) };
-    let at = player.motion.position(now);
-    let step = player.movie.step(at).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
-    let sounding = player.sounding;
-    let stage = player.stage;
+    let Some(Progress { at, stage, sounding, step }) = progress(ctx.dll_mut().movies.player.as_mut(), now)? else { return Ok(None) };
     if let (Some(picture), Some(stage)) = (&step.picture, stage) {
         needs::show_picture(ctx, stage.screen, picture)?;
     }
@@ -298,11 +316,12 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
         return now.checked_add(wait).map(Some).ok_or(state("動画の次の時刻"));
     }
     let (winmm, _, env) = ctx.parts();
-    let Some(player) = &mut winmm.movies.player else { return Err(state("進めた動画が無い")) };
+    let player = player(&mut winmm.movies)?;
     player.motion = Motion::Stopped { at };
     silence(player, env);
-    let waiting = player.notify.take();
-    waiting.map_or(Ok(()), |target| tell(ctx, target, Notice::Finished))?;
+    if let Some(target) = player.notify.take() {
+        tell(ctx, target, Notice::Finished)?;
+    }
     Ok(None)
 }
 
