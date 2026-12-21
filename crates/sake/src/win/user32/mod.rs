@@ -44,7 +44,7 @@ pub mod seq;
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
-pub use self::queue::Queue;
+pub use self::queue::{Queue, Queues};
 pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
@@ -437,7 +437,7 @@ pub struct User {
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
-    pub queues: BTreeMap<ThreadId, Queue>,
+    pub queues: Queues,
     /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
@@ -701,15 +701,7 @@ impl User {
             entry.children.retain(|child| *child != hwnd);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
-        for queue in self.queues.values_mut() {
-            queue.forget_window(hwnd.0);
-            if queue.focus == Some(hwnd) {
-                queue.focus = None;
-            }
-            if queue.click.is_some_and(|click| click.hwnd == hwnd) {
-                queue.click = None;
-            }
-        }
+        self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.dcs.retain(|_, dc| dc.hwnd != hwnd);
         if let Some(menu) = &window.menu {

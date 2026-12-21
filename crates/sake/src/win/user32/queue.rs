@@ -205,6 +205,143 @@ impl Queue {
     }
 }
 
+/// スレッドごとのメッセージの列 (スレッドの番号の順)。スレッドは少ないので、番号の順に並べた一つの切れ端に置く (二分探索で
+/// 引く)。BTreeMap の葉 (11 個ぶんの場所) と違い、列の大きさ × 使う数に近い場所しか取らない。
+#[derive(Debug, Default)]
+pub struct Queues {
+    slots: Vec<(ThreadId, Queue)>,
+}
+
+impl Queues {
+    /// 列の無い表。
+    ///
+    /// # 契約
+    /// - 後: どのスレッドの列も無い @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[must_use]
+    #[flux_rs::spec(fn() -> Queues)]
+    pub const fn new() -> Queues {
+        Queues { slots: Vec::new() }
+    }
+
+    /// `thread` の場所 (`Ok` はある位置、`Err` は入れる位置)。
+    ///
+    /// # 契約
+    /// - 拒む: `thread` が無ければ `Err` (入れれば番号の順を保つ位置)
+    /// - 後: 番号の順に並んだ切れ端の二分探索の答え @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&Queues, ThreadId) -> Result<usize, usize>)]
+    fn find(&self, thread: ThreadId) -> Result<usize, usize> {
+        self.slots.binary_search_by_key(&thread, |(id, _)| *id)
+    }
+
+    /// `thread` の列。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: `thread` の列 @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&Queues, &ThreadId) -> Option<&Queue>)]
+    #[must_use]
+    pub fn get(&self, thread: &ThreadId) -> Option<&Queue> {
+        self.find(*thread).ok().and_then(|at| self.slots.get(at)).map(|(_, queue)| queue)
+    }
+
+    /// `thread` の列を書き換えのために貸す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: `thread` の列 @test(sake::messages messages::queues_follow_a_sorted_map)
+    /// - 変える: self.slots
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&mut Queues, &ThreadId) -> Option<&mut Queue>)]
+    pub fn get_mut(&mut self, thread: &ThreadId) -> Option<&mut Queue> {
+        let at = self.find(*thread).ok()?;
+        self.slots.get_mut(at).map(|(_, queue)| queue)
+    }
+
+    /// `thread` の列があるか。
+    ///
+    /// # 契約
+    /// - 後: `thread` の列があれば真 @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&Queues, &ThreadId) -> bool)]
+    #[must_use]
+    pub fn contains(&self, thread: &ThreadId) -> bool {
+        self.find(*thread).is_ok()
+    }
+
+    /// `thread` の列を `queue` にする。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: `thread` の列が `queue` (番号の順は保つ)。前の列があればそれを返す @test(sake::messages messages::queues_follow_a_sorted_map)
+    /// - 変える: self.slots
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&mut Queues, ThreadId, Queue) -> Option<Queue>)]
+    pub fn insert(&mut self, thread: ThreadId, queue: Queue) -> Option<Queue> {
+        match self.find(thread) {
+            Ok(at) => self.slots.get_mut(at).map(|(_, old)| core::mem::replace(old, queue)),
+            Err(at) => {
+                self.slots.insert(at, (thread, queue));
+                None
+            }
+        }
+    }
+
+    /// `thread` の列を外す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None` で何も変えない
+    /// - 後: `thread` の列を外して返す (他の順は保つ) @test(sake::messages messages::queues_follow_a_sorted_map)
+    /// - 変える: self.slots
+    ///
+    /// 篩型で絞らない: スレッドはどれでも
+    #[flux_rs::spec(fn(&mut Queues, &ThreadId) -> Option<Queue>)]
+    pub fn remove(&mut self, thread: &ThreadId) -> Option<Queue> {
+        let at = self.find(*thread).ok()?;
+        Some(self.slots.remove(at).1)
+    }
+
+    /// スレッドと列の組 (スレッドの番号の順)。
+    ///
+    /// # 契約
+    /// - 後: 番号の順の組 @test(sake::messages messages::queues_follow_a_sorted_map)
+    ///
+    /// 篩型で絞らない: 整数を返さない
+    #[flux_rs::spec(fn(&Queues) -> &[(ThreadId, Queue)])]
+    #[must_use]
+    pub fn slots(&self) -> &[(ThreadId, Queue)] {
+        &self.slots
+    }
+
+    /// 壊したウィンドウ `hwnd` を全ての列から忘れる。
+    ///
+    /// # 契約
+    /// - 後: どの列にも `hwnd` 宛ての投函と入力が無く、`hwnd` のフォーカスと二度押しの判定のボタンを外す @test(sake::guests createvis::the_default_host_matches_windows)
+    /// - 変える: self.slots
+    ///
+    /// 篩型で絞らない: ウィンドウはどれでも
+    #[flux_rs::spec(fn(&mut Queues, Hwnd))]
+    pub fn forget_window(&mut self, hwnd: Hwnd) {
+        for (_, queue) in &mut self.slots {
+            queue.forget_window(hwnd.0);
+            if queue.focus == Some(hwnd) {
+                queue.focus = None;
+            }
+            if queue.click.is_some_and(|click| click.hwnd == hwnd) {
+                queue.click = None;
+            }
+        }
+    }
+}
+
 /// 別のスレッドから送られたメッセージを手続きで処理している間の送り手の積み重ね (入れ子の内側が後ろ)。送り手を
 /// 積む・降ろすのはこの型だけで、降ろすときに一番内側の送り手と合わなければ断る。
 #[derive(Debug)]

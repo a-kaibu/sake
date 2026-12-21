@@ -1388,6 +1388,7 @@ sake::memory memory::accesses_are_whole_or_change_nothing
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::exhaustive_message_ranges
+sake::messages messages::queues_follow_a_sorted_map
 sake::messages messages::taking_follows_the_windows_order
 sake::metricwide observed_metric_transitions_match_windows
 sake::moduleowner measured_owner_results_match_windows

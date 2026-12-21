@@ -34,11 +34,11 @@ const PM_NOYIELD: u32 = 0x0002;
 /// - 変える: env, user
 /// - 失敗: 変えうる env — 借りるだけで、kome の `create_object` は失敗では何も作らない (kome の契約)
 pub(crate) fn ensure_queue(user: &mut User, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    if let std::collections::btree_map::Entry::Vacant(slot) = user.queues.entry(thread) {
+    if !user.queues.contains(&thread) {
         let process = env.kernel.process_of(thread).map_err(End::from)?;
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(process, spec))?.map_err(End::Limit)?;
-        slot.insert(Queue::new(wake));
+        user.queues.insert(thread, Queue::new(wake));
     }
     Ok(())
 }
@@ -60,7 +60,7 @@ pub(crate) fn ensure_queue_in(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> 
 /// # 契約
 /// - 拒む: 列が無ければ `End` (先に [`ensure_queue`] で作る)
 /// - 後: `thread` のメッセージの列を貸す
-/// - 変える: user
+/// - 変える: user.queues
 /// - 失敗: 何も変えない
 pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End> {
     user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))

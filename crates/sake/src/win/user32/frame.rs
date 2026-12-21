@@ -835,8 +835,10 @@ pub const fn is_captioned_popup(style: u32) -> bool {
 /// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
 const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
 
-/// システムメニューを Windows 実機で測った様式か: 題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で
-/// 作った見えるもの guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の隠れた重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。
+/// システムメニューを Windows 実機で測った様式か。
+///
+/// 測ったのは題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で作った見えるもの
+/// guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の隠れた重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。
 /// guest/sysmenuthick.golden)。どれも項目は同じ 7 つ。
 ///
 /// # 契約
