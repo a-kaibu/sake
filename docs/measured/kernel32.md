@@ -219,3 +219,13 @@
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
 - ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。
+
+## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
+
+- VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない
+- PAGE_NOACCESS|PAGE_GUARD・PAGE_GUARD だけ・PAGE_GUARD|PAGE_NOCACHE は VirtualAlloc も VirtualProtect も ERROR_INVALID_PARAMETER (87)。VirtualProtect の前の権限は 0 を書く。VirtualProtect の前の権限には見張りの 0x100 も入る
+- 見張りのページに、下の権限が許す触れ方 (読む・書く・実行) をすると 0x80000001 (STATUS_GUARD_PAGE_VIOLATION)。フラグ 0、引数 2 つ: 触れ方 (0 読む、1 書く、8 実行) とアドレス。例外のアドレスは命令の eip
+- 見張りは一度きりでページごと: 触れたページだけ外れ、隣の見張りのページは残る。ハンドラが同じ命令から続けると元の権限で通る
+- 下の権限が許さない触れ方 (PAGE_READONLY|PAGE_GUARD への書き込み、見張りの実行できないページの実行) は STATUS_ACCESS_VIOLATION で、見張りは残る (VirtualQuery は 0x102 のまま)
+- VirtualQuery の権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び (2 ページで大きさ 0x2000、権限 0x104)
+- API の受け取り先が見張りのページなら、VirtualQuery は 0 を返して最後のエラーは 0x80000001 (例外は配らない)。見張りは外れる

@@ -1396,3 +1396,10 @@ apis = ["kernel32!DeleteFileW"]
 clauses = []
 kani = "folders_delete_file_errors"
 domain = "DeleteFileW の記憶域の失敗"
+
+[[check]]
+apis = ["kernel32!VirtualAlloc", "kernel32!VirtualProtect"]
+clauses = []
+kani = "protect_values_round_trip"
+test = "sake win::kernel32::vm::tests::every_protect_value_has_one_meaning"
+domain = "PAGE_* の全ての 32 ビットの値。扱える値の値・kome の権限との往復、PAGE_GUARD と PAGE_NOACCESS・PAGE_NOCACHE の組。ページの状態の変化を除く"

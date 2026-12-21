@@ -182,14 +182,14 @@ fn transfer(
     // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
     let buffer = Va::new(buffer);
     let request = if reading {
-        if abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?.is_err() {
-            return ctx.fail(WinError::NOACCESS, FALSE);
+        if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
+            return ctx.fail(WinError::of_buffer(fault), FALSE);
         }
         Request::Read { buffer, len }
     } else {
         let mut data = vec![0u8; host_len(len)];
-        if abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()?.is_err() {
-            return ctx.fail(WinError::NOACCESS, FALSE);
+        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
+            return ctx.fail(WinError::of_buffer(fault), FALSE);
         }
         Request::Write { data }
     };

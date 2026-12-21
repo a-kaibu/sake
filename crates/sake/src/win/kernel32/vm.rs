@@ -101,6 +101,10 @@ pub const MEM_IMAGE: u32 = 0x100_0000;
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
 /// PAGE_WRITECOPY
 const PAGE_WRITECOPY: u32 = 0x08;
+/// PAGE_GUARD (見張りの修飾)
+const PAGE_GUARD: u32 = 0x100;
+/// PAGE_NOCACHE
+const PAGE_NOCACHE: u32 = 0x200;
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
 pub(super) const USER_LIMIT: u32 = 0x7FFE_FFFF;
@@ -181,11 +185,67 @@ impl PageProtect {
     }
 }
 
+/// 五つの権限の一つと、見張りの修飾 (PAGE_GUARD) の有無。Windows は PAGE_NOACCESS に見張りを付けさせない
+/// (guest/guard.golden の alloc.noaccess_guard・protect.noaccess_guard) ので、作る口 [`protect`] は
+/// その組を作らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Protection {
+    /// 見張りの下の権限。
+    page: PageProtect,
+    /// 見張りがあるか。
+    guard: bool,
+}
+
+impl Protection {
+    /// 見張りの無い権限。
+    ///
+    /// # 契約
+    /// - 後: 権限 `page` で見張りの無い指定 @test(every_protect_value_has_one_meaning)
+    #[must_use]
+    pub const fn plain(page: PageProtect) -> Protection {
+        Protection { page, guard: false }
+    }
+
+    /// `PAGE_*` の値 (見張りがあれば PAGE_GUARD を足す)。
+    ///
+    /// # 契約
+    /// - 後: 権限の `PAGE_*` に、見張りがあれば PAGE_GUARD を足した値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
+    ///
+    /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
+    #[must_use]
+    #[flux_rs::spec(fn(Protection) -> u32)]
+    pub const fn value(self) -> u32 {
+        self.page.value() | if self.guard { PAGE_GUARD } else { 0 }
+    }
+
+    /// kome の権限 (見張りがあれば kome の見張りの印を付ける)。
+    ///
+    /// # 契約
+    /// - 後: 権限の kome の権限に、見張りがあれば見張りの印を付けた権限 @test(every_protect_value_has_one_meaning) @test(sake::guests guard::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn prot(self) -> Prot {
+        let prot = self.page.prot();
+        if self.guard { prot.guarded() } else { prot }
+    }
+
+    /// kome の権限から。
+    ///
+    /// # 契約
+    /// - 拒む: 見張りの下が五つの権限のどれでもないか、見張りのある PAGE_NOACCESS なら `None`
+    /// - 後: 権限が `prot` の指定 ([`Protection::prot`] の逆) @test(every_protect_value_has_one_meaning)
+    #[must_use]
+    pub fn from_prot(prot: Prot) -> Option<Protection> {
+        let page = PageProtect::from_prot(prot.unguarded())?;
+        let guard = prot.is_guarded();
+        (!guard || page != PageProtect::NoAccess).then_some(Protection { page, guard })
+    }
+}
+
 /// 保護の指定を解釈した結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Protect {
     /// 扱える指定。
-    Valid(PageProtect),
+    Valid(Protection),
     /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
     Invalid,
     /// 対応範囲に無い指定。
@@ -203,35 +263,41 @@ pub enum Protect {
 /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
 #[flux_rs::sig(fn(Shown) -> Result<u32, End>)]
 fn shown_protect(shown: Shown) -> Result<u32, End> {
-    if shown.copy && shown.prot.allows(kome::Access::Write) {
-        return Ok(copy_protect(shown.prot));
+    let open = shown.prot.unguarded();
+    if shown.copy && open.allows(kome::Access::Write) {
+        return Ok(copy_protect(open) | if shown.prot.is_guarded() { PAGE_GUARD } else { 0 });
     }
-    Ok(PageProtect::from_prot(shown.prot).ok_or(state("PAGE_* に無い権限"))?.value())
+    Ok(Protection::from_prot(shown.prot).ok_or(state("PAGE_* に無い権限"))?.value())
 }
 
 /// `PAGE_*` の値を解釈する。
 ///
 /// # 契約
-/// - 後: `PAGE_*` の値の解釈 (扱う五つは権限、修飾と書き込み時の写しと実行だけは扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
+/// - 後: `PAGE_*` の値の解釈。五つの権限はそのまま、PAGE_NOACCESS の他の四つには PAGE_GUARD を付けられる。PAGE_GUARD だけ・PAGE_NOACCESS|PAGE_GUARD・PAGE_GUARD|PAGE_NOCACHE は無効 (guest/guard.golden の alloc.* と protect.*)。他の修飾と書き込み時の写しと実行だけは扱わない。他は無効 @kani(protect_values_round_trip) @test(every_protect_value_has_one_meaning) @test(sake::guests guard::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u32) -> Protect)]
 pub const fn protect(value: u32) -> Protect {
-    // 修飾 (PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE) は扱わない。
-    if value & 0x700 != 0 {
-        return Protect::Unsupported(Kernel32Case::PageGuardOrCache);
+    let guard = value & PAGE_GUARD != 0;
+    if guard && value & PAGE_NOCACHE != 0 {
+        return Protect::Invalid;
     }
-    match value {
-        0x01 => Protect::Valid(PageProtect::NoAccess),
-        0x02 => Protect::Valid(PageProtect::ReadOnly),
-        0x04 => Protect::Valid(PageProtect::ReadWrite),
-        0x20 => Protect::Valid(PageProtect::ExecuteRead),
-        0x40 => Protect::Valid(PageProtect::ExecuteReadWrite),
-        0x08 | 0x80 => Protect::Unsupported(Kernel32Case::PageWriteCopy),
-        0x10 => Protect::Unsupported(Kernel32Case::PageExecute),
-        _ => Protect::Invalid,
+    // PAGE_NOCACHE・PAGE_WRITECOMBINE は扱わない。
+    if value & 0x600 != 0 {
+        return Protect::Unsupported(Kernel32Case::PageCache);
     }
+    let page = match value & !PAGE_GUARD {
+        0x01 if !guard => PageProtect::NoAccess,
+        0x02 => PageProtect::ReadOnly,
+        0x04 => PageProtect::ReadWrite,
+        0x20 => PageProtect::ExecuteRead,
+        0x40 => PageProtect::ExecuteReadWrite,
+        0x08 | 0x80 => return Protect::Unsupported(Kernel32Case::PageWriteCopy),
+        0x10 => return Protect::Unsupported(Kernel32Case::PageExecute),
+        _ => return Protect::Invalid,
+    };
+    Protect::Valid(Protection { page, guard })
 }
 
 /// `VirtualAlloc` の確保の種類。
@@ -944,8 +1010,8 @@ impl Windows {
             (Protect::Valid(page_protect), _) => page_protect,
             // イメージのページの書くまでの写しの指定は、書いた後の権限で置き、まだ書いていないページは写しのまま
             // 見せる (guest/vprotimg.golden の data.writecopy・data.after_write・text.exec_writecopy)。
-            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_WRITECOPY) if image => PageProtect::ReadWrite,
-            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_EXECUTE_WRITECOPY) if image => PageProtect::ExecuteReadWrite,
+            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_WRITECOPY) if image => Protection::plain(PageProtect::ReadWrite),
+            (Protect::Unsupported(Kernel32Case::PageWriteCopy), PAGE_EXECUTE_WRITECOPY) if image => Protection::plain(PageProtect::ExecuteReadWrite),
             (Protect::Invalid, _) => return Ok(Err(WinError::INVALID_PARAMETER)),
             (Protect::Unsupported(case), _) => return Err(End::Unsupported(Unsupported::Api { api: API, case: case.into() })),
         };
@@ -985,8 +1051,8 @@ impl Windows {
     /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, PageProtect, bool) -> Result<Result<u32, WinError>, End>)]
-    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: PageProtect, commit: bool) -> Result<Result<u32, WinError>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Protection, bool) -> Result<Result<u32, WinError>, End>)]
+    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: Protection, commit: bool) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
             match self.find_user(env, len)? {
@@ -1090,6 +1156,9 @@ const fn free(page: u32, end: u32) -> BasicInfo {
     BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1098,13 +1167,22 @@ mod tests {
     fn every_protect_value_has_one_meaning() {
         let valid = [(0x01, PageProtect::NoAccess), (0x02, PageProtect::ReadOnly), (0x04, PageProtect::ReadWrite), (0x20, PageProtect::ExecuteRead), (0x40, PageProtect::ExecuteReadWrite)];
         for value in 0..0x800u32 {
-            let expected = valid.iter().find(|(raw, _)| *raw == value).map(|(_, prot)| *prot);
+            let guard = value & PAGE_GUARD != 0;
+            let page = valid.iter().find(|(raw, _)| *raw == value & !PAGE_GUARD).map(|(_, page)| *page);
+            let expected = page.filter(|page| !guard || *page != PageProtect::NoAccess).map(|page| Protection { page, guard });
             match protect(value) {
-                Protect::Valid(prot) => assert_eq!(Some(prot), expected, "{value:#x}"),
-                Protect::Invalid => assert!(expected.is_none() && value & 0x700 == 0 && ![0x08, 0x10, 0x80].contains(&value), "{value:#x}"),
-                Protect::Unsupported(_) => assert!(expected.is_none(), "{value:#x}"),
+                Protect::Valid(protection) => {
+                    assert_eq!(Some(protection), expected, "{value:#x}");
+                    assert_eq!(protection.value(), value, "{value:#x}");
+                    assert_eq!(Protection::from_prot(protection.prot()), Some(protection), "{value:#x}");
+                    assert_eq!(PageProtect::from_prot(protection.page.prot()), Some(protection.page), "{value:#x}");
+                }
+                Protect::Invalid => assert!(expected.is_none() && (value & 0x600 == 0 || guard && value & PAGE_NOCACHE != 0) && ![0x08, 0x10, 0x80].contains(&(value & !PAGE_GUARD)), "{value:#x}"),
+                Protect::Unsupported(_) => assert!(expected.is_none() && !(guard && value & PAGE_NOCACHE != 0), "{value:#x}"),
             }
         }
+        assert_eq!(Protection::plain(PageProtect::ReadWrite).value(), 0x04);
+        assert_eq!(Protection::from_prot(Prot::NONE.guarded()), None);
     }
 
     #[test]

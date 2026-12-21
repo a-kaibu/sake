@@ -46,6 +46,7 @@ mod teb_offsets;
 mod listed;
 mod outputs;
 mod leftovers;
+mod buffer_errors;
 mod owned;
 mod payload;
 mod mutants;

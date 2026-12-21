@@ -150,7 +150,7 @@ cases! {
         OverlappedGiven = "OVERLAPPED の指定",
         OverlappingInOut = "入力と出力の入れ物が重なる",
         PageExecute = "PAGE_EXECUTE",
-        PageGuardOrCache = "PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE",
+        PageCache = "PAGE_NOCACHE、PAGE_WRITECOMBINE (見張りとの組の PAGE_GUARD|PAGE_NOCACHE は無効)",
         PageWriteCopy = "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
         PartialDecommitZero = "領域の途中からの長さ 0 の MEM_DECOMMIT",
         PartlyOverlappingBuffers = "一部だけ重なる入れ物",

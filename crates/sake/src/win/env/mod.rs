@@ -68,16 +68,38 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 後: `access` をそのプロセスのメモリで行った結果。見張りのページに触れていれば、そのページの見張りを外した (Windows は関数がゲストのバッファで見張りに触れても外す。guest/guard.golden の api_out) @test(sake::headless the_default_host_matches_windows) @test(sake::guests guard::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
         let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
         let result = access(&mut memory);
-        match memory.broken() {
-            Some(broken) => Err(End::Broken(Broken::Memory(broken))),
-            None => Ok(result),
+        let guarded = memory.guarded();
+        if let Some(broken) = memory.broken() {
+            return Err(End::Broken(Broken::Memory(broken)));
         }
+        if let Some(addr) = guarded {
+            self.unguard(process, addr)?;
+        }
+        Ok(result)
+    }
+
+    /// `addr` を含むページの見張りを外す (Windows の PAGE_GUARD は一度触れると外れる)。
+    ///
+    /// # 契約
+    /// - 拒む: そのページにマッピングが無いか、kome が権限の変更を断れば `End`
+    /// - 後: そのページだけの権限を、見張りを外した同じ権限にした (隣のページの見張りは残る。guest/guard.golden の query.page1_after_read) @test(sake::guests guard::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
+    pub(crate) fn unguard(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
+        let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
+        let mapping = self.kernel.mapping_at(process, kome::GuestAddr::new(page))?.ok_or(End::Broken(Broken::State("見張りのページにマッピングが無い")))?;
+        let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("見張りのページの範囲")))?;
+        self.protect(process, range, mapping.prot().unguarded())?;
+        Ok(())
     }
 
     /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。

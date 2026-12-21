@@ -721,6 +721,12 @@ about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
 golden = true
 
 [[guest]]
+name = "guard"
+about = "見張りのページ (PAGE_GUARD) の確定・権限の変更・例外のゲスト (`guest/guard.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "decommitread"
 about = "確定を戻した頁を、何度も読んだ関数で読むゲスト (`guest/decommitread.c`)。"
 golden = true

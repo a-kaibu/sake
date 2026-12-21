@@ -79,7 +79,7 @@ fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, 
 
 /// # 契約
 /// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
-/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
+/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS (見張りのページなら見張りを外して GUARD_PAGE_VIOLATION。guest/guard.golden の api_out) を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -94,8 +94,8 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
         Err(error) => return ctx.fail(error, 0),
     };
     // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
-    if info != 0 && abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &answer.bytes()).or_fault()?.is_err() {
-        return ctx.fail(WinError::NOACCESS, 0);
+    if info != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &answer.bytes()).or_fault()? {
+        return ctx.fail(WinError::of_buffer(fault), 0);
     }
     Ok(Reply::Return(crate::win::kernel32::vm::BasicInfo::LEN))
 }
@@ -110,8 +110,8 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
 fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
     let at = ctx.at();
-    if abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()?.is_err() {
-        return ctx.fail(WinError::NOACCESS, FALSE);
+    if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
+        return ctx.fail(WinError::of_buffer(fault), FALSE);
     }
     match needs::virtual_protect(ctx, addr, size, protect)? {
         Ok(before) => {
