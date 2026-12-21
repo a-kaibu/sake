@@ -71,7 +71,6 @@ mod miss_links;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;
-mod test_targets;
 mod arch_doc;
 mod clippy_conf;
 mod fallbacks;
