@@ -145,13 +145,13 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, 
 ///
 /// # 契約
 /// - 拒む: 失敗しない (欄の位置は定数で構造に収まる)
-/// - 後: 縦横と深さを置いた記述
+/// - 後: 縦横と深さとリフレッシュレートを置いた記述
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Result<[u8; 124], End>)]
-fn mode_desc(width: u32, height: u32, bpp: u32) -> Result<[u8; 0x7c], End> {
-    laid_out(&[(0, 0x7c), (4, 0x4100e), (8, height), (12, width), (0x48, 0x20), (0x4c, 0x40), (0x54, bpp)])
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> Result<[u8; 124], End>)]
+fn mode_desc(width: u32, height: u32, bpp: u32, rate: u32) -> Result<[u8; 0x7c], End> {
+    laid_out(&[(0, 0x7c), (4, 0x4100e), (8, height), (12, width), (24, rate), (0x48, 0x20), (0x4c, 0x40), (0x54, bpp)])
 }
 
 /// # 契約
@@ -167,7 +167,7 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
     device(ctx.dll(), API, this)?;
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
     let (width, height, bpp) = device(ctx.dll(), API, this)?.mode;
-    write_out(ctx, API, desc, &mode_desc(width, height, bpp)?)?;
+    write_out(ctx, API, desc, &mode_desc(width, height, bpp, 0)?)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -335,28 +335,86 @@ const MODES: &[(u32, u32, u32)] = &[
     (1440, 900, 32),
     (1280, 1440, 32),];
 
+/// 参照機のどのモードも持つリフレッシュレート (ddrate.golden の旗 1 の並び)。
+const RATES: [u32; 3] = [60, 100, 75];
+
+/// 列挙がリフレッシュレートをどう渡すか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refresh {
+    /// モードを一度ずつ渡し、レートの欄は 0。
+    Unasked,
+    /// モードとレートの組を全て渡す (DDEDM_REFRESHRATES)。
+    Each,
+}
+
+impl Refresh {
+    /// 列挙の旗の意味。DDEDM_STANDARDVGAMODES (2) は参照機の答えを変えない (ddrate.golden の旗 2 と 3)。
+    ///
+    /// # 契約
+    /// - 拒む: DDEDM_REFRESHRATES と DDEDM_STANDARDVGAMODES の他の旗なら `None` @kani(ddraw_mode_flags)
+    /// - 後: DDEDM_REFRESHRATES があれば `Each`、無ければ `Unasked` @kani(ddraw_mode_flags)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Refresh>)]
+    pub(super) const fn of_flags(flags: u32) -> Option<Self> {
+        match flags {
+            0 | 2 => Some(Self::Unasked),
+            1 | 3 => Some(Self::Each),
+            _ => None,
+        }
+    }
+
+    /// 一つのモードに渡すレートの並び。
+    ///
+    /// # 契約
+    /// - 拒む: 失敗しない
+    /// - 後: `Unasked` なら 0 の一つ、`Each` なら [`RATES`] @test(sake::guests ddrate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
+    #[flux_rs::spec(fn(Refresh) -> &'static [u32])]
+    const fn rates(self) -> &'static [u32] {
+        match self {
+            Self::Unasked => &[0],
+            Self::Each => &RATES,
+        }
+    }
+}
+
+/// `next` 番目に渡すモードの幅・高さ・深さとレート。
+///
+/// # 契約
+/// - 拒む: 全て渡し終えた番号なら `None`
+/// - 後: モードの順に、モードごとにレートの並びの順 @test(sake::guests ddrate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(usize, Refresh) -> Option<((u32, u32, u32), u32)>)]
+fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
+    MODES.iter().flat_map(|&mode| refresh.rates().iter().map(move |&rate| (mode, rate))).nth(next)
+}
+
 /// モードをひとつ列挙して呼び返しを呼ぶ。
 ///
 /// # 契約
-/// - 前: `next` は MODES の範囲
-/// - 拒む: `next` が MODES の外なら `End` (前を破ったときだけ)
-/// - 後: モードの記述で呼び返しを呼び、続きは次のモード
+/// - 拒む: 記述を組めなければ `End`
+/// - 後: 番号のモードの記述で呼び返しを呼び、続きは次の番号。全て渡し終えていれば DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, u32, u32) -> Result<Reply, End>)]
-fn call_mode(next: usize, target: u32, context: u32) -> Result<Reply, End> {
-    let &(width, height, bpp) = MODES.get(next).ok_or(crate::win::state("列挙のモードの番号"))?;
-    // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
-    let args = vec![Arg::Block(mode_desc(width, height, bpp)?.to_vec()), Arg::Value(context)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: next.wrapping_add(1) } }))
+#[flux_rs::spec(fn(usize, Refresh, u32, u32) -> Result<Reply, End>)]
+fn call_mode(next: usize, refresh: Refresh, target: u32, context: u32) -> Result<Reply, End> {
+    let Some(((width, height, bpp), rate)) = mode_at(next, refresh) else {
+        return Ok(Reply::Return(DD_OK));
+    };
+    // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。レートがあれば旗は同じまま欄だけが入る。
+    let args = vec![Arg::Block(mode_desc(width, height, bpp, rate)?.to_vec()), Arg::Value(context)];
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: next.wrapping_add(1), refresh } }))
 }
 
 /// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機どおり参照機のモードを小さい順に全部呼び返す。呼び返しが NULL なら E_INVALIDARG。
-///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::guests ddenum::the_default_host_matches_windows)
+/// - 拒む: DirectDraw 本体でないか、絞り込みの記述か [`Refresh::of_flags`] の知らない旗があれば `End`
+/// - 後: 実機どおり参照機のモードを小さい順に全部呼び返す。旗 1 ならモードごとにリフレッシュレートの順。呼び返しが NULL なら E_INVALIDARG。
+///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddrate::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 ///
@@ -367,27 +425,24 @@ pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, des
     if target == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if flags != 0 || desc != 0 {
-        return Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter));
+    match Refresh::of_flags(flags) {
+        Some(refresh) if desc == 0 => call_mode(0, refresh, target, context),
+        Some(_) | None => Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter)),
     }
-    call_mode(0, target, context)
 }
 
 /// 呼び返しが戻った後。実機は結果に関わらず最後まで列挙する。
 ///
 /// # 契約
-/// - 拒む: `next` が MODES の外なら `End` (前を破ったときだけ)
+/// - 拒む: 記述を組めなければ `End`
 /// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, usize, u32) -> Result<Reply, End>)]
-pub fn enum_modes_returned(target: u32, context: u32, next: usize, _result: u32) -> Result<Reply, End> {
-    if next >= MODES.len() {
-        return Ok(Reply::Return(DD_OK));
-    }
-    call_mode(next, target, context)
+#[flux_rs::spec(fn(u32, u32, usize, Refresh, u32) -> Result<Reply, End>)]
+pub fn enum_modes_returned(target: u32, context: u32, next: usize, refresh: Refresh, _result: u32) -> Result<Reply, End> {
+    call_mode(next, refresh, target, context)
 }
 
 /// # 契約

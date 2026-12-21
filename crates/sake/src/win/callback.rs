@@ -86,8 +86,10 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 次に呼ぶモードの番号。
+        /// 次に呼ぶ番号。
         next: usize,
+        /// リフレッシュレートの渡し方。
+        refresh: crate::win::ddraw::query::Refresh,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {

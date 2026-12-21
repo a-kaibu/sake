@@ -5,7 +5,7 @@
  * 呼ぶ前に 1234 を最後のエラーにし、答えと最後のエラーと、呼ぶ間に手続きへ届くフォーカスと IME の
  * メッセージを書く。ウィンドウを作る前の NULL、
  * フォーカスのあるウィンドウ、NULL の順に、FALSE・TRUE を続けて二度ずつ呼ぶ。IME を止めたままウィンドウを壊し、次のウィンドウを
- * 見せてフォーカスを移す間のメッセージも書く。前面を取れるかで変わる活性化のメッセージと、
+ * 見せてフォーカスを移す間のメッセージも書く。前面を取れるかで変わる活性化と WM_KILLFOCUS のメッセージと、
  * 機械の IME で変わる WM_IME_NOTIFY と WM_SETFOCUS の間のエラーは書かない。
  */
 #include "out.h"
@@ -18,14 +18,13 @@ IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
 
 #define MARK 1234u
 #define WM_SETFOCUS 0x0007u
-#define WM_KILLFOCUS 0x0008u
 #define WM_IME_SETCONTEXT 0x0281u
 
 static BOOL inside;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (!inside || (msg != WM_SETFOCUS && msg != WM_KILLFOCUS && msg != WM_IME_SETCONTEXT)) {
+    if (!inside || (msg != WM_SETFOCUS && msg != WM_IME_SETCONTEXT)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put("  proc msg=");
