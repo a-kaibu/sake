@@ -4,7 +4,7 @@
  * 据えることの答えと参照の数の後、一つの命令だけのシェーダーを決まった引数で動かし、A32B32G32R32F の描く先に出た値をビットのまま書く。
  * 頂点シェーダーの命令の答えは、三つの頂点で同じ値のテクスチャ座標としてピクセルシェーダーが受け、そのまま出す。
  */
-#include "d3d9target.h"
+#include "d3d9guard.h"
 
 #define FLOATS 116u
 #define SIDE 8u
@@ -217,7 +217,7 @@ static void binding(const char *name, void *made, DWORD set, DWORD get) {
     d3d_release(" found.release", found);
     line(" set.none", SLOT(CALL1, dev, set)(dev, 0));
     line(" dev.refs", count_of(dev));
-    line(" get.null", SLOT(CALL1, dev, get)(dev, 0));
+    try_line(" get.null", dev, get, 1, 0, 0, 0, 0);
 }
 
 void entry(void) {

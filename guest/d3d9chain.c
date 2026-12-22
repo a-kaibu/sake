@@ -2,7 +2,7 @@
  * Direct3D 9 のスワップチェーンと深度の面の規則 (d3d9): GetSwapChain・CreateAdditionalSwapChain と IDirect3DSwapChain9 の全ての方法、
  * 裏の面の持ち主、CreateDepthStencilSurface・SetDepthStencilSurface、参照の数。
  */
-#include "d3d9target.h"
+#include "d3d9guard.h"
 
 typedef struct {
     DWORD a, b, c, d;
@@ -65,10 +65,10 @@ static void chain_facts(void *chain) {
     line(" get.device", SLOT(CALL1, chain, SWAPCHAIN9_GET_DEVICE)(chain, (DWORD)&made));
     line(" device.same", made == dev);
     d3d_release(" device.release", made);
-    line(" get.device.null", SLOT(CALL1, chain, SWAPCHAIN9_GET_DEVICE)(chain, 0));
+    try_line(" get.device.null", chain, SWAPCHAIN9_GET_DEVICE, 1, 0, 0, 0, 0);
     d3d_fill(words, 14, 0xCCCCCCCCu);
     parameters(" parameters", SLOT(CALL1, chain, SWAPCHAIN9_GET_PRESENT_PARAMETERS)(chain, (DWORD)words), words);
-    line(" parameters.null", SLOT(CALL1, chain, SWAPCHAIN9_GET_PRESENT_PARAMETERS)(chain, 0));
+    try_line(" parameters.null", chain, SWAPCHAIN9_GET_PRESENT_PARAMETERS, 1, 0, 0, 0, 0);
     d3d_fill(words, 14, 0xCCCCCCCCu);
     i = SLOT(CALL1, chain, SWAPCHAIN9_GET_DISPLAY_MODE)(chain, (DWORD)words);
     d3d_words(" mode", i, words, 5);
@@ -96,7 +96,7 @@ static void chain_facts(void *chain) {
             }
         }
     }
-    line(" back.null", SLOT(CALL3, chain, SWAPCHAIN9_GET_BACK_BUFFER)(chain, 0, 0, 0));
+    try_line(" back.null", chain, SWAPCHAIN9_GET_BACK_BUFFER, 3, 0, 0, 0, 0);
     line(" chain.refs", count_of(chain));
     line(" dev.refs", count_of(dev));
 }
@@ -249,7 +249,7 @@ void entry(void) {
         line("chain.out", SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, i, (DWORD)&chain));
         line(" out", what(chain));
     }
-    line("chain.null", SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, 0));
+    try_line("chain.null", dev, DEVICE9_GET_SWAP_CHAIN, 2, 0, 0, 0, 0);
     chain = (void *)0xCCCCCCCCu;
     line("chain", SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, (DWORD)&chain));
     line(" out", what(chain));
@@ -289,7 +289,7 @@ void entry(void) {
     additional("window.none", 32, 24, D3DFMT_X8R8G8B8, 1, 1, 0, 1, 0);
     additional("full", 1024, 768, D3DFMT_X8R8G8B8, 1, 1, (DWORD)window, 0, 0);
     additional("depth", 32, 24, D3DFMT_X8R8G8B8, 1, 1, (DWORD)window, 1, 80);
-    line("additional.null", SLOT(CALL2, dev, DEVICE9_CREATE_ADDITIONAL_SWAP_CHAIN)(dev, 0, (DWORD)&chain));
+    try_line("additional.null", dev, DEVICE9_CREATE_ADDITIONAL_SWAP_CHAIN, 2, 0, (DWORD)&chain, 0, 0);
 
     d3d_fill(words, 14, 0);
     words[0] = 32;

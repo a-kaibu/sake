@@ -1,7 +1,7 @@
 /*
  * Direct3D 9 のクエリ・立方体と立体のテクスチャ・装置の Reset の規則 (d3d9)。作れる引数の組、答える大きさ、段の面の並び、参照の数。
  */
-#include "d3d9target.h"
+#include "d3d9guard.h"
 
 IMPORT void WINAPI Sleep(DWORD ms);
 
@@ -27,7 +27,7 @@ static void query(DWORD kind) {
     key("query", &kind, 1);
     line("", hr);
     line(" out", what(made));
-    line(" probe", SLOT(CALL2, dev, DEVICE9_CREATE_QUERY)(dev, kind, 0));
+    try_line(" probe", dev, DEVICE9_CREATE_QUERY, 2, kind, 0, 0, 0);
     if (hr != 0) {
         return;
     }
@@ -51,8 +51,8 @@ static void query(DWORD kind) {
         Sleep(1);
     }
     line(" data", hr);
-    line(" data.null", SLOT(CALL3, made, QUERY9_GET_DATA)(made, 0, 0, 1));
-    line(" data.null.size", SLOT(CALL3, made, QUERY9_GET_DATA)(made, 0, size, 1));
+    try_line(" data.null", made, QUERY9_GET_DATA, 3, 0, 0, 1, 0);
+    try_line(" data.null.size", made, QUERY9_GET_DATA, 3, 0, size, 1, 0);
     d3d_fill(words, 256, 0xCCCCCCCCu);
     line(" data.short", SLOT(CALL3, made, QUERY9_GET_DATA)(made, (DWORD)words, size - 1, 1));
     line(" data.long", SLOT(CALL3, made, QUERY9_GET_DATA)(made, (DWORD)words, size + 4, 1));
@@ -297,7 +297,7 @@ static void resets(void) {
     reset("format", words);
     parameters(words);
     reset("last", words);
-    line("null", SLOT(CALL1, dev, DEVICE9_RESET)(dev, 0));
+    try_line("null", dev, DEVICE9_RESET, 1, 0, 0, 0, 0);
 }
 
 void entry(void) {

@@ -1,7 +1,7 @@
 //! 頂点の宣言 (IDirect3DVertexDeclaration9) と頂点の形 (SetFVF・GetFVF)。
 //!
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
-//! SetFVF は、アプリの宣言を据えていれば何も変えず、形を据えていれば無くす (guest/d3d9state.golden)。NULL の SetVertexDeclaration は宣言も形も無くす。
+//! SetFVF は、宣言を据えていれば何も変えず、形だけなら要素の無い宣言に据え替える (guest/d3d9own.golden)。NULL の SetVertexDeclaration は宣言も形も無くす。
 
 use super::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
@@ -156,8 +156,8 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// IDirect3DDevice9::SetFVF。
 ///
 /// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、アプリの宣言は据えたまま。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 拒む: 装置でないか、尽きた資源なら `End`
+/// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、宣言を据えていればそのまま、無ければ要素の無い宣言。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
 ///
@@ -166,9 +166,12 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetFVF";
     let (declared, _) = ctx.dll().device(API, this)?.state.layout()?;
-    if fvf != 0 || declared.is_none() {
-        set_value(ctx, API, this, Key::Layout, [0, fvf].as_slice().into())?;
-    }
+    let layout = match (declared, fvf) {
+        (Some(_), 0) => return Ok(Reply::Return(D3D_OK)),
+        (None, 0) => [implied(ctx, API, this, 0)?, 0],
+        (_, form) => [0, form],
+    };
+    set_value(ctx, API, this, Key::Layout, layout.as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
 

@@ -223,6 +223,8 @@ static void declarations(void) {
     void *made[3];
     DWORD i;
     vertex_form("form.first");
+    line("fvf.set.zero", SLOT(CALL1, dev, DEVICE9_SET_FVF)(dev, 0));
+    vertex_form("form.first.zero");
     for (i = 0; i < 3; i++) {
         line("declaration", SLOT(CALL2, dev, DEVICE9_CREATE_VERTEX_DECLARATION)(dev, (DWORD)lists[i], (DWORD)&made[i]));
         elements("declaration.made", made[i]);
@@ -244,6 +246,8 @@ static void declarations(void) {
     }
     line("declaration.set.null", SLOT(CALL1, dev, DEVICE9_SET_VERTEX_DECLARATION)(dev, 0));
     vertex_form("form.null");
+    line("fvf.set.zero", SLOT(CALL1, dev, DEVICE9_SET_FVF)(dev, 0));
+    vertex_form("form.null.zero");
     line("declaration.set", SLOT(CALL1, dev, DEVICE9_SET_VERTEX_DECLARATION)(dev, (DWORD)made[0]));
     for (i = 0; i < 3; i++) {
         d3d_release("declaration.release", made[i]);
