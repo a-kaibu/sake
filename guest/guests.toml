@@ -3051,3 +3051,21 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "bltedge"
+about = "転送元のビットマップの外を含む BitBlt を問うゲスト (`guest/bltedge.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classcur"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理を問うゲスト (`guest/classcur.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fulldraw"
+about = "全画面のポップアップにしたウィンドウを見せて描くゲスト (`guest/fulldraw.c`、体験版 4025)。"
+golden = true
+codepage = 1252
