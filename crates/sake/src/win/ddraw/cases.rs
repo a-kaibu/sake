@@ -44,7 +44,6 @@ cases! {
         NotDirectDrawObject = "DirectDraw のオブジェクトでないポインタ",
         NotDirectDrawSurface = "DirectDraw の面でないポインタ",
         NotSurface = "面でないオブジェクト",
-        NotSurfaceDc = "面の DC でないハンドル",
         NotVertexBuffer7 = "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
         NotWindow = "ウィンドウでない hWnd",
         NullMatrix = "NULL の行列",

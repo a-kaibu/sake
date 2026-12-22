@@ -53,6 +53,7 @@ mod procs;
 mod records;
 mod report;
 mod security;
+mod single;
 mod threads;
 pub mod user32;
 mod userland;

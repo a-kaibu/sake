@@ -116,18 +116,18 @@ pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Optio
     if paintable && (read.target || read.depth || stencil) { Some(read) } else { None }
 }
 
-/// 面 (幅 `width`、高さ `height`) に収まる、空でない Lock の矩形か。
+/// 面 (幅 `width`、高さ `height`) に収まる、空でない矩形 (Lock と AddDirtyRect)。
 ///
 /// # 契約
-/// - 後: 左上が 0 以上、右下が面の中で、幅と高さが正なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_lock_rects)
+/// - 拒む: 左上が負か、右下が面の外か、幅か高さが正でなければ `None`
+/// - 後: 同じ座標の矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows) @kani(d3d9_lock_rects)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(&Rect<i32>, u32, u32) -> bool)]
-pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> bool {
-    let (Ok(right), Ok(bottom)) = (u32::try_from(rect.right), u32::try_from(rect.bottom)) else {
-        return false;
-    };
-    rect.left >= 0 && rect.top >= 0 && !rect.is_empty() && right <= width && bottom <= height
+#[flux_rs::spec(fn(&Rect<i32>, u32, u32) -> Option<Rect<u32>>)]
+pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
+    let side = |value: i32| u32::try_from(value).ok();
+    let inside = Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? };
+    (!inside.is_empty() && inside.right <= width && inside.bottom <= height).then_some(inside)
 }
 
 /// x87 の制御語 `control` の精度の欄 (8 と 9 の桁) を単精度の 0 にした語。
