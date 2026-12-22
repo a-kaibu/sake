@@ -25,6 +25,14 @@ build_timed() {
 }
 
 out="target/guest"
+# sake と rawread の実ホスト (rawread は製品と同じ依存でビルドし、sake を試験用の依存で作り直さない) は、ゲストの
+# ビルドと並べて作る。実機の比較は時刻を測るので、比べ始める前に終わるのを待つ。
+build_release() {
+    build_timed sake-release-build cargo build -q --locked --release -p sake-cli
+    build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
+}
+build_release &
+release=$!
 build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
@@ -46,6 +54,9 @@ if [ "${#guests[@]}" -eq 0 ]; then
 fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
 build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
+# 失敗しても実機の比較は続け、最後に失敗にする。
+released=0
+wait "$release" || released=$?
 failed=0
 
 # CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
@@ -66,7 +77,7 @@ sample_native_sleepgrid() {
     for sample in 1 2; do
         stdout="target/windows-sleepgrid-sample-$sample.txt"
         stderr="target/windows-sleepgrid-sample-$sample.err"
-        if code=$(timeout 10 target/debug/exit-code "$(exe_of sleepgrid)" "$stdout" "$stderr"); then
+        if code=$(timeout 10 target/debug/exit-code "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
             echo "Windows sleepgrid sample $sample (exit=$code):" >&2
             if diff -u guest/sleepgrid.golden "$stdout" >&2; then
                 echo "  stdout matches the reference" >&2
@@ -118,16 +129,16 @@ check() {
 
 # 一覧の実行ファイルの名前で動かす (ASCII でない名前のゲストもある。sake の試験も同じ名前を付ける)。
 exe_of() {
-    local name="$1"
+    local name="$1" dir="$2"
     if [ "${files[$name]}" != "$name.exe" ]; then
-        cp -f "$out/$name.exe" "$out/${files[$name]}"
+        cp -f "$dir/$name.exe" "$dir/${files[$name]}"
     fi
-    echo "$out/${files[$name]}"
+    echo "$dir/${files[$name]}"
 }
 
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
-        if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")"; then failed=1; fi
+        if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")"; then failed=1; fi
         continue
     fi
     # 待ちの格子と時計の関係のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
@@ -136,28 +147,50 @@ for name in "${guests[@]}"; do
         powercfg //requests >&2 || true
     fi
     set +e
-    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
-build_timed sake-release-build cargo build -q --locked --release -p sake-cli
-# rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。
-build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
-for name in "${guests[@]}"; do
-    if [ "$name" = rawread ]; then
-        if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
-        continue
-    fi
-    # 実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
-    if [ "${on_sake[$name]}" != sake ]; then continue; fi
-    set +e
-    # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
-    # shellcheck disable=SC2086
-    timeout 120 target/release/sake run "$(exe_of "$name")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
-    code=$?
-    set -e
-    check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"
+if [ "$released" != 0 ]; then
+    echo "sake の実ホストをビルドできない" >&2
+    exit 1
+fi
+if [[ " ${guests[*]} " == *" rawread "* ]] && ! python -B scripts/ci/rawread_replay.py "$(exe_of rawread "$out")" --host target/release/examples/rawread-host.exe; then failed=1; fi
+
+# 一覧を `workers` 本に分けた `worker` 番目を sake (実ホスト) で動かす。C:\ は実行ファイルのディレクトリなので、
+# 並べて動かすゲストが互いのファイルを見ないように、組ごとに自分の写しで動かす。
+workers=4
+run_on_sake() {
+    local worker="$1" at name code
+    local root="target/sake-guest-$worker"
+    rm -rf "$root"
+    cp -r "$out" "$root"
+    for ((at = worker; at < ${#guests[@]}; at += workers)); do
+        name="${guests[$at]}"
+        # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
+        if [ "$name" = rawread ] || [ "${on_sake[$name]}" != sake ]; then continue; fi
+        set +e
+        # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
+        # shellcheck disable=SC2086
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        code=$?
+        set -e
+        check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"
+    done
+    return "$failed"
+}
+# 実機の失敗は `failed` に残し、組の中は 0 から数える。
+native_failed=$failed
+failed=0
+runs=()
+for ((worker = 0; worker < workers; worker++)); do
+    run_on_sake "$worker" > "target/sake-worker-$worker.log" 2>&1 &
+    runs+=("$!")
 done
-exit "$failed"
+for worker in "${!runs[@]}"; do
+    wait "${runs[$worker]}" || failed=1
+    cat "target/sake-worker-$worker.log"
+done
+exit "$((failed | native_failed))"
