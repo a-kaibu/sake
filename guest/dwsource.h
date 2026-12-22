@@ -13,9 +13,11 @@ static BOOL source_shown;
 
 static HRESULT WINAPI source_query(void *self, const GUID *iid, void **got) {
     (void)self;
-    add("  source query ");
-    add_hex(iid->a, 8);
-    flush();
+    if (source_shown) {
+        add("  source query ");
+        add_hex(iid->a, 8);
+        flush();
+    }
     *got = NULL;
     return (HRESULT)0x80004002u;
 }

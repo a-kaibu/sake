@@ -48,7 +48,9 @@ static void mapped(const WCHAR *string, DWORD total, DWORD start, DWORD length, 
     add(" ");
     if (hr == 0) {
         add_font(font);
-        release(font);
+        if (font != NULL) {
+            release(font);
+        }
     } else {
         add_field("out=", (DWORD)font);
     }
