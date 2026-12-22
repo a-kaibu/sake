@@ -80,21 +80,21 @@ const fn stride(tag: Tag) -> u32 {
     }
 }
 
-/// `size` バイトの、印 `tag` の区画が、要素 `count` 個の署名として受けられる大きさか。
+/// 中身の先頭から入れ物の終わりまで `room` バイトある、印 `tag` の区画に、要素 `count` 個の署名が入るか。
 ///
 /// # 契約
-/// - 後: Windows は頭の 8 バイトを数えず、最後の要素の後ろの 8 バイトも求めないので、要素の大きさの和より 16 バイトまで短くてよい @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+/// - 後: 0 個ならいつも、1 個以上なら先頭の 2 語と要素が入れ物の終わりを越えなければ。Windows は区画の終わりは見ない @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数も大きさもどの値でも (64 ビットで比べるので溢れない)
 #[flux_rs::spec(fn(u32, [u8; _], usize) -> bool)]
-pub(super) const fn holds(count: u32, tag: Tag, size: usize) -> bool {
-    (count as u64).saturating_mul(stride(tag) as u64) <= (size as u64).saturating_add(16)
+pub(super) const fn holds(count: u32, tag: Tag, room: usize) -> bool {
+    count == 0 || (count as u64).saturating_mul(stride(tag) as u64).saturating_add(8) <= room as u64
 }
 
-/// 印 `tag` の署名の区画 `body` を読む。
+/// 印 `tag` の署名を、区画の先頭から入れ物の終わりまでの `body` から読む。
 ///
 /// # 契約
-/// - 拒む: 数が無いか、区画の外を指せば `None`
+/// - 拒む: 数が無いか、入れ物の外を指せば `None`
 /// - 後: 記録の順の要素。画素シェーダー (`pixel`) では、決まった意味の番号が 0 の要素の番号を名前から決める @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (壊れた区画を拒むのが仕事)

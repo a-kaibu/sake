@@ -160,6 +160,17 @@ impl Container {
         Body::new(rest.get(..host_len(chunk.size)).unwrap_or(rest), chunk.body)
     }
 
+    /// 区画 `chunk` の中身の先頭から、入れ物の終わりまで。
+    ///
+    /// # 契約
+    /// - 後: 後ろの区画も含む残り @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
+    #[flux_rs::spec(fn(&Self, Chunk) -> Body)]
+    pub(super) fn onward(&self, chunk: Chunk) -> Body<'_> {
+        Body::new(self.bytes.get(host_len(chunk.body)..).unwrap_or_default(), chunk.body)
+    }
+
     /// 区画 `chunk` の中身を、ゲストのメモリから読む。
     ///
     /// # 契約
