@@ -46,7 +46,7 @@ impl<E: Engine> Executor for Jit<E> {
     type Region = E::Region;
 
     fn begin(&mut self) -> E::Region {
-        self.0.forget::<Memory<'_>>();
+        self.0.forget();
         self.0.engine_mut().region()
     }
 

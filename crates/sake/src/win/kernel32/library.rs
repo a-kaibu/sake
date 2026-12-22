@@ -35,7 +35,7 @@ const MAX_NAME: usize = 260;
 pub(in crate::win) fn compared(name: &str) -> String {
     match name.strip_suffix('.') {
         Some(bare) => bare.to_ascii_lowercase(),
-        None => file_name(name),
+        None => file_name(name).into_owned(),
     }
 }
 

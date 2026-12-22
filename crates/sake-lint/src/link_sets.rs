@@ -16,10 +16,10 @@
 use crate::{Repo, Report, Rule};
 
 const CHAIN_MODULE: &str = "crates/sake-wasm/src/chain.rs";
-const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
-const CHAIN: &str = "crates/sake-wasm/src/dispatch/chain.rs";
+const DISPATCH: &str = "crates/sake-wasm/src/shelf.rs";
+const CHAIN: &str = "crates/sake-wasm/src/links.rs";
 /// 欄の式を使ってよいファイル。
-const SLOT_HOMES: [&str; 3] = ["crates/sake-wasm/src/abi.rs", CHAIN_MODULE, CHAIN];
+const SLOT_HOMES: [&str; 3] = ["crates/sake-wasm/src/abi/slot.rs", CHAIN_MODULE, CHAIN];
 /// つなぎの module が相方の欄を引く並び。
 const PARTNER: [&str; 3] = ["    body.instruction(&Instruction::LocalGet(SLOT));", "    body.instruction(&Instruction::I32Const(1));", "    body.instruction(&Instruction::I32Xor);"];
 /// 統括が欄を求める式。
@@ -64,6 +64,6 @@ pub(crate) const RULE: Rule = Rule {
         // 取り合われた組を毎回入れ替える。
         |repo| repo.edit(CHAIN, |text| text.replacen(RETRY, "if false {", 1)),
         // 実行器が自分で欄を決める。
-        |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("let slot = slot.index();", "let slot = abi::link_slot(start);", 1)),
+        |repo| repo.append("crates/sake-wasmi/src/machine.rs", "fn own(start: u32) -> u32 { sake_wasm::abi::link_slot(start) }\n"),
     ],
 };
