@@ -7,6 +7,7 @@ acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
 acm_adpcm_prompt	3	二つの圧縮、二つのチャンネルの数、全ての 0 でない周波数
 acm_details_sizes	1	値を持たない (二つの構造体の大きさは決まっている)
 acm_filled_over	1	二つの駆動部の書く欄の全ての値と有無
+acm_foreign_source	8	求めの全ての欄と有無、写す先の全ての大きさ
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドルと、三つの種類の組。表の引き方とゲストの読み書きを除く
 acm_ima_pack	4	全ての頭と全ての標本
 acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
