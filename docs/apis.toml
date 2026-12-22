@@ -7325,6 +7325,13 @@ unsupported = ["Gdi32Case::NotBrushOrPen"]
 verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, unrealize.pen"]
 
 [[api]]
+module = "hid"
+name = "HidD_GetHidGuid"
+contract = "HID の装置の種類の GUID {4D1E55B2-F16F-11CF-88CB-001111000030} を書く。最後のエラーは変えない。"
+unsupported = []
+verified = ["netmisc.golden: hid"]
+
+[[api]]
 module = "imm32"
 name = "ImmAssociateContext"
 contract = "自分のスレッドのウィンドウに NULL かスレッドの既定の入力文脈を付け、前の入力文脈を返す。付ける入力文脈が前と違うときだけ最後のエラーを 0 にし、同じなら変えない。ImmAssociateContext(NULL, NULL) は NULL で最後のエラーを変えない。"
@@ -7351,6 +7358,13 @@ name = "AreFileApisANSI"
 contract = "TRUE (sake は SetFileApisToOEM を持たない)。最後のエラーは変えない。"
 unsupported = []
 verified = ["sysmisc.golden: fileapis.ansi"]
+
+[[api]]
+module = "kernel32"
+name = "CancelIo"
+contract = "ファイルのハンドルなら TRUE で、最後のエラーを変えない (読み書きは済むまで待つので、待っている要求は無い)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::CancelConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["netmisc.golden: cancel.file, cancel.null, cancel.invalid, cancel.event"]
 
 [[api]]
 module = "kernel32"
@@ -9835,6 +9849,20 @@ verified = ["dragaccept.golden: on, on.again, off, off.again, framed.on, activat
 
 [[api]]
 module = "shell32"
+name = "SHGetFolderPathW"
+contract = "CSIDL の道筋を UTF-16 で書いて S_OK。最後のエラーは SHGetKnownFolderPath と同じ規則で、既定の道筋を尋ねる種類 1 は 0。知らない CSIDL は E_INVALIDARG で何も変えない。"
+unsupported = ["Shell32Case::FolderToken", "Shell32Case::UnmeasuredFolder", "Shell32Case::UnwritableBuffer"]
+verified = ["folderw.golden: personal, personal.create, personal.default, appdata, local_appdata, common_appdata, profile, windows, system, type", "oncefolderw.golden: folder.personal", "oncefolderc.golden: folder.create", "oncefolderd.golden: folder.common, folder.windows, folder.system, folder.profile, folder.local, folder.personal", "oncefoldere.golden: folder.common.create, folder.windows.create, folder.personal", "oncefolderp.golden: folder.common.create, folder.appdata.create"]
+
+[[api]]
+module = "shell32"
+name = "SHGetKnownFolderPath"
+contract = "フォルダーの道筋を CoTaskMemAlloc の UTF-16 で返して S_OK。最後のエラーは、フォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN、作る指定なら ERROR_ALREADY_EXISTS。知らない GUID は 0x80070002 で、道筋に NULL を書いて最後のエラーを 0 にする。"
+unsupported = ["Shell32Case::FolderFlags", "Shell32Case::FolderToken", "Shell32Case::HeapExhausted", "Shell32Case::UnmeasuredFolder", "Shell32Case::UnreadableFolderId", "Shell32Case::UnwritableOut"]
+verified = ["folderw.golden: locallow, locallow.again, documents, roaming, local, unknown, locallow.create", "oncefolderk.golden: known.documents, known.locallow", "oncefolderl.golden: known.locallow, known.documents"]
+
+[[api]]
+module = "shell32"
 name = "SHGetMalloc"
 contract = "S_OK を返し、ole32 の CoGetMalloc(1) と同じ一つの IMalloc を書く (何度呼んでも同じ)。最後のエラーは変えない。"
 unsupported = ["Ole32Case::NullOrUnwritableOut"]
@@ -9857,9 +9885,9 @@ verified = ["shfolder.golden: personal.hr, personal.idl, appdata.hr, appdata.idl
 [[api]]
 module = "shell32"
 name = "SHGetSpecialFolderPathA"
-contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN。"
+contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功した後の最後のエラーは、フォルダーの組のプロセスで初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。"
 unsupported = ["Shell32Case::UnmeasuredFolder", "Shell32Case::CreateFlag", "Shell32Case::UnwritableBuffer"]
-verified = ["krkrpaths.golden: personal, appdata"]
+verified = ["krkrpaths.golden: personal, appdata", "oncefoldera.golden: special.appdata", "oncefolders.golden: special.personal, special.appdata", "oncefolderb.golden: special.appdata", "oncefolderm.golden: special.appdata", "oncefolderv.golden: special.appdata", "oncefolderx.golden: version.size, special.appdata"]
 
 [[api]]
 module = "shell32"
@@ -10860,6 +10888,13 @@ verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread
 
 [[api]]
 module = "user32"
+name = "GetMessageExtraInfo"
+contract = "スレッドの、最後に取り出したメッセージの付け足しの値。投函とタイマのメッセージは 0、入力は SendInput の dwExtraInfo。何も取り出せない問い合わせと SendMessage は変えない。"
+unsupported = []
+verified = ["rawinput.golden: extra, extra.now, extra.after", "rawmsg.golden: extra.nothing, extra.noremove, extra.sent, extra.remove, extra.timer"]
+
+[[api]]
+module = "user32"
 name = "GetMonitorInfoA"
 contract = "画面 (0x00010001) でない値 (NULL・次の値も) は ERROR_INVALID_MONITOR_HANDLE で FALSE (cbSize より先)。cbSize 40 と 72 の他は ERROR_INVALID_PARAMETER で FALSE。画面の矩形、作業の領域 (SPI_GETWORKAREA と同じ)、MONITORINFOF_PRIMARY を書き、72 なら装置名 \"\\\\.\\DISPLAY1\" を NUL まで書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation。"
 unsupported = ["User32Case::UnmeasuredWorkArea"]
@@ -10885,6 +10920,34 @@ name = "GetPropA"
 contract = "大文字と小文字を区別しない名前かアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない)。グローバルのアトムの表に無い名前は ERROR_FILE_NOT_FOUND で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
 verified = ["atoms.golden: prop.get, prop.get.again, prop.atom.by_name, prop.atom.get, prop.missing, prop.int.get, prop.zero.get, prop.get.removed, prop.null.get"]
+
+[[api]]
+module = "user32"
+name = "GetQueueStatus"
+contract = "今列にある種類を上の 16 ビット、前に確かめた後で入った種類を下の 16 ビットで返し、尋ねた種類の下の印を消す。知らない旗は 0 と ERROR_INVALID_FLAGS。"
+unsupported = ["User32Case::UnmeasuredQueueStatus"]
+verified = ["rawinput.golden: queue.posted, queue.posted.again, queue.other, queue.bad, queue.empty", "rawmsg.golden: mouse.move"]
+
+[[api]]
+module = "user32"
+name = "GetRawInputData"
+contract = "WM_INPUT のハンドルの RAWINPUT か RAWINPUTHEADER を写して大きさを返す。NULL の入れ物なら要る大きさを書いて 0。次のメッセージを取り除いた後のハンドルは -1 と ERROR_INVALID_HANDLE、足りない大きさは -1 と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = ["User32Case::OtherThreadsRawInput", "User32Case::RawDataCommand", "User32Case::UnwritableOut"]
+verified = ["rawmsg.golden: query, short, input, header.query, previous, default, after", "rawinput.golden: data.none, data.header, data.command"]
+
+[[api]]
+module = "user32"
+name = "GetRawInputDeviceList"
+contract = "NULL の入れ物なら機器の数を書いて 0、足りれば RAWINPUTDEVICELIST を並べて数を返す。足りなければ要る数を書いて -1 と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = ["User32Case::RawDeviceSize", "User32Case::UnwritableOut"]
+verified = ["rawinput.golden: list.count, list.size, list.null, list.null.both, list.short"]
+
+[[api]]
+module = "user32"
+name = "GetRegisteredRawInputDevices"
+contract = "登録の数を書き、入れ物があれば RAWINPUTDEVICE を用途の順に並べる。"
+unsupported = ["User32Case::RawDeviceSize", "User32Case::UnwritableOut"]
+verified = ["rawinput.golden: registered.count, registered, usage, flags, target"]
 
 [[api]]
 module = "user32"
@@ -10920,6 +10983,13 @@ name = "GetThreadDesktop"
 contract = "プロセスのスレッドの番号なら、いつも同じデスクトップのハンドル。0 は NULL。どちらも最後のエラーは変えない。"
 unsupported = ["User32Case::DesktopOfOtherThread"]
 verified = ["deskname.golden: desktop.null, desktop.again, desktop.error, desktop.no_thread, desktop.no_thread.error"]
+
+[[api]]
+module = "user32"
+name = "GetUpdateRect"
+contract = "更新の領域を囲む矩形を書いて TRUE、無ければ 0 の矩形を書いて FALSE。最後のエラーは変えない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::UnwritableRect", "User32Case::UpdateRectErase"]
+verified = ["rawinput.golden: update, left, top, right, bottom"]
 
 [[api]]
 module = "user32"
@@ -11039,6 +11109,13 @@ name = "IsRectEmpty"
 contract = "幅か高さが 0 か負なら TRUE。NULL なら TRUE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]
 verified = ["gdirect.golden: isempty.yes, isempty.no, isempty.w0, isempty.neg, null.isempty"]
+
+[[api]]
+module = "user32"
+name = "IsTouchWindow"
+contract = "登録したウィンドウなら旗を書いて TRUE、していなければ旗に触れず FALSE。最後のエラーは変えない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::UnwritableTouchFlags"]
+verified = ["rawinput.golden: touch.is.before, touch.is"]
 
 [[api]]
 module = "user32"
@@ -11321,6 +11398,27 @@ verified = ["delphiapp.golden: format.high, format.again, format.message, format
 
 [[api]]
 module = "user32"
+name = "RegisterDeviceNotificationW"
+contract = "登録ごとに違うハンドルを返し、最後のエラーを 0 にする。受け手と絞り込みの大きさは確かめない。種類 0 から 4 は ERROR_INVALID_DATA、旗の下の 2 ビットが 3 なら ERROR_INVALID_FLAGS、NULL の絞り込みは ERROR_INVALID_PARAMETER。"
+unsupported = ["User32Case::NoticeFlags", "User32Case::NoticeHandlesExhausted", "User32Case::NoticeKind", "User32Case::UnreadableNoticeFilter"]
+verified = ["rawinput.golden: notify.class, notify.all, notify.window.null, notify.window.bad, notify.filter.null, notify.size, notify.size28, notify.type, notify.flags", "frompt.golden: notify.type, notify.size, notify.flags"]
+
+[[api]]
+module = "user32"
+name = "RegisterRawInputDevices"
+contract = "用途ごとの登録を替える。RIDEV_REMOVE は取り除く。使えない組は何も変えずに FALSE と、組ごとの最後のエラー。"
+unsupported = ["User32Case::ManyRawDevices", "User32Case::UnreadableRawDevices", "User32Case::OtherProcessWindow", "User32Case::UnmeasuredRawFlags", "User32Case::RawPageOnlyInput", "User32Case::RawSinkInBackground", "User32Case::RawWithoutFocus"]
+verified = ["rawinput.golden: raw.mouse, raw.mouse.window, raw.keyboard, raw.joystick, raw.pad, raw.sink.null, raw.nolegacy, raw.remove.window, raw.remove, raw.remove.again, raw.page0, raw.usage0, raw.page.only, raw.page.only.remove, raw.flags, raw.count0, raw.size, raw.window, raw.null, raw.keyboard.remove, raw.joystick.remove, raw.pad.remove"]
+
+[[api]]
+module = "user32"
+name = "RegisterTouchWindow"
+contract = "ウィンドウにタッチの旗を残して TRUE (登録し直すと置き換わる)。知らない旗は ERROR_INVALID_FLAGS、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::FineTouch", "User32Case::MissingWindow"]
+verified = ["rawinput.golden: touch, touch.again, touch.flags, touch.null, touch.bad"]
+
+[[api]]
+module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
 unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
@@ -11421,7 +11519,7 @@ verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.aga
 module = "user32"
 name = "SetCursorPos"
 contract = "画面 (1024×768) の中へ切り詰めてカーソルを動かし、下のウィンドウへ WM_MOUSEMOVE を積んで TRUE。"
-unsupported = ["User32Case::SetCursorPosSameSpot"]
+unsupported = []
 verified = ["input.golden: cursor.set, cursor.x, cursor.y"]
 
 [[api]]
@@ -11458,6 +11556,13 @@ name = "SetMenuItemInfoA"
 contract = "MF_BYCOMMAND で位置の順にサブメニューの中を先に探した番号の項目の、MF_BYPOSITION でその位置の項目の印を、MIIM_STATE の fState の MFS_CHECKED にして TRUE。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない)。"
 unsupported = ["User32Case::PositionOutOfRange", "User32Case::IndexOver16Bits", "User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuStateMask", "User32Case::OtherMenuState", "User32Case::GrayItem"]
 verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain, set.nested, set.nested_check, set.top, set.missing, set.bad, size.48, size.0, size.43, size.49, size.100, dup.check, window.nested, window.top"]
+
+[[api]]
+module = "user32"
+name = "SetMessageExtraInfo"
+contract = "付け足しの値を替え、前の値を返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["rawinput.golden: extra.set"]
 
 [[api]]
 module = "user32"
@@ -11641,10 +11746,38 @@ verified = ["window.golden: unregister"]
 
 [[api]]
 module = "user32"
+name = "UnregisterDeviceNotification"
+contract = "登録を取り除いて TRUE。NULL と、取り除いたハンドルは FALSE。"
+unsupported = ["User32Case::ForeignNotice"]
+verified = ["rawinput.golden: notify.remove, notify.remove.one, notify.remove.null"]
+
+[[api]]
+module = "user32"
+name = "UnregisterTouchWindow"
+contract = "タッチの旗を消して TRUE (登録していなくても)。最後のエラーは変えない。"
+unsupported = ["User32Case::MissingWindow"]
+verified = ["rawinput.golden: touch.remove, touch.remove.before"]
+
+[[api]]
+module = "user32"
 name = "UpdateWindow"
 contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残る)。無ければ何も送らずに TRUE。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
 verified = ["gui.golden: update, update.again, apart.update", "enddisp.golden: update", "endstray.golden: first, second, rest"]
+
+[[api]]
+module = "user32"
+name = "ValidateRect"
+contract = "矩形 (NULL なら全て) を更新の領域から除いて TRUE。最後のエラーは変えない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::UnreadableRect", "User32Case::ValidateEverything"]
+verified = ["rawinput.golden: validate.hidden, validate.clean, validate.part, validate.all, validate.bad"]
+
+[[api]]
+module = "user32"
+name = "WindowFromPoint"
+contract = "画面の点の下の、見えて使えるウィンドウを、前から、子を親より先に探して返す (無ければ NULL)。呼んだスレッドのウィンドウには WM_NCHITTEST を送り、HTTRANSPARENT なら次へ移る。最後のエラーは変えない。"
+unsupported = ["User32Case::DisabledTopLevelHit", "User32Case::HitTransparent"]
+verified = ["frompt.golden: client, caption, nowhere, error, transparent, second", "rawinput.golden: from.hidden, from.inside, from.corner, from.last, from.right, from.outside"]
 
 [[api]]
 module = "user32"
@@ -11685,28 +11818,28 @@ verified = ["uxtheme.golden: IsThemeActive", "uxthemev6.golden: IsThemeActive"]
 module = "version"
 name = "GetFileVersionInfoA"
 contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。 他のファイルは全体を読んで同じ規則で答え、版の情報の無いイメージは 0 と ERROR_RESOURCE_TYPE_NOT_FOUND (0x715)、イメージでないファイルと空のファイルは 0 と ERROR_RESOURCE_DATA_NOT_FOUND (0x714)。 失敗では入れ物に触らない。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
 verified = ["krkrpaths.golden: info, info.error, small, small.error", "verother.golden: copy.info, dll.info, bare.info, text.info, mz.info, empty.info"]
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoSizeA"
 contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。ハンドルの出力が NULL なら書かずに同じ答え。 他のファイルは全体を読んで同じ規則で答え、版の情報の無いイメージは 0 と ERROR_RESOURCE_TYPE_NOT_FOUND (0x715)、イメージでないファイルと空のファイルは 0 と ERROR_RESOURCE_DATA_NOT_FOUND (0x714)。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
 verified = ["krkrpaths.golden: size, missing.size, null_handle.size, null_handle.missing", "verother.golden: copy.size, dll.size, bare.size, text.size, mz.size, empty.size"]
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoSizeW"
 contract = "GetFileVersionInfoSizeA と同じ答え (名前は UTF-16)。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
 verified = ["verw.golden: own.size, own_null.size, missing.size"]
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoW"
 contract = "入れ物が GetFileVersionInfoSizeW の大きさなら、GetFileVersionInfoA と同じく先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::TruncatingBuffer", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
 verified = ["verinfow.golden: info.ok"]
 
 [[api]]
@@ -11714,7 +11847,7 @@ module = "version"
 name = "VerQueryValueA"
 contract = "道筋を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は ANSI の写しを資源の長さ + 4 + 木の中の値の位置へ書いてその位置と wValueLength (終わりの 0 を含む文字数) を出力に書き、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND、値の出力は触らない。"
 unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::EmptyOrNonAsciiValue", "VersionCase::ValuePosition", "VersionCase::UnwritableBuffer", "VersionCase::UnwritableValueOut"]
-verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing"]
+verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing", "oncefolderq.golden: version.root, version.missing"]
 
 [[api]]
 module = "version"
@@ -11722,6 +11855,13 @@ name = "VerQueryValueW"
 contract = "道筋 (UTF-16、ASCII の文字) を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は木の中の UTF-16 の値の位置と wValueLength (終わりの 0 を含む文字数) を出力に書き (入れ物には何も書かない)、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND。"
 unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::ValuePosition", "VersionCase::UnwritableValueOut"]
 verified = ["verinfow.golden: root.ok, translation.ok, file_version.ok, product_lower.ok, missing.ok, after_query.same_as_a"]
+
+[[api]]
+module = "winhttp"
+name = "WinHttpGetIEProxyConfigForCurrentUser"
+contract = "設定を変えていない利用者の設定 (自動検出 TRUE、三つの文字列 NULL) を書いて TRUE、最後のエラーを 0 にする。NULL の受け取り先は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = ["WinhttpCase::UnwritableConfig"]
+verified = ["netmisc.golden: proxy, proxy.again, proxy.null"]
 
 [[api]]
 module = "winmm"
@@ -11858,6 +11998,13 @@ verified = ["mmtimer.golden: set.delay0, set.delay_large, set.resolution_large, 
 
 [[api]]
 module = "winmm"
+name = "waveInGetNumDevs"
+contract = "録音の装置は無いので 0。プロセスで初めの装置の数の問い合わせは最後のエラーを 0 にし、以後は変えない。"
+unsupported = []
+verified = ["netmisc.golden: wavein.small, wavein.again", "oncewavein.golden: in, out"]
+
+[[api]]
+module = "winmm"
 name = "waveOutClose"
 contract = "列にバッファが残れば WAVERR_STILLPLAYING。閉じて WOM_CLOSE を通知し、通知のスレッドを終える。閉じた装置は MMSYSERR_INVALHANDLE。"
 unsupported = []
@@ -11873,9 +12020,9 @@ verified = ["wavetext.golden: error, short, one, zero, null, null.zero"]
 [[api]]
 module = "winmm"
 name = "waveOutGetNumDevs"
-contract = "仮想の出力装置 (Options の speakers が Virtual) なら 1、装置が無ければ (None) 0。"
+contract = "仮想の出力装置 (Options の speakers が Virtual) なら 1、装置が無ければ (None) 0。プロセスで初めの装置の数の問い合わせは最後のエラーを 0 にする。"
 unsupported = []
-verified = ["gui.golden: sound.devices"]
+verified = ["gui.golden: sound.devices", "oncewavein.golden: out, in"]
 
 [[api]]
 module = "winmm"

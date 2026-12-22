@@ -6,6 +6,7 @@ pub(super) mod affinity;
 pub mod atoms;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
+mod cancelio;
 pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
@@ -187,7 +188,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -222,6 +223,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &heap::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &cancelio::APIS,
     &localename::APIS,
     &lstr::APIS,
     &mapping::APIS,

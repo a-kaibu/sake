@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, ddraw, dsound, dxgi, kernel32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, comctl32, user32, ddraw, dsound, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -58,6 +58,7 @@ pub(super) struct Parked {
     pub(super) dxgi: dxgi::Dxgi,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
+    pub(super) shell32: shell32::Shell32,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
     pub(super) uxtheme: uxtheme::Uxtheme,
@@ -80,6 +81,7 @@ impl Parked {
             dxgi: dxgi::Dxgi::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
+            shell32: shell32::Shell32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
@@ -106,6 +108,7 @@ impl Windows {
         core::mem::swap(&mut self.dxgi, &mut parked.dxgi);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
+        core::mem::swap(&mut self.shell32, &mut parked.shell32);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
@@ -216,6 +219,7 @@ impl Windows {
         if self.core.process == process {
             self.switch_to(root)?;
         }
+        self.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
             self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
         }

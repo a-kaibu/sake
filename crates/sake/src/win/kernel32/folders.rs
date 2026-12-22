@@ -70,13 +70,27 @@ const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDO
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
     for parts in SYSTEM_DIRS {
-        let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-        match env.host.change(&path, Change::CreateTree) {
-            Ok(()) | Err(StorageError::AlreadyExists) => {}
-            Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-        }
+        present(env, parts)?;
     }
     Ok(())
+}
+
+/// C: の `parts` のディレクトリを、上のディレクトリも一緒に、無ければ記憶域に作る。
+///
+/// # 契約
+/// - 拒む: 既にある以外の記憶域の失敗なら `End`
+/// - 後: 記憶域にその名前のものがある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 上のディレクトリだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (記憶域に渡すだけ)
+#[flux_rs::spec(fn(&mut Env, &[&str]) -> Result<(), End>)]
+pub(in crate::win) fn present(env: &mut Env<'_>, parts: &[&str]) -> Result<(), End> {
+    let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+    match env.host.change(&path, Change::CreateTree) {
+        Ok(()) | Err(StorageError::AlreadyExists) => Ok(()),
+        Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
 }
 
 /// ディレクトリの属性。

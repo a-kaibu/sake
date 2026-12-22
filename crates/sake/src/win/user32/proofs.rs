@@ -569,3 +569,14 @@ fn user_fit_size() {
         Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
     }
 }
+
+/// WM_NCHITTEST の答えの分け方: HTTRANSPARENT (-1) だけが次のウィンドウへ移る `Transparent`、HTCLIENT (1) だけが `Client`。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hit_results() {
+    let result: u32 = kani::any();
+    let hit = super::hit::Hit::of(result);
+    assert_eq!(hit == super::hit::Hit::Transparent, result == u32::MAX);
+    assert_eq!(hit == super::hit::Hit::Client, result == 1);
+    assert_eq!(hit.code(), result);
+}

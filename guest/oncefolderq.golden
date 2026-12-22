@@ -1,0 +1,5 @@
+version.root value=0x00000001 error=0x00000000
+version.missing value=0x00000000 error=0x00000715
+folder.personal value=0x00000000 error=0x00000000
+folder.personal value=0x00000000 error=0x000003f0
+known.locallow value=0x00000000 error=0x00000000

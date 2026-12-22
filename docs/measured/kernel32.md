@@ -9,6 +9,13 @@
 - lstrcmpiA の確かめ: "Symbol" と "ＭＳ ゴシック" は greater、"メイリオ"・"游ゴシック"・"ＳＹＭＢＯＬ" は less、"ア" と "ｱ" は greater、"Arial" と "Ａrial" は less。主の重みが同じ組 (後の 3 つ) は後の重み (幅・かなの種類) で決まり、それは測っていない。
 - sake は主の重みの列が違う組 (区切り 01 は主の重みのバイトより小さいので、短い方が他方の先頭なら短い方が先) だけを答え、主の重みが同じか、繰り返しの文字で切れた所までで決まらない組は止める。
 
+## CancelIo (guest/netmisc.golden、808、2026-12-22、体験版 35b2)
+
+ファイルなら待っている要求が無くても TRUE で、最後のエラーを
+変えない。NULL・INVALID_HANDLE_VALUE・ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。
+
+sake のファイルの読み書きは済むまで呼んだスレッドを待たせるので、CancelIo を呼んだスレッドが出して待っている要求は無い。
+
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。

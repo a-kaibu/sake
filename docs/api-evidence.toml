@@ -865,10 +865,22 @@ clauses = []
 kani = "gdi_text_length"
 
 [[check]]
+apis = ["hid!HidD_GetHidGuid"]
+clauses = []
+kani = "hid_interface_guid"
+domain = "書く 16 バイト"
+
+[[check]]
 apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseContext"]
 clauses = []
 kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
+
+[[check]]
+apis = ["kernel32!CancelIo"]
+clauses = []
+kani = "cancel_targets"
+domain = "ハンドルの種類ごとの答え"
 
 [[check]]
 apis = ["kernel32!CancelWaitableTimer"]
@@ -2058,6 +2070,18 @@ kani = "user_accept_files_style"
 domain = "DragAcceptFiles の拡張様式"
 
 [[check]]
+apis = ["shell32!SHGetFolderPathW"]
+clauses = []
+kani = "shell32_folder_numbers"
+domain = "CSIDL とフォルダーの対応"
+
+[[check]]
+apis = ["shell32!SHGetKnownFolderPath", "shell32!SHGetFolderPathW", "shell32!SHGetSpecialFolderPathA"]
+clauses = []
+kani = "shell32_folder_errors"
+domain = "成功した後の最後のエラー"
+
+[[check]]
 apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
 clauses = []
 kani = "shell_item_kinds"
@@ -2534,6 +2558,30 @@ test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
 
 [[check]]
+apis = ["user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
+clauses = []
+kani = "user_message_extra"
+domain = "付け足しの値の入れ替え"
+
+[[check]]
+apis = ["user32!GetQueueStatus"]
+clauses = []
+kani = "user_queue_status_flags"
+domain = "旗の受け方と答えの上下の 16 ビット"
+
+[[check]]
+apis = ["user32!GetRawInputData"]
+clauses = []
+kani = "raw_data_answers"
+domain = "大きさの答えと最後のエラー"
+
+[[check]]
+apis = ["user32!GetRawInputDeviceList"]
+clauses = []
+kani = "raw_handles"
+domain = "WM_INPUT のハンドルと機器の番号。数と入れ物の答えは guest/rawinput.c の縦断試験"
+
+[[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
 clauses = []
 kani = "user_system_menu_items"
@@ -2736,10 +2784,34 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
 
 [[check]]
+apis = ["user32!RegisterDeviceNotificationW", "user32!UnregisterDeviceNotification"]
+clauses = []
+kani = "device_notice_answers"
+domain = "種類と旗ごとの答え"
+
+[[check]]
+apis = ["user32!RegisterRawInputDevices", "user32!GetRegisteredRawInputDevices"]
+clauses = []
+kani = "raw_registration_rules"
+domain = "登録を受けるか、最後のエラー、残る登録"
+
+[[check]]
+apis = ["user32!RegisterTouchWindow", "user32!UnregisterTouchWindow", "user32!IsTouchWindow"]
+clauses = []
+kani = "touch_flags"
+domain = "旗の受け方"
+
+[[check]]
 apis = ["user32!SendMessageA", "user32!SendNotifyMessageA"]
 clauses = []
 kani = "user_cross_process_message"
 domain = "別のプロセスへ送れるメッセージ sendable の番号と同じプロセスかの全ての値 (SendMessageA と SendNotifyMessageA が別のスレッドへ送る前に確かめる)。段を積むことと受け手の手続きへ渡る順は guest/childproc.c と guest/notify.c の縦断試験。"
+
+[[check]]
+apis = ["user32!SetCursorPos"]
+clauses = []
+kani = "user_cursor_on_screen"
+domain = "画面の内へ収める点"
 
 [[check]]
 apis = ["user32!SetMenu"]
@@ -2830,6 +2902,18 @@ kani = "user_paint_erase_left"
 domain = "WM_PAINT の手続きの後に消去を送るか。送る順とメッセージの引数を除く"
 
 [[check]]
+apis = ["user32!ValidateRect", "user32!GetUpdateRect"]
+clauses = []
+kani = "gdi_region_remove"
+domain = "更新の領域から除いた残り"
+
+[[check]]
+apis = ["user32!WindowFromPoint"]
+clauses = []
+kani = "user_hit_results"
+domain = "WM_NCHITTEST の答えの分け方"
+
+[[check]]
 apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
@@ -2854,10 +2938,22 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["winhttp!WinHttpGetIEProxyConfigForCurrentUser"]
+clauses = []
+kani = "winhttp_config_bytes"
+domain = "書く 16 バイト"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!waveInGetNumDevs", "winmm!waveOutGetNumDevs"]
+clauses = []
+kani = "winmm_first_count"
+domain = "初めの装置の数の問い合わせか"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]

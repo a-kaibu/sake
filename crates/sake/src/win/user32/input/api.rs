@@ -17,6 +17,7 @@ use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
+use crate::win::user32::input::raw::Origin;
 use crate::win::user32::msg::{post, read_msg};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Message, Point};
@@ -59,6 +60,8 @@ const INPUT_KEYBOARD: u32 = 1;
 const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 const KEYEVENTF_UNICODE: u32 = 0x0004;
+/// 相対の動き (MOUSEEVENTF_MOVE)。
+const MOUSEEVENTF_MOVE: u32 = 0x0001;
 /// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
 const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
     (0x0002, Some((Button::Left, true))),
@@ -475,8 +478,8 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
 }
 
 /// # 契約
-/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
+/// - 拒む: [`input::place_cursor`] の拒むもの
+/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) WM_MOUSEMOVE を積んで TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
@@ -484,15 +487,8 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
-    if ctx.dll().desktop.cursor == (Point { x, y }) {
-        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
-        if ctx.dll().window_at(Point { x, y }).is_none() {
-            return Ok(Reply::Return(TRUE));
-        }
-        return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
-    }
     let (user, _, env) = ctx.parts();
-    input::move_cursor(user, env, x, y)?;
+    input::place_cursor(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -547,16 +543,31 @@ struct KeybdInput {
 
 /// MOUSEINPUT (INPUT の 4 バイト目から)。dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
 struct MouseInput {
+    dx: i32,
+    dy: i32,
     data: u32,
     flags: u32,
     time: u32,
 }
 
 /// INPUT の種類と中身。
-enum RawInput {
+enum SentInput {
     Keyboard(KeybdInput),
     Mouse(MouseInput),
     Other,
+}
+
+/// SendInput の出来事一つ。
+enum Sent {
+    /// 機器と同じ出来事。
+    Event(InputEvent),
+    /// 注入するときのカーソルからの動き (MOUSEEVENTF_MOVE)。
+    MoveBy {
+        /// 横。
+        dx: i32,
+        /// 縦。
+        dy: i32,
+    },
 }
 
 /// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
@@ -567,32 +578,32 @@ enum RawInput {
 /// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> RawInput)]
-const fn raw_input(words: [u32; 7]) -> RawInput {
-    let [kind, first, second, third, fourth, fifth, _sixth] = words;
+#[flux_rs::spec(fn([u32; 7]) -> SentInput)]
+const fn sent_input(words: [u32; 7]) -> SentInput {
+    let [kind, first, second, third, fourth, fifth, _extra] = words;
     match kind {
         INPUT_KEYBOARD => {
             let [vk0, vk1, scan0, scan1] = first.to_le_bytes();
-            RawInput::Keyboard(KeybdInput { vk: u16::from_le_bytes([vk0, vk1]), scan: u16::from_le_bytes([scan0, scan1]), flags: second, time: third })
+            SentInput::Keyboard(KeybdInput { vk: u16::from_le_bytes([vk0, vk1]), scan: u16::from_le_bytes([scan0, scan1]), flags: second, time: third })
         }
-        INPUT_MOUSE => RawInput::Mouse(MouseInput { data: third, flags: fourth, time: fifth }),
-        _ => RawInput::Other,
+        INPUT_MOUSE => SentInput::Mouse(MouseInput { dx: first.cast_signed(), dy: second.cast_signed(), data: third, flags: fourth, time: fifth }),
+        _ => SentInput::Other,
     }
 }
 
 /// INPUT 一つを出来事にする。
 ///
 /// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
-/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール)
+/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールか 0 でない相対の動きの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
+/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール、動き)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> Result<InputEvent, End>)]
-fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
+#[flux_rs::spec(fn([u32; 7]) -> Result<Sent, End>)]
+fn input_event(words: [u32; 7]) -> Result<Sent, End> {
     const API: &str = "SendInput";
-    match raw_input(words) {
-        RawInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
+    match sent_input(words) {
+        SentInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
             if time != 0 {
                 return Err(unsupported(API, User32Case::TimedInput));
             }
@@ -604,25 +615,28 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
                 if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
                     return Err(unsupported(API, User32Case::UnicodeWithVirtualKey));
                 }
-                return Ok(InputEvent::Text { unit: scan, down });
+                return Ok(Sent::Event(InputEvent::Text { unit: scan, down }));
             }
             let vk = u8::try_from(vk).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
             let code = u8::try_from(scan).map_err(|_| unsupported(API, User32Case::ScanCodeOver8Bits))?;
-            Ok(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down })
+            Ok(Sent::Event(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down }))
         }
-        RawInput::Mouse(MouseInput { data, flags, time }) => {
+        SentInput::Mouse(MouseInput { dx, dy, data, flags, time }) => {
             if time != 0 {
                 return Err(unsupported(API, User32Case::TimedInput));
+            }
+            if flags == MOUSEEVENTF_MOVE && (dx, dy) != (0, 0) {
+                return Ok(Sent::MoveBy { dx, dy });
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
             match (found.next(), found.next(), flags & !known) {
-                (Some((_, Some((button, down)))), None, 0) => Ok(InputEvent::Button { button: *button, down: *down }),
-                (Some((_, None)), None, 0) => Ok(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? }),
+                (Some((_, Some((button, down)))), None, 0) => Ok(Sent::Event(InputEvent::Button { button: *button, down: *down })),
+                (Some((_, None)), None, 0) => Ok(Sent::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? })),
                 (_, _, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
             }
         }
-        RawInput::Other => Err(unsupported(API, User32Case::OtherInputType)),
+        SentInput::Other => Err(unsupported(API, User32Case::OtherInputType)),
     }
 }
 
@@ -650,11 +664,21 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
-        events.push(input_event(words)?);
+        // dwExtraInfo は KEYBDINPUT では 5 語目、MOUSEINPUT では 7 語目にある。
+        let [kind, _, _, _, key_extra, _, mouse_extra] = words;
+        let extra = if kind == INPUT_KEYBOARD { key_extra } else { mouse_extra };
+        events.push((input_event(words)?, Origin::Sent(extra)));
     }
-    for event in events {
+    for (event, origin) in events {
         let (user, _, env) = ctx.parts();
-        input::inject_event(user, env, event)?;
+        let event = match event {
+            Sent::Event(event) => event,
+            Sent::MoveBy { dx, dy } => {
+                let from = user.desktop.cursor;
+                InputEvent::Move { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }
+            }
+        };
+        input::inject_event(user, env, event, origin)?;
     }
     Ok(Reply::Return(count))
 }

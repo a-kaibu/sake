@@ -1,6 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
 AreFileApisANSI@0
+CancelIo@4
 CancelWaitableTimer@4
 CloseHandle@4
 CompareFileTime@8

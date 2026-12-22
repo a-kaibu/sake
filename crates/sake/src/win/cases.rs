@@ -30,6 +30,7 @@ pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
 pub use super::shcore::cases::ShcoreCase;
+pub use super::winhttp::cases::WinhttpCase;
 pub use super::comctl32::cases::Comctl32Case;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
@@ -130,6 +131,8 @@ pub enum Case {
     Combase(CombaseCase),
     /// shcore の使い方。
     Shcore(ShcoreCase),
+    /// winhttp の使い方。
+    Winhttp(WinhttpCase),
     /// comctl32 の使い方。
     Comctl32(Comctl32Case),
     /// ws2_32 の使い方。

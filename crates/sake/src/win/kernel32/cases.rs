@@ -221,6 +221,7 @@ cases! {
         ProfileUnicodeFile = "Unicode の印で始まる初期化ファイル",
         ProfileZeroSize = "初期化ファイルの答えの大きさ 0 の入れ物",
         ReadConsoleOutput = "コンソールの出力からの読み出し",
+        CancelConsole = "コンソールのハンドルへの CancelIo (Windows で測っていない)",
         RegistryKeyHandle = "レジストリのキー・デスクトップ・ウィンドウステーションのハンドル",
         ReinitializeWaitedCriticalSection = "スレッドが待っているクリティカルセクションの初期化し直し",
         RelocatedWritablePage = "DYNAMIC_BASE の印の無いイメージを動かして書き換えた書き込めるページ",

@@ -2824,3 +2824,103 @@ golden = true
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "rawinput"
+about = "生の入力・装置の知らせ・タッチ・更新の領域・WindowFromPoint のゲスト (`guest/rawinput.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "rawmsg"
+about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "frompt"
+about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "folderw"
+about = "特別なフォルダーの UTF-16 の道筋のゲスト (`guest/folderw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "netmisc"
+about = "HidD_GetHidGuid・CancelIo・waveInGetNumDevs・WinHTTP のプロキシの設定のゲスト (`guest/netmisc.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncewavein"
+about = "waveOutGetNumDevs の後の waveInGetNumDevs の最後のエラーのゲスト (`guest/oncewavein.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderw"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetFolderPathW の文書) の最後のエラーのゲスト (`guest/oncefolderw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderc"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (作る指定) の最後のエラーのゲスト (`guest/oncefolderc.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefoldera"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetSpecialFolderPathA) の最後のエラーのゲスト (`guest/oncefoldera.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderk"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetKnownFolderPath の文書) の最後のエラーのゲスト (`guest/oncefolderk.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderl"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (LocalLow) の最後のエラーのゲスト (`guest/oncefolderl.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderp"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (全員のデータ) の最後のエラーのゲスト (`guest/oncefolderp.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderv"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (無いファイルの版の情報の後) の最後のエラーのゲスト (`guest/oncefolderv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderm"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (mpr を取り込む実行ファイル) の最後のエラーのゲスト (`guest/oncefolderm.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolders"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetSpecialFolderPathA の文書) の最後のエラーのゲスト (`guest/oncefolders.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderx"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (版の資源の無い実行ファイルの問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderx.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderb"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (version と mpr を取り込む実行ファイル) の最後のエラーのゲスト (`guest/oncefolderb.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderd"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (利用者のものでないフォルダーの二度の問い合わせ) の最後のエラーのゲスト (`guest/oncefolderd.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefoldere"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (作る指定の後の、利用者のものでないフォルダー) の最後のエラーのゲスト (`guest/oncefoldere.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderq"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (子の無い版の情報の名前の問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderq.c`、体験版 35b2)。"
+golden = true

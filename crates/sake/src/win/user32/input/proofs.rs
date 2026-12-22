@@ -76,3 +76,18 @@ fn user_scan_events() {
     }
     assert_eq!(scans.since(since).get(usize::from(index)), Some(&expected));
 }
+
+/// 画面の内へ収めた点は画面の内にあり、内の点は動かず、外の軸は近い端になる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cursor_on_screen() {
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    let at = super::on_screen(x, y);
+    let screen = crate::win::user32::monitors::screen();
+    assert!(screen.contains(at.x, at.y));
+    if screen.contains(x, y) {
+        assert_eq!((at.x, at.y), (x, y));
+    }
+    assert!(x >= 0 || at.x == 0);
+    assert!(y < screen.bottom || at.y == screen.bottom - 1);
+}

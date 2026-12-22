@@ -58,6 +58,12 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+mod frompoint;
+mod notices;
+mod rawinput;
+mod status;
+mod touch;
+mod validate;
 pub(super) mod charprev;
 pub(in crate::win) mod caption;
 pub(crate) mod dialog;
@@ -214,6 +220,8 @@ pub struct Window {
     pub deactivations: u64,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
+    /// タッチの入力を受ける登録の旗 (RegisterTouchWindow)。
+    pub touch: Option<u32>,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -291,6 +299,8 @@ pub struct Local {
     pub classes: BTreeMap<u16, Class>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// 装置の知らせの登録。
+    notices: notices::Notices,
 }
 
 /// user32 の状態。
@@ -335,6 +345,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// プロセスごとの、生の入力の機器の登録。
+    pub(in crate::win) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
     next_atom: u16,
@@ -613,7 +625,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 41] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 47] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -655,6 +667,12 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 41] = [
     &spi::APIS,
     &syscolor::APIS,
     &wintext::APIS,
+    &frompoint::APIS,
+    &notices::APIS,
+    &rawinput::APIS,
+    &status::APIS,
+    &touch::APIS,
+    &validate::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for User {}

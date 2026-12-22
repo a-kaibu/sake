@@ -60,6 +60,8 @@ pub enum Dll {
     Dxgi,
     /// GDI。
     Gdi32,
+    /// 人が触る装置。
+    Hid,
     /// プロセス・スレッド・メモリ・ファイル。
     Kernel32,
     /// ネットワークの資源。
@@ -78,6 +80,8 @@ pub enum Dll {
     User32,
     /// ファイルの版の情報。
     Version,
+    /// HTTP。
+    Winhttp,
     /// 音・時計・ジョイスティック・MCI。
     Winmm,
     /// Windows ソケット。
@@ -92,7 +96,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 24] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 26] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -111,6 +115,7 @@ impl Dll {
             Dll::Dsound => "dsound",
             Dll::Dxgi => "dxgi",
             Dll::Gdi32 => "gdi32",
+            Dll::Hid => "hid",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
             Dll::Ole32 => "ole32",
@@ -120,6 +125,7 @@ impl Dll {
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
             Dll::Version => "version",
+            Dll::Winhttp => "winhttp",
             Dll::Winmm => "winmm",
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
@@ -148,6 +154,7 @@ impl Dll {
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Dxgi => &super::dxgi::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
+            Dll::Hid => &super::hid::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
@@ -157,6 +164,7 @@ impl Dll {
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
+            Dll::Winhttp => &super::winhttp::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,

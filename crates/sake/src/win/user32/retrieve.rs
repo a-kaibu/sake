@@ -14,6 +14,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 use super::hit::{Fate, Hit};
+use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
@@ -111,14 +112,31 @@ impl Retrieve {
     }
 }
 
+/// 取り出したメッセージと一緒に列へ覚えるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Carried {
+    /// 付け足しの値 (GetMessageExtraInfo)。
+    extra: u32,
+    /// 取り除いた WM_INPUT のハンドルと中身 (GetRawInputData)。
+    raw: Option<(u32, Raw)>,
+}
+
+/// 入力でないメッセージ: 付け足しの値は 0 (guest/rawmsg.golden の extra.noremove・extra.remove・extra.timer)。
+const PLAIN: Carried = Carried { extra: 0, raw: None };
+
 /// 取り出したメッセージを書いて返す。書けなければ例外。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 後: メッセージを書き、付け足しの値を覚え、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。取り除く取り出しは前の WM_INPUT の中身を忘れる。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-fn deliver(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message, carried: Carried) -> Result<Reply, End> {
+    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+    queue.extra = carried.extra;
+    if retrieve.removes() {
+        queue.raw = carried.raw;
+    }
     let eip = ctx.at().eip;
     let value = match retrieve.how {
         How::Get => u32::from(message.message != WM_QUIT),
@@ -164,17 +182,17 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
         if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         if let How::Peek { .. } = retrieve.how {
             // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
@@ -210,12 +228,12 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
 /// # 契約
 /// - 前: `entry` はスレッドの入力の列にある @caller
 /// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーと WM_MOUSELEAVE と捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 後: キーと WM_INPUT と WM_MOUSELEAVE と捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     match entry.kind {
-        Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Key { .. } | Kind::Leave | Kind::Raw(_) | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Mouse { captured: false, .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
     }
@@ -255,9 +273,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
                     let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
-                    deliver(ctx, thread, retrieve, hit.message(message))
+                    deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw: None })
                 }
-                (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
+                (Kind::Leave | Kind::Raw(_), _) => Err(state("当たりを確かめないメッセージの当たりの戻り")),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
                     if !hit.sets_cursor() {
                         return finish(ctx, thread, retrieve, serial, hit);
@@ -317,7 +335,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
     let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
     if !retrieve.removes() && fate == Fate::Deliver {
-        return deliver(ctx, thread, retrieve, hit.message(entry.message));
+        return deliver(ctx, thread, retrieve, hit.message(entry.message), Carried { extra: entry.extra, raw: None });
     }
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
@@ -344,10 +362,11 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
                 };
             }
         }
-        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave => {}
+        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
+    let raw = if let Kind::Raw(raw) = entry.kind { Some((entry.message.lparam, raw)) } else { None };
     match fate {
-        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message)),
+        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),
     }
 }

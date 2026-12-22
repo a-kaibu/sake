@@ -17,6 +17,8 @@ pub mod dinput8;
 pub mod dsound;
 pub mod d3d11;
 pub mod dxgi;
+mod hid;
+mod winhttp;
 mod env;
 pub mod error;
 pub use self::env::Env;
@@ -387,6 +389,10 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// hid の状態 (無い)。
+    hid: hid::Hid,
+    /// winhttp の状態 (無い)。
+    winhttp: winhttp::Winhttp,
     /// combase の状態 (無い)。
     combase: combase::Combase,
     /// shcore の状態 (無い)。
@@ -401,7 +407,7 @@ pub struct Windows {
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
     shlwapi: shlwapi::Shlwapi,
-    /// shell32 の状態 (無い)。
+    /// shell32 の状態 (尋ねたフォルダー)。
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
     version: version::Version,
@@ -613,6 +619,8 @@ impl Windows {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            hid: hid::Hid,
+            winhttp: winhttp::Winhttp,
             combase: combase::Combase,
             shcore: shcore::Shcore,
             mpr: mpr::Mpr,
@@ -620,7 +628,7 @@ impl Windows {
             imm32: imm32::Imm32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
-            shell32: shell32::Shell32,
+            shell32: shell32::Shell32::default(),
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,

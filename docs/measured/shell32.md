@@ -24,3 +24,13 @@
 - どちらの子もコマンド行は引用符つきの名前・空白一つ・引数 (後ろが " /child")、今のディレクトリは親のもの (実行ファイルのディレクトリで起こした親)。
 - 無いファイルの runas は確認を出さずに FALSE、最後のエラー 2、hInstApp 2 (SE_ERR_FNF)、hProcess NULL (lpParameters NULL)。
 - 探りの終了コードは 42 (3 回目、$p.ExitCode で見た)。出力は 2 回目と 3 回目でバイトごとに同じ。
+
+## 特別なフォルダー (guest/folderw.golden、808、2026-12-22、体験版 35b2)
+
+- 利用者のフォルダーは `C:\Users\<利用者>\…`。利用者の名前は機械ごとなので、sake の利用者は `sake` とする。
+- 成功した後の最後のエラーは `Lookups::after` (guest/oncefolder*.golden)。フォルダーの組ごとに、プロセスの初めの問い合わせ
+  だけが 0 で、以後は ERROR_NO_TOKEN になる。
+- 知らない GUID は ERROR_FILE_NOT_FOUND の HRESULT で、道筋に NULL を書いて最後のエラーを 0 にする。知らない CSIDL は
+  E_INVALIDARG で、入れ物にも最後のエラーにも触れない。
+- フォルダーの組と、問い合わせた後に尋ねたことになる組: 全員のデータ・Windows・System32・利用者のフォルダーはそれぞれ自分だけ。Documents・Roaming・Local は一つの組で、利用者のフォルダーの組も尋ねたことになる。LocalLow はその二つと自分。作る指定も組を尋ねたことになる。
+- VerQueryValueA・W が、版の情報の子の名前と一度でも比べると、文書の組を尋ねたことになる (guest/krkrpaths.golden)。根 "\" だけの問い合わせと、子の無い版の情報への問い合わせ (guest/oncefolderq.golden) では変わらない。

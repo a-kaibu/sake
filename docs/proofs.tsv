@@ -21,6 +21,7 @@ bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
+cancel_targets	5	CancelIo の対象の全ての種類
 canon_roots	5	is_root と part_of の、長さ 4 までの全ての UTF-16 の単位の列。
 child_measured_arguments	1	任意の 7 つの引数
 child_name_ends_at	6	4 バイトまでのコマンド行と位置
@@ -78,6 +79,7 @@ ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数�
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
+device_notice_answers	1	全 u32 の種類と旗
 dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
 dinput_device_guids	17	GUID の全ての 16 バイト
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
@@ -170,6 +172,7 @@ gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く�
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
 gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は上) で、0 の em は断ること。面の表の探索を除く
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
+gdi_region_remove	6	端点が全 i16 の矩形二つと点
 gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 引数。オブジェクト寿命と状態の書き換えを除く
 gdi_rop2_bit	1	GDI.ROP2.TRUTH / ZERO: rop2 のモード 0..16、任意の 32 ビット P,D と各出力ビット。描画処理を除く
 gdi_rop3_bit	10	GDI.ROP3.TRUTH: rop3 の全 256 番号、任意の 32 ビット P,S,D と各出力ビット。転送処理を除く
@@ -193,6 +196,7 @@ given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの�
 handle_information_flags	1	information の継ぐハンドルと継がないハンドル。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
+hid_interface_guid	9	GUID の 16 バイト
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
 imagelist_cell	1	16 ビットの番号と 8 ビットの大きさ。枠が画像の大きさを持ち、違う番号の枠が重ならないこと。ゲストへの書き込みを除く
 imagelist_chunk	1	任意の残りと 4096 までの行の幅。4096 バイトも残りも超えず、行の倍数で必ず進むこと。流れの読み込みを除く
@@ -298,6 +302,10 @@ profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
 queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
+raw_data_answers	1	GetRawInputData の大きさの答え。全 u32 の大きさ
+raw_data_layout	4	RAWINPUT の並び。全ての見出しと中身の値
+raw_handles	1	WM_INPUT のハンドルの全ての番号
+raw_registration_rules	1	全 u16 の用途・全 u32 の旗と受け手の有無
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 refused_opens	1	refused の記憶域の失敗の全ての種類。
 registry_key_rights	1	全ての u32 の、頼んだ権利とハンドルの権利。
@@ -315,6 +323,8 @@ section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前�
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+shell32_folder_errors	5	全てのフォルダー・尋ね方・尋ねた組の印
+shell32_folder_numbers	1	全てのフォルダーと全 u32 の CSIDL
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て
 shell_execute_file	9	8 バイトまでの全ての名前
@@ -351,6 +361,7 @@ tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand �
 toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
 toolhelp_flags	1	CreateToolhelp32Snapshot の旗の全ての 32 ビットの値
 toolhelp_positions	1	写しの項目の数と位置の全ての値
+touch_flags	1	全 u32 の旗
 trailing_weights_trim	5	sortkey::Trailing: 三つまでの任意の重みの列と既定の重み。書いた列は終わりの既定の重みを除いたもの
 transfer_targets	4	任意の番号のファイル・スレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドルの、両方の向き
 unary_operations_stay_in_width	5	全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)
@@ -378,6 +389,7 @@ user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と�
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_cross_process_message	1	任意の番号
+user_cursor_on_screen	1	全 i32 の座標
 user_cursor_shown_after	1	i32 の全ての数と真偽
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 user_dialog_centered	1	任意の i32 の外枠と箱の大きさ。左右の余りの差が 0 か 1。作業領域の取得を除く
@@ -398,6 +410,7 @@ user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+user_hit_results	1	全 u32 の WM_NCHITTEST の答え
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
@@ -405,6 +418,7 @@ user_letter_units	16	任意の ASCII の単位
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_measured_system_menu_style	1	u32 の全ての様式
+user_message_extra	1	付け足しの値の全 u32
 user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
 user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
@@ -423,6 +437,7 @@ user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
+user_queue_status_flags	1	全 u32 の旗と全ての列の種類
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
@@ -466,6 +481,8 @@ waitable_due_nanos	1	全ての壁時計と期限
 waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限
 waitable_signal_mode	1	全ての BOOL
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
+winhttp_config_bytes	5	設定の 16 バイト
+winmm_first_count	1	数えたことの有無と全 u32 の番号
 ws2_option_answers	5	ソケットの設定の答え (option_of・got) と htons の入れ替え (swapped)。全 u32 の段・番号・長さ・値
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_startup_versions	1	u16 の全ての版
