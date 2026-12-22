@@ -27,6 +27,8 @@
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - 繰り返しを filter で二度続けて絞る (`w.children.iter().filter(visible).filter(|child| ..)`): projections.rs が
+//!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
 
 use crate::{Repo, Report};
 
@@ -51,11 +53,35 @@ fn chained(line: &str) -> Option<&'static str> {
     if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
         return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
     }
+    if filtered_twice(line) {
+        return Some("繰り返しを filter で二度続けて絞ると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
+    }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
         return Some("座標から構造体を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。値の並びを渡す)");
     }
     None
+}
+
+/// 繰り返しの filter のすぐ後に filter を続ける行か。
+///
+/// # 契約
+/// - 後: 「.iter()」の後にある「.filter(」の、対になる括弧のすぐ後が「.filter(」か
+fn filtered_twice(line: &str) -> bool {
+    let Some((_, chain)) = line.split_once(".iter()") else { return false };
+    chain.match_indices(".filter(").any(|(at, mark)| {
+        let mut open = 1_usize;
+        let rest = chain.get(at.saturating_add(mark.len())..).unwrap_or("");
+        let closing = rest.char_indices().find_map(|(at, letter)| {
+            match letter {
+                '(' => open = open.saturating_add(1),
+                ')' => open = open.saturating_sub(1),
+                _ => {}
+            }
+            (open == 0).then_some(at)
+        });
+        closing.and_then(|at| rest.get(at..)).is_some_and(|after| after.starts_with(").filter("))
+    })
 }
 
 /// 行の字下げの幅。
@@ -308,6 +334,17 @@ impl Broken {
 }
 ";
 
+const TWICE: &str = "
+fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
+    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
+}
+";
+
+/// 自己試験: 見える子を、二度続けて絞る。
+pub(super) fn twice(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
+}
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -372,7 +409,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -383,13 +420,16 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
+        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
 
     #[test]
     fn shapes_flux_accepts_are_left_alone() {
+        // Option を二つ絞る形、間に別の段を挟む形。
+        assert_eq!(count("(from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?)"), 0);
+        assert_eq!(count(&TWICE.replace(").filter(|", ").map(|child| child).filter(|")), 0);
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。

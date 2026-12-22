@@ -1,0 +1,203 @@
+formshow: start
+peeked_all=0x00000001
+panel.show.call
+  proc=panel msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=panel msg=0x00000046 result=0x00000000
+  proc=panel msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000273,0x000001a8 flags=0x0000185f after=0x00000000
+  ret=panel msg=0x00000047 result=0x00000000
+panel.show result=0x00000001
+  active=0 focus=0 owner=0x00000000 form=0x00000000 panel=0x00000000
+peeked_all=0x00000001
+owner.show.call
+  proc=owner msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000047 wparam=0x00000000 pos=0x00000200,0x00000180,0x00000000,0x00000000 flags=0x10001857 after=0x00000000
+  ret=owner msg=0x00000047 result=0x00000000
+  proc=owner msg=0x0000007f wparam=0x00000002 lparam=0x00000000
+  ret=owner msg=0x0000007f found=0x00000000
+  proc=owner msg=0x0000007f wparam=0x00000000 lparam=0x00000000
+  ret=owner msg=0x0000007f found=0x00000000
+  proc=owner msg=0x0000007f wparam=0x00000001 lparam=0x00000000
+  ret=owner msg=0x0000007f found=0x00000000
+owner.show result=0x00000001
+  active=0 focus=0 owner=0x00000001 form=0x00000000 panel=0x00000000
+peeked_all=0x00000001
+form.place.call
+  proc=form msg=0x00000046 wparam=0x00000000 pos=0x0000001a,0x0000001a,0x00000284,0x000001e4 flags=0x00000014 after=0x00000000
+    proc=form msg=0x00000024
+    ret=form msg=0x00000024 result=0x00000000
+  ret=form msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000083 wparam=0x00000001 rect=0x0000001a,0x0000001a,0x0000029e,0x000001fe old_window=0x0000001a,0x0000001a,0x0000029d,0x000001fd old_client=0x00000022,0x0000004d,0x00000295,0x000001f5 pos_flags=0x0000181e pos_after=0x00000000
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+  ret=form msg=0x00000083 result=0x00000000 after=0x00000022,0x0000004d,0x00000296,0x000001f6
+  proc=form msg=0x00000047 wparam=0x00000000 pos=0x0000001a,0x0000001a,0x00000284,0x000001e4 flags=0x0000101e after=0x00000000
+    proc=form msg=0x00000005 wparam=0x00000000 lparam=0x01a90274
+      align.call
+        proc=panel msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000274,0x000001a9 flags=0x00000014 after=0x00000000
+        ret=panel msg=0x00000046 result=0x00000000
+        proc=panel msg=0x00000083 wparam=0x00000001 rect=0x00000000,0x00000000,0x00000274,0x000001a9 old_window=0x00000000,0x00000000,0x00000273,0x000001a8 old_client=0x00000002,0x00000002,0x00000271,0x000001a6 pos_flags=0x0000181e pos_after=0x00000000
+        ret=panel msg=0x00000083 result=0x00000000 after=0x00000002,0x00000002,0x00000272,0x000001a7
+        proc=panel msg=0x00000047 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000274,0x000001a9 flags=0x0000101e after=0x00000000
+          proc=panel msg=0x00000005 wparam=0x00000000 lparam=0x01a50270
+          ret=panel msg=0x00000005 result=0x00000000
+        ret=panel msg=0x00000047 result=0x00000000
+      align result=0x00000001
+    ret=form msg=0x00000005 result=0x00000000
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000093
+  ret=form msg=0x00000093 result=0x00000001
+form.place result=0x00000001
+  active=0 focus=0 owner=0x00000001 form=0x00000000 panel=0x00000000
+peeked_all=0x00000001
+form.show.call
+  proc=form msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000018 result=0x00000000
+  proc=form msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=form msg=0x0000001c wparam=0x00000001
+  ret=form msg=0x0000001c result=0x00000000
+  proc=owner msg=0x0000001c wparam=0x00000001
+  ret=owner msg=0x0000001c result=0x00000000
+  proc=form msg=0x00000086 wparam=0x00000001 lparam=0x00000000
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000091
+    ret=form msg=0x00000091 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+  ret=form msg=0x00000086 result=0x00000001
+  proc=form msg=0x00000006 wparam=0x00000001 window=0
+    proc=form msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=form msg=0x00000281 result=0x00000000
+    proc=form msg=0x00000007 window=0 lparam=0x00000000
+    ret=form msg=0x00000007 result=0x00000000
+  ret=form msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000085 whole=0x00000001
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000091
+    ret=form msg=0x00000091 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+  ret=form msg=0x00000085 result=0x00000000
+  proc=form msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  proc=panel msg=0x00000085 whole=0x00000001
+  ret=panel msg=0x00000085 result=0x00000000
+  proc=panel msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=panel msg=0x00000014 result=0x00000001
+  proc=form msg=0x00000047 wparam=0x00000000 pos=0x0000001a,0x0000001a,0x00000284,0x000001e4 flags=0x10001847 after=other
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000093
+  ret=form msg=0x00000093 result=0x00000001
+  proc=form msg=0x00000005 wparam=0x00000000 lparam=0x01a90274
+    align.call
+      proc=panel msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000274,0x000001a9 flags=0x00000014 after=0x00000000
+      ret=panel msg=0x00000046 result=0x00000000
+    align result=0x00000001
+  ret=form msg=0x00000005 result=0x00000000
+  proc=form msg=0x00000003 wparam=0x00000000 lparam=0x004d0022
+  ret=form msg=0x00000003 result=0x00000000
+form.show result=0x00000000
+  active=form focus=form owner=0x00000001 form=0x00000001 panel=0x00000001
+peek=form msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=form msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+  dc=0x00000001 erase=0x00000000 paint=0x00000000,0x00000000,0x00000000,0x00000000
+ret=form msg=0x0000000f result=0x00000000
+peek=panel msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=panel msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+  dc=0x00000001 erase=0x00000000 paint=0x00000000,0x00000000,0x00000270,0x000001a5
+ret=panel msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+enable.gray.call
+enable.gray result=0x00000000
+peeked_all=0x00000001
+enable.gray.again.call
+enable.gray.again result=0x00000003
+peeked_all=0x00000001
+enable.last.call
+enable.last result=0x00000000
+peeked_all=0x00000001
+enable.inside.call
+enable.inside result=0x00000000
+peeked_all=0x00000001
+draw.call
+  proc=form msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000037 after=0x00000000
+  ret=form msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000083 wparam=0x00000001 rect=0x0000001a,0x0000001a,0x0000029e,0x000001fe old_window=0x0000001a,0x0000001a,0x0000029e,0x000001fe old_client=0x00000022,0x0000004d,0x00000296,0x000001f6 pos_flags=0x00001837 pos_after=0x00000000
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+  ret=form msg=0x00000083 result=0x00000000 after=0x00000022,0x0000004d,0x00000296,0x000001f6
+  proc=form msg=0x00000085 whole=0x00000000
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000093
+    ret=form msg=0x00000093 result=0x00000001
+    proc=form msg=0x00000091
+    ret=form msg=0x00000091 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+    proc=form msg=0x00000092
+    ret=form msg=0x00000092 result=0x00000000
+  ret=form msg=0x00000085 result=0x00000000
+  proc=form msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  proc=form msg=0x00000047 wparam=0x00000000 pos=0x0000001a,0x0000001a,0x00000284,0x000001e4 flags=0x00001837 after=0x00000000
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000093
+  ret=form msg=0x00000093 result=0x00000001
+draw result=0x00000001
+peeked_all=0x00000001
+enable.back.call
+enable.back result=0x00000003
+peeked_all=0x00000001
+form.show.again.call
+form.show.again result=0x00000018
+  active=form focus=form owner=0x00000001 form=0x00000001 panel=0x00000001
+peeked_all=0x00000001
+formshow: end
