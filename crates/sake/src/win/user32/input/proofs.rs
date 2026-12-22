@@ -1,6 +1,8 @@
 //! 入力の宛先の規則、前面と活性の変え方、走査コードごとのキーの出来事。ウィンドウの検索とメッセージの配りは範囲外。
 
-
+use super::activation::Activation;
+use super::scans::{Scans, dik};
+use crate::host::Scan;
 use crate::win::user32::Hwnd;
 
 /// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
@@ -28,11 +30,6 @@ fn user_mouse_aim() {
         assert!(target.is_none_or(|(hwnd, mark)| mark == owned && hwnd == if owned { owner } else { front }));
     }
 }
-
-use super::activation::Activation;
-use super::scans::{Scans, dik};
-use crate::host::Scan;
-use crate::win::user32::Hwnd;
 
 /// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。
 /// 任意のハンドルと、五つの変え方から任意の三つ。
