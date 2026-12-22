@@ -27,7 +27,7 @@ mod session {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Transfers};
-    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers, run, run_program};
+    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers};
     use sake::run::{Pause, Requests, Slice, Wait};
     use sake::session::{Advanced, Ended, Flow, Refused, Session, Started};
     use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
@@ -52,7 +52,7 @@ mod session {
 
     /// run の結果と、ホスト (受けた出力を、画面と音を混ぜて受けた順に持つ)。
     fn reference(exe: &[u8], mut host: FakeHost, options: Options) -> (Outcome, FakeHost) {
-        let outcome = run(&mut host, exe, options);
+        let outcome = host.run(exe, options);
         (outcome, host)
     }
 
@@ -320,7 +320,7 @@ mod session {
         let libraries = super::dlls::both();
         let program = Program::exe(DLL).with_libraries(&libraries);
         let mut whole = FakeHost::new(Behavior::default());
-        let outcome = run_program(&mut whole, &mut Reference, program, Options::default());
+        let outcome = whole.run(program, Options::default());
         let (ended, taken) = drive(start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &Slices::new(vec![3_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome, outcome);
         assert_eq!(ended.outcome.end, End::Exited { code: DLL_EXIT, exception: None });

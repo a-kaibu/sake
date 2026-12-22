@@ -9,7 +9,7 @@ mod loadstrw {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
+    use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};
     use sake_wasm::dispatch::Limits as CacheLimits;
 
@@ -45,7 +45,7 @@ mod loadstrw {
         ] {
             let program = Program::exe(LOADSTRW).with_arguments(Arguments::new(argument).unwrap());
             let mut host = FakeHost::new(Behavior::default());
-            let outcome = run_program(&mut host, &mut Reference, program, Options::default());
+            let outcome = host.run(program, Options::default());
             assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "LoadStringW", case: Case::User32(case) }));
             assert!(host.stdout().is_empty());
             assert!(host.stderr().is_empty());

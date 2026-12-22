@@ -2,13 +2,13 @@
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Options, Program, Reference, run_program};
+use sake::run::{Options, Program};
 
 /// `program` を既定の設定 (既定の ANSI コードページは 932) で動かし、終了コード `exit` で終われば
 /// 標準出力に `lines` の行が全てあることを確かめる。
 pub fn default_settings_print<'p>(program: impl Into<Program<'p>>, exit: u32, lines: &[&str]) -> Result<(), String> {
     let mut host = FakeHost::new(Behavior::default());
-    let outcome = run_program(&mut host, &mut Reference, program.into(), Options::default());
+    let outcome = host.run(program, Options::default());
     if outcome.end != (End::Exited { code: exit, exception: None }) {
         return Err(format!("終わり方 {:?}", outcome.end));
     }
