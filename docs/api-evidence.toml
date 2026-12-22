@@ -2635,6 +2635,12 @@ domain = "名前の全ての単位の組の同じさ"
 [[check]]
 apis = ["kernel32!LocaleNameToLCID"]
 clauses = []
+kani = "locale_name_joiners"
+domain = "全ての所と全ての 16 ビットの字で、区切りを置けるか"
+
+[[check]]
+apis = ["kernel32!LocaleNameToLCID"]
+clauses = []
 kani = "locale_name_places"
 domain = "全ての所で、名前の部分の長さと種類が置けるか"
 

@@ -1,6 +1,6 @@
 //! 地域の番号と名前の形の見分け方の証明。Windows 実機との照合は guest/localeids.c と guest/localetab.c の縦断試験。
 
-use super::{Place, folded, is_default, next_place};
+use super::{Place, folded, is_default, joined, next_place};
 
 /// 既定の地域を指す番号は、実機で既定の地域になった 17 個だけ。
 #[kani::proof]
@@ -48,4 +48,22 @@ fn locale_name_places() {
         assert_eq!(next == Place::Language, place == Place::Start && len > 1);
         assert_eq!(next == Place::Script, place == Place::Language && len == 4);
     }
+}
+
+/// 全ての所と区切り: `-` はどこにでも、`_` は言語と文字の種類の後の他に置けて、他の字は区切りにならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn locale_name_joiners() {
+    let place = match kani::any::<u8>() {
+        0 => Place::Start,
+        1 => Place::Language,
+        2 => Place::Script,
+        3 => Place::Single,
+        _ => Place::Open,
+    };
+    let joiner: u16 = kani::any();
+    let good = joined(place, joiner);
+    assert!(!good || folded(joiner) == 0x2D);
+    assert!(joiner != 0x2D || good);
+    assert!(joiner != 0x5F || good == (place == Place::Single || place == Place::Open));
 }

@@ -3,11 +3,14 @@
 //! Windows 実機 (guest/localeids.golden・guest/localetab.golden) で測った:
 //! - 番号と名前の表は、国の無い地域と並べ方の違う地域を含む。国の無い地域は、LOCALE_ALLOW_NEUTRAL_NAMES が無ければ既定の国の地域になる。
 //! - 既定の地域を指す番号 ([`is_default`])・NULL の名前・`!x-sys-default-locale` は、設定の既定の地域。
-//! - 名前は大文字と小文字を区別せず、`_` は `-` と同じ。表に無い名前は、形が正しければ LOCALE_CUSTOM_UNSPECIFIED (0x1000)、正しくなければ誤り。
+//! - 名前は大文字と小文字を区別せず、表の名前では `_` は `-` と同じ。表に無い名前は、形が正しければ LOCALE_CUSTOM_UNSPECIFIED (0x1000)、正しくなければ誤り。
+//! - 表に無い名前の `_` は、決まった所にしか置けない ([`joined`])。ただし正しいと一度答えた名前は覚えられ、その後は `-` を `_` にした名前も正しい (guest/localecache.golden)。
 //! - 足りない入れ物には、入る所までの名前と終わりの 0 を書いて ERROR_INSUFFICIENT_BUFFER。GetSystemDefaultLocaleName は 5 単位より小さい入れ物には書かない。
 
 #[cfg(kani)]
 mod proofs;
+
+use std::collections::BTreeSet;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -157,18 +160,30 @@ const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Op
     }
 }
 
+/// `place` までの部分の後に、区切り `joiner` を置けるか。
+///
+/// # 契約
+/// - 後: `-` はどこにでも、`_` は一文字の部分か、国か、その後の部分の後にだけ置ける @kani(locale_name_joiners) @test(sake::guests localecache::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 区切りはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Place, u16) -> bool)]
+const fn joined(place: Place, joiner: u16) -> bool {
+    joiner == 0x2D || joiner == 0x5F && matches!(place, Place::Single | Place::Open)
+}
+
 /// 表に無い名前 `name` が、地域の名前の形をしているか。
 ///
 /// # 契約
-/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、`_` だけで分けた `言語_地域_posix` ([`posix`]) でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
+/// - 後: [`NAME_LIMIT`] 単位以下で、[`joined`] の区切りで分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localecache::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn well_formed(name: &[u16]) -> bool {
-    if name.len() > NAME_LIMIT || posix(name) {
+    if name.len() > NAME_LIMIT {
         return false;
     }
     let mut place = Place::Start;
+    let mut at = 0_usize;
     for part in name.split(|unit| folded(*unit) == 0x2D) {
         let letters = part.iter().all(|unit| matches!(folded(*unit), 0x61..=0x7A));
         let digits = part.iter().all(|unit| matches!(*unit, 0x30..=0x39));
@@ -177,47 +192,57 @@ fn well_formed(name: &[u16]) -> bool {
         }
         let Some(next) = next_place(place, part.len(), letters, digits) else { return false };
         place = next;
+        at = at.saturating_add(part.len());
+        if name.get(at).is_some_and(|joiner| !joined(place, *joiner)) {
+            return false;
+        }
+        at = at.saturating_add(1);
     }
     place != Place::Single
 }
 
-/// 名前 `name` が、`_` だけで分けた三つの部分の `言語_地域_posix` か。
-///
-/// # 契約
-/// - 後: 区切りが二つとも `_` で、最後の部分が小文字の `posix` なら真 (`-` を含む名前と大文字の `POSIX` は他の部分と同じ。guest/localeids.golden の qq_AB_posix・qq-AB_posix・en_US_POSIX) @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
-fn posix(name: &[u16]) -> bool {
-    let (mut joints, mut hyphens) = (0_usize, 0_usize);
-    for unit in name {
-        match unit {
-            0x5F => joints = joints.saturating_add(1),
-            0x2D => hyphens = hyphens.saturating_add(1),
-            _ => {}
+/// 正しい形と答えた、表に無い名前 ([`folded`] にした単位)。
+#[derive(Debug, Default)]
+pub(in crate::win) struct Accepted(BTreeSet<Vec<u16>>);
+
+impl Accepted {
+    /// 表に無い名前 `name` が正しいか。
+    ///
+    /// # 契約
+    /// - 後: 形が正しい ([`well_formed`]) か、[`folded`] で同じ名前を前に正しいと答えていれば真 @test(accepted_names_are_remembered) @test(sake::guests localecache::the_default_host_matches_windows)
+    /// - 変える: self — 正しい名前を覚える
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Accepted, &[u16]) -> bool)]
+    fn accepts(&mut self, name: &[u16]) -> bool {
+        let key: Vec<u16> = name.iter().map(|unit| folded(*unit)).collect();
+        if self.0.contains(&key) {
+            return true;
         }
+        let good = well_formed(name);
+        if good {
+            self.0.insert(key);
+        }
+        good
     }
-    let ending = ['_', 'p', 'o', 's', 'i', 'x'].map(u32::from);
-    let mut last = name.iter().rev().map(|unit| u32::from(*unit));
-    let matched = ending.iter().rev().all(|unit| last.next() == Some(*unit));
-    joints == 2 && hyphens == 0 && matched
 }
 
 /// 名前 `name` の地域の番号。
 ///
 /// # 契約
-/// - 拒む: 表に無く、形の正しくない名前は `None`
+/// - 拒む: 表に無く、[`Accepted::accepts`] でない名前は `None`
 /// - 後: 表の名前 (別の書き方を含む) は、`neutral` ならその番号、でなければ国のある地域の番号。表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
+/// - 変える: `accepted` — 表に無い正しい名前を覚える
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-#[flux_rs::spec(fn(&[u16], bool) -> Option<u32>)]
-fn id_of(name: &[u16], neutral: bool) -> Option<u32> {
+#[flux_rs::spec(fn(&mut Accepted, &[u16], bool) -> Option<u32>)]
+fn id_of(accepted: &mut Accepted, name: &[u16], neutral: bool) -> Option<u32> {
     if let Some(known) = NUMBERED.iter().find(|known| same_name(name, known.name)) {
         return Some(if neutral { known.id } else { known.specific_id });
     }
     match ALIASES.iter().find(|alias| same_name(name, alias.name)) {
         Some(alias) => Some(if neutral { alias.id } else { alias.specific_id }),
-        None => well_formed(name).then_some(UNNUMBERED),
+        None => accepted.accepts(name).then_some(UNNUMBERED),
     }
 }
 
@@ -241,7 +266,7 @@ fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (u32, u32
         Err(reply) => return Ok(reply),
     };
     let found = match name.as_deref() {
-        Some(name) if !same_name(name, SYSTEM_DEFAULT_NAME) => id_of(name, flags != 0),
+        Some(name) if !same_name(name, SYSTEM_DEFAULT_NAME) => id_of(&mut ctx.dll_mut().accepted_names, name, flags != 0),
         Some(_) | None => Some(default_locale(ctx)),
     };
     match found {
@@ -356,7 +381,7 @@ fn get_system_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (out, size): 
 
 #[cfg(test)]
 mod tests {
-    use super::{NUMBERED, id_of, numbered, same_name, well_formed};
+    use super::{Accepted, NUMBERED, id_of, numbered, same_name, well_formed};
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
@@ -378,20 +403,28 @@ mod tests {
         }
         for known in &NUMBERED {
             assert_eq!(numbered(known.id).map(|found| found.name), Some(known.name));
-            let own = id_of(&units(known.name), true).unwrap();
+            let own = id_of(&mut Accepted::default(), &units(known.name), true).unwrap();
             assert_eq!(numbered(own).map(|found| found.name), Some(known.name));
-            assert_eq!(id_of(&units(known.name), false), Some(known.specific_id));
+            assert_eq!(id_of(&mut Accepted::default(), &units(known.name), false), Some(known.specific_id));
         }
     }
 
     #[test]
     fn unknown_names_need_the_tag_shape() {
-        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", true), ("en-US_posix", true), ("en_US_POSIX", true), ("en_US_posix", false), ("en-US-posix-a", true)] {
+        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", true), ("en-US_posix", true), ("en_US_POSIX", false), ("en_US_posix", false), ("q_AB_posix", true), ("en-US-a_b_c", true), ("en-Latn_US", false), ("en-US-posix-a", true)] {
             assert_eq!(well_formed(&units(name)), good, "{name:?}");
         }
         for (count, good) in [(84, true), (85, false)] {
             let long: String = "qq-xz".chars().chain("-aaaaaaa".chars().cycle()).take(count).collect();
             assert_eq!(well_formed(&units(&long)), good, "{count}");
+        }
+    }
+
+    #[test]
+    fn accepted_names_are_remembered() {
+        let mut accepted = Accepted::default();
+        for (name, good) in [("qq_AB_posix", false), ("qq-AB-posix", true), ("QQ_ab_POSIX", true), ("qq_AC_posix", false), ("qq_AB", false), ("qq_AB_posix", true)] {
+            assert_eq!(accepted.accepts(&units(name)), good, "{name:?}");
         }
     }
 }

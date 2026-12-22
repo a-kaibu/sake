@@ -128,6 +128,8 @@ pub struct Kernel32 {
     pub(in crate::win) fls: fls::Fls,
     /// FormatMessage が一度引いた、Windows に資源の無い言語。
     pub(in crate::win) missing_languages: message::MissingLanguages,
+    /// LocaleNameToLCID が正しいと答えた、番号の無い地域の名前。
+    pub(in crate::win) accepted_names: localeid::Accepted,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
     pub(in crate::win) eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
@@ -189,6 +191,7 @@ impl Kernel32 {
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
             missing_languages: message::MissingLanguages::default(),
+            accepted_names: localeid::Accepted::default(),
             eras_read: false,
             zones_used: false,
             last_zone: None,

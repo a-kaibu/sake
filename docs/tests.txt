@@ -133,6 +133,7 @@ sake win::kernel32::folders::tests::system_dlls_live_in_their_directories
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::localeid::tests::accepted_names_are_remembered
 sake win::kernel32::localeid::tests::names_ignore_case_and_joiner
 sake win::kernel32::localeid::tests::numbered_locales_round_trip
 sake win::kernel32::localeid::tests::unknown_names_need_the_tag_shape
