@@ -41,6 +41,20 @@ pub(super) enum Side {
 
 /// 横と縦の、変換する頂点を切る順の辺。
 pub(super) const SIDES: [Side; 4] = [Side::Left, Side::Right, Side::Bottom, Side::Top];
+impl Corner<[f32; 4]> {
+    /// 横と縦を、同次の座標の内へ戻した頂点。
+    ///
+    /// # 契約
+    /// - 後: 横と縦の大きさは同次の座標を越えない (D3D8.CLIP.MADE) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(Self) -> Self)]
+    pub(super) fn held(self) -> Self {
+        let [x, y, z, w] = self.place;
+        Corner { place: [x.max(-w).min(w), y.max(-w).min(w), z, w], ..self }
+    }
+}
+
 /// 奥行の、切る順の面。
 pub(super) const DEPTHS: [Side; 2] = [Side::Near, Side::Far];
 
@@ -121,12 +135,12 @@ fn cut<C: Copy, B: Fn(&C, &C, f32, bool) -> C>(polygon: &[(C, f32)], between: B)
 /// 三角形 `corners` を、辺 `sides` の順に切った多角形。
 ///
 /// # 契約
-/// - 後: 辺の内の部分。作った頂点の横と縦は、同次の座標の外へ出ない (D3D8.CLIP.MADE) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 辺の内の部分。印のある頂点と作った頂点の横と縦は、同次の座標の外へ出ない (D3D8.CLIP.MADE) @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([Corner<[f32; _]>; _], &[Side]) -> Vec<Corner<[f32; _]>>)]
-fn within(corners: [Corner<[f32; 4]>; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]>> {
-    let mut polygon: Vec<Marked> = corners.map(|corner| (corner, false)).to_vec();
+#[flux_rs::spec(fn([(Corner<[f32; _]>, bool); _], &[Side]) -> Vec<Corner<[f32; _]>>)]
+fn within(corners: [Marked; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]>> {
+    let mut polygon = corners.to_vec();
     for side in sides {
         let measured: Vec<(Marked, f32)> = polygon.iter().map(|marked| (*marked, side.beyond(marked.0.place))).collect();
         polygon = cut(&measured, |(a, _), (b, _), t, leaves| {
@@ -134,8 +148,7 @@ fn within(corners: [Corner<[f32; 4]>; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]
             (Corner { edge: made.edge && !leaves, ..made }, true)
         });
     }
-    let held = |(Corner { place: [x, y, z, w], values, edge }, made): Marked| Corner { place: if made { [x.max(-w).min(w), y.max(-w).min(w), z, w] } else { [x, y, z, w] }, values, edge };
-    polygon.into_iter().map(held).collect()
+    polygon.into_iter().map(|(corner, made)| if made { corner.held() } else { corner }).collect()
 }
 
 /// 切り取りの空間の三角形 `corners` の、面 `bounds` の内の多角形。
@@ -165,13 +178,13 @@ pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side]) -> Vec
 ///
 /// # 契約
 /// - 拒む: どの頂点も左右と上下の端の内にあり、切らなければ `None`
-/// - 後: 外に頂点のある辺だけを、[`shifted`] の位置で切った多角形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 外に頂点のある辺だけを、[`shifted`] の位置で切った多角形。座標を巻く (`wound`) なら元の頂点も同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], &View) -> Option<Vec<Corner<[f32; _]>>>)]
-pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View) -> Option<Vec<Corner<[f32; 4]>>> {
+#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], &View, bool) -> Option<Vec<Corner<[f32; _]>>>)]
+pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View, wound: bool) -> Option<Vec<Corner<[f32; 4]>>> {
     let sides: Vec<Side> = SIDES.into_iter().filter(|side| corners.iter().any(|corner| side.beyond(corner.place) < 0.0)).collect();
-    (!sides.is_empty()).then(|| within(corners.map(|corner| shifted(corner, view)), &sides))
+    (!sides.is_empty()).then(|| within(corners.map(|corner| (shifted(corner, view), wound)), &sides))
 }
 
 /// 位置 `places` の三角形が、大きさ `size` の描く先の中に収まるか。
@@ -208,7 +221,7 @@ pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], view: &View) -> Vec<Cor
         let (right, below) = ((x - (across - 0.5)) * (1.0 / across), (y - (down - 0.5)) * (1.0 / down));
         Corner { place: [right * w, -(below * w), values.depth() * w, w], values, edge }
     });
-    within(spread, &sides)
+    within(spread.map(|corner| (corner, false)), &sides)
 }
 
 /// 凸の多角形 `polygon` を扇に分けた三角形。

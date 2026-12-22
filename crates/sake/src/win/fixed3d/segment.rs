@@ -71,15 +71,15 @@ fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> 
     (start <= end).then_some([start, end])
 }
 
-/// 切り取りの空間の線 `ends` の、画面 `view` の中の部分と、[`shifted`] の位置で切ったか。
+/// 切り取りの空間の線 `ends` の、画面 `view` の中の部分の両端と、それぞれが [`shifted`] の位置か。
 ///
 /// # 契約
 /// - 拒む: 両端が同じ辺の外にあれば `None`
-/// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線。切った線の両端と、前に切った線の頂点 (`cuts`) の横と縦は、同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([Corner<[f32; _]>; _], &View, &[Side]) -> Option<([Corner<[f32; _]>; _], bool)>)]
-fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View, bounds: &[Side]) -> Option<([Corner<[f32; 4]>; 2], bool)> {
+#[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<[(Corner<[f32; _]>, bool); _]>)]
+fn in_space(mut ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<[(Corner<[f32; 4]>, bool); 2]> {
     for side in bounds {
         ends = trimmed(ends, *side, |made| Corner { values: made.values.rounded(), ..made })?;
     }
@@ -88,7 +88,8 @@ fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View, bounds: &[Side]) -> Op
         return None;
     }
     if outside == [[false; 2]; 4] {
-        return Some((ends, false));
+        let ([a, b], [one, two]) = (ends, cuts);
+        return Some([(a, one), (b, two)].map(|(end, is_cut)| if is_cut { (shifted(end, view).held(), true) } else { (end, false) }));
     }
     ends = ends.map(|end| shifted(end, view));
     for (side, outside) in SIDES.into_iter().zip(outside) {
@@ -96,7 +97,7 @@ fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View, bounds: &[Side]) -> Op
             ends = trimmed(ends, side, |made| made)?;
         }
     }
-    Some((ends, true))
+    Some(ends.map(|end| (end.held(), true)))
 }
 
 impl Segment {
@@ -107,11 +108,10 @@ impl Segment {
     /// - 後: 切った線の両端 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn([Corner<[f32; _]>; _], &View, &[Side]) -> Option<Self>)]
-    fn spatial(ends: [Corner<[f32; 4]>; 2], view: &View, bounds: &[Side]) -> Option<Self> {
-        let (ends, moved) = in_space(ends, view, bounds)?;
-        let shift = if moved { -0.5 } else { 0.0 };
-        let [(from, one), (to, two)] = ends.map(|Corner { place, values, .. }| {
+    #[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<Self>)]
+    fn spatial(ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<Self> {
+        let [(from, one), (to, two)] = in_space(ends, cuts, view, bounds)?.map(|(Corner { place, values, .. }, moved)| {
+            let shift = if moved { -0.5 } else { 0.0 };
             let [_, _, z, w] = place;
             let rhw = 1.0 / w;
             (snap(view.screen(place, rhw, shift)), values.set_at(view.depth(z, rhw), rhw).weighed(rhw))
@@ -164,9 +164,10 @@ impl Brush<'_> {
     pub(super) fn line(&self, target: &mut Target<'_>, a: &Vertex, b: &Vertex, hue: Option<Rgba>) {
         let view = &self.pipeline.view;
         let made = match a.clip.zip(b.clip) {
-            Some((from, to)) => Segment::spatial([Corner { place: from, values: a.values, edge: true }, Corner { place: to, values: b.values, edge: true }], view, &self.bounds),
+            Some((from, to)) => Segment::spatial([Corner { place: from, values: a.values, edge: true }, Corner { place: to, values: b.values, edge: true }], [a.cut, b.cut], view, &self.bounds),
             None => Segment::placed(a, b, view),
         };
+        eprintln!("DBG line {:?} {:?} {:?} {:?} {:?}", a.clip, b.clip, a.place, b.place, made.as_ref().map(|m| m.ends.map(places)));
         if let Some(segment) = made {
             self.stroke(target, segment, hue);
         }

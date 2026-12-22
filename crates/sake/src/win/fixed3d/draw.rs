@@ -245,6 +245,7 @@ impl Pipeline<'_> {
         if !layout.is_placed() && self.space.worlds.len().saturating_sub(1) > host_len(layout.weights()) {
             return Some(false);
         }
+        eprintln!("DBG draw {shape:?} {:?}", self.space.bounds());
         let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);
         let mut placed = Vec::with_capacity(vertices.len());
         for raw in vertices {
@@ -302,11 +303,15 @@ impl Brush<'_> {
     /// 点を描く。
     ///
     /// # 契約
-    /// - 後: 点の四角の中の画素が、頂点の値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 点の四角の中の画素が、頂点の値の色。手前と奥の面か足した面の外の頂点は描かない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &Vertex))]
     pub(super) fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
+        if vertex.clip.is_some_and(|place| self.bounds.iter().any(|side| side.beyond(place) < 0.0)) {
+            return;
+        }
         let [x, y] = vertex.place;
+        eprintln!("DBG point {:?} {:?} {:?}", vertex.clip, vertex.place, vertex.size.drawn);
         let [across, down] = self.window.clone();
         let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
         let vertex = vertex.cropped(&self.pipeline.view);
@@ -331,6 +336,7 @@ impl Brush<'_> {
             let b = Vertex { values: b.values.wound(&a.values, &self.pipeline.wraps), ..b };
             self.line(target, &a, &b, self.pipeline.flat.then(|| a.values.diffuse()));
         }
+        if std::env::var("NOMARK").is_ok() && self.pipeline.wraps != [0; STAGES] { return; }
         mark(placed, &self.pipeline.view, &order);
     }
 
@@ -346,6 +352,7 @@ impl Brush<'_> {
             let near = |vertex: Vertex| Vertex { values: vertex.values.wound(&a.values, &self.pipeline.wraps), ..vertex };
             self.triangle(target, &[a, near(b), near(c)]);
         }
+        if std::env::var("NOMARK").is_ok() && self.pipeline.wraps != [0; STAGES] { return; }
         mark(placed, &self.pipeline.view, &order);
     }
 }

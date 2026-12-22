@@ -66,6 +66,7 @@ impl Brush<'_> {
         }
         let [first, _, _] = corners;
         let flat = self.pipeline.flat.then(|| first.values.diffuse());
+        eprintln!("DBG tri {:?} {:?} {:?} {:?}", self.pipeline.fill, self.pipeline.flat, corners.map(|v| (v.clip, v.place, v.cut)), corners.map(|v| v.values));
         if self.pipeline.fill == Fill::Dots {
             for vertex in corners {
                 self.point(target, &Vertex { values: flat.map_or(vertex.values, |hue| vertex.values.colored(hue)), ..*vertex });
@@ -96,11 +97,12 @@ impl Brush<'_> {
     fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], flat: Option<Rgba>) {
         let view = &self.pipeline.view;
         let from = turned(corners, |vertex| vertex.left(view)).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values, edge: vertex.edge });
-        let Some(polygon) = clip::in_space(&from, view) else {
+        let Some(polygon) = clip::in_space(&from, view, self.pipeline.wraps.iter().any(|wrap| *wrap != 0)) else {
             self.perspective(target, corners, Near::Scaled, flat);
             return;
         };
         let polygon: Vec<Vertex> = polygon.into_iter().map(|corner| Vertex::cornered(corner, view, -0.5)).collect();
+        eprintln!("DBG poly {:?}", polygon.iter().map(|v| (v.place, v.edge, v.values)).collect::<Vec<_>>());
         for piece in pieces(&polygon) {
             if self.pipeline.cull.keeps(area(&piece)) {
                 self.perspective(target, piece, Near::Scaled, flat);

@@ -17,8 +17,6 @@ const DISABLE: u32 = 1;
 const LIGHTING: u32 = 137;
 /// D3DTS_PROJECTION。
 const PROJECTION: u32 = 3;
-/// 奥行を同次の座標で割らない射影の、最後の列。
-const FLAT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// D3DTS_WORLD。
 const WORLD: u32 = 256;
 /// D3DTS_TEXTURE0。
@@ -235,11 +233,11 @@ fn output(state: &State, depth: bool, stencil: bool) -> Option<Output> {
         low
     };
     let on = |index: u32| word(index) != 0;
-    let [_, _, _, x, _, _, _, y, _, _, _, z, _, _, _, w] = matrix(state, PROJECTION);
+    let [_, _, _, _, _, _, _, _, _, _, _, z, _, _, _, w] = matrix(state, PROJECTION);
     Some(Output {
         range: [real(state, Key::Viewport, 4), real(state, Key::Viewport, 5)],
         specular: on(29),
-        fog: if on(28) { Some(Fog { mode: fog_mode(state, word(35))?, far: [x, y, z, w] != FLAT, color: word(34) }) } else { None },
+        fog: if on(28) { Some(Fog { mode: fog_mode(state, word(35))?, far: z != 0.0 || w != 1.0, color: word(34) }) } else { None },
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(word(25))?, reference: low(24) }) } else { None },
         depth: if depth && on(7) { Some(Depth { compare: Compare::of(word(23))?, write: on(14) }) } else { None },
         stencil: if stencil && on(52) {
