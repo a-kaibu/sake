@@ -11,6 +11,7 @@ use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::object::{Id, Kind, make, put};
 use crate::win::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE};
+use crate::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use crate::win::ole32::com::S_OK;
 
 /// 問い合わせ。
@@ -32,9 +33,6 @@ enum Progress {
     /// End の後 (End の時の 100 ns の時計)。
     Ended(u64),
 }
-
-/// 時計の刻みの、一秒の数 (100 ns)。
-const FREQUENCY: u64 = 10_000_000;
 
 /// 種類 `kind` の答えのバイト数。
 ///
@@ -67,7 +65,7 @@ impl Query {
     ///
     /// # 契約
     /// - 拒む: 種類が無ければ `None`
-    /// - 後: 出来事は 1、時刻は End の時の時計、途切れは一秒の刻みと 0 (後ろの詰め物は書かない)、他は 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
+    /// - 後: 出来事は 1、時刻は End の時の QueryPerformanceCounter の値、途切れは QueryPerformanceFrequency の値と 0 (後ろの詰め物は書かない)、他は 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時計はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self, u64) -> Option<Vec<u8>>)]
@@ -75,7 +73,7 @@ impl Query {
         Some(match self.kind {
             0 => 1u32.to_le_bytes().to_vec(),
             2 => ended.to_le_bytes().to_vec(),
-            3 => FREQUENCY.to_le_bytes().into_iter().chain([0; 4]).collect(),
+            3 => PERFORMANCE_FREQUENCY.to_le_bytes().into_iter().chain([0; 4]).collect(),
             kind => vec![0; usize::try_from(size(kind)?).ok()?],
         })
     }
@@ -204,7 +202,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn end(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<Reply, End> {
-    let now = ctx.now().nanos() / 100;
+    let now = performance_count(ctx.now());
     advance(ctx, "ID3D11DeviceContext::End", args, Progress::Ended(now))
 }
 
