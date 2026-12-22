@@ -87,7 +87,8 @@ if os.name == "nt":
         (user32.GetClientRect, [W.HWND, P(W.RECT)], W.BOOL), (user32.ClientToScreen, [W.HWND, P(W.POINT)], W.BOOL),
         (user32.GetWindowTextW, [W.HWND, W.LPWSTR, INT], INT), (user32.GetClassNameW, [W.HWND, W.LPWSTR, INT], INT),
         (user32.GetDC, [W.HWND], H), (user32.ReleaseDC, [W.HWND, H], INT), (user32.GetForegroundWindow, [], W.HWND), (user32.SetForegroundWindow, [W.HWND], W.BOOL),
-        (user32.SetCursorPos, [INT, INT], W.BOOL), (gdi32.CreateCompatibleDC, [H], H), (gdi32.CreateDIBSection, [H, ctypes.c_void_p, W.UINT, P(ctypes.c_void_p), H, W.DWORD], H),
+        (user32.SetCursorPos, [INT, INT], W.BOOL), (user32.PrintWindow, [W.HWND, H, W.UINT], W.BOOL), (user32.SystemParametersInfoW, [W.UINT, W.UINT, ctypes.c_void_p, W.UINT], W.BOOL),
+        (gdi32.CreateCompatibleDC, [H], H), (gdi32.CreateDIBSection, [H, ctypes.c_void_p, W.UINT, P(ctypes.c_void_p), H, W.DWORD], H),
         (gdi32.SelectObject, [H, H], H), (gdi32.BitBlt, [H, INT, INT, INT, INT, H, INT, INT, W.DWORD], W.BOOL), (gdi32.DeleteObject, [H], W.BOOL), (gdi32.DeleteDC, [H], W.BOOL),
         (kernel32.OpenProcess, [W.DWORD, W.BOOL, W.DWORD], H), (kernel32.CloseHandle, [H], W.BOOL), (kernel32.QueryFullProcessImageNameW, [H, W.DWORD, W.LPWSTR, P(W.DWORD)], W.BOOL),
         (kernel32.LoadLibraryExW, [W.LPCWSTR, H, W.DWORD], H), (kernel32.FreeLibrary, [H], W.BOOL), (kernel32.FindResourceW, [H, ctypes.c_void_p, ctypes.c_void_p], H),
@@ -141,6 +142,29 @@ def embedded_manifest(exe):
         return None
     finally:
         kernel32.FreeLibrary(module)
+
+
+def shown_whole(client, screen, work):
+    """クライアントの長方形 (左, 上, 幅, 高さ) が画面に全て見えるか。
+
+    sake の画面は窓の中身の全てなので、画面からはみ出すかタスクバーの下に入る窓は、画面からは写せない。画面いっぱいの窓は
+    タスクバーの上に出る。screen は画面の (幅, 高さ)、work はタスクバーを除いた (左, 上, 右, 下)。
+    """
+    left, top, width, height = client
+    return client == (0, 0, *screen) or (left >= work[0] and top >= work[1] and left + width <= work[2] and top + height <= work[3])
+
+
+def desktop():
+    """今の画面の (幅, 高さ)。"""
+    return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+
+
+def work_area():
+    """タスクバーを除いた画面の (左, 上, 右, 下)。"""
+    rect = W.RECT()
+    if not user32.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0):
+        raise OSError("SPI_GETWORKAREA を読めない")
+    return rect.left, rect.top, rect.right, rect.bottom
 
 
 class Game:
@@ -223,13 +247,19 @@ class Game:
         bits = ctypes.c_void_p()
         bitmap = gdi32.CreateDIBSection(memory, header, 0, ctypes.byref(bits), None, 0)
         old = gdi32.SelectObject(memory, bitmap)
-        gdi32.BitBlt(memory, 0, 0, width, height, source, left, top, 0x00CC0020 | 0x40000000)
+        if shown_whole((left, top, width, height), desktop(), work_area()):
+            done = gdi32.BitBlt(memory, 0, 0, width, height, source, left, top, 0x00CC0020 | 0x40000000)
+        else:
+            # PW_CLIENTONLY と PW_RENDERFULLCONTENT: 窓の中身を、隠れた所も含めて描かせる。
+            done = user32.PrintWindow(hwnd, memory, 3)
         gdi32.GdiFlush()
         pixels = ctypes.string_at(bits, width * height * 4)
         gdi32.SelectObject(memory, old)
         gdi32.DeleteObject(bitmap)
         gdi32.DeleteDC(memory)
         user32.ReleaseDC(None, source)
+        if not done:
+            return None
         return left, top, width, height, pixels
 
     def kill(self):
@@ -346,7 +376,7 @@ def record(repository, out, only):
         if sha in installs:
             trial_install.install(installs[sha], work)
         plan = trial_scenes.read(os.path.join(SCENES, sha, "plan.txt"))
-        desktop = resize(trials[sha]["screen"])
+        size = resize(trials[sha]["screen"])
         game = Game(work, os.path.join(work, *trials[sha]["exe"].split("/")))
         player = Player(game, place)
         try:
@@ -355,25 +385,25 @@ def record(repository, out, only):
             game.kill()
         if done:
             with open(os.path.join(place, "windows.txt"), "w", encoding="utf-8", newline="\n") as file:
-                file.write(trial_scenes.write_record(plan, desktop, player.screens))
+                file.write(trial_scenes.write_record(plan, size, player.screens))
         failed = failed or not done
         shutil.rmtree(work, ignore_errors=True)
         print("::endgroup::", flush=True)
     return 1 if failed else 0
 
 
-def resize(desktop):
-    """画面を desktop (sake に見せるのと同じ "幅x高さ") にし、変わった後の大きさを同じ形で返す。変わらなければ止める。"""
-    width, height = (int(side) for side in desktop.split("x"))
+def resize(wanted):
+    """画面を wanted (sake に見せるのと同じ "幅x高さ") にし、変わった後の大きさを同じ形で返す。変わらなければ止める。"""
+    width, height = (int(side) for side in wanted.split("x"))
     # DEVMODEW: 220 バイト、大きさは 68、欄の印は 72、幅と高さは 172。
     mode = ctypes.create_string_buffer(220)
     struct.pack_into("<H", mode, 68, 220)
     struct.pack_into("<I", mode, 72, 0x80000 | 0x100000)
     struct.pack_into("<II", mode, 172, width, height)
     answer = user32.ChangeDisplaySettingsW(mode, 0)
-    size = f"{user32.GetSystemMetrics(0)}x{user32.GetSystemMetrics(1)}"
-    if size != desktop:
-        raise OSError(f"画面を {desktop} にできない (答え {answer}、今は {size})")
+    size = "{}x{}".format(*desktop())
+    if size != wanted:
+        raise OSError(f"画面を {wanted} にできない (答え {answer}、今は {size})")
     return size
 
 
