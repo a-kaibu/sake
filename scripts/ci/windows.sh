@@ -40,8 +40,11 @@ build_timed() {
 out="target/guest"
 # sake と rawread の実ホスト (rawread は製品と同じ依存でビルドし、sake を試験用の依存で作り直さない) は、ゲストの
 # ビルドと並べて作る。実機の比較は時刻を測るので、比べ始める前に終わるのを待つ。
+# main の run は、sake を動かさないときも作って途中結果に残す (PR は変えた所だけを作り直す)。crate の中の LTO は、変えていない所の
+# 機械語まで作り直すので使わない。
 build_release() {
-    if [ -z "$hosted" ]; then return 0; fi
+    if [ -z "$hosted" ] && [ "${GITHUB_REF:-}" != refs/heads/main ]; then return 0; fi
+    export CARGO_PROFILE_RELEASE_LTO=off
     build_timed sake-release-build cargo build -q --locked --release -p sake-cli
     build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 }
