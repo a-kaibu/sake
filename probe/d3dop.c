@@ -4,7 +4,6 @@
  */
 #include "d3dreflect.h"
 #include "dxbc.h"
-__declspec(dllimport) const char *WINAPI GetCommandLineA(void);
 
 #define SOME(list) (sizeof list / sizeof list[0])
 
@@ -78,7 +77,7 @@ static DWORD finish(void) {
 }
 
 /* 名前 `names` の並ぶ、一つ `stride` バイト (24・28・32) の署名。 */
-static DWORD signature(const char *const *names, DWORD many, DWORD stride, DWORD system) {
+static inline DWORD signature(const char *const *names, DWORD many, DWORD stride, DWORD system) {
     DWORD i, k, at = 8 + stride * many;
     unsigned char *bytes = (unsigned char *)words;
     words[0] = many;
@@ -105,8 +104,8 @@ static DWORD signature(const char *const *names, DWORD many, DWORD stride, DWORD
     return (at + 3) & ~3u;
 }
 
-static const char *const ONE[] = {"ONE"};
-static const char *const TWO[] = {"TWO", "THREE"};
+
+
 
 static void with_program(DWORD version) {
     DWORD program[2];
