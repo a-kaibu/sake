@@ -1,0 +1,37 @@
+dwhold: start
+factory=0x00000000
+alone add=0x00000002 release=0x00000001
+collection add=0x00000003 release=0x00000002
+two collections add=0x00000003 release=0x00000002
+format with collections add=0x00000003 release=0x00000002
+format only add=0x00000003 release=0x00000002
+collection again add=0x00000003 release=0x00000002
+collection only add=0x00000003 release=0x00000002
+nothing add=0x00000002 release=0x00000001
+font only add=0x00000003 release=0x00000002
+strings only add=0x00000002 release=0x00000001
+nothing add=0x00000002 release=0x00000001
+face add=0x00000004 release=0x00000003
+face twice add=0x00000004 release=0x00000003
+two faces add=0x00000005 release=0x00000004
+three faces add=0x00000006 release=0x00000005
+file same=0x00000000
+file add=0x00000006 release=0x00000005
+loader add=0x00000006 release=0x00000005
+faces only add=0x00000005 release=0x00000004
+release third=0x00000000
+two faces only add=0x00000004 release=0x00000003
+release second=0x00000000
+face only add=0x00000003 release=0x00000002
+face again same=0x00000001
+release first=0x00000000
+file only add=0x00000002 release=0x00000001
+release file=0x00000000
+loader only add=0x00000002 release=0x00000001
+nothing add=0x00000002 release=0x00000001
+factory release=0x00000002
+collection release=0x00000002
+font release=0x00000000
+glyphs=0x00005713
+face release=0x00000000
+dwhold: done

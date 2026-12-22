@@ -1,0 +1,125 @@
+dwobj: start
+factory=0x00000000
+collection=0x00000000
+owners.collection factory=2 collection=1
+query.collection unknown=1 stable=1 FontCollection=1 FontCollection1=1 FontCollection2=1 FontCollection3=1
+owners.family factory=2 collection=2 family=1
+query.family unknown=0 stable=1 FontList=0 FontList1=0 FontList2=0 FontFamily=1 FontFamily1=1 FontFamily2=1
+owners.font factory=2 collection=3 family=2 font=1
+query.font unknown=1 stable=1 Font=1 Font1=1 Font2=1
+owners.strings factory=2 collection=3 family=2 font=1
+query.strings unknown=0 stable=1 LocalizedStrings=1
+owners.face factory=3 collection=3 family=2 font=1 face=1
+query.face unknown=1 stable=1 FontCollection hr=80004001 out=0 FontCollection1 hr=80004001 out=0 FontCollection2 hr=80004001 out=0 FontCollection3 hr=80004001 out=0 FontList hr=80004001 out=0 FontList1 hr=80004001 out=0 FontList2 hr=80004001 out=0 FontFamily hr=80004001 out=0 FontFamily1 hr=80004001 out=0 FontFamily2 hr=80004001 out=0 Font hr=80004001 out=0 Font1 hr=80004001 out=0 Font2 hr=80004001 out=0 FontFace=1 FontFace1=1 FontFace2=1 FontFace3=1 FontFace4=1 FontFace5=1 FontFace6=1 FontFace7=1 LocalizedStrings hr=80004001 out=0 FontFile hr=80004001 out=0 FontFileLoader hr=80004001 out=0 LocalFontFileLoader hr=80004001 out=0 FontFaceReference=0 FontSet hr=80004001 out=0
+list=0x00000000
+owners.list factory=3 collection=4 family=3 font=1 face=1
+query.list unknown=1 stable=1 FontList=1 FontList1=1 FontList2=1
+list count=0x00000001
+list out of range=0x80004005
+ out=0x00000000
+list collection=0x00000000
+ same=0x00000001
+list font=0x00000000
+ family=0x00000001
+owners.list font factory=3 collection=5 family=4 font=1 face=1
+ release=0x00000000
+list release=0x00000000
+owners.list release factory=3 collection=3 family=2 font=1 face=1
+face other font=0x00000001
+face bold=0x00000000
+ sim=0x00000002
+face other collection=0x00000001
+from face other collection=0x00000000
+face other factory=0x00000000
+from face other factory=0x00000000
+owners.file factory=3 collection=3 family=2 font=1 face=1 file=2
+file same=0x00000001
+key=0x00000000
+ size=0x00000024
+ same=0x00000001
+loader=0x00000000
+ same=0x00000001
+ release=0x00000001
+query.loader unknown=0 stable=1 FontFileLoader=1 LocalFontFileLoader=1
+analyze=0x00000000
+ supported=0x00000001
+ file=0x00000003
+ face=0x00000002
+ faces=0x00000003
+length=0x00000000
+ length=0x0000001d
+path size=0 hr=8007007a error=4660 text="zz"
+path size=29 hr=8007007a error=4660 text=""
+path size=30 hr=00000000 error=4660 text="C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC"
+path size=200 hr=00000000 error=4660 text="C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC"
+key.0 2a004d00530047004f0054004800490043002e0054005400
+key.32 43000000
+time=0x00000000
+ set=0x00000001
+ in key=0x00000001
+length short key=0x88985007
+ length=0xffffffff
+length no key=0x88985007
+ length=0xffffffff
+query.file unknown=1 stable=1 FontFile=1
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null locale=0x80070057 error=0x00001234
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null count=0x80070057 error=0x00001234
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null points=0x80070057 error=0x00001234
+ glyph=0x00000000
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+null raised=0xc0000005
+owners.after null factory=3 collection=3 family=2 font=1 face=1 file=2
+strings release=0x00000000
+font release=0x00000000
+owners.no font factory=3 collection=2 family=1 face=1 file=2
+family release=0x00000000
+owners.no family factory=3 collection=1 face=1 file=2
+face release=0x00000000
+owners.no face factory=2 collection=1 file=1
+file release=0x00000000
+owners.no file factory=2 collection=1
+loader release=0x00000001
+owners.no loader factory=2 collection=1
+collection release=0x00000000
+factory release=0x00000000
+dwobj: done
