@@ -232,7 +232,7 @@ pub(crate) const RULE: Rule = Rule {
             format!("{text}\n[[api]]{last}")
         }),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
-        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::OverlappedGiven", "Kernel32Case::UnknownOverlapped", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::ReadConsoleOutput", "Kernel32Case::UnknownOverlapped", 1)),
         |repo| repo.edit(KERNEL32_CASES, |text| text.replacen("Kernel32Case, Kernel32 {\n", "Kernel32Case, Kernel32 {\n        Unused = \"使われない使い方\",\n", 1)),
         // 使う列挙子を台帳のどの関数からも消す (同じ列挙子を使う関数が複数あっても、並びの書き方が違っても見つける)。
         |repo| repo.edit(APIS_TOML, |text| text.replace("User32Case::SystemMessageToOtherProcess", "User32Case::Broadcast")),

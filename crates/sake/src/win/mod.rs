@@ -103,7 +103,7 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
-use crate::host::{StorageError, Stream, Transfer};
+use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 use self::error::{STATUS_ACCESS_VIOLATION, WinError};
@@ -314,6 +314,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// 動いている周期の待機可能タイマ (全てのプロセスの)。
