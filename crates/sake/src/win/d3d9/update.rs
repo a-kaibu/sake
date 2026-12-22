@@ -8,6 +8,7 @@
 //! 実機 (guest/d3d9pal.golden): MANAGED のテクスチャは、描くときに書き換えた所だけを装置の写しへ移す。
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use kome::ProcessId;
 
@@ -104,7 +105,7 @@ fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, base:
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
     match &mut d3d.texture_mut(api, to)?.image_mut(0).ok_or(state("段の無いテクスチャ"))?.pixels {
-        Pixels::Host(pixels) => read_part(process, env, api, shape, base, part, pixels),
+        Pixels::Host(drawing) => drawing.write(|pixels| read_part(process, env, api, shape, base, part, pixels)),
         Pixels::Guest(into) => {
             for row in rows {
                 let offset = row_offset(shape, part, row)?;
@@ -199,9 +200,11 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
     }
     let level = texture.image(0).ok_or(state("段の無いテクスチャ"))?;
     let (shape, base) = (level.shape, level.memory().ok_or(state("MANAGED のテクスチャの画素がゲストのメモリに無い"))?);
-    texture.shown.resize(host_len(shape.bytes()?), 0);
+    // 溜めた描く命令が前の写しを持っていれば、その写しは残して新しい写しに書く。
+    let shown = Rc::make_mut(&mut texture.shown);
+    shown.resize(host_len(shape.bytes()?), 0);
     for part in parts {
-        read_part(process, env, api, shape, base, part, &mut texture.shown)?;
+        read_part(process, env, api, shape, base, part, shown)?;
     }
     Ok(())
 }

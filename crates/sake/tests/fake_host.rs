@@ -173,7 +173,7 @@ mod fake_host {
                     }
                 }
                 Op::Frame { window } => {
-                    let frame = Frame { window, left: 0, top: 0, width: 1, height: 1, at: Instant::from_nanos(self.now), pixels: vec![1, 2, 3, 0] };
+                    let frame = Frame { window, left: 0, top: 0, width: 1, height: 1, at: Instant::from_nanos(self.now), shown: sake::host::Shown::Pixels(vec![1, 2, 3, 0]) };
                     host.frame(frame.clone());
                     self.outputs.push(Output::Frame(frame));
                 }

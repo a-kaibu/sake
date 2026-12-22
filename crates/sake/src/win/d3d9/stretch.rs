@@ -5,7 +5,7 @@
 
 use super::bits::lockable;
 use super::device::USAGE_RENDERTARGET;
-use super::image::{POOL_SYSTEMMEM, Pixels, Shape, corner_offset};
+use super::image::{POOL_SYSTEMMEM, Shape, corner_offset};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -92,24 +92,16 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
     let (read, write) = (Lines::of(from_shape, source)?, Lines::of(to_shape, place)?);
     let bytes = host_len(width.checked_mul(4).ok_or(state("写す行のバイト数"))?);
     let d3d = ctx.dll_mut();
-    // 元の面と写す先の面は同じ表の別のオブジェクトなので、写す先の画素を取り出しておく。
-    let mut written = std::mem::take(d3d.image_mut(API, to)?.pixels.host_mut().ok_or(unsupported(API, D3d9Case::StretchShape))?);
-    let hosted = if let Pixels::Host(pixels) = &d3d.image(API, from)?.pixels {
+    let hosted = || unsupported(API, D3d9Case::StretchShape);
+    // 元の面と写す先の面は同じ表の別のオブジェクトなので、元の画素は分け持って読む。
+    let pixels = d3d.image_mut(API, from)?.pixels.host_mut().ok_or_else(hosted)?.pixels();
+    d3d.image_mut(API, to)?.pixels.host_mut().ok_or_else(hosted)?.write(|written| {
         let rows = pixels.get(read.start..).unwrap_or_default().chunks(read.pitch.max(1)).take(host_len(height));
         for (line, row) in written.get_mut(write.start..).unwrap_or_default().chunks_mut(write.pitch.max(1)).zip(rows) {
             if let (Some(line), Some(row)) = (line.get_mut(..bytes), row.get(..bytes)) {
                 line.copy_from_slice(row);
             }
         }
-        true
-    } else {
-        false
-    };
-    if let Some(pixels) = d3d.image_mut(API, to)?.pixels.host_mut() {
-        *pixels = written;
-    }
-    if !hosted {
-        return Err(unsupported(API, D3d9Case::StretchShape));
-    }
+    });
     Ok(Reply::Return(D3D_OK))
 }

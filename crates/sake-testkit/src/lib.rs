@@ -7,6 +7,7 @@ pub mod exports;
 pub mod linux;
 pub mod mac;
 pub mod synth;
+pub mod x64;
 mod fonts;
 
 pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
@@ -133,94 +134,16 @@ pub struct Guest {
     pub sake: bool,
 }
 
-/// user32 の名前 (ゲストが link しても LoadLibrary で読んでも、実行ファイルにこの名前が入る)。
-const USER32: &[u8] = b"user32";
-
-impl Guest {
-    /// 窓か入力を扱えるゲストか。前のゲストの窓と入力は、後のゲストが前面を取れるかを決める。
-    fn uses_the_desktop(&self) -> bool {
-        self.exe.windows(USER32.len()).any(|bytes| bytes.eq_ignore_ascii_case(USER32))
-    }
-}
-
-/// 一覧で初めて入力を送るゲスト。Windows は、最後の入力を受けたプロセスでなければ前面を取らせない。
-const FIRST_INPUT: &str = "input";
-
-/// 選んだ窓か入力を扱うゲストの前に、何を動かすか。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Before {
-    /// 初めて入力を送るゲスト ([`FIRST_INPUT`]) だけ。ほとんどのゲストはこれで記録と同じ状態になる。
-    Input,
-    /// 一覧で前にある窓か入力を扱うゲストの全て。記録を測ったときと同じ状態になる。
-    All,
-}
-
-/// `chosen` を確かめるために Windows 実機で動かすゲスト (`guests` の golden のあるもの、一覧の順)。窓か入力を扱うゲストを選べば、
-/// 一覧でその前にある窓か入力を扱うゲストのうち `before` のものも選ぶ。
-#[must_use]
-pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str], before: Before) -> Vec<&'a Guest> {
-    let compared: Vec<(&Guest, bool, bool)> = guests
-        .iter()
-        .filter(|guest| guest.golden.is_some())
-        .map(|guest| (guest, chosen.contains(&guest.name), guest.uses_the_desktop()))
-        .collect();
-    let last = compared.iter().rposition(|(_, chosen, desktop)| *chosen && *desktop).unwrap_or(0);
-    let prepares = |guest: &Guest| match before {
-        Before::Input => guest.name == FIRST_INPUT,
-        Before::All => true,
-    };
-    let run = compared.iter().enumerate();
-    run.filter_map(|(at, (guest, chosen, desktop))| (*chosen || (*desktop && at < last && prepares(guest))).then_some(*guest)).collect()
-}
-
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
 
 #[cfg(test)]
 mod tests {
-    use super::{Before, FIRST_INPUT, GUESTS, Guest, native_run};
+    use sake_guestbuild::native::{FIRST_INPUT, uses_the_desktop};
 
-    const fn guest(name: &'static str, exe: &'static [u8], golden: Option<&'static [u8]>) -> Guest {
-        Guest { name, file: name, exe, golden, stderr: None, exit: 42, codepage: 1252, sake: true }
-    }
-
-    const LIST: [Guest; 6] = [
-        guest("input", b"..USER32.dll..", Some(b"")),
-        guest("files", b"..KERNEL32.dll..", Some(b"")),
-        guest("loaded", b"..user32.dll..", Some(b"")),
-        guest("unmeasured", b"..USER32.dll..", None),
-        guest("shown", b"..USER32.dll..", Some(b"")),
-        guest("after", b"..USER32.dll..", Some(b"")),
-    ];
-
-    fn names(chosen: &[&str], before: Before) -> Vec<&'static str> {
-        native_run(&LIST, chosen, before).iter().map(|guest| guest.name).collect()
-    }
-
-    #[test]
-    fn a_window_guest_runs_after_every_earlier_window_guest() {
-        assert_eq!(names(&["shown"], Before::All), ["input", "loaded", "shown"]);
-        assert_eq!(names(&["shown", "files"], Before::All), ["input", "files", "loaded", "shown"]);
-        assert_eq!(names(&["input"], Before::All), ["input"]);
-    }
-
-    #[test]
-    fn a_window_guest_first_runs_after_the_first_input_alone() {
-        assert_eq!(names(&["shown"], Before::Input), ["input", "shown"]);
-        assert_eq!(names(&["loaded", "after"], Before::Input), ["input", "loaded", "after"]);
-        assert_eq!(names(&["input"], Before::Input), ["input"]);
-    }
+    use super::GUESTS;
 
     #[test]
     fn the_first_input_is_a_compared_window_guest() {
-        assert_eq!(native_run(&GUESTS, &[FIRST_INPUT], Before::Input).len(), 1);
-        assert!(GUESTS.iter().any(|guest| guest.name == FIRST_INPUT && guest.uses_the_desktop()));
-    }
-
-    #[test]
-    fn a_guest_without_windows_runs_alone() {
-        for before in [Before::Input, Before::All] {
-            assert_eq!(names(&["files"], before), ["files"]);
-            assert_eq!(names(&[], before), [""; 0]);
-        }
+        assert!(GUESTS.iter().any(|guest| guest.name == FIRST_INPUT && guest.golden.is_some() && uses_the_desktop(guest.exe)));
     }
 }
