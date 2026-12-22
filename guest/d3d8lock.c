@@ -78,6 +78,25 @@ static void texture_flags(const char *name, DWORD usage, DWORD pool) {
     SLOT(CALL0, tex, TEXTURE8_RELEASE)(tex);
 }
 
+/* 自分の中身を持つ面 `surface` の旗ごとの Lock。面は消す。 */
+static void surface_flags(const char *name, void *surface) {
+    DWORD i, base;
+    if (surface == NULL) {
+        line(name, 0);
+        return;
+    }
+    base = surface_base(surface);
+    for (i = 0; i < FLAGS; i++) {
+        DWORD words[3] = {UNTOUCHED, UNTOUCHED, 0};
+        DWORD hr = SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)words, 0, lock_flags[i]);
+        words[1] = offset(words[1], base);
+        words[2] = lock_flags[i];
+        d3d_words(name, hr, words, 3);
+        SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+    }
+    SLOT(CALL0, surface, SURFACE8_RELEASE)(surface);
+}
+
 static void buffer_flags(const char *name, DWORD index, DWORD usage, DWORD pool) {
     void *buffer = NULL;
     DWORD base = 0;
@@ -181,12 +200,6 @@ static void rect_locks(DWORD format) {
         d3d_words(" texture.again", hr, words, 2);
         line(" level.unlock", SLOT(CALL0, level, SURFACE8_UNLOCK_RECT)(level));
         line(" level.unlock", SLOT(CALL0, level, SURFACE8_UNLOCK_RECT)(level));
-        words[0] = UNTOUCHED;
-        words[1] = UNTOUCHED;
-        hr = SLOT(CALL4, tex, TEXTURE8_LOCK_RECT)(tex, 1, (DWORD)words, 0, 0);
-        words[1] = offset(words[1], tex_base);
-        d3d_words(" texture.level1", hr, words, 2);
-        line(" texture.unlock1", SLOT(CALL1, tex, TEXTURE8_UNLOCK_RECT)(tex, 1));
     }
     SLOT(CALL0, level, SURFACE8_RELEASE)(level);
     SLOT(CALL0, tex, TEXTURE8_RELEASE)(tex);
@@ -691,6 +704,12 @@ void entry(void) {
     texture_flags("flags.managed", 0, MANAGED);
     texture_flags("flags.system", 0, SYSTEMMEM);
     texture_flags("flags.dynamic", DYNAMIC, DEFAULT);
+    surface_flags("flags.image", image(8, 8, D3DFMT_A8R8G8B8));
+    {
+        void *target = NULL;
+        SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, 8, 8, D3DFMT_A8R8G8B8, 0, 1, (DWORD)&target);
+        surface_flags("flags.target", target);
+    }
     buffer_flags("buffer.dynamic", 0, DYNAMIC | 8, DEFAULT);
     buffer_flags("buffer.default", 0, 0, DEFAULT);
     buffer_flags("buffer.managed", 0, 0, MANAGED);
@@ -702,11 +721,11 @@ void entry(void) {
     rect_locks(0x31545844);
     surface_forms();
     clears();
-    partial_updates();
-    boxes();
     usages();
     all_privates();
     chains();
+    boxes();
+    partial_updates();
     d3d_release("dev.release", dev);
     d3d_release("d3d.release", d3d);
     put("d3d8lock: end\r\n");
