@@ -4,17 +4,17 @@
 use crate::frame::blend::{byte, factors};
 use crate::frame::cells::largest;
 use crate::names::{DestFactor, SourceFactor};
-use crate::number::{narrow, octet, wide, word};
+use crate::number::{narrow, octet, whole, wide, word};
 
 /// 成分の倍率を掛けてある値 `value` の、`bits` ビットの成分。
 ///
 /// # 契約
-/// - 後: 切り捨てた整数の下位 `bits` ビット (最も大きい値を超えると回る) @test(thick_colors_wrap_around)
+/// - 後: 切り捨てた整数の下位 `bits` ビット (0 より小さい値と、最も大きい値を超える値は回る) @test(thick_colors_wrap_around)
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[flux_rs::spec(fn(f32, u8) -> u8)]
 fn low_bits(value: f32, bits: u8) -> u8 {
-    let [low, ..] = wide(f64::from(value)).to_le_bytes();
+    let [low, ..] = whole(f64::from(value)).to_le_bytes();
     low & largest(bits)
 }
 
@@ -101,6 +101,7 @@ mod tests {
     #[test]
     fn thick_colors_wrap_around() {
         assert_eq!(stored_thick([255.9, 256.0, 1.6, 9.0], EIGHT, None), [255, 0, 1, 0]);
+        assert_eq!(stored_thick([-6.5, -0.5, 0.0, 0.0], EIGHT, None), [250, 0, 0, 0]);
         assert_eq!(stored_thick([30.5, 1.4, 1.6, 9.0], [5, 5, 5, 8], None), [31, 1, 2, 9]);
         assert_eq!(stored_thick([1.0, 1.4, 1.6, 9.0], [5, 5, 5, 0], Some(0.125)), [1, 1, 1, 0]);
     }

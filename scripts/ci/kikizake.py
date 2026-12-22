@@ -1,5 +1,6 @@
 """固定した kikizake の x86 ゲストを sake で実行し、Windows の出力と照合する。"""
 
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 from itertools import islice
 import os
@@ -20,11 +21,10 @@ SUITES = {
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
     "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2108),
-    # accum-undefined-* は、書いていない蓄積の面の値 (記録の中でも一つの面ごとに違う) を読む。
-    "opengl": ("opengl", r"(?:pf|choose|ctx|defaults|set|matrix|clear|read|transfer|pixel|bitmap|ci-types)-.+|errors(?:-queue)?|begin-string"
-               r"|draw-(?!index).+|accum-(?!undefined).+|line-stipple-0|wgl-main-plane-palette|scissor-mask-3"
-               r"|attrib-(?:\d+|more-(?:line-pushed-li|color|pixel).+)"
-               r"|edge-(?:attrib(?:-overflow)?|begin-query|transfer-map|other-call|pf-range|accum|buffer|flush|pixels-errors|draw-.+|read-outside|dib-8|bitmap-.+)", 300),
+    # 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い
+    # GL_NEVER の画素が記録に出るもの (accum-undefined-*・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
+    "opengl": ("opengl", r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
+               r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", 1146),
 }
 
 
@@ -46,9 +46,16 @@ def select(data, pattern, count):
     return names, b"".join(block for _, block in selected)
 
 
+def parts(names, body, ways):
+    """ケースの並びを、`ways` 個までの実行に一つおきに分ける。"""
+    blocks = re.split(rb"(?m)(?=^case )", body)[1:]
+    ways = max(1, min(ways, len(names)))
+    return [(names[at::ways], b"".join(blocks[at::ways])) for at in range(ways)]
+
+
 def compare(repo, suite, module, pattern, count):
-    work = OUT / suite
-    work.mkdir(parents=True, exist_ok=True)
+    # 一つの実行に 250 件まで。ゲストの出力の作り込みが時間の殆どなので、分けて並べるだけ速くなる。
+    ways = min(os.cpu_count() or 1, -(-count // 250))
     cases = source(repo, f"cases/{suite}.txt")
     golden = f"golden/{suite}-32"
     answer = source(repo, f"{golden}/stdout.txt").replace(b"\r\n", b"\n")
@@ -59,8 +66,21 @@ def compare(repo, suite, module, pattern, count):
     recorded, expected = select(answer.removesuffix(b"done\n"), pattern, count)
     if names != recorded:
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
-    expected = header + expected + b"done\n"
     exit_code = int(source(repo, f"{golden}/exit"))
+    answers = [part for _, part in parts(recorded, expected, ways)]
+    jobs = [(f"{suite}-{at}" if ways > 1 else suite, part, header + answer + b"done\n")
+            for at, ((_, part), answer) in enumerate(zip(parts(names, body, ways), answers))]
+    with ThreadPoolExecutor(ways) as pool:
+        problems = [found for found in pool.map(lambda job: run(repo, suite, module, exit_code, *job), jobs) if found]
+    if problems:
+        raise SystemExit("\n".join(problems))
+    print(f"{suite}-32: {count} 件一致", flush=True)
+
+
+def run(repo, suite, module, exit_code, name, body, expected):
+    """ケース `body` を走らせる。答えは、記録との違い (同じなら空)。"""
+    work = OUT / name
+    work.mkdir(parents=True, exist_ok=True)
     modules = ["gdi", *module.split()]
     sources = [m + ".c" for m in modules]
     for name in ("main.c", "core.h", "gdi.h", *sources):
@@ -103,17 +123,16 @@ def compare(repo, suite, module, pattern, count):
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
     # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは trials.sh が確かめる)。
-    run = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
+    ran = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
                          cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
-    actual = run.stdout.replace(b"\r\n", b"\n")
+    actual = ran.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
-    if actual != expected or run.returncode != exit_code:
-        sys.stderr.write(run.stderr.decode(errors="replace")[-4000:])
-        for line in islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36):
-            print(line)
-        raise SystemExit(f"{suite}: 出力または終了コードが不一致 ({run.returncode} / {exit_code})")
-    print(f"{suite}-32: {count} 件一致", flush=True)
+    if actual == expected and ran.returncode == exit_code:
+        return ""
+    lines = difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm="")
+    return "\n".join([ran.stderr.decode(errors="replace")[-4000:], *islice(lines, 36),
+                      f"{name}: 出力または終了コードが不一致 ({ran.returncode} / {exit_code})"])
 
 
 if __name__ == "__main__":

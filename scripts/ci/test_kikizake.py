@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import select
+from kikizake import parts, select
 
 
 class Cases(unittest.TestCase):
@@ -16,6 +16,12 @@ class Cases(unittest.TestCase):
         for data in [b"case a\n", b"case a\ncase a\n"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
+
+    def test_parts_keep_every_case(self):
+        names, body = ["a", "b", "c"], b"case a\n1\ncase b\n2\ncase c\n3\n"
+        self.assertEqual(parts(names, body, 2), [(["a", "c"], b"case a\n1\ncase c\n3\n"), (["b"], b"case b\n2\n")])
+        self.assertEqual(parts(names, body, 1), [(names, body)])
+        self.assertEqual(len(parts(names, body, 9)), 3)
 
 
 class Evidence(unittest.TestCase):
