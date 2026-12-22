@@ -1,1 +1,1 @@
-mmiostep mmioname xinput
+mmioname xinput

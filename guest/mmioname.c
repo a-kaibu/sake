@@ -87,6 +87,24 @@ static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG se
     return 0;
 }
 
+/* 今のディレクトリと、その親の mmioname.tmp の大きさ。 */
+static void sizes(const char *name) {
+    static const char *const paths[] = {"mmioname.tmp", "..\\mmioname.tmp"};
+    int i;
+    put(name);
+    for (i = 0; i < 2; i++) {
+        HANDLE handle = CreateFileA(paths[i], GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        put(i == 0 ? " here" : " up");
+        if (handle == INVALID_HANDLE_VALUE) {
+            put("=missing");
+        } else {
+            put_value("", GetFileSize(handle, NULL));
+            CloseHandle(handle);
+        }
+    }
+    end();
+}
+
 static void named(const char *name, char *path) {
     HMMIO mmio = open(name, path, MMIO_READ);
     end();
@@ -147,24 +165,35 @@ void entry(void) {
     named("missing.inside", "mmionone\\a.tmp");
     CreateDirectoryA("mmiodir", NULL);
     SetCurrentDirectoryA("mmiodir");
-    named("search.exe", "mmioname.tmp");
-    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_WRITE);
-    line("search.exe.write", mmio != NULL);
+    named("search.read", "mmioname.tmp");
+    sizes("search.read");
+    named("search.upper", "MMIONAME.TMP");
+    mmio = open("search.write", "mmioname.tmp", MMIO_WRITE);
+    end();
     mmioClose(mmio, 0);
+    sizes("search.write");
+    mmio = open("search.readwrite", "mmioname.tmp", MMIO_READWRITE);
+    end();
+    mmioClose(mmio, 0);
+    sizes("search.readwrite");
+    open("search.exist", "mmioname.tmp", MMIO_EXIST);
+    end();
+    open("search.delete", "mmioname.tmp", MMIO_DELETE);
+    end();
+    sizes("search.delete");
     named("search.up", "..\\mmioname.tmp");
-    line("search.exist", mmioOpenA("mmioname.tmp", NULL, MMIO_EXIST) != NULL);
-    line("search.delete", mmioOpenA("mmioname.tmp", NULL, MMIO_DELETE) != NULL);
-    handle = CreateFileA("..\\mmioname.tmp", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    line("search.deleted", handle == INVALID_HANDLE_VALUE);
-    CloseHandle(handle);
-    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_CREATE | MMIO_WRITE);
-    line("search.create", mmio != NULL);
-    mmioWrite(mmio, "xyz", 3);
+    named("search.dot", ".\\mmioname.tmp");
+    named("search.none", "mmiodir\\mmioname.tmp");
+    mmio = open("search.create", "mmioname.tmp", MMIO_CREATE | MMIO_WRITE);
+    end();
+    line("search.create.write", (DWORD)mmioWrite(mmio, "xyz", 3));
     mmioClose(mmio, 0);
-    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_READ);
-    line("search.both", (DWORD)mmioSeek(mmio, 0, 2));
+    sizes("search.create");
+    mmio = open("search.both", "mmioname.tmp", MMIO_READ);
+    end();
+    line("search.both.size", (DWORD)mmioSeek(mmio, 0, 2));
     mmioClose(mmio, 0);
-    line("search.here", DeleteFileA("mmioname.tmp"));
+    DeleteFileA("mmioname.tmp");
     SetCurrentDirectoryA("..");
     RemoveDirectoryA("mmiodir");
     named("folder", ".");
@@ -214,9 +243,9 @@ void entry(void) {
     line("part.close", mmioClose(mmio, 0));
     /* 確保した入れ物と、伸ばす大きさ。 */
     for (i = 0; i < 2; i++) {
-        info.buffer = i == 0 ? NULL : image;
+        info.buffer = NULL;
         info.buffer_size = 6;
-        info.info[0] = 16;
+        info.info[0] = i == 0 ? 16 : 0;
         mmio = mmioOpenA(NULL, &info, MMIO_READWRITE);
         line("grow.open", mmio != NULL);
         SetLastError(MARK);
@@ -231,7 +260,6 @@ void entry(void) {
         put_value(" endread", (DWORD)(info.end_read - info.buffer));
         put_value(" endwrite", (DWORD)(info.end_write - info.buffer));
         put_value(" info0", info.info[0]);
-        put(info.buffer == image ? " same" : " other");
         end();
         line("grow.end", (DWORD)mmioSeek(mmio, 0, 2));
         line("grow.close", mmioClose(mmio, 0));
