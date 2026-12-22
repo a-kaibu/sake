@@ -1931,10 +1931,82 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_blocks"
+domain = "ADPCM のブロックの大きさと勧めるブロック"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_pcm_shapes"
+domain = "PCM の形式の数の受け取り方"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
 domain = "版の語の部品"
+
+[[check]]
+apis = ["msacm32!acmMetrics"]
+clauses = []
+kani = "acm_metric_answers"
+domain = "NULL を渡した問いの答え"
+
+[[check]]
+apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_stream_flags"
+domain = "NULL の流れと旗の答え"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_prepared_buffers"
+domain = "用意した頭の番地と大きさの照合"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_adpcm_narrow"
+domain = "ADPCM の標本の収め方"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ima_steps"
+domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_steps"
+domain = "Microsoft ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_levels"
+domain = "8 ビットと 16 ビットの標本の行き来"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_pace"
+domain = "周波数を直す進み方の一フレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_room"
+domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
+clauses = []
+kani = "acm_pcm_sizes"
+domain = "PCM どうしの変換の大きさ"
 
 [[check]]
 apis = ["msvcrt!_CIpow"]

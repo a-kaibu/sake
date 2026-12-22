@@ -1,6 +1,18 @@
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+acm_adpcm_blocks	1	二つの圧縮、二つのチャンネルの数、全ての 16 ビットのブロックの大きさ、全ての 0 でない周波数
+acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
+acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
+acm_metric_answers	1	全ての問いと、65535 までの駆動部の数
+acm_ms_steps	1	全ての頭と、差分を渡す全てのバイト。標本の値の式は係数が 0 の組だけで確かめる (他の組は guest/acmadpcm.c の縦断試験)
+acm_pcm_levels	1	全ての 8 ビットの標本と全ての 16 ビットの標本
+acm_pcm_pace	1	255 までの 0 でない周波数の全ての組と、大きい方の周波数より小さい全ての誤差からの一フレーム
+acm_pcm_room	1	255 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、255 バイトまでの出力先
+acm_pcm_shapes	1	全ての 16 ビットのチャンネルの数とビット数
+acm_pcm_sizes	1	255 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、255 バイトまでの大きさ
+acm_prepared_buffers	1	全ての番地と大きさの組
+acm_stream_flags	1	全てのハンドルと旗
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 address_module_reply_is_bounded_to_no_refcount	1	GetModuleHandleExW の旗 6 と全てのアドレス (ex_request)。NULL の他はアドレスから引き、読み込んだ数を変えないこと

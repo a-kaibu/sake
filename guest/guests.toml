@@ -3272,3 +3272,18 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "acmpcm"
+about = "PCM どうしの変換 (msacm32 の acmStreamConvert) の標本・使う数・書く数と大きさの答えを、ビット数・チャンネル・周波数の組ごとに測るゲスト (`guest/acmpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmadpcm"
+about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲスト (`guest/acmadpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmstream"
+about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変わり、形式の勧め (acmFormatSuggest) と管理の数 (acmMetrics) を測るゲスト (`guest/acmstream.c`)。"
+golden = true
