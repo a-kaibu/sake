@@ -71,6 +71,28 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
+d3d8_back_counts	1	任意の数と任意の表への出し方
+d3d8_behaviors	1	任意の 32 ビットの旗
+d3d8_block_kinds	1	表を引かない九つの状態と、任意の 32 ビットの番号と塊の種類
+d3d8_buffer_usages	1	任意の使い道と置き場所
+d3d8_clear_channels	1	任意の 8 ビットの段と 1 から 6 の桁数
+d3d8_descriptions	1	A8R8G8B8 の任意の大きさ・使い道・置き場所・標本の数
+d3d8_dirty_levels	1	16 ビットまでの任意の大きさと矩形の左右、段は 0 から 15。A8R8G8B8
+d3d8_display_modes	32	任意の 32 ビットの番号
+d3d8_initial_values	1	全ての状態の種類と任意の 32 ビットの番号
+d3d8_kind_identities	1	全てのインターフェイスの二つの組
+d3d8_kind_interfaces	1	装置の他の全ての種類。方法の中身を除く
+d3d8_level_counts	1	任意の幅・高さ・奥行と段の数、三つの形式
+d3d8_lock_flags	1	全ての作法、任意の置き場所と旗
+d3d8_packings	1	任意の 32 ビットの形式
+d3d8_reference_counts	1	任意の参照の数と留めの数と持ち主。壊すときの連なりを除く
+d3d8_spans	1	任意の 32 ビットの座標と大きさ、塊の一辺が 1 と 4 の三つの形式
+d3d8_state_numbers	1	任意の 32 ビットの番号と数
+d3d8_token_lengths	1	任意の 32 ビットの語
+d3d8_transforms	1	任意の 32 ビットの番号
+d3d8_versions	1	任意の 32 ビットの番号
+d3d8_views	1	任意の 6 語と描く先の大きさ
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
@@ -266,10 +288,26 @@ gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高�
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
 gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
+gdiplus_arrow_parts	5	矢じりの四つの値と替える値の全てのビット列 (Arrow::with)。替えたときの底の引っ込みを除く
+gdiplus_brush_answers	1	一色と網かけの筆の、全ての色と形の種類・答え・写し (Brush::kind・color・hatch・copied)。
+gdiplus_cap_defaults	1	道から作った端の底の端の番号と引っ込みの全てのビット列 (Cap::plain と copied)。道から作れるか (fits) を除く
+gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
+gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
+gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
+gdiplus_line_caps	1	底の端と線の端の番号の全 u32 (LineCap::of と number)。
+gdiplus_line_focus	1	頂の場所と高さの全てのビット列 (Focus::of)。
+gdiplus_line_modes	1	LinearGradientMode の全 u32 (mode_angle)。
+gdiplus_line_short_blends	3	空と一つの並びの全ての値と位置 (Blend::of_factors・of_colors)。
+gdiplus_line_wraps	1	塗り方の番号の全 u32 (wraps と Line::rewrap。他の欄は変わらない)。
 gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
-gdiplus_matrix_handles_differ	1	行列のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
+gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
+gdiplus_path_figures	6	四点の全てのビット列の多角形 (Path::add_polygon) の点の数と種類。五点からを除く
+gdiplus_path_gradient_colors	6	四つの点の筆に渡す一つから四つの全ての色 (PathGradient::surround_with・told_colors)。
+gdiplus_path_gradient_wraps	1	塗り方の番号の全 u32 (PathGradient::rewrap。他の欄は変わらない)。
+gdiplus_path_types	6	4 点までの点の種類の全ての並び (admits)。5 点からの並びを除く (gdippath.golden の 7 点までの並びが照らす)
+gdiplus_pen_units	1	色・太さ・単位の全てのビット列 (Pen::of)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲

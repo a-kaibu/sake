@@ -33,7 +33,7 @@ impl Real {
     /// 1。
     pub(super) const ONE: Real = Real(0x3f80_0000);
     /// 0.5。
-    const HALF: Real = Real(0x3f00_0000);
+    pub(super) const HALF: Real = Real(0x3f00_0000);
 
     /// ビット列から。
     ///
@@ -80,6 +80,30 @@ impl Real {
         ieee::to_int(Size::Single, u64::from((self + Real::HALF).0), down, false).0
     }
 
+    /// 0 の方向へ丸めた整数 (CVTTSS2SI) を、また単精度にした数。
+    ///
+    /// # 契約
+    /// - 後: INT に入らない数と NaN は -2^31 @test(sake::guests gdipline::the_default_host_matches_windows)
+    pub(super) fn through_int(self) -> Real {
+        Real::from_int(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, true).0.cast_signed())
+    }
+
+    /// `other` との小さい方 (MINSS)。
+    ///
+    /// # 契約
+    /// - 後: `self` が `other` より小さければ `self`、他 (等しいか、どちらかが NaN) は `other` @test(sake::guests gdipline::the_default_host_matches_windows)
+    pub(super) const fn smaller(self, other: Real) -> Real {
+        if self.below(other) { self } else { other }
+    }
+
+    /// `other` との大きい方 (MAXSS)。
+    ///
+    /// # 契約
+    /// - 後: `other` が `self` より小さければ `self`、他 (等しいか、どちらかが NaN) は `other` @test(sake::guests gdippgrad::the_default_host_matches_windows)
+    pub(super) const fn larger(self, other: Real) -> Real {
+        if other.below(self) { self } else { other }
+    }
+
     /// 絶対値。
     ///
     /// # 契約
@@ -102,6 +126,22 @@ impl Real {
     /// - 後: 0 と -0 は等しく、NaN は何とも等しくない @test(the_rules_match_the_windows_grid)
     pub(super) const fn equals(self, other: Real) -> bool {
         f32::from_bits(self.0) == f32::from_bits(other.0)
+    }
+
+    /// `other` 以下か。
+    ///
+    /// # 契約
+    /// - 後: どちらかが NaN なら偽 @test(sake::guests gdippath::the_default_host_matches_windows)
+    pub(super) const fn at_most(self, other: Real) -> bool {
+        f32::from_bits(self.0) <= f32::from_bits(other.0)
+    }
+
+    /// 符号を変えた数。
+    ///
+    /// # 契約
+    /// - 後: 符号のビットだけが違う数 (NaN でも)
+    pub(super) const fn minus(self) -> Real {
+        Real(self.0 ^ SIGN)
     }
 
     /// 有限か。
@@ -198,7 +238,7 @@ impl Div for Real {
 impl Neg for Real {
     type Output = Real;
     fn neg(self) -> Real {
-        Real(self.0 ^ SIGN)
+        self.minus()
     }
 }
 
@@ -211,7 +251,10 @@ impl FromArg for Real {
     }
 }
 
+mod double;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+pub(super) use self::double::{Double, bell, heading};
