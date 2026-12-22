@@ -3114,6 +3114,10 @@ about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を
 golden = true
 
 [[guest]]
+name = "d3d8planes"
+about = "Direct3D 8 の切り取りの面の順の画素を読むゲスト (`guest/d3d8planes.c`)。"
+
+[[guest]]
 name = "d3d8process"
 about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光・霧を変えて読むゲスト (`guest/d3d8process.c`)。"
 
