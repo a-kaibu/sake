@@ -1,0 +1,2091 @@
+ 0 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\nb \x 0;|
+   none
+ 1 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n\nb \x 0;|
+   none
+ 2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nb \x 0;|
+   |C:\\d\\m(2,7): error X1500: syntax error : unexpected token 'N'\n\x 0;|
+ 3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 1 ; 1 \x 0;|
+   none
+ 4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nx y \x 0;|
+   none
+ 5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 2 A \x 0;|
+   none
+ 6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA ( ) A ( ) A ( 1 ) \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token ')'\nC:\\d\\m(1,13): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \n#line 4\n\nb \x 0;|
+   none
+ d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( 1 , 2 ) \x 0;|
+   none
+ f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n[ 1 , 2 ] \x 0;|
+   none
+ 10 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a + b" "a b" "\\"s\\"" "'c'" "\\"a\\\\n\\"" A \x 0;|
+   |C:\\d\\m(2,43): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 11 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"q" \x 0;|
+   none
+ 12 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"y" \x 0;|
+   none
+ 13 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 "1" \x 0;|
+   none
+ 14 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n# x \x 0;|
+   none
+ 15 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nab 12 A A A ++ a + "a" "b" \x 0;|
+   |C:\\n.hlsl(2,15): error X1516: not enough actual parameters for macro 'A'\nC:\\n.hlsl(2,21): error X1516: not enough actual parameters for macro 'A'\nC:\\n.hlsl(2,27): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 16 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\naba \x 0;|
+   none
+ 17 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na ## b \x 0;|
+   none
+ 18 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n## b \x 0;|
+   none
+ 19 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na ## \x 0;|
+   none
+ 1a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n7 7 7 N7 \x 0;|
+   none
+ 1b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a" b \x 0;|
+   none
+ 1c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1.5 \x 0;|
+   none
+ 1d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1.0f \x 0;|
+   none
+ 1e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   none
+ 1f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nA B \x 0;|
+   none
+ 20 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF ( 2 ) F ( F ( 3 ) ) \x 0;|
+   none
+ 21 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n< 1 > \x 0;|
+   none
+ 22 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 1 1 1 \x 0;|
+   none
+ 23 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nG ( 1 ) ( 2 ) ( 3 ) \x 0;|
+   none
+ 24 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF a b \x 0;|
+   |C:\\d\\m(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 25 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 26 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n2 \x 0;|
+   |C:\\d\\m(2,12): warning X1519: 'A' : macro redefinition\n\x 0;|
+ 27 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 28 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n3 \x 0;|
+   none
+ 29 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 2a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA \x 0;|
+   none
+ 2b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 2c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 2d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected token 'B'\n\x 0;|
+ 2e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 2f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 30 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 31 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 32 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,13): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 33 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,11): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(1,12): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 34 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   |C:\\d\\m(1,13): error X1511: duplicate macro parameter 'x'\n\x 0;|
+ 35 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 , 2 ) \x 0;|
+   |C:\\n.hlsl(1,11-13): error X1500: syntax error : unexpected token '...'\nC:\\n.hlsl(1,14): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 36 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA ( 1 , 2 ) \x 0;|
+   |C:\\d\\m(1,13-15): error X1500: syntax error : unexpected token '...'\nC:\\d\\m(1,16): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 37 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n+ 1 \x 0;|
+   none
+ 38 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"s" \x 0;|
+   none
+ 39 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-15): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+ 3a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 3b 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 + 2 \nb \x 0;|
+   none
+ 3c 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n1 1 \nb \x 0;|
+   none
+ 3d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 3e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 3f 0 0
+   |#line 1 "C:\\\\n.hlsl"\nx # define A 1 \nA \x 0;|
+   none
+ 40 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   none
+ 41 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \n( 1 ) \nb \x 0;|
+   none
+ 42 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \n( 1 ) \nb \x 0;|
+   none
+ 43 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 2 a b \x 0;|
+   none
+ 44 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 x A1 x . x x , x - x \x 0;|
+   none
+ 45 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n- - 1 - - 1 1 - - 1 \x 0;|
+   none
+ 46 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n+ + + + + + \x 0;|
+   none
+ 47 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 . A1 1 . 1 \x 0;|
+   none
+ 48 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n= = < = = = ! = \x 0;|
+   none
+ 49 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n< < < <= < < \x 0;|
+   none
+ 4a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n/ / / * / / \x 0;|
+   none
+ 4b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n- - 1 - 1 - - 1 \x 0;|
+   none
+ 4c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\na b AB a b \x 0;|
+   none
+ 4d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n5 \x 0;|
+   none
+ 4e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 \x 0;|
+   none
+ 4f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n3 a b \x 0;|
+   none
+ 50 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nEXT \x 0;|
+   none
+ 51 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n9 \x 0;|
+   |C:\\n.hlsl(1,14): warning X1519: 'EXT' : macro redefinition\n\x 0;|
+ 52 80004005 0
+   kept
+   |C:\\d\\m(2,12): warning X1519: 'A' : macro redefinition\nC:\\d\\m(3,12): warning X1519: 'A' : macro redefinition\nC:\\d\\m(4,2-6): error: x\n\x 0;|
+ 53 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \x 0;|
+   none
+ 54 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nx y \nx \x 0;|
+   none
+ 55 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 56 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA::b b::A :: 1 \x 0;|
+   none
+ 57 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 58 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na::b \x 0;|
+   none
+ 59 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 5a 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n1 2 \nb \x 0;|
+   none
+ 5b 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n\nb \x 0;|
+   none
+ 5c 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n#line 4\n\n\n#line 7\nb \x 0;|
+   none
+ 5d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 5e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\nx \n\nx \x 0;|
+   none
+ 5f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a+b" "a +b" "a" "-1" "1.0f" "a::b" "a(b,c)" \x 0;|
+   none
+ 60 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a b" \x 0;|
+   none
+ 61 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a b" \x 0;|
+   none
+ 62 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"7" "7 7" \x 0;|
+   none
+ 63 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"\\"a\\\\\\"b\\"" "a\\"b" \x 0;|
+   none
+ 64 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"'\\"'" \x 0;|
+   none
+ 65 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,4): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 66 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"1" \x 0;|
+   none
+ 67 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 68 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"1" "1" \x 0;|
+   none
+ 69 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"1" "b" \x 0;|
+   none
+ 6a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n## 1 \x 0;|
+   none
+ 6b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 ## \x 0;|
+   none
+ 6c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na1b \x 0;|
+   none
+ 6d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nac db \x 0;|
+   none
+ 6e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na + \x 0;|
+   none
+ 6f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na::b \x 0;|
+   none
+ 70 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n.5 \x 0;|
+   none
+ 71 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n<<= \x 0;|
+   none
+ 72 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n-> \x 0;|
+   none
+ 73 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1.51 .5 \x 0;|
+   none
+ 74 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n0x10 x1 \x 0;|
+   none
+ 75 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"1" 1 \x 0;|
+   none
+ 76 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 "1" \x 0;|
+   none
+ 77 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a" b \x 0;|
+   none
+ 78 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 79 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,1): error X1001: comment continues past end of file\n\x 0;|
+ 7a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n11 B1 \x 0;|
+   none
+ 7b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n5 \x 0;|
+   none
+ 7c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nzb \x 0;|
+   none
+ 7d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 ) \x 0;|
+   none
+ 7e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nB2 \x 0;|
+   none
+ 7f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nq B \x 0;|
+   none
+ 80 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nC A B \x 0;|
+   none
+ 81 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nA B C \x 0;|
+   none
+ 82 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   none
+ 83 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nB \x 0;|
+   none
+ 84 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 \x 0;|
+   none
+ 85 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 86 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n( 1 ) \x 0;|
+   none
+ 87 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n[ 1 ] \x 0;|
+   none
+ 88 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n[ F ] ( 1 ) \x 0;|
+   none
+ 89 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ( 1 ) \x 0;|
+   none
+ 8a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n[ 1 ] \x 0;|
+   none
+ 8b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF \x 0;|
+   |C:\\n.hlsl(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 8c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n[ 1 | 2 ] \x 0;|
+   none
+ 8d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nG \x 0;|
+   |C:\\n.hlsl(4,1): error X1516: not enough actual parameters for macro 'G'\n\x 0;|
+ 8e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n< 1 > < < 2 > > \x 0;|
+   none
+ 8f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   none
+ 90 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF ( 1 ) \x 0;|
+   none
+ 91 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ( 1 ) G ( 2 ) \x 0;|
+   none
+ 92 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nH \x 0;|
+   none
+ 93 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 94 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 95 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF ( 1 ) \x 0;|
+   none
+ 96 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( x ) \x 0;|
+   none
+ 97 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n2 1 \x 0;|
+   none
+ 98 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 99 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n2 1 \x 0;|
+   none
+ 9a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\ny \x 0;|
+   none
+ 9b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF 1 \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 9c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF a \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 9d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF a \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 9e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF a \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 9f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF a \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ a0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ 1 , 2 } a \x 0;|
+   none
+ a1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \n#line 4\n\nb \x 0;|
+   none
+ a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 # a \x 0;|
+   none
+ a5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 2 \nb \x 0;|
+   none
+ a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na b c a b c \n#line 4\nd \ne \x 0;|
+   none
+ a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na F \nb \nc \x 0;|
+   |C:\\n.hlsl(2,3): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ a8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\na \x 0;|
+   none
+ a9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 5\na \x 0;|
+   none
+ aa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \nb \x 0;|
+   none
+ ab 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na b \x 0;|
+   none
+ ac 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 \x 0;|
+   |C:\\d\\m(2,15): warning X1519: 'A' : macro redefinition\n\x 0;|
+ ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   |C:\\n.hlsl(2,12): warning X1519: 'A' : macro redefinition\n\x 0;|
+ ae 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 + 1 \x 0;|
+   |C:\\d\\m(2,17): warning X1519: 'A' : macro redefinition\n\x 0;|
+ af 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   |C:\\n.hlsl(2,17): warning X1519: 'A' : macro redefinition\n\x 0;|
+ b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\na b \x 0;|
+   none
+ b1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\na + b \x 0;|
+   none
+ b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   none
+ b3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   |C:\\n.hlsl(2,12): warning X1519: 'A' : macro redefinition\n\x 0;|
+ b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 \x 0;|
+   none
+ b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   |C:\\n.hlsl(2,12): warning X1519: 'A' : macro redefinition\n\x 0;|
+ b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"b" \x 0;|
+   |C:\\d\\m(2,14): warning X1519: 'A' : macro redefinition\n\x 0;|
+ b7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"C:\\\\n.hlsl" \x 0;|
+   none
+ b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ b9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ ba 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 \n\n4 \x 0;|
+   none
+ bb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 3 \n\n2 4 \x 0;|
+   none
+ bc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 3 \x 0;|
+   none
+ bd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ be 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nb \x 0;|
+   |C:\\d\\m(2,2): error X1504: invalid preprocessor command 'A'\n\x 0;|
+ bf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n2 1 \x 0;|
+   none
+ c0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n# define B 1 \nB \x 0;|
+   none
+ c1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n# define B 1 \nB \x 0;|
+   none
+ c2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ c3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ c4 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ c5 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ c6 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n( x ) x \x 0;|
+   none
+ c7 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\n1 1 2 2 \nb \x 0;|
+   none
+ c8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ c9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ ca 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( x ) x \x 0;|
+   none
+ cb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n( x ) x \x 0;|
+   none
+ cc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"b" \x 0;|
+   none
+ cd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n.5 \x 0;|
+   none
+ ce 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n; \x 0;|
+   none
+ cf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n) b \x 0;|
+   none
+ d0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,9-11): error X1500: syntax error : unexpected string constant\n\x 0;|
+ d1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected token '+'\n\x 0;|
+ d2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token '+'\nC:\\d\\m(1,12): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ d3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,13): error X1500: syntax error : unexpected token 'y'\nC:\\n.hlsl(1,14): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ d4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n) 1 \nb \x 0;|
+   |C:\\d\\m(1,12): error X1500: syntax error : unexpected end of line\n\x 0;|
+ d5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected token '+'\nC:\\n.hlsl(1,13): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ d6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token ','\nC:\\d\\m(1,12): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ d7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,11-13): error X1500: syntax error : unexpected string constant\nC:\\n.hlsl(1,14): error X1500: syntax error : unexpected token ','\n\x 0;|
+ d8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token '('\nC:\\d\\m(1,13): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ d9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,13): error X1511: duplicate macro parameter 'x'\nC:\\n.hlsl(1,15): error X1511: duplicate macro parameter 'x'\n\x 0;|
+ da 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(1,12): error X1500: syntax error : unexpected token ','\n\x 0;|
+ db 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(1,14): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ dc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ dd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,11): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ de 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(1,13): error X1500: syntax error : unexpected integer '2l'\n\x 0;|
+ df 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 , 2 ) \x 0;|
+   |C:\\n.hlsl(1,13): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(1,14): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ e0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected end of line\n\x 0;|
+ e1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '+'\n\x 0;|
+ e2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,9): error X1500: syntax error : unexpected token '('\n\x 0;|
+ e3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-10): error X1500: syntax error : unexpected string constant\n\x 0;|
+ e4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ e5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ e6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,9-15): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+ e7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-14): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+ e8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\ndefined \x 0;|
+   none
+ e9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n1 \x 0;|
+   none
+ ea 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,2-8): error X1504: invalid preprocessor command 'defineA'\n\x 0;|
+ eb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ ec 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ ed 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ ee 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n# define A 1 \nA \x 0;|
+   none
+ ef 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ f0 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ f1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n"a\n # define A 1 \nA \x 0;|
+   |C:\\n.hlsl(1,1): error X1005: string continues past end of line\n\x 0;|
+ f2 80004005 0
+   kept
+   |C:\\d\\m(2,2-6): error: A\n\x 0;|
+ f3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-9): error X1500: syntax error : unexpected integer '1ul'\n\x 0;|
+ f4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected integer '1ul'\n\x 0;|
+ f5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-9): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ f6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ f7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-10): error X1500: syntax error : unexpected integer '1ul'\n\x 0;|
+ f8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected integer '1ul'\n\x 0;|
+ f9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected integer '0l'\n\x 0;|
+ fa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected integer '0l'\n\x 0;|
+ fb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected integer '16ul'\n\x 0;|
+ fc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-12): error X1500: syntax error : unexpected integer '16ul'\n\x 0;|
+ fd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-12): error X1500: syntax error : unexpected integer '16l'\n\x 0;|
+ fe 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected integer '8ul'\n\x 0;|
+ ff 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected integer '8ul'\n\x 0;|
+ 100 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected integer '8l'\n\x 0;|
+ 101 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-17): error X1500: syntax error : unexpected integer '-2147483648l'\n\x 0;|
+ 102 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-17): error X1500: syntax error : unexpected integer '-1l'\n\x 0;|
+ 103 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-18): error X1500: syntax error : unexpected integer '0ul'\n\x 0;|
+ 104 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-18): error X1500: syntax error : unexpected integer '0l'\n\x 0;|
+ 105 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-18): error X1500: syntax error : unexpected integer '4294967296u64'\n\x 0;|
+ 106 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-19): error X1500: syntax error : unexpected integer '0ul'\n\x 0;|
+ 107 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-17): error X1500: syntax error : unexpected integer '2147483647ul'\n\x 0;|
+ 108 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-17): error X1500: syntax error : unexpected integer '4294967295ul'\n\x 0;|
+ 109 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-19): error X1500: syntax error : unexpected integer '4294967296u64'\n\x 0;|
+ 10a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-20): error X1500: syntax error : unexpected integer '34359738368u64'\n\x 0;|
+ 10b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-27): error X1500: syntax error : unexpected integer '-1'\n\x 0;|
+ 10c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-25): error X1500: syntax error : unexpected integer '18446744073709551615u64'\n\x 0;|
+ 10d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-1): error X1004: decimal value truncated to 64 bits\nC:\\n.hlsl(1,8-27): error X1500: syntax error : unexpected integer '7766279631452241919'\n\x 0;|
+ 10e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected float '1'\n\x 0;|
+ 10f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected float '1.5f'\n\x 0;|
+ 110 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected float '1.5h'\n\x 0;|
+ 111 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected float '1.5l'\n\x 0;|
+ 112 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected float '1e+010'\n\x 0;|
+ 113 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-10): error X1500: syntax error : unexpected float '100000'\n\x 0;|
+ 114 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected float '1e+006'\n\x 0;|
+ 115 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-12): error X1500: syntax error : unexpected float '1.#INF'\n\x 0;|
+ 116 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected float '0.1'\n\x 0;|
+ 117 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected float '1e-005'\n\x 0;|
+ 118 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-13): error X1500: syntax error : unexpected float '0.0001'\n\x 0;|
+ 119 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-17): error X1500: syntax error : unexpected float '123457'\n\x 0;|
+ 11a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-23): error X1500: syntax error : unexpected float '3.14159'\n\x 0;|
+ 11b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-13): error X1500: syntax error : unexpected float '1.#INF'\n\x 0;|
+ 11c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-13): error X1500: syntax error : unexpected float '-1.#IND'\n\x 0;|
+ 11d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-14): error X1500: syntax error : unexpected float '1.#QNAN'\n\x 0;|
+ 11e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-14): error X1500: syntax error : unexpected float '1.#INFf'\n\x 0;|
+ 11f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-17): error X1500: syntax error : unexpected float '1.67772e+007'\n\x 0;|
+ 120 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected float '1e+040'\n\x 0;|
+ 121 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-12): error X1500: syntax error : unexpected float '1e+040f'\n\x 0;|
+ 122 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected float '0.1f'\n\x 0;|
+ 123 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-14): error X1500: syntax error : unexpected float '1e-050'\n\x 0;|
+ 124 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected float '5'\n\x 0;|
+ 125 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-11): error X1500: syntax error : unexpected float '1e+015'\n\x 0;|
+ 126 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-11): error X1500: syntax error : unexpected float '1e+016'\n\x 0;|
+ 127 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-18): error X1500: syntax error : unexpected float '1.23457e+008'\n\x 0;|
+ 128 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 129 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 12a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected integer '97ul'\n\x 0;|
+ 12b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 12c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 12d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-13): error X1500: syntax error : unexpected string constant\n\x 0;|
+ 12e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-10): error X1500: syntax error : unexpected token '...'\n\x 0;|
+ 12f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-9): error X1500: syntax error : unexpected token '::'\n\x 0;|
+ 130 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-9): error X1500: syntax error : unexpected token '->'\n\x 0;|
+ 131 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-10): error X1500: syntax error : unexpected token '<<='\n\x 0;|
+ 132 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '\x 1;'\n\x 0;|
+ 133 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '\x e3;'\n\x 0;|
+ 134 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 135 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 136 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '$'\n\x 0;|
+ 137 0 0
+   |\x 0;|
+   none
+ 138 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '`'\n\x 0;|
+ 139 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 13a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 13b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '+'\n\x 0;|
+ 13c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n'\\n' \x 0;|
+   none
+ 13d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"'\\n'" "'a'" \x 0;|
+   none
+ 13e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"'\\\\'" "\\"\\\\\\\\\\"" \x 0;|
+   none
+ 13f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{9 14} \x 0;|
+   |C:\\n.hlsl(1,11-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 140 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n+ {9 14} \x 0;|
+   |C:\\d\\m(1,12-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 141 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,10-1): error X1001: comment continues past end of file\n\x 0;|
+ 142 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1{9 14} \x 0;|
+   |C:\\d\\m(1,17-1): error X1004: decimal value truncated to 64 bits\nC:\\d\\m(2,1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 143 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"\\ a" \x 0;|
+   none
+ 144 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"\\a" \x 0;|
+   none
+ 145 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(2,4): error X1006: string continues past end of file\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 146 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(1,14-1): error X1005: string continues past end of line\n\x 0;|
+ 147 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nq y z \nw \x 0;|
+   |C:\\n.hlsl(2,1): error X1001: comment continues past end of file\n\x 0;|
+ 148 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nq y z \nw \x 0;|
+   none
+ 149 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \n#line 50\n\nz \x 0;|
+   none
+ 14a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 49 "g"\n1 \n\nz \x 0;|
+   none
+ 14b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \n#line 4\n\nz \x 0;|
+   |C:\\n.hlsl(3,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 14c 80004005 0
+   kept
+   |C:\\d\\m(3,2-6): error: x\nC:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 14d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,4): error X1504: invalid preprocessor command 'a'\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 14e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n5 \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 14f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,5): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 150 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,5): error X1500: syntax error : unexpected token ')'\nC:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 151 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 152 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na # \x 0;|
+   none
+ 153 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na # a \x 0;|
+   none
+ 154 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na # define Q 5 \nQ \x 0;|
+   none
+ 155 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 # a \x 0;|
+   none
+ 156 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF # a \nb \x 0;|
+   none
+ 157 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 # a \nb \x 0;|
+   none
+ 158 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na # \x 0;|
+   none
+ 159 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n## \x 0;|
+   none
+ 15a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n\n5 \x 0;|
+   none
+ 15b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n\n( 1 ) 5 \x 0;|
+   none
+ 15c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n#line 5\n( 1 ) \x 0;|
+   none
+ 15d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n\nb \x 0;|
+   |C:\\n.hlsl(3,2): error X1504: invalid preprocessor command 'a'\n\x 0;|
+ 15e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n5 \x 0;|
+   none
+ 15f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nQ \x 0;|
+   |C:\\n.hlsl(2,3): error X1504: invalid preprocessor command 'a'\n\x 0;|
+ 160 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n# define Q 5 \nQ \x 0;|
+   none
+ 161 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n5 \x 0;|
+   none
+ 162 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ( 5 ) \x 0;|
+   none
+ 163 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF ( 1 \n2 ) q \nz \x 0;|
+   none
+ 164 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ( < 1 > ) \x 0;|
+   none
+ 165 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 ) \x 0;|
+   none
+ 166 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA ( 1 ) \x 0;|
+   none
+ 167 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 ) \x 0;|
+   none
+ 168 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 A2 \x 0;|
+   none
+ 169 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nAA \x 0;|
+   none
+ 16a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nA1 \x 0;|
+   none
+ 16b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA ( 1 ) \x 0;|
+   none
+ 16c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA ( 1 ) \x 0;|
+   none
+ 16d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nA \x 0;|
+   none
+ 16e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA \x 0;|
+   none
+ 16f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 170 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ( 1 ) ( 3 ) \x 0;|
+   none
+ 171 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 ( 1 ) \x 0;|
+   none
+ 172 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ) \x 0;|
+   |C:\\d\\m(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 173 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n< 2 > \x 0;|
+   none
+ 174 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA \x 0;|
+   none
+ 175 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nB ( 2 ) \x 0;|
+   none
+ 176 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA \x 0;|
+   none
+ 177 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nq A r \x 0;|
+   none
+ 178 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF ( 1 ) ( 2 ) \x 0;|
+   none
+ 179 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nf ( 2 ) ( 9 ) \x 0;|
+   none
+ 17a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA ( 1 ) B \x 0;|
+   none
+ 17b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n2 + 1 + 1 \x 0;|
+   none
+ 17c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 1 2 2 \x 0;|
+   none
+ 17d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 17e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 ] ) \x 0;|
+   none
+ 17f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 180 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( 1 ] \x 0;|
+   none
+ 181 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 } ) \x 0;|
+   none
+ 182 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 183 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 184 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 185 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n( 1 , 2 ] q \nz \x 0;|
+   none
+ 186 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 187 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"x + y" \x 0;|
+   none
+ 188 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"x + y" \x 0;|
+   none
+ 189 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"1 x + y B1 x + y" \x 0;|
+   none
+ 18a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"1 + 1 1 + 1" \x 0;|
+   none
+ 18b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"a b" \x 0;|
+   none
+ 18c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"a+ b" \x 0;|
+   none
+ 18d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"1" "1" \x 0;|
+   none
+ 18e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"< 1 >" "< 1 >" "a < 1 > b" \x 0;|
+   none
+ 18f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"1" \x 0;|
+   none
+ 190 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a" + "a" \x 0;|
+   none
+ 191 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n[ "\\"a\\\\b\\" 'c' '\\"'" ] \x 0;|
+   none
+ 192 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"::a" "a :: b" "..." "1 .5" "1.5" \x 0;|
+   none
+ 193 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"+" 1 \x 0;|
+   none
+ 194 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"\\"q\\"" 1 \x 0;|
+   none
+ 195 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"B" \x 0;|
+   none
+ 196 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"(" 1 ) \x 0;|
+   none
+ 197 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \x 0;|
+   none
+ 198 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 "#" 1 \x 0;|
+   none
+ 199 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n11 \x 0;|
+   none
+ 19a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n11 \x 0;|
+   none
+ 19b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 "1" \x 0;|
+   none
+ 19c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"##" 1 \x 0;|
+   none
+ 19d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 + + 1 \x 0;|
+   none
+ 19e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na bc d z \x 0;|
+   none
+ 19f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"\x 81;\x 82;" \x 0;|
+   none
+ 1a0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a b" \x 0;|
+   none
+ 1a1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a b" \x 0;|
+   none
+ 1a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"\\"a\\\\\\"b\\\\\\\\\\"" \x 0;|
+   none
+ 1a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 6 "f"\n\nq \n\n"f" \x 0;|
+   none
+ 1a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nq \n\n4 \x 0;|
+   none
+ 1a5 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 5\nb \x 0;|
+   none
+ 1a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\nb \x 0;|
+   none
+ 1a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 6\nb \x 0;|
+   none
+ 1a8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n* / x \nb \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected token 'B'\n\x 0;|
+ 1a9 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected token 'B'\n\x 0;|
+ 1aa 0 0
+   |\x 0;|
+   none
+ 1ab 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of file\n\x 0;|
+ 1ac 0 0
+   |\x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected token 'B'\n\x 0;|
+ 1ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,11): error X1500: syntax error : unexpected end of file\n\x 0;|
+ 1ae 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected end of file\n\x 0;|
+ 1af 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 1b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 1b1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nA ) \x 0;|
+   |C:\\n.hlsl(3,1-4): error X1516: not enough actual parameters for macro 'A'\n\x 0;|
+ 1b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ) \x 0;|
+   |C:\\d\\m(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1b3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n+ + 1 \x 0;|
+   none
+ 1b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 ) \x 0;|
+   none
+ 1b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 1 \x 0;|
+   none
+ 1b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ) ( 2 ) \x 0;|
+   |C:\\d\\m(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1b7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n( ) ) \x 0;|
+   none
+ 1b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ) q \nz \x 0;|
+   |C:\\d\\m(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1b9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) \x 0;|
+   |C:\\n.hlsl(3,1-7): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1ba 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF \x 0;|
+   none
+ 1bb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) 1 \x 0;|
+   |C:\\n.hlsl(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1bc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nq F ) r \x 0;|
+   |C:\\d\\m(3,3-6): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1bd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n[ ] ] ) \x 0;|
+   none
+ 1be 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 ) ( 2 ) \x 0;|
+   none
+ 1bf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n[ 1 1 ] \x 0;|
+   none
+ 1c0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nH ) "F" \x 0;|
+   |C:\\d\\m(4,1-4): error X1516: not enough actual parameters for macro 'H'\n\x 0;|
+ 1c1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) \x 0;|
+   |C:\\n.hlsl(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1c2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF ) \x 0;|
+   |C:\\d\\m(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1c3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) \x 0;|
+   |C:\\n.hlsl(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1c4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF + 1 \x 0;|
+   none
+ 1c5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF \x 0;|
+   none
+ 1c6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF 1 \x 0;|
+   none
+ 1c7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) \x 0;|
+   |C:\\n.hlsl(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1c8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 ) ( 2 ) \x 0;|
+   none
+ 1c9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 1ca 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 2 3 \x 0;|
+   none
+ 1cb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 1cc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF q \x 0;|
+   |C:\\d\\m(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1cd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF q \x 0;|
+   |C:\\n.hlsl(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1ce 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF \x 0;|
+   |C:\\d\\m(3,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 1cf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nq 1 2 r \nz \x 0;|
+   none
+ 1d0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nq 1 2 \nr \nz \x 0;|
+   none
+ 1d1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nq F \x 0;|
+   |C:\\n.hlsl(3,3): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 1d2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n[ F ] q \x 0;|
+   |C:\\d\\m(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1d3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n[ F ] q \x 0;|
+   |C:\\n.hlsl(3,1-4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1d4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 ] ) q \x 0;|
+   none
+ 1d5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n< 1 > < 2 > q \x 0;|
+   none
+ 1d6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nq F q \x 0;|
+   |C:\\d\\m(3,4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1d7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nq F \nq \x 0;|
+   |C:\\n.hlsl(3,4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1d8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nq F \nq \nz \x 0;|
+   |C:\\d\\m(3,4): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 1d9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 1da 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 1db 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 1dc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 1dd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n( 1 ) \x 0;|
+   none
+ 1de 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n( 1 ) \x 0;|
+   none
+ 1df 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF ( 1 ) \x 0;|
+   none
+ 1e0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n( 1 ) \x 0;|
+   none
+ 1e1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 ( 2 ) \x 0;|
+   none
+ 1e2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n( 1 ) \x 0;|
+   none
+ 1e3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"a+b" "a +b" "-1" "f(1,b)" \x 0;|
+   none
+ 1e4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"a+b" a + b \x 0;|
+   none
+ 1e5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"a + b" \x 0;|
+   none
+ 1e6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"a + b c" \x 0;|
+   none
+ 1e7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"+ 2 +" "2" "a \\"C:\\\\\\\\n.hlsl\\" +" \x 0;|
+   none
+ 1e8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"+F+" "F" "F+1" "1F" "1 +2" S + 2 ) \x 0;|
+   |C:\\d\\m(3,39): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(3,37): error X1516: not enough actual parameters for macro 'S'\n\x 0;|
+ 1e9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"a + 1 + b" "a + + + b" \x 0;|
+   none
+ 1ea 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"11 + 2" \x 0;|
+   none
+ 1eb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"\\"1\\" + 2" \x 0;|
+   none
+ 1ec 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"\\"1\\" + \\"a b\\"" \x 0;|
+   none
+ 1ed 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"x # x +1" \x 0;|
+   none
+ 1ee 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n[ "a" ] \x 0;|
+   none
+ 1ef 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"a b" \n"a b" \x 0;|
+   none
+ 1f0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a b" \x 0;|
+   none
+ 1f1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n## 1 y \x 0;|
+   none
+ 1f2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1.5 \x 0;|
+   none
+ 1f3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1.5 q \x 0;|
+   none
+ 1f4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n<<= 1 \x 0;|
+   none
+ 1f5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"##x##" \nb \x 0;|
+   none
+ 1f6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nL "b" \x 0;|
+   none
+ 1f7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n' a ' \x 0;|
+   none
+ 1f8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n12 \x 0;|
+   none
+ 1f9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"1" "1" \x 0;|
+   none
+ 1fa 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n12 \x 0;|
+   none
+ 1fb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\\ 1 q \x 0;|
+   none
+ 1fc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na :: b \x 0;|
+   none
+ 1fd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 + 1 1 + + 11 + 1 \x 0;|
+   none
+ 1fe 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n0x1 0 8 \x 0;|
+   none
+ 1ff 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1. . . . . . \x 0;|
+   none
+ 200 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 \n\n4 \x 0;|
+   none
+ 201 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4 "m"\n1 2 \nq \nz \x 0;|
+   none
+ 202 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nq 1 + 2 \nr \nz \x 0;|
+   none
+ 203 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 204 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 \x 0;|
+   none
+ 205 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n2 \x 0;|
+   none
+ 206 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n1 2 \nb \x 0;|
+   none
+ 207 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 208 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \nb \x 0;|
+   none
+ 209 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \nb \x 0;|
+   none
+ 20a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n2 B3 \x 0;|
+   none
+ 20b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n7 \x 0;|
+   none
+ 20c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    a \x 0;|
+   none
+ 20d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    1 \n    \n    2 \x 0;|
+   none
+ 20e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ 1 \n#line 5\n    2 \x 0;|
+   none
+ 20f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"C:\\\\n.hlsl" x \x 0;|
+   none
+ 210 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nx "C:\\\\d\\\\m" \x 0;|
+   none
+ 211 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"\\"C:\\\\\\\\n.hlsl\\"" "2" \x 0;|
+   none
+ 212 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"1 +2" "1 +2" "1 +2" "1 +2" "0+ 1 +2" "0+ 1 +2" "1+3 +2" "1(2)+3" "G (1)+2" \x 0;|
+   none
+ 213 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"1" "1 2" "a b +c" "1 +2 +3" "a+ 1 +b+ 2 +c" \x 0;|
+   none
+ 214 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n"( 1 ) +2" "( 1 ) +2" "+ ( 1 ) +" "+ ( 1 ) +" "1 2" "1 2" \x 0;|
+   none
+ 215 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"+2" "1E+2" "1 +2" "1+ 2" "1+ +2" S \x 0;|
+   |C:\\n.hlsl(3,43): error X1516: not enough actual parameters for macro 'S'\n\x 0;|
+ 216 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"1 +2" "+ 1 +2" "1 1" "1 + 1" \x 0;|
+   none
+ 217 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n"1+2" "1 + 2" "a(b)c" \x 0;|
+   none
+ 218 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF ( 1 \n\n#line 5\n2 ) \x 0;|
+   none
+ 219 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF ( 1 \n\n#line 5\n2 ) 3 \n4 \x 0;|
+   none
+ 21a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nA A A A \x 0;|
+   none
+ 21b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nA B A \x 0;|
+   none
+ 21c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n+ + \x 0;|
+   none
+ 21d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n+ + ( 2 ) \x 0;|
+   none
+ 21e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,3): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 21f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 220 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 221 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nf ( 1 ) \x 0;|
+   none
+ 222 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nf ( 1 ) ( 2 ) ( 3 ) \x 0;|
+   none
+ 223 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nA \x 0;|
+   none
+ 224 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nA A C \x 0;|
+   none
+ 225 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n"A" A1 P \x 0;|
+   |C:\\n.hlsl(4,13): error X1516: not enough actual parameters for macro 'P'\n\x 0;|
+ 226 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 2 1 3 \x 0;|
+   none
+ 227 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 F 1 2 \x 0;|
+   none
+ 228 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na ## 1 \x 0;|
+   none
+ 229 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na1b a + b \x 0;|
+   none
+ 22a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n## 1 \x 0;|
+   none
+ 22b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-14): error X1500: syntax error : unexpected float '1.#QNAN'\n\x 0;|
+ 22c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8-15): error X1500: syntax error : unexpected float '1.#QNANf'\n\x 0;|
+ 22d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1.23456e+006'\n\x 0;|
+ 22e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 22f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,8-13): error X1500: syntax error : unexpected integer '16ul'\n\x 0;|
+ 230 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n"'\\\\" "'\\'" \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 231 80004005 0
+   kept
+   |C:\\n.hlsl(3,2-6): error: x\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 232 80004005 0
+   kept
+   |C:\\d\\m(3,2-6): error: x\nC:\\d\\m(2,3): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 233 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n#line 4\n( 1 ) \x 0;|
+   none
+ 234 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n( 1 ) \x 0;|
+   none
+ 235 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF ( 1 ) \x 0;|
+   none
+ 236 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n( 1 ) \x 0;|
+   none
+ 237 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n\nb \x 0;|
+   none
+ 238 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n#line 4\n( 1 ) \n\n#line 7\nc \x 0;|
+   none
+ 239 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \n\n#line 5\n( 1 ) c \nd \x 0;|
+   none
+ 23a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF \n( 1 ) \x 0;|
+   none
+ 23b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n1 \x 0;|
+   none
+ 23c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( 1 ) \x 0;|
+   none
+ 23d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF \x 0;|
+   |C:\\n.hlsl(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 23e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 2 \n3 \n#line 5\n\n4 \x 0;|
+   none
+ 23f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4 "g"\n1 \n2 \x 0;|
+   none
+ 240 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4 "g"\n1 \n2 \x 0;|
+   none
+ 241 0 0
+   |#line 6 "{x 100} {x 20} xxxxxxxx xxxx"\n\n\n"\\"{x 100} {x 20} xxxxxxxx xxxx\\"" \n\x 0;|
+   |{x 100} xx(9,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 242 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-1): error X1002: hex value truncated to 64 bits\nC:\\d\\m(1,8-309): error X1500: syntax error : unexpected integer '1229782938247303441u64'\n\x 0;|
+ 243 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-309): error X1500: syntax error : unexpected float '1.11111'\n\x 0;|
+ 244 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-312): error X1500: syntax error : unexpected string constant\n\x 0;|
+ 245 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1.23458e+006'\n\x 0;|
+ 246 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-16): error X1500: syntax error : unexpected float '1.23456e+006'\n\x 0;|
+ 247 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1.23458e+006'\n\x 0;|
+ 248 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-16): error X1500: syntax error : unexpected float '1.2346e+006'\n\x 0;|
+ 249 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1.23456e+006'\n\x 0;|
+ 24a 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-18): error X1500: syntax error : unexpected float '0.000976562'\n\x 0;|
+ 24b 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1e+006'\n\x 0;|
+ 24c 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-16): error X1500: syntax error : unexpected float '1.00002e+006'\n\x 0;|
+ 24d 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1e+007'\n\x 0;|
+ 24e 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-16): error X1500: syntax error : unexpected float '9.99998e+006'\n\x 0;|
+ 24f 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1'\n\x 0;|
+ 250 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-17): error X1500: syntax error : unexpected float '1.23457e+007'\n\x 0;|
+ 251 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-16): error X1500: syntax error : unexpected float '1.23457e+006'\n\x 0;|
+ 252 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-16): error X1500: syntax error : unexpected float '1.23456e+006'\n\x 0;|
+ 253 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-15): error X1500: syntax error : unexpected float '123456'\n\x 0;|
+ 254 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-15): error X1500: syntax error : unexpected float '123458'\n\x 0;|
+ 255 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-19): error X1500: syntax error : unexpected float '0.000976562'\n\x 0;|
+ 256 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-23): error X1500: syntax error : unexpected float '1.52588e-005'\n\x 0;|
+ 257 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8-15): error X1500: syntax error : unexpected float '100000'\n\x 0;|
+ 258 0 0
+   |\x 0;|
+   |C:\\d\\m(1,8-22): error X1500: syntax error : unexpected float '3.05176e-005'\n\x 0;|
+ 259 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nF 1 \x 0;|
+   none
+ 25a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n( 1 ) 2 \x 0;|
+   none
+ 25b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n( 1 ) 2 \n3 \n4 \x 0;|
+   none
+ 25c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 ( 1 ) \x 0;|
+   none
+ 25d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n( 1 ) \x 0;|
+   none
+ 25e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   none
+ 25f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 260 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \x 0;|
+   none
+ 261 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \x 0;|
+   none
+ 262 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n( 1 ) \x 0;|
+   none
+ 263 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF \n( 1 ) \x 0;|
+   none
+ 264 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n+ + - 3 \x 0;|
+   none
+ 265 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF F \x 0;|
+   none
+ 266 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nF F F \x 0;|
+   none
+ 267 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF 2 2 \x 0;|
+   none
+ 268 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nH \x 0;|
+   |C:\\d\\m(4,1): error X1516: not enough actual parameters for macro 'H'\n\x 0;|
+ 269 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nF ) 3 \x 0;|
+   |C:\\n.hlsl(3,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 26a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n1 F + \x 0;|
+   none
+ 26b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"'\\''" \x 0;|
+   none
+ 26c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"'\\"'" \x 0;|
+   none
+ 26d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nS \x 0;|
+   |C:\\n.hlsl(2,4): error X1006: string continues past end of file\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 26e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"'\\\\" \x 0;|
+   none
+ 26f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"\\"a\\\\\\"b\\"" \x 0;|
+   none
+ 270 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"'a'" \x 0;|
+   none
+ 271 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"'\\"' '\\"'" \x 0;|
+   none
+ 272 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"\\ a" \x 0;|
+   none
+ 273 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nS \x 0;|
+   |C:\\n.hlsl(2,4): error X1006: string continues past end of file\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 274 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"a '\\"'" \x 0;|
+   none
+ 275 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"1 2" \x 0;|
+   none
+ 276 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"+1" \x 0;|
+   none
+ 277 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\nS \x 0;|
+   |C:\\n.hlsl(7,1): error X1516: not enough actual parameters for macro 'S'\n\x 0;|
+ 278 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"- -" \x 0;|
+   none
+ 279 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"- -" \x 0;|
+   none
+ 27a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"- 1 - - 2 -" \x 0;|
+   none
+ 27b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"+1" \x 0;|
+   none
+ 27c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"+1" \x 0;|
+   none
+ 27d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"1+2 +3" \x 0;|
+   none
+ 27e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"+ 1+2 +3" \x 0;|
+   none
+ 27f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"- 1+2 - +3" \x 0;|
+   none
+ 280 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"o 1+2 +3" \x 0;|
+   none
+ 281 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"+ +" \x 0;|
+   none
+ 282 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"1 +" \x 0;|
+   none
+ 283 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"1 +" \x 0;|
+   none
+ 284 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"1 +" \x 0;|
+   none
+ 285 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"(1+2)" \x 0;|
+   none
+ 286 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\nS \x 0;|
+   |C:\\d\\m(7,1): error X1516: not enough actual parameters for macro 'S'\n\x 0;|
+ 287 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"(1)" \x 0;|
+   none
+ 288 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"7 +1" \x 0;|
+   none
+ 289 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"1+ 7 +1" \x 0;|
+   none
+ 28a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"1+ \\"C:\\\\\\\\d\\\\\\\\m\\" +1" \x 0;|
+   none
+ 28b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"7 +1" \x 0;|
+   none
+ 28c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"F" \x 0;|
+   none
+ 28d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"F+" \x 0;|
+   none
+ 28e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"-F +" \x 0;|
+   none
+ 28f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"F +" \x 0;|
+   none
+ 290 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"- F +" \x 0;|
+   none
+ 291 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"1 ##2" \x 0;|
+   none
+ 292 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"a 1 +" \x 0;|
+   none
+ 293 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"a +" \x 0;|
+   none
+ 294 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"+" \x 0;|
+   none
+ 295 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"a+ b +" \x 0;|
+   none
+ 296 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n"\\"1\\" + \\"2\\"" \x 0;|
+   none
+ 297 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n"\\"a b\\" +" \x 0;|
+   none
+ 298 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    ( \n    a \n    ) \n    [ \n    b \n    ] \n} \nc \x 0;|
+   none
+ 299 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n{ \n    a \n} \nb \x 0;|
+   none
+ 29a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n{ \n    a \n} \nb \x 0;|
+   none
+ 29b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    \n    a \x 0;|
+   |C:\\n.hlsl(3,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 29c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n    \n    a \n    \n    b \n} \x 0;|
+   none
+ 29d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ a } b { c \n    d \x 0;|
+   none
+ 29e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"{" \na \x 0;|
+   none
+ 29f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n'{' \na \x 0;|
+   none
+ 2a0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n} \x 0;|
+   none
+ 2a1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    \x 0;|
+   none
+ 2a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \x 0;|
+   none
+ 2a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    \x 0;|
+   none
+ 2a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n} \n{ \n    \x 0;|
+   none
+ 2a5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    \n    \n#line 9\n} \na \x 0;|
+   none
+ 2a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n#line 8 "q"\n    \n} \na \x 0;|
+   none
+ 2a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    1 { 2 } \n#line 7\n    \n    a \x 0;|
+   none
+ 2a8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ { { { { { { { { { { { { { { { { { { { \n{  50}a \x 0;|
+   none
+ 2a9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 y \x 0;|
+   none
+ 2aa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na ## b \x 0;|
+   none
+ 2ab 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na ## b \x 0;|
+   none
+ 2ac 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n## ## 1 \x 0;|
+   none
+ 2ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na b \x 0;|
+   |C:\\n.hlsl(2,1): error X1001: comment continues past end of file\n\x 0;|
+ 2ae 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na ## b \x 0;|
+   |C:\\d\\m(2,1): error X1001: comment continues past end of file\n\x 0;|
+ 2af 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n11 \x 0;|
+   none
+ 2b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 ## \x 0;|
+   none
+ 2b1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n"##" 1 \x 0;|
+   none
+ 2b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"1" "1" \x 0;|
+   none
+ 2b3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,17-1): error X1005: string continues past end of line\n\x 0;|
+ 2b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n"##" \x 0;|
+   none
+ 2b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na1 \x 0;|
+   none
+ 2b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n## / \x 0;|
+   none
+ 2b7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na b \x 0;|
+   none
+ 2b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na ## / b \x 0;|
+   none
