@@ -89,7 +89,7 @@ static DWORD release(void *object) {
     return (DWORD)((CALL1)SLOT(object, 2))(object);
 }
 
-static HRESULT ask(void *object, DWORD face, void **got) {
+static inline HRESULT ask(void *object, DWORD face, void **got) {
     *got = (void *)0x5a5a5a5a;
     return ((CALL3)SLOT(object, 0))(object, &FACES[face].iid, got);
 }

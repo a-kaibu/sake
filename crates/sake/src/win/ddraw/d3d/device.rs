@@ -3,7 +3,7 @@
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, read_in, read_rect, read_words, surface, write_out, write_words};
 use super::super::refs::{draw_version, drop_ref, lend, new_object, owned, retain};
-use super::super::surface::load as load_surface;
+use super::super::transfer::load as load_surface;
 use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, STATE_DEFAULTS};
 use super::super::{Device7 as Device7State, Kind, Rasterizer, Surface};
 use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, d3d7_owner, device7, device7_mut, mat_mul};

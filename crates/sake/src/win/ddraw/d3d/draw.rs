@@ -4,7 +4,7 @@ use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
 use super::super::blit::{self, Rect};
 use super::super::raster;
-use super::super::surface::{read_surface_band, write_band};
+use super::super::transfer::{read_surface_band, write_band};
 use super::render::{parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};

@@ -5,7 +5,7 @@ use super::super::api::{DD_OK, surface};
 use super::super::refs::{drop_ref, retain};
 use super::super::blit::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
-use super::super::surface::{read_band, write_band};
+use super::super::transfer::{read_band, write_band};
 use super::{device7, device7_mut};
 use crate::end::End;
 use crate::win::ctx::Ctx;

@@ -325,6 +325,20 @@ pub(super) struct BltFx {
     pub src_key: ColorKey,
 }
 
+impl BltFx {
+    /// dwROP。
+    ///
+    /// # 契約
+    /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語を返すだけ
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn rop(&self) -> u32 {
+        let [rop, ..] = self.rest;
+        rop
+    }
+}
+
 impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
 

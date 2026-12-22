@@ -11,7 +11,7 @@ fn ddraw_fast_key() {
         (1, Some(value)) => Ok(Some(value)),
         _ => Err(0x8007_0057),
     };
-    assert_eq!(super::surface::fast_key(flags, key), expected);
+    assert_eq!(super::transfer::fast_key(flags, key), expected);
 }
 
 /// 主面への転送が DDERR_INVALIDRECT で拒む矩形は、画素を一つも含まない矩形だけ。

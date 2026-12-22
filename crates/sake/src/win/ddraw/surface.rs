@@ -2,17 +2,15 @@
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
 use crate::win::cases::DdrawCase;
-use crate::win::abi::{self, Guest};
 use super::api::*;
 use super::query::{DescForm, Walk, call_surface};
 use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
-use super::blit::{self, Format, Mirror, Plane, Rect, Source, Transfer, Within};
-use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
-use super::{Chain, ClipList, Clipper, Entries, Kind, Palette, Role, Surface};
+use super::blit::{Format, Plane, Rect};
+use super::desc::{Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
+use super::{Chain, ClipList, Entries, Kind, Palette, Role, Surface};
 use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
 use crate::win::gdi32::{Dib, Hgdi};
 use crate::end::End;
-use crate::win::geom::Point;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::guest::{Va, host_len};
@@ -20,8 +18,7 @@ use crate::win::api::unsupported;
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
 use crate::win::user32::Hwnd;
 
-use crate::win::{Env, Reply, state};
-use kome::ProcessId;
+use crate::win::{Reply, state};
 
 /// 画面の並び (実機: 1024×768 なら行の幅 4096)。
 ///
@@ -142,7 +139,7 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Surface, &str) -> Result<u32, End>)]
-fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
+pub(super) fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.role {
         Role::PrimaryChain { pixels, reserved: _ } | Role::Offscreen { pixels, .. } => Ok(pixels),
         Role::Primary => Err(unsupported(api, DdrawCase::PrimaryDirectAccess)),
@@ -285,9 +282,28 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (u32, u32)) -> 
     Ok(Reply::Return(DD_OK))
 }
 
+/// SetColorKey の旗 `flags` を拒むエラー。
+///
 /// # 契約
-/// - 拒む: 面でない、主面、DDCKEY_SRCBLT 以外か NULL のキー、読めないキーなら `End`
-/// - 後: 面の転送元の色のキーを、低い値の画素のビットだけにして DD_OK
+/// - 後: 知らない旗があるか、転送と重ね合わせのどのキーも指さなければ DDERR_INVALIDPARAMS、転送元のキーのほかを指せば DDERR_NOCOLORKEYHW。
+///   DDCKEY_SRCBLT と DDCKEY_COLORSPACE だけなら `None` @kani(ddraw_color_key_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+pub(super) const fn key_flags(flags: u32) -> Option<u32> {
+    let others = DDCKEY_DESTBLT | DDCKEY_DESTOVERLAY | DDCKEY_SRCOVERLAY;
+    if flags & !(DDCKEY_COLORSPACE | DDCKEY_SRCBLT | others) != 0 || flags & !DDCKEY_COLORSPACE == 0 {
+        Some(DDERR_INVALIDPARAMS)
+    } else if flags & others != 0 {
+        Some(DDERR_NOCOLORKEYHW)
+    } else {
+        None
+    }
+}
+
+/// # 契約
+/// - 拒む: 面でない、主面、読めないキーなら `End`。[`key_flags`] の誤りと、DDCKEY_COLORSPACE の低い値と高い値の違うキーは DDERR_NOCOLORKEYHW
+/// - 後: 面の転送元の色のキーを、低い値の画素のビットだけにして DD_OK。NULL ならキーを外す @test(sake::guests ddflags::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キーを読むために借りる。面は変えない
 ///
@@ -297,12 +313,9 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
     const API: &str = "IDirectDrawSurface7::SetColorKey";
     let current = surface(ctx.dll(), API, this)?;
     pixels_of(current, API)?;
-    // 実機: DDCKEY_DESTBLT は 0x887600dc を返す (ddkey.golden)。キーに NULL はキーを外して DD_OK (ddraw.golden の keynone)。
-    if flags & DDCKEY_DESTBLT != 0 {
-        return Ok(Reply::Return(DDERR_NOBLTHW));
-    }
-    if flags != DDCKEY_SRCBLT {
-        return Err(unsupported(API, DdrawCase::OtherColorKey));
+    // 実機: NULL はキーを外して DD_OK (ddraw.golden の keynone)。
+    if let Some(error) = key_flags(flags) {
+        return Ok(Reply::Return(error));
     }
     if key == 0 {
         surface_mut(ctx.dll_mut(), API, this)?.key = None;
@@ -310,15 +323,17 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
     }
     let format = current.format();
     let ColorKey { low, high } = ColorKey::read(&read_in(ctx, API, key, ColorKey::LEN)?)?;
-    // 実機: 範囲のキー (low ≠ high) も DD_OK で受理される — テクスチャでは high を見ず
-    // low との完全一致でだけ透ける (d3d7ckey.golden の keyrange・keylow)
-    let _ = high;
+    // 実機: DDCKEY_COLORSPACE の無いキーは high を見ない (ddflags.golden の setkey.range、d3d7ckey.golden の keyrange・keylow)。
+    // 範囲のキーは、転送が範囲を扱えないので拒む。
+    if flags & DDCKEY_COLORSPACE != 0 && low != high {
+        return Ok(Reply::Return(DDERR_NOCOLORKEYHW));
+    }
     surface_mut(ctx.dll_mut(), API, this)?.key = Some(format.keyed(low));
     Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
-/// - 拒む: DDCKEY_SRCBLT 以外か、面でないか、キーを決めていない面か、書けない出力先なら `End`
+/// - 拒む: 面でないか、書けない出力先なら `End`。宛先のキーと、決めていない転送元のキーは DDERR_NOCOLORKEY、ほかの旗は DDERR_INVALIDPARAMS @test(sake::guests ddflags::the_default_host_matches_windows)
 /// - 後: 低い値と高い値を共にキーにした DDCOLORKEY を書いて DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -328,10 +343,12 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
 pub(super) fn get_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetColorKey";
     // 実機: 0 のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY を返す (ddkey.golden)。
-    if flags != DDCKEY_SRCBLT {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let Some(value) = surface(ctx.dll(), API, this)?.key else {
+    let value = match flags {
+        DDCKEY_SRCBLT => surface(ctx.dll(), API, this)?.key,
+        DDCKEY_DESTOVERLAY | DDCKEY_DESTBLT => None,
+        _ => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+    };
+    let Some(value) = value else {
         return Ok(Reply::Return(DDERR_NOCOLORKEY));
     };
     write_out(ctx, API, key, &ColorKey { low: value, high: value }.bytes())?;
@@ -414,474 +431,11 @@ pub(super) fn set_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, clipper): (u32, u
     Ok(Reply::Return(DD_OK))
 }
 
-/// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
-pub(super) struct Band {
-    addr: u32,
-    pub(super) plane: Plane,
-    pub(super) rect: Rect,
-    pub(super) bytes: Vec<u8>,
-}
-
-/// # 契約
-/// - 拒む: 主面、面の外の行、読めない画素なら `End`
-/// - 後: 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
-    let pixels = pixels_of(surface, api)?;
-    let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
-    let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
-    let (offset, plane) = surface.plane.band(top, bottom).ok_or(state("面の外の帯"))?;
-    let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
-    let mut bytes = vec![0u8; host_len(plane.bytes())];
-    if abi::read_into(process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
-        return Err(state("面の画素を読めない"));
-    }
-    let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
-    Ok(Band { addr, plane, rect: rect.moved(0, shift).ok_or(state("帯の中の矩形"))?, bytes })
-}
-
-/// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
-///
-/// # 契約
-/// - 拒む: 面でない、主面、面の外の行、読めない画素なら `End`
-/// - 後: [`read_band`] と同じ帯
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Rect) -> Result<Band, End>)]
-pub(super) fn read_surface_band(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, rect: Rect) -> Result<Band, End> {
-    let (ddraw, core, env) = ctx.parts();
-    read_band(core.process, env, api, surface(ddraw, api, id)?, rect)
-}
-
-/// # 契約
-/// - 拒む: 書けない画素なら `End`
-/// - 後: 帯のバイト列をその番地へ書いた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-pub(super) fn write_band(ctx: &mut Ctx<'_, '_, Ddraw>, band: &Band) -> Result<(), End> {
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
-        return Err(state("面の画素へ書けない"));
-    }
-    Ok(())
-}
-
-/// 転送元の矩形の帯と、そのすぐ前の 3 バイト。
-struct Origin {
-    band: Band,
-    lead: [u8; 3],
-}
-
-impl Origin {
-    /// 転送に渡す形。
-    ///
-    /// # 契約
-    /// - 後: 帯のバイト列と並びと、その前の 3 バイト
-    fn source(&self) -> Source<'_> {
-        Source { bytes: &self.band.bytes, plane: self.band.plane, lead: self.lead }
-    }
-}
-
-/// 転送元の面 `id` の、転送の読む画素を読む。
-///
-/// # 契約
-/// - 拒む: 面でない、主面、面の外の行、読めない画素なら `End`
-/// - 後: 転送元の矩形の行の帯。転送先の左に余分に書く転送で前に行があれば、その終わりの 3 バイトも読み、無ければ 0
-///   (実機: 面の前のバイトは実行ごとに違う — kikizake dd8 の overlap8front)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Transfer) -> Result<Origin, End>)]
-fn read_origin(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, transfer: Transfer) -> Result<Origin, End> {
-    let band = read_surface_band(ctx, api, id, transfer.from)?;
-    let mut lead = [0u8; 3];
-    if transfer.within.extra > 0 && transfer.from.top > 0 {
-        let at = band.addr.checked_sub(3).ok_or(state("帯の前の番地"))?;
-        lead.copy_from_slice(&read_in(ctx, api, at, 3)?);
-    }
-    Ok(Origin { band, lead })
-}
-
-/// Blt の DDBLTFX から読む、鏡映と色のキーの差し替え。
-#[derive(Clone, Copy, Default)]
-struct Effects {
-    mirror: Mirror,
-    /// DDBLT_KEYSRCOVERRIDE の転送元のキー (低い値)。
-    key: Option<u32>,
-}
-
-/// # 契約
-/// - 拒む: 旗が DDBLTFX を要るのに無い、違う大きさ、鏡映以外の効果、読めない引数なら `End`
-/// - 後: 旗が指す鏡映と、転送元のキーの差し替え。旗が指さない欄は読まない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Effects, End>)]
-fn read_effects(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32) -> Result<Effects, End> {
-    if flags & (DDBLT_DDFX | DDBLT_KEYSRCOVERRIDE) == 0 {
-        return Ok(Effects::default());
-    }
-    let BltFx { effects, src_key, .. } = read_fx(ctx, api, fx)?;
-    let mut read = Effects::default();
-    if flags & DDBLT_DDFX != 0 {
-        if effects & !(DDBLTFX_MIRRORLEFTRIGHT | DDBLTFX_MIRRORUPDOWN) != 0 {
-            return Err(unsupported(api, DdrawCase::OtherBltEffects));
-        }
-        read.mirror = Mirror { across: effects & DDBLTFX_MIRRORLEFTRIGHT != 0, down: effects & DDBLTFX_MIRRORUPDOWN != 0 };
-    }
-    if flags & DDBLT_KEYSRCOVERRIDE != 0 {
-        read.key = Some(src_key.low);
-    }
-    Ok(read)
-}
-
-/// DDBLTFX を読む。
-///
-/// # 契約
-/// - 拒む: NULL、違う大きさ、読めない番地なら `End`
-/// - 後: 番地の DDBLTFX
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<BltFx, End>)]
-fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, fx: u32) -> Result<BltFx, End> {
-    if fx == 0 {
-        return Err(unsupported(api, DdrawCase::BltWithoutFx));
-    }
-    let read = BltFx::read(&read_in(ctx, api, fx, FX_LEN)?)?;
-    if read.size == FX_LEN { Ok(read) } else { Err(unsupported(api, DdrawCase::BltFxWrongSize)) }
-}
-
-/// 転送に使えない面か: Lock しているか、DC を開いている (実機: 転送元でも転送先でも DDERR_SURFACEBUSY — dddc.golden の dc-blt、kikizake ddlock の lockedblt)。
-///
-/// # 契約
-/// - 後: Lock か DC が残っていれば真 @test(sake::guests dddc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態を見るだけ
-#[flux_rs::spec(fn(&Surface) -> bool)]
-const fn busy(surface: &Surface) -> bool {
-    !surface.locks.is_empty() || surface.dc.is_some()
-}
-
-/// 転送先に付けたクリッパの矩形。
-enum Clip {
-    /// クリッパが無い。
-    Free,
-    /// 主面。クリッパのウィンドウで切るので、画面の外へ出る矩形も受ける (guest/ddclipfree.golden の beyond・outside)。
-    Window,
-    /// リストを決めていないクリッパ。
-    Unlisted,
-    /// リストの矩形。
-    Listed(Vec<Rect>),
-}
-
-impl Clip {
-    /// 転送先の矩形の指定 `wanted` (無ければ `bounds` の全体)。
-    ///
-    /// # 契約
-    /// - 拒む: 空の矩形か、主面でもリストのある面でもないのに面の外へ出る矩形なら `None`
-    /// - 後: 転送先の矩形。リストがあるか主面なら面の外へ出てもよい (実機: kikizake ddclip の outside)
-    fn target(&self, plane: Plane, wanted: Option<Rect>) -> Option<Rect> {
-        let to = wanted.unwrap_or(plane.bounds());
-        let fits = match self {
-            Clip::Listed(_) | Clip::Window => !to.is_empty(),
-            Clip::Free | Clip::Unlisted => plane.contains(to),
-        };
-        fits.then_some(to)
-    }
-
-    /// 写してよい矩形の列。
-    ///
-    /// # 契約
-    /// - 拒む: リストが無ければ `None` (面の全体に写してよい)
-    /// - 後: リストの矩形
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (借りて返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<&[Rect]>)]
-    fn rects(&self) -> Option<&[Rect]> {
-        match self {
-            Clip::Free | Clip::Window | Clip::Unlisted => None,
-            Clip::Listed(rects) => Some(rects),
-        }
-    }
-}
-
-/// 面 `this` に付けたクリッパの矩形。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 主面なら [`Clip::Window`]、ほかはクリッパの有無と決めたリスト
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<Clip, End>)]
-fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
-    let surface = surface(ddraw, api, this)?;
-    if matches!(surface.role, Role::Primary) {
-        return Ok(Clip::Window);
-    }
-    let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
-    let Kind::Clipper(Clipper { hwnd: _, owner: _, list }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
-    Ok(list.as_ref().map_or(Clip::Unlisted, |list| Clip::Listed(list.rects.clone())))
-}
-
-/// # 契約
-/// - 拒む: WAIT・COLORFILL・KEYSRC・KEYDEST・DDFX と二つのキーの差し替え以外のフラグ、`read_effects` の拒む DDBLTFX、読めない引数なら `End`。
-///   ほかは次の順に最初に当たるエラー: 宛先のキーの差し替えは DDERR_NOCOLORKEYHW、宛先のキー・転送元のキーを決めていない KEYSRC・転送元の無い転送は
-///   DDERR_INVALIDPARAMS、Lock か DC の残る面は DDERR_SURFACEBUSY、リストの無いクリッパは DDERR_NOCLIPLIST、
-///   空か面の外の矩形は DDERR_INVALIDRECT、一画素のバイト数の違う面の間は E_NOTIMPL。塗りつぶしは `color_fill` に従う
-/// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写して DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::Blt";
-    if flags & !(DDBLT_WAIT | DDBLT_COLORFILL | DDBLT_KEYSRC | DDBLT_KEYDEST | DDBLT_DDFX | DDBLT_KEYSRCOVERRIDE | DDBLT_KEYDESTOVERRIDE) != 0 {
-        return Err(unsupported(API, DdrawCase::OtherBltFlags));
-    }
-    if flags & DDBLT_COLORFILL != 0 {
-        let to = read_rect(ctx, API, dest)?;
-        return color_fill(ctx, this, to, source, fx);
-    }
-    // 実機: 宛先のキーは SetColorKey が拒むので決まらず、KEYDEST は DDERR_INVALIDPARAMS (ddkey.golden)。差し替えは SetColorKey と同じエラー。
-    if flags & DDBLT_KEYDESTOVERRIDE != 0 {
-        return Ok(Reply::Return(DDERR_NOBLTHW));
-    }
-    if flags & DDBLT_KEYDEST != 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let Effects { mirror, key } = read_effects(ctx, API, flags, fx)?;
-    let (to, from) = (read_rect(ctx, API, dest)?, read_rect(ctx, API, from)?);
-    let target = surface(ctx.dll(), API, this)?;
-    if source == 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let origin = surface(ctx.dll(), API, source)?;
-    let key = match key {
-        Some(key) => Some(key & origin.format().mask()),
-        // 実機: キーを決めていない KEYSRC は DDERR_INVALIDPARAMS (edge-key-unset)。
-        None if flags & DDBLT_KEYSRC != 0 && origin.key.is_none() => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
-        None if flags & DDBLT_KEYSRC != 0 => origin.key,
-        None => None,
-    };
-    if busy(target) || busy(origin) {
-        return Ok(Reply::Return(DDERR_SURFACEBUSY));
-    }
-    let clip = clip_of(ctx.dll(), API, this)?;
-    if matches!(clip, Clip::Unlisted) {
-        return Ok(Reply::Return(DDERR_NOCLIPLIST));
-    }
-    let from = from.unwrap_or(origin.plane.bounds());
-    let Some(to) = clip.target(target.plane, to).filter(|_| origin.plane.contains(from)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    if target.format().bytes() != origin.format().bytes() {
-        return Ok(Reply::Return(E_NOTIMPL));
-    }
-    let transfer = Transfer { from, to, key, mirror, within: Within::default() };
-    if matches!(clip, Clip::Window) {
-        to_primary(ctx, this, source, transfer)?;
-    } else {
-        copy(ctx, API, this, source, transfer, &clip)?;
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// オフスクリーン面からオフスクリーン面への転送。
-///
-/// # 契約
-/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない。二つの面の一画素のバイト数は同じ
-/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 転送先の帯を読み、転送元の帯を [`blit::stretch`] の規則で写して書き戻した。同じ画素のメモリの間なら [`blit::within`] の違いを付ける
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
-/// - 順序: 両方の帯を読んでから写し、最後に書き戻す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, Transfer, &Clip) -> Result<(), End>)]
-fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32, transfer: Transfer, clip: &Clip) -> Result<(), End> {
-    let target = surface(ctx.dll(), api, this)?;
-    let plane = target.plane;
-    let shared = pixels_of(target, api)? == pixels_of(surface(ctx.dll(), api, source)?, api)?;
-    let within = if shared {
-        blit::within(plane.format(), transfer.from, transfer.to, transfer.key.is_none() && transfer.mirror == Mirror::default())
-    } else {
-        Within::default()
-    };
-    let transfer = Transfer { within, ..transfer };
-    let Some(rows) = transfer.to.overlap(plane.bounds()) else { return Ok(()) };
-    let origin = read_origin(ctx, api, source, transfer)?;
-    let mut target = read_surface_band(ctx, api, this, rows)?;
-    let moved = Transfer { from: origin.band.rect, ..transfer };
-    blit::stretch(&mut target.bytes, target.plane, Point { x: 0, y: rows.top }, origin.source(), moved, clip.rects()).ok_or(state("確かめた転送ができない"))?;
-    write_band(ctx, &target)
-}
-
-/// 同じ大きさの面の間の、クリップも拡大も無い転送 (IDirect3DDevice7::Load)。
-///
-/// # 契約
-/// - 前: 二つの矩形は同じ大きさで、それぞれの面の中にある。二つの面の形式は同じ
-/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 矩形の画素を写した。クリッパを見ない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `copy` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, Rect, Rect) -> Result<(), End>)]
-pub(super) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32, from: Rect, to: Rect) -> Result<(), End> {
-    copy(ctx, api, this, source, Transfer::plain(from, to), &Clip::Free)
-}
-
-/// 主面への転送: 付けたクリッパのウィンドウのクライアントの面へ書き、ホストへ見せる。ウィンドウが
-/// 見えていなければ、見える部分が無いので何も書かない。
-///
-/// # 契約
-/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパ、読めない転送元なら `End`
-/// - 後: ウィンドウが見えていなければ何もしない。キーの画素は元の色を保つ。見えていれば、転送先の大きさへ写した画のクライアントに重なる部分だけをウィンドウの面へ書いて 4 バイト目を 0 にし、描いた印を付けホストへ見せる
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、ウィンドウを書き換えられる形で借りた後で止まる
-/// - 順序: 写してからウィンドウの面へ書き、描いた印を付けてからホストへ見せる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, u32, Transfer) -> Result<(), End>)]
-fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
-    const API: &str = "IDirectDrawSurface7::Blt";
-    let target = surface(ctx.dll(), API, this)?;
-    let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
-    let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
-    let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
-    if !window.visible {
-        return Ok(());
-    }
-    let client = window.client;
-    let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-    let origin = read_origin(ctx, API, source, transfer)?;
-    let Some(part) = transfer.to.overlap(client) else { return Ok(()) };
-    let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    super::needs::draw_on_window(ctx, hwnd, |surface| {
-        surface.resize(host_len(face.bytes()), 0);
-        // 転送先の矩形は画面よりどれだけ大きくてもよいので、クライアントに重なる画素だけを計算する。
-        let corner = Point { x: client.left, y: client.top };
-        blit::stretch(surface, face, corner, origin.source(), Transfer { from: origin.band.rect, ..transfer }, None).ok_or(state("確かめた転送ができない"))?;
-        // ウィンドウの面は青・緑・赤・0 の並び。
-        let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
-        blit::clear_high_bits(surface, face, to).ok_or(state("ウィンドウの面の画素"))
-    })
-}
-
-/// DDBLT_COLORFILL: 矩形を DDBLTFX の dwFillColor の生の値で塗る。
-///
-/// # 契約
-/// - 拒む: 転送元がある、`read_fx` の拒む DDBLTFX、主面、読み書きできない引数か画素なら `End`。Lock か DC の残る面は DDERR_SURFACEBUSY、
-///   リストの無いクリッパは DDERR_NOCLIPLIST、空の矩形と、リストの無い面の外へ出る矩形は DDERR_INVALIDRECT
-/// - 後: 矩形 (無ければ全体) のうち面とクリッパの矩形に入る画素を、色の画素に収まるビットで塗って DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
-/// - 順序: 帯を読んでから塗り、書き戻す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Option<Rect>, u32, u32) -> Result<Reply, End>)]
-fn color_fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Option<Rect>, source: u32, fx: u32) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::Blt";
-    pixels_of(surface(ctx.dll(), API, this)?, API)?;
-    if source != 0 {
-        return Err(unsupported(API, DdrawCase::FillWithSource));
-    }
-    let BltFx { fill_color, .. } = read_fx(ctx, API, fx)?;
-    let target = surface(ctx.dll(), API, this)?;
-    if busy(target) {
-        return Ok(Reply::Return(DDERR_SURFACEBUSY));
-    }
-    let plane = target.plane;
-    let clip = clip_of(ctx.dll(), API, this)?;
-    if matches!(clip, Clip::Unlisted) {
-        return Ok(Reply::Return(DDERR_NOCLIPLIST));
-    }
-    let Some(to) = clip.target(plane, to) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let Some(area) = to.overlap(plane.bounds()) else { return Ok(Reply::Return(DD_OK)) };
-    let mut band = read_surface_band(ctx, API, this, area)?;
-    let whole = [area];
-    for rect in clip.rects().unwrap_or(&whole) {
-        let Some(part) = area.overlap(*rect) else { continue };
-        let part = part.moved(0, area.top.checked_neg().ok_or(state("帯の上"))?).ok_or(state("帯の中の矩形"))?;
-        blit::fill(&mut band.bytes, band.plane, part, fill_color).ok_or(state("確かめた塗りつぶしができない"))?;
-    }
-    write_band(ctx, &band)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
-/// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
-///
-/// # 契約
-/// - 前: 対応する旗だけ
-/// - 拒む: 転送元だけを指定したがキーが無い、または宛先だけを指定したら DDERR_INVALIDPARAMS
-/// - 後: 転送元だけを指定すればそのキー、無指定か両指定なら `None`
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, Option<u32>) -> Result<Option<u32>, u32>)]
-pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
-    match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
-        DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(DDERR_INVALIDPARAMS),
-        DDBLTFAST_DESTCOLORKEY => Err(DDERR_INVALIDPARAMS),
-        _ => Ok(None),
-    }
-}
-
-/// # 契約
-/// - 拒む: WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ、主面、読めない引数なら `End`。ほかは次の順に最初に当たるエラー:
-///   矩形が空か面の外なら DDERR_INVALIDRECT、`fast_key` のエラー、宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、
-///   Lock か DC の残る面は DDERR_SURFACEBUSY、一画素のバイト数の違う面の間は E_NOTIMPL
-/// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::BltFast";
-    if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
-        return Err(unsupported(API, DdrawCase::OtherBltFastFlags));
-    }
-    let from = read_rect(ctx, API, from)?;
-    let (target, origin) = (surface(ctx.dll(), API, this)?, surface(ctx.dll(), API, source)?);
-    pixels_of(target, API)?;
-    // 矩形 → 色のキー → クリッパ の順 (kikizake #669 の Windows 実測)。面の外へ出る位置は切り詰めない。
-    let from = from.unwrap_or(origin.plane.bounds());
-    if !origin.plane.contains(from) {
-        return Ok(Reply::Return(DDERR_INVALIDRECT));
-    }
-    let (width, height) = from.size();
-    let Some(to) = Rect::at(x, y, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let key = match fast_key(flags, origin.key) {
-        Ok(key) => key,
-        Err(hr) => return Ok(Reply::Return(hr)),
-    };
-    if target.clipper.is_some() {
-        return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
-    }
-    if busy(target) || busy(origin) {
-        return Ok(Reply::Return(DDERR_SURFACEBUSY));
-    }
-    if target.format().bytes() != origin.format().bytes() {
-        return Ok(Reply::Return(E_NOTIMPL));
-    }
-    copy(ctx, API, this, source, Transfer { key, ..Transfer::plain(from, to) }, &Clip::Free)?;
-    Ok(Reply::Return(DD_OK))
-}
-
 /// 色表 `this` の範囲 `first..first+count` の、PALETTEENTRY の位置。色数を超えるなら DDERR_INVALIDPARAMS を返す側に回す (実機の応答)。
 ///
 /// # 契約
-/// - 拒む: 色表でないか、0 以外のフラグなら `End`
-/// - 後: 色数に収まる空でない範囲ならその範囲の位置、空か超えるなら DDERR_INVALIDPARAMS
+/// - 拒む: 色表でなければ `End`
+/// - 後: 色数に収まる空でない範囲ならその範囲の位置、0 以外の旗か、空か超えるなら DDERR_INVALIDPARAMS @test(sake::guests ddflags::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -890,7 +444,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
 fn entry_range(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32, first: u32, count: u32) -> Result<Result<core::ops::Range<usize>, u32>, End> {
     let colors = Palette::colors(palette_mut(ctx.dll_mut(), api, this)?.caps);
     if flags != 0 {
-        return Err(unsupported(api, DdrawCase::OtherFlags));
+        return Ok(Err(DDERR_INVALIDPARAMS));
     }
     Ok(Palette::span(colors, first, count).map(|span| host_len(span.start)..host_len(span.end)).ok_or(DDERR_INVALIDPARAMS))
 }
@@ -1367,7 +921,7 @@ pub(super) const fn quad_of_rgb(color: u32) -> Quad {
 
 /// # 契約
 /// - 拒む: 面でない、主面 (画素を持たない)、書けない出力先なら `End`。オブジェクトが尽きれば `Limit`。
-///   もう DC が開いていれば DDERR_DCALREADYCREATED
+///   DuplicateSurface の写しは DDERR_CANTCREATEDC、もう DC が開いていれば DDERR_DCALREADYCREATED @test(sake::guests ddcopies::the_default_host_matches_windows)
 /// - 後: 面の画素のメモリを描く先にするメモリ DC (面の幅・高さ・行の幅・形式、8 ビットなら付けた色表か
 ///   標準のパレット) を作り、そのハンドルを書いて DD_OK。DC の描画は面のメモリに直に届く
 /// - 変える: ctx
@@ -1380,6 +934,10 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
     const API: &str = "IDirectDrawSurface7::GetDC";
     let current = surface(ctx.dll(), API, this)?;
     let pixels = pixels_of(current, API)?;
+    // 実機: DuplicateSurface の写しは DC を開けない。
+    if !current.owns_backing {
+        return Ok(Reply::Return(DDERR_CANTCREATEDC));
+    }
     // 実機: もう DC が開いていれば DDERR_DCALREADYCREATED (dddc.golden の dc-twice)。
     if current.dc.is_some() {
         return Ok(Reply::Return(DDERR_DCALREADYCREATED));
@@ -1455,12 +1013,13 @@ pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 }
 
 const E_NOINTERFACE: u32 = 0x8000_4002;
-const E_FAIL: u32 = 0x8000_4005;
+pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// IDirectDrawClipper の IID。
 const IID_CLIPPER: [u8; 16] = guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDrawPalette の IID。
 const IID_PALETTE: [u8; 16] = guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
+pub(super) const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
+const DDERR_CANTCREATEDC: u32 = 0x8876_0249;
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
