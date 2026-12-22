@@ -13392,45 +13392,87 @@ verified = ["krkrpaths.golden: unc.windows, unc.missing"]
 
 [[api]]
 module = "msacm32"
+name = "acmDriverAddA"
+contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は出力先を NULL に、最後のエラーを 0 にし、名前の種類の NULL は MMSYSERR_NODRIVER、ウィンドウの種類の NULL は MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを同じ範囲に既に足していれば MMSYSERR_ERROR。他は手続きへ DRV_LOAD から順に知らせ、説明と形式の種類を聞いて、断ればその答え、受ければ新しい HACMDRIVERID を書いて MMSYSERR_NOERROR。"
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
+verified = ["acmuser.golden: add, add.kind, add.noid, add.noinstance, add.null, add.null.name, add.null.window, add.priority, add.refused"]
+
+[[api]]
+module = "msacm32"
+name = "acmDriverAddW"
+contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は出力先を NULL に、最後のエラーを 0 にし、名前の種類の NULL は MMSYSERR_NODRIVER、ウィンドウの種類の NULL は MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを同じ範囲に既に足していれば MMSYSERR_ERROR。他は手続きへ DRV_LOAD から順に知らせ、説明と形式の種類を聞いて、断ればその答え、受ければ新しい HACMDRIVERID を書いて MMSYSERR_NOERROR。"
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
+verified = ["acmuser.golden: add, add.kind, add.noid, add.noinstance, add.null, add.null.name, add.null.window, add.priority, add.refused"]
+
+[[api]]
+module = "msacm32"
 name = "acmDriverClose"
-contract = "開いていれば閉じて MMSYSERR_NOERROR、NULL と閉じた後のものは MMSYSERR_INVALHANDLE (最後のエラーは変えない)。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::UnknownDriver"]
-verified = ["dxsound.golden: close, close.closed, close.null"]
+contract = "開いていない HACMDRIVER は旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は閉じて MMSYSERR_NOERROR。 アプリが足した駆動部には DRV_CLOSE を送る。"
+unsupported = ["Msacm32Case::OwnMemory"]
+verified = ["dxsound.golden: close, close.closed, close.null", "acmedge.golden: close.flag, close.bad, close.null.flag, close.id", "acmuser.golden: driver.close, driver.close.flag"]
 
 [[api]]
 module = "msacm32"
 name = "acmDriverDetailsA"
-contract = "NULL なら MMSYSERR_INVALHANDLE、他は cbStruct バイトだけ説明を書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::StructSize", "Msacm32Case::UnknownDriver", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["dxsound.golden: details, details.size, details.null"]
+contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない駆動部は MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、説明の先頭の cbStruct バイトを写して MMSYSERR_NOERROR。名前は既定の ANSI のコードページ。開いた HACMDRIVER も受け取る。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnmeasuredText", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["dxsound.golden: details, details.size, details.null", "acmedge.golden: details, details.driver", "acmuser.golden: details.a, details.a.small"]
+
+[[api]]
+module = "msacm32"
+name = "acmDriverDetailsW"
+contract = "知らない駆動部は MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、0 でない旗は MMSYSERR_INVALFLAG、説明の先頭の cbStruct バイトを写して、fdwSupport まで (28 バイト) 入れば MMSYSERR_NOERROR、入らなければ MMSYSERR_ERROR。名前は UTF-16。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnmeasuredText", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmadmin.golden: wide.details, wide.null", "acmedge.golden: details.wide, details.small", "acmleft.golden: details", "acmuser.golden: details, details.small, details.flag, details.refused"]
 
 [[api]]
 module = "msacm32"
 name = "acmDriverEnum"
-contract = "呼び返しが NULL なら MMSYSERR_INVALPARAM (最後のエラーは変えない)、他は最初の駆動部で呼び返しを呼ぶ。"
-unsupported = ["Msacm32Case::CallFlags"]
-verified = ["dxsound.golden: enum, enum.count, enum.stop, enum.disabled, enum.null"]
+contract = "呼び返しが NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG (どちらも最後のエラーは変えない)、他は PCM の変換を終わりに置く一覧の順に呼び返しを呼び、0 を答えたら止める。 アプリがこのプロセスだけに足した駆動部は初めに、全てのプロセスへ足した駆動部は終わりに渡す。"
+unsupported = []
+verified = ["dxsound.golden: enum, enum.count, enum.stop, enum.disabled, enum.null", "acmedge.golden: enum", "acmuser.golden: enum, enum.after, enum.global"]
+
+[[api]]
+module = "msacm32"
+name = "acmDriverID"
+contract = "知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、0 でない旗は MMSYSERR_INVALFLAG。他は駆動部の HACMDRIVERID を書いて MMSYSERR_NOERROR。最後のエラーは変えない。"
+unsupported = ["Msacm32Case::UnwritableOut"]
+verified = ["acmadmin.golden: id.driver, id.id, id.stream, id.null, id.flag, id.bad, id.noout", "acmuser.golden: driver.id"]
 
 [[api]]
 module = "msacm32"
 name = "acmDriverOpen"
-contract = "出力先が NULL なら MMSYSERR_INVALPARAM、HACMDRIVERID が NULL なら MMSYSERR_INVALHANDLE、他は新しい HACMDRIVER を書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::DriversRunOut", "Msacm32Case::UnknownDriver", "Msacm32Case::UnwritableOut"]
-verified = ["dxsound.golden: open, open.handle, open.again, open.same, open.null, open.noout"]
+contract = "出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を NULL にし、0 でない旗は MMSYSERR_INVALFLAG、知らない駆動部は MMSYSERR_INVALHANDLE、他は開いた HACMDRIVER を書いて MMSYSERR_NOERROR。 アプリが足した駆動部には DRV_OPEN を送り、0 を答えれば MMSYSERR_ERROR。"
+unsupported = ["Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::UnwritableOut"]
+verified = ["dxsound.golden: open, open.handle, open.again, open.same, open.null, open.noout", "acmedge.golden: open.flag, open.bad, open.driver", "acmuser.golden: driver, driver.again, driver.refused, driver.other"]
+
+[[api]]
+module = "msacm32"
+name = "acmDriverRemove"
+contract = "知らない駆動部は MMSYSERR_INVALHANDLE (最後のエラーは変えない)、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED。他は DRV_CLOSE・DRV_DISABLE・DRV_FREE を送って外し、全てのプロセスへ足したものなら残りの駆動部へ ACMDM_DRIVER_NOTIFY を送って MMSYSERR_NOERROR。"
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::OwnMemory", "Msacm32Case::RemovedBuiltIn", "Msacm32Case::UnmeasuredRemove"]
+verified = ["acmuser.golden: remove, remove.bad, remove.flag, remove.null, remove.open"]
 
 [[api]]
 module = "msacm32"
 name = "acmFormatSuggest"
-contract = "種類を決めずに元の形式より小さい大きさを渡せば、最後のエラーを変えずに MMSYSERR_INVALPARAM。他は最後のエラーを 0 にし、知らない旗か足りない大きさは MMSYSERR_INVALPARAM、同じ駆動部が扱わない圧縮どうしは MMSYSERR_NODRIVER、変換が無ければ ACMERR_NOTPOSSIBLE (ADPCM と周波数だけが違う PCM を求めれば nChannels を元の数にする)、他は勧める形式を書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::OtherAverage", "Msacm32Case::OtherCodec", "Msacm32Case::StreamDriver", "Msacm32Case::StructSize", "Msacm32Case::SuggestedShape", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag"]
+contract = "知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は 開いた駆動部か、駆動部を決めなければ順に聞いた駆動部の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OtherCodec", "Msacm32Case::OwnMemory", "Msacm32Case::SuggestedShape", "Msacm32Case::UnmeasuredOwnSuggest", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag", "acmadmin.golden: suggest, suggest.pcm, suggest.ima, suggest.ms, suggest.keep, suggest.nullfrom, suggest.nullto", "acmedge.golden: suggest.bad, suggest.id, suggest.closed, same, channels, rate, bits.8, pcm, pcm.four, ima, ms.rate", "acmleft.golden: driver", "acmuser.golden: suggest, suggest.any, suggest.any.long, suggest.other, suggest.pcm, suggest.pcm.tag, suggest.rate, suggest.short, suggest.tag, suggest.tag.short"]
 
 [[api]]
 module = "msacm32"
 name = "acmFormatTagDetailsA"
-contract = "駆動部の dwFormatTagIndex 番目の形式を書いて MMSYSERR_NOERROR、番号が形式の数以上なら何も書かずに ACMERR_NOTPOSSIBLE。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::StructSize", "Msacm32Case::UnknownDriver", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["dxsound.golden: tag"]
+contract = "NULL の出力先と 24 バイトより小さい cbStruct は MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は旗に応じて番号・種類の番号・最も大きい形式で選んだ種類を写して MMSYSERR_NOERROR。名前は既定の ANSI のコードページ。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnmeasuredText", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["dxsound.golden: tag", "acmadmin.golden: tag.any, tag.driver, tag.largest, tag.largest.driver, tag.index, tag.index.driver, tag.short, tag.long, tag.flag, tag.flag.high, tag.bad", "acmedge.golden: tag.null, tag.short.flag, tag.three.bad, tag.flag.bad"]
+
+[[api]]
+module = "msacm32"
+name = "acmFormatTagDetailsW"
+contract = "NULL の出力先と 24 バイトより小さい cbStruct は MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は旗に応じて番号・種類の番号・最も大きい形式で選んだ種類を写して MMSYSERR_NOERROR。名前は UTF-16。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnmeasuredText", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmadmin.golden: wide.any, wide.driver, wide.largest, wide.largest.driver, wide.index, wide.index.driver, wide.short, wide.long, wide.flag, wide.flag.high, wide.bad", "acmuser.golden: tag.own, tag.own.any, tag.own.largest, tag.pcm, tag.pcm.any, tag.pcm.largest, tag.largest, tag.other"]
 
 [[api]]
 module = "msacm32"
@@ -13442,58 +13484,58 @@ verified = ["dxsound.golden: version"]
 [[api]]
 module = "msacm32"
 name = "acmMetrics"
-contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない問いは MMSYSERR_NOTSUPPORTED で何も書かない。駆動部を要する問いに NULL を渡せば 0 を書いて MMSYSERR_INVALHANDLE。他は数を書いて MMSYSERR_NOERROR。駆動部の数と装置の数の問いだけ最後のエラーが 0 になる。"
-unsupported = ["Msacm32Case::MetricObject", "Msacm32Case::UnmeasuredMetric", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: metric.count, metric.global, metric.filter, metric.format, metric.filtersize, metric.support, metric.priority, metric.unknown, metric.noout"]
+contract = "知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、知らない問いは MMSYSERR_NOTSUPPORTED、相手に合わない問いは MMSYSERR_INVALHANDLE、最も大きいフィルターは ACMERR_NOTPOSSIBLE、他は数を書いて MMSYSERR_NOERROR。 駆動部の数はアプリが足したものを含む。"
+unsupported = ["Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: metric.count, metric.global, metric.filter, metric.format, metric.filtersize, metric.support, metric.priority, metric.unknown, metric.noout", "acmadmin.golden: metric.first, metric.size, metric.filter, metric.support, metric.priority", "acmedge.golden: metric, metric.null, metric.bad.null", "acmuser.golden: count, support, largest, largest.all, priority"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamClose"
-contract = "0 でない旗は MMSYSERR_INVALFLAG、NULL は MMSYSERR_INVALHANDLE、他は閉じて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::UnknownStream"]
-verified = ["acmstream.golden: close, close.flag, close.null, close.prepared"]
+contract = "開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、用意したままの頭があれば閉じずに MMSYSERR_INVALPARAM、他は閉じて MMSYSERR_NOERROR。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory"]
+verified = ["acmstream.golden: close, close.flag, close.null, close.prepared", "acmmode.golden: close", "acmuser.golden: close, close.early, close.refused"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamConvert"
-contract = "NULL の流れは MMSYSERR_INVALHANDLE、用意していない頭は ACMERR_UNPREPARED。他は使った数と書いた数を 0 にし、他の流れで用意した頭は MMSYSERR_INVALHANDLE、知らない旗は MMSYSERR_INVALFLAG、用意したときに収まらない番地と大きさは MMSYSERR_INVALPARAM、他は変換して DONE の印を立て MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::UnknownStream", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: convert.unprepared, convert.other, convert.flag, convert, convert.again, convert.less, convert.longer, convert.moved, convert.noroom, convert.empty, convert.null", "acmpcm.golden: pcm", "acmadpcm.golden: adpcm"]
+contract = "開いていない流れは MMSYSERR_INVALHANDLE、NULL の頭は MMSYSERR_INVALPARAM、用意していない頭は ACMERR_UNPREPARED。他は使った数と書いた数を 0 にし、他の流れで用意した頭は MMSYSERR_INVALHANDLE、知らない旗は MMSYSERR_INVALFLAG、用意したときに収まらない番地と大きさは MMSYSERR_INVALPARAM、他は変換して DONE の印を立て MMSYSERR_NOERROR。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: convert.unprepared, convert.other, convert.flag, convert, convert.again, convert.less, convert.longer, convert.moved, convert.noroom, convert.empty, convert.null", "acmpcm.golden: pcm", "acmadpcm.golden: adpcm", "acmmode.golden: mode, adpcm, closing", "acmuser.golden: convert, convert.few, convert.flag, convert.refused"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamOpen"
-contract = "出力先は始めに NULL。表に無い HACMDRIVER は MMSYSERR_INVALHANDLE、知らない旗は MMSYSERR_INVALFLAG、NULL の形式と問いでない NULL の出力先は MMSYSERR_INVALPARAM。他は最後のエラーを 0 にして、変換が無いか非同期なら ACMERR_NOTPOSSIBLE、問いなら流れを作らずに、他は新しい流れを書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::OtherAverage", "Msacm32Case::OtherCodec", "Msacm32Case::StreamCallback", "Msacm32Case::StreamDriver", "Msacm32Case::StreamFilter", "Msacm32Case::StreamsRunOut", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: open.same, open.query, open.query.no, open.async, open.nonrealtime, open.flag, open.ima.encode, open.ima.ms, open.align, open.average, open.average.to, open.24, open.nochannel, open.norate, open.four, open.extra, open.unknown, open.nullfrom, open.nullto, open.noout, open.noout.query, open.baddriver, run.open", "acmadpcm.golden: adpcm"]
+contract = "出力先は始めに NULL。知らない旗は MMSYSERR_INVALFLAG、NULL の形式と問いでない NULL の出力先と受け取らない知らせの受け手は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、NULL でないフィルターは大きさが足りなければ MMSYSERR_INVALPARAM で他は ACMERR_NOTPOSSIBLE。他は変換する駆動部が無いか非同期なら ACMERR_NOTPOSSIBLE、問いなら流れを作らずに、他は新しい流れを書いて MMSYSERR_NOERROR。最後のエラーは、決めた駆動部が PCM の変換か、決めた圧縮に PCM どうしを求めたのでなければ 0。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OtherCodec", "Msacm32Case::OwnFilter", "Msacm32Case::OwnMemory", "Msacm32Case::StreamsRunOut", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: open.same, open.query, open.query.no, open.async, open.nonrealtime, open.flag, open.ima.encode, open.ima.ms, open.align, open.average, open.average.to, open.24, open.nochannel, open.norate, open.four, open.extra, open.unknown, open.nullfrom, open.nullto, open.noout, open.noout.query, open.baddriver, run.open", "acmadpcm.golden: adpcm", "acmadmin.golden: stream.pcm, stream.ima, stream.ms, stream.any, stream.average", "acmedge.golden: kind, kind.bad, open, filter, filter.short, filter.codec, filter.same, driver.bad", "acmuser.golden: open, open.pcm, open.pcm.any, open.rate, open.rate.any, open.tag, open.tag.any"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamPrepareHeader"
-contract = "NULL の流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、小さい cbStruct・NULL の番地・空の元は MMSYSERR_INVALPARAM、用意した頭は MMSYSERR_NOERROR、一つのまとまりに満たない元は ACMERR_NOTPOSSIBLE、他は PREPARED の印を立てて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::DecodeToEightBits", "Msacm32Case::EmptyTarget", "Msacm32Case::EncodeAdpcm", "Msacm32Case::UnknownStream", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: prepare.flag, prepare.small, prepare.nosource, prepare.notarget, prepare.empty, prepare.one, prepare, prepare.again, prepare.nullheader"]
+contract = "開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭と小さい cbStruct・NULL の番地・空の元は MMSYSERR_INVALPARAM、用意した頭は MMSYSERR_NOERROR、一つのまとまりに満たない元は ACMERR_NOTPOSSIBLE、他は PREPARED の印を立てて MMSYSERR_NOERROR。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: prepare.flag, prepare.small, prepare.nosource, prepare.notarget, prepare.empty, prepare.one, prepare, prepare.again, prepare.nullheader", "acmadmin.golden: prepare.null", "acmmode.golden: prepare", "acmuser.golden: prepare, prepare.again, prepare.refused, prepare.size"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamReset"
-contract = "0 でない旗は MMSYSERR_INVALFLAG、NULL は MMSYSERR_INVALHANDLE、他は MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::UnknownStream"]
+contract = "開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は何も変えずに MMSYSERR_NOERROR。"
+unsupported = []
 verified = ["acmstream.golden: reset, reset.flag, reset.null"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamSize"
-contract = "出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を始めに 0 にし、NULL の流れは MMSYSERR_INVALHANDLE、2 以上の旗は MMSYSERR_NOTSUPPORTED、0 バイトは MMSYSERR_INVALPARAM、一つのまとまりに満たないか 32 ビットを越えれば ACMERR_NOTPOSSIBLE、他は向きに合う大きさを書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::DecodeToEightBits", "Msacm32Case::EncodeAdpcm", "Msacm32Case::UnknownStream", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: size.flag, size.noout, size.null, size.huge", "acmpcm.golden: sizes", "acmadpcm.golden: sizes"]
+contract = "出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を始めに 0 にし、開いていない流れは MMSYSERR_INVALHANDLE、2 以上の旗は MMSYSERR_NOTSUPPORTED、0 バイトは MMSYSERR_INVALPARAM、一つのまとまりに満たないか 32 ビットを越えれば ACMERR_NOTPOSSIBLE、他は向きに合う大きさを書いて MMSYSERR_NOERROR。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: size.flag, size.noout, size.null, size.huge", "acmpcm.golden: sizes", "acmadpcm.golden: sizes", "acmuser.golden: size, size.back, size.zero"]
 
 [[api]]
 module = "msacm32"
 name = "acmStreamUnprepareHeader"
-contract = "NULL の流れは MMSYSERR_INVALHANDLE、用意していない頭は ACMERR_UNPREPARED。他は PREPARED の印を下ろし、番地と大きさが用意したときと同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。"
-unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::UnknownStream", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: unprepare.unprepared, unprepare.less, unprepare.other, unprepare"]
+contract = "開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭は MMSYSERR_INVALPARAM、用意していない頭は ACMERR_UNPREPARED、他の流れで用意した頭は MMSYSERR_INVALHANDLE。他は PREPARED の印を下ろし、番地と大きさが用意したときと同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
+verified = ["acmstream.golden: unprepare.unprepared, unprepare.less, unprepare.other, unprepare", "acmmode.golden: unprepare", "acmuser.golden: unprepare, unprepare.changed, unprepare.refused"]
 
 [[api]]
 module = "msimg32"
@@ -16571,6 +16613,20 @@ verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
 
 [[api]]
 module = "winmm"
+name = "mciGetDeviceIDA"
+contract = "開いている装置の別名 (大文字と小文字を区別しない) の番号。all は 0xFFFFFFFF、無ければ 0。最後のエラーは変えない。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: id.first, id.upper, id.none, id.all"]
+
+[[api]]
+module = "winmm"
+name = "mciGetDeviceIDW"
+contract = "mciGetDeviceIDA と同じ。名前が UTF-16。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: id.second"]
+
+[[api]]
+module = "winmm"
 name = "mciGetErrorStringA"
 contract = "MMSYSERR_*・WAVERR_*・MIDIERR_*・MCIERR_* と MCI の名前の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き TRUE (大きさ 1 は 0 だけを書いて FALSE、大きさ 0 は終わりの 0 の無い文の全体を書いて TRUE)。上の 16 ビットに装置の番号があれば、開いた MCI の装置が無いので 0x116 の文。文の無い番号は 0 だけを書いて FALSE で、16 個ずつの束に文が一つも無ければ ERROR_RESOURCE_NAME_NOT_FOUND。NULL の入れ物は FALSE。他は最後のエラーを変えない。書けなければアクセス違反の例外。"
 unsupported = []
@@ -16578,17 +16634,38 @@ verified = ["mcierror.golden: code, missing, missing.error, none, device, game, 
 
 [[api]]
 module = "winmm"
+name = "mciGetErrorStringW"
+contract = "mciGetErrorStringA と同じ文を、大きさ - 1 単位まで切り詰めて 0 で終えて UTF-16 で書き TRUE。最後のエラーは変えない。書けなければアクセス違反の例外。"
+unsupported = ["WinmmCase::UnmeasuredMciText"]
+verified = ["mciwave.golden: wide.error, wide.error.none, wide.error.short"]
+
+[[api]]
+module = "winmm"
 name = "mciSendCommandA"
-contract = "動画の装置 (mpegvideo) を一つ扱う。MCI_OPEN (種類と名前) はファイルを読んで番号 1 を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
-unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
-verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close"]
+contract = "WAVE の装置と、動画の装置 (mpegvideo) 一つを扱う。番号は両方で分け合う最も小さい空いた数。WAVE は、MCI_OPEN (種類の名前か番号か拡張子、別名)・MCI_CLOSE・MCI_PLAY (FROM・TO・WAIT・NOTIFY)・MCI_SEEK・MCI_STOP・MCI_PAUSE・MCI_RESUME・MCI_GETDEVCAPS・MCI_SET (時の単位)・MCI_STATUS を扱い、要る旗が無ければ 0x111、装置に無い項目は 0x112、範囲の外は 0x11A、無い単位は 0x125、知らない命令は 0x105 で、最後のエラーは 0。開いていない番号は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。動画は、MCI_OPEN (種類と名前) はファイルを読んで番号を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
+unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::BrokenWaveFile", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::EmptyWaveDevice", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "WinmmCase::WideMovieCommand", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
+verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close", "mciwave.golden: play.end.quick, status, status.track, status.start, status.noflag, ability, pause.stopped, play.start, pause, status.paused, resume, status.playing, stop, seek.start, play.null, stop.null, play.range, status.position, seek, seek.end, seek.none, set.samples, status.length, set.bad, set.none, bogus, no.device, play.notify, play.closed, close.closed, open.typeid, close, open.typename, open.byname, open.missing, open.nodevice"]
+
+[[api]]
+module = "winmm"
+name = "mciSendCommandW"
+contract = "mciSendCommandA と同じ。構造体の名前が UTF-16。動画の装置の命令は測っていない。"
+unsupported = ["WinmmCase::BrokenWaveFile", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::EmptyWaveDevice", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "WinmmCase::WideMovieCommand", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: close.wide"]
 
 [[api]]
 module = "winmm"
 name = "mciSendStringA"
-contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
-unsupported = ["WinmmCase::NotifyWindow", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "WinmmCase::NonAsciiCommand", "WinmmCase::CommandWithoutDevice", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciWord", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::ZeroAnswerBuffer", "WinmmCase::UnwritableAnswerBuffer"]
-verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close"]
+contract = "WAVE の装置 (waveaudio) への命令を文字で読む。open はファイル (種類の名前か拡張子 .wav) を読んで番号を答え、play (from・to・wait・notify)・stop・pause・resume・seek・set time format・status・capability・info・close を扱う。読む段の誤り (空 0x10B、知らない動詞 0x105、名前無し 0x124、使っている別名 0x121、知らない旗 0x103 か 0x122) は最後のエラーを変えない。装置へ届いた命令は最後のエラーを 0 にし、範囲の外は 0x11A、無いファイルは 0x113、音の装置が無ければ 0x146。開いていない別名は MCIERR_INVALID_DEVICE_NAME で、プロセスで初めてのものだけが最後のエラーを 0 にする。開いていない WAVE のファイルの名前への play・status・capability・info は、開いて命令をして閉じる。答えは終わりの 0 まで収まらなければ空にして 0x10C。知らせは MM_MCINOTIFY (終わり 1、中断 4、lParam は番号)。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::UnmeasuredMciWord", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnmeasuredAutoOpen", "WinmmCase::MciOfOtherThread", "WinmmCase::BrokenWaveFile", "WinmmCase::EmptyWaveDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::LoneSurrogateCommand", "WinmmCase::UnmeasuredAnsiName", "WinmmCase::UnwritableAnswerBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close", "mciwave.golden: info.file, open.accent, play.accent, close.accent"]
+
+[[api]]
+module = "winmm"
+name = "mciSendStringW"
+contract = "mciSendStringA と同じ。命令と答えが UTF-16 で、入れ物の大きさは単位の数。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::UnmeasuredMciWord", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnmeasuredAutoOpen", "WinmmCase::MciOfOtherThread", "WinmmCase::BrokenWaveFile", "WinmmCase::EmptyWaveDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::LoneSurrogateCommand", "WinmmCase::UnmeasuredAnsiName", "WinmmCase::UnwritableAnswerBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: W[status, W[open"]
 
 [[api]]
 module = "winmm"
@@ -16642,9 +16719,9 @@ verified = ["mixer.golden: open.bad, open, open.again, keep.open", "dxsound.gold
 [[api]]
 module = "winmm"
 name = "mixerSetControlDetails"
-contract = "音量のコントロールの値を、Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残る)。範囲の外は覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
+contract = "音量のコントロールの値が Bounds の範囲なら、プロセスの音の大きさを左右ともその値にして MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残り、waveOutGetVolume からも見える)。範囲の外は変えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
 unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ListTextOrObjectFlags", "WinmmCase::UnreadableControlDetails", "WinmmCase::UnmeasuredControlDetailsForm", "WinmmCase::SetMissingOrNonVolume", "WinmmCase::UnreadableControlDetailsValue", "WinmmCase::MixerNotice"]
-verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back"]
+verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back", "waveinfo.golden: mixer.uneven"]
 
 [[api]]
 module = "winmm"
@@ -16823,10 +16900,38 @@ verified = ["audio.golden: close, close.queued, close.again"]
 
 [[api]]
 module = "winmm"
+name = "waveOutGetDevCapsA"
+contract = "装置の説明 (仮想の装置は \"Speakers (Scream (WDM))\"、WAVE_MAPPER は \"Microsoft Sound Mapper\"、開いている HWAVEOUT は開いたときの先) を書いて MMSYSERR_NOERROR。大きさ 0 は何もせず MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID (どれも最後のエラーを変えない)。大きさまでをそのまま写す。成功の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。szPname の 0 の後ろと wReserved1 は 0。"
+unsupported = ["WinmmCase::LongWaveCaps", "WinmmCase::UnwritableWaveCaps"]
+verified = ["waveinfo.golden: caps, caps.mapper, caps.past, caps.short, caps.few, caps.one, caps.zero, caps.null, caps.handle, caps.handle.mapper, caps.device.open, caps.closed"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetDevCapsW"
+contract = "装置の説明 (仮想の装置は \"Speakers (Scream (WDM))\"、WAVE_MAPPER は \"Microsoft Sound Mapper\"、開いている HWAVEOUT は開いたときの先) を書いて MMSYSERR_NOERROR。大きさ 0 は何もせず MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID で最後のエラーを 0 にする。84 より小さい大きさは写さずに MMSYSERR_INVALPARAM で、仮想の装置のときだけ位置 0x50 の語に 0x2E の旗を足す。成功とこの失敗の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。"
+unsupported = ["WinmmCase::LongWaveCaps", "WinmmCase::UnwritableWaveCaps"]
+verified = ["waveinfo.golden: wide.caps, wide.caps.mapper, wide.caps.past, wide.caps.short, wide.caps.few, wide.caps.zero, wide.caps.null, wide.caps.mapper.short, wide.caps.handle"]
+
+[[api]]
+module = "winmm"
 name = "waveOutGetErrorTextA"
 contract = "MMSYSERR_* と WAVERR_* の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR を返す。大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号 (MMSYSERR_* の 21 から、WAVERR_* の 36 から) は 0 だけを書いて MMSYSERR_BADERRNUM。書けなければアクセス違反の例外。"
 unsupported = []
 verified = ["wavetext.golden: error, short, one, zero, null, null.zero"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetErrorTextW"
+contract = "waveOutGetErrorTextA と同じ文を UTF-16 で、大きさ - 1 文字まで切り詰めて 0 で終えて書く。大きさ 0・NULL・文の無い番号の答えも A 版と同じ。"
+unsupported = []
+verified = ["waveinfo.golden: text, text.null"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetID"
+contract = "開いている HWAVEOUT なら、開いたときの番号 (0 か 0xFFFFFFFF) を書いて MMSYSERR_NOERROR。NULL の出力先は MMSYSERR_INVALPARAM、装置の番号や閉じたハンドルは MMSYSERR_INVALHANDLE。最後のエラーは変えない。"
+unsupported = ["WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: id.device, id.mapper, id.past, id.handle, id.handle.mapper, id.noout, id.closed"]
 
 [[api]]
 module = "winmm"
@@ -16849,8 +16954,22 @@ verified = ["audio.golden: position.bytes, position.samples, position.ms, positi
 
 [[api]]
 module = "winmm"
+name = "waveOutGetVolume"
+contract = "プロセスに一つの音の大きさ (下の 16 ビットが左、上が右。初めは 0xFFFFFFFF) を書いて MMSYSERR_NOERROR。どの装置や HWAVEOUT でも同じ値。NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID。成功は最後のエラーを 0 にするが、開いている装置がある間は初めの一度だけ。"
+unsupported = ["WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: volume.first, volume.mapper, volume.past, volume.null, handle.volume, volume.closed, volume.reopened"]
+
+[[api]]
+module = "winmm"
+name = "waveOutMessage"
+contract = "駆動の側のメッセージ。3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、0x10 は HWAVEOUT なら音量を一つ目の引数の先へ書いて MMSYSERR_NOERROR (番号なら MMSYSERR_NODRIVER)、0x80D は番号 0 なら 0x80 を書いて MMSYSERR_NOERROR (HWAVEOUT なら MMSYSERR_NOTSUPPORTED)、0・0x15・0x17・0x815・0x4000・0xFFFF は MMSYSERR_NOTSUPPORTED。無い装置は MMSYSERR_BADDEVICEID。"
+unsupported = ["WinmmCase::UnmeasuredWaveMessage", "WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: message.device, message.handle, message.mapper, message.past, message.other, message.reopened, message.closed"]
+
+[[api]]
+module = "winmm"
 name = "waveOutOpen"
-contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他と、装置が無ければ全てが MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
+contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他と、装置が無ければ全てが MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、最後のエラーを 0 にして WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
 unsupported = [
     "WinmmCase::WaveOpenFlags",
     "WinmmCase::UnreadableWaveFormat",
@@ -16861,7 +16980,7 @@ unsupported = [
     "WinmmCase::UnknownNotification",
     "WinmmCase::UnwritableWaveOutOut",
 ]
-verified = ["gui.golden: sound.open"]
+verified = ["gui.golden: sound.open", "waveinfo.golden: open, open.mapper, reopen"]
 
 [[api]]
 module = "winmm"
@@ -16894,6 +17013,13 @@ name = "waveOutRestart"
 contract = "一時停止を解く。列が空なら送られるまで止まったまま。"
 unsupported = []
 verified = ["audio.golden: restart, done.last"]
+
+[[api]]
+module = "winmm"
+name = "waveOutSetVolume"
+contract = "プロセスに一つの音の大きさを変え、変わればホストへ渡して MMSYSERR_NOERROR (閉じても残る)。ミキサーの音量のコントロールも同じもの。無い装置は MMSYSERR_BADDEVICEID。最後のエラーは waveOutGetVolume と同じ。"
+unsupported = ["WinmmCase::MixerNotice"]
+verified = ["waveinfo.golden: change, change.mapper, change.past, handle.change, device.change, mapper.change, change.closed, mixer.change"]
 
 [[api]]
 module = "winmm"

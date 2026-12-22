@@ -975,12 +975,12 @@ domain = "任意の 32 ビットのロケールの番号と二つのコードペ
 
 [[check]]
 apis = [
-    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverEnum", "msacm32!acmDriverOpen",
-    "msacm32!acmFormatTagDetailsA",
+    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW", "msacm32!acmDriverEnum",
+    "msacm32!acmDriverID", "msacm32!acmDriverOpen", "msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW",
 ]
 clauses = []
 kani = "acm_handle_ordinals"
-domain = "駆動部の番号とハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
+domain = "駆動部と開いた駆動部と流れのハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
 
 [[check]]
 apis = [
@@ -3910,6 +3910,18 @@ clauses = []
 kani = "kernelbase_condition_wake"
 
 [[check]]
+apis = ["msacm32!acmDriverAddA", "msacm32!acmDriverAddW", "msacm32!acmDriverRemove"]
+clauses = []
+kani = "acm_script_replay"
+domain = "手続きとのやり取りの手順を、覚えた答えで進め直すこと。知らせの順と中身は guest/acmuser.c の縦断試験"
+
+[[check]]
+apis = ["msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW"]
+clauses = []
+kani = "acm_details_sizes"
+domain = "説明の構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
 clauses = []
 kani = "acm_adpcm_blocks"
@@ -3922,6 +3934,30 @@ kani = "acm_pcm_shapes"
 domain = "PCM の形式の数の受け取り方"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_filled_over"
+domain = "続けて聞いた駆動部が書く欄の重なり"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_law_shapes"
+domain = "G.711 と GSM 6.10 の勧める形式"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_wish_fits"
+domain = "決めた欄と形式の照合"
+
+[[check]]
+apis = ["msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW"]
+clauses = []
+kani = "acm_tag_queries"
+domain = "形式の種類の聞き方の旗と構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
@@ -3931,13 +3967,13 @@ domain = "版の語の部品"
 apis = ["msacm32!acmMetrics"]
 clauses = []
 kani = "acm_metric_answers"
-domain = "NULL を渡した問いの答え"
+domain = "全ての相手への問いの答え"
 
 [[check]]
 apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
 clauses = []
 kani = "acm_stream_flags"
-domain = "NULL の流れと旗の答え"
+domain = "開いていない流れと旗の答え"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
@@ -3954,8 +3990,26 @@ domain = "ADPCM の標本の収め方"
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
 clauses = []
+kani = "acm_ima_pack"
+domain = "IMA ADPCM の一つの標本の圧縮"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
 kani = "acm_ima_steps"
 domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_first_delta"
+domain = "Microsoft ADPCM の実時間でない圧縮の始めの歩幅"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_pack"
+domain = "Microsoft ADPCM の一つの標本の圧縮"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
@@ -3980,6 +4034,18 @@ apis = ["msacm32!acmStreamConvert"]
 clauses = []
 kani = "acm_pcm_room"
 domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_prompt"
+domain = "実時間で受け取る周波数"
+
+[[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_stream_listeners"
+domain = "知らせの受け手の決め方"
 
 [[check]]
 apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
@@ -5858,10 +5924,34 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["winmm!mciGetDeviceIDA", "winmm!mciGetDeviceIDW"]
+clauses = []
+kani = "mci_streams"
+domain = "装置の番号と音の流れの対応"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "入れ物に残す文の長さ"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_positions"
+domain = "位置と長さの単位の変換"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_wave_position"
+domain = "鳴っている間の位置"
 
 [[check]]
 apis = ["winmm!mciSendCommandA"]
@@ -5984,6 +6074,36 @@ kani = "winmm_mmio_memory_write"
 apis = ["winmm!mmioWrite"]
 clauses = []
 kani = "winmm_mmio_write_copies"
+
+[[check]]
+apis = ["winmm!waveOutGetDevCapsA", "winmm!waveOutGetDevCapsW"]
+clauses = []
+kani = "wave_caps_sizes"
+domain = "説明の構造体の大きさと入れ物の扱い"
+
+[[check]]
+apis = ["winmm!waveOutGetErrorTextA", "winmm!waveOutGetErrorTextW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "写す文の長さ"
+
+[[check]]
+apis = ["winmm!waveOutGetID", "winmm!waveOutOpen"]
+clauses = []
+kani = "wave_routes"
+domain = "装置の番号と音を出す先"
+
+[[check]]
+apis = ["winmm!waveOutGetVolume", "winmm!waveOutSetVolume", "winmm!mixerSetControlDetails", "winmm!mixerGetControlDetailsA"]
+clauses = []
+kani = "wave_volume_words"
+domain = "音の大きさの語とミキサーの値"
+
+[[check]]
+apis = ["winmm!waveOutMessage"]
+clauses = []
+kani = "wave_messages"
+domain = "メッセージごとの答え"
 
 [[check]]
 apis = ["ws2_32!WSASetLastError"]
