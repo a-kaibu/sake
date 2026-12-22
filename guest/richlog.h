@@ -32,10 +32,17 @@ static HWND rich;
 
 static DWORD send(const char *name, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     DWORD answer;
+    DWORD error;
     put(name);
     put(".call\r\n");
+    SetLastError(1234);
     answer = (DWORD)SendMessageA(hwnd, msg, wparam, lparam);
+    error = GetLastError();
     line(name, answer);
+    put(name);
+    put(".error=");
+    put_hex(error);
+    put("\r\n");
     return answer;
 }
 
