@@ -168,6 +168,15 @@ domain = "シェーダーの語の並びの長さ"
 
 [[check]]
 apis = [
+    "d3d8!IDirect3DDevice8::DrawPrimitive", "d3d8!IDirect3DDevice8::DrawIndexedPrimitive", "d3d8!IDirect3DDevice8::DrawPrimitiveUP",
+    "d3d8!IDirect3DDevice8::DrawIndexedPrimitiveUP",
+]
+clauses = []
+kani = "fixed3d_shapes"
+domain = "種類と数から決まる頂点の数。画素は guest/d3d8scene.c と kikizake の d3d8draw の縦断試験"
+
+[[check]]
+apis = [
     "d3d8!IDirect3DDevice8::GetClipPlane", "d3d8!IDirect3DDevice8::GetCurrentTexturePalette", "d3d8!IDirect3DDevice8::GetIndices",
     "d3d8!IDirect3DDevice8::GetLight", "d3d8!IDirect3DDevice8::GetLightEnable", "d3d8!IDirect3DDevice8::GetMaterial",
     "d3d8!IDirect3DDevice8::GetPixelShader", "d3d8!IDirect3DDevice8::GetPixelShaderConstant", "d3d8!IDirect3DDevice8::GetRenderState",
@@ -4752,6 +4761,13 @@ apis = ["user32!GetClipboardFormatNameA"]
 clauses = []
 kani = "clipboard_names_fit_the_buffer"
 domain = "4 バイトまでの任意の名前と任意の大きさ"
+
+[[check]]
+apis = ["user32!GetCursorInfo"]
+clauses = []
+kani = "user_cursor_sight"
+test = "sake::guests cursorinfo_matches_japanese_windows"
+domain = "全ての表示の数とカーソル"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]

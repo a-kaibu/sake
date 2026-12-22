@@ -47,6 +47,7 @@ sake win::dwrite::locale::tests::native_digits_follow_the_language
 sake win::dwrite::locale::tests::only_nls_limits_the_length
 sake win::env::tests::only_copies_and_entries_are_repaired
 sake win::error::tests::codes_keep_their_number
+sake win::fixed3d::cover::tests::neighbours_share_every_pixel
 sake win::gdi32::colorspace::tests::only_plain_unknown_names_are_missing
 sake win::gdi32::control::tests::system_brushes_are_kept
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
@@ -98,6 +99,7 @@ sake win::gdi32::text::substitute::tests::names_on_the_japanese_machine_keep_the
 sake win::gdi32::text::sysface::tests::the_advance_starts_at_the_left_bearing
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
 sake win::gdi32::text::sysface::tests::the_faces_share_one_copy_of_the_strikes
+sake win::gdi32::text::sysface::tests::the_last_character_comes_from_the_map_beyond_the_plane
 sake win::gdi32::text::sysface::tests::the_linear_sizes_are_read
 sake win::gdi32::text::sysface::tests::the_outlines_keep_their_control_points
 sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
@@ -518,12 +520,14 @@ sake-lint doc_paths::tests::document_paths_are_read_from_lines
 sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_arms::tests::a_borrowed_payload_is_found_only_next_to_a_sibling_field
 sake-lint flux_arms::tests::loops_in_two_arms_are_found_only_for_a_variant_with_a_payload
+sake-lint flux_arms::tests::loops_over_windows_in_one_of_two_arms_are_found
 sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
+sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
 sake-lint proof_vtables::tests::only_a_path_through_the_vtables_is_found
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages
@@ -1056,6 +1060,7 @@ sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports a_shortened_export_list_is_refused
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsd3d8 only_d3d8_is_listed_with_its_declared_names
 sake::exportsd3dx only_d3dx9_35_is_listed_with_its_declared_names
 sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
 sake::exportsdm the_four_dlls_are_listed_with_their_declared_names
@@ -1134,6 +1139,7 @@ sake::guests bgigrow::any_working_host_matches_windows
 sake::guests bgigrow::the_default_host_matches_windows
 sake::guests bgiwin::any_working_host_matches_windows
 sake::guests bgiwin::the_default_host_matches_windows
+sake::guests bigfont_matches_japanese_windows
 sake::guests bmpmake::any_working_host_matches_windows
 sake::guests bmpmake::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
@@ -1290,6 +1296,7 @@ sake::guests cursor8::any_working_host_matches_windows
 sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
+sake::guests cursorinfo_matches_japanese_windows
 sake::guests d2dload::any_working_host_matches_windows
 sake::guests d2dload::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
@@ -1361,12 +1368,18 @@ sake::guests d3d7zbuf::any_working_host_matches_windows
 sake::guests d3d7zbuf::the_default_host_matches_windows
 sake::guests d3d8caps::any_working_host_matches_windows
 sake::guests d3d8caps::the_default_host_matches_windows
+sake::guests d3d8draw::any_working_host_matches_windows
+sake::guests d3d8draw::the_default_host_matches_windows
 sake::guests d3d8init::any_working_host_matches_windows
 sake::guests d3d8init::the_default_host_matches_windows
 sake::guests d3d8lock::any_working_host_matches_windows
 sake::guests d3d8lock::the_default_host_matches_windows
 sake::guests d3d8reset::any_working_host_matches_windows
 sake::guests d3d8reset::the_default_host_matches_windows
+sake::guests d3d8rules::any_working_host_matches_windows
+sake::guests d3d8rules::the_default_host_matches_windows
+sake::guests d3d8scene::any_working_host_matches_windows
+sake::guests d3d8scene::the_default_host_matches_windows
 sake::guests d3d8state::any_working_host_matches_windows
 sake::guests d3d8state::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows
@@ -1966,6 +1979,7 @@ sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests mcivideo::any_working_host_matches_windows
 sake::guests mcivideo::the_default_host_matches_windows
+sake::guests meiryow_matches_japanese_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
 sake::guests menu_matches_japanese_windows

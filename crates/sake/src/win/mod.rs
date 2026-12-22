@@ -32,6 +32,7 @@ mod exports;
 mod fault;
 mod gates;
 pub mod pixels;
+mod fixed3d;
 mod gdiplus;
 mod mpr;
 mod msimg32;
