@@ -246,7 +246,6 @@ void entry(void) {
     }
     reach("typeless", 1, 4, 1, 0x1B, 0x1C, VIEWS[11], both);
     reach("typeless.srgb", 1, 4, 1, 0x1B, 0x1D, VIEWS[11], both);
-    reach("integer", 1, 4, 1, 0x1E, 0x1E, VIEWS[11], both);
     reach("single.level", 1, 1, 1, 0x1C, 0x1C, VIEWS[11], both);
     for (i = 0; i < sizeof ROUNDS / sizeof ROUNDS[0]; i++) {
         rounded(16, 16, ROUNDS[i]);

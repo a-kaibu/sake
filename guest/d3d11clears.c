@@ -121,6 +121,8 @@ static void buffers(const char *name, DWORD misc, DWORD stride, const DWORD *des
             CTX(CLEAR, turn & 1 ? CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_FLOAT : CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_UINT)(context, view, VALUES[turn < 2 ? 0 : 7]);
             CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
             show("", staging, 0, 1, 16);
+        } else {
+            done();
         }
         drop(view);
         drop(staging);
