@@ -66,7 +66,7 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target:
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 画面に見えていれば、いちばん上の親の面の中のウィンドウの所が絵の画素 (絵の大きさはウィンドウのクライアントの大きさ) で、ホストへ見せた。見えなければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 面を伸ばした後で、親が無いと分かる (内部の不変条件の違反)
 pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
     let (user, _, env) = ctx.parts();
     if user.window(screen.0).is_none() {

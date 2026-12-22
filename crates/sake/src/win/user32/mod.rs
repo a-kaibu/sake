@@ -209,6 +209,8 @@ pub struct Window {
     pub unerased: bool,
     /// 面。書くのは [`User::draw`] だけ。
     pub canvas: canvas::Canvas,
+    /// 前にホストへ見せてから面へ描いたか。
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,

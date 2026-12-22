@@ -159,6 +159,9 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
 /// # 契約
 /// - 拒む: 面の大きさが無ければ `None`
 /// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
+///
+/// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
+#[flux_rs::spec(fn(&Window, Hwnd, Vec<u8>, kome::Instant) -> Option<Frame>)]
 fn frame(window: &Window, hwnd: Hwnd, mut pixels: Vec<u8>, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
     pixels.resize(crate::guest::host_len(layout.bytes()), 0);
