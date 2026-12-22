@@ -61,6 +61,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-macho]
+about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
+dependencies = ["flux-rs", "sake-guestmem"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
 dependencies = ["flux-rs"]
