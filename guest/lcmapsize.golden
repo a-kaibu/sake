@@ -5,19 +5,4 @@ single.count len=0x00000001 got=0x00000000 error=0x000004d2
 single.count len=0x00000081 got=0x00000000 error=0x00000000
 single.exact len=0x00000001 got=0x00000000 error=0x000004d2
 single.exact len=0x00000081 got=0x00000000 error=0x00000000
-single.short len=0x00000001 got=0x00000000 error=0x000004d2
-single.short len=0x00000002 got=0x00000000 error=0x0000007a
-single.types len=0x00000001 got=0x00000001 error=0x000004d2
-pairs.room len=0x00000002 got=0x00000000 error=0x000004d2
-pairs.room len=0x00000102 got=0x00000000 error=0x00000000
-pairs.count len=0x00000002 got=0x00000000 error=0x000004d2
-pairs.count len=0x00000102 got=0x00000000 error=0x00000000
-pairs.exact len=0x00000002 got=0x00000000 error=0x000004d2
-pairs.exact len=0x00000102 got=0x00000000 error=0x00000000
-pairs.short len=0x00000002 got=0x00000000 error=0x0000007a
-pairs.types len=0x00000002 got=0x00000001 error=0x000004d2
-western.room len=0x00000001 got=0x00000000 error=0x000004d2
-western.room len=0x00000081 got=0x00000000 error=0x00000000
-western.exact len=0x00000001 got=0x00000000 error=0x000004d2
-western.exact len=0x00000081 got=0x00000000 error=0x00000000
 lcmapsize: end

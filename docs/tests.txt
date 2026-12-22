@@ -114,6 +114,7 @@ sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden
 sake win::modules::tests::breadth_first_visits_each_level_in_order
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names
+sake win::msvfw32::drawdib::tests::the_source_is_clipped_to_the_image
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
@@ -158,6 +159,7 @@ sake win::user32::resource::tests::checked_entries_distinguish_empty_from_trunca
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
+sake win::user32::shared::tests::a_child_draws_on_the_surface_the_host_sees
 sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
 sake win::user32::shared::tests::a_point_over_a_shown_child_has_no_parent_target
 sake win::user32::shared::tests::placing_a_window_carries_its_children
@@ -671,6 +673,7 @@ sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
+sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
@@ -702,6 +705,7 @@ sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
 sake::guest guest::little_endian_lists_join_their_bytes
 sake::guest guest::ranges_start_at_the_address
+sake::guests a_guest_too_long_to_repeat_is_refused
 sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
@@ -860,6 +864,8 @@ sake::guests d3d7fmt::any_working_host_matches_windows
 sake::guests d3d7fmt::the_default_host_matches_windows
 sake::guests d3d7fog::any_working_host_matches_windows
 sake::guests d3d7fog::the_default_host_matches_windows
+sake::guests d3d7hal::any_working_host_matches_windows
+sake::guests d3d7hal::the_default_host_matches_windows
 sake::guests d3d7idx::any_working_host_matches_windows
 sake::guests d3d7idx::the_default_host_matches_windows
 sake::guests d3d7light::any_working_host_matches_windows
@@ -938,8 +944,12 @@ sake::guests ddstretch::any_working_host_matches_windows
 sake::guests ddstretch::the_default_host_matches_windows
 sake::guests ddsurfq::any_working_host_matches_windows
 sake::guests ddsurfq::the_default_host_matches_windows
+sake::guests ddtexmem::any_working_host_matches_windows
+sake::guests ddtexmem::the_default_host_matches_windows
 sake::guests ddver::any_working_host_matches_windows
 sake::guests ddver::the_default_host_matches_windows
+sake::guests ddvidmem::any_working_host_matches_windows
+sake::guests ddvidmem::the_default_host_matches_windows
 sake::guests decommitread::any_working_host_matches_windows
 sake::guests decommitread::the_default_host_matches_windows
 sake::guests defctl::any_working_host_matches_windows
@@ -985,6 +995,8 @@ sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
 sake::guests drawcalc_matches_japanese_windows
+sake::guests drawdib::any_working_host_matches_windows
+sake::guests drawdib::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
 sake::guests dsdesc7::any_working_host_matches_windows
@@ -1055,6 +1067,8 @@ sake::guests flushic::any_working_host_matches_windows
 sake::guests flushic::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
+sake::guests fontbold::any_working_host_matches_windows
+sake::guests fontbold::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
 sake::guests fontenum::the_default_host_matches_windows
 sake::guests fontfam_matches_japanese_windows
@@ -1139,7 +1153,9 @@ sake::guests gditrans::any_working_host_matches_windows
 sake::guests gditrans::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
+sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphhash::the_default_host_matches_windows
+sake::guests glyphsizes::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows
 sake::guests guard::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
@@ -1154,6 +1170,8 @@ sake::guests heapcommit::any_working_host_matches_windows
 sake::guests heapcommit::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
+sake::guests hollowfill::any_working_host_matches_windows
+sake::guests hollowfill::the_default_host_matches_windows
 sake::guests iconadjust::any_working_host_matches_windows
 sake::guests iconadjust::the_default_host_matches_windows
 sake::guests iconclass::any_working_host_matches_windows
@@ -1207,6 +1225,10 @@ sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
+sake::guests lcmappair::any_working_host_matches_windows
+sake::guests lcmappair::the_default_host_matches_windows
+sake::guests lcmapshort::any_working_host_matches_windows
+sake::guests lcmapshort::the_default_host_matches_windows
 sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests linkdraw_matches_japanese_windows
@@ -1479,6 +1501,8 @@ sake::guests sehbottom::any_working_host_matches_windows
 sake::guests sehbottom::the_default_host_matches_windows
 sake::guests sehdisposition::any_working_host_matches_windows
 sake::guests sehdisposition::the_default_host_matches_windows
+sake::guests sehframe::any_working_host_matches_windows
+sake::guests sehframe::the_default_host_matches_windows
 sake::guests sehnoseh::any_working_host_matches_windows
 sake::guests sehnoseh::the_default_host_matches_windows
 sake::guests sehrefuse::any_working_host_matches_windows

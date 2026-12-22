@@ -2,11 +2,11 @@
 blocks.count	760
 calls.captured	0
 end	StepLimit
-frame_gap.count	21
-frame_gap.max	19461224490
-frame_gap.p50	227000000
-frame_gap.p95	227000120
-frames	22
+frame_gap.count	599
+frame_gap.max	227000120
+frame_gap.p50	33366667
+frame_gap.p95	33366667
+frames	600
 growth.backings	13
 growth.compiled	599808387
 growth.guest_bytes	13676544

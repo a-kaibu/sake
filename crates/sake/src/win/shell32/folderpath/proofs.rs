@@ -28,3 +28,11 @@ fn shell_folder_answers() {
         Err(case) => assert!(known && flags != 0 && case == Shell32Case::UnmeasuredFolderFlags),
     }
 }
+
+/// SHGetSpecialFolderPathA は CSIDL_PERSONAL と CSIDL_APPDATA だけを受け、どちらにも道筋がある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn shell_special_folder() {
+    let folder: u32 = kani::any();
+    assert_eq!(crate::win::shell32::special::folder_path(folder).is_some(), folder == 5 || folder == 0x1A);
+}

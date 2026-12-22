@@ -170,7 +170,8 @@ fn user_popup_default_placement() {
 }
 
 /// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN・WS_VISIBLE はあってもなくても) と、WS_OVERLAPPEDWINDOW に
-/// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
+/// WS_CLIPSIBLINGS の重なるウィンドウ、大きさを変える枠の無いフォームの三つと最小化のボタンの無いポップアップ (WS_CLIPCHILDREN はあっても
+/// なくても) だけ。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
@@ -178,7 +179,7 @@ fn user_measured_system_menu_style() {
     let rest = style & !0x0200_0000;
     let popup = rest & !0x1000_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
-    let form = matches!(rest, 0x04C8_0000 | 0x04CA_0000 | 0x04CB_0000);
+    let form = matches!(rest, 0x04C8_0000 | 0x04CA_0000 | 0x04CB_0000 | 0x84C8_0000);
     assert_eq!(crate::win::user32::menu::system::has_measured_system_menu(style), popup || overlapped || form);
 }
 

@@ -14,9 +14,9 @@ const PIXEL: usize = 4;
 
 /// いちばん上の親の面の中の、子のクライアントの場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Shared {
+pub(super) struct Shared {
     /// いちばん上の親。
-    pub(in crate::win) root: Hwnd,
+    pub(super) root: Hwnd,
     /// 親のクライアントの左上から子のクライアントの左上まで (横、縦)。
     offset: (i64, i64),
     /// 子のクライアントの大きさ (幅、高さ)。
@@ -83,7 +83,7 @@ impl Shared {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (飽和で計算する)
     #[flux_rs::spec(fn((u32, u32)) -> usize)]
-    fn len((width, height): (u32, u32)) -> usize {
+    pub(super) fn len((width, height): (u32, u32)) -> usize {
         host_len(width).saturating_mul(host_len(height)).saturating_mul(PIXEL)
     }
 
@@ -108,7 +108,7 @@ impl Shared {
     /// 篩型で絞らない: 面はどの長さでも (外は 0)
     #[must_use]
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
-    pub(in crate::win) fn lift(&self, surface: &[u8]) -> Vec<u8> {
+    pub(super) fn lift(&self, surface: &[u8]) -> Vec<u8> {
         let mut pixels = vec![0; Self::len(self.size)];
         for y in 0..self.size.1 {
             let Some(run) = self.row(y) else { continue };
@@ -126,7 +126,7 @@ impl Shared {
     /// - 後: 親の面の、子のクライアントの中の画素は写しの対応する画素、他は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
     /// - 変える: surface
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>, &[u8]))]
-    pub(in crate::win) fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
+    pub(super) fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
         surface.resize(Self::len(self.root_size), 0);
         for y in 0..self.size.1 {
             let Some(run) = self.row(y) else { continue };
@@ -218,7 +218,7 @@ impl User {
     /// - 拒む: 無いウィンドウか、親の無いウィンドウ (自分の面へ描く) なら `None`
     /// - 後: 両方のクライアントの画面の長方形から求めた場所 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) fn shared(&self, hwnd: Hwnd) -> Option<Shared> {
+    pub(super) fn shared(&self, hwnd: Hwnd) -> Option<Shared> {
         let root = self.root(hwnd)?;
         if root == hwnd {
             return None;

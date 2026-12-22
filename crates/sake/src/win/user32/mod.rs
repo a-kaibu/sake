@@ -67,6 +67,7 @@ mod destroy;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
+mod canvas;
 mod shared;
 mod usage;
 mod message;
@@ -204,11 +205,10 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。子は自分の面を持たず、いちばん上の親の面に描く
-    /// ([`shared::Shared`])。
-    pub surface: Vec<u8>,
+    /// 面。書くのは [`User::draw`] だけ。
+    pub canvas: canvas::Canvas,
     /// 前にホストへ見せてから面へ描いたか。
-    pub drawn: bool,
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
