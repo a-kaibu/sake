@@ -38,7 +38,6 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 #define WM_SETTINGCHANGE 0x001Au
 #define WM_STYLECHANGING 0x007Cu
 #define WM_STYLECHANGED 0x007Du
-#define WM_PARENTNOTIFY 0x0210u
 #define WM_UAHDRAWMENU 0x0091u
 #define WM_UAHDRAWMENUITEM 0x0092u
 #define WM_UAHINITMENU 0x0093u
@@ -149,8 +148,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_value(" after", pos->after == NULL ? 0u : (pos->after == hwnd ? 1u : 2u));
         break;
     }
-    /* 作った子のハンドル。 */
-    case WM_PARENTNOTIFY:
     case WM_ACTIVATEAPP:
         break;
     case WM_GETMINMAXINFO:
