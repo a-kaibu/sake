@@ -350,10 +350,22 @@ clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
 
 [[check]]
+apis = ["dinput!IDirectInput::EnumDevices", "dinput8!IDirectInput8::EnumDevices"]
+clauses = []
+kani = "dinput_enumeration"
+domain = "任意の 32 ビットの種類と旗"
+
+[[check]]
 apis = ["dinput!IDirectInputDevice::Acquire", "dinput!IDirectInputDevice::Unacquire", "dinput8!IDirectInputDevice8::Acquire", "dinput8!IDirectInputDevice8::Unacquire"]
 clauses = []
 kani = "dinput_last_errors"
 domain = "二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え"
+
+[[check]]
+apis = ["dinput!IDirectInputDevice::GetDeviceState", "dinput!IDirectInputDevice::SetDataFormat"]
+clauses = []
+kani = "dinput_single_axis"
+domain = "オブジェクトを一つだけ持つ形式の全ての語と GUID、三つの軸の動きの全ての値。ゲストの読み書きを除く"
 
 [[check]]
 apis = ["dinput!IDirectInputDevice::GetDeviceState", "user32!SendInput"]
@@ -402,12 +414,6 @@ apis = ["dinput8!IDirectInput8::CreateDevice", "dinput!IDirectInput::CreateDevic
 clauses = []
 kani = "dinput_device_guids"
 domain = "GUID の全ての 16 バイト"
-
-[[check]]
-apis = ["dinput8!IDirectInput8::EnumDevices"]
-clauses = []
-kani = "dinput_enumeration"
-domain = "任意の 32 ビットの種類と旗"
 
 [[check]]
 apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create", "dinput!IDirectInput::QueryInterface", "dinput!IDirectInputDevice::QueryInterface"]
