@@ -80,7 +80,7 @@ const DEFAULT_ROOM: u32 = 5;
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn is_default(id: u32) -> bool {
-    id & 0x3FF == 0 && (id <= UNNUMBERED || (0x2000 <= id && id <= 0x4C00))
+    id.is_multiple_of(0x400) && (id <= UNNUMBERED || (0x2000 <= id && id <= 0x4C00))
 }
 
 /// 番号 `id` の地域。
@@ -160,7 +160,7 @@ const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Op
 /// 表に無い名前 `name` が、地域の名前の形をしているか。
 ///
 /// # 契約
-/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、地域の直後の最後の部分が `posix` でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
+/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、地域の直後の最後の部分が `_` に続く `posix` でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -181,16 +181,18 @@ fn well_formed(name: &[u16]) -> bool {
     place != Place::Single
 }
 
-/// 名前 `name` が、`言語-地域-posix` か。
+/// 名前 `name` が、三つの部分の `言語-地域_posix` か。
 ///
 /// # 契約
-/// - 後: 部分が三つで最後が `posix` なら真 (guest/localeids.golden の qq_AB_posix) @test(unknown_names_need_the_tag_shape)
+/// - 後: 部分が三つで、最後が `_` に続く `posix` なら真 (`-` に続くものは他の部分と同じ。guest/localeids.golden の qq_AB_posix と qq-AB-POSIX) @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn posix(name: &[u16]) -> bool {
-    let mut parts = name.split(|unit| folded(*unit) == 0x2D).skip(2);
-    parts.next().is_some_and(|part| same_name(part, "posix")) && parts.next().is_none()
+    let start = name.len().saturating_sub("_posix".len());
+    let suffix = name.get(start..).unwrap_or_default();
+    let joints = name.iter().filter(|unit| folded(**unit) == 0x2D).count();
+    joints == 2 && suffix.first() == Some(&0x5F) && same_name(suffix, "_posix")
 }
 
 /// 名前 `name` の地域の番号。
@@ -376,7 +378,7 @@ mod tests {
 
     #[test]
     fn unknown_names_need_the_tag_shape() {
-        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", false), ("en-US-posix-a", true)] {
+        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", true), ("en-US_posix", false), ("en-US-posix-a", true)] {
             assert_eq!(well_formed(&units(name)), good, "{name:?}");
         }
         for (count, good) in [(84, true), (85, false)] {

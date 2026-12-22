@@ -367,6 +367,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".split(|") && line.contains(".peekable()") {
                 report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
             }
+            if line.contains(".split(|") && line.contains(").skip(") {
+                report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しに skip を続けると Flux が ICE で止まる (projections.rs の impossible case reached。for 文で部分を数える)");
+            }
             if line.contains(".flatten().copied()") {
                 report.add(path, at.saturating_add(1), "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)");
             }

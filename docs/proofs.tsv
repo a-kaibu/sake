@@ -795,7 +795,7 @@ winmm_mmio_spans	1	全ての 32 ビットの二つの番地
 winmm_mmio_write_back	3	入れ物の欄が正しい全ての状態と任意の一つの答え
 winmm_mmio_write_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態、写す前と一度写した後、回らない番地の全ての範囲 (長さは 31 ビット)
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
-writing_by_protection	1	writing: 全ての PAGE_* の値
+writing_by_protection	7	writing: 全ての PAGE_* の値
 ws2_address_ends	1	全てのバイト
 ws2_address_field	6	任意の 4 バイトの文字列の先頭の部品。5 字より長い部品とあふれは netaddr.golden の格子
 ws2_address_joined	6	部品の全ての 32 ビットの値と、数 0 から 5

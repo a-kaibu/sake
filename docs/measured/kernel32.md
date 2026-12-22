@@ -514,3 +514,47 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## プロセスとスレッドの番号・設定・優先度の種類・CPU 時間 (guest/procthr.golden・cputime.golden、CI の Windows、2026-12-22)
+
+- 番号を問うには PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION (スレッドも同じ形の二つ) のどちらかが要る。
+  OpenThread の開いたハンドルは求めた権利だけを持つ。終わったスレッドも、ハンドルが残る間は番号から開ける。
+- エラーモードの SEM_NOALIGNMENTFAULTEXCEPT (4) は一度立てると降りない。スレッドのエラーモードは 0x8003 の外のビットで 87。
+- 優先度の種類のビットを二つ以上渡せば最も低い種類になる。種類の確かめはハンドルの確かめより先。背景の処理の旗は単独のときだけ効き、
+  始めれば種類は NORMAL。
+- CPU の時間は時計の割り込みの間隔 (156,250) の倍数。
+
+## ファイルを名前で探す・長い名前と短い名前・一時ファイルの W 版 (guest/searchpath.golden・tmpname.golden、CI の Windows、2026-12-22)
+
+- 所を書いていない名前は、中にディレクトリを含んでも並びを順に探す。`C:ab` と DOS のデバイスの名前は見つからない。並びの中の空の所は
+  現在のディレクトリ、空の並びはどこも探さない。拡張子は最後の部分に点が無いときだけ足す。
+- 答えは所と書いた名前の綴りのまま。足りない入れ物に W 版は空の名前を書き、A 版は触らない。
+- GetLongPathName は 8.3 の形をした部分だけを記憶域の綴りに直し、GetShortPathName は書いた名前のまま答える (別名を作らないディスク)。
+- GetTempFileNameW は無いディレクトリでも渡した名前を入れ物に書く。書くのは接頭辞を読むより先。
+
+## 日付と時刻の書式 (guest/datefmt.golden・eradate.golden、CI の Windows、2026-12-22)
+
+- 断る順は、大きさと地域の 87、A 版の書式の読み、旗の 1004、日付か時刻と 256 単位からの書式の 87。W 版の書式は日付か時刻より先に読む。
+- 日付の関数は日付の欄だけ、時刻の関数は時刻の欄だけを読んで確かめる。曜日は日付から決め直す。秒は 60 まで受け付ける。
+- 足りない入れ物は 122 で、A 版は収まるバイトまで書き、W 版は書かない。A 版は答えが 128 文字から最後のエラーを 0 にする。
+
+## 時差の決まりを渡した時刻の変換 (guest/zones.golden、CI の Windows、2026-12-22)
+
+- 夏時間は二つの切り替えの月が両方 0 でないときだけ。無ければ標準のずれも足さない。年を書いた切り替えは、他の年でもその日付と比べる。
+- 世界時からの変換は Bias だけで変えた地方時の年の切り替えを世界時で比べ、地方時からの変換は渡した年の切り替えを地方時で比べる。
+  無い時刻も二度ある時刻も夏時間になる。変える時刻は決まりより先に読む。
+
+## 地域の番号と名前 (guest/localeids.golden・localetab.golden・localeform.golden、CI の Windows、2026-12-22)
+
+- 表に無い名前は、形が正しければ 0x1000、正しくなければ 87。形の規則は約 9,000 通りの名前で測り、別名の表も localeform.golden から作る。
+- 国の無い地域は、LOCALE_ALLOW_NEUTRAL_NAMES が無ければ既定の国の地域。足りない入れ物には入る所までと終わりの 0 を書いて 122。
+  GetSystemDefaultLocaleName だけは 5 単位より小さい入れ物に書かない。
+- CompareStringOrdinal は UTF-16 の単位を番号の順に (区別しなければ大文字にして) 比べ、違う単位より後ろを読まない。
+- 8.3 の名前は大文字の OEM のバイトで数える。空の名前と `.`・`..` も使える。終わりの空白・二つ目の点・OEM に無い文字は使えない。
+
+## 他のプロセスのメモリと、留めたページ・実行だけのページ (guest/othermem.golden・pagemarks.golden、CI の Windows、2026-12-22)
+
+- 写しは 0xE000 バイトずつ。写し元のどこかが読めないまとまりは何も写さず、写す先に書けない所があればそこまで写す。途中で止まれば 299。
+- まとまりの中は前から写すので、写し元の後ろに重なる写す先には、写したばかりのバイトがまた写る。
+- PAGE_EXECUTE のページは PAGE_EXECUTE_READ と同じに読めて走り、VirtualQuery の答えだけが違う。
+- 留めたページは VirtualUnlock の答えにだけ現れる。留められる数を超えれば 1453。

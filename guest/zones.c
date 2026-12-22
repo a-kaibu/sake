@@ -214,7 +214,8 @@ static void machine(void) {
         same = same && ((DWORD *)&plain)[i] == ((DWORD *)&dynamic.zone)[i];
     }
     put_value(" same_zone", (DWORD)same);
-    put_value(" named", dynamic.key[0] != 0);
+    /* 鍵の名前があればその地域の決まりを読め、時差が同じ。名前の無い独自の時差なら読めない。 */
+    put_value(" key_agrees", GetTimeZoneInformationForYear(2026, &dynamic, &yearly) ? dynamic.key[0] != 0 && yearly.bias == dynamic.zone.bias : dynamic.key[0] == 0);
     put_value(" fixed", (DWORD)dynamic.fixed);
     SetLastError(MARK);
     answer(" for_year", (DWORD)GetTimeZoneInformationForYear(2026, NULL, &yearly));

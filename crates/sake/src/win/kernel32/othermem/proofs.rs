@@ -16,7 +16,7 @@ fn memory_rights() {
 
 /// 全ての権限: 見張りは、書ける権限では扱いを変えず、実行のページでは書き込みを飛ばさせ、断る権限は断るまま。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(7)]
 fn writing_by_protection() {
     let protect: u32 = kani::any();
     let guarded = writing(protect | 0x100);

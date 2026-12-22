@@ -63,7 +63,7 @@ enum Writing {
     Refused,
     /// そのまま書く。
     Plain,
-    /// 書く間だけ PAGE_EXECUTE_READWRITE にする。
+    /// 書く間だけ PAGE_EXECUTE_READWRITE にする。途中で止まっても成功と答える。
     Opened,
     /// 何も書かずに、写した数 0 で成功する (見張りのある実行のページ)。
     Skipped,
@@ -230,7 +230,7 @@ fn read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size
 
 /// # 契約
 /// - 拒む: 子のプロセスのハンドル、権限を変えられない確保の実行のページ、写す途中の失敗なら `End`
-/// - 後: 始めのページの権限で決まる [`writing`]。書けた分を写して数を書き、全て書ければ TRUE、途中で止まれば ERROR_PARTIAL_COPY。ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED、始めのページに書けなければ ERROR_NOACCESS (利用者の範囲の外なら ERROR_INVALID_PARAMETER) で、数の受け取り先には触れない。PROCESS_VM_WRITE が無ければ数を 0 にして ERROR_ACCESS_DENIED @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests pagemarks::the_default_host_matches_windows)
+/// - 後: 始めのページの権限で決まる [`writing`]。書けた分を写して数を書き、全て書ければ TRUE、途中で止まれば ERROR_PARTIAL_COPY ([`Writing::Opened`] なら途中で止まっても TRUE。guest/pagemarks.golden の across)。ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED、始めのページに書けなければ ERROR_NOACCESS (利用者の範囲の外なら ERROR_INVALID_PARAMETER) で、数の受け取り先には触れない。PROCESS_VM_WRITE が無ければ数を 0 にして ERROR_ACCESS_DENIED @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests pagemarks::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中か、権限を戻す途中か、最後のエラーを書く途中で止まる
 ///
@@ -269,7 +269,7 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
             if let Err((error, _)) = needs::virtual_protect(ctx, to, len, old)? {
                 return ctx.fail(error, FALSE);
             }
-            done
+            return counted(ctx, count, done, Ok(()));
         }
     };
     counted(ctx, count, done, whole(done, size))

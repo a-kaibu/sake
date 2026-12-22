@@ -140,7 +140,7 @@ mod tests {
 
     /// 始めの番地とページの数から。
     fn pages(first: u32, count: u32) -> Pages {
-        Pages { first, end: first + count * 0x1000 }
+        Pages { first, end: first.saturating_add(count.saturating_mul(0x1000)) }
     }
 
     #[test]

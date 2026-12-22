@@ -150,7 +150,7 @@ static void forms(void) {
         "qq-AB-abcdefgh", "!x-sys-default-locale2", "!X-SYS-DEFAULT-LOCALE", "!en", "qq-AB_abcdef", "qq-AB_abcdefg", "qq_AB_posix", "C", "POSIX", "x", "x-", "x-a", "i-klingon", "en-u-co-phonebk", "de-DE-u-co-phonebk", "de-DE-phoneb", "de_DE_phoneb",
         "de-DE_PHONEB", "ja_JP", "JA", "en-US_", "en-US-", "a-b", "a-", "-a", "ab-c-", "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abc",
         "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcd", "root", "und", "und-JP", "art-x-a", "en-GB-oed", "ab-abc-abc", "ab-Abcd-AB", "ab-AB-1abc", "ab-AB-abcd", "ab-a-ab", "ab-x-a",
-        "en-US-posix", "qq-AB-POSIX", "qq-AB-posix-abcde", "qq-AB-abcde-posix", "qq-posix", "qq-Abcd-AB-posix", "qq-123-posix", "qq-AB-x-posix", "x-posix", "a-b-posix", "qq-x-posix", "qq-AB-u-posix", "qq-AB-posixx", "qq-AB-posi", "qq-Abcd-posix",
+        "en-US-posix", "qq-AB-POSIX", "qq-AB-posix-abcde", "qq-AB-abcde-posix", "qq-posix", "qq-Abcd-AB-posix", "qq-123-posix", "qq-AB-x-posix", "x-posix", "a-b-posix", "qq-x-posix", "qq-AB-u-posix", "qq-AB-posixx", "qq-AB-posi", "qq-Abcd-posix", "qq-AB_posix", "qq_AB-posix", "en_US_POSIX", "qq-123_posix", "qq-AB_posix-abcde", "qq-AB-abcde_posix", "qq-Abcd-AB_posix", "a-b_posix", "qq-x_posix", "x_posix", "qq-AB_posixx",
     };
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {

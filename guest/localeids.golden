@@ -184,6 +184,32 @@ locale_form [ab-AB-1abc] lcid=0x00001000 error=0x000004d2
 locale_form [ab-AB-abcd] lcid=0x00001000 error=0x000004d2
 locale_form [ab-a-ab] lcid=0x00001000 error=0x000004d2
 locale_form [ab-x-a] lcid=0x00001000 error=0x000004d2
+locale_form [en-US-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-POSIX] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-posix-abcde] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-abcde-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-posix] lcid=0x00000000 error=0x00000057
+locale_form [qq-Abcd-AB-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-123-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-x-posix] lcid=0x00001000 error=0x000004d2
+locale_form [x-posix] lcid=0x00001000 error=0x000004d2
+locale_form [a-b-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-x-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-u-posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-posixx] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-posi] lcid=0x00001000 error=0x000004d2
+locale_form [qq-Abcd-posix] lcid=0x00000000 error=0x00000057
+locale_form [qq-AB_posix] lcid=0x00000000 error=0x00000057
+locale_form [qq_AB-posix] lcid=0x00001000 error=0x000004d2
+locale_form [en_US_POSIX] lcid=0x00000000 error=0x00000057
+locale_form [qq-123_posix] lcid=0x00000000 error=0x00000057
+locale_form [qq-AB_posix-abcde] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB-abcde_posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-Abcd-AB_posix] lcid=0x00001000 error=0x000004d2
+locale_form [a-b_posix] lcid=0x00000000 error=0x00000057
+locale_form [qq-x_posix] lcid=0x00000000 error=0x00000057
+locale_form [x_posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-AB_posixx] lcid=0x00001000 error=0x000004d2
 ordinal unit=0x00000061 exact=0x00000003 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057
 ordinal unit=0x00000042 exact=0x00000001 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057
 ordinal unit=0x000000e9 exact=0x00000003 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057

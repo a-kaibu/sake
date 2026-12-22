@@ -118,7 +118,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
         };
         match order(&pair.0, &pair.1, fold == 1) {
             Ordering::Equal => done = done.saturating_add(count),
-            other => return Ok(Reply::Return(cstr(other))),
+            other @ (Ordering::Less | Ordering::Greater) => return Ok(Reply::Return(cstr(other))),
         }
     }
     Ok(Reply::Return(cstr(one.count.cmp(&two.count))))

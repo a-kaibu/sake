@@ -368,7 +368,9 @@ static void times(void) {
     TIMES exited;
     TIMES kernel;
     TIMES user;
+    unsigned long long now;
     DWORD i;
+    GetSystemTimeAsFileTime(&now);
     for (i = 0; i < 5; i++) {
         HANDLE handle = i == 0 ? GetCurrentProcess() : i == 1 ? GetCurrentThread() : i == 2 ? event : i == 3 ? NULL : closed;
         DWORD k;
@@ -378,7 +380,7 @@ static void times(void) {
             put_value("times handle", i);
             SetLastError(MARK);
             answer(k == 0 ? " process" : " thread", (DWORD)(k == 0 ? GetProcessTimes(handle, &created, &exited, &kernel, &user) : GetThreadTimes(handle, &created, &exited, &kernel, &user)));
-            put_value(" created", created.high >= 0x01D00000u && created.high < 0x02000000u);
+            put_value(" created", created.high <= (DWORD)(now >> 32) && (DWORD)(now >> 32) - created.high <= 1);
             put_value(" exited_zero", zero(&exited));
             put_value(" kernel_high", kernel.high);
             put_value(" user_high", user.high);
