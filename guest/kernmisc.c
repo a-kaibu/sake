@@ -1,6 +1,8 @@
 /*
  * 名前で開くイベントと写像の W 版、プロセッサの割り当て、ヒープの検査、ファイルの名前のコードページ、写像の書き出し、DebugBreak、
- * TerminateProcess。
+ * TerminateProcess の縦断シナリオ。答えと最後のエラー (呼ぶ前に 0x1234) を書く。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "out.h"
 

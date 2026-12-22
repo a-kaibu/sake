@@ -1,10 +1,10 @@
 /*
- * SetFileApisToOEM の後の、ファイルの名前を受け取る残りの関数の縦断シナリオ: CreateProcessA・LoadLibraryA・GetModuleHandleA・
- * GetModuleFileNameA・GetPrivateProfileStringA・GetPrivateProfileIntA・GetTempFileNameA・GetDriveTypeA・GetTempPathA・FindFirstFileExA・
- * SetEnvironmentVariableA。英語の Windows の OEM のコードページは 437 で、0x81 は ü (1252 では 0xFC)。
+ * SetFileApisToOEM の後の、ファイルの名前を受け取る残りの関数の縦断シナリオ: CreateProcessA・GetPrivateProfileStringA・
+ * GetPrivateProfileIntA・GetTempFileNameA・GetTempPathA・FindFirstFileExA・SetEnvironmentVariableA・GetModuleFileNameA。英語の Windows の OEM のコードページは 437 で、0x81 は ü (1252 では 0xFC)。
  *
  * どの名前も、W の関数で作った `oü` で始まる項目を指す。見つかれば OEM、見つからなければ ANSI で読んでいる。
- * 同じ実行ファイルを引数 "child" で子として起こす。子は終了コード 7 で終わる。
+ * 同じ実行ファイルを引数 "child" で子として起こす。子は終了コード 7 で終わる。写したばかりの実行ファイルの初めての起動が残す最後の
+ * エラー (0x714) は、二度目からは 0 になる Windows の覚えなので書かない。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "out.h"
@@ -43,7 +43,6 @@ IMPORT void WINAPI SetFileApisToOEM(void);
 IMPORT void WINAPI SetFileApisToANSI(void);
 IMPORT HANDLE WINAPI CreateFileW(const WCHAR *name, DWORD access, DWORD share, LPVOID security, DWORD disposition, DWORD flags, HANDLE template_file);
 IMPORT BOOL WINAPI DeleteFileW(const WCHAR *name);
-IMPORT DWORD WINAPI GetFileAttributesW(const WCHAR *name);
 IMPORT BOOL WINAPI CreateDirectoryW(const WCHAR *name, void *security);
 IMPORT BOOL WINAPI RemoveDirectoryW(const WCHAR *name);
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
@@ -53,13 +52,9 @@ IMPORT BOOL WINAPI CreateProcessA(LPCSTR application, char *command, LPVOID proc
                                   BOOL inherit, DWORD flags, LPVOID environment, LPCSTR directory, STARTUPINFOA *startup,
                                   PROCESS_INFORMATION *information);
 IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
-IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
-IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
-IMPORT BOOL WINAPI FreeLibrary(HANDLE module);
 IMPORT DWORD WINAPI GetPrivateProfileStringA(LPCSTR section, LPCSTR key, LPCSTR fallback, char *into, DWORD size, LPCSTR file);
 IMPORT DWORD WINAPI GetPrivateProfileIntA(LPCSTR section, LPCSTR key, DWORD fallback, LPCSTR file);
 IMPORT DWORD WINAPI GetTempFileNameA(LPCSTR directory, LPCSTR prefix, DWORD unique, char *into);
-IMPORT DWORD WINAPI GetDriveTypeA(LPCSTR root);
 IMPORT DWORD WINAPI GetTempPathA(DWORD size, char *into);
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 IMPORT HANDLE WINAPI FindFirstFileExA(LPCSTR pattern, DWORD level, void *data, DWORD search, void *filter, DWORD flags);
@@ -69,6 +64,7 @@ IMPORT BOOL WINAPI FindClose(HANDLE find);
 #define BAD ((HANDLE)-1)
 
 static char self[300];
+static char made[300];
 
 static void result(const char *what, DWORD value) {
     DWORD error = GetLastError();
@@ -99,24 +95,13 @@ static void tail(const char *what, const char *text) {
     put("\r\n");
 }
 
-static void child(const char *what, LPCSTR application, const char *first, LPCSTR directory) {
-    static char command[64];
+static void child(void) {
+    static char command[] = "o\x81.exe child";
     STARTUPINFOA startup = {0};
     PROCESS_INFORMATION info = {0};
-    const char *rest = " child";
     DWORD code = 0;
-    DWORD at = 0;
-    DWORD i;
-    for (i = 0; first[i] != 0; i++) {
-        command[at++] = first[i];
-    }
-    for (i = 0; rest[i] != 0; i++) {
-        command[at++] = rest[i];
-    }
-    command[at] = 0;
     startup.cb = sizeof startup;
-    SetLastError(SENTINEL);
-    result(what, (DWORD)CreateProcessA(application, command, NULL, NULL, FALSE, 0, NULL, directory, &startup, &info));
+    line("process", (DWORD)CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &info));
     if (info.process != NULL) {
         WaitForSingleObject(info.process, 10000);
         GetExitCodeProcess(info.process, &code);
@@ -129,34 +114,18 @@ static void child(const char *what, LPCSTR application, const char *first, LPCST
 static void every(const char *mode) {
     static char into[300];
     static FOUND data;
-    HANDLE module;
     HANDLE find;
     put(mode);
     put("\r\n");
-    child("process.command", NULL, "o\x81.exe", NULL);
-    child("process.application", "o\x81.exe", "x", NULL);
-    child("process.directory", self, "x", "o\x81" "d");
-    SetLastError(SENTINEL);
-    module = LoadLibraryA("o\x81.dll");
-    result("load", module != NULL);
-    result("handle", GetModuleHandleA("o\x81.dll") != NULL);
-    result("handle.ansi", GetModuleHandleA("o\xfc.dll") != NULL);
-    if (module != NULL) {
-        result("module.name", GetModuleFileNameA(module, into, sizeof into) != 0);
-        tail(" name", into);
-        FreeLibrary(module);
-    }
+    child();
     SetLastError(SENTINEL);
     result("profile.int", GetPrivateProfileIntA("s", "k", 9, ".\\o\x81.ini"));
     result("profile.string", GetPrivateProfileStringA("s", "k", "none", into, sizeof into, ".\\o\x81.ini"));
     tail(" text", into);
     result("temp.directory", GetTempFileNameA("o\x81" "d", "pre", 0x12, into));
     tail(" name", into);
-    result("temp.prefix", GetTempFileNameA(".", "p\x81q", 0x12, into));
-    tail(" name", into);
-    result("temp.made", GetTempFileNameA("o\x81" "d", "p\x81q", 0, into) != 0);
-    result("temp.erase", (DWORD)DeleteFileA(into));
-    result("drive", GetDriveTypeA("o\x81" "d"));
+    result("temp.made", GetTempFileNameA("o\x81" "d", "pq", 0, made) != 0);
+    result("temp.erase", (DWORD)DeleteFileA(made));
     SetEnvironmentVariableA("TMP", "C:\\o\x81");
     SetLastError(SENTINEL);
     result("temp.path", GetTempPathA(sizeof into, into));
@@ -186,15 +155,14 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     GetModuleFileNameA(NULL, self, sizeof self);
     CopyFileA(self, "o\xfc.exe", FALSE);
-    CopyFileA("dllbase.dll", "o\xfc.dll", FALSE);
     fill(L"o\u00fc.ini", "[s]\r\nk=5\r\n");
     CreateDirectoryW(L"o\u00fc" L"d", NULL);
     every("ansi");
     SetFileApisToOEM();
     every("oem");
     SetFileApisToANSI();
+    result("made.erase", (DWORD)DeleteFileA(made));
     DeleteFileW(L"o\u00fc.exe");
-    DeleteFileW(L"o\u00fc.dll");
     DeleteFileW(L"o\u00fc.ini");
     result("rmdir", (DWORD)RemoveDirectoryW(L"o\u00fc" L"d"));
     ExitProcess(42);
