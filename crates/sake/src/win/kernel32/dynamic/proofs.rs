@@ -31,6 +31,19 @@ fn load_ex_routes() {
     assert_eq!(route.after(false), route.plain);
 }
 
+/// 読み込んだ後の最後のエラー: 変えないものはどちらでも変えず、決まった値はどちらでもその値、user32 を連れる DLL は user32 が
+/// まだのときだけ ERROR_SXS_KEY_NOT_FOUND。任意の値。
+#[kani::proof]
+#[kani::unwind(1)]
+fn load_error_with_user32() {
+    use crate::win::api::AfterLoad;
+    let user32: bool = kani::any();
+    let value = WinError::any(kani::any());
+    assert!(AfterLoad::Kept.error(user32).is_none());
+    assert_eq!(AfterLoad::Set(value).error(user32), Some(value));
+    assert_eq!(AfterLoad::WithUser32.error(user32), if user32 { None } else { Some(WinError::SXS_KEY_NOT_FOUND) });
+}
+
 #[kani::proof]
 #[kani::unwind(1)]
 fn proc_lookup_decision() {

@@ -41,17 +41,15 @@ fn variant(pat: &Pat) -> bool {
     matches!(pat, Pat::TupleStruct(inner) if inner.path.segments.len() > 1)
 }
 
+/// `|` で並べた型紙の一つずつ (並べていなければ自分だけ)。
+fn cases(pat: &Pat) -> Vec<&Pat> {
+    if let Pat::Or(either) = pat { either.cases.iter().collect() } else { vec![pat] }
+}
+
 /// `Some([.., ..])` の型紙 (`|` で並べたものも) か。
 fn ranged(pat: &Pat) -> bool {
-    match pat {
-        Pat::Or(either) => either.cases.iter().any(ranged),
-        Pat::TupleStruct(inner) if inner.path.is_ident("Some") => inner.elems.iter().any(|elem| match elem {
-            Pat::Or(either) => either.cases.iter().any(|case| matches!(case, Pat::Slice(slice) if open(slice))),
-            Pat::Slice(slice) => open(slice),
-            _ => false,
-        }),
-        _ => false,
-    }
+    let inner = |case: &Pat| matches!(case, Pat::Slice(slice) if open(slice));
+    cases(pat).into_iter().any(|case| matches!(case, Pat::TupleStruct(some) if some.path.is_ident("Some") && some.elems.iter().flat_map(cases).any(inner)))
 }
 
 impl<'ast> Visit<'ast> for Slices {

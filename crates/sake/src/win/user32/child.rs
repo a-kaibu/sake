@@ -205,7 +205,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         shutdown_reason: false,
         props: Vec::new(),
         menu: None,
-        big_icon: 0,
+        icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family: Family::Child { parent, id },
         children: Vec::new(),

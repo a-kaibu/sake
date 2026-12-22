@@ -165,8 +165,14 @@ mod path {
         #[test]
         fn wide_parts_are_the_units_between_separators(units in prop::collection::vec(prop_oneof![Just(0x5Cu16), Just(0x61u16), Just(0x2Eu16), 0xD800u16..=0xDFFF, 0x80u16..0x3000], 1..16)) {
             if let Ok(path) = resolve_wide(&Wide::new(units.clone()), &root()) {
-                let kept = units.iter().rposition(|unit| *unit != 0x2E).map_or(0, |at| at + 1);
-                let units = if kept > 0 && units[kept - 1] != 0x5C { &units[..kept] } else { &units[..] };
+                let mut units = units;
+                let full = units.clone();
+                while units.last() == Some(&0x2E) {
+                    units.pop();
+                }
+                if matches!(units.last(), None | Some(&0x5C)) {
+                    units = full;
+                }
                 let pieces: Vec<Vec<u16>> = units.split(|unit| *unit == 0x5C).filter(|piece| !piece.is_empty() && *piece != [0x2E]).map(<[u16]>::to_vec).collect();
                 prop_assume!(!pieces.iter().any(|piece| piece == &[0x2E, 0x2E]));
                 prop_assert_eq!(path.parts().iter().map(Wtf8::to_units).collect::<Vec<_>>(), pieces);
