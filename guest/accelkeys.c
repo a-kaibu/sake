@@ -379,6 +379,16 @@ void entry(void) {
     SetLastError(MARK);
     line("dropped.table", (DWORD)TranslateAcceleratorA(plain, table, &msg));
     line("dropped.table.error", GetLastError());
+    SetLastError(MARK);
+    line("gone.dropped", (DWORD)TranslateAcceleratorA(gone, table, &msg));
+    line("gone.dropped.error", GetLastError());
+    SetLastError(MARK);
+    line("null.dropped", (DWORD)TranslateAcceleratorA(NULL, table, &msg));
+    line("null.dropped.error", GetLastError());
+    msg.message = 0x0101u;
+    SetLastError(MARK);
+    line("gone.keyup", (DWORD)TranslateAcceleratorA(gone, table, &msg));
+    line("gone.keyup.error", GetLastError());
     put("accelkeys: exit\r\n");
     ExitProcess(42);
 }
