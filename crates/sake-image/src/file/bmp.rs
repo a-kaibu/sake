@@ -3,6 +3,9 @@
 //! 見出しは BITMAPCOREHEADER と、BITMAPINFOHEADER から始まる長いもの。圧縮した絵と、決まった並びでないビットの欄の絵は、
 //! 意味の無い 4 バイト目が 0 の Bgr32 になる。
 
+#[cfg(test)]
+mod tests;
+
 use super::{Fault, Picture, Rows, Unread, dword, word};
 use crate::{Depth, Format, Palette, Size};
 
@@ -13,7 +16,7 @@ type Fields = [u32; 4];
 
 /// 読んだ見出し。
 #[derive(Clone, Copy, Debug)]
-struct Header {
+pub(super) struct Header {
     /// 見出しの長さ。
     len: usize,
     /// 画素の始まり。

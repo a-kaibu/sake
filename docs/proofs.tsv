@@ -18,7 +18,10 @@ attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
 averages_round_half_up	1	全ての四つの画素
+bit_fields_repeat_to_eight_bits	9	全ての値と、続いたビットの全ての欄 (幅 0 から 32)。離れたビットの欄を除く
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
+bitmap_sizes_are_bounded	1	全ての 32 ビットの幅と高さ、32 までのビット数。受けた大きさは見出しと同じで行も絵も 2^31 に届かず、4096 までの辺は断らない。画素の足りないファイルを除く
+bits_are_read_from_the_lowest	5	4 バイトまでの全てのデータと、16 までの二つの数。それより長いデータは同じ読み込みの繰り返し
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
@@ -340,6 +343,7 @@ peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
+placed_pixels_leave_the_rest	9	16 バイトの全ての行と、1 から 64 ビットの画素の全ての番目 (行の外を含む)。それより長い行を除く
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
@@ -392,6 +396,7 @@ system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 taps_stay_inside_the_picture	9	任意の 32 ビットの辺の長さと 64 ビットの位置。高品質の三次と面積の平均の重さは kikizake の Windows の記録との試験
 temp_name_shape	8	u16 の全ての番号と区切りの有無
+the_nearest_neighbor_is_chosen	1	全ての左・上・左上のバイト
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査

@@ -30,6 +30,7 @@ impl Grid {
     /// # 契約
     /// - 拒む: まだ無い行か、列が一行の外なら `None`
     /// - 後: 前に読んだ係数の区画 @test(jpegs_match_the_reference)
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 列はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, (usize, usize)) -> Option<&mut Block>)]
@@ -112,6 +113,7 @@ impl State {
     /// - 拒む: 規格に無い範囲とビットは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 走査の前のビットの数は、二つ目の走査からは前の値、初めは 0 @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 見出しはどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, &Scan, u32) -> Result<Pass, Fault>)]

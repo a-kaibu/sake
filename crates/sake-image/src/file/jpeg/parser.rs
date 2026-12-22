@@ -55,6 +55,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 壊れた印は `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 表と見出しは後のものが残る @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<Stop, Fault>)]
@@ -130,6 +131,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 二つ目の見出し、0 の辺や部品の数、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 部品の並び @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: 印は絵の見出しの印
     #[flux_rs::spec(fn(&mut Self, u8) -> Result<(), Fault>)]
@@ -182,6 +184,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 絵の見出しが無い、合わない長さ、無い部品や二度目の部品、絵の見出しの並びより前に戻る部品は `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 部品が使う表を覚える @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<Scan, Fault>)]
@@ -214,6 +217,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 4 以上の番目と、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 後の表が残る @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
@@ -242,6 +246,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 4 以上の番目、256 個か中身の長さを超える数、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 後の表が残る @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
@@ -269,6 +274,7 @@ impl<'a> Parser<'a> {
     /// - 拒む: 32 以上の番目、逆さの境、奇数の長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 後の条件が残る @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]

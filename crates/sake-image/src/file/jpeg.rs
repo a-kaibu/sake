@@ -10,6 +10,8 @@ mod samples;
 mod source;
 mod standard;
 mod state;
+#[cfg(test)]
+mod tests;
 
 use self::arithmetic::Arithmetic;
 use self::blocks::Quants;
@@ -271,6 +273,7 @@ impl Parser<'_> {
     /// - 拒む: 読まない作り (可逆、12 ビット、二つか五つ以上の部品、割り切れない細かさ) と、走査の誤りは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 段階の途中で終わる絵は、届いていない係数を見込む @test(jpegs_match_the_reference)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
     ///
     /// 篩型で絞らない: 見出しはどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, Frame, Scan) -> Result<Rows, Fault>)]
@@ -343,6 +346,7 @@ impl Parser<'_> {
     /// - 拒む: 無い表、大きすぎる単位、規格に無い段階は `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 係数が部品に入る。`lone` なら、単位の行ごとに標本にする @test(jpegs_match_the_reference)
     /// - 変える: self, state
+    /// - 失敗: 変えうる self, state — 誤りの手前まで読んだ係数。絵の答えは誤りになり、どちらも捨てる
     ///
     /// 篩型で絞らない: 見出しはどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, &mut State, &Scan, bool) -> Result<(), Fault>)]

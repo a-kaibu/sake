@@ -156,6 +156,9 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake]
 opt-level = 2
+# 絵のファイルの読み方の試験は、何千ものファイルを読む。
+[profile.test.package.sake-image]
+opt-level = 2
 # 試験の実行統括と互換層 (sake の型の引数つきの関数) は、この二つの crate で一度だけ作られる。
 [profile.test.package.sake-host-fake]
 opt-level = 2

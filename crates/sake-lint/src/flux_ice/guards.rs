@@ -36,7 +36,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "欄の値を比べる型紙 (`E::V { a: true, b: false }`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄を名前で受けて腕の中で if を使う)");
         }
         if parted_then_guarded_none(node) {
-            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
+            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(&x)・Some(値)・Some([..]) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
         if guarded_wild(node) {
             self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
@@ -89,6 +89,8 @@ fn chained_self_field(node: &ExprIf) -> bool {
 // match dcs.get(dc) { Some(WindowDc { hwnd, kind: DcKind::Get }) if .. => .., None if released => .., .. }
 // match given { Some((true, DcKind::Own)) => .., None if released => .., .. }
 // (ReleaseDC・EndPaint の DC、user32/paint.rs)
+// match data.get(at) { Some(&byte) => .., None if first => .., None => .. }
+// (GIF の塊の印、sake-image/src/file/gif.rs。Some(0x21)・Some([a, ..]) も同じ)
 fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     let parts = node.arms.iter().any(|arm| {
         let Pat::TupleStruct(pat) = &arm.pat else { return false };
@@ -97,6 +99,7 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
                 Some(Pat::TupleStruct(inner)) => inner.path.segments.len() == 2 && !inner.elems.is_empty(),
                 Some(Pat::Struct(inner)) => !inner.fields.is_empty(),
                 Some(Pat::Tuple(inner)) => !inner.elems.is_empty(),
+                Some(Pat::Reference(_) | Pat::Lit(_) | Pat::Range(_) | Pat::Slice(_)) => true,
                 _ => false,
             }
     });
@@ -279,6 +282,14 @@ fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
 }
 ";
 
+const GUARDED_NONE_REFERENCE: &str = "fn broken(given: Option<&u8>, first: bool) -> u8 {
+    match given {
+        Some(&byte) => byte,
+        None if first => 1,
+        None => 2,
+    }
+}
+";
 const GUARDED_NONE_TUPLE: &str = "
 fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
     match given {
@@ -337,6 +348,10 @@ pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
 }
 
+pub(super) fn guarded_none_reference(repo: &mut crate::Repo) {
+    repo.append("crates/sake-image/src/file/gif.rs", GUARDED_NONE_REFERENCE);
+}
+
 pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
 }
@@ -363,7 +378,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_REFERENCE, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -381,6 +396,11 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
+        for parted in ["Some(&byte) => byte", "Some(0x21) => 3", "Some(1..=9) => 3", "Some([byte, ..]) => *byte"] {
+            assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("Some(&byte) => byte", parted)), 1);
+        }
+        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("&byte", "byte")), 0);
+        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("None if first => 1,", "")), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);

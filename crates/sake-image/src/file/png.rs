@@ -3,6 +3,9 @@
 //! 検査の数 (CRC) は見ない。画素の流れは、決まった大きさの置き場所へ少しずつ解き、丸ごとある行から絵に移す。流れが壊れていれば、
 //! 誤りの見つかったときに置き場所にあった行は残らない。
 
+#[cfg(test)]
+mod tests;
+
 use super::inflate::{End, Flow, inflate};
 use super::{Fault, Picture, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
@@ -190,7 +193,7 @@ fn resolution(density: Option<[u8; 9]>) -> [f64; 2] {
 ///
 /// 篩型で絞らない: 解像度は 2 の 32 乗より小さい
 #[flux_rs::spec(fn(f64) -> f64)]
-const fn single(value: f64) -> f64 {
+pub(super) const fn single(value: f64) -> f64 {
     let scaled = value * 536_870_913.0;
     scaled - (scaled - value)
 }

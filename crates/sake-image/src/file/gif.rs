@@ -2,6 +2,9 @@
 //!
 //! 画素の読み方 (小さい塊の読み足し方と、壊れた符号の扱い) は Windows の読み手の順のまま (komodaru/kikizake の WICIMAGE.GIF.READ)。
 
+#[cfg(test)]
+mod tests;
+
 use super::{Fault, Picture, Rows, Unread, word};
 use crate::{Depth, Format, Palette, Size};
 

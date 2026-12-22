@@ -1,26 +1,24 @@
 /*
  * JPEG の読み方の測定: guest/wicjpeg.h のファイルごとに、デコーダーを作る答え、絵の数・大きさ・形式・解像度・パレットと、全ての画素の
- * CopyPixels の答えと中身を書く。
+ * CopyPixels の答えと中身の FNV-1a を書く。
  */
 #include "wicfile.h"
 #include "wicjpeg.h"
 
 static unsigned char pixels[24 * 24 * 1024];
 
+/* 全ての画素を一度に写し、答えと、行を続けて並べた中身の FNV-1a を書く。 */
 static void hashed(void *frame, DWORD w, DWORD h, DWORD bits) {
-    DWORD stride = (w * bits + 7) / 8, x, y;
-    fill(pixels, 0xcc, sizeof pixels);
+    DWORD stride = (w * bits + 7) / 8, hash = 2166136261u, i;
     if (stride * h > sizeof pixels) {
         return;
     }
-    show("  pixels", CALL4(frame, COPY_PIXELS, NULL, stride, sizeof pixels, pixels));
-    for (y = 0; y < h; y++) {
-        put("    ");
-        for (x = 0; x < stride; x++) {
-            put_byte(pixels[y * stride + x]);
-        }
-        put("\r\n");
+    fill(pixels, 0xcc, stride * h);
+    show("  pixels", CALL4(frame, COPY_PIXELS, NULL, stride, stride * h, pixels));
+    for (i = 0; i < stride * h; i++) {
+        hash = (hash ^ pixels[i]) * 16777619u;
     }
+    line("  digest", hash);
 }
 
 void entry(void) {

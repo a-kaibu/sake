@@ -294,6 +294,7 @@ impl Huffman {
     /// `start` から `end` までの交流の係数を読む。
     ///
     /// # 契約
+    /// - 拒む: 終わりの符号の前に `end` まで読み終えれば `None` @test(jpegs_match_the_reference)
     /// - 後: 終わりの符号で終われば、その上の 4 ビット @test(jpegs_match_the_reference)
     /// - 変える: self, source, block
     ///
