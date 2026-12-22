@@ -148,7 +148,7 @@ nothing.read returned=0x00000000 error=0x00000057
   at=0x00000008
 nothing.write returned=0x00000000 error=0x00000057
   at=0x00000008
-nothing.bad_buffer returned=0x00000000 error=0x00000057
+nothing.bad_buffer returned=0x00000000 error=0x000003e6
 nothing.end returned=0x00000000 error=0x00000057
   at=0x000036b0
 end.reset_event returned=0x00000000 error=0x000003e5

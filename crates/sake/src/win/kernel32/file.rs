@@ -159,8 +159,8 @@ const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
-/// - 拒む: OVERLAPPED、転送量の出力先が無い、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
-/// - 後: 転送量を 0 にしてから、無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS (ファイルへ書くなら ERROR_INVALID_USER_BUFFER)、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で FALSE (位置は動かさない)。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
+/// - 拒む: コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: OVERLAPPED を渡せば [`overlapped::transfer`] の答え。他は転送量を (書き先があれば) 0 にしてから、無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、FILE_FLAG_OVERLAPPED のファイルは (読み込みなら受け取り先を確かめてから) ERROR_INVALID_PARAMETER、触れないバッファは ERROR_NOACCESS (ファイルへ書くなら ERROR_INVALID_USER_BUFFER)、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で FALSE (位置は動かさない)。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
 /// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
@@ -202,6 +202,10 @@ fn transfer(
                 return ctx.fail(WinError::ACCESS_DENIED, FALSE);
             }
             if placeless {
+                // 読み込みは受け取り先を先に確かめる (guest/asyncio.golden の async の nothing.bad_buffer)。
+                if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), Va::new(buffer), host_len(len), Access::Write).or_fault()? {
+                    return ctx.fail(WinError::of_buffer(fault), FALSE);
+                }
                 return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
             }
             if open.busy() {
