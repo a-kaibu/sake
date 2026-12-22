@@ -526,6 +526,18 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
 
+## 位置を渡す読み書き (guest/asyncio.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 転送量の書き先を 0、Internal を STATUS_PENDING にしてから確かめる。読み込みはハンドル (6)、向き (5)、受け取り先 (998、イベントは触らない)、
+  hEvent (6)、イベントを下ろす、位置 (87)、ファイルの合図を下ろす、錠の順。書き込みは受け取り先の代わりに、錠 (33) の後で中身を読む (1784)。
+  始まる前の失敗は Internal が STATUS_PENDING のまま残り、済んだことを知らせない。
+- FILE_FLAG_OVERLAPPED のファイルの読み込みは、中身が記憶にあっても、終わりでも、長さ 0 でも、錠とぶつかっても FALSE と 997 で、欄とイベントは戻る時に済んでいる。書き込みは TRUE で転送量も入る。
+- FILE_FLAG_OVERLAPPED でないファイルは結果で答える。終わりからの読み込みは FALSE と 38 (OVERLAPPED の無い読み込みは TRUE と 0 バイト)。位置は 1 バイトでも読み書きすれば範囲の終わりへ、錠に拒まれた読み込みは始まりへ動く。
+- 位置の -1 は書き込みならファイルの終わり、-2 は FILE_FLAG_OVERLAPPED でないファイルの今の位置。他の負は 87。
+- FILE_FLAG_OVERLAPPED のファイルの合図は開いた時に立っていて、始まる時に下り、hEvent が無く FILE_SKIP_SET_EVENT_ON_HANDLE も無ければ済んだ時に立つ。
+- SetFileCompletionNotificationModes で消した知らせは、0 を渡しても戻らない。
+- GetOverlappedResult は済んでいればハンドルを見ない。成功は最後のエラーを 0 にする。合図が立って Internal が STATUS_PENDING のままなら TRUE と 997。
+
 ## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
 
 - クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
@@ -635,6 +647,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - CreateProcessA で起こした子は、終わるまで写しに一つあり、親の番号は起こしたプロセス、スレッドは 1 つ、名前は実行ファイルの名前。子の写しにも自分と親が一つずつある (終了コード 0x3F)。
 - 終わった子は、ハンドルを閉じる前でも写しに無い。
 - CreateProcessA を呼んだ後の親のスレッドは 808 では 2 つ (最初の版の測定)。Windows が裏で作るスレッドなので、ゲストは親のスレッドの数を書かない。
+
+## 完了ポート (guest/iocp.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 知らせは古い順に、後から待ったスレッドへ渡る。ポートのハンドルを待つと、知らせが残る間だけ満たされ、知らせは減らない。
+- 同時に動く上限に届いている間は、知らせが残っていても渡さない。受けたスレッドが別のことを待つか終わると渡す。
+- hEvent の最下位のビットが立つ読み書きは、イベントを立てて知らせを積まない。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS が省くのは TRUE で答えた転送だけで、997 で答えた読み込みは知らせる。
+- ファイルは一度しか結べず、結んだポートを閉じた後でも 87。ファイルを閉じても、済んだ知らせは残る。
+- 待つ間にポートを閉じると、GetQueuedCompletionStatus は FALSE と 735 で、値に 0、OVERLAPPED の番地に NULL を書き、転送量は触らない。
 
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 

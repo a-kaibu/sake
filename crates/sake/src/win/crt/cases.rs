@@ -22,6 +22,7 @@ cases! {
         TimeBefore1970 = "1970 年より前の時刻",
         TimeNearEpochOr2038End = "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
         TzVariable = "環境変数 TZ の時間帯",
+        UnmeasuredOverlappedStatus = "測っていない NTSTATUS の結果",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         UnwaitableRegistration = "待てない対象か、登録の間に閉じた対象",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
