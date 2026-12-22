@@ -112,10 +112,10 @@ fn another_memory_counts_cold_entries_from_zero() {
     assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(runs).wrapping_mul(2), 0), "{stats:?}");
 }
 
-/// 周の中身 `body` を 20 周する (`mov dword [N], 20; head: body; sub dword [N], 1; jnz head; hlt`)。`body` の使わない番地 N に数を置く。
-fn counted(body: &[u8]) -> Vec<u8> {
+/// 周の中身 `body` を `rounds` 周する (`mov dword [N], rounds; head: body; sub dword [N], 1; jnz head; hlt`)。`body` の使わない番地 N に数を置く。
+fn counted(rounds: u32, body: &[u8]) -> Vec<u8> {
     let counter = DATA.wrapping_add(0xC00).to_le_bytes();
-    let mut code = [&[0xC7, 0x05][..], &counter, &20u32.to_le_bytes(), body, &[0x83, 0x2D], &counter, &[1, 0x0F, 0x85]].concat();
+    let mut code = [&[0xC7, 0x05][..], &counter, &rounds.to_le_bytes(), body, &[0x83, 0x2D], &counter, &[1, 0x0F, 0x85]].concat();
     let back = 10i32.wrapping_sub(i32::try_from(code.len()).unwrap()).wrapping_sub(4);
     code.extend(back.to_le_bytes());
     code.push(0xF4);
@@ -136,7 +136,7 @@ fn cold_runs_enter_only_where_translated_blocks_start() {
     let bodies = [mmx, x87].into_iter().chain((0..400usize).map(|seed| sake_harness::sse_program(&mut rng, 1usize.wrapping_add(seed % 8))));
     let mut left = 0usize;
     for body in bodies {
-        let (mut ram, mut cpu) = super::harness::program(&counted(&body));
+        let (mut ram, mut cpu) = super::harness::program(&counted(20, &body));
         ram.data_mut()[0x400..0x404].copy_from_slice(&1.0f32.to_le_bytes());
         cpu.set_reg(sake_cpu::Reg::Ebx, DATA.wrapping_add(0x400));
         // x87 の速い経路の状態 (倍精度・最近への丸め・全て隠す、PE が立っている)。
@@ -154,4 +154,20 @@ fn cold_runs_enter_only_where_translated_blocks_start() {
         assert_eq!((stats.fallbacks.cold, stats.translated), (runs.wrapping_add(2), 1), "{body:02X?}: {stats:?}");
     }
     assert!(left < 320, "回り続けた周が少なすぎる: 402 個のうち {left} 個を数えなかった");
+}
+
+/// 参照実行器も、翻訳と同じく、持ち上げない命令の前で止まる: 周の途中に ROL があれば、その前・ROL だけ・その後の三つがそれぞれ
+/// 入口になる。止まらずに ROL まで走らせると、ROL は入口に数えられず、二つになる。
+#[test]
+fn cold_runs_stop_before_an_unlifted_instruction() {
+    // どの入口も、訳すまでの回数に届かない。
+    let rounds = 4u32;
+    assert!(rounds < TargetProfile::OPTIMIZING.translate_after);
+    // inc eax; rol eax, 1; inc eax
+    let (ram, cpu) = super::harness::program(&counted(rounds, &[0x40, 0xD1, 0xC0, 0x40]));
+    let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    super::harness::same_for(&mut translator, &ram, cpu, None, 1000);
+    let stats = translator.stats();
+    // 三つの入口で一周に一回ずつ (一周目の頭は CODE の入口が兼ねる)、HLT の入口で一回。
+    assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(rounds).wrapping_mul(3).wrapping_add(1), 0), "{stats:?}");
 }

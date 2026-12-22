@@ -1277,6 +1277,7 @@ tests = [
     "sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated",
     "sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero",
     "sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start",
+    "sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction",
     "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
     "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
     "sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference",

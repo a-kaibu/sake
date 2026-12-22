@@ -555,6 +555,7 @@ sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_with
 sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated
 sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero
 sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start
+sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
