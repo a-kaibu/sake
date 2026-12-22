@@ -2426,6 +2426,80 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "strfold0"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold0.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold1"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold1.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold2"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold2.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold3"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold3.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold4"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold4.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold5"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold5.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold6"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold6.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strfold7"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold7.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strkind"
+about = "同じとみなすかが字の並びで決まる単位を実機で測るゲスト (`guest/strkind.c`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "strgrid"
+about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strgridw"
+about = "shlwapi の部分文字列を探す関数 (W) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgridw.c`、中身は `guest/strgrid.h`)。"
+golden = true
+
+[[guest]]
 name = "pathgrid"
 about = "shlwapi のパスの関数 (A) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgrid.c`、中身は `guest/pathgrid.h`)。約 4 万回の呼び出しで一度の実行が重く (偽のホストの既定で 7 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
