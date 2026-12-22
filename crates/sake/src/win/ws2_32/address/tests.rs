@@ -26,7 +26,7 @@ fn decode(text: &str) -> Vec<u8> {
 
 /// 格子 (`g`) と手で選んだ文字列 (`e`) の全ての行で、規則は Windows の答えと同じ。続く空白の一覧も同じ。
 #[test]
-fn the_rules_match_the_windows_grid() {
+fn addresses_match_the_windows_grid() {
     let golden = include_str!("../../../../../../guest/netaddr.golden");
     let mut grid = 0usize;
     let mut chosen = 0usize;

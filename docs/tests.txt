@@ -211,9 +211,9 @@ sake win::winmm::mcimovie::tests::a_motion_follows_the_clock
 sake win::winmm::movie::tests::a_movie_shows_every_picture_and_plays_every_sample
 sake win::winmm::movie::tests::late_steps_show_only_the_last_picture
 sake win::winmm::movie::tests::spans_round_up
+sake win::ws2_32::address::tests::addresses_match_the_windows_grid
 sake win::ws2_32::address::tests::an_ended_thread_gives_its_text_back
 sake win::ws2_32::address::tests::every_octet_reads_back
-sake win::ws2_32::address::tests::the_rules_match_the_windows_grid
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
 sake-bench codegen::tests::listings_are_deterministic
 sake-bench codegen::tests::measured_rows_cover_every_kind

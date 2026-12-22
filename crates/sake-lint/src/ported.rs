@@ -6,33 +6,19 @@
 
 use crate::{Repo, Report, Rule};
 
-/// 移した関数の表と、その DLL の書き出しの一覧と、測ったゲスト (拡張子の無い名前)。
+/// 移した関数の表と、その DLL (表に書く型の名前。小文字にすると guest/*.def の名前) と、測ったゲスト (拡張子の無い名前)。
 struct Ported {
     table: &'static str,
-    def: &'static str,
+    dll: &'static str,
     guests: &'static [&'static str],
 }
 
 /// 移した表の全て。
 const PORTED: [Ported; 3] = [
-    Ported { table: "crates/sake/src/win/ole32/guidtext.rs", def: "guest/ole32.def", guests: &["guidtext"] },
-    Ported { table: "crates/sake/src/win/ole32/malloc.rs", def: "guest/ole32.def", guests: &["guidtext", "shmalloc"] },
-    Ported { table: "crates/sake/src/win/ws2_32/address.rs", def: "guest/ws2_32.def", guests: &["netaddr"] },
+    Ported { table: "crates/sake/src/win/ole32/guidtext.rs", dll: "Ole32", guests: &["guidtext"] },
+    Ported { table: "crates/sake/src/win/ole32/malloc.rs", dll: "Ole32", guests: &["guidtext", "shmalloc"] },
+    Ported { table: "crates/sake/src/win/ws2_32/address.rs", dll: "Ws2_32", guests: &["netaddr"] },
 ];
-
-/// 表の関数の名前 (`api!(Dll, "名前"` の名前) と行。
-pub(crate) fn table_names(text: &str) -> Vec<(usize, &str)> {
-    let mut names = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        if let Some(rest) = line.trim_start().strip_prefix("api!(")
-            && let Some((_, rest)) = rest.split_once(", \"")
-            && let Some((name, _)) = rest.split_once('"')
-        {
-            names.push((at.saturating_add(1), name));
-        }
-    }
-    names
-}
 
 /// 書き出しの一覧 `def` に関数 `name` が在るか。
 pub(crate) fn exported(def: &str, name: &str) -> bool {
@@ -57,13 +43,14 @@ fn ported(repo: &Repo, report: &mut Report) {
             report.add(row.table, 1, "移した関数の表が無い");
             continue;
         }
-        let names = table_names(repo.text(row.table));
+        let names = crate::apis::table_names(repo.text(row.table), row.dll);
         if names.is_empty() {
             report.add(row.table, 1, "移した関数の表に関数が無い");
         }
         let sources: Vec<String> = row.guests.iter().map(|guest| format!("guest/{guest}.c")).collect();
         let texts: Vec<&str> = sources.iter().filter(|path| repo.has(path)).map(|path| repo.text(path)).collect();
-        let def = if repo.has(row.def) { repo.text(row.def) } else { "" };
+        let path = format!("guest/{}.def", row.dll.to_ascii_lowercase());
+        let def = if repo.has(&path) { repo.text(&path) } else { "" };
         for (at, name) in names {
             // COM のメソッド (`IMalloc::Alloc`) は書き出しでなく、ゲストは表の欄を通して呼ぶ。
             if name.contains("::") {
@@ -73,7 +60,7 @@ fn ported(repo: &Repo, report: &mut Report) {
                 report.add(row.table, at, format!("`{name}` を {} が呼ばない (Windows 実機のオラクルが無い)", sources.join("・")));
             }
             if !exported(def, name) {
-                report.add(row.table, at, format!("`{name}` が {} に無い (ゲストが import できない)", row.def));
+                report.add(row.table, at, format!("`{name}` が {path} に無い (ゲストが import できない)"));
             }
         }
         for guest in row.guests {

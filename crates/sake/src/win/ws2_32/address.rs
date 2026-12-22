@@ -62,7 +62,7 @@ const fn swapped_short(value: u32) -> u32 {
 /// 部品の終わりの後に続いて良い字 (`isspace` の空白) か。
 ///
 /// # 契約
-/// - 後: 0x09 から 0x0D と 0x20 だけが真 (guest/netaddr.golden の space.after) @test(the_rules_match_the_windows_grid) @kani(ws2_address_ends)
+/// - 後: 0x09 から 0x0D と 0x20 だけが真 (guest/netaddr.golden の space.after) @test(addresses_match_the_windows_grid) @kani(ws2_address_ends)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u8) -> bool)]
@@ -92,7 +92,7 @@ fn radix(text: &[u8], at: usize) -> (u32, usize) {
 ///
 /// # 契約
 /// - 拒む: 数字が一つも無いか、一桁を足した値が前の値より小さくなれば `None`
-/// - 後: 基数の数字が続く限りを読んだ、32 ビットで折り返した値 @test(the_rules_match_the_windows_grid) @kani(ws2_address_field)
+/// - 後: 基数の数字が続く限りを読んだ、32 ビットで折り返した値 @test(addresses_match_the_windows_grid) @kani(ws2_address_field)
 ///
 /// 篩型で絞らない: 切れ端と位置はどの値でも (外は字が無いのと同じ)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<(u32, usize)>)]
@@ -139,7 +139,7 @@ const fn joined(fields: [u32; 4], count: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: 住所として読めなければ `None`
-/// - 後: 空白一つだけなら 0、他は `.` で区切った 1 つから 4 つの部品の [`joined`] で、後は終わりか空白 @test(the_rules_match_the_windows_grid) @test(every_octet_reads_back)
+/// - 後: 空白一つだけなら 0、他は `.` で区切った 1 つから 4 つの部品の [`joined`] で、後は終わりか空白 @test(addresses_match_the_windows_grid) @test(every_octet_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<u32>)]
