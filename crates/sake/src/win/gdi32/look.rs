@@ -9,6 +9,7 @@ use super::draw::{PATCOPY, Target, draw_target, fill, paint};
 use super::surface::{Area, Region, Rgb, from_raw, to_raw};
 pub(in crate::win) use super::text::draw::Smoothing;
 use super::text::draw::{label, label_size};
+use super::colorref::ColorRef;
 use super::{Brush, Gdi, Hgdi};
 
 /// 描くもの一つ (座標は DC の論理の座標)。
@@ -68,7 +69,7 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
         match op {
             Op::Fill(area, color) => {
                 let target = draw_target(ctx, API, dc)?;
-                fill(ctx, API, &target, *area, Brush::Solid(*color), PATCOPY)?;
+                fill(ctx, API, &target, *area, Brush::Solid(ColorRef::of(*color)), PATCOPY)?;
             }
             Op::Brush(area, brush) => {
                 let target = draw_target(ctx, API, dc)?;

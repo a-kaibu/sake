@@ -1,6 +1,6 @@
 //! 論理的な色空間の証明。
 
-use super::{ColorSpace, ICM_NOT_ENABLED, Transform, checked, selected_error};
+use super::{ColorSpace, ICM_NOT_ENABLED, LENGTH_A, LENGTH_W, Transform, checked, told_words, selected_error};
 use crate::win::error::WinError;
 
 /// LOGCOLORSPACE の見出し: 任意の 17 語で、受けるのは測った署名・版・大きさ・種類・意図のときだけで、残りの語は変わらない。
@@ -50,4 +50,18 @@ fn gdi_color_transform() {
     if !stock && space.kind == 0 && space.shape[at] != 0 {
         assert!(made == Transform::Denied || made == Transform::Unmeasured);
     }
+}
+
+/// 答える見出しは、作るときに受ける見出しのまま: 任意の受けた色空間と A・W で、並べた 17 語が受けた 17 語と同じ (大きさの語は A か W の長さ)。
+#[kani::proof]
+#[kani::unwind(18)]
+fn gdi_color_space_told() {
+    let head: [u32; 17] = kani::any();
+    let (made, wide): (bool, bool) = kani::any();
+    let length = |wide: bool| if wide { LENGTH_W } else { LENGTH_A };
+    let Some(space) = checked(head, length(made)) else { return };
+    let told = told_words(&space, wide);
+    let at: usize = kani::any();
+    kani::assume(at < 17);
+    assert_eq!(told[at], if at == 2 { length(wide) } else { head[at] });
 }

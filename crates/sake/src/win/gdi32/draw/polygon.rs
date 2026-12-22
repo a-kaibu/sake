@@ -234,10 +234,10 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
     let verts = read_points(ctx, API, &target, points, count)?;
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(ctx.dll(), API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
     if let Some(color) = frame {
@@ -288,10 +288,10 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(ctx.dll(), API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
     if let Some(color) = frame {

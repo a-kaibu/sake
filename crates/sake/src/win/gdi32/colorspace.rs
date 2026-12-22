@@ -10,7 +10,8 @@
 #[cfg(kani)]
 mod proofs;
 
-use super::dcattr::default_color_space;
+use super::dcattr::{Kept, default_color_space};
+use super::deletion::Deletion;
 use super::{Gdi, Hgdi, Life, Object};
 use crate::end::End;
 use crate::guest::Va;
@@ -252,8 +253,8 @@ fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    match ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes.color_space) {
-        Some(space) => Ok(Reply::Return(space.0)),
+    match ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes.kept(Kept::Space)) {
+        Some(space) => Ok(Reply::Return(space)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
 }
@@ -305,11 +306,23 @@ fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (u32, u32)) -> Resul
 pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, space: u32) -> Result<Reply, End> {
     let managed = ctx.dll().managed.contains(&Hgdi(dc));
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(unsupported(api, Gdi32Case::NotDc))?;
-    let old = std::mem::replace(&mut current.attributes.color_space, Hgdi(space));
-    match selected_error(old.0 == space, managed, space == default_color_space().0) {
-        Some(error) => ctx.fail(error, old.0),
-        None => Ok(Reply::Return(old.0)),
+    let old = current.attributes.keep(Kept::Space, space);
+    match selected_error(old == space, managed, space == default_color_space().0) {
+        Some(error) => ctx.fail(error, old),
+        None => Ok(Reply::Return(old)),
     }
+}
+
+/// 色空間 `space` の LOGCOLORSPACE の見出しの 17 語 (`wide` なら W)。
+///
+/// # 契約
+/// - 後: [`checked`] が同じ色空間に読む 17 語 @kani(gdi_color_space_told)
+///
+/// 篩型で絞らない: 語はどの値でも (並べるだけ)
+#[flux_rs::spec(fn(&ColorSpace, bool) -> [u32; 17])]
+const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
+    let [a, b, c, d, e, f, g, h, i, j, k, l] = space.shape;
+    [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent, a, b, c, d, e, f, g, h, i, j, k, l]
 }
 
 /// 色空間 `space` の LOGCOLORSPACE のバイト (`wide` なら W)。
@@ -322,10 +335,7 @@ pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, spa
 #[flux_rs::spec(fn(&ColorSpace, bool) -> Vec<u8>)]
 fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
-    for word in [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent] {
-        bytes.extend_from_slice(&word.to_le_bytes());
-    }
-    for word in space.shape {
+    for word in told_words(space, wide) {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     let parts = if space.profiled() { [PROFILES, SRGB_PROFILE] } else { ["", ""] };
@@ -392,7 +402,7 @@ fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: `Gdi::deletion` の断る種類 (色空間には無い) なら `End`
 /// - 後: 標準の色空間は消さずに TRUE、作ったものは消して TRUE (GetObjectType の種類は残る)。DC に選んであるものと、色空間でないハンドルは FALSE。最後のエラーは変えない @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -400,16 +410,20 @@ fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<Reply, End> {
-    let gdi = ctx.dll_mut();
     let space = Hgdi(space);
-    if gdi.color_space(space).is_none() || gdi.color_space_in_use(space) && !gdi.is_stock(space) {
+    if ctx.dll().color_space(space).is_none() {
         return Ok(Reply::Return(FALSE));
     }
     // 標準のオブジェクトは TRUE を返すだけで残る (guest/colorsp.golden の delete.stock と held.back)。
-    if !gdi.is_stock(space) {
-        gdi.keep_deleted(space);
+    match ctx.dll().deletion(space) {
+        Deletion::Refuse(case) => Err(unsupported("DeleteColorSpace", case)),
+        Deletion::Missing => Ok(Reply::Return(FALSE)),
+        Deletion::Untouched => Ok(Reply::Return(TRUE)),
+        Deletion::Keep | Deletion::Remove => {
+            ctx.dll_mut().keep_deleted(space);
+            Ok(Reply::Return(TRUE))
+        }
     }
-    Ok(Reply::Return(TRUE))
 }
 
 impl Gdi {

@@ -4,9 +4,10 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::query::{compact, duplicate_surface, enum_display_modes, enum_surfaces, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, start_mode_test};
+use super::modes::enum_display_modes;
+use super::query::{compact, duplicate_surface, enum_surfaces, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, start_mode_test};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
-use super::legacy::{query_interface_versioned, create_surface4, create_surface2, get_display_mode4, set_display_mode4, compact_legacy, create_clipper_legacy, create_palette_legacy, create_surface_legacy, duplicate_surface_legacy, enum_display_modes4, enum_display_modes_legacy, enum_surfaces_legacy, flip_to_gdi_surface_legacy, get_caps_legacy, get_display_mode_legacy, get_four_cc_codes_legacy, get_gdi_surface_legacy, get_monitor_frequency_legacy, get_scan_line_legacy, get_vertical_blank_status_legacy, initialize_legacy, query_interface_legacy, restore_display_mode_legacy, set_cooperative_level_legacy, set_display_mode_legacy, wait_for_vertical_blank_legacy, query_interface_surface1, get_surface_desc1, lock1, blt1};
+use super::legacy::{query_interface_versioned, create_surface4, create_surface2, get_display_mode4, set_display_mode4, compact_legacy, create_surface_legacy, duplicate_surface_legacy, enum_display_modes4, enum_display_modes_legacy, enum_surfaces_legacy, flip_to_gdi_surface_legacy, get_caps_legacy, get_display_mode_legacy, get_four_cc_codes_legacy, get_gdi_surface_legacy, get_monitor_frequency_legacy, get_scan_line_legacy, get_vertical_blank_status_legacy, initialize_legacy, query_interface_legacy, restore_display_mode_legacy, set_cooperative_level_legacy, set_display_mode_legacy, wait_for_vertical_blank_legacy, query_interface_surface1, get_surface_desc1, lock1, blt1};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
@@ -149,8 +150,8 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Compact", compact_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", create_clipper_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", create_palette_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", create_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", create_palette)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface_legacy)),
         Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface_legacy)),
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes_legacy)),
@@ -181,8 +182,8 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", compact_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", create_clipper_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", create_palette_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", create_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", create_palette)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface4)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface_legacy)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes4)),
@@ -212,8 +213,8 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", compact_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", create_clipper_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", create_palette_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", create_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", create_palette)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface2)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface_legacy)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes_legacy)),

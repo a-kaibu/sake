@@ -5,14 +5,15 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod cases;
+pub mod colorref;
 pub mod api;
 mod arc;
 mod brushorigin;
 mod charset;
-mod colorref;
 mod colorspace;
 mod dc;
 mod dcattr;
+mod deletion;
 pub mod display;
 pub(crate) mod attrs;
 pub mod device;
@@ -40,6 +41,7 @@ mod needs;
 pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
+use crate::win::gdi32::colorref::ColorRef;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -49,7 +51,7 @@ use crate::win::user32::Hwnd;
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::pen::Pen;
-use self::surface::{Layout, Quad, Region, Rgb};
+use self::surface::{Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
@@ -80,11 +82,11 @@ const SYSTEM_FONT: u32 = 13;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Brush {
     /// 一色。
-    Solid(Rgb),
+    Solid(ColorRef),
     /// 何も塗らない (NULL_BRUSH)。
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    Hatch(Rgb, u32),
+    Hatch(ColorRef, u32),
     /// ビットマップの模様 (CreatePatternBrush など)。模様はこのハンドルで引く ([`tile`])。
     Tile(Hgdi),
 }
@@ -217,11 +219,11 @@ pub struct DcState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
     /// 背景の色 (SetBkColor の値そのまま)。
-    pub background: u32,
+    pub background: ColorRef,
     /// 背景の形 (SetBkMode の値そのまま)。
     pub mode: u32,
     /// 文字の色 (SetTextColor の値そのまま)。
-    pub text: u32,
+    pub text: ColorRef,
     /// ブラシの原点。
     pub brush_origin: BrushOrigin,
     /// ペンの位置。
@@ -241,9 +243,9 @@ pub struct Attributes {
     /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
     pub arc_direction: u32,
     /// DC_BRUSH の色 (SetDCBrushColor の値そのまま。作ったときは白。guest/dcattr.golden)。
-    pub brush_color: u32,
+    pub brush_color: ColorRef,
     /// DC_PEN の色 (SetDCPenColor の値そのまま。作ったときは黒。guest/dcattr.golden)。
-    pub pen_color: u32,
+    pub pen_color: ColorRef,
     /// 向き (SetLayout の値そのまま。作ったときは 0。guest/dcattr.golden)。
     pub layout: u32,
     /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
@@ -257,7 +259,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: 0x00FF_FFFF, pen_color: 0, layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -521,7 +523,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
-    pub const fn default_palette(&self) -> Hgdi {
+    pub const fn default_palette() -> Hgdi {
         stock(DEFAULT_PALETTE)
     }
 
@@ -578,15 +580,15 @@ impl Gdi {
     }
 
     /// ウィンドウのクライアントへ描く DC を作る。原点は 0、ブラシは白、描ける範囲は `system`
-    /// (クライアントの座標)。番号が尽きたら `None`。
+    /// (クライアントの座標。`None` ならそのときどきのクライアントの全体)。番号が尽きたら `None`。
     ///
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
-    pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Window(hwnd), Some(system));
+    pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Window(hwnd), system);
         self.insert(Object::Dc(dc))
     }
 
@@ -608,7 +610,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -662,13 +664,21 @@ impl Gdi {
         }
     }
 
-    /// ウィンドウの DC を全て消す (ウィンドウの破棄)。
+    /// ウィンドウの DC の描く先と描ける範囲を替える。
     ///
     /// # 契約
-    /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
+    /// - 拒む: `handle` がウィンドウの DC でなければ `None` で何も変えない
+    /// - 後: 描く先がウィンドウ `hwnd`、描ける範囲が `system` (`None` ならそのときどきのクライアントの全体)。選んだものと属性は変えない @test(sake::guests classdc::the_default_host_matches_windows)
     /// - 変える: self.objects
-    pub fn forget_window(&mut self, hwnd: Hwnd) {
-        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { state: DcState { surface: Surface::Window(owner), .. }, .. }) if *owner == hwnd));
+    /// - 失敗: 何も変えない @test(only_window_dcs_are_aimed)
+    pub fn aim(&mut self, handle: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Option<()> {
+        let state = self.dc_state_mut(handle)?;
+        if !matches!(state.surface, Surface::Window(_)) {
+            return None;
+        }
+        state.surface = Surface::Window(hwnd);
+        state.system = system;
+        Some(())
     }
 
     /// 登録してハンドルを返す。番号が尽きたら `None`。

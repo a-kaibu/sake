@@ -345,8 +345,8 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 pub(crate) enum ClassBrush {
     /// ブラシのハンドル。
     Handle(u32),
-    /// システムの色の番号 + 1 の表す色 (COLORREF)。
-    Color(u32),
+    /// システムの色の番号 + 1 の表す色。
+    Color(Rgb),
 }
 
 /// DefWindowProcA の WM_ERASEBKGND: クラスのブラシ `brush` で、DC `dc` のクライアントの全体 (`width` × `height`、論理の
@@ -365,7 +365,7 @@ pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: Class
     let target = draw_target(ctx, API, dc)?;
     let brush = match brush {
         ClassBrush::Handle(brush) => ctx.dll().brush_on(&target.dc, Hgdi(brush)),
-        ClassBrush::Color(color) => crate::win::gdi32::surface::Rgb::from_colorref(color).map(Brush::Solid),
+        ClassBrush::Color(color) => Some(Brush::Solid(ColorRef::of(color))),
     }
     .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let (x0, y0) = target.dc.device(0, 0);

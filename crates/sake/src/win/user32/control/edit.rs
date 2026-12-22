@@ -9,6 +9,7 @@
 //! docs/measured/user32.md)。
 
 use crate::end::End;
+use crate::text::Wide;
 use crate::win::api::{Dll, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -40,14 +41,14 @@ const LIMIT: u32 = 30000;
 /// - 順序: 文字 → EN_UPDATE → EN_CHANGE
 ///
 /// 篩型で絞らない: 文字と複数行かはどの値でも (`multiline` は拒み、文字はそのまま持つ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool, Vec<u8>) -> Result<Reply, End>)]
-pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, multiline: bool, text: Vec<u8>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool, Wide) -> Result<Reply, End>)]
+pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, multiline: bool, text: Wide) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("文字を替える Edit が無い"))?;
     let Family::Child { parent, id } = window.family else { return Err(unsupported("ControlProc", User32Case::EditSetText)) };
     if multiline || !ctx.dll().window(parent.0).is_some_and(|owner| owner.role == Role::Guest) {
         return Err(unsupported("ControlProc", User32Case::EditSetText));
     }
-    let mut steps = if text.is_empty() { Vec::new() } else { vec![Step::Succeed] };
+    let mut steps = if text.units().is_empty() { Vec::new() } else { vec![Step::Succeed] };
     steps.extend([EN_UPDATE, EN_CHANGE].map(|code| Step::Send(Send::values(parent, WM_COMMAND, code << 16 | id & 0xFFFF, hwnd.0))));
     ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("文字を替える Edit が無い"))?.text = text;
     let thread = ctx.at().thread;
@@ -84,7 +85,7 @@ pub(in crate::win::user32) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
     let window = ctx.dll().window(hwnd.0).ok_or(state("手続きを問うウィンドウが無い"))?;
     let proc = window.proc_addr;
     let edit = matches!(window.role, Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false }, .. }));
-    if edit && super::own_control(ctx, hwnd)?.is_some() {
+    if edit && super::own_control(ctx.dll(), hwnd).is_some() {
         return super::super::needs::api_gate(ctx, Dll::Sake, "EditProcA");
     }
     Ok(proc)

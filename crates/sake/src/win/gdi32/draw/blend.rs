@@ -11,7 +11,7 @@ mod proofs;
 
 use super::*;
 use crate::win::error::WinError;
-use crate::win::gdi32::colorref;
+use crate::win::gdi32::colorref::ColorRef;
 
 /// 転送先と転送元の大きさの読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -363,7 +363,8 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
         return Ok(Reply::Return(FALSE));
     }
     let (target, source, _) = surfaces(ctx, api, dc, source_dc)?;
-    let Rgb { red, green, blue } = colorref::drawn(key, ctx.dll().palette(source.dc.palette).unwrap_or(&[]));
+    let entries = ctx.dll().palette(source.dc.palette).unwrap_or(&[]);
+    let Rgb { red, green, blue } = ColorRef(key).color(entries, &[]).map_err(|case| unsupported(api, case))?;
     transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], Formula::Except([blue, green, red]))
 }
 

@@ -56,10 +56,10 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let area = area(api, &target.dc, x, y, width, height)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let source = target_of_source(ctx, api, source_dc)?;
-    let mix = mix_of(api, &source, &target)?;
+    let mix = mix_of(ctx.dll(), api, &source, &target)?;
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
+    let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
 }
 
@@ -277,7 +277,7 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
     if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
         return Err(unsupported(API, Gdi32Case::SurfaceNot32));
     }
-    let mix = mix_of(API, &source, &target)?;
+    let mix = mix_of(ctx.dll(), API, &source, &target)?;
     if mix != Mix::Same {
         return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }

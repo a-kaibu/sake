@@ -1,10 +1,11 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::gdi32::{Gdi, colorref};
+use crate::win::gdi32::Gdi;
 use crate::win::gdi32::entry::transferred;
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
@@ -68,25 +69,25 @@ impl Mix {
 /// 転送元 `source` から転送先 `target` への転送の、白黒と色の組。
 ///
 /// # 契約
-/// - 拒む: 白黒と色の間の転送で、使う色がパレットの色か、色表が空の DIB なら `End`
+/// - 拒む: 白黒と色の間の転送で、使う色が [`Target::color`] の拒む色か、色表が空の DIB なら `End`
 /// - 後: 白黒から色は転送先の DC の文字と背景の色、色から白黒は転送元の DC の背景の色を、色の面の形式の値 (色表なら最も近い番号) にした組 @test(sake::guests monoblt::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(super) fn mix_of(api: &'static str, source: &Target, target: &Target) -> Result<Mix, End> {
+pub(super) fn mix_of(gdi: &Gdi, api: &'static str, source: &Target, target: &Target) -> Result<Mix, End> {
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let (from, to) = (mono(&source.pixels), mono(&target.pixels));
     if from == to {
         return Ok(Mix::Same);
     }
     let colored = if from { target } else { source };
-    let value = |color: u32, case: Gdi32Case| {
-        let color = Rgb::from_colorref(color).ok_or(unsupported(api, case))?;
+    let value = |color: ColorRef| {
+        let color = colored.color(gdi, api, color)?;
         to_raw(color, colored.pixels.layout().depth(), colored.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
     };
-    let back = value(colored.dc.attributes.background, Gdi32Case::PaletteBackgroundColor)?;
+    let back = value(colored.dc.attributes.background)?;
     if !from {
         return Ok(Mix::Matched(back));
     }
-    Ok(Mix::Painted { text: value(target.dc.attributes.text, Gdi32Case::PaletteTextColor)?, back })
+    Ok(Mix::Painted { text: value(target.dc.attributes.text)?, back })
 }
 
 /// 転送元の画素を転送先へ置く置き方。直の色から 8 ビットの面への番号の選び方が違う (guest/dibnear.golden)。
@@ -245,19 +246,6 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
     draw_target(ctx, api, handle)
 }
 
-/// 色を COLORREF から読む。
-///
-/// # 契約
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
-/// - 後: COLORREF の赤・緑・青
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Rgb, End>)]
-pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
-    Rgb::from_colorref(value).ok_or(unsupported(api, Gdi32Case::PaletteColor))
-}
-
 /// 論理の点の装置の座標。clip の外なら `None`。
 ///
 /// # 契約
@@ -286,7 +274,7 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u
 /// 論理の点の画素を色 `value` にする (SetPixel と SetPixelV)。
 ///
 /// # 契約
-/// - 拒む: DC でない、PALETTEINDEX・PALETTERGB の色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
+/// - 拒む: DC でない、[`ColorRef::color`] の拒む色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
 /// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
@@ -304,7 +292,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
         return Ok(written.colorref());
     }
     let target = draw_target(ctx, api, dc)?;
-    let wanted = color(api, value)?;
+    let wanted = target.color(ctx.dll(), api, ColorRef(value))?;
     let Some(at) = point(&target, x, y) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
@@ -318,7 +306,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
 
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、`set_pixel` の拒むものは `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。面か clip の外なら最後のエラーを変えずに FALSE。他は画素を [`colorref::drawn`] の色にして TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。面か clip の外なら最後のエラーを変えずに FALSE。他は画素を [`ColorRef::color`] の色にして TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_pixel` に従う
 ///
@@ -328,9 +316,7 @@ pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let Some(palette) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.palette) else { return Err(unsupported("SetPixelV", Gdi32Case::NotDc)) };
-    let drawn = colorref::drawn(value, ctx.dll().palette(palette).unwrap_or(&[])).colorref();
-    Ok(Reply::Return(match put_pixel(ctx, "SetPixelV", (dc, x, y, drawn))? {
+    Ok(Reply::Return(match put_pixel(ctx, "SetPixelV", (dc, x, y, value))? {
         CLR_INVALID => FALSE,
         _ => TRUE,
     }))

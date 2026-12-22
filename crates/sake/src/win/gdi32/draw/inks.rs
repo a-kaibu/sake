@@ -5,12 +5,12 @@ use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::cases::Gdi32Case;
 
-use super::Pixels;
+use super::{Pixels, Target};
 use super::super::entry::transferred;
 use super::super::halftone::smooth::Tones;
 use super::super::surface::{Depth, Quad, Rgb, to_raw};
 use super::super::tile::{self, Cells};
-use super::super::{Attributes, Format, device, halftone};
+use super::super::{Format, Gdi, device, halftone};
 
 /// 塗る面の、色を選ぶ形式と色表。白黒の装置のビットマップは、黒と白の 2 色の面と同じに選ぶ。
 pub(super) struct Inks<'a> {
@@ -56,9 +56,10 @@ impl<'a> Inks<'a> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 画素の値はどれでも (色表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, &tile::Tile, &Inks, &Attributes) -> Result<Vec<u32>, End>)]
-pub(super) fn tile_cells(api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, attributes: &Attributes) -> Result<Vec<u32>, End> {
+#[flux_rs::spec(fn(&Gdi, &str, &tile::Tile, &Inks, &Target) -> Result<Vec<u32>, End>)]
+pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, End> {
     // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
+    let attributes = &target.dc.attributes;
     let plain = attributes.text == attributes.background;
     match &tile.cells {
         Cells::Mono(whites) if inks.mono && plain => return Ok(whites.iter().map(|white| inks.stored(u32::from(*white))).collect()),
@@ -68,8 +69,8 @@ pub(super) fn tile_cells(api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, 
     let words = match &tile.cells {
         Cells::Color(painting) => painting.words.clone(),
         Cells::Mono(cells) => {
-            let text = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, Gdi32Case::PaletteTextColor))?;
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
+            let text = target.color(gdi, api, attributes.text)?;
+            let back = target.color(gdi, api, attributes.background)?;
             tile::painted(cells, text, back)
         }
     };

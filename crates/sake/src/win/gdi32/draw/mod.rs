@@ -38,6 +38,7 @@ pub(crate) use self::pixel::draw_bitmap;
 pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -51,7 +52,6 @@ use super::entry::{hatch_raw, solid_raw};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::tile::{self, Reading};
 use super::wide;
-use super::Attributes;
 use self::inks::{Inks, tile_cells};
 use self::pixel::Mix;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
@@ -108,6 +108,21 @@ pub(super) struct Target {
     pub dc: DcState,
     pub pixels: Pixels,
     pub clip: Region,
+}
+
+impl Target {
+    /// COLORREF の、この描く先での色。
+    ///
+    /// # 契約
+    /// - 拒む: [`ColorRef::color`] の拒む COLORREF なら `End`
+    /// - 後: DC の選ぶパレットと画素の色表で求めた色 @test(sake::guests palrgb::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, &Gdi, &str, ColorRef) -> Result<Rgb, End>)]
+    pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
+        color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|case| unsupported(api, case))
+    }
 }
 
 /// DC と、その DC が描く画素。
@@ -359,12 +374,14 @@ fn cell_step(depth: Depth) -> u32 {
 /// - 拒む: 色表が空の 8 ビット以下の DIB、`device::mono_brush` と [`tile_cells`] の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら `solid_raw` と `hatch_raw` の番号)。白黒の装置のビットマップの一色は `device::mono_brush` の網かけ、模様は [`tile_cells`] の値
 /// - 失敗: 何も変えない
-fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Option<Pattern>, End> {
-    let inks = Inks::of(pixels);
+fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
+    let attributes = &target.dc.attributes;
+    let inks = Inks::of(&target.pixels);
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     let empty = unsupported(api, Gdi32Case::DibEmptyColorTable);
     Ok(Some(match brush {
         Brush::Solid(color) => {
+            let color = target.color(gdi, api, color)?;
             if inks.mono {
                 let [even, odd] = device::mono_brush(api, color)?;
                 Pattern::Checker([raw(even)?, raw(odd)?])
@@ -375,13 +392,13 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, pixels: &Pixels, attribut
         Brush::Hollow => return Ok(None),
         Brush::Hatch(color, style) => {
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
-            let [fore, back] = hatch_raw(color, back, inks.depth, inks.palette).ok_or(empty)?;
+            let back = target.color(gdi, api, attributes.background)?;
+            let [fore, back] = hatch_raw(target.color(gdi, api, color)?, back, inks.depth, inks.palette).ok_or(empty)?;
             Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin.used() }
         }
         Brush::Tile(handle) => {
             let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(api, tile, &inks, attributes)?, size: [tile.width, tile.height], origin: attributes.brush_origin.used(), depth: inks.depth }
+            Pattern::Tile { cells: tile_cells(gdi, api, tile, &inks, target)?, size: [tile.width, tile.height], origin: attributes.brush_origin.used(), depth: inks.depth }
         }
     }))
 }
@@ -575,7 +592,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         }
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(ctx.dll(), api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
+    let pat = if uses_pattern(code) { pattern(ctx.dll(), api, brush, target)? } else { Some(Pattern::Solid(0)) };
     let Some(pat) = pat else { return Ok(()) };
     if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
         // PATCOPY は転送先を参照しない。
@@ -606,7 +623,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
     if clipped.is_empty() {
         return Ok(());
     }
-    let Some(pat) = pattern(ctx.dll(), api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
+    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
         let pat = pat.laid(*part, Reading::of_rop2(mode))?;

@@ -360,9 +360,9 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -
         return Err(unsupported("GetObjectA", Gdi32Case::BrushSizeBelow8));
     }
     let words = match brush {
-        Brush::Solid(color) => [0, color.colorref(), 0],
+        Brush::Solid(color) => [0, color.word(), 0],
         Brush::Hollow => [1, 0, 0],
-        Brush::Hatch(color, style) => [2, color.colorref(), style],
+        Brush::Hatch(color, style) => [2, color.word(), style],
         // lbHatch は、窓の外のカーネルの物の番号 (0 でないことだけを測った)。
         Brush::Tile(handle) => [ctx.dll().tile(handle).map_or(0, |tile| tile.style), 0, handle.0],
     };

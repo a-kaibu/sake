@@ -309,6 +309,18 @@ fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
     }
 }
 
+/// 画面 `screen` の能力の `index` 番の答え。
+///
+/// # 契約
+/// - 後: 測った値を [`caps_on`] で画面の大きさに合わせた値。測った番号の外は 0 @test(sake::guests dibcaps::the_default_host_matches_windows) @kani(gdi_no_system_palette)
+///
+/// 篩型で絞らない: 番号はどの値でも (表に無ければ 0)
+#[flux_rs::spec(fn(Screen, i32) -> i32)]
+pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
+    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
+    caps_on(screen, index, value)
+}
+
 /// # 契約
 /// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
 /// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
@@ -331,8 +343,7 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Resul
     if index < MEASURED_CAPS.0 || index > MEASURED_CAPS.1 {
         return Err(unsupported(API, Gdi32Case::IndexOutsideMeasured));
     }
-    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
-    Ok(Reply::Return(caps_on(super::needs::screen(ctx), index, value).cast_unsigned()))
+    Ok(Reply::Return(told_cap(super::needs::screen(ctx), index).cast_unsigned()))
 }
 
 /// 白黒のビットマップのビット列: 行は 16 ビットへ揃えたバイト数、ビットは MSB 先で 1 は白。

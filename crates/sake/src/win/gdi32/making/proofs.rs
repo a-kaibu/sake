@@ -56,3 +56,23 @@ fn gdi_mono_white() {
         assert!(at >= found || far(table[at]) > far(table[found]));
     }
 }
+
+/// 上から下の DIB の見出しは、高さの符号だけを替えて真、他はそのままで偽。符号を替えられない高さと、高さに届かない見出しは拒む。長さ 13 までの全てのバイト列。
+#[kani::proof]
+#[kani::unwind(15)]
+fn gdi_upright_header() {
+    let before: [u8; 13] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= before.len());
+    let answer = super::upright(before[..len].to_vec());
+    let height = i32::from_le_bytes([before[8], before[9], before[10], before[11]]);
+    let refused = len < 12 || height == i32::MIN;
+    let Some((head, top_down)) = answer else {
+        assert!(refused);
+        return;
+    };
+    assert!(!refused && top_down == (height < 0) && head.len() == len);
+    let mut want = before;
+    want[8..12].copy_from_slice(&height.wrapping_abs().to_le_bytes());
+    assert!(top_down && head[..] == want[..len] || !top_down && head[..] == before[..len]);
+}

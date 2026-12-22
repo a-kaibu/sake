@@ -324,6 +324,26 @@ pub(super) fn whitest(table: &[[u8; 4]]) -> usize {
     found
 }
 
+/// 見出しの高さの位置。
+const HEIGHT: usize = 8;
+
+/// 上から下の DIB の見出しなら、高さを正にした見出しと真。
+///
+/// # 契約
+/// - 拒む: 高さの欄に届かないか、符号を替えられない高さなら `None`
+/// - 後: 高さが負なら符号を替えた見出しと真、他は見出しのままと偽 @kani(gdi_upright_header)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Vec<u8>) -> Option<(Vec<u8>, bool)>)]
+pub(in crate::win::gdi32) fn upright(mut head: Vec<u8>) -> Option<(Vec<u8>, bool)> {
+    let field = head.get_mut(HEIGHT..)?.first_chunk_mut::<4>()?;
+    let height = i32::from_le_bytes(*field);
+    if height < 0 {
+        *field = height.checked_neg()?.to_le_bytes();
+    }
+    Some((head, height < 0))
+}
+
 /// CBM_INIT の DIB を読んで、`format` の幅 × 高さの画素にする。
 ///
 /// # 契約
@@ -340,10 +360,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
         head = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), INFO_MASKS).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     }
     // 負の高さは上の行からの並び。符号を外して同じに読み、行を裏返す。
-    let signed = header_word(&head, 8).cast_signed();
-    if let Some(slot) = head.get_mut(8..12) {
-        slot.copy_from_slice(&signed.unsigned_abs().to_le_bytes());
-    }
+    let (head, top_down) = upright(head).ok_or(unsupported(api, Gdi32Case::PackedSize))?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown => return Err(unsupported(api, Gdi32Case::PackedSize)),
@@ -375,7 +392,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
             *color = if white && !unused { device::WHITE } else { device::BLACK };
         }
     }
-    if signed < 0 {
+    if top_down {
         pixels = pixels.flipped(host_len(width));
     }
     if format == Format::Mono {

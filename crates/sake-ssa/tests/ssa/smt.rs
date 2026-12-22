@@ -3,15 +3,16 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, State, Step, Stop, Un, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
+use sake_ssa::isa::Isa;
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
-use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
+use sake_ssa::smt::{equivalence, outcome};
 
-use super::harness::{CODE, Rng, case, sse_case, stack_case, z3};
+use super::harness::{CODE, case, length, sse_case, stack_case, z3};
 
 /// 組ごとに問い `query` を作り、全ての問いが `unsat` と答えられる (違えば組の名前と `broken` を書く)。
-fn all_unsat<E: core::fmt::Debug>(pairs: &[(String, Block, Block)], query: fn(&Block, &Block) -> Result<String, E>, broken: &str) {
+pub(super) fn all_unsat<M: Isa, E: core::fmt::Debug>(pairs: &[(String, Block<M>, Block<M>)], query: fn(&Block<M>, &Block<M>) -> Result<String, E>, broken: &str) {
     let queries: Vec<String> = pairs.iter().map(|(_, a, b)| query(a, b).unwrap()).collect();
     let answers = z3(&queries);
     assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
@@ -21,17 +22,15 @@ fn all_unsat<E: core::fmt::Debug>(pairs: &[(String, Block, Block)], query: fn(&B
 }
 
 /// 全ての問いが `unsat` (同値) と答えられる。
-fn all_equivalent(pairs: &[(String, Block, Block)]) {
+pub(super) fn all_equivalent<M: Isa>(pairs: &[(String, Block<M>, Block<M>)]) {
     all_unsat(pairs, equivalence, "簡約の前後が同値でない");
 }
 
-/// 無作為な命令の列のブロックで、簡約の前後は同値である。
-#[test]
-fn simplify_is_equivalent_on_random_blocks() {
-    let pairs: Vec<(String, Block, Block)> = (0..100u64)
+/// 種 `seeds` ごとに `block_of` が作るブロックの、簡約の前後は同値である。
+pub(super) fn simplify_is_equivalent<M: Isa>(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block<M>) {
+    let pairs: Vec<(String, Block<M>, Block<M>)> = seeds
         .map(|seed| {
-            let case = case(seed.wrapping_add(10_000), 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
-            let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+            let block = block_of(seed);
             let simple = simplify(&block);
             (format!("種 {seed}"), block, simple)
         })
@@ -39,10 +38,19 @@ fn simplify_is_equivalent_on_random_blocks() {
     all_equivalent(&pairs);
 }
 
+/// 無作為な命令の列のブロックで、簡約の前後は同値である。
+#[test]
+fn simplify_is_equivalent_on_random_blocks() {
+    simplify_is_equivalent(0..100, |seed| {
+        let case = case(seed.wrapping_add(10_000), length(seed, 16));
+        lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX)
+    });
+}
+
 /// SSE の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
-    rewrites_hold(0..100, |seed| sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap())).ram);
+    rewrites_hold(0..100, |seed| sse_case(seed.wrapping_add(50_000), length(seed, 10)).ram);
 }
 
 /// 種 `seeds` の命令の列 (`ram_of` の命令の領域) を持ち上げたブロックで、簡約の前後は同値であり、重複ロードの削減の
@@ -325,71 +333,6 @@ fn wrong_memory_transformations_are_found(seeds: core::ops::Range<u64>) {
     assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
 }
 
-/// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。
-fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
-    let after = State { regs: [value; 8], flags: value, eip: value };
-    Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None }], stop: Stop::Branch }
-}
-
-/// 定数を計算するブロック `computed` が値 `result` の定数と同値で (`unsat`)、1 違う定数とは同値でない (`sat`)
-/// ことを問う二つの問いと、その答え (名前 `label`) を足す。
-fn ask_constant(queries: &mut Vec<String>, expected: &mut Vec<String>, computed: &Block, result: u32, label: &str) {
-    for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
-        queries.push(equivalence(computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
-        expected.push(format!("{label} = {value:#x}: {answer}"));
-    }
-}
-
-/// 問いの式の意味は実行 (Bin::apply、Un::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
-/// 1 違う定数は同値でない。
-#[test]
-fn smt_operations_mean_what_eval_computes() {
-    let mut rng = Rng::new(3);
-    let mut queries = Vec::new();
-    let mut expected = Vec::new();
-    for round in 0..40u32 {
-        for op in Bin::ALL {
-            let a = rng.word();
-            // シフトの量が 32 以上の場合も含める。
-            let b = if round % 4 == 0 { u32::try_from(rng.below(64)).unwrap() } else { rng.word() };
-            let result = op.apply(a, b);
-            let computed = constant_block(vec![Node::Const(a), Node::Const(b), Node::Bin(op, Value(0), Value(1))], Value(2));
-            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {a:#x} {b:#x}"));
-        }
-        for op in Un::ALL {
-            // 0 と、上下に 0 のビットが 0 から 32 個続く値。
-            let by = u32::try_from(rng.below(33)).unwrap();
-            let a = if round % 2 == 0 { rng.word().checked_shl(by).unwrap_or(0) } else { rng.word().checked_shr(by).unwrap_or(0) };
-            let result = op.apply(a);
-            let computed = constant_block(vec![Node::Const(a), Node::Un(op, Value(0))], Value(1));
-            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {a:#x}"));
-        }
-        for op in Wide::ALL {
-            // 0 で割る、商が収まらない (上位が除数以上、-2^63 / -1)、収まる (上位が小さい) 場合を回す。
-            let (hi, lo, divisor) = match round % 5 {
-                0 => (rng.word(), rng.word(), 0),
-                1 => (0x8000_0000, 0, u32::MAX),
-                2 => (rng.word() >> 16, rng.word(), rng.word() | 0x1_0000),
-                3 => (u32::MAX, rng.word() | 0x8000_0000, rng.word() | 1),
-                _ => (rng.word(), rng.word(), rng.word()),
-            };
-            let result = op.apply(hi, lo, divisor);
-            let computed = constant_block(vec![Node::Const(hi), Node::Const(lo), Node::Const(divisor), Node::Wide(op, Value(0), Value(1), Value(2))], Value(3));
-            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {hi:#x}:{lo:#x} / {divisor:#x}"));
-        }
-        let (c, a, b) = (u32::try_from(rng.below(2)).unwrap(), rng.word(), rng.word());
-        let picked = if c != 0 { a } else { b };
-        let select = constant_block(vec![Node::Const(c), Node::Const(a), Node::Const(b), Node::Select(Value(0), Value(1), Value(2))], Value(3));
-        queries.push(equivalence(&select, &constant_block(vec![Node::Const(picked)], Value(0))).unwrap());
-        expected.push(format!("select {c} {a:#x} {b:#x}: unsat"));
-    }
-    let answers = z3(&queries);
-    assert_eq!(answers.len(), expected.len());
-    for (answer, expected) in answers.iter().zip(&expected) {
-        assert!(expected.ends_with(answer.as_str()), "{expected} のはずが {answer}");
-    }
-}
-
 /// 問いは違いを見逃さない: statepoint のフラグ・書き込む値・読み出しの幅を変えたブロックは、同値でない。
 #[test]
 fn smt_finds_a_wrong_transformation() {
@@ -428,159 +371,3 @@ fn smt_finds_a_wrong_transformation() {
 }
 
 
-/// 右シフトの簡約: `(y << c) >> c` は `y` が左へ溢れないときだけ `y` に、`((x & !b) | (y << c)) >> c & k` は
-/// `y` の側だけに縮む。溢れる場合も含めて簡約の前後は同値で、溢れないときはシフトが残らない。
-#[test]
-fn shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows() {
-    let mut rng = Rng::new(7);
-    let mut pairs = Vec::new();
-    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
-    let ecx = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Ecx));
-    for round in 0..64u32 {
-        let c = u32::try_from(rng.below(32)).unwrap();
-        // 上に 0 が c - 1・c・c + 1 個並ぶ値 (溢れる境目の両側)。
-        let zeros = match round % 3 {
-            0 => c.saturating_sub(1),
-            1 => c,
-            _ => c.saturating_add(1).min(31),
-        };
-        let m = (rng.word() | 0x8000_0000).wrapping_shr(zeros) | 1;
-        let fits = m.leading_zeros() >= c;
-        // (eax & m) << c >> c
-        let back = constant_block(
-            vec![eax, Node::Const(m), Node::Bin(Bin::And, Value(0), Value(1)), Node::Const(c), Node::Bin(Bin::Shl, Value(2), Value(3)), Node::Bin(Bin::Shr, Value(4), Value(3))],
-            Value(5),
-        );
-        // フラグの合成と同じ形: eax の c 番目のビットを ecx の最下位ビットで置き換え、それを右シフトで読む。
-        let bit = 1u32.wrapping_shl(c);
-        let field = constant_block(
-            vec![
-                eax,
-                ecx,
-                Node::Const(1),
-                Node::Bin(Bin::And, Value(1), Value(2)),
-                Node::Const(c),
-                Node::Bin(Bin::Shl, Value(3), Value(4)),
-                Node::Const(!bit),
-                Node::Bin(Bin::And, Value(0), Value(6)),
-                Node::Bin(Bin::Or, Value(7), Value(5)),
-                Node::Bin(Bin::Shr, Value(8), Value(4)),
-                Node::Bin(Bin::And, Value(9), Value(2)),
-            ],
-            Value(10),
-        );
-        for (name, block, gone) in [("戻すシフト", back, fits), ("欄の読み出し", field, true)] {
-            let simple = simplify(&block);
-            let shifts = simple.nodes.iter().filter(|node| matches!(node, Node::Bin(Bin::Shl | Bin::Shr, ..))).count();
-            assert_eq!(shifts == 0, gone, "{name} {round}: c={c} m={m:#x} {:?}", simple.nodes);
-            pairs.push((format!("{name} {round} c={c} m={m:#x}"), block, simple));
-        }
-    }
-    all_equivalent(&pairs);
-}
-
-/// 定数で割る、被除数が 32 ビットに収まる割り算 (符号なしは上位 0、符号つきは上位が下位の符号の続き) を `op` で問う
-/// ブロック: 入口の EAX を被除数にする。
-fn narrow_division(op: Wide, divisor: u32) -> Block {
-    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
-    let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
-    let hi = if signed { Node::Bin(Bin::Sar, Value(0), Value(1)) } else { Node::Const(0) };
-    constant_block(vec![eax, Node::Const(31), hi, Node::Const(divisor), Node::Wide(op, Value(2), Value(0), Value(3))], Value(4))
-}
-
-/// CDQ の形 `0 - ((x >> 31) & 1)` (と `0 - (x >> 31)`) は、簡約で `x` の 31 の算術シフトになり、前後は同値。
-/// 31 でない量の論理シフトは置き換えない。
-#[test]
-fn a_negated_sign_bit_is_an_arithmetic_shift() {
-    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
-    let mut pairs = Vec::new();
-    for (shift, masked) in [(31u32, true), (31, false), (63, false), (30, false), (30, true)] {
-        let mut nodes = vec![eax, Node::Const(shift), Node::Bin(Bin::Shr, Value(0), Value(1)), Node::Const(1), Node::Bin(Bin::And, Value(2), Value(3)), Node::Const(0)];
-        let sign = if masked { Value(4) } else { Value(2) };
-        nodes.push(Node::Bin(Bin::Sub, Value(5), sign));
-        let block = constant_block(nodes, Value(6));
-        let simple = simplify(&block);
-        let sar = simple.nodes.iter().any(|node| matches!(node, Node::Bin(Bin::Sar, ..)));
-        assert_eq!(sar, shift % 32 == 31, "{shift} {masked}: {:?}", simple.nodes);
-        pairs.push((format!("{shift} {masked}"), block, simple));
-    }
-    all_equivalent(&pairs);
-}
-
-/// 商のブロック `block` (statepoint の値が商、入口の EAX が被除数) に、余り `EAX - 商 × divisor` を足したブロック。
-fn then_remainder(block: &Block, divisor: u32) -> Block {
-    let mut block = block.clone();
-    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
-    let n = Value(u32::try_from(block.nodes.iter().position(|node| *node == eax).unwrap()).unwrap());
-    let quotient = block.steps[0].after.flags;
-    let at = u32::try_from(block.nodes.len()).unwrap();
-    block.nodes.extend([Node::Const(divisor), Node::Bin(Bin::Mul, quotient, Value(at)), Node::Bin(Bin::Sub, n, Value(at.wrapping_add(1)))]);
-    let remainder = Value(at.wrapping_add(2));
-    let after = State { regs: [remainder; 8], flags: remainder, eip: remainder };
-    block.steps[0].after = after;
-    block
-}
-
-/// 定数で割る DIV・IDIV (被除数が 32 ビットに収まる形) は、簡約で掛け算とシフトになり (割り算が残らない)、どの
-/// 被除数でも割り算と同じ値になる: 境目と無作為な被除数を実行して比べ、一部の除数は z3 で全ての被除数について
-/// 確かめる。0 で割るものと、符号つきで -1 で割るもの (-2^31 / -1 が #DE) は割り算のまま残る。
-#[test]
-fn constant_divisions_become_multiplications() {
-    let mut rng = Rng::new(11);
-    let edges = [0u32, 1, 2, 3, 7, 10, 100, 641, 1000, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFF_FFFE, 0x7FFF_FFFF, 0x8000_0000, 0x8000_0001, 0xFFFF_FFFE, 0xFFFF_FFFF];
-    let mut divisors: Vec<u32> = (0..=64u32).chain(edges).collect();
-    for _ in 0..64 {
-        divisors.push(rng.word() >> rng.below(32));
-        divisors.push(rng.word() >> rng.below(32) | 0x8000_0000);
-    }
-    divisors.extend((1..=64u32).map(u32::wrapping_neg));
-    let mut pairs = Vec::new();
-    for divisor in divisors.iter().copied() {
-        for op in Wide::ALL {
-            let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
-            let block = narrow_division(op, divisor);
-            let simple = simplify(&block);
-            let kept = divisor == 0 || (signed && divisor == u32::MAX);
-            let divides = simple.nodes.iter().any(|node| matches!(node, Node::Wide(..)));
-            assert_eq!(divides, kept, "{op:?} {divisor:#x}: {:?}", simple.nodes);
-            for round in 0..256 {
-                let n = match round {
-                    0..19 => edges[round],
-                    19..38 => edges[round - 19].wrapping_neg(),
-                    _ => rng.word(),
-                };
-                let hi = if signed { (n.cast_signed() >> 31).cast_unsigned() } else { 0 };
-                let mut cpu = sake_cpu::Cpu::new(CODE);
-                cpu.set_reg(sake_cpu::Reg::Eax, n);
-                let ran = sake_ssa::eval::eval(&simple, &cpu, &mut sake_harness::Code { base: CODE, bytes: &[] }).unwrap();
-                assert_eq!(ran.cpu.reg(sake_cpu::Reg::Eax), op.apply(hi, n, divisor), "{op:?} {n:#x} / {divisor:#x}");
-            }
-            // z3 で全ての被除数について確かめる (定数を掛け・割るだけなので整数の線形算術の問いにする)。余りは、
-            // 置き換えた式が「被除数 - 置き換えた商 × 除数」であることを確かめ、商の同値と合わせて示す (余りの
-            // 定義は被除数 - 商 × 除数そのもの)。余りの式を元の割り算と直に比べる問いは、符号つきで 10 秒を超える。
-            let quotient = match op {
-                Wide::RemU => Some(Wide::DivU),
-                Wide::RemS => Some(Wide::DivS),
-                Wide::DivU | Wide::DivS | Wide::OverU | Wide::OverS => None,
-            };
-            match quotient {
-                Some(div) if !kept => {
-                    pairs.push((format!("{op:?} {divisor:#x}"), simple, then_remainder(&simplify(&narrow_division(div, divisor)), divisor)));
-                }
-                Some(_) | None => pairs.push((format!("{op:?} {divisor:#x}"), block, simple)),
-            }
-        }
-    }
-    all_unsat(&pairs, linear_equivalence, "割り算と置き換えた式が同値でない");
-    // 問いは誤りを見つける: 掛ける数を 1 ずらした式は、どの除数でも同値でない。
-    let mut wrong = Vec::new();
-    for divisor in [3u32, 7, 10, 641, 1000, 0x7FFF_FFFF] {
-        let block = narrow_division(Wide::DivU, divisor);
-        let mut simple = simplify(&block);
-        let magic = sake_ssa::simplify::unsigned_magic(divisor).unwrap();
-        let at = simple.nodes.iter().position(|node| *node == Node::Const(magic.multiplier)).unwrap();
-        simple.nodes[at] = Node::Const(magic.multiplier.wrapping_sub(1));
-        wrong.push(linear_equivalence(&block, &simple).unwrap());
-    }
-    assert!(z3(&wrong).iter().all(|answer| answer == "sat"), "掛ける数をずらした式を同値と答えた");
-}

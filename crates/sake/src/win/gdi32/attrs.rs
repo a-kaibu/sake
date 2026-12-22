@@ -81,9 +81,9 @@ enum Point {
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
-        Value::Background => &mut attributes.background,
+        Value::Background => &mut attributes.background.0,
         Value::Mode => &mut attributes.mode,
-        Value::Text => &mut attributes.text,
+        Value::Text => &mut attributes.text.0,
         Value::Stretch => &mut attributes.stretch,
         Value::Polyfill => &mut attributes.polyfill,
         Value::Rop2 => &mut attributes.rop2,
@@ -162,9 +162,9 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
 #[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
 const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
-        Value::Background => &attributes.background,
+        Value::Background => &attributes.background.0,
         Value::Mode => &attributes.mode,
-        Value::Text => &attributes.text,
+        Value::Text => &attributes.text.0,
         Value::Stretch => &attributes.stretch,
         Value::Polyfill => &attributes.polyfill,
         Value::Rop2 => &attributes.rop2,
@@ -417,8 +417,8 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 }
 
 /// # 契約
-/// - 拒む: BS_SOLID と BS_NULL 以外の形、PALETTEINDEX・PALETTERGB の色なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: BS_SOLID はその色の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 拒む: BS_SOLID と BS_NULL 以外の形なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: BS_SOLID はその COLORREF (上の 8 ビットも) の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -431,7 +431,7 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result
         Err(reply) => return Ok(reply),
     };
     match style {
-        BS_SOLID => solid_brush(ctx, API, color),
+        BS_SOLID => solid_brush(ctx, color),
         BS_NULL => Ok(Reply::Return(ctx.dll().stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, Gdi32Case::OtherBrushStyle)),
     }

@@ -1,12 +1,13 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, lend, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, drop_ref, lend, read_in, read_rect, read_words, retain, surface, write_out, write_words};
 use super::super::blit::Transfer;
+use super::super::life::{make, rendering};
 use super::super::surface::copy as copy_surface;
-use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, STATE_DEFAULTS};
+use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, state_default};
 use super::super::{Device7 as Device7State, Kind, Rasterizer};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, any_device7, d3d7_device, device7, device7_mut, mat_mul};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, any_device7, any_device7_mut, d3d7_device, device7, device7_mut, mat_mul, measured7};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -63,9 +64,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
         return Ok(Reply::Return(error));
     }
     retain(ctx, API, surface)?;
-    // 実機: 装置の作成で IDirect3D7 の参照は増えない — 本体の持つ参照だけが残る
-    // (d3dver.golden — 装置を作らなくても d3d7-rel は 1 を返す)。
-    let mut states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
+    let mut states = core::array::from_fn(|index| state_default(rasterizer, index).unwrap_or(0));
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
     let has_zbuf = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
         Some(Kind::Surface(target)) => target.zbuf.is_some(),
@@ -76,9 +75,8 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     }
     let viewport = initial_viewport(ctx, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { rasterizer, device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
-    let addr = new_object(ctx, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
-    adopt(ctx, API, device)?;
+    let kind = Kind::Device7(Box::new(Device7State { rasterizer, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
+    let addr = make(ctx, API, rendering(device, rasterizer), &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -97,14 +95,13 @@ pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
     let index = usize::try_from(st).unwrap_or(usize::MAX);
     if index >= 256 {
         // 実機: 表より大きいステートへの書き込みは無視して DD_OK (d3d7dev.golden の set999)。
-        device7(ctx.dll(), API, this)?;
+        measured7(ctx.dll(), API, this)?;
         return Ok(Reply::Return(DD_OK));
     }
-    if STATE_DEFAULTS.get(index).copied().flatten().is_none() {
-        device7(ctx.dll(), API, this)?;
+    if state_default(measured7(ctx.dll(), API, this)?.rasterizer, index).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
+    let dev = any_device7_mut(ctx.dll_mut(), API, this)?;
     if let Some(recording) = dev.recording.as_mut() {
         // 実機: 録画の間は装置に効かずブロックにだけ録られる (d3d7sb.golden の sb-mid — 録画の最中も 0)
         if let Some((_, slot)) = recording.iter_mut().find(|(at, _)| *at == st) {
@@ -131,17 +128,34 @@ pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderState";
     let index = usize::try_from(st).unwrap_or(usize::MAX);
-    if index >= 256 || STATE_DEFAULTS.get(index).copied().flatten().is_none() {
-        device7(ctx.dll(), API, this)?;
+    let dev = measured7(ctx.dll(), API, this)?;
+    if state_default(dev.rasterizer, index).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let dev = device7(ctx.dll(), API, this)?;
     let mut value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
     if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf.is_none() {
         value = 0;
     }
     write_out(ctx, API, out, &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
+}
+
+/// シーンの中か `inside` から、BeginScene (`begin`) か EndScene の後にシーンの中かと、答え。
+///
+/// # 契約
+/// - 後: 中と外が変わるなら DD_OK、変わらなければ D3DERR_SCENE_IN_SCENE か D3DERR_SCENE_NOT_IN_SCENE。いつも `begin` の側になる @kani(ddraw_scenes_open_and_close)
+///
+/// 篩型で絞らない: 四つの組のどれでも (選ぶだけ)
+#[flux_rs::spec(fn(bool, bool) -> (bool, u32))]
+pub(in crate::win::ddraw) const fn scene(inside: bool, begin: bool) -> (bool, u32) {
+    const D3DERR_SCENE_IN_SCENE: u32 = 0x8876_02f8;
+    const D3DERR_SCENE_NOT_IN_SCENE: u32 = 0x8876_02f9;
+    let answer = match (inside, begin) {
+        (true, true) => D3DERR_SCENE_IN_SCENE,
+        (false, false) => D3DERR_SCENE_NOT_IN_SCENE,
+        (true, false) | (false, true) => DD_OK,
+    };
+    (begin, answer)
 }
 
 /// # 契約
@@ -155,13 +169,11 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::BeginScene";
-    const D3DERR_SCENE_IN_SCENE: u32 = 0x8876_02f8;
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    if dev.in_scene {
-        return Ok(Reply::Return(D3DERR_SCENE_IN_SCENE));
-    }
-    dev.in_scene = true;
-    Ok(Reply::Return(DD_OK))
+    measured7(ctx.dll(), API, this)?;
+    let dev = any_device7_mut(ctx.dll_mut(), API, this)?;
+    let (inside, answer) = scene(dev.in_scene, true);
+    dev.in_scene = inside;
+    Ok(Reply::Return(answer))
 }
 
 /// # 契約
@@ -175,13 +187,11 @@ pub(in crate::win::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): 
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::EndScene";
-    const D3DERR_SCENE_NOT_IN_SCENE: u32 = 0x8876_02f9;
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    if !dev.in_scene {
-        return Ok(Reply::Return(D3DERR_SCENE_NOT_IN_SCENE));
-    }
-    dev.in_scene = false;
-    Ok(Reply::Return(DD_OK))
+    measured7(ctx.dll(), API, this)?;
+    let dev = any_device7_mut(ctx.dll_mut(), API, this)?;
+    let (inside, answer) = scene(dev.in_scene, false);
+    dev.in_scene = inside;
+    Ok(Reply::Return(answer))
 }
 
 /// # 契約

@@ -7,9 +7,20 @@
 //!   する (出力を `| tee` に通すと、失敗しても空の答えで成功し、後のジョブが黙って飛ぶ)。
 //! - 変更の起点 (`CHECK_BASE`) を読む検査のジョブは、その前に scripts/ci/check-base.sh で起点を決める。PR と push の他の run
 //!   では空で、検査は空なら全てを走らせる。
-//! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、全てを走らせる run だけが一から作って残す。
+//! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、main の run が毎回残す。毎朝の run だけが残すと、
+//!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
+//! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
+//!   消されて PR が一から作り直した (2026-12-22、78 秒)。
+//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作る。
+//! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
+//!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
-//! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。
+//! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
+//!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
+//! - Flux は、変えていないソースの篩型を信じて (`-Finclude-trusted`) 使う。外すだけでは、変えたソースが他の crate の項目を使うと
+//!   誤りになる。
+//! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
+//!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
@@ -31,22 +42,51 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
 ];
 /// 途中結果を引き継ぐジョブ。
-const KEPT: [&str; 3] = ["lint", "test", "windows"];
+const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
+/// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
+const RARE: [&str; 2] = [
+    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|kikizake\\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
+    "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+];
+/// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
+const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
+/// 残す前に、試験の実行ファイルを消す。
+const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
+/// 選んだ試験のある crate だけを作る。
+const PICKED: [(&str, &str); 2] = [
+    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", f\"--test={name}\" if name else \"--lib\"}\n"),
+    ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/packages\"\n"),
+];
+/// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
+const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
+const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
+/// ファイルごとに持ち運ぶ時刻。
+const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] for path in ";
 /// scope の答えを出す段。失敗をそのまま段の失敗にする。
 const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
+/// Flux が、変えていないソースの篩型を信じる旗。
+const TRUSTED: &str = "[f\"-Finclude-trusted=glob:{path}\" for path in trusted]";
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
 /// 毎朝 5:43 JST (日曜は週次)。
 const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
+/// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
+const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
 /// 毎朝の run の繋がり: (行, 切れると起きること)。
-const NIGHTLY_LINES: [(&str, &str); 6] = [
+const NIGHTLY_LINES: [(&str, &str); 8] = [
     (MORNING, "毎朝 5:43 JST に走らない"),
     ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
     ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
     ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
-    ("    needs: [checks, map, maps, plan, mutants_diff]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
+    ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
+/// PR の起点は、試す合流のコミットの main の側の親。
+const MERGED_ONTO: &str = "    pull_request) base=\"$(git rev-parse --verify \"HEAD^2^{commit}\" > /dev/null && git rev-parse \"HEAD^1\")\" ;;\n";
+/// イベントが知らせる合流先。PR を開いた後の main を含まないことがある。
+const STALE_BASE: &str = "pull_request.base.sha";
 /// PR と push の他の run の起点は空。
 const EVERYTHING: &str = "    *) base=\"\" ;;\n";
 /// Windows でだけ作られる製品のコードを置ける所。
@@ -103,21 +143,41 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     for name in KEPT {
         let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
-        let key = format!("          restore-keys: built-{name}-\n");
-        let save = format!("          key: built-{name}-${{{{ github.run_id }}}}\n");
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n", " -B scripts/ci/build_cache.py keep\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@", &save];
+        let key = format!("          restore-keys: target-{name}-\n");
+        let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", TRIMMED, SAVED, &save];
         if !in_order(job(ci, name), &steps) {
-            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・残す (keep、全てを走らせる run だけ) の順でない"));
+            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
+        }
+    }
+    if !repo.text(BUILD_CACHE).contains(SEEN) {
+        report.add(BUILD_CACHE, 1, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)");
+    }
+    if !repo.text(BUILD_CACHE).contains(NO_LTO) {
+        report.add(BUILD_CACHE, 1, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)");
+    }
+    for (path, line) in PICKED {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
         }
     }
     if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
+    }
+    if !repo.text(AFFECTED).contains(TRUSTED) {
+        report.add(AFFECTED, 1, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)");
+    }
+    if RARE.iter().any(|line| !repo.text(AFFECTED).contains(line)) {
+        report.add(AFFECTED, 1, "性能のゲートと体験版を、その基準・台本・測る仕掛けを変えたときだけに限っていない (製品の変更の影響は毎朝の run が確かめる)");
     }
     if !ci.contains(SELF_TESTS) {
         report.add(CI, 1, "CI が検査の選び方の自己試験を走らせていない");
     }
     if !repo.text(CHECK_BASE).contains(EVERYTHING) {
         report.add(CHECK_BASE, 1, "PR と push の他の run で起点を空にしない (毎朝の run が全てを走らせない)");
+    }
+    if !repo.text(CHECK_BASE).contains(MERGED_ONTO) || ci.contains(STALE_BASE) {
+        report.add(CHECK_BASE, 1, format!("PR の起点が、試す合流のコミットの main の側の親でない ({STALE_BASE} は PR を開いたときの古い main のことがあり、他の PR の変更まで確かめ直す)"));
     }
     let nightly = repo.text(NIGHTLY);
     for (line, why) in NIGHTLY_LINES {
@@ -145,25 +205,37 @@ fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
 pub(crate) const RULE: Rule = Rule {
     id: "changed-only",
     kind: crate::Kind::Structure,
-    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は時刻を直してから使って全てを走らせる run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: 性能のゲートと体験版はその基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせ、ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
     check: changed_only,
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
         |repo| repo.edit(CI, |text| text.replace(" && needs.scope.outputs.windows == 'true'", "")),
         |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(&format!(" + {TRUSTED}"), "")),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
         |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("affected.py windows", "affected.py jobs")),
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
+        |repo| in_job(repo, "test", TRIMMED, " --version\n"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
-        |repo| in_job(repo, "test", "\"!cancelled() && env.CHECK_BASE == ''\"", "\"!cancelled()\""),
+        |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("{f\"--package={binary.partition('::')[0]}\", ", "{\"--workspace\", ")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("mapfile -t packages < ", "mapfile -t -O 1 packages < ")),
         |repo| in_job(repo, "windows", UTF8, ""),
+        |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
+        |repo| repo.edit(CHECK_BASE, |text| text.replace(MERGED_ONTO, "    pull_request) base=\"$PR_BASE\" ;;\n")),
+        |repo| in_job(repo, "test", "          PUSH_BEFORE: ", "          PR_BASE: ${{ github.event.pull_request.base.sha }}\n          PUSH_BEFORE: "),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
         |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(windows)]\nfn only_there() {}"),

@@ -42,16 +42,24 @@ fn view_accesses_follow_the_measured_table() {
             3 => SectionProtect::ExecuteRead,
             _ => SectionProtect::ExecuteReadWrite,
         };
-        let rights = if kani::any() { SectionRights::All } else { SectionRights::Read };
+        let rights = match kani::any::<u8>() % 4 {
+            0 => SectionRights::All,
+            1 => SectionRights::Read,
+            2 => SectionRights::Write,
+            _ => SectionRights::ReadWrite,
+        };
         if allowed(section, rights, kind) == Allowed::Yes {
             assert!(!write || matches!(section, SectionProtect::ReadWrite | SectionProtect::ExecuteReadWrite));
             assert!(!kind.prot().allows(kome::Access::Execute) || matches!(section, SectionProtect::ExecuteRead | SectionProtect::ExecuteReadWrite));
-            assert!(!write || rights == SectionRights::All);
+            assert!(!write || rights != SectionRights::Read);
+            assert!(write || rights != SectionRights::Write);
         }
         assert_eq!(kind.value().count_ones(), 1);
     }
     if let Some(rights) = open_rights(access) {
         assert_eq!(rights == SectionRights::All, access == 0xF_001F);
+        assert_eq!(rights == SectionRights::Write, access == 0x2);
+        assert_eq!(rights == SectionRights::ReadWrite, access == 0x6);
     }
 }
 

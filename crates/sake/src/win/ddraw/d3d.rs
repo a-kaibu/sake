@@ -4,9 +4,10 @@
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
 mod clip;
-mod device;
+pub(super) mod device;
 mod draw;
 mod enumerate;
+pub(super) mod hal;
 mod render;
 mod stateblock;
 mod strided;
@@ -48,6 +49,23 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+}
+
+/// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
+///
+/// # 契約
+/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、T&L HAL の装置なら `End`
+/// - 後: 装置の状態への参照
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
+pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+    let device = any_device7(ddraw, api, this)?;
+    match device.rasterizer {
+        Rasterizer::Rgb | Rasterizer::Hal => Ok(device),
+        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+    }
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
@@ -175,7 +193,7 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32; 16], &[u32; 16]) -> [u32; 16])]
-pub(super) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
+pub(in crate::win) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
     let mut collected = Vec::with_capacity(16);
     for row in a.as_chunks::<4>().0 {
         for j in 0..4usize {

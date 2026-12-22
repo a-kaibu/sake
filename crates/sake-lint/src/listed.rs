@@ -34,7 +34,7 @@ pub fn all_listed(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 単項演算の一覧を手で書き、別の種類を二度書く。
 fn hand_written_un(repo: &mut Repo) {
-    repo.edit("crates/sake-ssa/src/ir.rs", |text| text.replacen("impl Un {\n", "impl Un {\n    /// 全ての演算。\n    pub const ALL: [Un; 2] = [Un::Ctz, Un::Ctz];\n\n", 1));
+    repo.edit("crates/sake-ssa/src/ir/ops.rs", |text| text.replacen("impl Un {\n", "impl Un {\n    /// 全ての演算。\n    pub const ALL: [Un; 2] = [Un::Ctz, Un::Ctz];\n\n", 1));
 }
 
 /// 自己試験: 持ち上げない種類の一覧を手で書く。

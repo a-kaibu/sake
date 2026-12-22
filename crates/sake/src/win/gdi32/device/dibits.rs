@@ -50,11 +50,11 @@ impl<'a> From<&'a Dib> for Image<'a> {
 }
 
 /// # 契約
-/// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets)
+/// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets) @kani(gdi_dibits_rows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Direction, Layout, u32, u32, u32) -> (u32, u32))]
-fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
+pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
     let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
     (count, rows)
@@ -143,7 +143,7 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &str, &Image, Direction, u32) -> Result<(Layout, Vec<Quad>), End>)]
-fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<'_>, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
+fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Image<'_>, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
     let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
@@ -153,7 +153,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<
     let format = header_word(&header, 12);
     let compression = header_word(&header, 16);
     let bad_format = unsupported(api, Gdi32Case::FormMismatch);
-    if width != dib.layout.width() || format & 0xffff != 1 {
+    if width != image.layout.width() || format & 0xffff != 1 {
         return Err(bad_format);
     }
     if height == 0 {
@@ -163,7 +163,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<
     let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
-            Some(if dib.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
+            Some(if image.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
         }
         (BI_BITFIELDS, 16) => {
             let bytes = abi::read_vec(process, env, Va::new(table), 12).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
@@ -180,8 +180,8 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<
     let layout = depth.and_then(|d| Layout::new(width.cast_signed(), height, d)).ok_or(bad_format)?;
     let depth = layout.depth();
     let (from, to) = match direction {
-        Direction::Read => (dib.layout.depth(), depth),
-        Direction::Write => (depth, dib.layout.depth()),
+        Direction::Read => (image.layout.depth(), depth),
+        Direction::Write => (depth, image.layout.depth()),
     };
     if direction == Direction::Read && from.bits() > 8 && to == Depth::Indexed8 {
         return Err(unsupported(api, Gdi32Case::TrueColorTo8BitPalette));
@@ -197,7 +197,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<
             let bytes = abi::read_vec(process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         } else {
-            let mut colors = if depth == dib.layout.depth() { dib.palette.to_vec() } else { default_table(host_len(cap)) };
+            let mut colors = if depth == image.layout.depth() { image.palette.to_vec() } else { default_table(host_len(cap)) };
             colors.truncate(host_len(count));
             colors
         }
@@ -211,20 +211,18 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<
 }
 
 /// DIB の走査線の片側。
-struct Plane<'a> {
+struct Plane {
     /// 画素の先頭。
     bits: u32,
     /// 行の幅、形式と向き。
     layout: Layout,
-    /// 色表。
-    palette: &'a [Quad],
     /// メモリに並ぶ行数。
     rows: u32,
     /// 最初に写す走査線の番号。
     start: u32,
 }
 
-impl Plane<'_> {
+impl Plane {
     /// # 契約
     /// - 拒む: 番地が収まらないときは End
     /// - 後: 転送中の j 行目の番地
@@ -239,7 +237,7 @@ impl Plane<'_> {
 
 /// # 契約
 /// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、直の色から 8 ビットの色表へ読む GetDIBits、`transferred` の拒む色は End
-/// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは保つ
+/// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは、Get なら 0 にし、Set なら保つ @test(sake::guests dibpad::the_default_host_matches_windows) @test(sake::guests ddbbits::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
@@ -260,17 +258,17 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
     if host.is_some() && direction == Direction::Write {
         return Err(state("装置のビットマップへ写す走査線"));
     }
-    let section = Plane { bits: base, layout: image.layout, palette: image.palette, rows: image.layout.height(), start };
-    let memory = Plane { bits, layout, palette: &colors, rows, start: 0 };
-    let (src, dst) = match direction {
-        Direction::Read => (section, memory),
-        Direction::Write => (memory, section),
+    let section = Plane { bits: base, layout: image.layout, rows: image.layout.height(), start };
+    let memory = Plane { bits, layout, rows, start: 0 };
+    let ((src, source), (dst, target)) = match direction {
+        Direction::Read => ((section, image.palette), (memory, colors.as_slice())),
+        Direction::Write => ((memory, colors.as_slice()), (section, image.palette)),
     };
-    let (from, to) = (src.layout.depth(), dst.layout.depth());
     let width = layout.width();
     let input = src.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
     let output = dst.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
-    let same = from == to && src.palette == dst.palette;
+    let (from, to) = (src.layout.depth(), dst.layout.depth());
+    let same = from == to && source == target;
     for j in 0..count {
         let from_at = src.address(j)?;
         let bytes = match host {
@@ -282,20 +280,24 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
         };
         let address = dst.address(j)?;
         let result = if same && !to.packed() {
-            bytes
+            let mut row = bytes;
+            if direction == Direction::Read {
+                row.resize(host_len(layout.stride()), 0);
+            }
+            row
         } else {
-            let mut row = if to.packed() {
-                abi::read_vec(process, env, Va::new(address), host_len(output.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?
-            } else {
-                vec![0; host_len(output.len)]
+            let mut row = match direction {
+                Direction::Read => vec![0; host_len(layout.stride())],
+                Direction::Write if to.packed() => abi::read_vec(process, env, Va::new(address), host_len(output.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?,
+                Direction::Write => vec![0; host_len(output.len)],
             };
             for x in 0..width {
                 let raw = input.get(&bytes, x, 0).ok_or(state("画素の位置"))?;
                 let value = if same {
                     raw
                 } else {
-                    let rgb = from_raw(raw, from, src.palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-                    transferred(rgb, from, to, dst.palette).map_err(|case| unsupported(api, case))?
+                    let rgb = from_raw(raw, from, source).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
+                    transferred(rgb, from, to, target).map_err(|case| unsupported(api, case))?
                 };
                 output.put(&mut row, x, 0, value).ok_or(state("画素の位置"))?;
             }
@@ -336,12 +338,12 @@ mod tests {
                     let wanted = (start..height).take(usize::try_from(lines).unwrap()).collect::<Vec<_>>();
                     for &section in &layouts {
                         let original = memory_rows(height, section.top_down());
-                        let image = Plane { bits: 0, rows: height, start, layout: section, palette: &[] };
+                        let image = Plane { bits: 0, rows: height, start, layout: section };
                         for (buffer, dir) in layouts.iter().flat_map(|&b| [(b, Direction::Read), (b, Direction::Write)]) {
                             let (count, rows) = transfer_rows(dir, buffer, height, start, lines);
                             assert_eq!(usize::try_from(count).unwrap(), wanted.len());
                             let packed = memory_rows(if dir == Direction::Write { lines } else { count }, buffer.top_down());
-                            let memory = Plane { bits: 0, rows, start: 0, layout: buffer, palette: &[] };
+                            let memory = Plane { bits: 0, rows, start: 0, layout: buffer };
                             for (j, &scan) in (0u32..).zip(&wanted) {
                                 assert_eq!(image.address(j).unwrap(), expected(&original, scan, section));
                                 assert_eq!(memory.address(j).unwrap(), expected(&packed, j, buffer));

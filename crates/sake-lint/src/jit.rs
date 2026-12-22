@@ -13,6 +13,8 @@ use crate::{Repo, Report};
 
 /// 訳す側のコード。
 pub(crate) const EMIT: &str = "crates/sake-wasm/src/";
+/// wasmi の実行器の土台 (メモリの import に答える所)。
+const MACHINE: &str = "crates/sake-wasmi/src/machine.rs";
 /// 書き込みの道。
 const TRANSFER: &str = "fn block_transfer(";
 /// 影を作りうる書き込み。
@@ -70,12 +72,17 @@ pub fn jit_store(repo: &Repo, report: &mut Report) {
         }
     }
     for (path, text) in repo.under("crates/", ".rs") {
-        let implements = text.lines().any(|line| line.trim_start().starts_with("impl") && line.contains(" Engine for "));
+        let implements = text.lines().any(|line| line.trim_start().starts_with("impl") && (line.contains(" Engine for ") || line.contains(" Engine<I> for ")));
         // 別の実行器の `call` へそのまま渡す包み (試験の、失敗する実行器) は、その実行器の結果を使う。
         let delegates = text.contains("self.0.call(module, cpu, bus, run, code, chain)");
-        if implements && !text.contains("Stored::of(") && !delegates {
+        // wasmi の二つの実行器は、書き込みへの答えを土台 (下で確かめる) に任せる。
+        let shared = path.starts_with("crates/sake-wasmi/src/") && text.contains("self.machine.run(");
+        if implements && !text.contains("Stored::of(") && !delegates && !shared {
             report.add(path, 1, "Engine を実装しているのに store の結果を Stored::of で作っていない");
         }
+    }
+    if !repo.text(MACHINE).contains("Stored::of(") {
+        report.add(MACHINE, 1, "wasmi の実行器の土台が store の結果を Stored::of で作っていない");
     }
 }
 
@@ -88,7 +95,7 @@ pub(crate) fn direct_store(repo: &mut Repo) {
 
 /// 自己試験: wasmi の実行器が `store` の結果を自分で作る。
 pub(crate) fn own_status(repo: &mut Repo) {
-    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, running, bus).number()", "i32::from(written.is_err())"));
+    repo.edit(MACHINE, |text| text.replace("Stored::of(&written, access.addr, access.len, running, bus).number()", "i32::from(written.is_err())"));
 }
 
 /// 自己試験: `set_part_when` が条件の前に影を作らなくなる。

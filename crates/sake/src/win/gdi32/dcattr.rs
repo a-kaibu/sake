@@ -5,16 +5,15 @@
 //! 全て Windows 実機 (guest/dcattr.golden と guest/gdifault.golden) で測った。
 //! - 色と向き: 値を確かめずに覚えて前の値を返す。SaveDC で一緒に積む。NULL・消した DC・DC でないハンドルは
 //!   ERROR_INVALID_PARAMETER で 0xFFFFFFFF (SetLayout の NULL だけは ERROR_INVALID_HANDLE)。
-//! - DC_BRUSH と DC_PEN は、選んだときでなく描くときの DC の色で描く。色の読み方は [`super::colorref::drawn`]。
+//! - DC_BRUSH と DC_PEN は、選んだときでなく描くときの DC の色で描く。色の読み方は [`super::colorref::ColorRef::color`]。
 //! - 束ねる数: 初めは 20。1 から 20 はその数、0 は 20 にして前の数を返す。20 より大きければ変えずに 0。
 
 #[cfg(kani)]
 mod proofs;
 
-use super::colorref::drawn;
 use super::colorspace::Transform;
 use super::pen::Pen;
-use super::{Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
+use super::{Attributes, Brush, DcState, Gdi, Hgdi, Hwnd, Object, Surface, stock};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -112,10 +111,10 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: ブラシでなければ `None`
-    /// - 後: DC_BRUSH なら `dc` のブラシの色を [`drawn`] で読んだ単色、他のブラシはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
+    /// - 後: DC_BRUSH なら `dc` のブラシの色の単色、他のブラシはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
     pub(super) fn brush_on(&self, dc: &DcState, handle: Hgdi) -> Option<Brush> {
         if handle == stock(DC_BRUSH) {
-            return Some(Brush::Solid(drawn(dc.attributes.brush_color, self.palette(dc.palette).unwrap_or(&[]))));
+            return Some(Brush::Solid(dc.attributes.brush_color));
         }
         self.brush(handle)
     }
@@ -140,11 +139,11 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: ペンが無ければ `None`
-    /// - 後: DC_PEN なら `dc` のペンの色を [`drawn`] で読んだ色のペン、他のペンはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
+    /// - 後: DC_PEN なら `dc` のペンの色のペン、他のペンはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
     pub(super) fn pen_on(&self, dc: &DcState) -> Option<Pen> {
         let mut pen = self.pen(dc.pen)?;
         if dc.pen == stock(DC_PEN) {
-            pen.color = drawn(dc.attributes.pen_color, self.palette(dc.palette).unwrap_or(&[])).colorref();
+            pen.color = dc.attributes.pen_color;
         }
         Some(pen)
     }
@@ -152,10 +151,48 @@ impl Gdi {
 
 /// 覚えるだけの属性。
 #[derive(Clone, Copy, Debug)]
-enum Kept {
+pub(super) enum Kept {
     Brush,
     Pen,
     Layout,
+    /// 色空間のハンドル。
+    Space,
+}
+
+impl Attributes {
+    /// 属性 `which` を `value` にして、前の値を返す。
+    ///
+    /// # 契約
+    /// - 後: `which` だけが `value` になり、答えは前の値 @kani(gdi_kept_attributes)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値はどれでも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Kept, u32) -> u32)]
+    pub(super) const fn keep(&mut self, which: Kept, value: u32) -> u32 {
+        let slot = match which {
+            Kept::Brush => &mut self.brush_color.0,
+            Kept::Pen => &mut self.pen_color.0,
+            Kept::Layout => &mut self.layout,
+            Kept::Space => &mut self.color_space.0,
+        };
+        std::mem::replace(slot, value)
+    }
+
+    /// 属性 `which` の値。
+    ///
+    /// # 契約
+    /// - 後: 最後に覚えた値 @kani(gdi_kept_attributes)
+    ///
+    /// 篩型で絞らない: 属性はどれでも (読むだけ)
+    #[flux_rs::spec(fn(&Self, Kept) -> u32)]
+    pub(super) const fn kept(&self, which: Kept) -> u32 {
+        match which {
+            Kept::Brush => self.brush_color.0,
+            Kept::Pen => self.pen_color.0,
+            Kept::Layout => self.layout,
+            Kept::Space => self.color_space.0,
+        }
+    }
 }
 
 /// 属性 `which` を `value` にして前の値を返す。
@@ -172,12 +209,7 @@ fn keep(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept, value: u32, error: Win
     let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) else {
         return ctx.fail(error, INVALID);
     };
-    let slot = match which {
-        Kept::Brush => &mut current.attributes.brush_color,
-        Kept::Pen => &mut current.attributes.pen_color,
-        Kept::Layout => &mut current.attributes.layout,
-    };
-    Ok(Reply::Return(std::mem::replace(slot, value)))
+    Ok(Reply::Return(current.attributes.keep(which, value)))
 }
 
 /// 属性 `which` の値を返す。
@@ -194,11 +226,7 @@ fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> 
     let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes) else {
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID);
     };
-    Ok(Reply::Return(match which {
-        Kept::Brush => attributes.brush_color,
-        Kept::Pen => attributes.pen_color,
-        Kept::Layout => attributes.layout,
-    }))
+    Ok(Reply::Return(attributes.kept(which)))
 }
 
 /// # 契約
@@ -372,6 +400,18 @@ fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Re
     Ok(Reply::Return(step.answer))
 }
 
+/// 描く先 `surface` の原点を聞くウィンドウ。
+///
+/// # 契約
+/// - 拒む: 画面とビットマップなら `None`
+/// - 後: ウィンドウの DC ならそのウィンドウ (画面とビットマップの原点は (0, 0) で、聞くウィンドウは無い) @kani(gdi_surface_origin) @test(sake::guests dcattr::the_default_host_matches_windows)
+const fn asked_window(surface: Surface) -> Option<Hwnd> {
+    match surface {
+        Surface::Bitmap(_) | Surface::Screen => None,
+        Surface::Window(hwnd) => Some(hwnd),
+    }
+}
+
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 面の左上の画面の座標 (メモリ DC と画面は (0, 0)、ウィンドウはクライアントの左上) を書いて TRUE。DC でないハンドルか NULL の出力先は何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
@@ -388,9 +428,9 @@ fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Re
     if out == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let origin = match surface {
-        Surface::Bitmap(_) | Surface::Screen => (0, 0),
-        Surface::Window(hwnd) => super::needs::client_origin(ctx, hwnd)?,
+    let origin = match asked_window(surface) {
+        None => (0, 0),
+        Some(hwnd) => super::needs::client_origin(ctx, hwnd)?,
     };
     write_pair(ctx, API, out, [origin.0, origin.1])?;
     Ok(Reply::Return(TRUE))
@@ -456,6 +496,17 @@ fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End>
     Ok(Reply::Return(ctx.dll().batches.get(&thread).copied().unwrap_or(BATCH)))
 }
 
+/// 覚えた大きさ `kept` の答え。
+///
+/// # 契約
+/// - 後: 覚えた大きさ。覚えていなければ (0, 0) @kani(gdi_bitmap_dimension) @test(sake::guests dcattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<&[i32; 2]>) -> [i32; 2])]
+fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
+    kept.copied().unwrap_or([0, 0])
+}
+
 /// ビットマップの覚え書きの大きさ (覚えていなければ (0, 0))。
 ///
 /// # 契約
@@ -466,7 +517,7 @@ fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End>
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<[i32; 2]>)]
 fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
     match gdi.get(Hgdi(bitmap)) {
-        Some(Object::Bitmap(..)) => Some(gdi.dimensions.get(&Hgdi(bitmap)).copied().unwrap_or([0, 0])),
+        Some(Object::Bitmap(..)) => Some(told_dimension(gdi.dimensions.get(&Hgdi(bitmap)))),
         _ => None,
     }
 }

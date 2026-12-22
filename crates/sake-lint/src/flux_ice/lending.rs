@@ -1,6 +1,6 @@
 //! Flux が自分の欄への書き込みで止まる形: 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く。
 //!
-//! 借りる呼び出しを `?` で抜けるときは、欄の方法の呼び出し (`self.tiles.insert(..)`) でも止まる (模様のブラシの登録、gdi32/tile.rs)。
+//! 借りる呼び出しを `?` で抜けて値を束ねるときは、欄の方法の呼び出し (`self.tiles.insert(..)`) でも止まる (模様のブラシの登録、gdi32/tile.rs)。
 
 use std::collections::BTreeSet;
 
@@ -88,7 +88,7 @@ const fn whole(stmt: &Stmt) -> Option<&Expr> {
 impl<'ast> Visit<'ast> for Written {
     fn visit_block(&mut self, node: &'ast Block) {
         let mut lent = None;
-        // `?` で抜けた、借りる呼び出しの行。
+        // `?` で抜けて値を束ねた、借りる呼び出しの行。
         let mut tried = None;
         for stmt in &node.stmts {
             match whole(stmt) {
@@ -98,7 +98,8 @@ impl<'ast> Visit<'ast> for Written {
                         && self.lends(call)
                     {
                         lent = Some(call.dot_token.span.start().line);
-                        tried = lent;
+                        // 値を束ねない `f(..)?;` は止まらない (sake-cpu の stack.rs の enter)。
+                        tried = if matches!(stmt, Stmt::Local(_)) { lent } else { None };
                     }
                 }
                 Some(Expr::MethodCall(call)) => {
@@ -190,6 +191,7 @@ mod tests {
             ("self.taken(Hgdi(self.next))?", "self.taken(Hgdi(self.next)).unwrap_or(next)"),
             ("fn taken(&mut self", "fn taken(&self"),
             ("self.tiles.insert(handle, tile);", ""),
+            ("let handle = self.taken", "self.taken"),
         ] {
             assert_eq!(count(&KEPT.replace(from, to)), 0, "{from} -> {to}");
         }

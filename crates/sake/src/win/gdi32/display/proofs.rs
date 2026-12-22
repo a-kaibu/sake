@@ -4,21 +4,22 @@ use super::{Delete, Display, Named, Opened, Release, delete_answer, is_display_d
 use crate::win::error::WinError;
 
 /// guest/createdc.golden の段階の移り変わり: 作ったままの DC だけを ReleaseDC が残し DeleteDC が消す。ReleaseDC の後の
-/// DeleteDC は断り、消した後の ReleaseDC は ERROR_DC_NOT_FOUND。
+/// DeleteDC は断り、消した後の ReleaseDC は ERROR_DC_NOT_FOUND。CreateICA の DC は ReleaseDC が消す前から断る (guest/createic.golden)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_display_transitions() {
-    let display: Display = match kani::any::<u8>() % 3 {
+    let display: Display = match kani::any::<u8>() % 4 {
         0 => Display::Live,
         1 => Display::Released,
+        2 => Display::Information,
         _ => Display::Deleted,
     };
     let release = release_answer(display);
     let delete = delete_answer(display);
     assert_eq!(release == Release::Keep, display == Display::Live);
-    assert_eq!(delete == Delete::Remove, display == Display::Live);
-    assert_eq!(delete == Delete::Refuse, display == Display::Released);
-    assert_eq!(release == Release::Fail(WinError::DC_NOT_FOUND), display == Display::Deleted);
+    assert_eq!(delete == Delete::Remove, matches!(display, Display::Live | Display::Information));
+    assert_eq!(delete == Delete::Refuse, matches!(display, Display::Released | Display::Deleted));
+    assert_eq!(release == Release::Fail(WinError::DC_NOT_FOUND), matches!(display, Display::Deleted | Display::Information));
 }
 
 /// 7 バイトの名前は ASCII の大文字と小文字を除いて "DISPLAY" と等しいときだけ表示の装置。

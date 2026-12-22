@@ -7,7 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use super::colorref::{BLACK, Named, entry, named};
+use super::colorref::{BLACK, ColorRef, Kind, entry};
 use super::surface::{Depth, Quad, Rgb};
 use super::{Bitmap, Format, Gdi, Hgdi, Object, Surface};
 use crate::end::End;
@@ -78,6 +78,9 @@ fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out
     Ok(Reply::Return(0))
 }
 
+/// SYSPAL_ERROR: 画面が装置のパレットを持たない (GetDeviceCaps の RASTERCAPS に RC_PALETTE が無い)。
+const NO_PALETTE: u32 = 0;
+
 /// # 契約
 /// - 拒む: なし
 /// - 後: 0 (パレットのない画面。NULL の DC でも同じ)。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
@@ -87,7 +90,7 @@ fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(0))
+    Ok(Reply::Return(NO_PALETTE))
 }
 
 /// # 契約
@@ -99,7 +102,7 @@ const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 const fn set_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_, _): (u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(0))
+    Ok(Reply::Return(NO_PALETTE))
 }
 
 /// DC の画素の形式。
@@ -119,21 +122,21 @@ enum Depths<'a> {
 /// - 後: 直の色は、色表の形式なら最も近い色表の色、他はそのまま。PALETTEINDEX の色は 16 ビットの形式なら 5 か 6 ビットへ丸めて戻した色、他は直の色と同じ。DIBINDEX は色表の色 (無い番号は色表の最初の色)、色表の無い形式では下の 24 ビットの色 @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: なし
 ///
-/// 篩型で絞らない: 色はどの値でも (種類は `named` が全ての値を分ける)
+/// 篩型で絞らない: 色はどの値でも (種類は [`ColorRef::kind`] が全ての値を分ける)
 #[flux_rs::spec(fn(u32, &[u32], Depths) -> Rgb)]
 fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
-    let kind = named(color);
+    let kind = ColorRef(color).kind();
     let wanted = match kind {
-        Named::Direct(color) => color,
-        Named::Entry(index) => entry(entries, index),
-        Named::Table(index, color) => return match depths {
+        Kind::Rgb(color) => color,
+        Kind::Palette(index) => entry(entries, index),
+        Kind::Table(index, color) => return match depths {
             Depths::Table(table) => table.get(usize::from(index)).or(table.first()).map_or(BLACK, |quad| quad.rgb()),
             Depths::True | Depths::High(_) => color,
         },
     };
     match depths {
         Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(crate::guest::host_len(index))).map_or(BLACK, |quad| quad.rgb()),
-        Depths::High(depth) if matches!(kind, Named::Entry(_)) => super::surface::to_raw(wanted, depth, &[]).and_then(|raw| super::surface::from_raw(raw, depth, &[])).unwrap_or(wanted),
+        Depths::High(depth) if matches!(kind, Kind::Palette(_)) => super::surface::to_raw(wanted, depth, &[]).and_then(|raw| super::surface::from_raw(raw, depth, &[])).unwrap_or(wanted),
         Depths::True | Depths::High(_) => wanted,
     }
 }
@@ -212,11 +215,11 @@ fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (u32,
     let Some(entries) = gdi.palette(Hgdi(palette)) else {
         return Ok(Reply::Return(CLR_INVALID));
     };
-    let wanted = match named(color) {
-        Named::Direct(color) | Named::Table(_, color) => color,
-        Named::Entry(index) => entry(entries, index),
+    let wanted = match ColorRef(color).kind() {
+        Kind::Rgb(color) | Kind::Table(_, color) => color,
+        Kind::Palette(index) => entry(entries, index),
     };
-    let standard = Hgdi(palette) == gdi.default_palette();
+    let standard = Hgdi(palette) == Gdi::default_palette();
     Ok(Reply::Return(nearest_entry(entries, wanted, standard).unwrap_or(CLR_INVALID)))
 }
 
@@ -239,6 +242,22 @@ fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
     }
 }
 
+/// 項目 `target` の `start` 番目からを、`words` の色に替える。
+///
+/// # 契約
+/// - 後: PC_RESERVED の印のある項目だけが、対応する `words` の値になる @kani(gdi_palette_animated) @test(sake::guests palsys::the_default_host_matches_windows)
+/// - 変える: target
+///
+/// 篩型で絞らない: 番号はどの値でも (無い項目は飛ばす)
+#[flux_rs::spec(fn(&mut [u32], usize, &[[u8; 4]]))]
+fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
+    for (slot, word) in target.iter_mut().skip(start).zip(words) {
+        if *slot & PC_RESERVED != 0 {
+            *slot = u32::from_le_bytes(*word);
+        }
+    }
+}
+
 /// # 契約
 /// - 拒む: NULL でない読めない項目 (Windows で測っていない) なら `End`
 /// - 後: 作ったパレットの `start` からの `count` 個 (終わりまで) のうち PC_RESERVED の項目だけを、印ごと `entries` の同じ順の項目にして TRUE。始めが終わり以後、0 個、NULL の項目、作ったパレットでないハンドルは FALSE。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
@@ -256,13 +275,25 @@ fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries):
     let len = shown.saturating_mul(4);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(entries), len).or_unsupported("AnimatePalette", Gdi32Case::UnreadableItem)?;
     if let Some(target) = made_palette(ctx.dll_mut(), palette) {
-        for (slot, word) in target.iter_mut().skip(crate::guest::host_len(start)).zip(bytes.as_chunks::<4>().0) {
-            if *slot & PC_RESERVED != 0 {
-                *slot = u32::from_le_bytes(*word);
-            }
-        }
+        animated(target, crate::guest::host_len(start), bytes.as_chunks::<4>().0);
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 論理パレットの項目 `entries` の数を `count` にする。
+///
+/// # 契約
+/// - 後: 0 か上限を超える数なら変えずに偽。他は数を `count` にして、増えた項目を 0 にして真 @kani(gdi_palette_resized) @test(sake::guests palsys::the_default_host_matches_windows)
+/// - 変える: entries
+///
+/// 篩型で絞らない: 数はどの値でも (上限を超えれば断る)
+#[flux_rs::spec(fn(&mut Vec<u32>, u32) -> bool)]
+fn resized(entries: &mut Vec<u32>, count: u32) -> bool {
+    if count == 0 || count > MOST_ENTRIES {
+        return false;
+    }
+    entries.resize(crate::guest::host_len(count), 0);
+    true
 }
 
 /// # 契約
@@ -274,12 +305,8 @@ fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn resize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, count): (u32, u32)) -> Result<Reply, End> {
-    if count == 0 || count > MOST_ENTRIES {
-        return Ok(Reply::Return(FALSE));
-    }
     let Some(entries) = made_palette(ctx.dll_mut(), palette) else {
         return Ok(Reply::Return(FALSE));
     };
-    entries.resize(crate::guest::host_len(count), 0);
-    Ok(Reply::Return(TRUE))
+    Ok(Reply::Return(if resized(entries, count) { TRUE } else { FALSE }))
 }

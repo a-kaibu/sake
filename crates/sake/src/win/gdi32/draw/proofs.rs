@@ -73,3 +73,15 @@ fn gdi_gradient_channel() {
     assert!(value >= first.min(last) && value <= first.max(last));
     assert!(at != 0 || value == first);
 }
+
+/// PolyPolyline の点の数: 任意の 3 つの数で、どれかが 2 より少ないときだけ断り、他は並びのまま。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gdi_point_counts() {
+    let words: [[u8; 4]; 3] = kani::any();
+    let counts = words.map(u32::from_le_bytes);
+    match super::line::point_counts(&words) {
+        Some(found) => assert!(found[..] == counts[..] && counts[0] >= 2 && counts[1] >= 2 && counts[2] >= 2),
+        None => assert!(counts[0] < 2 || counts[1] < 2 || counts[2] < 2),
+    }
+}

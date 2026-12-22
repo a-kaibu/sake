@@ -74,7 +74,7 @@ pub struct Row {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockRow {
     /// 入口のアドレス。
-    pub entry: u32,
+    pub entry: u64,
     /// 段。
     pub tier: Tier,
     /// 呼んだ回数。
@@ -280,7 +280,7 @@ fn read_row(line: &str) -> Option<Row> {
 fn read_block(line: &str) -> Option<BlockRow> {
     let (values, place) = line.strip_prefix("block ")?.split_once('\t')?;
     let mut fields = values.split(' ');
-    let entry = u32::from_str_radix(fields.next()?.strip_prefix("0x")?, 16).ok()?;
+    let entry = u64::from_str_radix(fields.next()?.strip_prefix("0x")?, 16).ok()?;
     let mut letters = fields.next()?.chars();
     let tier = Tier::from_letter(letters.next()?)?;
     if letters.next().is_some() {
@@ -391,10 +391,11 @@ impl Names {
     ///
     /// 篩型で絞らない: 番地は全ての値を受け付ける (どのイメージにも無ければ番地のまま書く)
     #[must_use]
-    #[flux_rs::spec(fn(&Names, u32) -> String)]
-    pub fn place(&self, addr: u32) -> String {
-        match self.modules.range(..=addr).next_back() {
-            Some((base, (name, size))) if addr.wrapping_sub(*base) < *size => format!("{name}+{:#x}", addr.wrapping_sub(*base)),
+    #[flux_rs::spec(fn(&Names, u64) -> String)]
+    pub fn place(&self, addr: u64) -> String {
+        let known = u32::try_from(addr).ok().and_then(|addr| self.modules.range(..=addr).next_back().map(|(base, named)| (addr.wrapping_sub(*base), named)));
+        match known {
+            Some((at, (name, size))) if at < *size => format!("{name}+{at:#x}"),
             Some(_) | None => format!("{addr:#010x}"),
         }
     }
@@ -415,10 +416,10 @@ impl Names {
                     let module = self.modules.range(..=addr).next_back().map_or("?", |(_, (name, _))| name.as_str());
                     format!("[ゲスト] {module}!{symbol}")
                 }
-                None => format!("[ゲスト] {}", self.place(addr)),
+                None => format!("[ゲスト] {}", self.place(addr.into())),
             },
-            Frame::Guest(Guest::Called(ret)) => format!("[ゲスト] ?({} から間接)", self.place(ret)),
-            Frame::Guest(Guest::Page(page)) => format!("[ゲスト] 頁 {}", self.place(page)),
+            Frame::Guest(Guest::Called(ret)) => format!("[ゲスト] ?({} から間接)", self.place(ret.into())),
+            Frame::Guest(Guest::Page(page)) => format!("[ゲスト] 頁 {}", self.place(page.into())),
             Frame::Fallback(why) => format!("[参照実行] {}", why.name()),
         };
         clean(&name)
