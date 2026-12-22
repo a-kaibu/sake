@@ -17,6 +17,7 @@ pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod dwrite;
 mod env;
 pub mod error;
 pub use self::env::Env;
@@ -25,6 +26,7 @@ pub mod gdi32;
 pub mod geom;
 mod division;
 mod exports;
+mod floats;
 pub mod pixels;
 mod gdiplus;
 mod mpr;
@@ -351,6 +353,8 @@ pub enum Reply {
     Return(u32),
     /// x86 の EDX:EAX で 64 ビットの整数を返す。
     Return64(u64),
+    /// 単精度の浮動小数点数のビット列を x87 の ST(0) に積んで返す (x86 の float の戻り値)。
+    ReturnFloat(u32),
     /// スレッドは待機に入った。結果は後で決まる。
     Block(Pending),
     /// スレッドまたはプロセスが終了した。
@@ -383,6 +387,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -627,6 +633,7 @@ impl Windows {
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),

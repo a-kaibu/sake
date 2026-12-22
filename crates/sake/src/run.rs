@@ -186,7 +186,7 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(FloatPending) -> u32)]
-const fn float_status(pending: FloatPending) -> u32 {
+pub(crate) const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
         return STATUS_FLOAT_STACK_CHECK;

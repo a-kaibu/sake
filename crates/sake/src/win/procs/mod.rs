@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, comctl32, user32, d3d9, d3dx9, ddraw, dinput8, dsound, dwrite, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -55,6 +55,7 @@ pub(super) struct Parked {
     pub(super) winmm: winmm::Winmm,
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
+    pub(super) dwrite: dwrite::Dwrite,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
     pub(super) gdiplus: gdiplus::Gdiplus,
@@ -84,6 +85,7 @@ impl Parked {
             winmm: winmm::Winmm::new(speakers),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             gdiplus: gdiplus::Gdiplus::default(),
@@ -113,7 +115,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
         } = &*self;
@@ -126,6 +128,7 @@ impl Windows {
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
+        core::mem::swap(&mut self.dwrite, &mut parked.dwrite);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);

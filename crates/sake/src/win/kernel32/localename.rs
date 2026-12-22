@@ -251,6 +251,22 @@ fn named_locale(name: Option<&str>, code_page: CodePage) -> Option<&'static tabl
     NAMED.iter().find(|named| named.name.eq_ignore_ascii_case(wanted))
 }
 
+/// 名前 `key` (UTF-16) が表 (EnumSystemLocalesEx の列挙) にあるか。`-` と `_` は同じ区切りとして比べる。
+///
+/// # 契約
+/// - 後: 大文字と小文字を区別せずに、表のどれかと同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+pub(in crate::win) fn is_listed(key: &[u16]) -> bool {
+    for named in &NAMED {
+        if named.name.len() == key.len() && named.name.bytes().zip(key).all(|(known, unit)| u8::try_from(*unit).is_ok_and(|unit| known.eq_ignore_ascii_case(&if unit == b'_' { b'-' } else { unit }))) {
+            return true;
+        }
+    }
+    false
+}
+
 /// `GetLocaleInfoEx(名前, 種類, 入れ物, 大きさ)`。
 ///
 /// # 契約

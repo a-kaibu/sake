@@ -3179,3 +3179,52 @@ name = "winnls"
 about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dwfactory"
+about = "DirectWrite の工場の作り方・照会・参照の数・IIDのゲスト (`guest/dwfactory.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirst"
+about = "DirectWrite のプロセスで初めての投げる失敗・作る呼び出しが最後のエラーを 0 にする順のゲスト (`guest/dwfirst.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstloc"
+about = "DirectWrite の地域の名前の誤りが最初のときの最後のエラーのゲスト (`guest/dwfirstloc.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstmon"
+about = "DirectWrite の画面の描画の設定が最初のときの最後のエラーのゲスト (`guest/dwfirstmon.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwformat"
+about = "DirectWrite のテキストの形式の作る・据える・読む答えの行列のゲスト (`guest/dwformat.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlocale"
+about = "DirectWrite の数字の置き換えと形式の地域の名前の答えの行列のゲスト (`guest/dwlocale.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwparams"
+about = "DirectWrite の描画の設定と数字の置き換えの答えの行列のゲスト (`guest/dwparams.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
