@@ -93,22 +93,23 @@ impl Drawn {
 }
 
 impl User {
-    /// ウィンドウ `hwnd` のクライアントの画素を `read` に見せる。まだ描いていなければ短いか空。
+    /// ウィンドウ `hwnd` のクライアントの画素のうち、バイトの範囲 `range` の写し (子の写しの全体を作らない)。
     ///
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`
-    /// - 後: 面の画素を見た `read` の答え。子はいちばん上の親の面の中の写し @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees) @test(a_hung_drawing_is_painted_when_read)
+    /// - 後: クライアントの画素 (上から下への 32 ビットの行) のその範囲。子はいちばん上の親の面の中の画素、面の外と、まだ描いていない面は 0 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees) @test(a_hung_drawing_is_painted_when_read)
     /// - 変える: self.windows
+    /// - 失敗: 何も変えない
     ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn<R, F>(&mut Self, Hwnd, F) -> Option<R>)]
-    pub(in crate::win) fn read<R, F: FnOnce(&[u8]) -> R>(&mut self, hwnd: Hwnd, read: F) -> Option<R> {
+    /// 篩型で絞らない: 範囲はどの値でも (外は 0)
+    #[flux_rs::spec(fn(&mut Self, Hwnd, core::ops::Range<usize>) -> Option<Vec<u8>>)]
+    pub(in crate::win) fn pixels_in(&mut self, hwnd: Hwnd, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
         let shared = self.shared(hwnd);
         let root = self.root(hwnd)?;
         let canvas = &mut self.windows.get_mut(&root)?.canvas;
         Some(canvas.lend(|pixels| match shared {
-            Some(shared) => read(&shared.lift(pixels)),
-            None => read(pixels),
+            Some(shared) => shared.lift(pixels, range),
+            None => pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec),
         }))
     }
 
@@ -154,7 +155,7 @@ impl User {
         let drawn = window.canvas.lend(|canvas| {
             canvas.resize(Shared::len(size), 0);
             let Some(shared) = shared else { return draw(canvas) };
-            let mut pixels = shared.lift(canvas);
+            let mut pixels = shared.lift(canvas, 0..Shared::len(shared.size()));
             let drawn = draw(&mut pixels);
             if drawn.is_ok() {
                 shared.lower(canvas, &pixels);

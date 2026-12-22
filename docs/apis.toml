@@ -10768,7 +10768,6 @@ module = "dwrite"
 name = "IDWriteFactory3::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10778,7 +10777,6 @@ module = "dwrite"
 name = "IDWriteFactory6::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10788,7 +10786,6 @@ module = "dwrite"
 name = "IDWriteFactory7::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10854,7 +10851,6 @@ module = "dwrite"
 name = "IDWriteFactory::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -11030,7 +11026,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::FindFamilyName"
 contract = "どれかの地域の名前が、大文字と小文字を区別せずに同じ家族の番号と 1、無ければ 0xFFFFFFFF と 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::LongString",
     "DwriteCase::NotObject",
 ]
@@ -11041,7 +11036,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamily"
 contract = "まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -11051,7 +11045,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamilyCount"
 contract = "家族の数 @test(sake::guests dwfonts::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)"]
@@ -11061,7 +11054,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFromFontFace"
 contract = "実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
     "DwriteCase::StrangeFace",
 ]
