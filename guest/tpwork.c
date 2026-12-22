@@ -306,17 +306,6 @@ static void bounding(void) {
     SetLastError(MARK);
     say("bound.least0", SetThreadpoolThreadMinimum(pool, 0));
     together("bound.least0");
-    SetLastError(MARK);
-    SetThreadpoolThreadMaximum(pool, 0);
-    line("bound.most0.error", GetLastError());
-    together("bound.most0.after_most2");
-    SetThreadpoolThreadMaximum(pool, 1);
-    SetThreadpoolThreadMaximum(pool, 0);
-    together("bound.most0.after_most1");
-    CloseThreadpool(pool);
-    pool = CreateThreadpool(NULL);
-    SetThreadpoolThreadMaximum(pool, 0);
-    together("bound.most0.fresh");
     CloseThreadpool(pool);
 }
 

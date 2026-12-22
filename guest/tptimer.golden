@@ -1,1 +1,195 @@
-x
+timer returned=0x00000001 error=0x00001234
+timer.fresh returned=0x00000000 error=0x00001234
+timer.set.error=0x00001234
+timer.set waited=0x00000000
+timer.context=0x00005151
+timer.self=0x00000001
+timer.expired returned=0x00000001 error=0x00001234
+timer.zero returned=0x00000000 error=0x00001234
+timer.zero waited=0x00000000
+timer.zero returned=0x00000000 error=0x00001234
+  after.set returned=0x00000000 error=0x00001234
+timer.past returned=0x00000000 error=0x00001234
+timer.past waited=0x00000000
+timer.past returned=0x00000000 error=0x00001234
+  after.set returned=0x00000000 error=0x00001234
+timer.absolute returned=0x00000000 error=0x00001234
+timer.absolute waited=0x00000000
+timer.absolute returned=0x00000000 error=0x00001234
+  after.set returned=0x00000000 error=0x00001234
+timer.repeat returned=0x00000000 error=0x00001234
+timer.repeat waited=0x00000000
+timer.repeat returned=0x00000001 error=0x00001234
+  after.set returned=0x00000000 error=0x00001234
+timer.zero.repeat returned=0x00000000 error=0x00001234
+timer.zero.repeat waited=0x00000000
+timer.zero.repeat returned=0x00000001 error=0x00001234
+  after.set returned=0x00000000 error=0x00001234
+far returned=0x00000000 error=0x00001234
+far.set returned=0x00000001 error=0x00001234
+far.again returned=0x00000001 error=0x00001234
+far.waited returned=0x00000000 error=0x00001234
+far.cancel.error=0x00001234
+far.cancelled returned=0x00000000 error=0x00001234
+far.cancel.again returned=0x00000000 error=0x00001234
+sooner returned=0x00000001 error=0x00001234
+sooner waited=0x00000000
+sooner.count=0x00000001
+close.error=0x00001234
+close.quiet waited=0x00000102
+close.count=0x00000000
+overlap waited=0x00000000
+overlap.most_is_one=0x00000000
+busy.first waited=0x00000000
+busy.set returned=0x00000001 error=0x00001234
+busy.again returned=0x00000000 error=0x00001234
+busy.second waited=0x00000000
+busy.count=0x00000002
+wait returned=0x00000001 error=0x00001234
+wait.set.error=0x00001234
+wait.quiet waited=0x00000102
+wait.signal waited=0x00000000
+  result=0x00000000
+  count=0x00000001
+wait.context=0x00006161
+wait.self=0x00000001
+wait.once waited=0x00000102
+wait.once.object waited=0x00000000
+wait.signalled.error=0x00001234
+wait.signalled waited=0x00000000
+  result=0x00000000
+  count=0x00000001
+wait.signalled.object waited=0x00000102
+wait.timeout.error=0x00001234
+wait.timeout waited=0x00000000
+  result=0x00000102
+  count=0x00000001
+wait.zero.error=0x00001234
+wait.zero waited=0x00000000
+  result=0x00000102
+  count=0x00000001
+wait.zero.signalled.error=0x00001234
+wait.zero.signalled waited=0x00000000
+  result=0x00000000
+  count=0x00000001
+wait.zero.signalled.object waited=0x00000102
+wait.absolute.error=0x00001234
+wait.absolute waited=0x00000000
+  result=0x00000102
+  count=0x00000001
+wait.ex.first returned=0x00000000 error=0x00001234
+wait.ex.second returned=0x00000001 error=0x00001234
+wait.ex.cancel returned=0x00000001 error=0x00001234
+wait.ex.again returned=0x00000000 error=0x00001234
+wait.cancelled waited=0x00000102
+wait.cancelled.object waited=0x00000000
+wait.moved.error=0x00001234
+wait.moved.to.error=0x00001234
+wait.moved.old waited=0x00000102
+wait.moved.new waited=0x00000000
+  result=0x00000000
+  count=0x00000001
+wait.moved.object waited=0x00000000
+wait.close.error=0x00001234
+wait.close.error=0x00001234
+wait.close.quiet waited=0x00000102
+wait.close.object waited=0x00000000
+again waited=0x00000000
+again.count=0x00000004
+queued.plugged waited=0x00000000
+queued.again returned=0x00000000 error=0x00001234
+queued.done waited=0x00000000
+queued.count=0x00000003
+queued.result1=0x00000000
+queued.result2=0x00000102
+waited.kept waited=0x00000000
+waited.cancelled waited=0x00000102
+waited.cancelled.object waited=0x00000000
+timer.kept returned=0x00000001 error=0x00001234
+timer.kept waited=0x00000000
+group.wait
+group.cancel=0x000000d1
+group.cleanup=0x000000ee
+group.cancel=0x000000d2
+group.cleanup=0x000000ee
+group.error=0x00001234
+group.calls=0x00000002
+group.quiet waited=0x00000102
+group.object waited=0x00000000
+group.cancel
+group.cancel=0x000000d1
+group.cleanup=0x000000ee
+group.cancel=0x000000d2
+group.cleanup=0x000000ee
+group.error=0x00001234
+group.calls=0x00000002
+group.quiet waited=0x00000102
+group.object waited=0x00000000
+no_function:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+no_wait_function:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.timer:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.timer.set:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.timer.close:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.wait:
+  raised=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  info=0x00000000
+  escaped=0x00000001
+  error=0x00001234
+null.wait.close:
+  raised=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  info=0x00000000
+  escaped=0x00000001
+  error=0x00001234
+wait.bad:
+  raised=0xc000070a
+  flags=0x00000001
+  params=0x00000005
+  info=0xc0000008
+  escaped=0x00000001
+  error=0x00001234
+wait.section:
+  raised=0xc000070a
+  flags=0x00000001
+  params=0x00000005
+  info=0xc0000022
+  escaped=0x00000001
+  error=0x00000000
+wait.mutex:
+  raised=0xc000070a
+  flags=0x00000001
+  params=0x00000005
+  info=0xc00000f1
+  escaped=0x00000001
+  error=0x00001234
+wait.mutex.self=0x00000001
+wait.mutex.function=0x00000001
+wait.mutex.context=0x00000000

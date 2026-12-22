@@ -208,12 +208,12 @@ void man(Lane *lane, BOOL eager) {
     }
 }
 
-/* 道に少なくとも一つのスレッドと、見張りのスレッドがあるか (無ければ始める)。閉じた道と上限が 0 の道は、スレッドが要らない。 */
+/* 道に少なくとも一つのスレッドと、見張りのスレッドがあるか (無ければ始める)。閉じた道は、スレッドが要らない。 */
 BOOL staffed(Lane *lane) {
     if (!watching) {
         watching = start_thread(watches, 0);
     }
-    return watching && (lane->closed || lane->threads || limit(lane) == 0 || grow(lane));
+    return watching && (lane->closed || lane->threads || grow(lane));
 }
 
 /* 上限か下限を変えるか、閉じた後で、余ったスレッドを終わらせ、足りなければ増やす。 */

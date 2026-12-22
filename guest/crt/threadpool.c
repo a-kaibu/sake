@@ -36,7 +36,7 @@ typedef void(WINAPI *WORK_CALLBACK)(Instance *instance, LPVOID context, Object *
 typedef void(WINAPI *WAIT_CALLBACK)(Instance *instance, LPVOID context, Object *object, DWORD result);
 typedef void(WINAPI *CANCEL_CALLBACK)(LPVOID context, LPVOID cleanup);
 
-/* TP_CALLBACK_ENVIRON。priority から後は、版 1 だけが持たない (guest/tpwork.golden の work.v1・work.v2.priority3)。 */
+/* TP_CALLBACK_ENVIRON。priority から後は、版 2 から持つ (guest/tpwork.golden の work.v0.priority3・work.v1・work.v2.priority3)。 */
 typedef struct {
     DWORD version;
     Lane *pool;
@@ -294,7 +294,7 @@ static BOOL acceptable(const ENVIRON *environ) {
         refuse();
         return FALSE;
     }
-    if (environ->version != 1u && environ->priority >= PRIORITIES) {
+    if (environ->version > 1u && environ->priority >= PRIORITIES) {
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
@@ -338,7 +338,7 @@ static Object *new_object(Kind kind, const void *function, LPVOID context, const
         object->lengthy = environ->flags & ENVIRON_LONG;
         object->finalize = environ->finalize;
         object->cancel = environ->cancel;
-        object->job.priority = environ->version == 1u ? ORDINARY : environ->priority;
+        object->job.priority = environ->version > 1u ? environ->priority : ORDINARY;
         if (environ->library) {
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, environ->library, &object->library);
         }
@@ -425,6 +425,7 @@ void WINAPI CloseThreadpoolWork(Object *work) {
 }
 
 BOOL WINAPI TrySubmitThreadpoolCallback(SIMPLE_CALLBACK function, LPVOID context, const ENVIRON *environ) {
+    DWORD before = GetLastError();
     Object *object = new_object(SIMPLE, (const void *)function, context, environ);
     if (!object) {
         return FALSE;
@@ -432,10 +433,19 @@ BOOL WINAPI TrySubmitThreadpoolCallback(SIMPLE_CALLBACK function, LPVOID context
     object->closed = TRUE;
     submit(object);
     handed(object);
+    SetLastError(before);
     return TRUE;
 }
 
 /* ---- タイマー ---- */
+
+/* 上の桁の余り `rest` (UNITS_PER_MILLI より小さい) に 16 ビットの桁 `next` を続けて割った、16 ビットの商。余りを次の桁へ残す。 */
+static DWORD digit(DWORD *rest, DWORD next) {
+    DWORD part = *rest << 16 | next;
+    DWORD made = part / UNITS_PER_MILLI;
+    *rest = part - made * UNITS_PER_MILLI;
+    return made;
+}
 
 /* 100 ナノ秒の数 `units` のミリ秒 (端数は切り上げ)。16 ビットずつ割るので、どの桁の割り算も 32 ビットに収まる。 */
 static MILLIS milliseconds_of(MILLIS units) {
@@ -443,9 +453,7 @@ static MILLIS milliseconds_of(MILLIS units) {
     DWORD rest = 0;
     int shift;
     for (shift = 48; shift >= 0; shift -= 16) {
-        DWORD part = rest << 16 | ((DWORD)(units >> shift) & 0xFFFFu);
-        made = made << 16 | part / UNITS_PER_MILLI;
-        rest = part % UNITS_PER_MILLI;
+        made = made << 16 | digit(&rest, (DWORD)(units >> shift) & 0xFFFFu);
     }
     return rest ? made + 1u : made;
 }
@@ -639,6 +647,9 @@ void WINAPI SetThreadpoolThreadMaximum(Lane *pool, DWORD most) {
     DWORD before = GetLastError();
     if (!given(pool)) {
         return;
+    }
+    if (most == 0) {
+        CrtUnsupported("SetThreadpoolThreadMaximum", "0 の上限 (残っているスレッドの数で、動く数が変わる)");
     }
     lock_pool();
     pool->most = most;
