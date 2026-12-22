@@ -1,1 +1,1 @@
-mmioname xinput mmiostep mmiofail
+xinput xinputoff exportsxinput ordinals
