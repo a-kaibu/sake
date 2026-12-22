@@ -177,13 +177,11 @@ pub struct Metrics {
     pub maximum: i32,
     /// tmWeight。
     pub weight: i32,
-    /// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar。
-    pub chars: [u8; 4],
     /// tmPitchAndFamily。
     pub pitch_and_family: u8,
     /// tmCharSet ([`charset`])。
     pub charset: u8,
-    /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
+    /// OS/2 の文字の範囲 (TEXTMETRICA の文字は [`chars`]、TEXTMETRICW の文字は [`wide_chars`] で決める)。
     pub char_range: CharRange,
 }
 
@@ -277,7 +275,7 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
     }
 }
 
-/// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
+/// TEXTMETRICA の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
 ///
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
@@ -298,7 +296,7 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 
 /// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
 ///
-/// Windows 実機 (guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
+/// Windows 実機 (guest/meiryow.ja-golden のメイリオ、guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
 /// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
 ///
 /// # 契約
@@ -803,7 +801,7 @@ pub(super) const fn draws_own_glyph(face: &Face, code: u32, code_page: crate::ru
 /// 太字の合成 (guest/textsys.golden の metrics) は二つの幅が 1 広く、tmWeight は 700。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`charset`] の拒む文字集合か、PANOSE か文字の範囲が測っていない形なら
+/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`charset`] の拒む文字集合か、PANOSE が測っていない形なら
 ///   `Unmeasured`、32 ビットに収まらなければ `Unsized`
 /// - 後: 上の寸法と、tmCharSet は [`charset`] @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
@@ -830,7 +828,6 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
-        chars: chars(found.char_range, face.code_page).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, face.code_page).ok_or(SystemError::Unmeasured)?,
         charset,
         char_range: found.char_range,

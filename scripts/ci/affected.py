@@ -463,12 +463,12 @@ def reaching(table, change):
     return groups
 
 
-def sample(groups, table, limit=SAMPLE):
-    """どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。
+def sample(groups, table, limit=SAMPLE, chosen=frozenset()):
+    """`chosen` に足して、どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。
 
     `limit` 件より多い組は、既に選んだ binary (証明なら crate) のものが足りればその中から選ぶ。
     """
-    chosen = set()
+    chosen = set(chosen)
     for group in sorted(groups, key=len):
         wanted = min(limit - len(group & chosen), len(group - chosen))
         built = {name.partition(" ")[0] for name in chosen}
@@ -595,19 +595,22 @@ def select_tests(change, table):
     groups.append(set().union(*guest_tests(change, through, listed).values()) & set(table))
     beside, rest = unmeasured(change, table, listed - tests_of(listed, NODE_TESTS, None))
     groups.append(rest)
-    chosen = sample(groups, table) | beside | (change.added(TESTS) & listed)
+    chosen = beside | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
+    # 試験の補助・表・データを変えたら、それを使う binary の試験を一つの組にする。
+    wide = []
     for path in change.files:
         if NODE.match(path):
             chosen |= tests_of(listed, NODE_TESTS, None)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
             for binary in binaries_using(change.root, path):
-                if not path.endswith(".rs"):
-                    chosen |= tests_of(listed, binary, None)
-                    continue
-                names, outside = change.rust(path)
-                for name in names | ({None} if outside else set()):
-                    chosen |= tests_of(listed, binary, name)
+                names, outside = change.rust(path) if path.endswith(".rs") else (set(), True)
+                inside = tests_of(listed, binary, None)
+                named = {name: tests_of(listed, binary, name) for name in names}
+                chosen |= set().union(*(rows for rows in named.values() if rows != inside))
+                if outside or inside in named.values():
+                    wide.append(inside)
+    chosen |= sample([*groups, *wide], table, chosen=chosen)
     documents = [re.escape(path) for path in change.files if path.startswith("docs/") and path != TESTS]
     if documents:
         chosen |= set().union(*mentions(change.root, re.compile("|".join(documents)), listed).values())
@@ -736,24 +739,32 @@ def documented(change):
     return sorted({name for path, name in sources if "```" in change.new(path)})
 
 
+# libm の既定の feature を足し合わせる、小さい crate。ワークスペースの全てを作ったときと feature がそろわないと、wasmi を別に作り直す。
+UNIFIER = "sake-mpeg1"
+
+
 def write_tests(change, tests, folder):
-    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (targets・filters・documented、一行に一つ) を渡す。"""
+    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (packages・filters・documented、一行に一つ) を渡す。
+
+    packages は、選んだ試験のある crate と binary。`--workspace --lib` では、選んでいない 28 個の crate の単体試験まで作っていた。
+    """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     everything = tests is None
     if everything:
         tests = {line for line in change.new(TESTS).splitlines() if line}
-    targets, filters = set(), []
+    packages, filters = {f"--package={UNIFIER}"}, []
     for binary in sorted({row.partition(" ")[0] for row in tests}):
         name = binary.partition("::")[2]
-        targets.add(f"--test={name}" if name else "--lib")
+        packages |= {f"--package={binary.partition('::')[0]}", f"--test={name}" if name else "--lib"}
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
         filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
     if everything:
-        targets, filters, docs = set(), [], ["--workspace", "--exclude=sake-lint"]
+        packages, filters = {"--workspace", "--exclude=sake-lint"}, []
+        docs = sorted(packages)
     else:
         docs = [f"--package={name}" for name in documented(change)]
-    for name, lines in (("tests.txt", sorted(tests)), ("targets", sorted(targets)), ("filters", filters), ("documented", docs)):
+    for name, lines in (("tests.txt", sorted(tests)), ("packages", sorted(packages)), ("filters", filters), ("documented", docs)):
         (folder / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
@@ -761,15 +772,28 @@ def write_tests(change, tests, folder):
 LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
 
 
+def rule_at(lines, at):
+    """`at` 行目 (0 から) を中に持つ規則 (`Rule { id: "名前", .. }`) の名前。規則の外なら None。"""
+    for line in reversed(lines[:at + 1]):
+        if found := re.search(r'\bid: "([^"]+)"', line):
+            return found[1]
+        if re.match(r"(?: {4})?[}\]][,;]?$", line):
+            return None
+    return None
+
+
 def lint_changed(change):
-    """リンターの自己試験が確かめ直す、変えたファイル。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
-    def matters(path):
+    """リンターの自己試験が確かめ直す、変えたファイルと、変えた規則 (`rule:名前`)。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
+    listed = []
+    for path in change.files:
         if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
-            return True
+            listed.append(path)
+            continue
         texts = (change.old(path).splitlines(), change.new(path).splitlines())
-        rows = [line for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) if count for line in lines[at - 1:at - 1 + count]]
-        return any(not IDLE.match(line) and not LISTING.match(line) for line in rows)
-    return [path for path in change.files if matters(path)]
+        rows = [(lines, row) for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) for row in range(at - 1, at - 1 + count)]
+        rules = {rule_at(lines, row) for lines, row in rows if not IDLE.match(lines[row]) and not LISTING.match(lines[row])}
+        listed += [path if rule is None else f"rule:{rule}" for rule in sorted(rules, key=str)]
+    return listed
 
 
 def main(argv):

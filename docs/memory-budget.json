@@ -1,11 +1,11 @@
 {
-  "about": "記憶の予算 (バイト)。Windows の 32 ビットのゲーム (ノベルゲームの体験版) を一本動かすときの上限で、node/bench.mjs が測った値と比べる。内訳はどれも測る (測らない内訳を書かない)。process: シナリオを別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語・Module・Instance・JavaScript のオブジェクト・GC 待ちを含む)。全体の上限 total_max_bytes はこの process と比べる。v8_heap: そのプロセスの V8 のヒープ (JavaScript のオブジェクト)。runtime: sake_node.wasm の線形メモリ全体。engine: Wasm の実行器 (V8) に読み込ませて返していない module の Wasm のバイト数の実行の中の最大 (sake.mjs の jit_instantiate・jit_release が数える)。guest: ゲストのメモリの実体の同時の最大。jit: コードキャッシュに残った生成した Wasm。記憶の値は繰り返した回の最大。within のある内訳はその内訳の中にある。",
+  "about": "記憶の予算 (バイト)。Windows の 32 ビットのゲーム (ノベルゲームの体験版) を一本動かすときの上限で、node/bench.mjs が測った値と比べる。内訳はどれも測る (測らない内訳を書かない)。process: シナリオを別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語・Module・Instance・JavaScript のオブジェクト・GC 待ちを含む)。全体の上限 total_max_bytes はこの process と比べる。v8_heap: そのプロセスの V8 のヒープ (JavaScript のオブジェクト)。runtime: sake_node.wasm の線形メモリ全体 (取っただけで触っていない頁を含むので、process より大きいことがある)。engine: Wasm の実行器 (V8) に読み込ませて返していない module の Wasm のバイト数の実行の中の最大 (sake.mjs の jit_instantiate・jit_release が数える)。guest: ゲストのメモリの実体の同時の最大。jit: コードキャッシュに残った生成した Wasm。記憶の値は繰り返した回の最大。within のある内訳はその内訳の中にある。",
   "basis": "masu (旧 ippai) で測った実ゲームの値: ドーナドーナ体験版を Chromium で動かしたときの renderer のピークは 1.34 GB で、そのうちゲストが約 330 MB、sake のヒープが約 250 MB (チャンクキャッシュ 128 MB を含む。端末の記憶が 8 GB 未満なら 32 MB)、残りは V8 のコード (2026-11-14 の masu の記録)。Windows の 32 ビットのプロセスの利用者空間は 2 GiB。最終の対象は Android の Chrome で、4 GB の端末の renderer に収める。",
   "total_max_bytes": 1610612736,
   "parts": {
     "process": { "max_bytes": 1610612736, "basis": "測った renderer 1.34 GB に余裕を見た 1.5 GiB (4 GB の Android 端末で一つのタブが使える量)" },
     "v8_heap": { "max_bytes": 268435456, "within": "process", "basis": "JavaScript のオブジェクト (ブロックの Instance・ホストの表)。翻訳したブロックの数の上限 16,384 に一つ 8 KiB の固定の費用 (masu の測定) で 128 MiB、その倍" },
-    "runtime": { "max_bytes": 1073741824, "within": "process", "basis": "ゲスト 512 MiB と sake のヒープ (測った 250 MB に余裕を見て) を合わせた 1 GiB。wasm32 の線形メモリの上限 4 GiB の 1/4" },
+    "runtime": { "max_bytes": 1073741824, "basis": "ゲスト 512 MiB と sake のヒープ (測った 250 MB に余裕を見て) を合わせた 1 GiB。wasm32 の線形メモリの上限 4 GiB の 1/4" },
     "engine": { "max_bytes": 67108864, "within": "process", "basis": "コードキャッシュの上限 (sake-wasm の Limits::DEFAULT.bytes = 64 MiB) と同じ。置き場から追い出した module は返すので、これを超えない" },
     "guest": { "max_bytes": 536870912, "within": "runtime", "basis": "測ったゲストの約 330 MB に 1.5 倍の余裕を見た 512 MiB (Windows の 32 ビットの利用者空間 2 GiB のうち、実際に書かれる頁)" },
     "jit": { "max_bytes": 67108864, "within": "runtime", "basis": "コードキャッシュの上限 (Limits::DEFAULT.bytes = 64 MiB)" }
