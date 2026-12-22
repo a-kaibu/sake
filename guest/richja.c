@@ -97,7 +97,7 @@ static void logged(void) {
     word((DWORD)SetFocus(rich));
     put("\r\n");
     line("show", (DWORD)ShowWindow(rich, 5));
-    send("all", rich, EM_SETSEL, 0, -1);
+    SendMessageA(rich, EM_SETSEL, 0, -1);
     send("clear", rich, EM_REPLACESEL, 0, (LPARAM)"");
     add_line(LINE);
     pixels(dialog, "added");

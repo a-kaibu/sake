@@ -1,7 +1,7 @@
 //! Edit と RICHEDIT のキャレット: フォーカスのあるものの、選択の終わりで点滅する縦の線。
 //!
 //! Windows 実機 (guest/dlgstart.golden の pixels): 幅 1、行の高さの、色の反転。Edit を描き直すと点き、GetCaretBlinkTime の既定の
-//! 530 ミリ秒ごとに反転する。点滅はスレッドがメッセージを取り出すときに進む (Windows ではシステムのタイマー)。
+//! 530 ミリ秒ごとに反転する。点滅はシステムのタイマーの WM_SYSTIMER で、スレッドが取り出して配ると進む。
 
 use kome::{Instant, ThreadId};
 
@@ -12,13 +12,18 @@ use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::Op;
 use crate::win::gdi32::surface::Area;
 use crate::win::state;
-use crate::win::user32::User;
-use crate::win::user32::Hwnd;
+use crate::win::user32::{Filter, Hwnd, Message, TickCount, User};
 
 use super::{Kind, look, repaint};
 
 /// 点滅の間隔 (GetCaretBlinkTime の既定、ナノ秒)。
 const BLINK: u64 = 530_000_000;
+/// WM_SYSTIMER。
+const WM_SYSTIMER: u32 = 0x0118;
+/// 点滅の WM_SYSTIMER の wParam (タイマーの番号)。
+const BLINK_ID: u32 = 0xFFFF;
+/// 点滅の WM_SYSTIMER の lParam: 点滅を行う、ゲストから呼べないカーネルの手続きの番地 (実機でも起動ごとに変わる)。
+const BLINK_PROC: u32 = 0x8000_0118;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "ControlProc";
 
@@ -106,26 +111,55 @@ pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
     Ok(())
 }
 
-/// スレッド `thread` のキャレットの、次に点滅する時刻。
+/// スレッド `thread` のキャレットの点滅のうち `filter` が選ぶものの、次の時刻。
 ///
 /// # 契約
-/// - 拒む: キャレットが無ければ `None`
-/// - 後: 次に点滅する時刻 @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 拒む: キャレットが無いか、`filter` がその Edit の WM_SYSTIMER を選ばなければ `None`
+/// - 後: 次に点滅する時刻 @test(sake::guests richja::the_default_host_matches_windows)
 #[must_use]
-pub(in crate::win::user32) fn due(user: &User, thread: ThreadId) -> Option<Instant> {
-    user.queues.get(&thread).and_then(|queue| queue.caret).map(|caret| caret.due)
+pub(in crate::win::user32) fn due(user: &User, thread: ThreadId, filter: Filter) -> Option<Instant> {
+    let caret = user.queues.get(&thread)?.caret?;
+    filter.accepts(caret.hwnd.0, WM_SYSTIMER).then_some(caret.due)
 }
 
-/// 時刻の来たキャレットを点滅させ、ホストへ見せる。
+/// 時刻の来た点滅の WM_SYSTIMER を取り出す。`remove` なら次の時刻へ進める。
+///
+/// Windows 実機 (guest/richja.golden の blink): hwnd はキャレットを持つ RICHEDIT、wParam は [`BLINK_ID`]、lParam は 0 でない。
+/// 点滅は配ったとき ([`blink`]) に起き、取り出しても配らなければ絵は変わらない。
 ///
 /// # 契約
-/// - 拒む: キャレットが無ければ内部の不変条件の違反、描けなければ `End`
-/// - 後: 見える Edit なら点いていれば消し、消えていれば点ける。見えなければ点けない。次の点滅は 530 ミリ秒の後 @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 拒む: `filter` に合う時刻の来た点滅が無ければ `None` で何も変えない
+/// - 後: 点滅のメッセージ。`remove` なら次の点滅は `now` の 530 ミリ秒の後 @test(sake::guests richja::the_default_host_matches_windows)
+/// - 変える: user.queues
+pub(in crate::win::user32) fn take(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+    let pt = user.desktop.cursor;
+    due(user, thread, filter).filter(|due| *due <= now)?;
+    let caret = user.queues.get_mut(&thread)?.caret.as_mut()?;
+    if remove {
+        caret.due = after(now);
+    }
+    Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: BLINK_ID, lparam: BLINK_PROC, time: TickCount::at(now), pt })
+}
+
+/// 配られた `message` がキャレットの点滅か ([`take`] の作ったもの)。
+///
+/// # 契約
+/// - 後: 番号・wParam・lParam が [`take`] のものなら真 @kani(user_caret_blink_message)
+#[must_use]
+pub(in crate::win::user32) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
+    message == WM_SYSTIMER && wparam == BLINK_ID && lparam == BLINK_PROC
+}
+
+/// 配られた点滅で、`edit` の持つキャレットを反転し、ホストへ見せる。
+///
+/// # 契約
+/// - 拒む: 描けなければ `End`
+/// - 後: 見える `edit` なら点いていれば消し、消えていれば点ける。見えないか、キャレットをもう持たなければ何もしない @test(sake::guests dlgstart::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 反転の途中で止まる
-pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
-    let caret = ctx.dll().queues.get(&thread).and_then(|queue| queue.caret).ok_or(state("点滅させるキャレットが無い"))?;
-    let edit = caret.hwnd;
+pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
+    let thread = ctx.at().thread;
+    let Some(caret) = ctx.dll().queues.get(&thread).and_then(|queue| queue.caret).filter(|caret| caret.hwnd == edit) else { return Ok(()) };
     let lit = match caret.lit {
         Some(area) => {
             invert(ctx, edit, area)?;
@@ -138,8 +172,7 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
         }
         None => None,
     };
-    let due = after(ctx.now());
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit, due });
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { lit, ..caret });
     let root = ctx.dll().root_of(edit);
     let (user, _, env) = ctx.parts();
     crate::win::user32::paint::present(user, env, root);

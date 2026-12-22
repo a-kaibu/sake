@@ -46,11 +46,15 @@ static DWORD send(const char *name, HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return answer;
 }
 
-/* 体験版の、メッセージを一つだけ取り出す関数 (0x402A7C)。取り出したか。 */
+/* 体験版の、メッセージを一つだけ取り出す関数 (0x402A7C)。取り出したか。キャレットの点滅 (WM_SYSTIMER 0x118) は、届くかが
+   走る速さで変わるので、絵を変えないように配らず、書かない (配った絵は guest/richja.c の blink で測る)。 */
 static int pump_one(void) {
     MSG msg;
     if (!PeekMessageA(&msg, NULL, 0, 0, 0) || !GetMessageA(&msg, NULL, 0, 0)) {
         return 0;
+    }
+    if (msg.message == 0x0118u) {
+        return 1;
     }
     if (!quiet(msg.message)) {
         put("got ");

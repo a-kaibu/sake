@@ -202,20 +202,21 @@ fn user_edit_selection() {
     }
 }
 
-/// 進み具合の棒の長さは 0 以上 `room` 以下で、正確な長さとの差は半画素以下 (空の範囲は 0)。8 ビットの範囲と幅。
+/// 進み具合の棒の長さは 0 以上 `room` - 1 以下で、そこに達しなければ正確な長さとの差は半画素以下 (空の範囲は 0)。8 ビットの範囲と幅。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_progress_length() {
     let (room, low, high, pos): (u8, i8, i8, i8) = kani::any();
     let length = super::look::progress_length(u32::from(room), i32::from(low), i32::from(high), i32::from(pos));
-    assert!((0..=i64::from(room)).contains(&length));
+    let most = i64::from(room.saturating_sub(1));
+    assert!((0..=most).contains(&length));
     let whole = i64::from(high) - i64::from(low);
     if whole <= 0 {
         assert_eq!(length, 0);
     } else {
         let done = i64::from(pos.clamp(low, high)) - i64::from(low);
         let twice = 2 * (length * whole - i64::from(room) * done);
-        assert!(-whole < twice && twice <= whole);
+        assert!(twice <= whole && (length == most || -whole < twice));
     }
 }
 
@@ -238,6 +239,14 @@ fn user_caret_blinks_later() {
     let next = super::caret::after(kome::Instant::from_nanos(now)).nanos();
     assert!(next >= now);
     assert_eq!(next, if now > u64::MAX - 530_000_000 { u64::MAX } else { now + 530_000_000 });
+}
+
+/// 配られたメッセージは、番号と wParam と lParam の全てが点滅のものだけが点滅。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_caret_blink_message() {
+    let [message, wparam, lparam]: [u32; 3] = kani::any();
+    assert_eq!(super::caret::blinks(message, wparam, lparam), (message, wparam, lparam) == (0x0118, 0xFFFF, 0x8000_0118));
 }
 
 /// クラスのブラシは、表の番号 + 1 だけが番号と GetSysColor の表の色になり、0 と他の値はブラシのハンドル。任意の u32。

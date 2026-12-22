@@ -394,9 +394,10 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
 }
 
 /// 進み具合の棒の長さ: 幅 `room` のうち、範囲 `low` から `high` の中の `pos` までの分 (最も近い画素)。
+/// 右端の 1 画素には届かない (Windows 実機 guest/sfxpress.golden: 幅 392 の 1・7・33・100 % は 4・27・129・391)。
 ///
 /// # 契約
-/// - 後: 0 以上 `room` 以下で、`room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。範囲が空なら 0 @kani(user_progress_length) @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 後: `room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。`room` - 1 を超えず、範囲が空なら 0 @kani(user_progress_length) @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲に収める)
 #[flux_rs::spec(fn(u32, i32, i32, i32) -> i64)]
@@ -407,7 +408,9 @@ pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
         return 0;
     }
     let done = i64::from(pos.clamp(low, high)).saturating_sub(i64::from(low));
-    i64::from(room).saturating_mul(done).saturating_add(whole.wrapping_div(2)).wrapping_div(whole)
+    let nearest = i64::from(room).saturating_mul(done).saturating_add(whole.wrapping_div(2)).wrapping_div(whole);
+    let most = i64::from(room.saturating_sub(1));
+    if nearest < most { nearest } else { most }
 }
 
 /// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。

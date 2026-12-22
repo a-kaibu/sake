@@ -344,8 +344,6 @@ struct Page {
     lines: Vec<(Line, i64)>,
     /// 行の置き方。
     rows: Rows,
-    /// 文字の高さ。
-    text: i64,
 }
 
 impl Page {
@@ -375,7 +373,7 @@ fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
         let wide = needs::text_size(ctx, dc, &line.text)?.width;
         placed.push((line, wide));
     }
-    let page = Page { lines: placed, rows, text: size.height };
+    let page = Page { lines: placed, rows };
     let narrow = page.lines.iter().any(|(_, wide)| wide.saturating_add(MARGIN.saturating_mul(2)) > i64::from(width));
     if narrow || page.top(page.lines.len()) > i64::from(height) {
         return Err(unsupported(API, User32Case::RichEditTextFlows));
@@ -490,15 +488,15 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
 ///
 /// # 契約
 /// - 拒む: [`page`] の拒むもの
-/// - 後: 最後の行の文字の右の、幅 1・文字の高さの矩形 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
+/// - 後: 最後の行の文字の右の、幅 1・行の高さの矩形 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(in crate::win::user32) fn caret_area(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
     with_page(ctx, hwnd, |_, _, page| {
         let (_, wide) = page.lines.last().ok_or(state("RICHEDIT の行が無い"))?;
         let left = MARGIN.saturating_add(*wide);
-        let top = page.top(page.lines.len().saturating_sub(1)).saturating_add(page.rows.above);
-        Ok(Area { left, top, right: left.saturating_add(1), bottom: top.saturating_add(page.text) })
+        let top = page.top(page.lines.len().saturating_sub(1));
+        Ok(Area { left, top, right: left.saturating_add(1), bottom: top.saturating_add(page.rows.height) })
     })
 }
 
