@@ -270,7 +270,7 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// Direct2D の状態 (無い)。
+    /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
@@ -445,7 +445,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             opengl32: opengl32::Opengl32::default(),

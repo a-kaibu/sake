@@ -206,7 +206,7 @@ process_globals = []
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
-dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-wasm"]
 unsafe = false
 host_io = []
 io_paths = []
