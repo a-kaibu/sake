@@ -175,6 +175,10 @@ sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::pixels::tests::masks_from_words_take_contiguous_fields
 sake win::pixels::tests::masks_pack_and_unpack_each_channel
 sake win::pixels::tests::pixels_read_and_write_their_bytes
+sake win::quartz::playback::tests::a_playback_follows_the_measured_steps
+sake win::quartz::score::tests::broken_files_are_refused
+sake win::quartz::score::tests::lengths_follow_the_measured_rules
+sake win::quartz::score::tests::tempo_changes_add_up
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
 sake win::shlwapi::find::tests::the_kinds_are_the_measured_ones
@@ -1751,6 +1755,8 @@ sake::guests glyphsizes::the_default_host_matches_windows
 sake::guests glyphsizes_matches_japanese_windows
 sake::guests glyphwhole::the_default_host_matches_windows
 sake::guests glyphwidths::the_default_host_matches_windows
+sake::guests graphmidi::any_working_host_matches_windows
+sake::guests graphmidi::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows
 sake::guests guard::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
@@ -1765,6 +1771,8 @@ sake::guests heap::any_working_host_matches_windows
 sake::guests heap::the_default_host_matches_windows
 sake::guests heapcommit::any_working_host_matches_windows
 sake::guests heapcommit::the_default_host_matches_windows
+sake::guests heapcompact::any_working_host_matches_windows
+sake::guests heapcompact::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
 sake::guests hollowfill::any_working_host_matches_windows
@@ -2535,6 +2543,7 @@ sake::profile profile::captured_calls_carry_arguments_and_results
 sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
 sake::profile profile::sampling_keeps_its_interval_across_short_runs
+sake::quartz quartz::a_song_goes_to_the_host
 sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run

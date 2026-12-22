@@ -374,6 +374,7 @@ gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・na
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
+heap_largest_free	6	四つの空いた範囲と残りの全ての長さ
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
@@ -441,6 +442,10 @@ message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_request_rules	1	全ての u32 の旗
+midi_data_lengths	1	状態のバイトの全ての 256 の値
+midi_division_reads_every_word	1	division の全ての 16 ビットの値
+midi_playback_steps	1	長さ・今の所・時刻の全ての u64 と三つの状態の、四つの操作の一歩
+midi_variable_numbers	6	五バイトの全ての並び
 mixer_controls_form	1	任意の三語。制御の表とゲストの読み書きを除く
 mixer_details_form	1	任意の四語。制御の表とゲストの読み書きを除く
 mixer_open_window	1	任意の三語。ハンドルの付け方とゲストの読み書きを除く
@@ -528,6 +533,7 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+quartz_audio_answers	1	音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値
 quartz_wanted	17	IID の全ての 16 バイト
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 registry_name_segments	1	読み方と空かの全ての組

@@ -2474,6 +2474,12 @@ kani = "heap_block_rules"
 domain = "HeapAlloc・HeapReAlloc の容量の決め方 (全 u32) と受け付ける旗 (全 u32)。ブロックの置き場所、伸縮、写し、0 埋め、HEAP_GENERATE_EXCEPTIONS のヒープの失敗の扱いは heapcreate・heap の縦断試験。"
 
 [[check]]
+apis = ["kernel32!HeapCompact"]
+clauses = []
+kani = "heap_largest_free"
+domain = "空いた範囲四つと残りの全ての長さ。ヒープごとの空いた範囲の求め方と旗は heapcompact の縦断試験。"
+
+[[check]]
 apis = ["kernel32!HeapSetInformation"]
 clauses = []
 kani = "heap_set_information_steps"
@@ -3220,6 +3226,12 @@ kani = "oleaut_bstr_room"
 domain = "全ての長さ"
 
 [[check]]
+apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
+clauses = []
+kani = "quartz_audio_answers"
+domain = "音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値。"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -3230,6 +3242,30 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_data_lengths"
+domain = "状態のバイトに続くデータの長さの全ての値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_division_reads_every_word"
+domain = "一つの刻みの長さの全ての 16 ビットの値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_variable_numbers"
+domain = "MIDI の可変長の数の全ての五バイト。ファイルの読み込みと答えは graphmidi の縦断試験。"
+
+[[check]]
+apis = ["quartz!IMediaControl::Run", "quartz!IMediaControl::Pause", "quartz!IMediaControl::Stop", "quartz!IMediaControl::GetState", "quartz!IMediaEvent::WaitForCompletion"]
+clauses = []
+kani = "midi_playback_steps"
+domain = "長さ・今の所・時刻の全ての u64 と三つの状態からの一歩。最後のエラーと書く番地は graphmidi の縦断試験。"
 
 [[check]]
 apis = ["sake!ComboBoxProc", "sake!TabProc"]
