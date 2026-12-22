@@ -1,6 +1,5 @@
 //! カーソルの位置と囲いの API (SetCursorPos・GetCursorPos・GetCursorInfo・ClipCursor)。
 
-use super::Point;
 use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::abi::{self, Guest};
@@ -13,8 +12,8 @@ use crate::win::user32::cursor::Hcursor;
 use crate::win::Reply;
 
 /// # 契約
-/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かし、後で WM_MOUSEMOVE を積むことにして ([`super::late`])、TRUE を返す
+/// - 拒む: [`super::late::place`] の拒むもの
+/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) 後で WM_MOUSEMOVE を積むことにして ([`super::late`])、TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
@@ -22,13 +21,6 @@ use crate::win::Reply;
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
-    if ctx.dll().desktop.cursor == (Point { x, y }) {
-        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
-        if ctx.dll().window_at(Point { x, y }).is_none() {
-            return Ok(Reply::Return(TRUE));
-        }
-        return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
-    }
     let (user, _, env) = ctx.parts();
     super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))

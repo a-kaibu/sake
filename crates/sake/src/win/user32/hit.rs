@@ -117,3 +117,6 @@ impl Hit {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

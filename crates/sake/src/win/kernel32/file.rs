@@ -17,7 +17,7 @@ use crate::win::report::{Progress, Report};
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, FileToken, HostPath, OpenHow, StorageError, Transfer};
+use crate::host::{Create, FileToken, HostPath, OpenHow, StorageError, Stream, Transfer};
 use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
@@ -85,7 +85,8 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let key = match object {
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ResizeConsole)),
-        Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Object::Socket(_) => return Err(unsupported(api, Kernel32Case::SocketHandle)),
         Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) => {
             return Err(unsupported(api, Kernel32Case::ResizeKernelObject));
         }
@@ -177,6 +178,35 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
     overlapped_transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
 
+/// 読み書きできるハンドルの指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Channel {
+    /// ファイル。
+    File(FileKey),
+    /// 標準出力か標準エラー。
+    Stream(Stream),
+}
+
+/// ハンドルの指すもの `object` の、読む (`reading`) か書く先。
+///
+/// # 契約
+/// - 拒む: コンソールの入力と、コンソールの出力からの読み出し、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
+/// - 後: ファイルと、書くときの標準出力と標準エラー。他のものと無いハンドルは `None` (ERROR_INVALID_HANDLE) @kani(transfer_targets) @test(sake::guests stdio::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
+#[flux_rs::spec(fn(Option<Object>, bool) -> Result<Option<Channel>, Kernel32Case>)]
+const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel>, Kernel32Case> {
+    match object {
+        Some(Object::File(key)) => Ok(Some(Channel::File(key))),
+        Some(Object::ConsoleOutput(_)) if reading => Err(Kernel32Case::ReadConsoleOutput),
+        Some(Object::ConsoleOutput(stream)) => Ok(Some(Channel::Stream(stream))),
+        Some(Object::ConsoleInput) => Err(Kernel32Case::ConsoleInput),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
+    }
+}
+
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
@@ -216,17 +246,12 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], Access, Report) -> Result<Reply, End>)]
 pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buffer, len]: [u32; 3], buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
-    let object = match object_of(ctx, handle, report)? {
-        Ok(object) => object,
-        Err(reply) => return Ok(reply),
+    let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
+        return ctx.fail(WinError::INVALID_HANDLE, report.failed());
     };
-    let (file, stream) = match object {
-        Object::File(key) => (Some(key), None),
-        Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
-        Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
-        Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
-        Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) => return ctx.fail(WinError::INVALID_HANDLE, report.failed()),
+    let (file, stream) = match channel {
+        Channel::File(key) => (Some(key), None),
+        Channel::Stream(stream) => (None, Some(stream)),
     };
     let file_state = match file {
         Some(key) => match granted(ctx, api, key, reading, report)? {
@@ -404,3 +429,6 @@ pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))
 }
+
+#[cfg(kani)]
+mod proofs;

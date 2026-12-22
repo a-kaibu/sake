@@ -1,4 +1,4 @@
-//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`GetThreadPriority`・`Sleep`・`ResumeThread`・`SwitchToThread`)。
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`GetThreadPriority`・`Sleep`・`SleepEx`・`ResumeThread`・`SwitchToThread`)。
 //!
 //! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
 //! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は
@@ -8,7 +8,7 @@
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, Object, ThreadRef};
 use kome::{Interruptible, WaitMode, WaitStart};
 
 use crate::win::{Pending, Reply, state};
@@ -18,15 +18,17 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::settings::granted;
 use crate::win::kernel32::sync::caller;
+use crate::win::kernel32::wait::alerts;
 
 /// スレッドの疑似ハンドルと優先度の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "ResumeThread", resume_thread),
     api!(Kernel32, "GetCurrentThread", get_current_thread),
     api!(Kernel32, "SetThreadPriority", set_thread_priority),
     api!(Kernel32, "GetThreadPriority", get_thread_priority),
     api!(Kernel32, "Sleep", sleep),
     api!(Kernel32, "SwitchToThread", switch_to_thread),
+    api!(Kernel32, "SleepEx", sleep_ex),
 ];
 
 /// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
@@ -34,7 +36,7 @@ pub(super) const QUERY_ANY: u32 = 0x840;
 /// スレッドの設定を変える権利のどちらか (THREAD_SET_INFORMATION・THREAD_SET_LIMITED_INFORMATION)。
 pub(super) const SET_ANY: u32 = 0x420;
 /// スレッドを止めて動かす権利 (THREAD_SUSPEND_RESUME)。
-const SUSPEND_RESUME: u32 = 0x2;
+pub(super) const SUSPEND_RESUME: u32 = 0x2;
 
 /// GetThreadPriority の失敗 (THREAD_PRIORITY_ERROR_RETURN)。
 const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
@@ -54,6 +56,8 @@ pub(in crate::win) enum Priority {
     AboveNormal,
     /// THREAD_PRIORITY_HIGHEST。
     Highest,
+    /// "Audio" の仕事 (avrt) に入ったスレッドの優先度 13。SetThreadPriority では置けない。
+    AudioTask,
     /// THREAD_PRIORITY_TIME_CRITICAL。
     TimeCritical,
 }
@@ -61,7 +65,7 @@ pub(in crate::win) enum Priority {
 impl Priority {
     /// 全ての優先度。
     #[cfg(test)]
-    pub(in crate::win) const ALL: [Priority; 7] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::TimeCritical];
+    pub(in crate::win) const ALL: [Priority; 8] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::AudioTask, Priority::TimeCritical];
 
     /// ゲストの語 `word` の優先度。
     ///
@@ -99,6 +103,7 @@ impl Priority {
             Priority::Normal => 0,
             Priority::AboveNormal => 1,
             Priority::Highest => 2,
+            Priority::AudioTask => 13,
             Priority::TimeCritical => 15,
         };
         value.cast_unsigned()
@@ -117,11 +122,18 @@ pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: 
     if handle == CURRENT_THREAD {
         return caller(ctx, ctx.thread()).map(Ok);
     }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(thread)) => Ok(granted(thread.access, right).map(|()| thread.id)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
-        Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadPriority)),
+    let object = ctx.core().handles.get(Handle(handle));
+    if matches!(object, Some(Object::ChildThread(_))) {
+        return Err(unsupported(api, Kernel32Case::ChildThreadPriority));
     }
+    // レジストリのキーのハンドルは測ってある: スレッドでないハンドルと同じ。
+    if matches!(object, Some(Object::Key(..))) {
+        return Ok(Err(WinError::INVALID_HANDLE));
+    }
+    Ok(match thread_object(object).map_err(|case| unsupported(api, case))? {
+        Some(thread) => granted(thread.access, right).map(|()| thread.id),
+        None => Err(WinError::INVALID_HANDLE),
+    })
 }
 
 /// # 契約
@@ -168,19 +180,21 @@ fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Re
     Ok(Reply::Return(priority.word()))
 }
 
+/// 時間だけを待つ (Sleep・SleepEx)。割り込みの受け方は `interruptible`。
+///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
+/// - 後: 0 なら直ぐに 0 を返す。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止めて 0 を返す (最後のエラーは変えない)。待ちを始められなければ直ぐに戻る @test(sake::guests sleepex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Interruptible) -> Result<Reply, End>)]
+fn rest(ctx: &mut Ctx<'_, '_, Kernel32>, millis: u32, interruptible: Interruptible) -> Result<Reply, End> {
     let deadline = crate::win::kernel32::wait::deadline_after(&ctx.core().periods, ctx.now(), millis);
     let thread = ctx.thread();
-    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
+    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, interruptible))? {
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Sleep)),
         Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
     }
 }
@@ -205,6 +219,30 @@ const fn switched(ready: usize) -> u32 {
 /// - 失敗: 何も変えない
 fn switch_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(switched(ctx.env().kernel.ready_count())))
+}
+
+/// # 契約
+/// - 拒む: [`rest`] と同じ
+/// - 後: [`rest`] と同じ待ち (戻る値は無い)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`rest`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
+    rest(ctx, millis, Interruptible::No)
+}
+
+/// # 契約
+/// - 拒む: [`rest`] と同じ
+/// - 後: [`alerts`] の割り込みの受け方の [`rest`]。積まれた APC はいつも無い (sake に APC を積む API が無い) ので、`alertable` は答えを変えない @test(sake::guests sleepex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`rest`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn sleep_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (millis, alertable): (u32, u32)) -> Result<Reply, End> {
+    rest(ctx, millis, alerts(alertable))
 }
 
 /// スレッドを指すハンドルの指す先。
@@ -236,13 +274,26 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     if handle == CURRENT_PROCESS {
         return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(thread)) if thread.access & right != right => Ok(Aimed::Forbidden),
-        Some(Object::Thread(thread)) => Ok(ctx.core().records.thread(thread.id).map_or(Aimed::Exited, Aimed::Live)),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
-            Ok(Aimed::NotThread)
-        }
+    match thread_object(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(api, case))? {
+        Some(thread) if thread.access & right != right => Ok(Aimed::Forbidden),
+        Some(thread) => Ok(ctx.core().records.thread(thread.id).map_or(Aimed::Exited, Aimed::Live)),
+        None => Ok(Aimed::NotThread),
+    }
+}
+
+/// ハンドルの指すもの `object` のスレッドの番号と権利。
+///
+/// # 契約
+/// - 拒む: kernel32 の他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: スレッドならその番号と権利、他のものと無いハンドルは `None` @kani(thread_objects)
+///
+/// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
+#[flux_rs::spec(fn(Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case>)]
+pub(super) const fn thread_object(object: Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case> {
+    match object {
+        Some(Object::Thread(thread)) => Ok(Some(thread)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
     }
 }
 

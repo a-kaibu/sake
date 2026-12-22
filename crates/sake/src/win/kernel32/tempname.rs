@@ -23,9 +23,11 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, OpenHow, StorageError};
+use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::stat::file_time;
 
 /// 一時ファイルの名前の関数。
 pub static APIS: [Api; 2] = [
@@ -163,7 +165,9 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
             match ctx.env().host.open(&file, OpenHow { read: false, write: true, create: Create::New, truncate: false }) {
                 Ok(opened) => {
                     ctx.env().host.close(opened.file);
+                    let now = file_time(ctx);
                     let (_, core, env) = ctx.parts();
+                    core.files.stamps().born(file.folded(), Entry::File, now);
                     notify::created(core, env, &file.folded(), Kinds::FILE_NAME, Kinds::NONE)?;
                     found = Some((number, name));
                     break;

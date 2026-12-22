@@ -50,6 +50,8 @@ IMPORT void WINAPI GetCurrentThreadStackLimits(DWORD *low, DWORD *high);
 IMPORT DWORD WINAPI SetThreadExecutionState(DWORD flags);
 IMPORT BOOL WINAPI SwitchToThread(void);
 IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
+IMPORT DWORD WINAPI SuspendThread(HANDLE thread);
+IMPORT BOOL WINAPI GetThreadContext(HANDLE thread, DWORD *context);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
@@ -440,6 +442,26 @@ static void stacks(void) {
     newline();
 }
 
+/* 権限ごとの、止める・レジスタを読む (止める権利のあるハンドルでは、自分を止めないので読むだけ)。 */
+static void suspend_rights(void) {
+    static const DWORD ACCESS[] = {0x2, 0x8, 0x48, 0x40, 0x800, 0x100000};
+    static DWORD context[179];
+    DWORD i;
+    for (i = 0; i < sizeof ACCESS / sizeof ACCESS[0]; i++) {
+        HANDLE thread = OpenThread(ACCESS[i], FALSE, GetCurrentThreadId());
+        put_value("suspend_rights access", ACCESS[i]);
+        if (ACCESS[i] != 0x2) {
+            SetLastError(MARK);
+            answer(" suspend", SuspendThread(thread));
+        }
+        context[0] = 0x10002;
+        SetLastError(MARK);
+        answer(" context", (DWORD)GetThreadContext(thread, context));
+        CloseHandle(thread);
+        newline();
+    }
+}
+
 /* 権限ごとの、止まりを解く・望みの CPU・割り当ての、断る順。 */
 static void rights(void) {
     static const DWORD ACCESS[] = {0x2, 0x20, 0x40, 0x60, 0x400, 0x440, 0x800, 0x820, 0xC00, 0x100000, 0};
@@ -535,6 +557,7 @@ void entry(void) {
     times();
     stacks();
     rights();
+    suspend_rights();
     ended();
     put("procthr: end\r\n");
     ExitProcess(42);

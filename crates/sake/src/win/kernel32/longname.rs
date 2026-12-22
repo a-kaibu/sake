@@ -18,7 +18,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
 use super::Kernel32;
-use super::folders::{Chars, Out, kind_of, read_text, write_name};
+use super::folders::{Chars, Out, read_text, write_name};
+use super::look::kind_of;
 use super::lookup::ansi;
 use super::path::{COLON, DOT, PathError, ending_of, resolve_wide, separator, terminated};
 

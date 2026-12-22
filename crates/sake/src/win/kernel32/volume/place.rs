@@ -13,7 +13,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, Kind, kind_of, read_text};
+use crate::win::kernel32::folders::{Chars, read_text};
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, resolve_wide, separator};
 
 /// 名前の指すもの。

@@ -67,6 +67,9 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("pathjoin", JapaneseGolden(include_bytes!("../../../guest/pathjoin.ja-golden"))),
+    ("pathpfx", JapaneseGolden(include_bytes!("../../../guest/pathpfx.ja-golden"))),
+    ("pathwarm", JapaneseGolden(include_bytes!("../../../guest/pathwarm.ja-golden"))),
     ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
@@ -157,8 +160,8 @@ pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str], before: Before) -> V
         Before::Input => guest.name == FIRST_INPUT,
         Before::All => true,
     };
-    let run = compared.iter().enumerate().filter(|(at, (guest, chosen, desktop))| *chosen || (*desktop && *at < last && prepares(guest)));
-    run.map(|(_, (guest, ..))| *guest).collect()
+    let run = compared.iter().enumerate();
+    run.filter_map(|(at, (guest, chosen, desktop))| (*chosen || (*desktop && at < last && prepares(guest))).then_some(*guest)).collect()
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

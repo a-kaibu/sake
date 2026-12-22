@@ -8,6 +8,7 @@ cases! {
         ConsoleStdHandleSwap = "コンソールのアプリケーションの標準の番号の差し替え",
         CtrlZTextFile = "^Z で終わるファイルを読み書きの文字の形で開くこと",
         DaylightSavingZone = "夏時間の規則のある時間帯",
+        ExceptionSpecification = "例外の指定 (throw(型)) を持つ関数",
         JmpBufWithUnwind = "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
         LeaveByNonOwner = "持っていないスレッドが抜ける",
         LockOutOfRange = "範囲の外の錠の番号",
@@ -25,6 +26,7 @@ cases! {
         TzVariable = "環境変数 TZ の時間帯",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         WideConversion = "広い文字の変換 (C・S・lc・ls・w)",
+        UnwaitableRegistration = "待てない対象か、登録の間に閉じた対象",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
     }
 }

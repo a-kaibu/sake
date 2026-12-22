@@ -179,11 +179,28 @@ fn foreign_cases(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mu
     }
 }
 
-/// DLL `module` の実装が、DLL (か共通の核) `other` の名前を使うか。実装が無ければ真。
+/// DLL `module` の実装が、DLL (か共通の核) `other` の名前を使うか、`other` の扱わない使い方を呼び手の関数の名前で返す共通の関数
+/// ([`reporting`]) を使うか。実装が無ければ真。
 fn calls(sources: &[(&str, &str)], module: &str, other: &str) -> bool {
     let folder = format!("{WIN_DIR}{module}/");
+    let shared = reporting(sources, &format!("{other}case"));
     let mut files = sources.iter().filter(|(path, _)| path.starts_with(&folder)).peekable();
-    files.peek().is_none() || files.any(|(_, text)| text.lines().map(crate::code).any(|line| line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|word| word == other)))
+    files.peek().is_none() || files.any(|(_, text)| words(text).any(|word| word == other || shared.contains(word)))
+}
+
+/// 列挙 `cases` (小文字) を使う共通の部品 (win/ の直下のファイル) の、呼び手の関数の名前 `api` を受け取る関数の名前。
+fn reporting<'a>(sources: &[(&'a str, &'a str)], cases: &str) -> BTreeSet<&'a str> {
+    let common = sources.iter().filter(|(path, text)| path.strip_prefix(WIN_DIR).is_some_and(|name| !name.contains('/')) && words(text).any(|word| word.eq_ignore_ascii_case(cases)));
+    common
+        .flat_map(|(_, text)| text.lines().map(crate::code))
+        .filter(|line| line.contains("api: &'static str"))
+        .filter_map(|line| line.split_once("fn ")?.1.split(['(', '<']).next())
+        .collect()
+}
+
+/// 注釈を除いた `text` の名前の並び。
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().map(crate::code).flat_map(|line| line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')))
 }
 
 /// 規則 api-ledger と、それが検出しなければならない壊し方。

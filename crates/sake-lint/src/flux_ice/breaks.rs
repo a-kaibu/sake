@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{carried, chains, copies, guards, lending, opaque};
+use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -184,6 +184,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_closure,
     borrowed_loop,
+    calls::function_twice,
+    chains::chosen,
+    chains::bound,
     chains::coloured,
     chains::deep,
     chains::divided,
@@ -217,10 +220,14 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map,
     filter_then_map_lines,
     filter_then_map_tuple,
+    loops::bound_filter_then_map,
+    loops::fallible_range,
+    loops::searching_all,
     filter_values,
     flattened_copy,
     guarded,
     guarded_fail,
+    guards::borrowed_option_pointer,
     carried::rotated,
     guards::braced_variants,
     guards::chained_field,
@@ -238,6 +245,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     impl_in_spec,
     inclusive_get,
     inclusive_get_between,
+    joins::borrowed,
+    joins::built,
     lending::lent,
     lifetime_in_sig,
     map_then_filter_tuple,

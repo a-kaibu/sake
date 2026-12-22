@@ -28,7 +28,8 @@ use crate::win::error::WinError;
 
 use super::Kernel32;
 use super::child::standard_dirs;
-use super::folders::{Chars, is_system_dll, kind_of, read_text};
+use super::folders::{Chars, is_system_dll, read_text};
+use super::look::kind_of;
 use super::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units, decode, encode_units, ending_of, resolve_wide, separator, terminated};
 
 /// 名前を探す関数。

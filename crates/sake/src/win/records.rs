@@ -41,6 +41,8 @@ struct Record<T, O> {
     habits: Habits,
     /// 時刻と CPU の時間 (終わった後もハンドルが残る間は答える)。
     life: Lifespan,
+    /// 時間を守る仕事 (avrt) に入っている間の、入る前の優先度。
+    lent: Option<Priority>,
 }
 
 impl<T, O: Copy> Record<T, O> {
@@ -97,7 +99,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0、設定は `habits`、始まりは時刻 `now`。最初の記録ならプロセスの始まりも `now` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0、設定は `habits`、始まりは時刻 `now` で、時間を守る仕事には入っていない。最初の記録ならプロセスの始まりも `now` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id, self.life
     ///
     /// 篩型で絞らない: 番号と時刻はどの値でも (覚えるだけ)
@@ -106,7 +108,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         if self.life.created == 0 {
             self.life.created = now;
         }
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, habits, life: Lifespan { created: now, exited: 0, spent: 0 } });
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, habits, life: Lifespan { created: now, exited: 0, spent: 0 }, lent: None });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -268,6 +270,39 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         self.life
     }
 
+    /// `id` のスレッドが時間を守る仕事に入り、優先度が `priority` になる。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 優先度は `priority` で、入る前の優先度を覚える (既に入っていれば始めのもの) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
+    pub(super) fn lend_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
+        let record = self.by_id.get_mut(&id)?;
+        record.lent.get_or_insert(record.priority);
+        record.priority = priority;
+        Some(())
+    }
+
+    /// `id` のスレッドが時間を守る仕事から抜けた。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 仕事に入っていれば、その間に置いた優先度によらず、入る前の優先度に戻る @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
+    pub(super) fn return_priority(&mut self, id: u32) -> Option<()> {
+        let record = self.by_id.get_mut(&id)?;
+        record.priority = record.lent.take().unwrap_or(record.priority);
+        Some(())
+    }
+
     /// `id` のハンドルを一つ開く。記録が無ければ `None`。
     ///
     /// # 契約
@@ -304,7 +339,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 拒む: 記録が無いか、もう終わっていれば `NotRecorded`
-    /// - 後: 終了コードと時刻を覚え、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: 終了コードと時刻を覚え、仕事に入ったままなら優先度を入る前のものに戻し (guest/avrtset.golden の ended)、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
     ///
@@ -312,7 +347,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn finish(&mut self, id: u32, code: u32, now: u64) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
-        (record.thread, record.code, record.life.exited) = (None, Some(code), now);
+        (record.thread, record.code) = (None, Some(code));
+        record.life.exited = now;
+        record.priority = record.lent.take().unwrap_or(record.priority);
         Ok(self.sweep(id))
     }
 
@@ -360,6 +397,10 @@ mod tests {
         Prioritize(usize, Priority),
         /// CPU の時間を付ける。
         Charge(usize, u64),
+        /// 時間を守る仕事に入る。
+        Lend(usize, Priority),
+        /// 仕事から抜ける。
+        Return(usize),
     }
 
     /// 模型の一つのスレッド: 動いているか、終了コード、ハンドルの数、記録があるか、優先度。
@@ -371,10 +412,11 @@ mod tests {
         present: bool,
         priority: Priority,
         life: Lifespan,
+        lent: Option<Priority>,
     }
 
     fn op() -> impl Strategy<Value = Op> {
-        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Prioritize(at, priority)), (0..8usize, any::<u32>()).prop_map(|(at, nanos)| Op::Charge(at, u64::from(nanos))),]
+        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Prioritize(at, priority)), (0..8usize, any::<u32>()).prop_map(|(at, nanos)| Op::Charge(at, u64::from(nanos))), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Lend(at, priority)), (0..8usize).prop_map(Op::Return),]
     }
 
     proptest! {
@@ -395,7 +437,7 @@ mod tests {
                         // 資源は ID と同じ値にして、返した資源がどの記録のものか分かるようにする。
                         records.open(id, id, id, Habits::START, now);
                         ids.push(id);
-                        model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal, life: Lifespan { created: now, exited: 0, spent: 0 } });
+                        model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal, life: Lifespan { created: now, exited: 0, spent: 0 }, lent: None });
                         if handle {
                             prop_assert_eq!(records.open_handle(id), Some(()));
                             if let Some(entry) = model.get_mut(&id) { entry.handles = 1; }
@@ -432,6 +474,7 @@ mod tests {
                             entry.running = false;
                             entry.code = Some(code);
                             entry.life.exited = now;
+                            entry.priority = entry.lent.take().unwrap_or(entry.priority);
                             let last = entry.handles == 0;
                             entry.present = !last;
                             prop_assert_eq!(got, Ok(last.then_some(id)));
@@ -455,6 +498,23 @@ mod tests {
                             spent = spent.saturating_add(nanos);
                         }
                         prop_assert_eq!(records.charge(id, nanos), entry.present.then_some(()));
+                    }
+                    Op::Lend(at, priority) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        if entry.present {
+                            entry.lent = entry.lent.or(Some(entry.priority));
+                            entry.priority = priority;
+                        }
+                        prop_assert_eq!(records.lend_priority(id, priority), entry.present.then_some(()));
+                    }
+                    Op::Return(at) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        if entry.present {
+                            entry.priority = entry.lent.take().unwrap_or(entry.priority);
+                        }
+                        prop_assert_eq!(records.return_priority(id), entry.present.then_some(()));
                     }
                 }
                 let first = ids.first().and_then(|id| model.get(id)).map_or(0, |entry| entry.life.created);

@@ -269,7 +269,7 @@ fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,))
 
 /// # 契約
 /// - 拒む: kome の失敗は `End`
-/// - 後: 部分 `index` の番地 ([`part_at`])。SID を読まず、数を超える番号も断らずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
+/// - 後: 部分 `index` の番地 ([`part_at`])。SID を読まず、数を超える番号も断らずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests tokenlevel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///

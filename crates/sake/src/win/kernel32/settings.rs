@@ -206,7 +206,8 @@ pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Process(access)) => Ok(Ok(access)),
         Some(Object::ChildProcess(_)) => Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_) | Object::Change(_)) | None => {
+        Some(Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(..) | Object::Change(_)) | None => {
             Ok(Err(WinError::INVALID_HANDLE))
         }
     }

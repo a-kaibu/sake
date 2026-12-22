@@ -7,6 +7,7 @@ pub mod atoms;
 mod badptr;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
+mod cancelio;
 pub(super) mod text_calls;
 pub(super) mod class;
 pub(super) mod clock;
@@ -25,6 +26,9 @@ pub(super) mod file;
 pub(super) mod find;
 pub(super) mod findres;
 pub(super) mod folders;
+pub(super) mod look;
+pub mod fullpath;
+mod duplicate;
 pub(super) mod global;
 mod hfile;
 pub(super) mod heap;
@@ -38,12 +42,13 @@ mod othermem;
 mod dosname;
 mod lock;
 pub(super) mod lstr;
+mod machine;
 pub(in crate::win) mod mapping;
 mod relocate;
 mod marks;
 mod volume;
 pub(super) mod memory;
-pub(super) mod memstatus;
+pub(in crate::win) mod memstatus;
 pub(super) mod message;
 pub mod muldiv;
 pub mod inifile;
@@ -58,11 +63,13 @@ pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
+mod suspend;
 pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
 pub(in crate::win) mod settings;
+mod stat;
 pub(super) mod tempname;
 pub(super) mod semaphore;
 pub(in crate::win) mod slots;
@@ -78,6 +85,7 @@ pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
+pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;
@@ -229,7 +237,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 90] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -249,9 +257,14 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &ctype::APIS,
     &debug::APIS,
     &dostime::APIS,
+    &duplicate::APIS,
     &dynamic::APIS,
     &environ::APIS,
     &environ::expand::APIS,
+    &environ::wide::APIS,
+    &interlocked::slist::APIS,
+    &machine::APIS,
+    &folders::wide::APIS,
     &event::APIS,
     &exception::APIS,
     &file::APIS,
@@ -260,12 +273,15 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &folders::APIS,
     &folders::system::APIS,
     &hfile::APIS,
+    &look::APIS,
+    &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
     &identity::APIS,
     &interlocked::APIS,
     &library::APIS,
     &localeid::APIS,
+    &cancelio::APIS,
     &localename::APIS,
     &ordinal::APIS,
     &othermem::APIS,
@@ -284,7 +300,9 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &open::APIS,
     &pointer::APIS,
     &priority::APIS,
+    &suspend::APIS,
     &processor::APIS,
+    &processor::topology::APIS,
     &relocate::APIS,
     &marks::APIS,
     &volume::APIS,
@@ -296,6 +314,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
+    &stat::APIS,
     &fiber::APIS,
     &fls::APIS,
     &sync::APIS,

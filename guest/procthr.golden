@@ -165,5 +165,11 @@ rights id_plus=0x00000000 thread=0x00000001 error=0x000004d2 process=0x00000001 
 rights id_plus=0x00000001 thread=0x00000001 error=0x000004d2 process=0x00000001 error=0x000004d2 same=thread error=0x000004d2
 rights id_plus=0x00000002 thread=0x00000001 error=0x000004d2 process=0x00000001 error=0x000004d2 same=thread error=0x000004d2
 rights id_plus=0x00000003 thread=0x00000001 error=0x000004d2 process=0x00000001 error=0x000004d2 same=thread error=0x000004d2
+suspend_rights access=0x00000002 context=0x00000000 error=0x00000005
+suspend_rights access=0x00000008 suspend=0xffffffff error=0x00000005 context=0x00000001 error=0x000004d2
+suspend_rights access=0x00000048 suspend=0xffffffff error=0x00000005 context=0x00000001 error=0x000004d2
+suspend_rights access=0x00000040 suspend=0xffffffff error=0x00000005 context=0x00000000 error=0x00000005
+suspend_rights access=0x00000800 suspend=0xffffffff error=0x00000005 context=0x00000000 error=0x00000005
+suspend_rights access=0x00100000 suspend=0xffffffff error=0x00000005 context=0x00000000 error=0x00000005
 ended suspended exited_zero=0x00000001 used_zero=0x00000001 times=0x00000001 error=0x000004d2 exited_after_created=0x00000001 now_after_exited=0x00000001 thread_after_process=0x00000001 id=0x00000001 error=0x000004d2 open_held=0x00000001 error=0x000004d2 open_closed=0x00000000 error=0x00000057
 procthr: end

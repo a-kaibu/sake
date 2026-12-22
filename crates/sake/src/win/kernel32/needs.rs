@@ -100,6 +100,27 @@ pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Resul
     win.table_handle(env, stem)
 }
 
+/// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::companion`] の答え @test(sake::guests procmods::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
+    ctx.view().companion(stem)
+}
+
+/// 表の DLL `stem` を名前で読み込むと最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::left_by_load`] の拒むもの
+/// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
+    ctx.view().left_by_load(api, stem)
+}
+
 /// ハンドル `base` の表の DLL の名前。
 ///
 /// # 契約
@@ -112,6 +133,17 @@ pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Resul
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<String>)]
 pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
     ctx.view().table_named(base)
+}
+
+/// 表の DLL `stem` が、読み込まれているか、読み込まれた DLL や動作と一緒に読み込まれているか。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::table_present`] の答え @test(sake::guests dwmods::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str) -> bool)]
+pub(super) fn table_present(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
+    ctx.view().table_present(stem)
 }
 
 /// 実行ファイル自身の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。

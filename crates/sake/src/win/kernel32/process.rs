@@ -174,6 +174,17 @@ impl Windows {
         members
     }
 
+    /// 実行ファイルのパスの UTF-16 の単位 (終わりの 0 を含めない)。
+    ///
+    /// # 契約
+    /// - 後: 起動したときの実行ファイルのパス @test(sake::guests cmdargv::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: パスはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u16>)]
+    pub(in crate::win) fn exe_path_wide(&self) -> Vec<u16> {
+        self.kernel32.process_text.exe_path.encode_utf16().collect()
+    }
+
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
     ///
     /// # 契約
