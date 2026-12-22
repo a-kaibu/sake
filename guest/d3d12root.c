@@ -517,6 +517,29 @@ static void overlaps(void) {
     one("warned.flags", 0, 3);
 }
 
+/* 符号の付け方で違って見える大きな値を知らせる文。 */
+static void large(void) {
+    static const DWORD values[] = {0x7FFFFFFF, 0x80000000u, MANY};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        sampler_field("large.anisotropy", 5, i, 0, values[i]);
+        reset();
+        add(values[i], 0, 0, 0, 0);
+        one("large.type", i, 3);
+        reset();
+        add(1, 0, 0, 1, values[i]);
+        both("large.visibility", i);
+        reset();
+        range(values[i], 1, 0, 0, 0, MANY);
+        table(0, 1, 0);
+        both("large.range", i);
+        reset();
+        range(0, values[i], 0x90000000u, 0, 0, MANY);
+        table(0, 1, 0);
+        both("large.registers", i);
+    }
+}
+
 /* 検査の順: 二つの誤りのどちらを知らせるか。 */
 static void orders(void) {
     reset();
@@ -734,5 +757,6 @@ void entry(void) {
     overlaps();
     orders();
     more_orders();
+    large();
     ExitProcess(42);
 }

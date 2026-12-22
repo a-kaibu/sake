@@ -20,8 +20,8 @@ impl Fault {
                 format!("D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags {flags:x}).\n")
             }
             Fault::Visibility(value, place) => format!("Unsupported ShaderVisibility value {value} ({}).\n", owner(place)),
-            Fault::LocalVisibility(value, place) => {
-                format!("Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: {value} ({}).\n", owner(place))
+            Fault::LocalVisibility(known, place) => {
+                format!("Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: {known} ({}).\n", owner(place))
             }
             Fault::ParameterType(value, parameter) => format!("Unsupported ParameterType value {value} (root parameter {parameter})\n"),
             Fault::DescriptorFlags(flags) => format!("Unsupported bit-flag set (root descriptor flags {flags:x}).\n"),
@@ -49,7 +49,11 @@ impl Fault {
             Fault::Filter => "Static sampler: Filter unrecognized.".to_owned(),
             Fault::Address(axis) => format!("Static sampler: {} unrecognized.", axis_name(axis)),
             Fault::Bias(bits) => format!("Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  {} specified.", fixed(bits)),
-            Fault::Anisotropy(value) => format!("Static sampler: MaxAnisotropy must be in the range [0 to 16].  {value} specified."),
+            Fault::Anisotropy(value) => {
+                // 比べるときは符号無しで、書くときは符号付き
+                let value = value.cast_signed();
+                format!("Static sampler: MaxAnisotropy must be in the range [0 to 16].  {value} specified.")
+            }
             Fault::Comparison => "Static sampler: ComparisonFunc unrecognized.".to_owned(),
             Fault::MinLod(bits) => format!("Static sampler: MinLOD be in the range [-INF to +INF].  {} specified.", fixed(bits)),
             Fault::MaxLod(bits) => format!("MaxLOD be in the range [-INF to +INF].  {} specified.", fixed(bits)),
