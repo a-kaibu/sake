@@ -129,27 +129,38 @@ fn dwrite_rounding() {
     assert!(sum.abs() >= 8_388_608.0 || near <= exact && exact < near + 1.0);
 }
 
-/// 勧める方法は、設定、100 画素以上の輪郭、GDI の測り方、gasp の印の順に決まる。
+/// 版 1、二つの行の gasp の表: 8 画素まで 2、残りは 10 (縦も滑らか)。
+const GASP: [u8; 12] = [0, 1, 0, 2, 0, 8, 0, 2, 0xFF, 0xFF, 0, 10];
+
+/// 勧める方法は、設定、100 画素以上の輪郭、GDI の測り方の順に決まる。画素は、分かれ目の両側と、数でない値。
+#[kani::proof]
+#[kani::unwind(6)]
+fn dwrite_recommended_modes() {
+    let (chosen, measuring): (u32, u32) = (kani::any(), kani::any());
+    for pixels in [f32::NAN, 0.0, 99.999_99, 100.0, f32::INFINITY] {
+        let expected = if chosen != 0 {
+            Some(chosen)
+        } else if pixels >= 100.0 {
+            Some(6)
+        } else {
+            match measuring {
+                0 => Some(if pixels > 99.0 { 5 } else { 4 }),
+                1 => Some(2),
+                2 => Some(3),
+                _ => None,
+            }
+        };
+        assert_eq!(recommended(chosen, (pixels.to_bits(), 1.0f32.to_bits()), measuring, &GASP), expected);
+    }
+}
+
+/// 設定も GDI の測り方も無ければ、100 画素より小さいどの画素でも、丸めた画素の gasp の印が決める。
 #[kani::proof]
 #[kani::unwind(5)]
-fn dwrite_recommended_modes() {
-    /// 版 1、二つの行: 8 画素まで 2、残りは 10 (縦も滑らか)。
-    const GASP: [u8; 12] = [0, 1, 0, 2, 0, 8, 0, 2, 0xFF, 0xFF, 0, 10];
-    let (chosen, em, measuring): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let pixels = f32::from_bits(em);
-    let expected = if chosen != 0 {
-        Some(chosen)
-    } else if pixels >= 100.0 {
-        Some(6)
-    } else {
-        match measuring {
-            0 => Some(if pixels >= 8.5 { 5 } else { 4 }),
-            1 => Some(2),
-            2 => Some(3),
-            _ => None,
-        }
-    };
-    assert_eq!(recommended(chosen, (em, 1.0f32.to_bits()), measuring, &GASP), expected);
+fn dwrite_natural_modes() {
+    let pixels: f32 = kani::any();
+    kani::assume(pixels > 0.0 && pixels < 100.0);
+    assert_eq!(recommended(0, (pixels.to_bits(), 1.0f32.to_bits()), 0, &GASP), Some(if pixels >= 8.5 { 5 } else { 4 }));
 }
 
 /// 名前と形の決まった行。`instance` が書体の番号、`simulations` が模倣。

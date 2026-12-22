@@ -719,6 +719,14 @@ apis = [
     "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
 ]
 clauses = []
+kani = "dwrite_natural_modes"
+domain = "自然な測り方の、画素ごとの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
 kani = "dwrite_recommended_modes"
 domain = "勧める描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
 

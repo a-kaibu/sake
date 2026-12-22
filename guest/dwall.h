@@ -10,33 +10,6 @@ static void add_pair(DWORD family, DWORD font) {
     add_number(font);
 }
 
-/* 家族の初めの書体が、機械のフォント (C:\WINDOWS\FONTS) でなく利用者が自分で入れたフォントか。利用者のフォントは機械の
- * 一部でないので、数えず、書かない。 */
-static BOOL own_font(void *family) {
-    static const WCHAR USERS[] = {'C', ':', '\\', 'U', 'S', 'E', 'R', 'S', '\\', 0};
-    void *font = NULL;
-    void *face = NULL;
-    DWORD i;
-    SLOT(family, 5, ATFN)(family, 0, &font);
-    if (SLOT(font, 13, OUTFN)(font, &face) != 0) {
-        release(font);
-        return 0;
-    }
-    read_path(face);
-    release(face);
-    release(font);
-    for (i = 0; USERS[i] != 0; i++) {
-        WCHAR c = text[i];
-        if (c >= 'a' && c <= 'z') {
-            c = (WCHAR)(c - 'a' + 'A');
-        }
-        if (c != USERS[i]) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 /* 道筋が Windows Terminal のような配布物 (WINDOWSAPPS) の中か。置き場所の名前に配布物の版が入り、機械の更新ごとに変わる。 */
 static BOOL in_package(void) {
     static const char APPS[] = "\\WINDOWSAPPS\\";
@@ -74,15 +47,8 @@ static void put_file(DWORD n, DWORD m, void *font) {
 
 /* 集まり `collection` の全て。 */
 static inline void put_collection(void) {
-    DWORD families, i, n = 0, shown = 0;
-    families = SLOT(collection, 3, GETFN)(collection);
-    for (i = 0; i < families; i++) {
-        void *family = NULL;
-        SLOT(collection, 4, ATFN)(collection, i, &family);
-        shown += own_font(family) ? 0u : 1u;
-        release(family);
-    }
-    line("families", shown);
+    DWORD families = SLOT(collection, 3, GETFN)(collection), i, n = 0;
+    line("families", machine_families(collection));
     for (i = 0; i < families; i++) {
         void *family = NULL;
         void *strings = NULL;

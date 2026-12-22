@@ -134,7 +134,7 @@ pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: 
 ///
 /// # 契約
 /// - 拒む: 100 画素より小さく、測り方が 0 から 2 の他なら `None`
-/// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、丸めて 1 画素以上で、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、丸めて 1 画素以上で、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @kani(dwrite_natural_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, (u32, u32), u32, &[u8]) -> Option<u32>)]

@@ -7,7 +7,7 @@
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
-#include "dwfonts.h"
+#include "dwpath.h"
 
 typedef HRESULT(WINAPI *ANALYZEFN)(void *self, BOOL *supported, DWORD *file, DWORD *face, DWORD *faces);
 typedef HRESULT(WINAPI *TIMEFN)(void *self, const void *key, DWORD size, DWORD *time);
@@ -175,7 +175,7 @@ void entry(void) {
         void *family = NULL;
         DWORD fonts, k;
         SLOT(collection, 4, ATFN)(collection, i, &family);
-        fonts = SLOT(family, 4, GETFN)(family);
+        fonts = own_font(family) ? 0 : SLOT(family, 4, GETFN)(family);
         for (k = 0; k < fonts; k++) {
             void *font = NULL;
             SLOT(family, 5, ATFN)(family, k, &font);

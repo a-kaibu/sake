@@ -25,7 +25,7 @@ static void read_path(void *face) {
     release(file);
 }
 
-static const WCHAR *file_name(void) {
+static inline const WCHAR *file_name(void) {
     const WCHAR *name = text;
     DWORD i;
     for (i = 0; text[i] != 0; i++) {
@@ -34,6 +34,45 @@ static const WCHAR *file_name(void) {
         }
     }
     return name;
+}
+
+/* 家族の初めの書体が、機械のフォント (C:\WINDOWS\FONTS) でなく利用者が自分で入れたフォントか。利用者のフォントは機械の
+ * 一部でないので、数えず、書かない。 */
+static inline BOOL own_font(void *family) {
+    static const WCHAR USERS[] = {'C', ':', '\\', 'U', 'S', 'E', 'R', 'S', '\\', 0};
+    void *font = NULL;
+    void *face = NULL;
+    DWORD i;
+    SLOT(family, 5, ATFN)(family, 0, &font);
+    if (SLOT(font, 13, OUTFN)(font, &face) != 0) {
+        release(font);
+        return 0;
+    }
+    read_path(face);
+    release(face);
+    release(font);
+    for (i = 0; USERS[i] != 0; i++) {
+        WCHAR c = text[i];
+        if (c >= 'a' && c <= 'z') {
+            c = (WCHAR)(c - 'a' + 'A');
+        }
+        if (c != USERS[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* 集まり `from` の、機械のフォントの家族の数。 */
+static inline DWORD machine_families(void *from) {
+    DWORD families = SLOT(from, 3, GETFN)(from), i, shown = 0;
+    for (i = 0; i < families; i++) {
+        void *family = NULL;
+        SLOT(from, 4, ATFN)(from, i, &family);
+        shown += own_font(family) ? 0u : 1u;
+        release(family);
+    }
+    return shown;
 }
 
 #endif

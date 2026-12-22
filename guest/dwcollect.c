@@ -10,7 +10,7 @@
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
-#include "dwfonts.h"
+#include "dwpath.h"
 
 typedef HRESULT(WINAPI *THIRDFN)(void *self, BOOL downloadable, void **collection, BOOL check);
 typedef HRESULT(WINAPI *MODELFN)(void *self, BOOL downloadable, DWORD model, void **collection);
@@ -54,7 +54,7 @@ static void shown(const char *name, DWORD first, DWORD second, HRESULT hr, void 
     add_field(" error=", error);
     add_field(" out=", kind_of(got));
     if (hr == 0) {
-        add_field(" families=", SLOT(got, 3, GETFN)(got));
+        add_field(" families=", machine_families(got));
         add_field(" model=", SLOT(got, 11, GETFN)(got));
         add_field(" same=", got == collection);
         add_field(" alike=", (DWORD)alike(got, collection));
@@ -67,10 +67,15 @@ static void shown(const char *name, DWORD first, DWORD second, HRESULT hr, void 
 }
 typedef HRESULT(WINAPI *FORMATFN)(void *self, const WCHAR *family, void *collection, DWORD weight, DWORD style, DWORD stretch, DWORD size, const WCHAR *locale, void **format);
 
-/* 集まり `from` の初めの家族の名前。 */
+/* 集まり `from` の、初めの機械のフォントの家族の名前。 */
 static void add_first(void *from) {
     void *family, *strings;
+    DWORD i = 0;
     SLOT(from, 4, ATFN)(from, 0, &family);
+    while (own_font(family)) {
+        release(family);
+        SLOT(from, 4, ATFN)(from, ++i, &family);
+    }
     SLOT(family, 6, OUTFN)(family, &strings);
     SLOT(strings, 8, TEXTFN)(strings, 0, text, COUNT(text));
     add(" \"");

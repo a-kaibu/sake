@@ -10,7 +10,7 @@ typedef HRESULT(WINAPI *MODELFN)(void *self, BOOL downloadable, DWORD model, voi
 
 void entry(void) {
     static const DWORD SHAPES[][3] = {{400, 5, 0}, {700, 5, 0}, {400, 5, 2}, {300, 4, 0}, {900, 5, 1}, {600, 3, 0}};
-    DWORD families, n, i;
+    DWORD families, n, i, shown = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwtypomatch");
     release(collection);
@@ -19,8 +19,11 @@ void entry(void) {
     for (n = 0; n < families; n++) {
         void *family = NULL;
         SLOT(collection, 4, ATFN)(collection, n, &family);
-        for (i = 0; i < COUNT(SHAPES); i++) {
-            match(n, family, SHAPES[i][0], SHAPES[i][1], SHAPES[i][2]);
+        if (!own_font(family)) {
+            for (i = 0; i < COUNT(SHAPES); i++) {
+                match(shown, family, SHAPES[i][0], SHAPES[i][1], SHAPES[i][2]);
+            }
+            shown++;
         }
         release(family);
     }
