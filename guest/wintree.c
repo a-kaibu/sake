@@ -95,6 +95,7 @@ static void children(const char *name, HWND parent, const char *of, int stop) {
 void entry(void) {
     int i;
     int j;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("wintree: start\r\n");
     for (i = 0; i < COUNT; i++) {

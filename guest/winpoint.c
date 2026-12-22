@@ -48,6 +48,7 @@ void entry(void) {
     static const int odd[] = {INNER, RIGHT, VEILED, POPUP, FRAMED, LONE, GONE};
     POINT zero;
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("winpoint: start\r\n");
     for (i = 0; i < (int)(sizeof(points) / sizeof(points[0])); i++) {

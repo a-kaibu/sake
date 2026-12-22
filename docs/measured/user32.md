@@ -178,6 +178,18 @@
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
 
+## ウィンドウの木と問い合わせ (guest/wintree・winpoint・realpoint・dlgpoint・wininfo・infostyle・guiinfo・threadinfo・lastpopup・hungwin・childstyle.golden、CI の Windows、2026-12-22)
+
+- GetAncestor の GA_ROOTOWNER は WS_POPUP の持ち主だけを辿り、重なるウィンドウの持ち主へは進まない。GetLastActivePopup の覚える一番上は、重なるウィンドウの持ち主も辿る。
+- EnumChildWindows は子孫を親が先の深さ優先で渡し、終われば最後の呼び返しの答えを返す。親が NULL なら最上位のウィンドウだけ、デスクトップなら最上位のウィンドウごとにその子孫も渡す。
+- ChildWindowFromPoint は子へ何も送らず、HTTRANSPARENT を返す子も答える。RealChildWindowFromPoint だけが枠のボタン (BS_GROUPBOX) を後回しにし、重なれば Z 順の一番下のものを答える。同じ様式のゲストのクラスは後回しにしない。
+- GetWindowInfo は cbSize が違っても全ての欄を書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。wCreatorVersion は版 4.0 の実行ファイルでも 0x0500。
+- 見えるウィンドウの dwExStyle には 0x800 が、最上位なら 0x20000000 も足される。
+- GetGUIThreadInfo の挿入点の長方形は、作り直しても前の位置から始まり、0 の幅と高さは 1。
+- 最後に活性だった持たれるウィンドウは、隠れても変わらず、壊れればその持ち主に替わる。
+- IsHungAppWindow は、列を最後に読んでから 5 秒を過ぎたかだけで決まる。隠れたウィンドウでも、メッセージが残っていなくても TRUE になる。SendMessageA・PostMessageA・DefWindowProcA は読んだことにならない。
+- 子の作成と破棄の WM_PARENTNOTIFY は直の親だけに届く (親の手続きが DefWindowProcA へ渡しても、その親へは届かない)。WS_EX_NOPARENTNOTIFY の子は知らせない。
+
 ## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)
 
 - ShowCursor の表示の数は 808 では -1 から始まる (最初の ShowCursor(FALSE) は -2)。CI の Windows は 0 から (マウスの有無で変わる)。ゲストは最初の数からの差だけを比べる。bShow で 1 ずつ増減し、新しい数を返す。最後のエラーは変えない。

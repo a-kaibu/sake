@@ -9090,9 +9090,9 @@ verified = ["accelmake.golden: make.four.a, make.four.a.a, make.four.a.a.row, ma
 [[api]]
 module = "user32"
 name = "CreateCaret"
-contract = "呼んだスレッドの挿入点を作り直して TRUE。位置は前のまま残る (壊した後でも、別のウィンドウへ替えても)。大きさ (0 と負も) とビットマップ (1 の灰色も) によらない。最後のエラーは変えない。NULL のウィンドウは前の挿入点を残して FALSE と ERROR_INVALID_WINDOW_HANDLE。ウィンドウの手続きへメッセージを送らない。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
-verified = ["caret.golden: create.hidden, create, create.again, create.zero, create.negative, create.gray, create.null, create.other, create.last"]
+contract = "呼んだスレッドの挿入点を作り直して TRUE。位置は前のまま残る (壊した後でも、別のウィンドウへ替えても)。大きさ (0 と負も) とビットマップ (1 の灰色も) によらない。大きさは GetGUIThreadInfo が見せ、ビットマップならその大きさ。最後のエラーは変えない。NULL のウィンドウは前の挿入点を残して FALSE と ERROR_INVALID_WINDOW_HANDLE。ウィンドウの手続きへメッセージを送らない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::CaretWithoutBitmap"]
+verified = ["threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin", "caret.golden: create.hidden, create, create.again, create.zero, create.negative, create.gray, create.null, create.other, create.last"]
 
 [[api]]
 module = "user32"
@@ -9118,7 +9118,7 @@ verified = ["menuedit.golden: popup, popup.count"]
 [[api]]
 module = "user32"
 name = "CreateWindowExA"
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。親に渡した同じスレッドの親の無いウィンドウは持ち主になる (送るメッセージは持ち主の無いときと同じ)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスで初めて作るウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。ゲストのクラスの隠れたウィンドウの子に、STATIC (文字の左・中央・右) と BUTTON (押しボタン・既定の押しボタン・チェックボックス) を作れる: 渡した様式のまま (拡張の様式 0) 親のクライアントの座標に置き、プロセスでそのクラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (WM_CREATE と番号) を送って子を返す。プロセスで最初の、作成の中で子を持ったウィンドウの作成は、終わりに最後のエラーを 0 にする。WS_BORDER だけの重なるウィンドウは様式に WS_CAPTION を足し、WS_EX_TOPMOST はそのまま持つ。WS_CHILD は、同じスレッドの生きた親の無いウィンドウの子として、ゲストのクラスのウィンドウを親のクライアントの左上からの位置に作る: 様式は WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN と下の 16 ビット、拡張の様式は WS_EX_CLIENTEDGE (クライアントが四辺で 2 だけ内)・WS_EX_CONTROLPARENT。子へ WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE (親のクライアントの左上から)、親へ WM_PARENTNOTIFY (WM_CREATE と番号の下の 16 ビット)、WS_VISIBLE なら子へ WM_SHOWWINDOW (1) を送り、最後のエラーは変えない。WM_NCCREATE が 0 なら WM_NCDESTROY だけ、WM_CREATE が -1 なら DestroyWindow と同じ順で壊して 0。道具のウィンドウ (WS_EX_TOOLWINDOW の題名の欄とシステムメニューだけの重なるウィンドウ) も作る。WS_VISIBLE は題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップだけ (他のアプリが前面で活性のウィンドウが無いとき): 作る列の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで) を送り、ハンドルを返す (guest/createvis.golden)。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。親に渡した同じスレッドの親の無いウィンドウは持ち主になる (送るメッセージは持ち主の無いときと同じ)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスで初めて作るウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。ゲストのクラスの隠れたウィンドウの子に、STATIC (文字の左・中央・右) と BUTTON (押しボタン・既定の押しボタン・チェックボックス) を作れる: 渡した様式のまま (拡張の様式 0) 親のクライアントの座標に置き、プロセスでそのクラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (WM_CREATE と番号) を送って子を返す。プロセスで最初の、作成の中で子を持ったウィンドウの作成は、終わりに最後のエラーを 0 にする。WS_BORDER だけの重なるウィンドウは様式に WS_CAPTION を足し、WS_EX_TOPMOST はそのまま持つ。WS_CHILD は、同じスレッドの生きた親の無いウィンドウの子として、ゲストのクラスのウィンドウを親のクライアントの左上からの位置に作る: 様式は WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN と下の 16 ビット、拡張の様式は WS_EX_CLIENTEDGE (クライアントが四辺で 2 だけ内)・WS_EX_CONTROLPARENT。子へ WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE (親のクライアントの左上から)、親へ WM_PARENTNOTIFY (WM_CREATE と番号の下の 16 ビット)、WS_VISIBLE なら子へ WM_SHOWWINDOW (1) を送り、最後のエラーは変えない。WM_NCCREATE が 0 なら WM_NCDESTROY だけ、WM_CREATE が -1 なら DestroyWindow と同じ順で壊して 0。道具のウィンドウ (WS_EX_TOOLWINDOW の題名の欄とシステムメニューだけの重なるウィンドウ) も作る。WS_VISIBLE は題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップだけ (他のアプリが前面で活性のウィンドウが無いとき): 作る列の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで) を送り、ハンドルを返す (guest/createvis.golden)。子の親は子でもよく、WS_DISABLED・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の子も作る。作成と破棄の WM_PARENTNOTIFY は、WS_EX_NOPARENTNOTIFY の無い子の直の親だけに届き、親の親へは届かない。"
 unsupported = [
     "User32Case::WideClass",
     "User32Case::FirstSharedMetricsCall",
@@ -9156,14 +9156,14 @@ unsupported = [
     "User32Case::ChildPlacement",
     "User32Case::MissingParent",
     "User32Case::OtherThreadParent",
-    "User32Case::ChildOfChild",
+    "User32Case::LayeredShownChild",
     "User32Case::ParentNotAlive",
     "User32Case::ChildClassSystem",
     "User32Case::ChildClassMenu",
     "User32Case::UnmeasuredVisiblePopup",
     "User32Case::VisibleUnderOtherForeground",
 ]
-verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make", "createend.golden: first.plain, alone.child, beside.child", "createkids.golden: outside, inside, inside.again", "createvis.golden: create.call, window, state, rects, peek", "fgchain.golden: c window", "childwin.golden: first result, second result, third result", "childlate.golden: first result, second result"]
+verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make", "createend.golden: first.plain, alone.child, beside.child", "createkids.golden: outside, inside, inside.again", "createvis.golden: create.call, window, state, rects, peek", "fgchain.golden: c window", "childwin.golden: first result, second result, third result", "childlate.golden: first result, second result", "childstyle.golden: disabled result, clear result, quiet result, branch result, leaf result, twig result"]
 
 [[api]]
 module = "user32"
@@ -9367,7 +9367,7 @@ verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end", "endstray.go
 [[api]]
 module = "user32"
 name = "EnumChildWindows"
-contract = "呼んだときの子孫を親が先の深さ優先で Z 順に呼び返しへ (ウィンドウ、データ) で渡す。途中で壊されたものは飛ばす。0 を返せば止めて FALSE、終われば最後の呼び返しの答え、子が無ければ FALSE。最後のエラーは変えない。親が NULL かデスクトップなら EnumWindows と同じ。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+contract = "呼んだときの子孫を親が先の深さ優先で Z 順に呼び返しへ (ウィンドウ、データ) で渡す。途中で壊されたものは飛ばす。0 を返せば止めて FALSE、終われば最後の呼び返しの答え、子が無ければ FALSE。最後のエラーは変えない。親が NULL なら EnumWindows と同じで、デスクトップなら最上位のウィンドウごとにその子孫も渡す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
 unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
 verified = ["wintree.golden: children, children.stop1, children.stop3, children.null, children.desktop, children.killed"]
 
@@ -9506,9 +9506,9 @@ verified = ["classexw.golden: wide_membership, cross_w_membership"]
 [[api]]
 module = "user32"
 name = "GetClassLongA"
-contract = "GCL_HICON はクラスのアイコン、GCL_STYLE はクラスの様式。最後のエラーは変えない。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
-verified = ["delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other"]
+contract = "GCL_HICON はクラスのアイコン、GCL_STYLE はクラスの様式、GCW_ATOM はクラスのアトム。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::WindowWithoutClass"]
+verified = ["wininfo.golden: class.gone, info", "delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other"]
 
 [[api]]
 module = "user32"
@@ -9596,6 +9596,13 @@ verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindo
 
 [[api]]
 module = "user32"
+name = "GetGUIThreadInfo"
+contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
+verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
+
+[[api]]
+module = "user32"
 name = "GetKeyNameTextA"
 contract = "走査コード (16 から 23 ビット)・拡張キー (24 ビット)・左右を区別しない印 (25 ビット。右の Shift・Ctrl・Alt を左のものにする) のキーの測った名前 (名前の無い文字のキーは Shift の無い文字)。他のビットは見ない。大きさ - 1 文字で切って 0 で終え、文字の数を返す。名前が無ければ 0。名前が無くても大きさ 0 でも終わりの 0 を書く。大きさ -1 は何も書かずに ERROR_NOT_ENOUGH_MEMORY、0x80000000 は終わりの 0 を書いて ERROR_NOACCESS で、どちらも 0。"
 unsupported = ["User32Case::KeyNameRoom", "User32Case::UnwritablePlace"]
@@ -9649,6 +9656,13 @@ name = "GetKeyboardType"
 contract = "種類 0 は 101・102 キーの機器の 4、種類 1 は副種類 0、種類 2 はファンクションキーの数 12、他の種類は 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["keyboard.golden: type.0, type.1, type.2, type.3, type.minus, type.big"]
+
+[[api]]
+module = "user32"
+name = "GetLastActivePopup"
+contract = "持ち主を辿った一番上のウィンドウには、その下で最後に活性だったウィンドウ (壊れればその持ち主)、他のウィンドウと子には自分。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
+unsupported = []
+verified = ["lastpopup.golden: hidden, nested.active, nested.gone, popup.active, popup.gone, popup.again, top.gone, lost, null", "guiinfo.golden: (last の列)"]
 
 [[api]]
 module = "user32"
@@ -9792,6 +9806,13 @@ verified = ["dialog.golden: owner", "ownedpop.golden: popup parent, owner parent
 
 [[api]]
 module = "user32"
+name = "GetWindowInfo"
+contract = "ウィンドウとクライアントの長方形、様式、拡張の様式 (WS_VISIBLE なら 0x800、子でなければさらに 0x20000000 を足す)、活性の印、枠の幅、クラスのアトム、版 0x0500 を cbSize の後ろへ書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = []
+verified = ["wininfo.golden: info, info.size", "infostyle.golden: veiled.before, veiled.shown, inner.under_hidden", "guiinfo.golden: (style・ex・status の列)"]
+
+[[api]]
+module = "user32"
 name = "GetWindowLongA"
 contract = "GWL_WNDPROC (手続きを替えていない一行の Edit は EditProcA の入口)・GWL_HINSTANCE・GWL_HWNDPARENT (子は親、持ち主のあるウィンドウは持ち主、他は 0)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["User32Case::ControlExtraBytes", "User32Case::UnmeasuredDesktopLong"]
@@ -9824,6 +9845,13 @@ name = "GetWindowThreadProcessId"
 contract = "ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、でたらめな値、NULL) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["User32Case::UnwritableProcessIdOut"]
 verified = ["wndthread.golden: own, own.null_process, other, gone, bogus, null"]
+
+[[api]]
+module = "user32"
+name = "GetWindowWord"
+contract = "追加のバイトの位置から 2 バイトの語、GWL_USERDATA は利用者の値の下の語。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::ControlExtraBytes"]
+verified = ["wininfo.golden: index, window.gone, userdata"]
 
 [[api]]
 module = "user32"
@@ -9943,6 +9971,13 @@ name = "IsDialogMessageA"
 contract = "メッセージの宛先がダイアログかその子孫なら、手続きへ配って TRUE。宛先が NULL (WM_QUIT) か他のウィンドウなら何もせず 0 で、最後のエラーを変えない (ダイアログを壊した後の NULL の宛先も)。"
 unsupported = ["User32Case::DialogInputMessage", "User32Case::DialogTimerProc", "User32Case::MessageToOtherThreadWindow"]
 verified = ["bootdlg.golden: isdialog"]
+
+[[api]]
+module = "user32"
+name = "IsHungAppWindow"
+contract = "ウィンドウのスレッドが列を最後に読んでから 5 秒を過ぎれば TRUE。GetMessageA・PeekMessageA (空でも)・WaitMessage・MsgWaitForMultipleObjects が読み、列を待っている間は FALSE。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::HungAfterQuietPeeks"]
+verified = ["hungwin.golden: 4000, 6500, 9000, own"]
 
 [[api]]
 module = "user32"
@@ -10270,6 +10305,27 @@ verified = ["cursor.golden: pt.inside, pt.left_top, pt.right, pt.bottom, pt.left
 
 [[api]]
 module = "user32"
+name = "RealChildWindowFromPoint"
+contract = "ChildWindowFromPoint の探索で、WS_VISIBLE の無い子を飛ばし、枠のボタン (BS_GROUPBOX) は点を含む他の子が無いときだけ、重なれば Z 順の一番下のものを答えにする。子へは何も送らない。"
+unsupported = []
+verified = ["winpoint.golden: (real の列)", "realpoint.golden: over, glass, right, veiled, none, outside, left_clear, both_clear, glass_clear, inner_clear, parent_clear", "dlgpoint.golden: item"]
+
+[[api]]
+module = "user32"
+name = "RealGetWindowClassA"
+contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 バイトまで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら終わりの 0 だけを書いて ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::WideClassName"]
+verified = ["wininfo.golden: real.ansi", "dlgpoint.golden: dialog, inner"]
+
+[[api]]
+module = "user32"
+name = "RealGetWindowClassW"
+contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 文字まで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら何も書かず ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::WideClassName"]
+verified = ["wininfo.golden: real.wide", "dlgpoint.golden: dialog, inner"]
+
+[[api]]
+module = "user32"
 name = "RegisterClassA"
 contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式と CS_SAVEBITS はウィンドウの長方形を変えず、CS_SAVEBITS は作る間と壊す間のメッセージも変えない)。lpszMenuName (資源の番号か名前) はクラスのメニューとして覚える。 名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
 unsupported = [
@@ -10581,6 +10637,13 @@ verified = ["sdlwindow.golden: settext", "editchild.golden: settext, text, text.
 
 [[api]]
 module = "user32"
+name = "SetWindowWord"
+contract = "GetWindowWord の語を値の下の 16 ビットに替えて前の語を返す。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::ControlExtraBytes"]
+verified = ["wininfo.golden: index, window.gone, userdata"]
+
+[[api]]
+module = "user32"
 name = "ShowCursor"
 contract = "呼んだスレッドのカーソルの表示の数 (初めは -1) を、bShow が 0 でなければ 1 増やし、0 なら 1 減らして、新しい数を返す。最後のエラーは変えない。"
 unsupported = []
@@ -10609,6 +10672,7 @@ unsupported = [
     "User32Case::FocusFromOtherWindow",
     "User32Case::PlacedChild",
     "User32Case::OtherShowForChild",
+    "User32Case::LayeredShownChild",
     "User32Case::ShowOwnedByVisible",
     "User32Case::ShowOwnedOtherForm",
     "User32Case::ShowWithShownChild",

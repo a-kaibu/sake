@@ -54,6 +54,7 @@ static void probe(const char *name, int parent, LONG x, LONG y) {
 
 void entry(void) {
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     for (i = 0; i < COUNT; i++) {
         if (i != GONE) {

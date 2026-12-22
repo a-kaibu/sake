@@ -145,6 +145,7 @@ void entry(void) {
     static const DWORD thread_sizes[] = {0, 47, 49, 48};
     static const UINT rooms[] = {0, 1, 2, 5, 13, 14, 20};
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("wininfo: start\r\n");
     for (i = 0; i < COUNT; i++) {

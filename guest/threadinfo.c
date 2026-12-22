@@ -65,6 +65,7 @@ void entry(void) {
     HANDLE thread;
     DWORD other = 0;
     DWORD self = GetCurrentThreadId();
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     tree[GONE] = NULL;
     put("threadinfo: start\r\n");

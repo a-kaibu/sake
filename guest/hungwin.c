@@ -97,6 +97,7 @@ static void asked(const char *name) {
 void entry(void) {
     MSG msg;
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("hungwin: start\r\n");
     never = CreateEventA(NULL, 1, 0, NULL);

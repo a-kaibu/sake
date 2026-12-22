@@ -64,6 +64,7 @@ static void state(const char *name) {
 void entry(void) {
     static const int extra[] = {LEFT, INNER, SECOND, RIGHT, VEILED, GLASS};
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     for (i = 0; i < 6; i++) {
         DestroyWindow(tree[extra[i]]);

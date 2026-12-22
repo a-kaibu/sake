@@ -3607,3 +3607,9 @@ name = "deskinfo"
 about = "GetDesktopWindow のウィンドウへの問い合わせのゲスト (`guest/deskinfo.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "styleword"
+about = "SetWindowWord が GWL_STYLE の下の語を替えるときのメッセージのゲスト (`guest/styleword.c`)。"
+golden = true
+codepage = 1252

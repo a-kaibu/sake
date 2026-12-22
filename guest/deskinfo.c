@@ -40,6 +40,7 @@ void entry(void) {
     char text[20];
     POINT outside;
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     desktop = GetDesktopWindow();
     put("deskinfo: start\r\n");

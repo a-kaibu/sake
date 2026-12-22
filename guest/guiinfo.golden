@@ -1,12 +1,17 @@
 guiinfo: start
 hidden got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null null 0x00000000 0x00000000 0x00000000 0x00000000
   top last=top style=0x84000000 ex=0x00000000 status=0x00000000
-  left last=left style=0x50000000 ex=0x00000800 status=0x00000000
   popup last=popup style=0x84000000 ex=0x00000000 status=0x00000000
   nested last=nested style=0x84000000 ex=0x00000000 status=0x00000000
   framed last=framed style=0x04c00000 ex=0x00000100 status=0x00000000
   lone last=lone style=0x84000000 ex=0x00000000 status=0x00000000
 top_shown got=0x00000001 error=0x000004d2 flags=0x00000000 top top null null null null 0x00000000 0x00000000 0x00000000 0x00000000
+  top last=top style=0x94000000 ex=0x20000800 status=0x00000001
+  popup last=popup style=0x84000000 ex=0x00000000 status=0x00000000
+  nested last=nested style=0x84000000 ex=0x00000000 status=0x00000000
+  framed last=framed style=0x04c00000 ex=0x00000100 status=0x00000000
+  lone last=lone style=0x84000000 ex=0x00000000 status=0x00000000
+left_made got=0x00000001 error=0x000004d2 flags=0x00000000 top top null null null null 0x00000000 0x00000000 0x00000000 0x00000000
   top last=top style=0x94000000 ex=0x20000800 status=0x00000001
   left last=left style=0x50000000 ex=0x00000800 status=0x00000000
   popup last=popup style=0x84000000 ex=0x00000000 status=0x00000000

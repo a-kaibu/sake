@@ -50,6 +50,7 @@ void entry(void) {
     static const int extra[] = {LEFT, INNER, SECOND, RIGHT, VEILED, GLASS, FRAMED};
     HWND lost;
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     lost = tree[GONE];
     for (i = 0; i < 7; i++) {

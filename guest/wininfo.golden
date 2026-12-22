@@ -117,13 +117,15 @@ index 0xfffffffe
 index 0xffffffe0
   window set=0x00000000 error=0x00000585
   window get=0x00000000 error=0x00000585
-0xfffffffc  get=zero error=0x00000585  set=zero error=0x000004d2  long0x00000000
-0xfffffffa  get=zero error=0x000004d2  set=zero error=0x000004d2  long0x00000000
-0xfffffff8  get=zero error=0x000004d2  set=zero error=0x000004d2  long0x00000000
-0xfffffff4  get=zero error=0x000004d2  set=zero error=0x000004d2  long0x0bad1234
-0xfffffff0  get=zero error=0x000004d2  set=zero error=0x000004d2  long0x00000000
-0xffffffec  get=zero error=0x000004d2  set=zero error=0x000004d2  long0x00000000
-0xffffffeb  get=same error=0x000004d2  set=other error=0x000004d2  long0x12344321
+0xfffffffc  get=zero error=0x00000585  set=zero kept error=0x00000585
+0xfffffffa  get=zero error=0x00000585  set=zero kept error=0x00000585
+0xfffffff8  get=zero error=0x00000585  set=zero kept error=0x00000585
+0xfffffff4  get=zero error=0x00000585  set=zero kept error=0x00000585
+0xfffffff0  get=zero error=0x00000585  set=zero replaced error=0x000004d2
+0xffffffec  get=zero error=0x00000585  set=zero kept error=0x00000585
+0xffffffeb  get=same error=0x000004d2  set=same replaced error=0x000004d2
+userdata long=0x12344321 error=0x000004d2
 window.gone get=0x00000000 error=0x00000578
 window.gone set=0x00000000 error=0x00000578
+class.gone atom=0x00000000 error=0x00000578
 wininfo: end

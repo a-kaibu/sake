@@ -48,6 +48,7 @@ void entry(void) {
     static const DWORD styles[] = {WS_POPUP, 0x80CA0000u, 0x80CB0000u, 0x80CE0000u, 0, 0x00CF0000u, 0x00C80000u, 0x00CA0000u};
     static const DWORD ex_styles[] = {0x100u, 0x8u, 0x10u, 0x40000u};
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("infostyle: start\r\n");
     for (i = 0; i < (int)(sizeof(styles) / sizeof(styles[0])); i++) {

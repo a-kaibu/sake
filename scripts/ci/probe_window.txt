@@ -1,8 +1,1 @@
-threadinfo
-deskinfo
-wininfo
-lastpopup
-dlgpoint
-guiinfo
-infostyle
-wintree
+styleword
