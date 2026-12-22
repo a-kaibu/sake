@@ -9,6 +9,7 @@ mod bits;
 mod buffer;
 pub mod cases;
 mod clear;
+mod code;
 mod declaration;
 mod device;
 mod draw;
@@ -27,7 +28,7 @@ mod stretch;
 mod surface;
 mod texture;
 mod update;
-mod validator;
+pub(in crate::win) mod validator;
 pub mod vtables;
 
 use std::collections::BTreeMap;

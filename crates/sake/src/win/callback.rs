@@ -137,6 +137,15 @@ pub enum Then {
         /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
         rest: Vec<Vec<Arg>>,
     },
+    /// シェーダーの検査の、同じ命令の次の報告 ([`crate::win::d3d9`])。
+    Reports {
+        /// 報告の関数のアドレス。
+        target: u32,
+        /// 残りの報告の引数。
+        rest: Vec<Vec<Arg>>,
+        /// 報告し終えたときの関数の結果。
+        value: u32,
+    },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
@@ -222,6 +231,8 @@ pub struct FlsCleanup {
 pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
     Return(u32),
+    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
+    Fiber(u32),
     /// スレッドかプロセスの終わりの続き。
     End(Ending),
 }
@@ -381,6 +392,7 @@ impl Windows {
             Reply::Raise(exception) => self.raise(env, thread, exception),
             Reply::Call(callback) => self.call_guest(env, thread, frame, callback),
             Reply::Seh(request) => self.seh(env, thread, frame, request),
+            Reply::Fiber(record) => self.switch_fiber(env, thread, frame, record),
         }
     }
 

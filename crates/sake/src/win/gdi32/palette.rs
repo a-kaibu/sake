@@ -34,7 +34,7 @@ const VERSION: u16 = 0x300;
 /// 作れると測った項目の数の上限。
 const MEASURED_MAX: u16 = 1025;
 /// GetObjectA がパレットに書く大きさ (項目の数の WORD)。
-const OBJECT_LEN: u32 = 2;
+pub(super) const OBJECT_LEN: u32 = 2;
 /// GetObjectA の大きさのうち、測ったものの上限。
 const MEASURED_OBJECT: u32 = 124;
 

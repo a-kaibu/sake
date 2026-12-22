@@ -255,6 +255,8 @@ pub enum Reply {
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
     Seh(kernel32::seh::Request),
+    /// この記録のファイバーへ切り替える (SwitchToFiber)。
+    Fiber(u32),
 }
 
 /// 一つの Windows プロセス。

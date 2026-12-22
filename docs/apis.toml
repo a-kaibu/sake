@@ -2687,9 +2687,9 @@ verified = ["d3d9init.golden: memory, memory.desc"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::CreatePixelShader"
-contract = "ps_1_1 の決まりに合う語の列から、参照 1 の新しいピクセルシェーダーを作り、装置の参照を一つ増やす。最後のエラーは変えない。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PixelShaderCode", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
-verified = ["d3d9shade.golden: shader, shader.error, shader.refs, shader.apart, dev.refs"]
+contract = "ps_1_1 か ps_2_0 の語の列が IDirect3DShaderValidator9 の検査の規則に合えば、参照 1 の新しいピクセルシェーダーを作り、装置の参照を一つ増やす。合わないか頂点シェーダーの語なら NULL を書いて INVALIDCALL。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::ShaderCode", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+verified = ["d3d9shade.golden: shader, shader.error, shader.refs, shader.apart, dev.refs", "d3d9make.golden: modulate_ps11, wide_ps20, silent_ps11"]
 
 [[api]]
 module = "d3d9"
@@ -2725,6 +2725,13 @@ name = "IDirect3DDevice9::CreateVertexDeclaration"
 contract = "参照 1 の新しい頂点の宣言 (同じ要素でも別のオブジェクト)。"
 unsupported = ["D3d9Case::DeclarationElement", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: decl, decl.same, decl.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreateVertexShader"
+contract = "vs_1_1 か vs_2_0 の語の列が IDirect3DShaderValidator9 の検査の規則に合えば、参照 1 の新しい頂点シェーダーを作り、装置の参照を一つ増やす。合わないかピクセルシェーダーの語なら何も書かずに INVALIDCALL。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::ShaderCode", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+verified = ["d3d9make.golden: vertex, loop_vs20, loop_nested, instructions_vs20.256"]
 
 [[api]]
 module = "d3d9"
@@ -2883,8 +2890,8 @@ verified = ["d3d9init.golden: viewport", "d3d9frame.golden: view.first, view.sma
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::Present"
-contract = "裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。最後のエラーを 0 にする。場面の中でも D3D_OK。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。裏の面が二つ以上なら、どの裏の面も一つ後の画素を、最後の裏の面は今まで表に出ていた画素を持つ。最後のエラーを 0 にする。場面の中でも D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
 verified = ["d3d9state.golden: present.inside, present, present.error, present.again, present.again.error, window.pixel"]
 
 [[api]]
@@ -2994,6 +3001,20 @@ verified = ["d3d9shade.golden: shader.addref"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DPixelShader9::GetDevice"
+contract = "作った装置を書いて、その参照を一つ増やす。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotShader", "D3d9Case::UnwritableOut"]
+verified = ["d3d9make.golden: device, device.same, device.release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DPixelShader9::GetFunction"
+contract = "作ったときの語を (コメントも含めて) 全て書き、大きさにそのバイト数を書いて D3D_OK。出力先が NULL なら大きさだけを書く。渡した大きさは見ない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotShader", "D3d9Case::ShaderCode", "D3d9Case::UnwritableOut"]
+verified = ["d3d9make.golden: function, function.size, function.short, size, count, copied, last"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DPixelShader9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなり、装置の参照を一つ手放す。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
@@ -3009,23 +3030,23 @@ verified = ["d3d9perf.golden: addref"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DShaderValidator9::Begin"
-contract = "報告の関数と値を覚えて、シェーダーの間なら検査を始めて S_OK。版が無くて検査をやめた後は、Begin の順の誤りを報告して E_FAIL、Begin の前に使ったものは E_FAIL。"
+contract = "報告の関数と値を覚えて、シェーダーの間なら検査を始めて S_OK。無い版か続けられない誤りで検査をやめた後は、Begin の順の誤りを報告して E_FAIL、Begin の前に使ったものは E_FAIL。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotValidator", "D3d9Case::ShaderRule"]
-verified = ["d3d9perf.golden: begin, begin.aborted"]
+verified = ["d3d9perf.golden: begin, begin.aborted", "d3d9rule.golden: begin"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DShaderValidator9::End"
-contract = "出力の書き忘れを報告し、誤りの無いシェーダーなら S_OK、他は E_FAIL。"
+contract = "出力の書き忘れ・命令の枠の溢れ・閉じていない繰り返し・終わりの語の無いことを報告し、誤りの無いシェーダーなら S_OK、他は E_FAIL。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotValidator", "D3d9Case::ShaderRule"]
-verified = ["d3d9perf.golden: end.early, end"]
+verified = ["d3d9perf.golden: end.early, end", "d3d9rule.golden: end"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DShaderValidator9::Instruction"
-contract = "命令の語を検査して S_OK。誤りは報告の関数を (名前、行、旗、番号、文、値) で呼ぶ。無い版 (報告して検査をやめる) か Begin の前なら E_FAIL。"
+contract = "命令の語を vs_1_1・vs_2_0・ps_1_1・ps_2_0 の規則で検査して S_OK。誤りは報告の関数を (名前、行、旗、番号、文、値) で、一つの命令に幾つかあれば順に呼ぶ。無い版か続けられない誤り (報告して検査をやめる) か Begin の前なら E_FAIL。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotValidator", "D3d9Case::ShaderRule", "D3d9Case::UnreadableArgs"]
-verified = ["d3d9perf.golden: instruction.early, instruction, report"]
+verified = ["d3d9perf.golden: instruction.early, instruction, report", "d3d9rule.golden: report, instruction"]
 
 [[api]]
 module = "d3d9"
@@ -3222,6 +3243,34 @@ name = "IDirect3DVertexDeclaration9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DVertexShader9::AddRef"
+contract = "参照を一つ増やした後の数。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9make.golden: addref"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DVertexShader9::GetDevice"
+contract = "作った装置を書いて、その参照を一つ増やす。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotShader", "D3d9Case::UnwritableOut"]
+verified = ["d3d9make.golden: device, device.same, device.release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DVertexShader9::GetFunction"
+contract = "作ったときの語を (コメントも含めて) 全て書き、大きさにそのバイト数を書いて D3D_OK。出力先が NULL なら大きさだけを書く。渡した大きさは見ない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotShader", "D3d9Case::ShaderCode", "D3d9Case::UnwritableOut"]
+verified = ["d3d9make.golden: function, function.size, function.short, size, count, copied, last"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DVertexShader9::Release"
+contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなり、装置の参照を一つ手放す。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9make.golden: release"]
 
 [[api]]
 module = "d3dx9"
@@ -11079,6 +11128,27 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 
 [[api]]
 module = "kernel32"
+name = "ConvertFiberToThread"
+contract = "今のファイバーの記録を放してスレッドに戻し、スレッド環境の 0x10 を 0 にして TRUE。スタックと FLS の値はスレッドに残る。ファイバーでなければ ERROR_ALREADY_THREAD で FALSE。"
+unsupported = []
+verified = ["fiber.golden: thread.to_thread, convert.back, convert.back.fiber_data, convert.back.again"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiber"
+contract = "フラグ 0 の ConvertThreadToFiberEx と同じ。"
+unsupported = []
+verified = ["fiber.golden: thread.fiber_data, convert, convert.current, convert.data, convert.again, convert.again.data, convert.float"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiberEx"
+contract = "今のスレッドをファイバーにして記録の番地 (先頭が引数) を返し、スレッド環境の 0x10 にも置く。最後のエラーは変えない。FIBER_FLAG_FLOAT_SWITCH の他のフラグは ERROR_INVALID_PARAMETER、もうファイバーなら ERROR_ALREADY_FIBER で 0。"
+unsupported = []
+verified = ["fiber.golden: thread.convert.flags2, thread.convert.flags80000000, float.home.home, float.both.home"]
+
+[[api]]
+module = "kernel32"
 name = "CopyFileA"
 contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。ファイルを裏にする写像が残るファイルへは写さず ERROR_USER_MAPPED_FILE で FALSE。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
 unsupported = [
@@ -11115,6 +11185,20 @@ name = "CreateEventA"
 contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
 verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiber"
+contract = "確定する大きさだけを頼む CreateFiberEx と同じ (フラグは 0)。"
+unsupported = []
+verified = ["fiber.golden: create, create.data, create.current, plain.180000"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiberEx"
+contract = "スタックと記録を取り、最初の切り替えで関数から始まるファイバーを作って記録の番地を返す。スタックの大きさの決め方は CreateThread と同じで、0 は実行ファイルのヘッダの値。知らないフラグは ERROR_INVALID_PARAMETER、大きすぎる予約は ERROR_INVALID_ADDRESS か ERROR_INVALID_PARAMETER で 0。関数が受け取る引数は作ったときの値 (記録の先頭を書き換えても変わらない)。"
+unsupported = []
+verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.20000, size.0.12345, size.30000.20000, size.0.200000, size.180000.0, size.0.7fff0000, size.0.ffffffff, flags.2, flags.10000"]
 
 [[api]]
 module = "kernel32"
@@ -11224,6 +11308,13 @@ name = "DeleteCriticalSection"
 contract = "待つスレッドの無いセクションを削除し、スレッドが待ったときに置いた記録があれば記録をつなぐ列から外して置き場へ返し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
 verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count", "csreinit.golden: (deleted.elsewhere の全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "DeleteFiber"
+contract = "今のファイバーなら、スレッドを終了コード 1 で終える。他は、ファイバーの FLS の後始末を呼んだスレッドの上で呼んでから、スタックと記録を放す。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: delete, delete.home_fls, end.deletes_itself, end.deletes_home"]
 
 [[api]]
 module = "kernel32"
@@ -11418,9 +11509,9 @@ verified = ["fls.golden: alloc.first, alloc.second, alloc.reused, capacity.count
 [[api]]
 module = "kernel32"
 name = "FlsFree"
-contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。"
+contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに、欄 (スレッドかファイバーが最初に値を置いたときにできる) を作った順に、呼んだスレッドの上で呼んでから TRUE。"
 unsupported = ["Kernel32Case::FlsIndexZero"]
-verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup"]
+verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup", "fiber.golden: fls.free, order.free"]
 
 [[api]]
 module = "kernel32"
@@ -12293,6 +12384,13 @@ verified = ["cpufeature.golden: pf.0x00000000, pf.0x00000002, pf.0x00000009, pf.
 
 [[api]]
 module = "kernel32"
+name = "IsThreadAFiber"
+contract = "今のスレッドがファイバーなら TRUE、他は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["fiber.golden: thread.is_fiber, convert.is_fiber, convert.back.is_fiber, inside.is_fiber"]
+
+[[api]]
+module = "kernel32"
 name = "IsValidCodePage"
 contract = "測ったコードページの番号の答え: 既定の名前 (0..3)・1200・1201・51932・65535・12345 は FALSE、37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・54936・65000・65001 は TRUE。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredCodePage"]
@@ -12840,6 +12938,13 @@ verified = ["semaphore.golden: woken.before, release.thread"]
 
 [[api]]
 module = "kernel32"
+name = "SwitchToFiber"
+contract = "今のファイバーを眠らせ、渡したファイバーを続ける。レジスタ・スタックの範囲・例外の登録・FLS の値はファイバーごと、最後のエラーと TLS はスレッドのもの。x87 と SSE の制御の値は FIBER_FLAG_FLOAT_SWITCH で作ったファイバーだけが持ち、続けるときに戻す。今のファイバー自身なら何もしない。ファイバーの関数が戻ればスレッドは終了コード 0 で終わる。別のスレッドで続けてもよい。ファイバーでないスレッドは、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: inside.error, inside.data, inside.tls, inside.fls, inside.raise.code, home.error, home.fls, home.head_same, home.current, home.stack.back, inside.again.error, inside.again.fls, self, float.none.start, float.none.home, float.fiber.start, float.fiber.home, end.returns, travel.moved, travel.fls, travel.tls, thread.switch, never.switch", "fiberproc.golden: nested.other, nested.home, crossed.home, crossed.other"]
+
+[[api]]
+module = "kernel32"
 name = "SystemTimeToFileTime"
 contract = "SYSTEMTIME (1601 から 30827 年、月 1-12、その月の日、時 0-23、分 0-59、秒 0-59、ミリ秒 0-999、曜日は見ない) を 1601 年からの 100ns の数にして書く。範囲の外は FALSE と ERROR_INVALID_PARAMETER で何も書かない。"
 unsupported = []
@@ -13345,7 +13450,7 @@ contract = "参照を一つ減らして残りの数を返す。0 になれば HG
 unsupported = [
     "Ole32Case::NotStream",
 ]
-verified = ["olepicture.golden: picture.release"]
+verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release"]
 
 [[api]]
 module = "ole32"
@@ -13392,13 +13497,12 @@ verified = ["guidtext.golden: iid"]
 [[api]]
 module = "oleaut32"
 name = "IPicture::Release"
-contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない。"
+contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す (先に DeleteObject で消してあれば何もしない)。最後のエラーは変えない。"
 unsupported = [
     "Oleaut32Case::NotPicture",
-    "Gdi32Case::DeletedPictureBitmap",
     "Gdi32Case::PictureBitmapSelectedInDc",
 ]
-verified = ["olepicture.golden: picture.release"]
+verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release"]
 
 [[api]]
 module = "oleaut32"
@@ -13462,10 +13566,11 @@ verified = ["olepicture.golden: type.hr"]
 [[api]]
 module = "oleaut32"
 name = "OleLoadPicture"
-contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、下から上の 24 ビットの DIB のビットマップ (灰色も B=G=R の 24 ビット) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
+contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、または 24 ビットか 32 ビットの BI_RGB の BMP として読み (lSize は 0 か流れの大きさ、fRunmode はどちらでもよい)、下から上の DIB のビットマップ (JPEG は灰色も B=G=R の 24 ビット、BMP は元のビットの数) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
 unsupported = [
     "Oleaut32Case::StreamNotFromHglobal",
-    "Oleaut32Case::NonzeroSizeArg",
+    "Oleaut32Case::BmpShape",
+    "Oleaut32Case::PartialSizeArg",
     "Oleaut32Case::RunMode",
     "Oleaut32Case::UnreadableIid",
     "Oleaut32Case::OtherPictureIid",
@@ -13474,8 +13579,6 @@ unsupported = [
     "Kernel32Case::NotGlobalBlock",
     "Kernel32Case::MoveablePointerAsHandle",
     "Oleaut32Case::PictureTooLarge",
-    "Gdi32Case::PictureTooLarge",
-    "Gdi32Case::PictureZeroOrTooLarge",
     "Ole32Case::NullOrUnwritableOut",
     "Oleaut32Case::HuffmanCodeBeyondLength",
     "Oleaut32Case::HuffmanCountMismatch",
@@ -13526,7 +13629,7 @@ unsupported = [
     "Oleaut32Case::DcDiffOver15Bits",
     "Oleaut32Case::AcPositionOver63",
 ]
-verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
+verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olebmp.golden: load, type.hr, object, bits, row"]
 
 [[api]]
 module = "oleaut32"
