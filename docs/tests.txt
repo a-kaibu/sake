@@ -692,6 +692,9 @@ sake-win16 ne::tests::names_match_without_case
 sake-win16 ne::tests::numbers_reach_exactly_the_last_row
 sake-win16 ne::tests::other_files_are_refused_by_their_magic
 sake-win16 ne::tests::resources_are_named_or_numbered
+sake-win16 selector::tests::a_full_table_refuses
+sake-win16 selector::tests::blocks_take_the_first_run_that_fits
+sake-win16 selector::tests::releasing_frees_one_block
 sake::abort abort::the_stderr_is_compared
 sake::acp acp::the_default_code_page_is_japanese
 sake::amsgexit amsgexit::the_stderr_is_compared

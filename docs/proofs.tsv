@@ -347,6 +347,7 @@ sectors_scale_without_wrapping	1	全ての区画の番号と幅
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 segment_numbers_are_inside_the_table	1	全ての番号とセグメントの数
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
+selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て
@@ -375,6 +376,7 @@ tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒�
 tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミリ秒未満の余り。整数ミリ秒での誤差は -16 から +1。タイマー配送を除く
 tick_clock_scale_is_exact	1	全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる
 tick_words_round_trip	1	任意の 64 ビットの整数、二語からの復元と下位語の剰余。ゲストのレジスタへの反映は縦断試験
+tiles_cover_the_block	1	全ての頭・長さ・何番目か
 time_stamp_follows_the_clock	1	全ての二つの時刻
 tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
 toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
