@@ -185,6 +185,23 @@ d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビ�
 d3d11_view_dimensions	7	四つの種類・六つの次元と、全ての 32 ビットの番号
 d3d11_view_ranges	1	全ての 32 ビットの数・先頭・個数
 d3d11_viewports	7	範囲の六つの単精度の値の全て
+d3d12_classes_make_their_kinds	17	任意の二つのクラス
+d3d12_debug_kinds_answer	17	任意の IID
+d3d12_descriptor_flags_take_one_data_flag	1	全ての 32 ビットの旗
+d3d12_descriptors_round_trip	1	全ての 32 ビットの番号
+d3d12_filters_are_the_thirty_six	1	全ての 32 ビットのフィルター
+d3d12_increments_are_the_four	1	全ての 32 ビットの種類
+d3d12_interfaces_answer_with_a_face	17	8 種類と任意の IID
+d3d12_levels_are_the_six	7	全ての 32 ビットの水準
+d3d12_one_feature_is_enableable	17	任意の IID
+d3d12_only_the_device_has_device_methods	17	8 種類
+d3d12_overlap_is_symmetric	1	任意の空間・段・両端の二つの登録の範囲 (族は二つ)
+d3d12_places_follow_the_version	1	任意の三つの番地・塊の版・頼む版
+d3d12_range_flags_follow_the_kind	1	全ての 32 ビットの種類と旗
+d3d12_ranges_stay_in_the_registers	1	全ての 32 ビットの数・初めの登録・位置と、2 の 32 乗までの全ての続きの位置
+d3d12_root_flags_follow_the_masks	1	全ての 32 ビットの旗
+d3d12_sampler_words_round_trip	53	全ての 13 語と旗
+d3d12_versions_round_trip	1	全ての 32 ビットの番号
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗
@@ -425,6 +442,7 @@ fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地�
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_flush_refusal	1	ファイルでないものと、書けるか否か
+file_holds_refuse	1	二つの掛け方と、同じハンドルかの全ての組
 file_lock_words	1	位置と長さの四つの語の全ての u32
 file_names_stay_ansi	1	AreFileApisANSI の引数の無い一つの値
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
@@ -730,6 +748,7 @@ locale_id_names	6	u32 の全ての地域の番号
 locale_info_requests	11	GetLocaleInfoEx の種類の問いは表の種類・数の組・誤りと測っていないものに分かれる
 locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x21
 locale_listing_flags	6	listing: 全ての u32 の旗
+lock_flags_choose_the_hold	1	全ての旗 (任意の 32 ビット)
 logic_agree_with_the_model_of_arm	5	AND・BIC・EOR・EON・ORR・ORN の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 logic_with_flags_agree_with_the_model_of_arm	5	ANDS・BICS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 logical_immediates_are_never_zero_or_all_ones	7	両方の幅、N・immr・imms の全ての 32 ビットの値
@@ -807,11 +826,12 @@ oleaut_variant_clearing	1	全ての型と値の語。文字列の解放とゲス
 oleaut_variant_number	1	全ての型と値の二つの語。数字への直しを除く
 only_minus_one_continues	1	任意の 32 ビットの答え
 os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
-overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、六つの結果の全ての組
+overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、十一の結果の全ての組
 overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消した知らせの全ての組
 overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
+overlapped_ranges_fit	1	全ての 64 ビットの位置と 32 ビットの長さ
 overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
-overlapped_statuses	1	六つの結果の NTSTATUS と最後のエラー
+overlapped_statuses	1	十一の結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -852,6 +872,8 @@ peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
+pipe_file_numbers	1	識別の全ての u32 の組
+pipe_numbers	1	大きさと見たバイト数の全ての u32
 plain_values_survive_both_ways	1	全ての 16 ビットの値と全ての 32 ビットの値
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
@@ -947,8 +969,9 @@ stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予�
 stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 stamp_access_time	1	全ての u64 の書いた時刻と今の時刻。
 stamp_tunnel	1	全ての u64 の消した時刻と作り直す時刻。
+standard_handles_are_kept_apart	1	二つの番号の全ての u32
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
-stat_fields	53	times・attribute_data・handle_information の全ての属性・時刻・番号・長さ。
+stat_fields	53	times・attribute_data・handle_information・pipe_information の全ての属性・時刻・番号・長さ。
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_with_flags_agree_with_the_model_of_arm	5	ADDS・SUBS (CMP・CMN) の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ

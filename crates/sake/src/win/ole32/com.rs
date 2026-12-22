@@ -73,7 +73,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 142] = [
+pub static INTERFACES: [&Interface; 154] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -193,6 +193,18 @@ pub static INTERFACES: [&Interface; 142] = [
     &crate::win::quartz::graph::IMEDIAEVENT,
     &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEBUG,
+    &crate::win::d3d12::vtables::ID3D12DEBUG1,
+    &crate::win::d3d12::vtables::ID3D12DEBUG2,
+    &crate::win::d3d12::vtables::ID3D12TOOLS,
+    &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+    &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
+    &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEVICE,
+    &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
     &crate::win::d3dcompiler::vtables::ID3DBLOB,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
