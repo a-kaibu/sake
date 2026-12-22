@@ -222,8 +222,16 @@ static void both_ways(void) {
     }
 }
 
+/* パラメーターの並びが部分の外にあるか。Windows は確かめずに NULL を読んで落ちるので、書かない。 */
+static int parameters_outside(void) {
+    return whole[10] >= 24 && part[1] != 0 && (part[1] > 1000 || part[2] + part[1] * 12 > whole[10]);
+}
+
 static void row(const char *name, DWORD index) {
     Registration frame;
+    if (parameters_outside()) {
+        return;
+    }
     put(name);
     put(".");
     put_hex(index);
@@ -267,6 +275,14 @@ static void containers(void) {
         whole_size = whole_size + 4 * i;
         whole[6] = whole_size + (i == 0 ? 4 : 0);
         row("container.size", i);
+    }
+    /* 4 の倍数でない大きさ: 入れ物の終わりの後の 1〜3 バイトと、部分の大きさ */
+    for (i = 0; i < 16; i++) {
+        plain();
+        whole_size += i & 3;
+        whole[6] = whole_size;
+        whole[10] += i >> 2;
+        row("container.odd", i);
     }
     plain();
     whole[9] = 0x31535452;
@@ -335,6 +351,39 @@ static void parts(void) {
         row("part.empty", i);
         part[2] = part[4] = 0xFFFFFFFFu;
         row("part.nowhere", i);
+        part[2] = part[4] = 0x1000;
+        row("part.far", i);
+    }
+}
+
+/* 版 1.0 の範囲と記述子を 1.1 の形で取ると付く旗と、1.0 で溢れる旗の値。 */
+static void upgrades(void) {
+    DWORD i, k;
+    for (i = 0; i < 6; i++) {
+        void *made = NULL;
+        HRESULT hr;
+        plain();
+        part[0] = 1;
+        part[18] = i == 5 ? 0 : 1;
+        part[19] = i == 5 ? 0x1000 : 80;
+        part[20] = i;
+        part[12] = 2 + i % 3;
+        hr = D3D12CreateVersionedRootSignatureDeserializer(whole, whole_size, &VERSIONED_DESERIALIZER, &made);
+        put("upgrade.");
+        put_hex(i);
+        field("=", (DWORD)hr);
+        put("\r\n");
+        if (hr != 0) {
+            continue;
+        }
+        for (k = 1; k < 4; k++) {
+            const VERSIONED *got = NULL, *more = NULL;
+            line(" as", (DWORD)SLOT(CALL2, made, 3)(made, k, (DWORD)&got));
+            root_words(" desc", &got->root, k);
+            SLOT(CALL2, made, 3)(made, k, (DWORD)&more);
+            line(" same", got == more);
+        }
+        release(made);
     }
 }
 
@@ -370,6 +419,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     read_back();
     queries();
+    upgrades();
     containers();
     parts();
     ExitProcess(42);
