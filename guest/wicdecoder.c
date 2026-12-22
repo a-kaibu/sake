@@ -60,7 +60,8 @@ static void where(void *stream) {
     line("  stream at", at[0]);
 }
 
-/* 出力先に物が置かれれば、参照の数を書いて返す。 */
+/* 出力先に物が置かれれば、参照の数を書いて返す。引数の順は決まっていないので、呼び出しは RESULT で先に済ませる。 */
+#define RESULT(name, call, made) do { HRESULT hr_ = (call); result(name, hr_, made); } while (0)
 static void result(const char *name, HRESULT hr, void *made) {
     show(name, hr);
     line("    out", placed(made));
@@ -121,24 +122,24 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
     show("  container", CALL1(made, DECODER_CONTAINER, &guid));
     bytes("    is", &guid, 16);
     got = FILL;
-    result("  info", CALL1(made, DECODER_INFO, &got), got);
+    RESULT("  info", CALL1(made, DECODER_INFO, &got), got);
     colors_at(made, DECODER_PALETTE);
     got = FILL;
-    result("  metadata", CALL1(made, DECODER_METADATA, &got), got);
+    RESULT("  metadata", CALL1(made, DECODER_METADATA, &got), got);
     got = FILL;
-    result("  preview", CALL1(made, DECODER_PREVIEW, &got), got);
+    RESULT("  preview", CALL1(made, DECODER_PREVIEW, &got), got);
     words = FILLED;
     show("  contexts", CALL3(made, DECODER_CONTEXTS, 0, NULL, &words));
     line("    count", words);
     got = FILL;
-    result("  thumbnail", CALL1(made, DECODER_THUMBNAIL, &got), got);
+    RESULT("  thumbnail", CALL1(made, DECODER_THUMBNAIL, &got), got);
     words = FILLED;
     show("  count", CALL1(made, DECODER_COUNT, &words));
     line("    is", words);
     for (i = 0; i < sizeof numbers / sizeof *numbers; i++) {
         line("  number", numbers[i]);
         got = FILL;
-        result("  frame", CALL2(made, DECODER_FRAME, numbers[i], &got), got);
+        RESULT("  frame", CALL2(made, DECODER_FRAME, numbers[i], &got), got);
         line("    decoder references", references(made));
     }
     where(stream);
@@ -159,13 +160,13 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
     outline(frame, &w, &h, &bits);
     colors_of(frame);
     got = FILL;
-    result("  metadata", CALL1(frame, FRAME_METADATA, &got), got);
+    RESULT("  metadata", CALL1(frame, FRAME_METADATA, &got), got);
     line("  frame references", references(frame));
     words = FILLED;
     show("  contexts", CALL3(frame, FRAME_CONTEXTS, 0, NULL, &words));
     line("    count", words);
     got = FILL;
-    result("  thumbnail", CALL1(frame, FRAME_THUMBNAIL, &got), got);
+    RESULT("  thumbnail", CALL1(frame, FRAME_THUMBNAIL, &got), got);
     where(stream);
     corner(frame, w, h, bits);
     where(stream);
@@ -203,6 +204,21 @@ static DWORD left(void *made) {
     return count;
 }
 
+/* 使い方を誤った後の、ほかの方法の答え。 */
+static void broken(void *made) {
+    void *got = FILL;
+    DWORD words = FILLED;
+    GUID guid;
+    show("    container", CALL1(made, DECODER_CONTAINER, &guid));
+    colors_at(made, DECODER_PALETTE);
+    RESULT("    metadata", CALL1(made, DECODER_METADATA, &got), got);
+    got = FILL;
+    RESULT("    preview", CALL1(made, DECODER_PREVIEW, &got), got);
+    show("    contexts", CALL3(made, DECODER_CONTEXTS, 0, NULL, &words));
+    got = FILL;
+    RESULT("    thumbnail", CALL1(made, DECODER_THUMBNAIL, &got), got);
+}
+
 /* 作った後の QueryCapability と Initialize が、その後の答えを変えるか。 */
 static void again(const char *name, const unsigned char *data, DWORD size) {
     DWORD i, words, w, h, bits;
@@ -228,7 +244,7 @@ static void again(const char *name, const unsigned char *data, DWORD size) {
         line("    first references", references(stream));
         where(other);
         left(made);
-        result("    frame", CALL2(made, DECODER_FRAME, 0, &late), late);
+        RESULT("    frame", CALL2(made, DECODER_FRAME, 0, &late), late);
         if (frame != NULL) {
             outline(frame, &w, &h, &bits);
             corner(frame, w, h, bits);
@@ -236,6 +252,7 @@ static void again(const char *name, const unsigned char *data, DWORD size) {
         }
         show("  initialize", CALL2(made, DECODER_INITIALIZE, other, 1));
         left(made);
+        broken(made);
         line("  release", RELEASE(made));
         line("    references", references(other));
         line("    first references", references(stream));
@@ -285,27 +302,27 @@ static void options(const unsigned char *data, DWORD size) {
         stream = stream_of(data, size, 0);
         made = FILL;
         line("  option", kinds[i]);
-        result("  create", CALL4(wic, DECODER_STREAM, stream, NULL, kinds[i], &made), made);
+        RESULT("  create", CALL4(wic, DECODER_STREAM, stream, NULL, kinds[i], &made), made);
         RELEASE(stream);
     }
     stream = stream_of(data, size, 0);
     made = FILL;
-    result("  vendor", CALL4(wic, DECODER_STREAM, stream, &VENDOR, 0, &made), made);
+    RESULT("  vendor", CALL4(wic, DECODER_STREAM, stream, &VENDOR, 0, &made), made);
     CALL4(stream, STREAM_SEEK, 0, 0, 0, NULL);
     made = FILL;
-    result("  other vendor", CALL4(wic, DECODER_STREAM, stream, &OTHER_VENDOR, 0, &made), made);
+    RESULT("  other vendor", CALL4(wic, DECODER_STREAM, stream, &OTHER_VENDOR, 0, &made), made);
     made = FILL;
-    result("  null stream", CALL4(wic, DECODER_STREAM, NULL, NULL, 0, &made), made);
+    RESULT("  null stream", CALL4(wic, DECODER_STREAM, NULL, NULL, 0, &made), made);
     show("  null out", CALL4(wic, DECODER_STREAM, stream, NULL, 0, NULL));
     RELEASE(stream);
     CALL1(wic, NEW_STREAM, &stream);
     SetLastError(MARK);
     made = FILL;
-    result("  new stream", CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made), made);
+    RESULT("  new stream", CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made), made);
     CALL2(stream, STREAM_FROM_MEMORY, data, 0);
     SetLastError(MARK);
     made = FILL;
-    result("  empty stream", CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made), made);
+    RESULT("  empty stream", CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made), made);
     RELEASE(stream);
     SetLastError(MARK);
 }
@@ -320,11 +337,11 @@ static void named(const unsigned char *data, DWORD size) {
     CloseHandle(file);
     SetLastError(MARK);
     put("named\r\n");
-    result("  missing", CALL5(wic, DECODER_FILE, missing, NULL, 0x80000000u, 0, &made), made);
+    RESULT("  missing", CALL5(wic, DECODER_FILE, missing, NULL, 0x80000000u, 0, &made), made);
     made = FILL;
-    result("  access 0", CALL5(wic, DECODER_FILE, name, NULL, 0, 0, &made), made);
+    RESULT("  access 0", CALL5(wic, DECODER_FILE, name, NULL, 0, 0, &made), made);
     made = FILL;
-    result("  both", CALL5(wic, DECODER_FILE, name, NULL, 0xC0000000u, 0, &made), made);
+    RESULT("  both", CALL5(wic, DECODER_FILE, name, NULL, 0xC0000000u, 0, &made), made);
     made = FILL;
     if (show("  create", CALL5(wic, DECODER_FILE, name, NULL, 0x80000000u, 0, &made)) == 0) {
         line("  references", references(made));

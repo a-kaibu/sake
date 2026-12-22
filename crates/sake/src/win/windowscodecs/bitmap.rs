@@ -180,10 +180,7 @@ impl Lock {
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Bitmap, End>)]
 fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
-    match object_mut(ctx, api, this)? {
-        Object::Bitmap(bitmap) => Ok(bitmap),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
-    }
+    if let Object::Bitmap(bitmap) = object_mut(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
 /// `this` のビットマップ。
@@ -195,10 +192,7 @@ fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Bitmap, End>)]
 fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
-    match object(ctx, api, this)? {
-        Object::Bitmap(bitmap) => Ok(bitmap),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
-    }
+    if let Object::Bitmap(bitmap) = object(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
 /// 番地 `at` から `stride` おきの行の、`y` 行目の番地。
@@ -541,10 +535,7 @@ fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): 
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Lock, End>)]
 fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Lock, End> {
-    match object(ctx, api, this)? {
-        Object::Lock(lock) => Ok(lock.clone()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
-    }
+    if let Object::Lock(lock) = object(ctx, api, this)? { Ok(lock.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
 /// IWICBitmapLock::GetSize。

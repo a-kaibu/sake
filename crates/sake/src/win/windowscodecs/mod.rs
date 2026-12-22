@@ -8,6 +8,8 @@ pub mod bitmap;
 pub mod cases;
 pub mod converter;
 pub mod factory;
+pub(in crate::win) mod file;
+mod flow;
 mod format;
 pub mod palette;
 mod needs;
@@ -15,9 +17,15 @@ pub(in crate::win) mod objects;
 mod rules;
 pub mod scaler;
 mod source;
+pub mod stream;
 pub mod transform;
 
+use std::collections::BTreeMap;
+
+use kome::IoId;
+
 use crate::win::ctx::DllState;
+use crate::win::ole32::com::Counted;
 use crate::win::ole32::shared::SharedObjects;
 use crate::win::{Core, Windows};
 
@@ -26,6 +34,14 @@ use crate::win::{Core, Windows};
 pub struct Windowscodecs {
     /// 作った物。
     objects: SharedObjects<objects::Face, objects::Object>,
+    /// 流れ (番号から)。参照の数は、流れを持つ IWICStream とデコーダーの数。
+    flows: Counted<flow::Flow>,
+    /// 次の流れの番号。
+    next_flow: u32,
+    /// ファイルの流れの中身 (流れの番号から)。
+    held: BTreeMap<u32, flow::Held>,
+    /// 読んでいるファイル (要求から)。
+    pub(in crate::win) reads: BTreeMap<IoId, file::Reading>,
     /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
     listed: Listed,
 }

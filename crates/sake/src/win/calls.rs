@@ -336,6 +336,7 @@ impl Windows {
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -444,6 +445,10 @@ impl Windows {
                 }
                 Whole::VersionInfo => {
                     self.version.reads.remove(&io);
+                    true
+                }
+                Whole::Picture => {
+                    self.windowscodecs.reads.remove(&io);
                     true
                 }
                 Whole::Image => {

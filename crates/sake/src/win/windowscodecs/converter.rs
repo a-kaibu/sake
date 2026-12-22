@@ -158,12 +158,9 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va, Asked) -> Result<(), Halt>)]
 fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
     const API: &str = "IWICFormatConverter::Initialize";
-    match object(ctx, API, this)? {
-        Object::Converter(Converter::New | Converter::Refused(_)) => {}
-        Object::Converter(Converter::Broken(_) | Converter::Ready(_)) => return Err(Refusal::WrongState.into()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {
-            return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
-        }
+    let Object::Converter(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
+    if matches!(state, Converter::Broken(_) | Converter::Ready(_)) {
+        return Err(Refusal::WrongState.into());
     }
     given(Va::new(under))?;
     if !(0.0..=100.0).contains(&asked.threshold) {

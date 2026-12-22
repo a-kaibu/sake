@@ -12,9 +12,11 @@ use super::bitmap::{self, Bitmap, Lock};
 use super::cases::WindowscodecsCase;
 use super::converter::{self, Converter};
 use super::factory;
+use super::flow::{self, Tap};
 use super::palette;
 use super::rules::{Kind, Refusal};
 use super::scaler::{self, State};
+use super::stream;
 use super::transform::{self, Clipper, Turning};
 use super::Windowscodecs;
 use crate::end::End;
@@ -25,6 +27,7 @@ use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 use crate::win::ole32::shared::Dropped;
+use crate::win::ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
 /// IID の Data4 (WIC の多くのインターフェイスに共通)。
 const TAIL: [u8; 8] = [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94];
@@ -51,6 +54,9 @@ const IID_CLIPPER: [u8; 16] = guid(0xE4FB_CF03, 0x223D, 0x4E81, [0x93, 0x33, 0xD
 /// IID_IWICBitmapFlipRotator。
 const IID_TURNER: [u8; 16] = guid(0x5009_834F, 0x2D6A, 0x41CE, [0x9E, 0x1B, 0x17, 0xC5, 0xAF, 0xF7, 0xA7, 0x82]);
 
+/// IID_IWICStream。
+const IID_WICSTREAM: [u8; 16] = guid(0x135F_F860, 0x22B7, 0x4DDF, [0xB0, 0xF6, 0x21, 0x8F, 0x4F, 0x29, 0x9A, 0x43]);
+
 /// WIC の物のポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::win) enum Face {
@@ -74,6 +80,8 @@ pub(in crate::win) enum Face {
     Turner,
     /// IWICBitmapScaler。
     Scaler,
+    /// IWICStream (ISequentialStream・IStream も同じポインタ)。
+    Stream,
 }
 
 /// WIC の物の種類と状態。
@@ -95,6 +103,8 @@ pub(in crate::win) enum Object {
     Turner(Turning),
     /// 大きさの変換。
     Scaler(State),
+    /// 流れ (番号)。
+    Stream(u32),
 }
 
 impl Object {
@@ -115,6 +125,7 @@ impl Object {
             Object::Clipper(_) => Face::Clipper,
             Object::Turner(_) => Face::Turner,
             Object::Scaler(_) => Face::Scaler,
+            Object::Stream(_) => Face::Stream,
         }
     }
 
@@ -129,7 +140,7 @@ impl Object {
         match self {
             Object::Bitmap(_) => Kind::Bitmap,
             Object::Clipper(_) => Kind::Clipper,
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) => Kind::Filter,
         }
     }
 
@@ -142,7 +153,7 @@ impl Object {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -278,10 +289,7 @@ pub(super) fn object_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'sta
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Palette, Halt>)]
 pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Palette, Halt> {
     given(Va::new(addr))?;
-    match object(ctx, api, addr)? {
-        Object::Palette(palette) => Ok(palette.clone()),
-        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
-    }
+    if let Object::Palette(palette) = object(ctx, api, addr)? { Ok(palette.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
 }
 
 /// 引数の IWICPalette の中身を `palette` にする。
@@ -295,13 +303,9 @@ pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Palette) -> Result<(), Halt>)]
 pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32, palette: Palette) -> Result<(), Halt> {
-    match object_mut(ctx, api, addr)? {
-        Object::Palette(held) => {
-            *held = palette;
-            Ok(())
-        }
-        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
-    }
+    let Object::Palette(held) = object_mut(ctx, api, addr)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
+    *held = palette;
+    Ok(())
 }
 
 /// 面の仮想関数の表。
@@ -320,6 +324,7 @@ const fn interface(face: Face) -> &'static Interface {
         Face::Clipper => &transform::IWICBITMAPCLIPPER,
         Face::Turner => &transform::IWICBITMAPFLIPROTATOR,
         Face::Scaler => &scaler::IWICBITMAPSCALER,
+        Face::Stream => &stream::IWICSTREAM,
     }
 }
 
@@ -339,7 +344,7 @@ const fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, Windowscodecs
         IID_SOURCE => {
             return Ok(match main {
                 Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock => None,
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream => None,
             });
         }
         IID_PALETTE => Face::Palette,
@@ -349,6 +354,7 @@ const fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, Windowscodecs
         IID_SCALER => Face::Scaler,
         IID_CLIPPER => Face::Clipper,
         IID_TURNER => Face::Turner,
+        IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
         _ => return Err(WindowscodecsCase::UnmeasuredInterface),
     };
     Ok(if same(main, asked) { Some(main) } else { None })
@@ -372,7 +378,8 @@ const fn same(a: Face, b: Face) -> bool {
         | (Face::Converter, Face::Converter)
         | (Face::Clipper, Face::Clipper)
         | (Face::Turner, Face::Turner)
-        | (Face::Scaler, Face::Scaler) => true,
+        | (Face::Scaler, Face::Scaler)
+        | (Face::Stream, Face::Stream) => true,
         (
             Face::Factory
             | Face::Factory2
@@ -383,7 +390,8 @@ const fn same(a: Face, b: Face) -> bool {
             | Face::Converter
             | Face::Clipper
             | Face::Turner
-            | Face::Scaler,
+            | Face::Scaler
+            | Face::Stream,
             _,
         ) => false,
     }
@@ -472,6 +480,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
             match object {
                 Object::Bitmap(bitmap) => bitmap::discard(ctx, &bitmap)?,
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
+                Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {}
             }
         }

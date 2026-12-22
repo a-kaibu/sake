@@ -152,12 +152,9 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va) -> Result<(), Halt>)]
 fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va) -> Result<(), Halt> {
     const API: &str = "IWICBitmapClipper::Initialize";
-    match object(ctx, API, this)? {
-        Object::Clipper(None) => {}
-        Object::Clipper(Some(_)) => return Err(Refusal::WrongState.into()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) => {
-            return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
-        }
+    let Object::Clipper(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
+    if state.is_some() {
+        return Err(Refusal::WrongState.into());
     }
     given(Va::new(under))?;
     given(rect)?;
@@ -194,12 +191,9 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, u32) -> Result<(), Halt>)]
 fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapFlipRotator::Initialize";
-    match object(ctx, API, this)? {
-        Object::Turner(Turning::New | Turning::Refused(_)) => {}
-        Object::Turner(Turning::Ready(_)) => return Err(Refusal::WrongState.into()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) => {
-            return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
-        }
+    let Object::Turner(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
+    if matches!(state, Turning::Ready(_)) {
+        return Err(Refusal::WrongState.into());
     }
     given(Va::new(under))?;
     if let Err(refused) = source::looked_up(ctx, API, under) {

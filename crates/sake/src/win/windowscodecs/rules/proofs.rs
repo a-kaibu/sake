@@ -2,7 +2,7 @@
 
 use sake_image::{Size, Turn};
 
-use super::{Access, Kind, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, scaled, span, turned, wide_enough};
+use super::{Access, Kind, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, of_windows, scaled, span, turned, wide_enough};
 
 /// 任意の大きさ。
 fn any_size() -> Size {
@@ -33,11 +33,20 @@ fn wic_refusals_are_failures() {
         Refusal::PaletteUnavailable,
         Refusal::ComponentNotFound,
         Refusal::InsufficientBuffer,
+        Refusal::ValueOutOfRange,
+        Refusal::NotImplemented,
+        Refusal::AccessDenied,
+        Refusal::InvalidHandle,
+        Refusal::NegativeSeek,
+        Refusal::SeekError,
+        Refusal::MediumFull,
     ];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < all.len() && b < all.len());
     assert!(all[a].code() >> 31 == 1);
     assert!((a == b) == (all[a].code() == all[b].code()));
+    let error: u32 = kani::any();
+    assert_eq!(of_windows(error), 0x8007_0000 | (error & 0xffff));
 }
 
 /// 全ての矩形と絵で: 受けるのは絵に収まる空でない矩形だけで、二つの規則の違いは負の値の答えだけ。

@@ -1,9 +1,18 @@
 //! windowscodecs が他の DLL に頼むこと。windowscodecs の処理の関数が自分の状態 ([`super::Windowscodecs`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use kome::IoOutcome;
+
 use crate::end::End;
+use crate::guest::Va;
+use crate::svc::files::FileKey;
+use crate::win::Reply;
 use crate::win::ctx::Ctx;
+use crate::win::kernel32::file::{self, Started, Unstarted, Writers};
+use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
+use crate::win::ole32::flow;
+use crate::win::state;
 
 use super::Windowscodecs;
 
@@ -37,4 +46,180 @@ pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: u32) -> bo
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 番地 `stream` は ole32 の流れか。
+///
+/// # 契約
+/// - 後: ole32 の作った、消えていない流れなら真 @test(sake::guests wicstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, u32) -> bool)]
+pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
+    flow::is_stream(&ctx.view().ole32, stream)
+}
+
+/// ole32 の流れ `stream` の位置と大きさ。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 位置と大きさ @test(sake::guests wicstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(u32, u32), End>)]
+pub(super) fn outer_place(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(u32, u32), End> {
+    flow::place(&ctx.view().ole32, api, stream)
+}
+
+/// ole32 の流れ `stream` の参照を一つ増やす。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 参照が一つ増える @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、数は増やさずに止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
+pub(super) fn retain_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::retain(&mut Ctx::new(win, env, at), api, stream).map(|_| ())
+}
+
+/// ole32 の流れ `stream` の参照を一つ減らす。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 参照が一つ減り、0 なら流れが消える @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外した後で中身を解放する途中で止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
+pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::release(&mut Ctx::new(win, env, at), api, stream).map(|_| ())
+}
+
+/// ole32 の流れ `stream` を `count` バイトまで読む。
+///
+/// # 契約
+/// - 拒む: ole32 の `flow::read` の拒むものなら `End`
+/// - 後: 位置から読んだバイト @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<Vec<u8>, End>)]
+pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::read(&mut Ctx::new(win, env, at), api, stream, count)
+}
+
+/// ole32 の流れ `stream` へ `bytes` を書く。
+///
+/// # 契約
+/// - 拒む: ole32 の `flow::write` の拒むものなら `End`
+/// - 後: 位置に `bytes` があり、位置が進む @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを伸ばす途中で止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, &[u8]) -> Result<(), End>)]
+pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::write(&mut Ctx::new(win, env, at), api, stream, bytes)
+}
+
+/// ole32 の流れ `stream` の位置を変える。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 動いた後の位置。動けなければ `None` @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、位置は変えずに止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn seek_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::seek(&mut Ctx::new(win, env, at), api, stream, by, origin)
+}
+
+/// 呼び出したスレッドの最後のエラー。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
+/// - 後: 最後のエラー @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<u32, End>)]
+pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.last_error(env, thread)
+}
+
+/// 番地 `name` の UTF-16 の名前のファイルを、読み手とだけ共有して開き、全体の読み込みを始める。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` と `read_whole` の拒むものなら `End`
+/// - 後: `read_whole` の答え。読めない名前は access violation、名前の誤りはそのエラーの答え @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va) -> Result<Result<Result<Started, Unstarted>, Reply>, End>)]
+pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va) -> Result<Result<Result<Started, Unstarted>, Reply>, End> {
+    let at = ctx.at();
+    let named = {
+        let (win, env) = ctx.whole();
+        read_path_in(&mut Ctx::new(win, env, at), api, name.get(), Chars::Wide)?
+    };
+    match named {
+        Named::Path(path) => file::read_whole(ctx, &path, Writers::Refused).map(Ok),
+        Named::Fail(error) => ctx.fail(error, super::rules::of_windows(error.number())).map(Err),
+        Named::Raise(reply) => Ok(Err(reply)),
+    }
+}
+
+/// 全体を読んだファイル `file` の中身。要求を終え、ファイルは開いておく。
+///
+/// # 契約
+/// - 拒む: 表に無いファイルと、kernel32 の `whole_bytes` の拒むものなら `End`
+/// - 後: 読んだバイト。失敗か取消の終端なら閉じて `None` @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルの表を借りるだけで止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, FileKey, IoOutcome, &[u8]) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Option<Vec<u8>>, End> {
+    let expected = ctx.core().files.length(file).ok_or(state("読んでいる絵のファイルが表に無い"))?;
+    let bytes = file::whole_bytes(outcome, expected, data)?.map(<[u8]>::to_vec);
+    let (_, core, env) = ctx.parts();
+    core.files.end(file, 0, false, env.host);
+    if bytes.is_none() {
+        close_file(ctx, file);
+    }
+    Ok(bytes)
+}
+
+/// 読むために開いていたファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: ファイルは表に無い (書いていないので伝える変化は無い) @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, FileKey))]
+pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
+    let (_, core, env) = ctx.parts();
+    core.files.finish_reading(file, 0, env.host);
 }

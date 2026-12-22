@@ -152,12 +152,8 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height,
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Size, u32) -> Result<(), Halt>)]
 fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, target: Size, mode: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapScaler::Initialize";
-    let ready = match object(ctx, API, this)? {
-        Object::Scaler(state) => state.ready().is_ok(),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) => {
-            return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
-        }
-    };
+    let Object::Scaler(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
+    let ready = state.ready().is_ok();
     given(Va::new(under))?;
     let facts = source::looked_up(ctx, API, under)?;
     if target.width == 0 || target.height == 0 {

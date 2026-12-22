@@ -28,6 +28,32 @@ pub(super) enum Refusal {
     ComponentNotFound,
     /// WINCODEC_ERR_INSUFFICIENTBUFFER。
     InsufficientBuffer,
+    /// WINCODEC_ERR_VALUEOUTOFRANGE。
+    ValueOutOfRange,
+    /// E_NOTIMPL。
+    NotImplemented,
+    /// ERROR_ACCESS_DENIED の HRESULT。
+    AccessDenied,
+    /// ERROR_INVALID_HANDLE の HRESULT。
+    InvalidHandle,
+    /// ERROR_NEGATIVE_SEEK の HRESULT。
+    NegativeSeek,
+    /// STG_E_SEEKERROR。
+    SeekError,
+    /// STG_E_MEDIUMFULL。
+    MediumFull,
+}
+
+/// Windows のエラー `error` の HRESULT (HRESULT_FROM_WIN32 の、0 でない 16 ビットのエラー)。
+///
+/// # 契約
+/// - 後: 上の 16 ビットが 0x8007、下の 16 ビットがエラーの下の 16 ビット @kani(wic_refusals_are_failures) @test(sake::guests wicstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: エラーはどの値でも (下の 16 ビットを取るだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn of_windows(error: u32) -> u32 {
+    let [a, b, ..] = error.to_le_bytes();
+    u32::from_le_bytes([a, b, 7, 0x80])
 }
 
 impl Refusal {
@@ -50,6 +76,13 @@ impl Refusal {
             Refusal::PaletteUnavailable => 0x8898_2F45,
             Refusal::ComponentNotFound => 0x8898_2F50,
             Refusal::InsufficientBuffer => 0x8898_2F8C,
+            Refusal::ValueOutOfRange => 0x8898_2F05,
+            Refusal::NotImplemented => 0x8000_4001,
+            Refusal::AccessDenied => of_windows(5),
+            Refusal::InvalidHandle => of_windows(6),
+            Refusal::NegativeSeek => of_windows(131),
+            Refusal::SeekError => 0x8003_0019,
+            Refusal::MediumFull => 0x8003_0070,
         }
     }
 }

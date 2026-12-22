@@ -11,6 +11,7 @@ use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Bitmap, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::Converter;
+use super::flow::{self, Flow};
 use super::format::{format_of, is_registered};
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
@@ -43,7 +44,7 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", create_bitmap_scaler)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", create_bitmap_clipper)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", create_bitmap_flip_rotator)),
-            Slot::Missing("IWICImagingFactory::CreateStream"),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", create_stream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
@@ -251,6 +252,24 @@ fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this, out, Object::Turner(Turning::New))
+}
+
+/// IWICImagingFactory::CreateStream。
+///
+/// # 契約
+/// - 拒む: [`fresh`] と同じ。流れの番号が尽きれば `Limit`
+/// - 後: 初期化の前の IWICStream を作る @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
+fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+    const API: &str = "IWICImagingFactory::CreateStream";
+    settled(factory(ctx, API, this).and(given(out)).and_then(|()| {
+        let number = flow::opened_flow(ctx.dll_mut(), Flow::New)?;
+        hand_out(ctx, Object::Stream(number), out)
+    }))
 }
 
 /// IWICImagingFactory::CreateBitmap。

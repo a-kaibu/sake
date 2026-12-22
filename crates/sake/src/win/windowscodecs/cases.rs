@@ -13,6 +13,11 @@ cases! {
         FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
         ChangedSource = "三次の補間の大きさの変換が前に読んだ後で変わった源の画素 (前の行の計算と混ざる)",
         HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
+        ForeignStream = "ゲストが自分で作った IStream",
+        FileStreamTimes = "ファイルの上の流れの Stat (ファイルの時刻を持たない)",
+        FileAccess = "読むだけでないアクセスで開くファイル",
+        UnopenableFile = "空のファイルと、無い・共有できないの他の理由で読めないファイル",
+        StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",
         OptimalPalette = "絵の色から選ぶパレット (WICBitmapPaletteTypeMedianCut)",
     }
 }

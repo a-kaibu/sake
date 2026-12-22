@@ -1,6 +1,6 @@
 /*
- * IWICStream の測定: 初期化の前と後の全ての方法の答え、置き場への読み書き、別の IStream とその一部・ファイルの上の流れ、参照の数と、
- * デコーダーが流れを読むときの位置を書く。
+ * IWICStream の測定: 初期化の前と後の全ての方法の答え、置き場への読み書き、別の IStream とその一部・ファイルの上の流れ、参照の数、
+ * ファイルの共有を書く。
  */
 #include "wicfile.h"
 
@@ -14,11 +14,6 @@ typedef unsigned short WCHAR;
 static const GUID IID_STREAM = {0x0000000c, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const GUID IID_SEQUENTIAL = {0x0c733a30, 0x2a1c, 0x11ce, {0xad, 0xe5, 0x00, 0xaa, 0x00, 0x44, 0x77, 0x3d}};
 static const GUID IID_WICSTREAM = {0x135ff860, 0x22b7, 0x4ddf, {0xb0, 0xf6, 0x21, 0x8f, 0x4f, 0x29, 0x9a, 0x43}};
-
-/* 2x2 の 24 ビットの BMP。 */
-static const unsigned char bmp[] = {'B', 'M', 70, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0,
-                                    0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                    1, 2, 3, 4, 5, 6, 0, 0, 7, 8, 9, 10, 11, 12, 0, 0};
 
 static unsigned char room[96];
 
@@ -318,77 +313,182 @@ static const WCHAR nowhere[] = {'w', 'i', 'c', 'n', 'o', 'n', 'e', '\\', 'a', '.
 static void files(void) {
     void *in = stream();
     show("file missing", CALL2(in, STREAM_FROM_FILE, missing, 0x80000000u));
-    show("file nowhere", CALL2(in, STREAM_FROM_FILE, nowhere, 0x40000000u));
+    show("file nowhere", CALL2(in, STREAM_FROM_FILE, nowhere, 0x80000000u));
     show("file access 0", CALL2(in, STREAM_FROM_FILE, missing, 0));
-    show("file create", CALL2(in, STREAM_FROM_FILE, made_name, 0x40000000u));
-    write(in, 12);
+    CALL2(in, STREAM_FROM_MEMORY, room, 4);
+    SetLastError(MARK);
+    show("file missing after memory", CALL2(in, STREAM_FROM_FILE, missing, 0x80000000u));
+    RELEASE(in);
+}
+
+/* 終わりを越える移動と、負の位置・知らない起点。 */
+static void leaping(const char *name, void *in) {
+    static const DWORD places[][3] = {{4, 0, 0}, {100, 0, 0}, {0xffffffffu, 0xffffffffu, 0}, {0, 1, 0}, {0x80000000u, 0, 0}, {0xffffff00u, 0xffffffffu, 1}, {1, 0, 2}, {0xffffffffu, 0xffffffffu, 2}, {2, 0, 3}, {0, 0x80000000u, 0}, {0xffffffffu, 0x7fffffffu, 1}};
+    DWORD i;
+    put(name);
+    put("\r\n");
+    for (i = 0; i < sizeof places / sizeof *places; i++) {
+        seek(in, places[i][0], places[i][1], places[i][2]);
+        where(in);
+    }
+    read(in, 3);
+}
+
+/* IWICStream の上の流れ。 */
+static void nested(void) {
+    void *bottom = stream(), *in = stream(), *part = stream(), *empty = stream(), *under;
+    reset();
+    CALL2(bottom, STREAM_FROM_MEMORY, room, 20);
+    SetLastError(MARK);
+    show("over empty", CALL1(in, STREAM_FROM_STREAM, empty));
+    show("region of empty", CALL5(part, STREAM_FROM_REGION, empty, 0, 0, 4, 0));
+    line("  empty references", references(empty));
+    read(in, 1);
+    RELEASE(in);
+    RELEASE(part);
+    RELEASE(empty);
+    in = stream();
+    part = stream();
+    seek(bottom, 3, 0, 0);
+    show("over wic", CALL1(in, STREAM_FROM_STREAM, bottom));
+    line("  bottom references", references(bottom));
+    show("region of wic", CALL5(part, STREAM_FROM_REGION, bottom, 5, 0, 8, 0));
+    line("  bottom references", references(bottom));
+    line("  release bottom", RELEASE(bottom));
+    read(in, 2);
+    read(part, 2);
     where(in);
+    leaping("leap over", in);
+    leaping("leap region", part);
+    write(part, 3);
+    RELEASE(part);
+    RELEASE(in);
+    under = global();
+    in = stream();
+    CALL1(in, STREAM_FROM_STREAM, under);
+    SetLastError(MARK);
+    leaping("leap global", in);
+    RELEASE(in);
+    in = stream();
+    show("region at end", CALL5(in, STREAM_FROM_REGION, under, 20, 0, 4, 0));
+    stat(in, 1);
+    RELEASE(in);
+    in = stream();
+    show("region beyond", CALL5(in, STREAM_FROM_REGION, under, 24, 0, 4, 0));
+    stat(in, 1);
+    read(in, 2);
+    RELEASE(in);
+    in = stream();
+    show("region high", CALL5(in, STREAM_FROM_REGION, under, 0, 1, 4, 0));
+    stat(in, 1);
+    RELEASE(in);
+    in = stream();
+    show("region huge", CALL5(in, STREAM_FROM_REGION, under, 0, 0, 0, 1));
+    stat(in, 1);
+    RELEASE(in);
+    in = stream();
+    show("region clamped", CALL5(in, STREAM_FROM_REGION, under, 16, 0, 8, 0));
+    leaping("leap clamped", in);
+    seek(in, 6, 0, 0);
+    read(in, 4);
+    seek(under, 0, 0, 2);
+    show("grow under", CALL3(under, STREAM_WRITE, room, 10, NULL));
     stat(in, 1);
     seek(in, 2, 0, 0);
-    write(in, 2);
-    seek(in, 0, 0, 0);
-    read(in, 4);
-    show("  size", CALL2(in, STREAM_SET_SIZE, 10, 0));
-    show("  commit", CALL1(in, STREAM_COMMIT, 0));
-    RELEASE(in);
-    in = stream();
-    show("file open", CALL2(in, STREAM_FROM_FILE, made_name, 0x80000000u));
-    read(in, 8);
-    read(in, 8);
-    where(in);
-    write(in, 1);
-    every("every file", in);
-    RELEASE(in);
-    in = stream();
-    show("file both", CALL2(in, STREAM_FROM_FILE, made_name, 0xC0000000u));
+    read(in, 9);
+    seek(in, 0, 0, 2);
+    show("shrink under", CALL2(under, STREAM_SET_SIZE, 18, 0));
     stat(in, 1);
-    read(in, 8);
-    write(in, 8);
+    seek(in, 1, 0, 0);
+    read(in, 9);
+    seek(in, 0, 0, 2);
+    seek(in, 1, 0, 0);
+    write(in, 9);
+    where(in);
     RELEASE(in);
-    DeleteFileA("wicstream.tmp");
+    line("release", RELEASE(under));
+    in = stream();
+    show("new read null", CALL3(in, STREAM_READ, NULL, 4, NULL));
+    show("new write null", CALL3(in, STREAM_WRITE, NULL, 4, NULL));
+    show("new stat null", CALL2(in, STREAM_STAT, NULL, 1));
+    show("new seek 3", CALL4(in, STREAM_SEEK, 0, 0, 3, NULL));
+    CALL2(in, STREAM_FROM_MEMORY, room, 8);
+    show("second null", CALL2(in, STREAM_FROM_MEMORY, NULL, 8));
+    show("second stream null", CALL1(in, STREAM_FROM_STREAM, NULL));
+    show("second region null", CALL5(in, STREAM_FROM_REGION, NULL, 0, 0, 8, 0));
+    show("second file null", CALL2(in, STREAM_FROM_FILE, NULL, 0x80000000u));
+    show("second file access 0", CALL2(in, STREAM_FROM_FILE, missing, 0));
+    show("read null 0", CALL3(in, STREAM_READ, NULL, 0, NULL));
+    show("write null 0", CALL3(in, STREAM_WRITE, NULL, 0, NULL));
+    RELEASE(in);
+}
+
+/* ファイルの上の流れが開いている間の、ほかの開き方。 */
+static void sharing(const char *name) {
+    static const char path[] = "wicstream.tmp";
+    static const DWORD tries[][2] = {{0x80000000u, 1}, {0x80000000u, 3}, {0x40000000u, 3}, {0x40000000u, 7}, {0x80000000u, 0}};
+    DWORD i;
+    put(name);
+    put("\r\n");
+    for (i = 0; i < sizeof tries / sizeof *tries; i++) {
+        HANDLE file;
+        SetLastError(MARK);
+        file = CreateFileA(path, tries[i][0], tries[i][1], NULL, 3, 0, NULL);
+        put("  access=");
+        put_hex(tries[i][0]);
+        put(" share=");
+        put_hex(tries[i][1]);
+        put(" open=");
+        put_hex(file != (HANDLE)-1);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+        if (file != (HANDLE)-1) {
+            CloseHandle(file);
+        }
+    }
     SetLastError(MARK);
 }
 
-/* 流れの途中から読むデコーダーと、読んだ後の位置。 */
-static void decoding(void) {
-    static unsigned char shifted[4 + sizeof bmp];
-    void *in = stream(), *decoder = FILL, *frame = FILL, *second = FILL;
-    DWORD i, w, h, bits;
-    for (i = 0; i < sizeof bmp; i++) {
-        shifted[4 + i] = bmp[i];
-    }
-    CALL2(in, STREAM_FROM_MEMORY, shifted, sizeof shifted);
+static void opening(void) {
+    static const DWORD shares[][2] = {{0x80000000u, 0}, {0x80000000u, 1}, {0x40000000u, 3}, {0x40000000u, 7}};
+    void *in = stream(), *part;
+    HANDLE file;
+    DWORD i;
+    file = CreateFileA("wicstream.tmp", 0x40000000u, 0, NULL, 2, 0, NULL);
+    WriteFile(file, "abcdefghijkl", 12, &i, NULL);
+    CloseHandle(file);
     SetLastError(MARK);
-    show("decoder at 0", CALL4(wic, DECODER_STREAM, in, NULL, 0, &decoder));
-    line("  out", placed(decoder));
+    show("reading", CALL2(in, STREAM_FROM_FILE, made_name, 0x80000000u));
+    sharing("while reading");
+    leaping("leap file", in);
+    seek(in, 0, 0, 0);
+    write(in, 1);
+    show("  commit", CALL1(in, STREAM_COMMIT, 0));
+    show("  size", CALL2(in, STREAM_SET_SIZE, 10, 0));
+    part = stream();
+    show("region of file", CALL5(part, STREAM_FROM_REGION, in, 2, 0, 3, 0));
+    read(part, 9);
     where(in);
-    seek(in, 4, 0, 0);
-    decoder = FILL;
-    show("decoder at 4", CALL4(wic, DECODER_STREAM, in, NULL, 0, &decoder));
-    line("  out", placed(decoder));
-    where(in);
-    if (placed(decoder) == 1) {
-        line("  references", references(decoder));
-        line("  stream references", references(in));
-        show("  frame", CALL2(decoder, DECODER_FRAME, 0, &frame));
-        line("  references", references(frame));
-        line("  decoder references", references(decoder));
-        line("  stream references", references(in));
-        where(in);
-        show("  frame again", CALL2(decoder, DECODER_FRAME, 0, &second));
-        line("  same", frame == second);
-        shifted[4 + 54] = 0x99;
-        outline(frame, &w, &h, &bits);
-        corner(frame, w, h, bits);
-        where(in);
-        shifted[4 + 54] = 0x98;
-        corner(frame, w, h, bits);
-        line("  release second", RELEASE(second));
-        line("  release decoder", RELEASE(decoder));
-        corner(frame, w, h, bits);
-        line("  release frame", RELEASE(frame));
+    RELEASE(in);
+    sharing("under region");
+    RELEASE(part);
+    sharing("closed");
+    for (i = 0; i < sizeof shares / sizeof *shares; i++) {
+        file = CreateFileA("wicstream.tmp", shares[i][0], shares[i][1], NULL, 3, 0, NULL);
+        in = stream();
+        line("access", shares[i][0]);
+        line("share", shares[i][1]);
+        show("  reading", CALL2(in, STREAM_FROM_FILE, made_name, 0x80000000u));
+        RELEASE(in);
+        CloseHandle(file);
     }
-    line("release", RELEASE(in));
+    DeleteFileA("wicstream.tmp");
+    in = stream();
+    SetLastError(MARK);
+    show("missing", CALL2(in, STREAM_FROM_FILE, made_name, 0x80000000u));
+    show("after missing", CALL2(in, STREAM_FROM_MEMORY, room, 8));
+    RELEASE(in);
 }
 
 /* NULL の引数 (落ちるなら、ここで終わる)。 */
@@ -417,7 +517,8 @@ void entry(void) {
     copying();
     over();
     files();
-    decoding();
+    nested();
+    opening();
     nulls();
     RELEASE(wic);
     ExitProcess(42);
