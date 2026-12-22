@@ -40,6 +40,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - d3d8 と ksproxy.ax は 0。d3dx9_35 と d3dx9_43 は 0x36B7 で、user32 が先なら変えない。ksuser と msdmo は 2 で、combase が先なら変えない。
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
+- d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 

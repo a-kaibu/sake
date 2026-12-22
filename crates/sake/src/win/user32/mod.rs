@@ -102,6 +102,7 @@ mod message;
 mod postable;
 mod richedit;
 mod uncover;
+mod refresh;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use crate::win::encoding::Encoding;
@@ -366,6 +367,8 @@ pub struct User {
     pub(in crate::win) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
+    /// 済ませた画面の書き換え ([`refresh`])。
+    refresh: refresh::Refresh,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
