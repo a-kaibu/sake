@@ -1848,6 +1848,12 @@ kani = "ole_release_count"
 domain = "参照の数の全ての u32"
 
 [[check]]
+apis = ["sake!ButtonProc"]
+clauses = []
+kani = "user_idle_button_answers"
+domain = "任意のメッセージと引数と種類"
+
+[[check]]
 apis = ["sake!ControlProc", "user32!SendDlgItemMessageA"]
 clauses = []
 kani = "user_progress_clamp_in_range"
@@ -1863,9 +1869,45 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
+apis = ["sake!ListBoxProc"]
+clauses = []
+kani = "user_empty_list_answers"
+domain = "任意のメッセージと引数"
+
+[[check]]
+apis = ["sake!ListBoxProc"]
+clauses = []
+kani = "user_empty_list_bars"
+domain = "任意の様式"
+
+[[check]]
+apis = ["sake!RichEditProc", "sake!RichEdit20AProc"]
+clauses = []
+kani = "user_rich_modified"
+domain = "任意の替え方と印"
+
+[[check]]
+apis = ["sake!RichEditProc", "sake!RichEdit20AProc"]
+clauses = []
+kani = "user_rich_state_answers"
+domain = "任意のメッセージと引数と状態"
+
+[[check]]
+apis = ["sake!RichEditProc", "sake!RichEdit20AProc"]
+clauses = []
+kani = "user_stream_formats"
+domain = "任意の形式の語"
+
+[[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
 clauses = []
 kani = "section_wait_and_wake"
+
+[[check]]
+apis = ["sake!StaticProc"]
+clauses = []
+kani = "user_label_answers"
+domain = "任意のメッセージと引数"
 
 [[check]]
 apis = ["sake!TlsExpand"]
@@ -2235,6 +2277,12 @@ clauses = []
 kani = "user_dialog_direct_results"
 
 [[check]]
+apis = ["user32!DefWindowProcA", "sake!ButtonProc"]
+clauses = []
+kani = "user_ui_state_change"
+domain = "任意の語と印"
+
+[[check]]
 apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
 clauses = []
 kani = "user_menu_joins"
@@ -2293,6 +2341,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がアイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_ui_state_word"
+domain = "任意の印"
 
 [[check]]
 apis = ["user32!DestroyIcon"]
@@ -2424,6 +2478,24 @@ clauses = []
 kani = "user_ansi_class_gate"
 test = "sake::classexw unsupported_crossings_stop_by_name_and_atom"
 domain = "sake 限定の境界。W のクラスを名前でもアトムでも、A 用の出力・ウィンドウ作成・解除の前で明示的に止める。Windows の拒否を意味しない。Kani は文字種の判定だけ。"
+
+[[check]]
+apis = ["user32!GetClassInfoA"]
+clauses = []
+kani = "user_class_query_errors"
+domain = "任意の覚えとビット"
+
+[[check]]
+apis = ["user32!GetClassInfoA"]
+clauses = []
+kani = "user_known_class_bits"
+domain = "全てのクラス"
+
+[[check]]
+apis = ["user32!GetClassInfoA"]
+clauses = []
+kani = "user_known_class_shapes"
+domain = "全てのクラスと版"
 
 [[check]]
 apis = ["user32!GetClassInfoExA"]

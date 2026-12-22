@@ -445,10 +445,11 @@ mod tests {
     use super::{CLASS_DLLS, matching_set};
 
     /// 組を測ったゲストの golden。
-    const GOLDENS: [(&str, &str); 3] = [
+    const GOLDENS: [(&str, &str); 4] = [
         ("richedit", include_str!("../../../../../../guest/richedit.golden")),
         ("richctl", include_str!("../../../../../../guest/richctl.golden")),
         ("richwiz", include_str!("../../../../../../guest/richwiz.golden")),
+        ("richbare", include_str!("../../../../../../guest/richbare.golden")),
     ];
 
     /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
