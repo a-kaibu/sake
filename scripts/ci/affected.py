@@ -574,27 +574,34 @@ RUST = r"^(?:crates/(?!sake-lint/).*\.(?:rs|toml|txt)|Cargo\.(?:toml|lock)|rust-
 BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
 
 
-def flux_dependencies(root, crates):
-    """`crates` が依存するリポジトリの crate の名前 (間接の依存まで。試験とビルドだけの依存は除く)。"""
-    found, left = set(), set(crates)
-    while left:
-        manifest = tomllib.loads((root / "crates" / left.pop() / "Cargo.toml").read_text(encoding="utf-8"))
-        names = {name for name in manifest.get("dependencies", {}) if (root / "crates" / name / "Cargo.toml").is_file()} - found
-        found |= names
-        left |= names
-    return found
-
-
 def flux_files(change):
-    """Flux で検査するソース。None は全て。変えたソースと、変えた crate が依存する crate の全てのソース。
-
-    Flux は、検査に含めないソースで定めた型を他の crate から使うと拒む (E0999)。
-    """
+    """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    changed = {path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file()}
-    used = flux_dependencies(change.root, {path.split("/")[1] for path in changed})
-    return sorted(changed | {file.relative_to(change.root).as_posix() for name in used for file in (change.root / "crates" / name / "src").rglob("*.rs") if file.name != "proofs.rs"})
+    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+
+
+def flux_flags(change, files):
+    """`files` の中身だけを Flux で検査する旗。
+
+    -Finclude から外れた項目は、その crate の中では篩型を信じるが、他の crate から使うと「検査に含めなかった項目」の誤りになる。
+    変えていないソースは全て -Finclude-trusted に置き、中身を検査せずに篩型だけを使えるようにする。両方に当たる項目は検査され
+    ないので、二つの集まりは重ねない。target は build.rs の作ったソース。
+    """
+    chosen = {change.root / path for path in files}
+    above = {folder for path in chosen for folder in path.parents}
+
+    def rest(folder):
+        for entry in sorted(folder.iterdir()):
+            name = entry.relative_to(change.root).as_posix()
+            if entry in above:
+                yield from rest(entry)
+            elif entry.is_dir():
+                yield f"{name}/**"
+            elif entry.suffix == ".rs" and entry not in chosen:
+                yield name
+    trusted = [*rest(change.root / "crates"), "target/**"]
+    return [f"-Finclude=glob:{path}" for path in files] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
 def select_proofs(change, table, proofs):
@@ -693,8 +700,9 @@ def main(argv):
             guests, host = native_guests(Change(base))
             Path(out).write_text(f"host {'yes' if host else 'no'}\nguests {'ALL' if guests is None else ' '.join(sorted(guests))}\n", encoding="utf-8", newline="\n")
         case ["flux", base]:
-            files = flux_files(Change(base))
-            print("ALL" if files is None else " ".join(files))
+            change = Change(base)
+            files = flux_files(change)
+            print("ALL" if files is None else " ".join(flux_flags(change, files)))
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None

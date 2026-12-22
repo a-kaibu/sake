@@ -42,7 +42,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Placed { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let [rect] = local(ctx.dll(), window.family, [window.window])?;
+                let mut rect = window.window;
+                local(ctx.dll(), window.family, core::slice::from_mut(&mut rect))?;
                 let value = WindowPos { hwnd, after, rect: position(rect), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
@@ -66,9 +67,10 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-                let rects = [rect, window.window, window.client];
-                let [rect, old, client] = local(ctx.dll(), window.family, rects)?;
-                let mut bytes: Vec<u8> = [rect, old, client].iter().flat_map(|rect| rect.bytes()).collect();
+                let mut rects = [rect, window.window, window.client];
+                local(ctx.dll(), window.family, &mut rects)?;
+                let [rect, ..] = rects;
+                let mut bytes: Vec<u8> = rects.iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
@@ -155,21 +157,22 @@ pub const fn position(rect: Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }
 
-/// 画面の座標の長方形を、家族の位置 `family` のウィンドウが WM_NCCALCSIZE と WM_WINDOWPOSCHANGED で受け取る座標にする。
+/// 画面の座標の長方形 `rects` のそれぞれを、家族の位置 `family` のウィンドウが WM_NCCALCSIZE と WM_WINDOWPOSCHANGED で受け取る座標にする。
 ///
 /// # 契約
 /// - 拒む: 子の親が無いか、座標が 32 ビットを超えれば内部の不変条件の違反
 /// - 後: 子は親のクライアントの左上からの座標 (guest/qlieconf.golden の move)、他は画面の座標のまま @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 変える: rects
+/// - 失敗: 変えうる rects — 内部の不変条件の違反で実行を終え、途中まで直した長方形は使わない
 ///
 /// 篩型で絞らない: 座標はどの値でも (引くだけ)
-#[flux_rs::spec(fn<const N: usize>(&User, Family, [Rect; N]) -> Result<[Rect; N], End>)]
-fn local<const N: usize>(user: &User, family: Family, rects: [Rect; N]) -> Result<[Rect; N], End> {
+#[flux_rs::spec(fn(&User, Family, &mut [Rect]) -> Result<(), End>)]
+fn local(user: &User, family: Family, rects: &mut [Rect]) -> Result<(), End> {
     let shift = crate::win::user32::family::relative(user, family, Rect::default()).ok_or(state("子の親が無い"))?;
-    let mut out = rects;
-    for rect in &mut out {
+    for rect in rects {
         *rect = rect.moved(shift.x, shift.y).ok_or(state("子の座標が 32 ビットを超えた"))?;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// [`local`] の座標の長方形を画面の座標に戻す。

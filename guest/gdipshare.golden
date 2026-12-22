@@ -1,0 +1,206 @@
+gdipshare: start
+share 0026200a
+clone=0
+set.source=0
+source 0 ff102030
+copy 0 160f0801
+01080f161d242b32
+source 0 00000014 other 302010ff1d242b32
+copy 0 00000020 given 01080f161d242b32
+unlock=0
+unlock=0
+clone=0
+set.copy=0
+source 0 160f0801
+copy 0 ff102030
+01080f161d242b32
+clone=0
+read.source 0 00000014 other 01080f161d242b32
+read.copy 0 00000020 given 01080f161d242b32
+unlock.source=0
+unlock.copy=0
+write.source 0 00000014 other 01080f161d242b32
+write.copy 0 00000020 given 01080f161d242b32
+unlock.source=0
+unlock.copy=0
+clone=0
+flags.source 0 00000014 other 01080f161d242b32
+flags.copy 0 00000020 given 01080f161d242b32
+clone=0
+flags.source 0 00000014 other 01080f161d242b32
+flags.copy 0 00000020 given 01080f161d242b32
+clone=0
+flags.source 0 00000014 other 01080f161d242b32
+flags.copy 0 00000020 given 01080f161d242b32
+clone=0
+flags.source 0 00000014 other 01080f161d242b32
+flags.copy 0 00000020 given 01080f161d242b32
+clone=0
+bad.set=2
+bad.lock=2
+bad.format=2
+source 0 160f0801
+copy 0 160f7701
+source 0 00000014 other 01080f161d242b32
+set.last=0
+last 0 00000020 given 302010ff1d242b32
+write 0 00000020 given 01080f161d242b32
+clone=0
+clone=0
+busy.set=0
+busy.write 0 00000014 other 302010ff1d242b32
+busy.read 8 00000000 null
+busy.unlock_copy=0
+busy.unlock_source=0
+busy.unlock_third=7
+source 0 160f0801
+copy 0 ff102030
+turn 0 00000010 other 01080f1d242b3940
+clone=0
+turn.dispose_source=0
+turn.unlock_copy=0
+copy 0 ff0f0855
+55080fff1d242bff
+clone=0
+palette.set=0
+source 0 160f0801
+copy 0 160f0801
+source 0 00000020 given 01080f161d242b32
+copy 0 00000014 other 01080f161d242b32
+copy.flags=0
+ 00000002
+share 00030803
+clone=0
+set.source=0
+source 0 ff003333
+copy 0 ff800000
+01080f161d242b32
+source 0 00000008 other 2f080f161d
+copy 0 00000020 given 01080f161d
+unlock=0
+unlock=0
+clone=0
+set.copy=0
+source 0 ff800000
+copy 0 ff003333
+01080f161d242b32
+clone=0
+read.source 0 00000008 other 01080f161d
+read.copy 0 00000020 given 01080f161d
+unlock.source=0
+unlock.copy=0
+write.source 0 00000008 other 01080f161d
+write.copy 0 00000020 given 01080f161d
+unlock.source=0
+unlock.copy=0
+clone=0
+flags.source 0 00000008 other 01080f161d
+flags.copy 0 00000020 given 01080f161d
+clone=0
+flags.source 0 00000008 other 01080f161d
+flags.copy 0 00000020 given 01080f161d
+clone=0
+flags.source 0 00000008 other 01080f161d
+flags.copy 0 00000020 given 01080f161d
+clone=0
+flags.source 0 00000008 other 01080f161d
+flags.copy 0 00000020 given 01080f161d
+clone=0
+bad.set=2
+bad.lock=2
+bad.format=2
+source 0 ff800000
+copy 0 ff800000
+source 0 00000008 other 01080f161d
+set.last=0
+last 0 00000020 given 2f770f161d
+write 0 00000020 given 01080f161d
+clone=0
+clone=0
+busy.set=0
+busy.write 0 00000008 other 2f080f161d
+busy.read 8 00000000 null
+busy.unlock_copy=0
+busy.unlock_source=0
+busy.unlock_third=7
+source 0 ff800000
+copy 0 ff003333
+turn 0 00000010 other 000080c0c0c0ffff
+clone=0
+turn.dispose_source=0
+turn.unlock_copy=0
+copy 0 ff990066
+96d40f0000242b32
+clone=0
+palette.set=0
+source 0 ff800000
+copy 0 ff445566
+source 0 00000020 given 01080f161d
+copy 0 00000008 other 01080f161d
+copy.flags=0
+ 00000002
+part 0 00 other 160f0100 160f0100
+part 0 00 other ff000000 ff000000
+part 1 20 other 160f0100 160f0100
+part 1 20 other ff000000 ff000000
+part 2 20 given 160f0801 160f0100
+part 2 20 given ff800000 ff000000
+part 3 20 given 160f0801 160f0100
+part 3 20 given ff800000 ff000000
+part 4 20 given 160f0801 160f0100
+part 4 20 given ff800000 ff000000
+part 5 20 given 160f0801 160f0100
+part 5 20 given ff800000 ff000000
+part 6 20 other 160f0100 160f0100
+part 6 20 other ff000000 ff000000
+part 7 20 given 160f0801 160f0100
+part 7 20 given ff800000 ff000000
+part 8 70 other 160f0100 160f0100
+part 8 70 other ff000000 ff000000
+part 9 20 other 160f0100 160f0100
+part 9 20 other ff000000 ff000000
+part 10 00 given 160f0801 160f0100
+part 10 00 given ff040506 ff000000
+part 11 20 other 160f0100 160f0100
+part 11 20 other ff000000 ff000000
+part 12 00 given 160f0801 160f0100
+part 12 00 given ff800000 ff000000
+own 0 00000014 other 0000000000000000
+own.again 0 00000014 other 0000000000000000
+same
+clone=0
+own.copy 0 00000014 other 0000000000000000
+moved
+own.source_write 0 00000014 other 0000000000000000
+same
+own.copy 0 00000014 other 0000000000000000
+moved
+clone=0
+upside.set=0
+upside 0 00000014 other a1a8afb6bdc4cbd2
+a1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f26c1c8cfd6dde4ebf2f900070e151c232a31383f46e1e8eff6fd040b121920272e353c434a51585f6601080f161d242b323940474e555c636a302010ff
+flag 00000010=0
+ 00010010=0
+flag 00000018=0
+ 00010018=0
+flag 00000020=0
+ 00010020=0
+flag 00000040=0
+ 00010040=0
+flag 00000080=0
+ 00010080=0
+flag 000000ff=0
+ 000000ff=0
+flag 00000100=0
+ 00010100=0
+flag 00001000=0
+ 00011000=0
+flag 00008000=0
+ 00018000=0
+flag 0000ffff=0
+ 0000ffff=0
+flag 00010000=2
+ 0000ffff=7
+flag 80000001=2
+ 0000ffff=7
+gdipshare: end
