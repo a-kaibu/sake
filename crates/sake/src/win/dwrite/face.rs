@@ -23,11 +23,22 @@ use crate::win::state;
 /// 一つの字の設計の寸法 (DWRITE_GLYPH_METRICS) の大きさ。
 const GLYPH_BYTES: u32 = 28;
 
+/// 字の数が `glyphs` の実体での、グリフの番号 `glyph` の指すグリフ。
+///
+/// # 契約
+/// - 後: 実体に在る番号はそのまま、無い番号は 0 @kani(dwrite_known_glyphs)
+///
+/// 篩型で絞らない: 番号はどの値でも (無ければ 0)
+#[flux_rs::spec(fn(u16, u32) -> u16)]
+pub(super) fn known_glyph(glyph: u16, glyphs: u32) -> u16 {
+    if u32::from(glyph) < glyphs { glyph } else { 0 }
+}
+
 /// ゲストの `at` から `count` 個のグリフの番号を読む。実体に無い番号は 0 にする。
 ///
 /// # 契約
 /// - 拒む: 数が大きすぎれば `End`
-/// - 後: 番号の並び。`glyphs` 以上の番号は 0。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwoutline::the_default_host_matches_windows)
+/// - 後: 番号の並び。`glyphs` 以上の番号は [`known_glyph`] の 0。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwoutline::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -35,7 +46,7 @@ const GLYPH_BYTES: u32 = 28;
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, u32), u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32), glyphs: u32) -> Result<Result<Vec<u16>, Reply>, End> {
     Ok(read_items(ctx, at, (count, 2))?.map(|bytes| {
-        bytes.chunks_exact(2).filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).map(|glyph| if u32::from(glyph) < glyphs { glyph } else { 0 }).collect()
+        bytes.chunks_exact(2).filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).map(|glyph| known_glyph(glyph, glyphs)).collect()
     }))
 }
 

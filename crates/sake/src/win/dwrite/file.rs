@@ -204,6 +204,17 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
     answered(ctx, out, loader)
 }
 
+/// 実体の種類 `face` (DWRITE_FONT_FACE_TYPE) の書体を持つファイルの種類 (DWRITE_FONT_FILE_TYPE)。
+///
+/// # 契約
+/// - 後: 書体の集まりの実体なら集まり、他は一つの書体 @kani(dwrite_file_kinds)
+///
+/// 篩型で絞らない: 種類はどの値でも (場合を分けるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn file_kind(face: u32) -> u32 {
+    if face == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE }
+}
+
 /// IDWriteFontFile::Analyze。
 ///
 /// # 契約
@@ -217,8 +228,7 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
 pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out, face, faces): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
     let (_, row) = file_at(ctx, "IDWriteFontFile::Analyze", this)?;
     works(ctx, Work::Table)?;
-    let whole = if row.kind == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE };
-    for (out, word) in [(supported, 1), (kind_out, whole), (face, row.kind), (faces, row.faces)] {
+    for (out, word) in [(supported, 1), (kind_out, file_kind(row.kind)), (face, row.kind), (faces, row.faces)] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
         }

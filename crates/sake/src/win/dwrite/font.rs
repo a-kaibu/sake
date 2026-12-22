@@ -242,6 +242,15 @@ pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id
     made(ctx, out, Kind::Strings(texts))
 }
 
+/// 文字のグリフ `glyph` の、文字が在るかの答え。
+///
+/// # 契約
+/// - 後: グリフ 0 (無い文字) なら 0、他は 1 @kani(dwrite_known_glyphs)
+#[flux_rs::spec(fn(u16) -> u32{v: v <= 1})]
+pub(super) const fn present(glyph: u16) -> u32 {
+    if glyph == 0 { 0 } else { 1 }
+}
+
 /// IDWriteFont::HasCharacter。
 ///
 /// # 契約
@@ -260,7 +269,7 @@ pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists)
     }
     let (file, face) = needs::font_file(ctx, API, look)?;
     let glyph = file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
-    given(ctx, exists, &[u32::from(glyph != 0)])
+    given(ctx, exists, &[present(glyph)])
 }
 
 /// IDWriteFont::CreateFontFace。

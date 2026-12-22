@@ -216,3 +216,6 @@ pub(super) fn alike(name: &str, given: &[u16]) -> bool {
 pub(super) fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usize> {
     families.iter().position(|family| family.names.iter().any(|(_, name)| alike(name, given)))
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -12,6 +12,9 @@ const OUTLINED: f32 = 100.0;
 /// GDI に合わせる最も小さい大きさ (画素): 2^-16。これより小さければ設計の寸法のまま (guest/dwedge.golden の edge)。
 const SMALLEST: f32 = 1.0 / 65536.0;
 
+/// 32 ビットの整数に収まらない最初の値: 2^31。CPU の変換 (cvttss2si) は、これ以上と NaN を 0x80000000 にする。
+const BEYOND: f32 = 2_147_483_648.0;
+
 /// DWRITE_RENDERING_MODE の古い番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -69,6 +72,18 @@ pub(super) fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
 }
 
+/// 最も近い整数へ、途中で丸めずに丸める (半分は上へ)。[`rounded`] と違い、0.5 の直前の値は 0 になる。
+///
+/// # 契約
+/// - 後: `value` と 0.5 の正確な和を超えない最大の整数 @kani(dwrite_rounding) @test(sake::guests dwedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
+#[flux_rs::spec(fn(f32) -> f32)]
+pub(super) fn nearest(value: f32) -> f32 {
+    let whole = value.floor();
+    if value - whole >= 0.5 { whole + 1.0 } else { whole }
+}
+
 /// 変換の行列 `matrix` (DWRITE_MATRIX の並び) の、縦の向きの倍率。
 ///
 /// # 契約
@@ -91,7 +106,7 @@ pub(super) fn stretched(matrix: [u32; 6]) -> Option<f32> {
 ///
 /// # 契約
 /// - 拒む: 大きさか比が 0 より大きくなければ `None`
-/// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn([u16; 10], (u32, u32), f32) -> Option<[u16; 10]>)]
@@ -106,7 +121,8 @@ pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: 
         return Some(metrics);
     }
     let snapped = |value: f32| {
-        let [low, high, ..] = trunc_i32(rounded(rounded(value / scale) * scale)).to_le_bytes();
+        let made = rounded(rounded(value / scale) * scale);
+        let [low, high, ..] = if made.abs() < BEYOND { trunc_i32(made) } else { i32::MIN }.to_le_bytes();
         u16::from_le_bytes([low, high])
     };
     let size = |value: u16| snapped(f32::from(value));
@@ -118,7 +134,7 @@ pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: 
 ///
 /// # 契約
 /// - 拒む: 100 画素より小さく、測り方が 0 から 2 の他なら `None`
-/// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、丸めて 1 画素以上で、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, (u32, u32), u32, &[u8]) -> Option<u32>)]
@@ -133,7 +149,7 @@ pub(super) fn recommended(chosen: u32, (em, ratio): (u32, u32), measuring: u32, 
         Mode::Outline
     } else {
         match measuring {
-            0 if pixels > 0.0 && u16::try_from(trunc_i32(rounded(pixels))).ok().and_then(|pixels| behavior(gasp, pixels)).is_some_and(|flags| flags & SYMMETRIC != 0) => Mode::NaturalSymmetric,
+            0 if u16::try_from(trunc_i32(nearest(pixels))).ok().filter(|pixels| *pixels > 0).and_then(|pixels| behavior(gasp, pixels)).is_some_and(|flags| flags & SYMMETRIC != 0) => Mode::NaturalSymmetric,
             0 => Mode::Natural,
             1 => Mode::GdiClassic,
             2 => Mode::GdiNatural,

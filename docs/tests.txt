@@ -88,6 +88,9 @@ sake win::gdi32::text::cleartype::scan::tests::the_upper_of_two_thin_strokes_is_
 sake win::gdi32::text::cleartype::scan::tests::the_worked_pieces_cross_the_measured_columns
 sake win::gdi32::text::cleartype::tests::the_coordinates_round_halves_up
 sake win::gdi32::text::cleartype::tests::the_letters_match_the_measured_pixels
+sake win::gdi32::text::design::tests::the_extents_follow_the_tables
+sake win::gdi32::text::design::tests::the_groups_map_characters
+sake win::gdi32::text::design::tests::the_ranges_give_their_behavior
 sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
 sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader

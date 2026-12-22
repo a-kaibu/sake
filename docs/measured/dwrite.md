@@ -12,7 +12,7 @@
 - 出力先へまず NULL を書いてから引数を確かめる。知らない種類は E_INVALIDARG、IUnknown と IDWriteFactory から IDWriteFactory7 の他の IID は E_NOINTERFACE。
 - 共有の工場はプロセスに一つで、DLL も参照を一つ持つ。作ったものを全て放しても Release は 1 を返し、作り直すと同じポインタになる。独立の工場は毎回新しい。
 - どの版の工場も同じポインタ、IUnknown だけが別のポインタ。
-- 工場の生きている形式は、いくつあっても合わせて一つだけ工場の参照を持つ (guest/dwowner.golden)。最初の形式で一つ増え、最後の形式を放すと一つ減る。描画の設定と数字の置き換えは持たない。
+- 形式は工場でなく書体の集まりの参照を一つずつ持ち、集まりが工場の参照を一つ持つ (guest/dwowner.golden・dwcollect.golden)。だから形式がいくつあっても工場の参照は一つだけ増え、最後の形式を放すと減る。描画の設定と数字の置き換えは持たない。
 - 照会 (QueryInterface) も出力先へまず NULL を書く。書けない出力先の照会は参照を増やさない。
 
 ## 描画の設定 (guest/dwparams.golden)
@@ -27,6 +27,32 @@
 - 形: `-` か `_` で区切った 1 から 8 文字の英数字で、最初の部分は英字だけ。長さの上限は無い。
 - NLS: Windows の地域の表の名前 (並べ方だけが違う `de-DE_phoneb` など 15 の地域も) か、「言語 2・3 字、文字 4 字、国」の形の名前を受ける。`_` は一文字の部分か国の後だけに置ける。受けない名前は後ろの `-` から短くして探し、見つかれば成功で最後のエラーは ERROR_INVALID_PARAMETER。
 - NLS は受けた名前を `-` と `_` を区別せずに覚えるので、`qa-bb` の後なら `qa_bb` も受ける。
+
+## 書体のファイルと鍵 (guest/dwkey.golden・dwobj.golden)
+
+- Windows のフォルダの書体の鍵は、更新の時刻 8 バイト、`*`、名前と 0。他の場所の書体は、時刻、道筋と 0。読めない鍵 (短い、奇数の長さ、0 で終わらない) は 0x88985007。
+- Analyze は、一つの書体のファイルなら種類 2・実体 1・数 1、書体の集まりのファイルなら種類 3・実体 2・数はファイルの中の書体の数。
+- 名前を写すとき、NULL と大きさ 0 なら HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)、大きさが 0x80000000 以上なら空の名前を書いて E_INVALIDARG。
+
+## 書体の実体 (guest/dwface.golden・dwmode.golden・dwedge.golden・dwoutline.golden)
+
+- GetGdiCompatibleMetrics: 画素の数 (大きさ × 比 × 縦の倍率) が 2^-16 より小さいか無限大なら、設計の寸法のまま。縦の倍率は、行列が点 (0, 1) を移す先の長さで、NaN を含む行列は E_INVALIDARG。
+- 表の区画は、同じ表なら何度取っても同じポインタ。渡す印はいつも NULL で、ReleaseFontTable は何もしない。
+- GetDesignGlyphMetrics と GetGlyphIndices は、NULL の入力なら出力を全て 0 にして E_INVALIDARG。
+
+## 書体の選び方 (guest/dwmatch.golden・dwbold.golden・dwsim.golden・dwtypomatch.golden・dwpick.golden)
+
+- 候補は模倣していない書体だけ。太さ 550 を超えて頼まれ、550 以下の書体との差が 100 を超えれば太く模倣し (太さ 700)、傾きを頼まれて立った書体なら斜めに模倣する。
+- 近さは、幅の差の 1100 倍・傾きの差の 700 倍・太さの差の 5 倍の矢の長さの二乗。同じなら頼まれた矢との内積が大きい方、次に幅・傾き・太さの大きい方。幅と傾きが同じで、片方だけが太い模倣なら、550 を超える太さの本物が、遠くても先。
+- 並べ替えの手順は MSVC の std::sort と同じ: 32 以下なら差し込み、多ければ先頭・中央・末の中央値で三つに分ける。比べ方が推移的でないので、手順が答えを変える。Sitka の 36 の書体の全ての組が一致する。
+- 並べる前の並びは GetFont の番号の順ではない。初めの集まりは Windows のフォルダの書体、配布物の書体の順で、その中は、形ごとの一つ目、二つ目、の順。更新を確かめた後は、配布物が先で、ファイルごとに同じ順。
+
+## 書体の集まり (guest/dwfonts.golden・dwfresh.golden・dwtypo.golden・dwtypofresh.golden・dwcollect.golden)
+
+- システムの集まりは、落とせる書体を含むかと、家族の分け方 (太さ・幅・傾きの方式か、活字の家族の方式) の組ごとに、生きている間だけ一つを分け合う。集まり・家族・書体は、作るたびに親の参照を一つ持つ。
+- 更新を確かめる呼び出し (checkForUpdates が 0 でない) の初めの一度は、集まりを読み直して新しいポインタを返す。読み直すと、配布物 (Windows Terminal) の書体の家族が先頭へ移る。
+- GetFontCollection は、書き先へ書く前に参照を増やす。書けない書き先でも参照は増えたまま。
+- 実体は、模倣を除いた書体と模倣の組ごとに、工場の中で一つを分け合う。家族の分け方が違う集まりの間でも同じポインタ。
 
 ## 最後のエラー (guest/dwfirst.golden・dwfirstloc.golden・dwfirstmon.golden)
 
