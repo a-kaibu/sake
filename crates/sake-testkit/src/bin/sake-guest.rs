@@ -35,7 +35,10 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     if first == "--list" {
-        let names: Vec<String> = std::env::args().skip(2).collect();
+        let Ok(names) = std::env::args_os().skip(2).map(std::ffi::OsString::into_string).collect::<Result<Vec<_>, _>>() else {
+            eprintln!("sake-guest: ゲストの名前が UTF-8 でない");
+            return ExitCode::from(2);
+        };
         list(&names.iter().map(String::as_str).collect::<Vec<_>>());
         return ExitCode::SUCCESS;
     }
