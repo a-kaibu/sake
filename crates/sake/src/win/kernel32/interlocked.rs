@@ -135,7 +135,7 @@ fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u
 
 /// # 契約
 /// - 拒む: 書けなければ書くアクセス違反の返事
-/// - 後: 前の値が `comparand` なら `value` を書き、違えば書き換えず、どちらも前の値を返す (guest/intercmp.golden の compare.*) @test(sake::guests intercmp::the_default_host_matches_windows)
+/// - 後: 前の値が `comparand` なら `value` を書き、違えば書き換えず、どちらも前の値を返す (guest/intercmp.golden の compare.*・guest/cmpxchg.golden) @test(sake::guests intercmp::the_default_host_matches_windows) @test(sake::guests cmpxchg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///

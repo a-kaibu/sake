@@ -374,8 +374,8 @@ pub struct Search {
 /// FindFirstFileA の名前 `name` を、探すディレクトリと型紙に分ける。
 ///
 /// # 契約
-/// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
-/// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
+/// - 拒む: MAX_PATH を超える名前は扱わない。他は [`search_units`] と同じ
+/// - 後: 既定の ANSI のコードページで文字にして [`search_units`] で分けた結果 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -384,7 +384,19 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
-    let text = decode(name, code_page)?;
+    search_units(&decode(name, code_page)?, current)
+}
+
+/// FindFirstFileW の名前 (UTF-16 の単位の並び) `text` を、探すディレクトリと型紙に分ける。
+///
+/// # 契約
+/// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
+/// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(search_names_split_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16], &HostPath) -> Result<Search, PathError>)]
+pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathError> {
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
