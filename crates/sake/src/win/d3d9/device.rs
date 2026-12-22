@@ -6,12 +6,12 @@
 use std::collections::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
-use super::bits::{DepthFormat, X8R8G8B8};
+use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_words, put_words};
 use super::object::{Kind, Surface, new_object, retain};
 use super::state::State;
 use super::rendertarget::Viewport;
-use super::{D3D_OK, D3d9, NOTFOUND};
+use super::{D3D_OK, D3d9, NOTFOUND, INVALIDCALL};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
@@ -153,14 +153,14 @@ impl Present {
     /// 十四語から。窓でない装置、標本を重ねる面、測っていない値なら `None`。
     ///
     /// # 契約
-    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0 か X8R8G8B8 でない、表への出し方が DISCARD か COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
+    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0・X8R8G8B8・A8R8G8B8 でない、表への出し方が DISCARD か COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
     /// - 後: 語の並びの順の欄 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない値は拒む)
     #[flux_rs::spec(fn([u32; 14]) -> Option<Self>)]
     pub(super) fn from_words(words: [u32; 14]) -> Option<Self> {
         let [width, height, format, count, samples, quality, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
-        let known = matches!(format, 0 | X8R8G8B8) && matches!(swap, 1 | 3) && count <= 3 && windowed == 1;
+        let known = matches!(format, 0 | X8R8G8B8 | A8R8G8B8) && matches!(swap, 1 | 3) && count <= 3 && windowed == 1;
         let plain = (samples, quality, refresh) == (0, 0, 0);
         let depth = AutoDepth::from_words(depth, depth_format)?;
         (known && plain).then_some(Present { width, height, format, count, swap, window, depth, flags, interval })
@@ -268,6 +268,29 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
     ctx.dll().device("IDirect3DDevice9::TestCooperativeLevel", this)?;
     Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::SetDialogBoxMode — 窓の装置の画面には GDI のダイアログがいつも出るので、答えだけが変わる。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: [`dialog_answer`] の答え。最後のエラーは変わらない @test(sake::guests d3d9pal::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_dialog_box_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, _): (u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(dialog_answer(ctx.dll().device("IDirect3DDevice9::SetDialogBoxMode", this)?.state.scene)))
+}
+
+/// 場面の中 (`scene`) か外での SetDialogBoxMode の答え。裏の面の形式・表への出し方・Lock できる旗には依らない。
+///
+/// # 契約
+/// - 後: 場面の中なら INVALIDCALL、外なら D3D_OK @kani(d3d9_dialog_answers) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+#[flux_rs::spec(fn(bool) -> u32{v: v == 0 || v == 0x8876086C})]
+pub(super) const fn dialog_answer(scene: bool) -> u32 {
+    if scene { INVALIDCALL } else { D3D_OK }
 }
 
 /// IDirect3DDevice9::GetDirect3D。
