@@ -476,8 +476,12 @@ int _setmode(int fd, int mode) {
     return old;
 }
 
-/* 番号が文字の装置 (コンソールなど) なら 0 でない。開いていない番号は 0 で、errno は変えない。 */
+/* 番号が文字の装置 (コンソールなど) なら 0 でない。開いていない番号は 0 と EBADF。 */
 int _isatty(int fd) {
+    if (!fd_valid(fd)) {
+        bad_fd();
+        return 0;
+    }
     return fd_is_device(fd) ? FDEV : 0;
 }
 

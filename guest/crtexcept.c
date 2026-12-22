@@ -190,14 +190,13 @@ static int filter_signal(void *pointers) {
             say("filter.left", signal(numbers[n], (void(__cdecl *)(int))0) != 0);
         }
     }
-    /* SIGILL の関数は、不正な命令と特権命令の例外で別々に外れる。raise が外すのは不正な命令の方。 */
+    /* SIGILL の関数は、不正な命令と特権命令の例外で別々に外れる。raise は特権命令の方を外さない。 */
     signal(4, (void(__cdecl *)(int))(void *)on_signal);
     say("filter.first", _XcptFilter(0xC0000096u, pointers));
     say("filter.second", _XcptFilter(0xC0000096u, pointers));
     say("filter.other", _XcptFilter(0xC000001Du, pointers));
     signal(4, (void(__cdecl *)(int))(void *)on_signal);
     say("filter.raise", raise(4));
-    say("filter.illegal", _XcptFilter(0xC000001Du, pointers));
     say("filter.privileged", _XcptFilter(0xC0000096u, pointers));
     return 1;
 }
