@@ -144,8 +144,7 @@ pub(crate) const fn before(unit: u16, copied_ideographs: bool) -> Before {
         0x20 | 0x30..=0x39 | 0x61..=0x7A => Before::Base(unit),
         0x41..=0x5A => Before::Base(unit | 0x20),
         0x4E00..=0x9FFF if copied_ideographs => Before::Base(unit),
-        0x4E00..=0x9FFF => Before::Sign,
-        0x2D | 0x3001 | 0x30FB => Before::Sign,
+        0x2D | 0x3001 | 0x30FB | 0x4E00..=0x9FFF => Before::Sign,
         _ => Before::Unmeasured,
     }
 }

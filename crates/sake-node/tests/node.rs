@@ -50,6 +50,9 @@ mod node {
         metrics: String,
     }
 
+    /// golden を測った CI の Windows と同じ ANSI コードページ。
+    const WESTERN: [&str; 2] = ["--codepage", "1252"];
+
     fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
         run_args(dir, exe, reference, &[])
     }
@@ -332,8 +335,8 @@ process.stdout.write(`${seen.size}
     #[test]
     fn the_input_scenario_on_node_matches_windows() {
         let dir = guests("input");
-        let translated = run(&dir, "input.exe", false);
-        let reference = run(&dir, "input.exe", true);
+        let translated = run_args(&dir, "input.exe", false, &WESTERN);
+        let reference = run_args(&dir, "input.exe", true, &WESTERN);
         let exit = i32::try_from(INPUT_EXIT).unwrap();
         assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(INPUT_GOLDEN));
@@ -345,9 +348,9 @@ process.stdout.write(`${seen.size}
     #[test]
     fn the_gui_scenario_on_node_matches_windows() {
         let dir = guests("gui");
-        let translated = run_args(&dir, "gui.exe", false, &[]);
-        let reference = run_args(&dir, "gui.exe", true, &[]);
-        let quiet = run_args(&dir, "gui.exe", false, &["--speakers", "none"]);
+        let translated = run_args(&dir, "gui.exe", false, &WESTERN);
+        let reference = run_args(&dir, "gui.exe", true, &WESTERN);
+        let quiet = run_args(&dir, "gui.exe", false, &["--speakers", "none", "--codepage", "1252"]);
         let sound = |line: &&str| line.starts_with("sound.") || line.contains("msg=0x000003b");
         let quiet = String::from_utf8_lossy(&quiet.stdout).into_owned();
         let golden = String::from_utf8_lossy(GUI_GOLDEN).into_owned();

@@ -1,0 +1,17 @@
+// guest/imestatus.c の資源: 体験版 4025 と同じ、サブメニューだけの行のメニュー。
+LANGUAGE 0, 0
+SAKEIMESTATUS MENU
+BEGIN
+    POPUP "System"
+    BEGIN
+        MENUITEM "Exit", 40001
+    END
+    POPUP "Text"
+    BEGIN
+        MENUITEM "Fast", 40002
+    END
+    POPUP "Help"
+    BEGIN
+        MENUITEM "About", 40003
+    END
+END

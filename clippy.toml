@@ -5,6 +5,8 @@ allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 # ハンドラは引数を u32 の組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
 type-complexity-threshold = 400
+# GDI+ の数 Real の四則は IEEE の単精度で、あふれは無限大になり止まらない (整数の桁あふれを止める規則の対象ではない)。
+arithmetic-side-effects-allowed = ["win::gdiplus::real::Real"]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。
 disallowed-types = [

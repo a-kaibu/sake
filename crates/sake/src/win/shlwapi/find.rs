@@ -425,7 +425,8 @@ enum Op {
 /// 共有し、ERROR_SXS_KEY_NOT_FOUND にする) と、並べ方の準備 (`sorted`、CompareString と共有し、0 にする)。
 ///
 /// # 契約
-/// - 後: 今どちらもしなければ `None` (変えない)。両方なら、StrStrA (`alone`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
+/// - 拒む: 今どちらの準備もしなければ `None` (変えない)
+/// - 後: 両方なら、StrStrA (`alone`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 真偽を写すだけ
 #[flux_rs::spec(fn(bool, bool, bool) -> Option<WinError>)]

@@ -65,6 +65,7 @@ mod codepage;
 mod guest_text;
 mod names;
 mod gdi_rows;
+mod gdiplus;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;
@@ -160,8 +161,8 @@ impl Repo {
                     text
                 };
                 self.files.insert(path, text.into());
-            } else if path.ends_with(".ja-golden") {
-                // 日本語版 Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
+            } else if path.ends_with("golden") {
+                // Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());

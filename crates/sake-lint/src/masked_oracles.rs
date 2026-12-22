@@ -1,6 +1,6 @@
 //! 規則 `masked-oracles`: 実機の出力の写し (guest/ の golden と表) に、CI のログの伏せ字が混ざっていない。
 //!
-//! GitHub Actions はログの中の `利用者:合言葉@` の形の URL を `***` に置き換える。ログから写した guest/urlgrid.golden は 858 行の
+//! GitHub Actions はログの中の `利用者:合言葉@` の形の URL を `***` に置き換える。ログから写した URL の関数の格子の出力は 858 行の
 //! うち 178 行がこれで壊れていた (2026-12-22)。伏せ字のある写しと照らすと、正しい実装が実機と違うことになる。
 
 use crate::{Repo, Report, Rule};
@@ -27,7 +27,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "guest/ の実機の出力の写し (golden・ja-golden・日本語版の表) に、GitHub Actions がログで URL の合言葉を伏せた *** が無い",
     check: masked_oracles,
     breaks: &[
-        |repo| repo.edit("guest/urlgridw.golden", |text| text.replacen("http://u:p@h", "***h", 1)),
+        |repo| repo.edit("guest/strgridw.golden", |text| text.replacen("sa1=", "***=", 1)),
         |repo| repo.edit("guest/strgrid.ja-golden", |text| format!("{text}***\r\n")),
         |repo| repo.edit("guest/strkindja.txt", |text| text.replacen("kind", "***", 1)),
     ],

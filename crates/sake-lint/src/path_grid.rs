@@ -30,30 +30,17 @@ struct Grid {
     /// 名前から A・W を除いた関数の呼び出しの、名前の前と後ろ。
     call: (&'static str, &'static str),
     /// golden (英語版の A と W、日本語版の A)。
-    goldens: [&'static str; 3],
+    goldens: &'static [&'static str],
 }
 
 /// 全ての格子。
 const GRIDS: [Grid; 2] = [
-    Grid { table: TABLE, grid: GRID, call: ("PG(", ")(buf"), goldens: ["guest/pathgrid.golden", "guest/pathgridw.golden", "guest/pathgrid.ja-golden"] },
-    Grid { table: FIND_TABLE, grid: FIND_GRID, call: ("add_place(SG(", ")(text"), goldens: ["guest/strgrid.golden", "guest/strgridw.golden", "guest/strgrid.ja-golden", "guest/strgridw.ja-golden"] },
+    Grid { table: TABLE, grid: GRID, call: ("PG(", ")(buf"), goldens: &["guest/pathgrid.golden", "guest/pathgridw.golden", "guest/pathgrid.ja-golden"] },
+    Grid { table: FIND_TABLE, grid: FIND_GRID, call: ("add_place(SG(", ")(text"), goldens: &["guest/strgrid.golden", "guest/strgridw.golden", "guest/strgrid.ja-golden", "guest/strgridw.ja-golden"] },
 ];
 
 /// put_unit が ASCII の `L` をそのまま書かない印。
 const ASCII_L: &str = "unit != '%' && unit != 'L')";
-
-/// 表の関数の名前 (`api!(Shlwapi, "名前"` の名前) と行。
-fn table_names(text: &str) -> Vec<(usize, &str)> {
-    let mut names = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        if let Some(rest) = line.trim_start().strip_prefix("api!(Shlwapi, \"")
-            && let Some((name, _)) = rest.split_once('"')
-        {
-            names.push((at.saturating_add(1), name));
-        }
-    }
-    names
-}
 
 /// `grid` の表の全ての関数を格子が呼び、shlwapi.def が書き出し、golden が揃う。
 fn covered(repo: &Repo, report: &mut Report, grid: &Grid) {
@@ -61,7 +48,7 @@ fn covered(repo: &Repo, report: &mut Report, grid: &Grid) {
         report.add(grid.table, 1, "関数の表が無い");
         return;
     }
-    let names = table_names(repo.text(grid.table));
+    let names = crate::apis::table_names(repo.text(grid.table), "Shlwapi");
     if names.is_empty() {
         report.add(grid.table, 1, "関数の表に関数が無い");
     }
