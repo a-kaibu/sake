@@ -1,0 +1,260 @@
+/*
+ * Direct3D 11 の縮小した段の生成 (GenerateMips)。
+ *
+ * - 一つの画素だけが 1 の面から、寸法ごとの重み。
+ * - 選んだ枚・段・形・資源の次元の見え方の、書かれる番。
+ * - 整数の形の丸め。
+ */
+#include "d3d11.h"
+
+typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
+typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
+typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
+typedef void(WINAPI *PLAIN)(void *context, void *view);
+
+#define CTX(type, slot) SLOT(type, context, slot)
+
+typedef struct {
+    DWORD width, height, mips, array, format, samples, quality, usage, bind, cpu, misc;
+} PLANE;
+
+static void drop(void *made) {
+    if (made != NULL) {
+        SLOT(COUNT, made, RELEASE)(made);
+    }
+}
+
+static void *plane(const PLANE *desc, const INITIAL *data) {
+    void *made = NULL;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, data, &made);
+    return made;
+}
+
+/* 同じ形の読み出しの面へ写す。 */
+static void *back(const PLANE *desc, void *from) {
+    PLANE staging = *desc;
+    void *made;
+    staging.usage = 3;
+    staging.bind = 0;
+    staging.cpu = CPU_READ;
+    staging.misc = 0;
+    made = plane(&staging, NULL);
+    if (made != NULL) {
+        CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, made, from);
+    }
+    return made;
+}
+
+/* 番 `sub` の先頭の `rows` 行を、`words` 語ずつ書く。 */
+static void show(const char *name, void *staging, DWORD sub, DWORD rows, DWORD words) {
+    DWORD got[3] = {0, 0, 0}, row;
+    DWORD answer = CTX(MAP, CONTEXT2_MAP)(context, staging, sub, 1, 0, got);
+    put(name);
+    if (answer != 0) {
+        put_value("map", answer);
+        done();
+        return;
+    }
+    for (row = 0; row < rows; row++) {
+        put_words((const DWORD *)(got[0] + row * got[1]), words);
+    }
+    done();
+    CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, sub);
+}
+
+
+typedef void(WINAPI *UPDATE)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice);
+
+/* 段の寸法 `size` の `level` 段目。 */
+static DWORD shrunk(DWORD size, DWORD level) {
+    return size >> level == 0 ? 1 : size >> level;
+}
+
+static DWORD chain(DWORD width, DWORD height) {
+    DWORD levels = 0;
+    while (levels < 32 && ((width | height) >> levels) != 0) {
+        levels++;
+    }
+    return levels;
+}
+
+/* 枚 `s` の画素 (`s` を幅で割った余り, 商) だけが 1 の R32_FLOAT の面から作る、全ての段。 */
+static void weights(DWORD width, DWORD height) {
+    static float texels[64];
+    PLANE desc = {0, 0, 0, 0, 0x29, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
+    DWORD levels = chain(width, height), slice, level;
+    void *made, *view = NULL, *staging;
+    desc.width = width;
+    desc.height = height;
+    desc.array = width * height;
+    made = plane(&desc, NULL);
+    for (slice = 0; slice < width * height; slice++) {
+        texels[slice] = 1.0f;
+        CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, slice * levels, NULL, texels, width * 4, 0);
+        texels[slice] = 0.0f;
+    }
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+    CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+    staging = back(&desc, made);
+    put_value("weights", width);
+    put_value("height", height);
+    done();
+    for (slice = 0; slice < width * height; slice++) {
+        for (level = 1; level < levels; level++) {
+            show(" level", staging, slice * levels + level, shrunk(height, level), shrunk(width, level));
+        }
+    }
+    drop(staging);
+    drop(view);
+    drop(made);
+}
+
+/* 種類 `kind` (0 は 1D、1 は 2D、2 は 3D、3 は立方体) の資源の、番ごとに違う一色の画素を、見え方 `srv` で縮める。どの番が変わったかを書く。 */
+static void reach(const char *name, DWORD kind, DWORD size, DWORD array, DWORD format, DWORD view_format, const DWORD *srv, DWORD bind) {
+    static DWORD texels[4096];
+    DWORD line[8] = {0, 0, 0, 0, 0, 0, 0, MISC_MIPS}, flat[11] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, MISC_MIPS}, deep[9] = {0, 0, 0, 0, 0, 0, 0, 0, MISC_MIPS};
+    DWORD *desc = kind == 0 ? line : kind == 2 ? deep : flat, levels = chain(size, size), sub, i, words[6];
+    DWORD make = kind == 0 ? DEVICE3_CREATE_TEXTURE_1D : kind == 2 ? DEVICE3_CREATE_TEXTURE_3D : DEVICE3_CREATE_TEXTURE_2D;
+    DWORD usage = kind == 0 ? 4 : kind == 2 ? 5 : 7;
+    void *made = NULL, *view = NULL, *staging = NULL;
+    DWORD hr;
+    desc[0] = size;
+    if (kind == 0) {
+        line[2] = array;
+        line[3] = format;
+    } else {
+        desc[1] = size;
+        if (kind == 2) {
+            deep[2] = size;
+            deep[4] = format;
+        } else {
+            flat[3] = array;
+            flat[4] = format;
+        }
+    }
+    desc[usage + 1] = bind;
+    desc[usage + 3] = MISC_MIPS | (kind == 3 ? MISC_CUBE : 0);
+    put(name);
+    put_value("made", SLOT(MAKE_DATA, device, make)(device, desc, NULL, &made));
+    if (made == NULL) {
+        done();
+        return;
+    }
+    desc[usage] = 3;
+    desc[usage + 1] = 0;
+    desc[usage + 2] = CPU_READ;
+    desc[usage + 3] = 0;
+    SLOT(MAKE_DATA, device, make)(device, desc, NULL, &staging);
+    for (sub = 0; sub < array * levels; sub++) {
+        for (i = 0; i < 4096; i++) {
+            texels[i] = 0x01010101 * (sub * 3 + 1);
+        }
+        CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, sub, NULL, texels, 256, 1024);
+    }
+    if (srv != NULL) {
+        for (i = 0; i < 6; i++) {
+            words[i] = srv[i];
+        }
+        words[0] = view_format;
+    }
+    hr = SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, srv == NULL ? NULL : words, &view);
+    put_value("view", hr);
+    if (view != NULL) {
+        CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+        CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
+        for (sub = 0; sub < array * levels; sub++) {
+            DWORD got[3] = {0, 0, 0};
+            if (sub % levels == 0) {
+                put(" |");
+            }
+            CTX(MAP, CONTEXT2_MAP)(context, staging, sub, 1, 0, got);
+            put_words((const DWORD *)got[0], 1);
+            CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, sub);
+        }
+    }
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
+    drop(view);
+    drop(staging);
+    drop(made);
+}
+
+/* 形 `format` の、散らばった画素の面から作る段。 */
+static void rounded(DWORD width, DWORD height, DWORD format) {
+    static DWORD texels[4096];
+    PLANE desc = {0, 0, 0, 1, 0, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
+    DWORD levels = chain(width, height), level, i, seed = 0x1234567;
+    void *made, *view = NULL, *staging;
+    desc.width = width;
+    desc.height = height;
+    desc.format = format;
+    for (i = 0; i < 4096; i++) {
+        seed = seed * 1664525 + 1013904223;
+        texels[i] = format == 0x29 ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
+    }
+    made = plane(&desc, NULL);
+    put_value("rounded", format);
+    put_value("width", width);
+    put_value("height", height);
+    put_value("made", made != NULL);
+    done();
+    if (made == NULL) {
+        return;
+    }
+    CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, texels, width * 4, 0);
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+    CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+    staging = back(&desc, made);
+    for (level = 0; level < levels; level++) {
+        show(" level", staging, level, shrunk(height, level), shrunk(width, level));
+    }
+    drop(staging);
+    drop(view);
+    drop(made);
+}
+
+void entry(void) {
+    static const DWORD SIZES[][2] = {{2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {9, 1}, {11, 1}, {1, 3}, {1, 5}, {2, 3}, {3, 3}, {5, 3}, {4, 3}};
+    static const DWORD VIEWS[][6] = {
+        {0, 5, 0, 0xFFFFFFFF, 0, 3}, {0, 5, 0, 2, 0, 3}, {0, 5, 0, 1, 0, 3}, {0, 5, 1, 0xFFFFFFFF, 0, 3}, {0, 5, 1, 2, 0, 3}, {0, 5, 0, 0xFFFFFFFF, 0, 1},
+        {0, 5, 0, 0xFFFFFFFF, 0, 2}, {0, 5, 0, 0xFFFFFFFF, 1, 1}, {0, 5, 0, 0xFFFFFFFF, 1, 2}, {0, 5, 0, 0xFFFFFFFF, 2, 1}, {0, 5, 1, 2, 1, 1}, {0, 4, 0, 0xFFFFFFFF, 0, 0},
+        {0, 4, 1, 2, 0, 0}, {0, 4, 0, 3, 0, 0},
+    };
+    static const DWORD LINES[][6] = {{0, 3, 0, 0xFFFFFFFF, 0, 2}, {0, 3, 0, 0xFFFFFFFF, 1, 1}, {0, 2, 0, 0xFFFFFFFF, 0, 0}, {0, 3, 1, 2, 0, 2}};
+    static const DWORD DEEPS[][6] = {{0, 8, 0, 0xFFFFFFFF, 0, 0}, {0, 8, 1, 2, 0, 0}};
+    static const DWORD CUBES[][6] = {{0, 9, 0, 0xFFFFFFFF, 0, 0}, {0, 5, 0, 0xFFFFFFFF, 0, 6}, {0, 5, 0, 0xFFFFFFFF, 2, 2}};
+    static const DWORD ROUNDS[] = {0x1C, 0x1D, 0x57, 0x5B, 0x18, 0x22, 0x23, 0x25, 0x1F, 0x1A, 0x29};
+    const DWORD both = BIND_SRV | BIND_RTV;
+    DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d11mips: start\r\n");
+    open_device();
+    for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
+        weights(SIZES[i][0], SIZES[i][1]);
+    }
+    for (i = 0; i < sizeof VIEWS / sizeof VIEWS[0]; i++) {
+        reach("flat", 1, 8, 3, 0x1C, 0x1C, VIEWS[i], both);
+    }
+    for (i = 0; i < sizeof LINES / sizeof LINES[0]; i++) {
+        reach("line", 0, 8, 2, 0x1C, 0x1C, LINES[i], both);
+    }
+    for (i = 0; i < sizeof DEEPS / sizeof DEEPS[0]; i++) {
+        reach("deep", 2, 8, 1, 0x1C, 0x1C, DEEPS[i], both);
+    }
+    for (i = 0; i < sizeof CUBES / sizeof CUBES[0]; i++) {
+        reach("cube", 3, 4, 6, 0x1C, 0x1C, CUBES[i], both);
+    }
+    reach("typeless", 1, 4, 1, 0x1B, 0x1C, VIEWS[11], both);
+    reach("typeless.srgb", 1, 4, 1, 0x1B, 0x1D, VIEWS[11], both);
+    reach("integer", 1, 4, 1, 0x1E, 0x1E, VIEWS[11], both);
+    reach("single.level", 1, 1, 1, 0x1C, 0x1C, VIEWS[11], both);
+    for (i = 0; i < sizeof ROUNDS / sizeof ROUNDS[0]; i++) {
+        rounded(16, 16, ROUNDS[i]);
+    }
+    rounded(5, 3, 0x1C);
+    rounded(7, 5, 0x29);
+    rounded(7, 1, 0x1D);
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    put("\r\nd3d11mips: end\r\n");
+    ExitProcess(42);
+}
