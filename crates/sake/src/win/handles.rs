@@ -17,10 +17,12 @@ pub struct Handle(pub u32);
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Object {
-    /// コンソールの入力。
-    ConsoleInput,
+    /// NUL の装置 (中身を渡されない標準入力)。
+    Null,
     /// コンソールの出力。
     ConsoleOutput(Stream),
+    /// 名前の無いパイプの端 (CreatePipe と、中身を渡された標準入力)。
+    Pipe(super::kernel32::pipe::PipeEnd),
     /// ファイル。
     File(FileKey),
     /// イベント。
@@ -47,6 +49,8 @@ pub enum Object {
     Token(u32),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
+    /// 完了ポート (CreateIoCompletionPort)。
+    Port(super::kernel32::ports::PortKey),
     /// スレッドのデスクトップ (`GetThreadDesktop`)。
     Desktop,
     /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。

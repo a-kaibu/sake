@@ -49,6 +49,8 @@ const ACCESS_HINTS: u32 = 0x0800_0000 | 0x1000_0000;
 /// FILE_FLAG_WRITE_THROUGH: 書いたバイトが記憶域へ届いてから WriteFile が戻る。sake の WriteFile はいつも記憶域の書き込みが済むのを
 /// 待って戻るので、開き方と読み書きの答えを変えない (guest/writethru.golden)。
 const WRITE_THROUGH: u32 = 0x8000_0000;
+/// FILE_FLAG_OVERLAPPED: 読み書きの位置を OVERLAPPED で渡す ([`super::overlapped`])。
+const OVERLAPPED: u32 = 0x4000_0000;
 const CREATE_NEW: u32 = 1;
 const CREATE_ALWAYS: u32 = 2;
 const OPEN_EXISTING: u32 = 3;
@@ -105,13 +107,13 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// CreateFile の属性と旗 `flags` が、測った属性と読み方の手掛かりだけか。
 ///
 /// # 契約
-/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @kani(create_file_hint_flags)
+/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @kani(create_file_hint_flags)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn plain_attributes(flags: u32) -> bool {
-    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH) == 0
+    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED) == 0
 }
 
 /// 求めた権利 `access` で読めるか、書けるか。
@@ -176,7 +178,7 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
 /// A 版か W 版の CreateFile。
 ///
 /// # 契約
-/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、測った属性と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS)・FILE_FLAG_WRITE_THROUGH 以外、[`rights`] の拒む権利、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
+/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、測った属性と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS)・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED 以外、[`rights`] の拒む権利、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
 /// - 後: SECURITY_ATTRIBUTES の継承の印を作ったハンドルに付ける (他は NULL と同じ、guest/filesec.golden)。A 版で、共有の読み書きか読み込みだけと OPEN_EXISTING で読み書き・読むだけ・権利 0 で開く、無いと測ったデバイス (`\\\\.\\SICE` など) は INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows)。読み取り専用のファイルを書くか置き換える、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED で INVALID_HANDLE_VALUE (共有の衝突より先、guest/fileattr.golden)。写像の残るファイルを CREATE_ALWAYS・TRUNCATE_EXISTING で開くなら ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE (guest/filemapro.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
@@ -281,6 +283,9 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         core.files.finish_reading(key, 0, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
+    if flags & OVERLAPPED != 0 {
+        super::overlapped::opened(ctx, key)?;
+    }
     ctx.parts().1.handles.set_inherited(handle, inherit);
     let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);
     let error = if reopened { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };

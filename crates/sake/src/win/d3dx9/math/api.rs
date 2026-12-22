@@ -29,7 +29,7 @@ use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3dx9::{D3dx9, needs};
 
-use super::float::{Floats, Raised, Single};
+use crate::win::float::{Floats, Raised, Single, thread};
 use super::matrix::{self, Matrix};
 use super::vector::{self, Route};
 use super::target::{Target, laid_apart};
@@ -120,7 +120,7 @@ use guest;
 /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Va, [Single; N]) -> Result<Result<(), Reply>, End>)]
 fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single; N]) -> Result<Result<(), Reply>, End> {
-    needs::settle(ctx, Raised::of(&values))?;
+    thread::settle(ctx, Raised::of(&values))?;
     ctx.write_or_raise(out, values.map(|value| value.bits().to_le_bytes()).as_flattened())
 }
 

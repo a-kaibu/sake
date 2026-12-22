@@ -147,7 +147,7 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox => 0,
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
     };
-    let system = if update { window.update.clone() } else { whole };
+    let system = if update { Region::clone(&window.update) } else { whole };
     if update && let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.erase = false;
     }

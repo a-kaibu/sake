@@ -14,8 +14,8 @@ class CacheStoreTest(unittest.TestCase):
         return [found["id"] for found in cache_store.stale(caches)]
 
     def test_only_the_newest_of_each_group_stays(self):
-        caches = [cache(1, "target-lint-100", 1), cache(2, "target-lint-102", 3), cache(3, "target-lint-101", 2), cache(4, "target-clippy-100", 1), cache(5, "maps-90", 0), cache(6, "maps-91", 1)]
-        self.assertEqual(self.names(caches), [3, 1, 5])
+        caches = [cache(1, "target-lint-100", 1), cache(2, "target-lint-102", 3), cache(3, "target-lint-101", 2), cache(4, "target-clippy-100", 1), cache(5, "maps-90", 0), cache(6, "maps-91", 1), cache(7, "target-arm64-100", 1), cache(8, "target-arm64-102", 2)]
+        self.assertEqual(self.names(caches), [3, 7, 1, 5])
 
     def test_a_job_whose_name_extends_another_is_its_own_group(self):
         self.assertEqual(self.names([cache(1, "target-windows-100", 1), cache(2, "target-sake-windows-101", 2)]), [])

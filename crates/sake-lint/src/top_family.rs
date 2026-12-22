@@ -15,7 +15,7 @@ const RETRIEVE_RS: &str = "crates/sake/src/win/user32/retrieve.rs";
 /// `line` が `Family::Top` だけと比べているか (`==`・`!=`、または他の位置を挙げない `matches!`)。
 fn compares_top(line: &str) -> bool {
     line.match_indices("Family::Top").any(|(at, _)| {
-        let before = line[..at].trim_end_matches(|c: char| c.is_alphanumeric() || c == '_' || c == ':').trim_end();
+        let before = line[..at].trim_end_matches(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == ':').trim_end();
         let after = line[at..].strip_prefix("Family::Top").unwrap_or_default().trim_start();
         before.ends_with("==") || before.ends_with("!=") || after.starts_with("==") || after.starts_with("!=") || (line[..at].contains("matches!(") && !line.contains("Family::Owned"))
     })

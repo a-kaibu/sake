@@ -77,7 +77,7 @@ pub(in crate::win) fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
         return Err(unsupported(api, User32Case::FitOtherStyle));
     }
     let [width, height] = size.map(u32::cast_signed);
-    let insets = window_insets(api, window)?;
+    let insets = window_insets(api, super::super::frame::era(api, ctx.core())?, window)?;
     let asked = insets.window(Rect { left: 0, top: 0, right: width, bottom: height });
     let (cx, cy) = asked.size();
     let (cx, cy) = (cx.cast_signed(), cy.cast_signed());
