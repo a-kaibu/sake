@@ -1,0 +1,61 @@
+class=0x00000001
+windows=0x00000001
+full.accel
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+full.zero
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+full.point
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+full.low
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+full.lowest
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+full.high
+  ret=0x00000000
+  error=0x000004d2
+full.own
+  ret=0x00000000
+  error=0x000004d2
+full.unknown
+  ret=0x00000000
+  error=0x000004d2
+bare.accel
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+disabled.accel
+  ret=0x00000000
+  error=0x000004d2
+captured.other
+  ret=0x00000000
+  error=0x000004d2
+captured.self
+  ret=0x00000000
+  error=0x000004d2
+gray.accel
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+gone.accel
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x000004d2
+destroy
+  got msg=0x00000010 w=0x00000000 l=0x00000000
+  got msg=0x00000090 w=0x00000000 l=0x00000000
+  got msg=0x00000002 w=0x00000000 l=0x00000000
+  got msg=0x00000082 w=0x00000000 l=0x00000000
+  ret=0x00000000
+  error=0x00000000
+  alive=0x00000000
+sysclose: exit

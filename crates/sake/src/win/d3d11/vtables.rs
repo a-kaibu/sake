@@ -11,7 +11,7 @@ use super::create::{create_buffer, create_texture2d, create_texture3d};
 use super::device::{get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_immediate_context};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels};
-use super::query::{create_query, get_data_size, query_desc};
+use super::query::{create_predicate, create_query, get_data_size, query_desc};
 use super::resource::{get_eviction_priority, resource_desc, resource_type};
 use super::shader::{create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_sampler_state, depth_desc, raster_desc, raster_desc1, sampler_desc};
@@ -62,7 +62,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState", create_rasterizer_state)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateSamplerState", create_sampler_state)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery", create_query)),
-        Slot::Missing("ID3D11Device3::CreatePredicate"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", create_predicate)),
         Slot::Missing("ID3D11Device3::CreateCounter"),
         Slot::Missing("ID3D11Device3::CreateDeferredContext"),
         Slot::Missing("ID3D11Device3::OpenSharedResource"),

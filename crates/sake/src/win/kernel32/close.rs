@@ -62,10 +62,12 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     match object {
         Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
+        Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {
             let (_, core, env) = ctx.parts();
             let written = core.files.close(key, env.host);
             crate::win::kernel32::notify::written(core, env, written)?;
+            crate::win::kernel32::overlapped::closed(ctx, key)?;
         }
         Object::Event(object) => {
             // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。

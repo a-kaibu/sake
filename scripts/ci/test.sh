@@ -56,9 +56,10 @@ if [[ -n "${CHECK_BASE:-}" && "$part" == lint ]]; then
     SAKE_LINT_CHANGED="$PWD/target/lint-changed.txt"
     export SAKE_LINT_CHANGED
 fi
-# sake-guestbuild は doctest では通常のライブラリとしても作る。先に作るビルド用と行番号情報をそろえ、ゲストと依存する
-# ライブラリの作り直しを避ける。
-cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
+# build.rs の依存 (sake-guestbuild・toml など) は、試験も使う同じ crate と別のものとして作る。分けないと、cargo は両方が使う run でだけ作り方
+# (LTO の渡し方と行番号の情報) を変え、選んだ試験の crate に sake-guestbuild があるか、doctest かで、ゲストを作る build.rs から sake の全てまで
+# もう一度作っていた (2026-12-22、PR ごとに 48〜77 秒)。コードの分け方の数は、分けるためだけに既定 (256) と違う値にする。
+export CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255
 
 if [[ "$part" != lint ]]; then
     # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
@@ -80,7 +81,7 @@ take() {
 }
 for group in "${groups[@]}"; do
     take "$group"
-    cargo nextest run "${packages[@]}" --locked --no-run "${cargo_profile[@]}"
+    cargo nextest run "${packages[@]}" --locked --no-run
 done
 junit="target/nextest/ci/junit.xml"
 results=()
@@ -90,7 +91,7 @@ for group in "${groups[@]}"; do
     take "$group"
     # 今回の nextest が新しく作った結果だけを読む。
     rm -f -- "$junit" "$junit.$group"
-    cargo nextest run "${packages[@]}" --locked --profile ci "${cargo_profile[@]}" "${filters[@]}" || failed=$?
+    cargo nextest run "${packages[@]}" --locked --profile ci "${filters[@]}" || failed=$?
     if [[ -f "$junit" ]]; then
         mv -- "$junit" "$junit.$group"
         results+=("$junit.$group")
@@ -99,7 +100,7 @@ done
 elapsed=$((SECONDS - started))
 if [[ "$failed" -ne 0 ]]; then exit "$failed"; fi
 if [[ "${#documented[@]}" -gt 0 ]]; then
-    cargo test "${documented[@]}" --locked --doc "${cargo_profile[@]}"
+    cargo test "${documented[@]}" --locked --doc
 fi
 
 read -r tests skipped < <(python3 -I - "${results[@]}" <<'PY'

@@ -9,12 +9,12 @@ IMPORT DWORD WINAPI GdipCreateSolidFill(DWORD color, GPOBJ *made);
 IMPORT DWORD WINAPI GdipGetSolidFillColor(GPOBJ brush, DWORD *color);
 IMPORT DWORD WINAPI GdipSetSolidFillColor(GPOBJ brush, DWORD color);
 IMPORT DWORD WINAPI GdipCreateHatchBrush(int style, DWORD fore, DWORD back, GPOBJ *made);
-IMPORT DWORD WINAPI GdipGetHatchStyle(GPOBJ brush, int *style);
+IMPORT DWORD WINAPI GdipGetHatchStyle(GPOBJ brush, DWORD *style);
 IMPORT DWORD WINAPI GdipGetHatchForegroundColor(GPOBJ brush, DWORD *color);
 IMPORT DWORD WINAPI GdipGetHatchBackgroundColor(GPOBJ brush, DWORD *color);
 IMPORT DWORD WINAPI GdipCloneBrush(GPOBJ brush, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeleteBrush(GPOBJ brush);
-IMPORT DWORD WINAPI GdipGetBrushType(GPOBJ brush, int *type);
+IMPORT DWORD WINAPI GdipGetBrushType(GPOBJ brush, DWORD *type);
 
 typedef DWORD(WINAPI *GET)(GPOBJ brush, DWORD *value);
 
@@ -31,9 +31,9 @@ static void got(const char *name, GET get, GPOBJ brush) {
 static void shown(const char *name, GPOBJ brush) {
     say(name);
     say("=");
-    got("type", (GET)GdipGetBrushType, brush);
+    got("type", GdipGetBrushType, brush);
     got("color", GdipGetSolidFillColor, brush);
-    got("style", (GET)GdipGetHatchStyle, brush);
+    got("style", GdipGetHatchStyle, brush);
     got("fore", GdipGetHatchForegroundColor, brush);
     got("back", GdipGetHatchBackgroundColor, brush);
     end_line();
@@ -92,10 +92,10 @@ static void refusals(GPOBJ solid, GPOBJ hatch) {
     refused("clone.null", GdipCloneBrush(NULL, &made));
     refused("made.unset", made == (GPOBJ)UNSET);
     refused("delete.null", GdipDeleteBrush(NULL));
-    refused("type.null", GdipGetBrushType(NULL, (int *)&value));
+    refused("type.null", GdipGetBrushType(NULL, &value));
     refused("color.null", GdipGetSolidFillColor(NULL, &value));
     refused("set.null", GdipSetSolidFillColor(NULL, 0));
-    refused("style.null", GdipGetHatchStyle(NULL, (int *)&value));
+    refused("style.null", GdipGetHatchStyle(NULL, &value));
     refused("fore.null", GdipGetHatchForegroundColor(NULL, &value));
     refused("back.null", GdipGetHatchBackgroundColor(NULL, &value));
     refused("value.unset", value == UNSET);
