@@ -80,7 +80,7 @@ pub(super) fn prev_offset(pages: CodePage, span: &[u8]) -> usize {
 ///
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(CodePage, u8) -> usize)]
-pub(super) fn char_width(pages: CodePage, byte: u8) -> usize {
+pub(super) const fn char_width(pages: CodePage, byte: u8) -> usize {
     match pages {
         CodePage::Japanese if cp932::is_lead(byte) => 2,
         CodePage::Japanese | CodePage::Western => 1,
