@@ -402,7 +402,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: (u32, Key)) -> Res
     };
     let rows = parse(api, &bytes)?;
     let accels = &mut ctx.dll_mut().accels;
-    let handle = accels.insert(rows, Owner::Resource { name: name.clone(), again: 0 }).ok_or(unsupported(api, User32Case::AcceleratorHandlesExhausted))?;
+    let handle = accels.insert(rows, Owner::Resource { name: (name.0, name.1.clone()), again: 0 }).ok_or(unsupported(api, User32Case::AcceleratorHandlesExhausted))?;
     accels.loaded.insert(name, handle);
     Ok(Reply::Return(handle))
 }
