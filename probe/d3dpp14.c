@@ -1,14 +1,14 @@
 /* 長い名前と長い文の境目と、defined という名前のマクロ。 */
 #include "d3dppbody.h"
-static char text[600000];
-static DWORD put(DWORD at, const char *what) { while (*what != 0) text[at++] = *what++; return at; }
+static char words[600000];
+static DWORD put(DWORD at, const char *what) { while (*what != 0) words[at++] = *what++; return at; }
 static const char *const FORMS[] = {"#X", "#undef A X", "#undef X X", "#pragma X", "#include \"X\"", "#define A(X,X)", "#define X(x) x\nX()", "#define X 1\n#define X 2", "#error X", "#line 7 \"X\"\nb", "#line 7 \"X\"\n#bogus", "#pragma message(\"X\")", "X", "#define S(x) #x\nS(X)", "#if X X\n#endif", "#pragma ruledisable \"X\"\nb"};
 static char longname[600000];
-static void run(const char *form, DWORD size, const char *name, void **code, void **errors, DWORD *result) {
+static void go(const char *form, DWORD size, const char *name, void **code, void **errors, DWORD *result) {
     DWORD at = 0, i, k;
-    for (i = 0; form[i] != 0; i++) { if (form[i] == 'X') { for (k = 0; k < size; k++) text[at++] = 'x'; } else text[at++] = form[i]; }
-    text[at] = 0; *code = *errors = NULL; opens = 6;
-    *result = D3DPreprocess(text, at, name, NULL, &handler, code, errors);
+    for (i = 0; form[i] != 0; i++) { if (form[i] == 'X') { for (k = 0; k < size; k++) words[at++] = 'x'; } else words[at++] = form[i]; }
+    words[at] = 0; *code = *errors = NULL; opens = 6;
+    *result = D3DPreprocess(words, at, name, NULL, &handler, code, errors);
 }
 static DWORD length(void *blob) { return blob == NULL ? 0 : CALL0(blob, 4); }
 /* 答えの種類: 結果と、誤りの文が決まった文だけか。 */
@@ -24,9 +24,9 @@ static void part(const char *what, void *blob) {
     for (i = 0; i < size; i++) { if (i == 60 && size > 110) { say("..."); i = size - 40; } if (t[i] == '\n') say("\\n"); else if (t[i] == 0) say("\\0"); else { c[0] = t[i]; say(c); } }
     say("|");
 }
-static void show(const char *form, DWORD size, const char *name) {
+static void reveal(const char *form, DWORD size, const char *name) {
     void *code, *errors; DWORD result;
-    run(form, size, name, &code, &errors, &result);
+    go(form, size, name, &code, &errors, &result);
     say("    "); hex(size); say(" ->"); hex(result); part(" code", code); part(" errors", errors); say("\r\n"); flush();
 }
 void entry(void) {
@@ -36,21 +36,21 @@ void entry(void) {
     names[0] = ""; names[1] = "n"; names[2] = "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789";
     for (f = 0; f < sizeof FORMS / sizeof FORMS[0]; f++) for (n = 0; n < 3; n++) {
         say(FORMS[f]); hex(n); say("\r\n"); flush();
-        if (n == 0) for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) show(FORMS[f], SIZES[i], names[n]);
-        run(FORMS[f], 10, names[n], &code, &errors, &result); first = kind(result, errors);
+        if (n == 0) for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) reveal(FORMS[f], SIZES[i], names[n]);
+        go(FORMS[f], 10, names[n], &code, &errors, &result); first = kind(result, errors);
         low = 10; high = 70000;
-        run(FORMS[f], high, names[n], &code, &errors, &result);
+        go(FORMS[f], high, names[n], &code, &errors, &result);
         if (kind(result, errors) == first) { say("    same\r\n"); continue; }
-        while (high - low > 1) { middle = low + (high - low) / 2; run(FORMS[f], middle, names[n], &code, &errors, &result); if (kind(result, errors) == first) low = middle; else high = middle; }
-        show(FORMS[f], low, names[n]); show(FORMS[f], high, names[n]);
+        while (high - low > 1) { middle = low + (high - low) / 2; go(FORMS[f], middle, names[n], &code, &errors, &result); if (kind(result, errors) == first) low = middle; else high = middle; }
+        reveal(FORMS[f], low, names[n]); reveal(FORMS[f], high, names[n]);
     }
     say("long names\r\n");
     for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
         for (n = 0; n < SIZES[i]; n++) longname[n] = 'y';
         longname[n] = 0;
-        show("#bogus\nb __FILE__", 1, longname);
+        reveal("#bogus\nb __FILE__", 1, longname);
         longname[0] = 'C'; longname[1] = ':'; longname[2] = '\\';
-        show("#bogus\nb __FILE__", 1, longname);
+        reveal("#bogus\nb __FILE__", 1, longname);
     }
     { static const char *const SRC[] = {"#if defined(A)\nq\n#else\nr\n#endif", "#if defined A\nq\n#else\nr\n#endif", "#if defined\nq\n#else\nr\n#endif", "#if defined(Z)\nq\n#else\nr\n#endif", "#if !defined(A)\nq\n#else\nr\n#endif", "#if defined + 1\nq\n#else\nr\n#endif", "#ifdef defined\nq\n#endif", "defined defined(A)", "#if defined == 2\nq\n#else\nr\n#endif", "#if defined(A) == 2\nq\n#else\nr\n#endif", "#if (defined)\nq\n#else\nr\n#endif", "#if 1 defined\nq\n#endif", "#if A\nq\n#else\nr\n#endif"};
       static const char *const WITH[][6] = {{"defined", "2", NULL}, {"defined", "", NULL}, {"defined", "2", "A", "1", NULL}, {"A", "1", "defined", "2", NULL}, {"defined", "A", "A", "1", NULL}, {"A", "defined", NULL}, {"A", "defined(A)", NULL}, {"defined", "2", "A", "A", NULL}};
