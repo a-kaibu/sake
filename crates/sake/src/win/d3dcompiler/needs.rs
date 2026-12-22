@@ -5,7 +5,8 @@ use sake_cpu::exec::Access;
 
 use crate::end::{End, Unsupported};
 use crate::guest::{Va, host_len};
-use crate::win::abi::{self, GuestError};
+use crate::win::Reply;
+use crate::win::abi::{self, Guest as _, GuestError};
 use crate::win::api;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::heap;
@@ -91,4 +92,22 @@ pub(super) fn bytes(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32, size: u32) -> R
     let (at, size) = (Va::new(at), host_len(size));
     abi::probe(ctx.process(), ctx.env(), at, size, Access::Read)?;
     abi::read_vec(ctx.process(), ctx.env(), at, size)
+}
+
+/// 0 で終わるゲストの文字列 `at`。NULL なら空。
+///
+/// # 契約
+/// - 拒む: 読めなければ access violation の答え
+/// - 後: 0 の前のバイト @test(sake::guests d3dpremix::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn c_text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    if at == 0 {
+        return Ok(Ok(Vec::new()));
+    }
+    let read = abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), usize::MAX).or_raise(ctx.at())?;
+    Ok(read.map(Option::unwrap_or_default))
 }

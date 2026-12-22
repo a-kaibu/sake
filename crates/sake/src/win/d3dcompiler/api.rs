@@ -49,7 +49,7 @@ const BLOB_HEAD: u32 = 0x1F;
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u8]) -> Result<Reply, End>)]
-fn give(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> Result<Reply, End> {
+pub(super) fn give(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) -> Result<Reply, End> {
     Ok(match blob::put(ctx, out, bytes)? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,

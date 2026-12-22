@@ -4088,3 +4088,33 @@ golden = true
 name = "fullpathw"
 about = "GetFullPathNameW の、ドライブ・デバイス・UNC・`.` と `..`・終わりの点と空白のゲスト (`guest/fullpathw.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "d3dasm"
+about = "本体の命令を逆アセンブルする d3dcompiler_47.dll の D3DDisassemble のゲスト (`guest/d3dasm.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmargs"
+about = "D3DDisassemble の断る引数の順番を確かめるゲスト (`guest/d3dasmargs.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmdcl"
+about = "本体の宣言を逆アセンブルする D3DDisassemble のゲスト (`guest/d3dasmdcl.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmflags"
+about = "D3DDisassemble の旗と行の形のゲスト (`guest/d3dasmflags.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmhead"
+about = "D3DDisassemble の見出しの表のゲスト (`guest/d3dasmhead.c`)。"
+golden = true
+safeseh = false

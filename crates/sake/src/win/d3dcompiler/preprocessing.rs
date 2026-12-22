@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::win::abi::{self, Guest as _};
+use crate::win::abi::Guest as _;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
@@ -14,7 +14,7 @@ use crate::win::{Reply, state};
 
 use super::api::E_FAIL;
 use super::files::{Name, Reading, Step, failure};
-use super::needs::bytes;
+use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
 use super::task::{Target, Task, call, method};
 use super::{D3dcompiler, blob};
@@ -270,24 +270,6 @@ impl Preprocessing {
     }
 }
 
-/// 0 で終わるゲストの文字列 `at`。NULL なら空。
-///
-/// # 契約
-/// - 拒む: 読めなければ access violation の答え
-/// - 後: 0 の前のバイト @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-fn text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    if at == 0 {
-        return Ok(Ok(Vec::new()));
-    }
-    let read = abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), usize::MAX).or_raise(ctx.at())?;
-    Ok(read.map(Option::unwrap_or_default))
-}
-
 /// 名前が NULL のものまで並ぶマクロの表 `at`。
 ///
 /// # 契約
@@ -308,7 +290,7 @@ fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec
         if name == 0 {
             break;
         }
-        let (name, value) = match (text(ctx, name)?, text(ctx, value)?) {
+        let (name, value) = match (c_text(ctx, name)?, c_text(ctx, value)?) {
             (Ok(name), Ok(value)) => (name, value),
             (Err(reply), _) | (_, Err(reply)) => return Ok(Err(reply)),
         };
@@ -336,7 +318,7 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
         Ok(source) => sealed(&source),
         Err(reply) => return Ok(reply),
     };
-    let name = match if name == 0 { Ok(b"<memory>".to_vec()) } else { text(ctx, name)? } {
+    let name = match if name == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name)? } {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };

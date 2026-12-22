@@ -2504,6 +2504,16 @@ verified = ["d3dparts.golden: create"]
 
 [[api]]
 module = "d3dcompiler"
+name = "D3DDisassemble"
+contract = "出力先を NULL にしてから、知らない旗と NULL の入れ物は D3DERR_INVALIDCALL、0 の大きさは E_INVALIDARG、壊れた入れ物・検査和の違い・本体の無い入れ物は E_FAIL (この順に確かめる)。他は、見出し (作り手・注釈・要る機能・定数バッファ・割り当て・署名) と、版と命令の行の、NUL で終わる文の ID3DBlob と S_OK。旗は色・番号・位置・見出し無し・16 進の即値。最後のエラーは変えない。 @test(sake::guests d3dasmargs::the_default_host_matches_windows) @test(sake::guests d3dasm::the_default_host_matches_windows) @test(sake::guests d3dasmdcl::the_default_host_matches_windows) @test(sake::guests d3dasmflags::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::OldProgram",
+    "D3dcompilerCase::StrangeProgram",
+]
+verified = ["d3dasmargs.golden: faults, size", "d3dasm.golden: ==", "d3dasmdcl.golden: ==", "d3dasmflags.golden: flags, version, comments", "d3dasmhead.golden: signature, statistics, features, bindings, buffers"]
+
+[[api]]
+module = "d3dcompiler"
 name = "D3DGetBlobPart"
 contract = "入れ物の部品 (D3D_BLOB_PART の 17 個) の ID3DBlob を作る。並びとルート署名は新しい入れ物に入れ、他は区画の中身のまま。新しい版の印を先に選ぶ。知らない番号と立っている旗も D3DERR_INVALIDCALL。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
 unsupported = [

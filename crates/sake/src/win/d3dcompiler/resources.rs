@@ -185,7 +185,9 @@ fn read_type(body: &Body<'_>, long: bool, (at, offset): (u32, u32), pending: &mu
     let mut read = Type { at, shape: [class, kind, rows, columns, elements, count], offset, name: None, members, under: None, base: None, interface_count: 0, interfaces: Vec::new() };
     if long {
         let [under, base, interfaces, list, label] = body.words(at.checked_add(16)?)?;
-        read.name = Some(name(body, label)?);
+        if label != 0 {
+            read.name = Some(name(body, label)?);
+        }
         if under != 0 {
             read.under = Some(pending.number(under, 0)?);
         }

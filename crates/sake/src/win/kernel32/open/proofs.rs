@@ -63,7 +63,7 @@ fn create_file_replaces_attributes() {
     }
 }
 
-/// 属性で拒むのは、覚えた印が READONLY で書くか置き換えるとき、HIDDEN・SYSTEM を渡さずに CREATE_ALWAYS で開くときだけ。
+/// 属性で拒むのは、CREATE_NEW (1) の他で開き、覚えた印が READONLY で書くか置き換えるとき、HIDDEN・SYSTEM を渡さずに CREATE_ALWAYS で開くときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_refuses_marked_files() {
@@ -74,7 +74,7 @@ fn create_file_refuses_marked_files() {
     let marks = Attributes::set(bits);
     let readonly = bits & 1 != 0;
     let hidden_missing = bits & 6 & !flags != 0;
-    let expected = (readonly && (write || how == 2 || how == 5)) || (how == 2 && hidden_missing);
+    let expected = (how != 1 && readonly && (write || how == 2 || how == 5)) || (how == 2 && hidden_missing);
     assert_eq!(super::refused(Some(Marks::File(marks)), write, how, flags), expected);
     assert!(!super::refused(None, write, how, flags));
     assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));

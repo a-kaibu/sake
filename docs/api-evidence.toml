@@ -568,16 +568,34 @@ kani = "d3dcompiler_blob_refusals"
 domain = "任意の大きさと出力先"
 
 [[check]]
-apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+apis = ["d3dcompiler!D3DDisassemble"]
 clauses = []
-kani = "d3dcompiler_chunk_ends"
-domain = "任意の位置と大きさ"
+kani = "d3dcompiler_looks"
+domain = "任意の旗"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_nibbles"
+domain = "任意の語"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_words"
+domain = "3 語の任意の並びと任意の長さ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader", "d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
 
 [[check]]
 apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
 clauses = []
-kani = "d3dcompiler_heads"
-domain = "任意の頭の 8 語と大きさ"
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
 
 [[check]]
 apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]

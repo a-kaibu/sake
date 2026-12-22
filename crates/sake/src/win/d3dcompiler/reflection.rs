@@ -14,9 +14,9 @@ const INPUTS: &[Tag] = &[*b"ISGN", *b"ISG1"];
 /// 出力の署名。
 const OUTPUTS: &[Tag] = &[*b"OSGN", *b"OSG5", *b"OSG1"];
 /// パッチの定数の署名。
-const PATCHES: &[Tag] = &[*b"PCSG", *b"PSG1"];
+pub(super) const PATCHES: &[Tag] = &[*b"PCSG", *b"PSG1"];
 /// 本体。
-const PROGRAMS: &[Tag] = &[*b"SHEX", *b"SHDR"];
+pub(super) const PROGRAMS: &[Tag] = &[*b"SHEX", *b"SHDR"];
 /// 画素シェーダーの段。
 const PIXEL: u32 = 0;
 /// SFI0 の語のうち、要る機能として答えるビット。
@@ -114,6 +114,31 @@ impl Statistics {
     pub(super) const fn counts(&self) -> [u32; 6] {
         let word = &self.0;
         [word[19], word[20], word[21], word[22], word[23], word[28]]
+    }
+}
+
+impl Statistics {
+    /// 命令の数。
+    ///
+    /// # 契約
+    /// - 後: 先頭の語 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn slots(&self) -> u32 {
+        self.0[0]
+    }
+
+    /// 標本ごとに走るか・制御点の数・テッセレーションの出力の図形・分け方・領域。
+    ///
+    /// # 契約
+    /// - 後: 逆アセンブルの見出しの順の語 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(&Self) -> [u32; _])]
+    pub(super) const fn shape(&self) -> [u32; 5] {
+        let word = &self.0;
+        [word[28], word[30], word[31], word[32], word[33]]
     }
 }
 

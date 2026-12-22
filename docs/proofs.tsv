@@ -136,6 +136,8 @@ d3dcompiler_global_flags	1	任意の宣言の語
 d3dcompiler_heads	5	任意の頭の 8 語と大きさ
 d3dcompiler_interface_slots	1	任意の始まり・大きさ・番号
 d3dcompiler_levels	1	任意の版の語・9 の代の語・機能の旗
+d3dcompiler_looks	6	任意の旗
+d3dcompiler_nibbles	1	任意の語
 d3dcompiler_part_numbers	5	任意の番号
 d3dcompiler_pixel_names	21	SV_Target の全ての大文字と小文字の組
 d3dcompiler_preprocess_scan	8	4 バイトまでの任意の中身
@@ -148,6 +150,7 @@ d3dcompiler_signature_sizes	4	任意の数と大きさ
 d3dcompiler_statistics_order	38	統計の区画の任意の 37 語
 d3dcompiler_strip_flags	5	任意の旗と印
 d3dcompiler_type_relations	5	三つの型の任意の記録の位置
+d3dcompiler_words	5	3 語の任意の並びと任意の長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
 d3dx_lanes	17	任意の 16 語の行列
