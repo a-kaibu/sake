@@ -156,7 +156,8 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
     let access = match ctx.core().handles.get(Handle(token)) {
         Some(Object::Token(access)) => access,
         Some(
-            Object::ConsoleInput
+            Object::Null
+            | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)
@@ -169,7 +170,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::Socket(_)
             | Object::Process(_)
             | Object::Timer(_)
-            | Object::Change(_)
+            | Object::Change(_) | Object::Port(_)
             | Object::ChildProcess(_)
             | Object::ChildThread(_)
             | Object::Section(..)
