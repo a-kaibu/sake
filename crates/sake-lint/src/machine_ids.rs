@@ -42,7 +42,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "測った Windows 機の基板を指す装置の番号 (SUBSYS_ と 16 進 8 桁) を、sake の答え・ゲスト・記録に書かない",
     check: machine_ids,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/user32/adapters.rs", |text| text.replacen(r"ROOT\BasicDisplay", r"PCI\VEN_1234&DEV_5678&SUBSYS_9ABCDEF0&REV_A1", 1)),
+        |repo| repo.edit("crates/sake/src/win/user32/display/devices.rs", |text| text.replacen(r"MONITOR\\MSH062E", r"PCI\VEN_1234&DEV_5678&SUBSYS_9ABCDEF0&REV_A1", 1)),
         |repo| repo.append("docs/measured/user32.md", "\n- 装置の番号は PCI\\VEN_1234&DEV_5678&SUBSYS_9abcdef0。\n"),
     ],
 };

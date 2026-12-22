@@ -32,6 +32,8 @@ IMPORT BOOL WINAPI ValidateRect(HWND window, const RECT *rect);
 IMPORT BOOL WINAPI InvalidateRect(HWND window, const RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI GetUpdateRect(HWND window, RECT *rect, BOOL erase);
 IMPORT HWND WINAPI WindowFromPoint(POINT point);
+
+#include "ontop.h"
 IMPORT BOOL WINAPI ShowWindow(HWND window, int how);
 
 static DWORD many[1024];
@@ -232,6 +234,10 @@ static void windows(HWND window) {
     result("validate.all", (DWORD)ValidateRect(window, NULL));
     updated(window);
     result("validate.bad", (DWORD)ValidateRect((HWND)4, NULL));
+    on_top(window, 30, 40);
+    on_top(window, 20, 30);
+    on_top(window, 69, 89);
+    SetLastError(1234u);
     result("from.inside", WindowFromPoint(at) == window);
     at.x = 20;
     at.y = 30;

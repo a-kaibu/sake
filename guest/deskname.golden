@@ -1,7 +1,7 @@
 deskname: start
 adapter.0 result=0x00000001 error=0x000004d2 size=0x000001a8 name=\\.\DISPLAY1 flags=0x00000005 text=some id=some key=some
-monitor.0 result=0x00000001 error=0x000004d2 size=0x000001a8 name=\\.\DISPLAY1\Monitor0 flags=0x00000002 text=some id=some key=some
-monitor.lower result=0x00000001 error=0x000004d2 size=0x000001a8 name=\\.\DISPLAY1\Monitor0 flags=0x00000002 text=some id=some key=some
+monitor.0 result=0x00000001 error=0x000004d2 size=0x000001a8 name=\\.\DISPLAY1\Monitor0 flags=0x00000003 text=some id=some key=some
+monitor.lower result=0x00000001 error=0x000004d2 size=0x000001a8 name=\\.\DISPLAY1\Monitor0 flags=0x00000003 text=some id=some key=some
 monitor.100 result=0x00000000 error=0x000004d2 size=0x000001a8 name=empty flags=written zero
 adapter.1000 result=0x00000000 error=0x000004d2 size=0x000001a8 name=empty flags=written zero
 adapter.name result=0x00000000 error=0x000004d2 size=0x000001a8 name=empty flags=written zero

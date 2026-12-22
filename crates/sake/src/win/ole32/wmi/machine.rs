@@ -1,7 +1,7 @@
 //! WMI が答える、sake の機械の名前の空間・クラス・項目。
 //!
-//! 項目の値は機械ごとに違う。sake の機械は、Windows に入っている汎用の装置の一台の仮想機械で、画面の装置は EnumDisplayDevicesA の
-//! 答えと同じ Microsoft Basic Display Adapter。測った機械の値は写さない (規則 machine-ids)。どの項目も空でない文字列で、これは
+//! 項目の値は機械ごとに違う。sake の機械は、Windows に入っている汎用の装置の一台の仮想機械。
+//! 測った機械の値は写さない (規則 machine-ids)。どの項目も空でない文字列で、これは
 //! 実機 (guest/wmi.golden) と同じ。
 
 use crate::text::Wide;
