@@ -4596,6 +4596,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
 name = "dcattr"
 about = "DC の残りの属性 (DC_BRUSH・DC_PEN の色、向き、まとめる数、ICM、原点) とビットマップの寸法、W 版の装置の DCのゲスト (`guest/dcattr.c`)。"
 golden = true

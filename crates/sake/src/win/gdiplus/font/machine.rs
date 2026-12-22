@@ -1,6 +1,7 @@
-//! 機械の書体の族の表 (Windows 実機の guest/gdiplist.golden から build/families.rs が作る) と、その引き方。
+//! 機械の書体の族の表 (Windows 実機の guest/gdiplist.golden と日本語版の guest/gdiplist.ja-golden から build/families.rs が作る) と、その引き方。
 
 use crate::run::CodePage;
+use crate::win::error::WinError;
 use crate::win::gdiplus::font::cells::Cells;
 use crate::win::kernel32::ctype;
 
@@ -33,7 +34,7 @@ type Shapes = [Option<Drawn>; 12];
 /// 一つの族。
 #[derive(Debug)]
 pub(in crate::win) struct Listed {
-    /// 言語ごとの名前。初めは英語で、並びに無い言語の名前も英語の名前。
+    /// 言語ごとの名前。初めは英語。並びに無い言語の名前は、言語 0 の名前 (それも無ければ英語の名前)。
     pub(super) names: &'static [Called],
     /// LOGFONT に書く名前。
     pub(super) face: &'static [u16],
@@ -45,6 +46,20 @@ pub(in crate::win) struct Listed {
     pub(super) whole: bool,
     /// 英語の名前の LOGFONT の選ぶ書体。
     shapes: Shapes,
+}
+
+impl Listed {
+    /// 言語 `language` の名前。
+    ///
+    /// # 契約
+    /// - 後: その言語の名前。並びに無ければ言語 0 の名前、それも無ければ英語の名前 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfont_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 言語はどの値でも
+    #[flux_rs::spec(fn(&Self, u16) -> &[u16])]
+    pub(super) fn titled(&self, language: u16) -> &'static [u16] {
+        let of = |language: u16| self.names.iter().find(|name| name.language == language);
+        of(language).or_else(|| of(0)).or(self.names.first()).map_or(&[], |name| name.units)
+    }
 }
 
 /// 族でない名前。
@@ -61,15 +76,20 @@ struct Other {
 /// 一つの機械の書体。
 #[derive(Debug)]
 pub(super) struct Machine {
-    /// 族 (大文字にした名前の順)。
+    /// 族 (大文字にした、言語 0 の名前の順)。
     pub(super) families: &'static [Listed],
     /// 族でない名前。
     others: &'static [Other],
     /// 共通の族 (サンセリフ・セリフ・等幅) の番号。
     pub(super) shared: [usize; 3],
+    /// lfHeight が 0 の LOGFONT の em。
+    pub(super) default_em: u32,
+    /// 機械の書体の集まりを初めて使った後の最後のエラー。
+    pub(super) opened: WinError,
 }
 
 include!(concat!(env!("OUT_DIR"), "/families_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/families_932_table.rs"));
 
 /// LOGFONT の選ぶもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,12 +128,11 @@ impl Machine {
     /// コードページ `code_page` の Windows の書体。
     ///
     /// # 契約
-    /// - 拒む: 測っていない機械なら `None`
-    /// - 後: その機械で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows)
-    pub(super) const fn of(code_page: CodePage) -> Option<&'static Machine> {
+    /// - 後: その機械で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests gdiplist_matches_japanese_windows)
+    pub(super) const fn of(code_page: CodePage) -> &'static Machine {
         match code_page {
-            CodePage::Western => Some(&WESTERN),
-            CodePage::Japanese => None,
+            CodePage::Western => &WESTERN,
+            CodePage::Japanese => &JAPANESE,
         }
     }
 
