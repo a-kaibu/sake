@@ -6,7 +6,7 @@
 /* 引数の例: 4 要素のレジスタを、書く形と読む形で。 */
 static const DWORD PLAIN[] = {0x1000f2, 1, 0x100e46, 2, 0x100e46, 3, 0x100e46, 4, 0x100e46, 5, 0x100e46, 6, 0x100e46, 7};
 /* 即値を読む引数の例。 */
-static const DWORD LITERAL[] = {0x1000f2, 0, 0x4e46, 0x3f800000, 1, 0xffffffff, 0x7fc00000, 0x4e46, 0, 0x2710, 0x2711, 0xff800000, 0x4001, 7, 0x4001, 8};
+static const DWORD LITERAL[] = {0x1000f2, 0, 0x4e46, 0x3f800000, 1, 0xffffffff, 0x7fc00000, 0x4e46, 0, 0x2710, 0x2711, 0xff800000, 0x4001, 7, 0x4001, 8, 0x4001, 9, 0x4001, 10};
 /* 頭の語の修飾。 */
 static const DWORD CONTROLS[] = {1u << 11, 1u << 12, 1u << 13, 1u << 14, 1u << 18, 5u << 19, 0xfff800};
 /* 頭の語の後ろの修飾。 */
