@@ -46,6 +46,24 @@ static DWORD drawn(int y) {
     return digest(&paper);
 }
 
+/* 選んだフォントの、文字 first から last までの一字ずつの幅を、一字 2 桁の 16 進で書く。 */
+static void widths(const char *name, int first, int last) {
+    static const char DIGITS[] = "0123456789abcdef";
+    char digits[3] = {0, 0, 0};
+    int code;
+    put(" ");
+    put(name);
+    put("=");
+    for (code = first; code <= last; code++) {
+        char text = (char)code;
+        LONG size[2] = {0, 0};
+        GetTextExtentPoint32A(paper.dc, &text, 1, size);
+        digits[0] = DIGITS[size[0] >> 4 & 15];
+        digits[1] = DIGITS[size[0] & 15];
+        put(digits);
+    }
+}
+
 /* 高さ -size・太さ weight の MS UI Gothic で、picture と同じ画素になるずれを書く。無ければ偽。 */
 static BOOL matched(int size, int weight, DWORD picture) {
     HGDIOBJ gothic = CreateFontA(-size, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS UI Gothic");
@@ -78,8 +96,6 @@ static void row(int size, int weight) {
     GetTextExtentPoint32A(paper.dc, LETTERS, sizeof LETTERS - 1, letters);
     GetTextExtentPoint32A(paper.dc, MENU, sizeof MENU - 1, menu);
     picture = weight == 400 ? drawn(10) : 0;
-    SelectObject(paper.dc, old);
-    DeleteObject(font);
     put("row");
     field("asked", (DWORD)size);
     field("weight", (DWORD)metrics.weight);
@@ -95,8 +111,29 @@ static void row(int size, int weight) {
     field("letters", (DWORD)letters[0]);
     field("cx", (DWORD)menu[0]);
     field("cy", (DWORD)menu[1]);
+    widths("ascii", 0x20, 0x7E);
+    widths("kana", 0xA1, 0xDF);
+    SelectObject(paper.dc, old);
+    DeleteObject(font);
     for (other = size; weight == 400 && other <= size + 4 && !matched(other, weight, picture); other++) {
     }
+    put("\r\n");
+}
+
+/* 行の高さ height (正の値) を頼んだ MS Shell Dlg 2 の行の寸法。 */
+static void cell(int height) {
+    HGDIOBJ font = CreateFontA(height, 0, 0, 0, 400, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
+    HGDIOBJ old = SelectObject(paper.dc, font);
+    TEXTMETRICA metrics;
+    GetTextMetricsA(paper.dc, &metrics);
+    SelectObject(paper.dc, old);
+    DeleteObject(font);
+    put("cell");
+    field("asked", (DWORD)height);
+    field("height", (DWORD)metrics.height);
+    field("ascent", (DWORD)metrics.ascent);
+    field("internal", (DWORD)metrics.internal);
+    field("ave", (DWORD)metrics.ave);
     put("\r\n");
 }
 
@@ -136,6 +173,9 @@ void entry(void) {
     for (i = 8; i <= 32; i++) {
         row(i, 400);
         row(i, 700);
+    }
+    for (i = 10; i <= 39; i++) {
+        cell(i);
     }
     for (i = 0; i < (int)(sizeof DIALOGS / sizeof DIALOGS[0]); i++) {
         DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[i], NULL, proc, (LPARAM)DIALOGS[i]);
