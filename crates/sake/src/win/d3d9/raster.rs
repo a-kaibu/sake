@@ -53,7 +53,7 @@ pub(super) enum Shade<'a> {
 /// テクスチャの標本に掛ける、どの頂点も同じ頂点の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Dye {
-    /// 掛ける色 (掛けないなら 255)。
+    /// 掛ける色とアルファ (掛けないなら 255)。
     pub(super) tint: Channels<u8>,
     /// 足す色 (足さないなら 0)。
     pub(super) glow: Channels<u8>,
@@ -65,15 +65,15 @@ impl Dye {
     /// 標本 `sample` に掛けた色 (1 が全て)。
     ///
     /// # 契約
-    /// - 後: 色だけに掛けてから足して 1 で止め、アルファを替えた値 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
+    /// - 後: 四つの値に掛け、色は足して 1 で止め、アルファを替えた値 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
     fn on(&self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
-        let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
+        let [tint_blue, tint_green, tint_red, tint_alpha] = shares(self.tint);
         let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
-        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.alpha.map_or(alpha, share)]
+        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.alpha.map_or(alpha * tint_alpha, share)]
     }
 }
 
@@ -253,13 +253,14 @@ pub(super) struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
-    /// 三角形 `triangle` を色 `shade` で描き、`blend` で混ぜる。
+    /// 三角形 `triangle` を色 `shade` で描き、`blend` で混ぜる。`floor` が在れば、8 ビットにした元のアルファがそれより小さい画素は描かない。
     ///
     /// # 契約
-    /// - 後: 覆う画素のうち `clip` の中だけが、元の色と前の画素を混ぜた値になる。アルファの無い面の X のバイトは 0、アルファのある面は [`whole::layered`] の値 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
+    /// - 前: `floor` が在るのはアルファのある面だけ @caller
+    /// - 後: 覆う画素のうち `clip` の中でアルファの足りるものだけが、元の色と前の画素を混ぜた値になる。アルファの無い面の X のバイトは 0、アルファのある面は [`whole::layered`] の値 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
     /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend))]
-    pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade<'_>, blend: Blend) {
+    #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>))]
+    pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade<'_>, blend: Blend, floor: Option<u8>) {
         let source = Source::of(shade, triangle, self.width);
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
         let rows = within(triangle.rows(i64::from(self.height)), self.clip.top, self.clip.bottom);
@@ -278,6 +279,10 @@ impl Canvas<'_> {
                     Some((dye, texel)) => blended(dye.on(shares(texel)), first, under),
                     None => source.painted(x, y, first, under),
                 };
+                let [_, _, _, own] = made;
+                if floor.is_some_and(|least| own < least) {
+                    continue;
+                }
                 *pixel = if self.alpha {
                     whole::layered(made, blend, under)
                 } else {

@@ -3339,3 +3339,10 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "d3d9pal"
+about = "Lock できる A8R8G8B8 の裏の面の装置・SetDialogBoxMode・三角形の扇とアルファの試験の DrawPrimitiveUP の Direct3D 9 のゲスト (`guest/d3d9pal.c`、体験版 2037)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+codepage = 1252
