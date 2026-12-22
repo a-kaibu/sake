@@ -10,53 +10,27 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: netaddr
+      - name: exportsnet
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > netaddr.exe
-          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
+          base64 -d <<'B64' | gunzip > exportsnet.exe
+          H4sIAOY5KmsC/+1WUYgbVRS9kwzrmk03AbMlHwu+2AGtaHwz1p/WynSb2hZTnW2arOi2OptMm5kmM8vMBLPQj5U0sOMQ/BBBQRD0R/+luPqzZcVSsAj2Y8VF
+          kIJQ2uqHYFCpxDuZmd2s61YEPyzugZt3594759773su8d+yFJjAAwMJGiPD3aKKM3v/JKHx075XMx0z+SuZEVbXIrGmcMeU6Kcu6bthkRiFmQyeqTnLPFUjd
+          qChZDkA6BJBnWHhk9+LJkO87iDAjzKhfTFhQMpCwKk+PAAwFlnAEaf2dKIjtfmAyIEiuU4X4jAA8dKfmMNUJHD7AuHH4B8gApO7gztpK08ZxLhIUxG6efEz5
+          ctasyLYM8CLjG7yeYXhTiWLWD/Mp6JatLGVNpWaU/Z76i+vxxTbFTcA2/lcoFqZKrVtE+7k3xmZEeB+oCPxl53vnGEwWtfuqNhFB6o3F0efu9375JSfHjbt7
+          2oCeUm9sGG3O8iWW89j4pSPz54YY6IhMo6tBUSr1nvAYeyvt1cT5D3EvuwefdHPRpmtHU24+mnbyXNqZ5lJoI8gbR3aWk4raSPUU0ocvn0Z62lz0/oedHBdx
+          frp6o3Ut4VydX55aWJn/krZ+iyUurCQurCYmvllIty7eFlu/3m58/XmOi8GlHJdcK40NSuO7pU6eS01KxTCFs4crFbV7qtrWad0a1nrjX0vdmebihcH0BS1S
+          fW8gffsH59vE+deQwM1xqSjOTn+GVv1Smao5EIsRcZd9C4NS6OYvH+W/mj83jCmPYsrjnRrHFiclP5jv+gsZ9rwx6cF901y68c7NneFKxKoLG/OMi61fhhLt
+          7u+93uIb6LrufZW0h3tjgKTS4EZggpadaxoclyYDjv5een75i238F1DAFTyMsgvlMZR9KGmUmbI5N2tnK7UavKLqqq6s6VXbnu3r/YjHBd9uGeWza7rwUqCS
+          0w29bKuGbu0Host1xRtBac4apm0h515i2bJp74gBqauWpepnUB10K3plx9opFd4Vkn/6ht0i6/qzGf8M/iuk0P4AioAykdnaBnCoqdqSaZQVy8Knw4pdsCtH
+          ZL1SUzxv3pAreXXGlM25A97zlKnaytMqOs8qpq7UgubvDiT968AITVJCH6SP0r30AJ2hb9N3aYRP8jv5V/nX+Tf5T/mL/I98l2eFmLBL2C08JTwj1AVL8O4m
+          /fsOZekwjSNLim6fqncP/gBE5lbBAAwAAA==
           B64
           set +e
-          timeout 60 ./netaddr.exe > netaddr.txt
+          timeout 60 ./exportsnet.exe > exportsnet.txt
           echo "exit=$?"
-          sha256sum netaddr.txt
-          echo BEGIN-netaddr
-          gzip -9c netaddr.txt | base64 -w 4000
-          echo END-netaddr
+          sha256sum exportsnet.txt
+          echo BEGIN-exportsnet
+          gzip -9c exportsnet.txt | base64 -w 4000
+          echo END-exportsnet
