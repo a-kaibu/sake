@@ -14,7 +14,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::seek::{Target, split, target};
-use crate::win::{Reply, state};
+use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
 pub static APIS: [Api; 3] = [
@@ -29,6 +29,33 @@ const STANDARD: u32 = 0;
 const VOLUME_SERIAL: u32 = 0x5A4B_4531;
 /// 名前の数 (sake の記憶域はハードリンクを作らない)。
 const LINKS: u32 = 1;
+
+impl Core {
+    /// 今のファイルの時刻 (FILETIME)。
+    ///
+    /// # 契約
+    /// - 後: [`crate::svc::stamps::Stamps::clock`] の、今の時刻 @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self.files, env
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
+    pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
+        self.files.stamps().clock(env.kernel.now(), || env.host.wall().utc)
+    }
+}
+
+/// 今のファイルの時刻 (FILETIME)。
+///
+/// # 契約
+/// - 後: [`Core::file_time`] の答え @test(sake::guests filetimes::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 時刻はどの値でも (足すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> u64)]
+pub(super) fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
+    let (_, core, env) = ctx.parts();
+    core.file_time(env)
+}
 
 /// 作った・触れた・書いた時刻の並び (FILETIME 三つの DWORD、下の半分が先)。
 ///
@@ -103,7 +130,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         Kind::File => length_of(ctx, &seen.path).map_err(End::Host)?,
         Kind::Directory => 0,
     };
-    let now = ctx.env().host.wall().utc;
+    let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
     if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
@@ -140,7 +167,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Re
     let path = files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone();
     let len = files.length(key).ok_or(state("ファイルの長さが無い"))?;
     let attributes = file_bits(files.marks(&path));
-    let now = ctx.env().host.wall().utc;
+    let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&path, now);
     Ok(Ok(Opened { attributes, stamp, len }))
 }

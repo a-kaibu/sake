@@ -2,10 +2,8 @@
 //! guest/guard.c・guest/vquery.c・guest/valloctop.c の縦断試験。
 
 use super::fixed::{Fixed, next_fixed};
-use super::{MEM_COMMIT, PAGE_GUARD, PAGE_NOCACHE, PageProtect, Protect, Protection, USER_LIMIT, protect};
-use crate::guest::PAGE;
-use super::{AllocKind, Kind, MEM_COMMIT, MEM_RESERVE, MEM_TOP_DOWN, PAGE_GUARD, PAGE_NOCACHE, PageProtect, Protect, Protection, Side, alloc_kind, protect, top_of_gap};
-use crate::guest::GRANULE;
+use super::{AllocKind, Kind, MEM_COMMIT, MEM_RESERVE, MEM_TOP_DOWN, PAGE_GUARD, PAGE_NOCACHE, PageProtect, Protect, Protection, Side, USER_LIMIT, alloc_kind, protect, top_of_gap};
+use crate::guest::{GRANULE, PAGE};
 
 /// 扱える値は値・kome の権限との行き来で元に戻り、見張りは PAGE_NOACCESS に付かず、PAGE_GUARD|PAGE_NOCACHE は
 /// 無効 (guest/guard.golden の alloc.noaccess_guard・alloc.guard_only・alloc.guard_nocache)。

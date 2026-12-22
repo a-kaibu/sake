@@ -737,6 +737,7 @@ sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::files files::the_file_clock_reads_the_wall_once
 sake::filesec filesec::a_security_descriptor_is_unsupported
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next

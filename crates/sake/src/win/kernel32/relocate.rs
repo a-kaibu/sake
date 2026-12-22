@@ -17,6 +17,7 @@ use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::look::{Kind, kind_of, length_of};
 use crate::win::kernel32::path::Ending;
+use crate::win::kernel32::stat::file_time;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -210,7 +211,7 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
     let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
-            let now = ctx.env().host.wall().utc;
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             if folded_from != folded_to {
                 files.renamed(folded_from, folded_to, over, now);
@@ -276,7 +277,7 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     let before = notify::length_before(ctx, to)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
-            let now = ctx.env().host.wall().utc;
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
             files.stamps().wrote_copy(folded_from, folded_to, over, now);

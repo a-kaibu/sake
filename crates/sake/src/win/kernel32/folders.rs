@@ -25,6 +25,7 @@ use crate::svc::watches::Kinds;
 use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::stat::file_time;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 pub(super) mod wide;
@@ -329,7 +330,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
             let folded = path.folded();
-            let now = ctx.env().host.wall().utc;
+            let now = file_time(ctx);
             let (_, core, env) = ctx.parts();
             match change {
                 Change::CreateDirectory => {
