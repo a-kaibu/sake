@@ -47,4 +47,4 @@ pub mod helpers;
 pub mod tier;
 pub mod translate;
 
-pub use emit::{TargetProfile, Tiering};
+pub use self::emit::{TargetProfile, Tiering};

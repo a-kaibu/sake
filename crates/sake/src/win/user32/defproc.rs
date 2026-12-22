@@ -298,7 +298,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
         WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(API, User32Case::ClassCursorSetCursor));
             }
@@ -333,7 +333,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
 /// 篩型で絞らない: 番号と大きさはどの値でも (塗るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
 fn fill_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
-    let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
     if background == 0 {
         return Ok(Reply::Return(0));
     }
@@ -366,12 +366,12 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。
 /// システムメニュー (WS_SYSMENU) の無い題名の欄はアイコンを描かないので尋ねない (guest/bootdlg.golden)。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///

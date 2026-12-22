@@ -24,7 +24,7 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         surface: Vec::new(), drawn: false, size_pending: false, caption_icons_asked: false, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
-        family, children, role: Role::Guest,
+        shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
 

@@ -39,7 +39,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
         Err(reply) => return Ok(reply),
     };
     let alone = !ctx.dll().windows.values().any(|window| window.thread == at.thread);
-    if !ctx.dll_mut().metrics.first(API)? && !alone {
+    if !ctx.dll_mut().local.metrics.first(API)? && !alone {
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));
     }
     let insets = super::super::frame::insets(API, placement.style, placement.ex_style, false)?;

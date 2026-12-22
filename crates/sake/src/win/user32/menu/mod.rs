@@ -27,7 +27,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use resource::load_menu_a;
+use self::resource::load_menu_a;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use crate::end::End;

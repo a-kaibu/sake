@@ -467,11 +467,16 @@ export class Sake {
       let dir = this.root;
       for (const part of parts) {
         const found = find(dir, part, this.fold);
+        if (found === null && change === 3) {
+          dir = join(dir, part);
+          fs.mkdirSync(dir);
+          continue;
+        }
         if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
         dir = found;
       }
       const found = find(dir, last, this.fold);
-      if (change === 0) {
+      if (change === 0 || change === 3) {
         if (found !== null) return ALREADY_EXISTS;
         fs.mkdirSync(join(dir, last));
         return 0;

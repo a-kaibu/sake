@@ -1,7 +1,10 @@
 //! advapi32 の関数と、その状態。
 
 pub mod cases;
+mod needs;
 pub(super) mod registry;
+pub(super) mod sid;
+pub(super) mod token;
 mod username;
 
 /// advapi32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
@@ -24,7 +27,11 @@ impl crate::win::ctx::DllState for Advapi32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Advapi32`] の [`crate::win::api::Dll::tables`])。win/advapi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 4] = [
     &registry::APIS,
+    &sid::APIS,
+    &token::APIS,
     &username::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Advapi32 {}

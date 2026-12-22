@@ -35,11 +35,22 @@ pub enum Object {
     Process(u32),
     /// 待機可能タイマ。
     Timer(super::kernel32::waitable::WaitableTimer),
+    /// 作った子のプロセス (`CreateProcessA` の PROCESS_INFORMATION)。
+    ChildProcess(super::kernel32::child::ChildProcess),
+    /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
+    ChildThread(super::kernel32::child::ChildThread),
+    /// 自分のプロセスのトークン (`OpenProcessToken` で開いた。中身は求めた権利)。
+    Token(u32),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }
+
+/// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
+/// 確保が増える (待機可能タイマの 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
+const SLOT_BYTES: usize = 40;
+const _: () = assert!(core::mem::size_of::<Option<Object>>() <= SLOT_BYTES, "ハンドルの表の枠が大きすぎる (種類の欄を小さくする)");
 
 /// ハンドルの表。
 #[derive(Debug, Default)]
@@ -109,6 +120,31 @@ impl Handles {
             self.free.push(index);
         }
         Some(object)
+    }
+
+    /// 欄の数 (閉じた欄も数える)。[`Handles::slot`] で添字の順に読む (確保せずに全てを回すため)。
+    ///
+    /// # 契約
+    /// - 後: 欄の数 @test(handles_follow_the_map_model)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn slot_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    /// 添字 `index` の欄が開いていれば、その指すもの。
+    ///
+    /// # 契約
+    /// - 拒む: 閉じた欄か範囲の外なら `None` @test(handles_follow_the_map_model)
+    /// - 後: 開いている欄の中身 @test(handles_follow_the_map_model)
+    ///
+    /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, usize) -> Option<Object>)]
+    pub fn slot(&self, index: usize) -> Option<Object> {
+        self.slots.get(index).copied().flatten()
     }
 
     /// 全てのハンドルを閉じる。

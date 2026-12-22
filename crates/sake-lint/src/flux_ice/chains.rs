@@ -110,6 +110,30 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
+/// `名前.flat_map(` を続ける。
+///
+/// # 契約
+/// - 後: 該当する行の位置 (0 から) の並び
+fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
+    let mut names: Vec<&str> = Vec::new();
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let body = line.trim_start();
+        if let Some((name, rest)) = body.strip_prefix("let ").and_then(|rest| rest.split_once(" = "))
+            && rest.contains(".filter(|")
+            && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            names.push(name);
+        }
+        let chained = line.split_once(".filter(|").is_some_and(|(_, rest)| rest.contains(".flat_map(|"));
+        if chained || names.iter().any(|name| line.contains(&format!("{name}.flat_map(|"))) {
+            found.push(at);
+        }
+    }
+    found
+}
+
 /// `text` に、この部品の扱う止まる形が無い。
 ///
 /// # 契約
@@ -120,6 +144,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
         if let Some(why) = chained(line) {
             report.add(path, at.saturating_add(1), why);
         }
+    }
+    for at in filtered_flat_maps(lines) {
+        report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
     }
     for at in reassigned_in_nested_loop(lines) {
         report.add(path, at.saturating_add(1), "二重の繰り返しの中で `?` で抜けるメソッドの答えを変数へ入れ直すと Flux が ICE で止まる (impossible case reached。探す関数と一重の繰り返しに分ける)");
@@ -188,6 +215,13 @@ impl Broken {
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
+}
+
+/// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
+pub(super) fn filtered_flat_map(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier.rs", |text| {
+        format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
+    });
 }
 
 /// 自己試験: 辿る DLL を、平らにして写して積む。

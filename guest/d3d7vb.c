@@ -177,7 +177,7 @@ static DWORD peek(SURFACE *surface) {
     return px;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -268,7 +268,7 @@ int WINAPI entry(void) {
     if (vb == NULL) {
         line("no-vb", 1);
         ExitProcess(42);
-        return 0;
+        ExitProcess(0);
     }
     /* Lock — データと大きさ */
     data = NULL;
@@ -284,7 +284,7 @@ int WINAPI entry(void) {
     if (data == NULL) {
         line("no-lock", 1);
         ExitProcess(42);
-        return 0;
+        ExitProcess(0);
     }
     /* 頂点を書く — 描いたら中央が灯る三角形 */
     verts = (TLV *)data;
@@ -456,5 +456,5 @@ int WINAPI entry(void) {
         line("xyz-release", xvbm->vtbl->release(xvbm));
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

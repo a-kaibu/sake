@@ -43,8 +43,8 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
-    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ (`CreateTree` は途中にファイルがあれば) PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: self.files, self.directories, self.spelled
     /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
@@ -52,12 +52,22 @@ impl Namespace for FakeHost {
         let path = path.folded();
         let Some((_, parent)) = path.parts().split_last() else { return Err(StorageError::AccessDenied) };
         let parent = HostPath::new(parent.to_vec());
-        if !self.is_directory(&parent) {
+        let reachable = if change == Change::CreateTree { !self.passes_file(&parent) } else { self.is_directory(&parent) };
+        if !reachable {
             return Err(StorageError::PathNotFound);
         }
         let (file, directory) = (self.files.contains_key(&path), self.is_directory(&path));
         match change {
-            Change::CreateDirectory if file || directory => Err(StorageError::AlreadyExists),
+            Change::CreateDirectory | Change::CreateTree if file || directory => Err(StorageError::AlreadyExists),
+            Change::CreateTree => {
+                let mut above = Vec::new();
+                for part in path.parts() {
+                    above.push(part.clone());
+                    self.directories.insert(HostPath::new(above.clone()));
+                }
+                self.spell(original);
+                Ok(())
+            }
             Change::CreateDirectory => {
                 self.directories.insert(path);
                 self.spell(original);

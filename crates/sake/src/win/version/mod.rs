@@ -3,11 +3,23 @@
 pub mod cases;
 pub(super) mod fileversion;
 mod needs;
+pub(super) mod otherfile;
 
-/// version の状態 (プロセスの [`crate::win::Windows`] の一部)。version の関数は自分の状態を持たず、触れるのはプロセスの核と
-/// 他の DLL への口 (`needs.rs`) だけであることを、空の型で表す。
+/// 読み込み中のファイルの版の情報の問い合わせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct VersionRead {
+    /// 関数の名前。
+    api: &'static str,
+    /// 問い合わせ。
+    query: fileversion::Query,
+}
+
+/// version の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
-pub struct Version;
+pub struct Version {
+    /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと、[`crate::win::Whole::VersionInfo`])。
+    pub(crate) reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
+}
 
 impl crate::win::ctx::DllState for Version {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {

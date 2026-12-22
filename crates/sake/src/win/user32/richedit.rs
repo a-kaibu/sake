@@ -105,7 +105,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
-    if ctx.dll().classes.values().any(|class| class.key == key && class.instance != 0) {
+    if ctx.dll().local.classes.values().any(|class| class.key == key && class.instance != 0) {
         return Err(unsupported(API, User32Case::GlobalClassShadowed));
     }
     let Some(class) = class_named(&key) else {
@@ -208,7 +208,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
-    ctx.dll_mut().metrics.control_created(prepares);
+    ctx.dll_mut().local.metrics.control_created(prepares);
     if let Some(error) = created_error {
         ctx.set_last_error(error)?;
     }

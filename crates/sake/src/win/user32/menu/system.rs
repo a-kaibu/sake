@@ -204,7 +204,7 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
     const API: &str = "SetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => {
             if value == 0 {
@@ -235,7 +235,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
     const API: &str = "GetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll().classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => Ok(Reply::Return(class.icon)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),
