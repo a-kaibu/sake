@@ -162,6 +162,7 @@ impl<'a> Parser<'a> {
                 quants: None,
                 wide: 0,
                 high: 0,
+                side: 8,
                 known: [None; 64],
                 before: [None; 10],
             });
@@ -174,6 +175,7 @@ impl<'a> Parser<'a> {
             lossless: marker & 3 == 3,
             arithmetic: marker > 0xc8,
             parts,
+            unit: 8,
         });
         Ok(())
     }

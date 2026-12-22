@@ -97,6 +97,75 @@ impl Pass {
     }
 }
 
+/// JPEG を縮めて読む割合。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shrink {
+    /// 元の大きさ。
+    Whole,
+    /// 2 分の 1。
+    Half,
+    /// 4 分の 1。
+    Quarter,
+    /// 8 分の 1。
+    Eighth,
+}
+
+impl Shrink {
+    /// 区画の一辺の標本の数。
+    ///
+    /// # 契約
+    /// - 後: 8 を割合で割った数 @kani(jpegs_shrink_by_halves)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self) -> usize)]
+    pub(super) const fn unit(self) -> usize {
+        match self {
+            Shrink::Whole => 8,
+            Shrink::Half => 4,
+            Shrink::Quarter => 2,
+            Shrink::Eighth => 1,
+        }
+    }
+
+    /// `size` の絵を縮めた大きさ。
+    ///
+    /// # 契約
+    /// - 後: 割合で割って切り上げた幅と高さ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Size) -> Size)]
+    pub const fn size(self, size: Size) -> Size {
+        let by = match self {
+            Shrink::Whole => 1,
+            Shrink::Half => 2,
+            Shrink::Quarter => 4,
+            Shrink::Eighth => 8,
+        };
+        Size { width: size.width.div_ceil(by), height: size.height.div_ceil(by) }
+    }
+
+    /// `whole` の絵を `wanted` に縮めるとき、Windows の大きさの変換が JPEG を読む割合。
+    ///
+    /// # 契約
+    /// - 後: 縮めた絵が幅も高さも `wanted` 以上の、一番小さい割合。無ければ元の大きさ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(Size, Size) -> Self)]
+    pub const fn closest(whole: Size, wanted: Size) -> Shrink {
+        if Shrink::Eighth.size(whole).covers(wanted) {
+            Shrink::Eighth
+        } else if Shrink::Quarter.size(whole).covers(wanted) {
+            Shrink::Quarter
+        } else if Shrink::Half.size(whole).covers(wanted) {
+            Shrink::Half
+        } else {
+            Shrink::Whole
+        }
+    }
+}
+
 /// 画素の色の作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Colors {
@@ -138,6 +207,8 @@ struct Part {
     /// 絵の中の区画の横と縦の数。
     wide: usize,
     high: usize,
+    /// 区画の一辺の標本の数。縮めて読むと、細かい部品ほど小さい。
+    side: usize,
     /// 係数ごとの、届いていないビットの数。何も届いていなければ `None`。
     known: [Option<u32>; 64],
     /// 終わりの走査より前の、初めの 10 個の届いていないビットの数。
@@ -167,6 +238,8 @@ struct Frame {
     lossless: bool,
     arithmetic: bool,
     parts: Vec<Part>,
+    /// 一番細かい部品の、区画の一辺の標本の数。
+    unit: usize,
 }
 
 impl Frame {
@@ -202,16 +275,16 @@ enum Stop {
 ///
 /// # 契約
 /// - 拒む: 初めの走査までの見出しの誤りは `Empty`、番地に収まらない大きさは `Unmeasured` @test(broken_jpegs_answer_as_windows)
-/// - 後: 走査の誤りは画素の答えの `Pixels` になる @test(jpegs_match_the_reference) @test(broken_jpegs_answer_as_windows)
+/// - 後: `shrink` に縮めた絵。走査の誤りは画素の答えの `Pixels` になる @test(jpegs_match_the_reference) @test(shrunk_jpegs_match_windows) @test(broken_jpegs_answer_as_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Picture, Unread>)]
-pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
+#[flux_rs::spec(fn(&[u8], Shrink) -> Result<Picture, Unread>)]
+pub(super) fn read(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
     let mut parser = Parser::new(data);
     let Ok(Stop::Scan(scan)) = parser.markers() else { return Err(Fault::Empty.into()) };
     let Some(frame) = parser.frame.take() else { return Err(Fault::Empty.into()) };
-    let frame = laid(frame).ok_or(Fault::Empty)?;
-    let size = Size { width: u32::from(frame.width), height: u32::from(frame.height) };
+    let frame = laid(frame, shrink).ok_or(Fault::Empty)?;
+    let size = shrink.size(Size { width: u32::from(frame.width), height: u32::from(frame.height) });
     let samples = u64::from(size.width).saturating_mul(u64::from(size.height));
     if frame.parts.iter().fold(0_u64, |room, _| room.saturating_add(samples)) > ROOM {
         return Err(Unread::Unmeasured);
@@ -245,11 +318,11 @@ fn resolution(density: Option<(u8, u16, u16)>) -> [f64; 2] {
 ///
 /// # 契約
 /// - 拒む: 大きすぎる辺、8 と 12 と 16 でない精度、10 個を超える部品、1 から 4 でない細かさは `None` @test(broken_jpegs_answer_as_windows)
-/// - 後: 部品ごとに、絵を覆う区画の数 @test(jpegs_match_the_reference)
+/// - 後: 部品ごとに、絵を覆う区画の数と、区画の一辺の標本の数。粗い部品は、縦も横も割り切れるだけ大きく読む @test(jpegs_match_the_reference) @test(shrunk_jpegs_match_windows)
 ///
 /// 篩型で絞らない: 見出しはどの値でも (拒む)
-#[flux_rs::spec(fn(Frame) -> Option<Frame>)]
-fn laid(mut frame: Frame) -> Option<Frame> {
+#[flux_rs::spec(fn(Frame, Shrink) -> Option<Frame>)]
+fn laid(mut frame: Frame, shrink: Shrink) -> Option<Frame> {
     if frame.width > LARGEST || frame.height > LARGEST || frame.parts.len() > UNIT {
         return None;
     }
@@ -259,11 +332,27 @@ fn laid(mut frame: Frame) -> Option<Frame> {
     }
     let (across, down) = frame.finest();
     let (width, height) = (usize::from(frame.width), usize::from(frame.height));
+    frame.unit = shrink.unit();
     for part in &mut frame.parts {
+        part.side = frame.unit;
+        while part.side < 8 && fits_twice(across.wrapping_mul(frame.unit), part.across.wrapping_mul(part.side)) && fits_twice(down.wrapping_mul(frame.unit), part.down.wrapping_mul(part.side)) {
+            part.side = part.side.wrapping_mul(2);
+        }
         part.wide = width.saturating_mul(part.across).div_ceil(across.saturating_mul(8));
         part.high = height.saturating_mul(part.down).div_ceil(down.saturating_mul(8));
     }
     Some(frame)
+}
+
+/// `whole` が `part` の二倍で割り切れるか。
+///
+/// # 契約
+/// - 後: 部品の区画を二倍に大きく読んでも、絵を割り切れるなら真 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (0 では割り切れない)
+#[flux_rs::spec(fn(usize, usize) -> bool)]
+const fn fits_twice(whole: usize, part: usize) -> bool {
+    whole.is_multiple_of(part.saturating_mul(2))
 }
 
 impl Parser<'_> {

@@ -19,6 +19,8 @@ pub(super) struct Extent {
     /// 標本一つの、画素の横と縦の数。
     pub(super) across: usize,
     pub(super) down: usize,
+    /// 近い標本を混ぜて広げるか。
+    pub(super) blend: bool,
 }
 
 impl Plane {
@@ -40,12 +42,12 @@ impl Plane {
     /// 画素の `y` 行目の、`width` 画素に広げた標本。
     ///
     /// # 契約
-    /// - 後: 横か縦に 2 倍の部品は近い標本を 3 対 1 で混ぜ、ほかは標本を繰り返す。幅が 2 以下の横に 2 倍の部品も繰り返す @test(jpegs_match_the_reference)
+    /// - 後: 横か縦に 2 倍の部品は近い標本を 3 対 1 で混ぜ、ほかは標本を繰り返す。幅が 2 以下の横に 2 倍の部品と、`blend` でない部品も繰り返す @test(jpegs_match_the_reference)
     ///
     /// 篩型で絞らない: 番目はどの値でも
     #[flux_rs::spec(fn(&Self, Extent, usize, usize) -> Vec<u8>)]
     pub(super) fn spread(&self, extent: Extent, y: usize, width: usize) -> Vec<u8> {
-        let Extent { width: held, height, across, down } = extent;
+        let Extent { width: held, height, across, down, blend } = extent;
         let last = height.saturating_sub(1);
         let at = y.checked_div(down).unwrap_or(0);
         let below = !y.is_multiple_of(2);
@@ -55,17 +57,17 @@ impl Plane {
         let mut out: Vec<u8> = Vec::with_capacity(width.saturating_add(across));
         match (across, down) {
             (1, 1) => out.extend_from_slice(&near),
-            (1, 2) => {
+            (1, 2) if blend => {
                 let half = if below { 2 } else { 1 };
                 for sum in blended(&near, &far) {
                     out.push(mixed(sum, half, 2));
                 }
             }
-            (2, 1) if held > 2 => {
+            (2, 1) if blend && held > 2 => {
                 let sums: Vec<u32> = near.iter().copied().map(u32::from).collect();
                 doubled(&sums, (2, 1, 2), &mut out);
             }
-            (2, 2) if held > 2 => {
+            (2, 2) if blend && held > 2 => {
                 doubled(&blended(&near, &far), (4, 8, 7), &mut out);
             }
             _ => {

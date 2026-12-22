@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Container, Picture, Reads, Rect};
+use sake_image::{Container, Picture, Reads, Rect, Shrink, Size};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
@@ -172,7 +172,50 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Way) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, way: Way) -> Result<Rows, Halt> {
     caught_up(ctx, api, this, rect, way)?;
-    let shot = shot(ctx, api, this)?;
+    drawn(shot(ctx, api, this)?, rect)
+}
+
+/// 縮めて読んだ JPEG の絵の矩形の画素を読む。
+///
+/// # 契約
+/// - 前: `rect` は縮めた絵に収まる空でない矩形 @caller
+/// - 拒む: [`rows`] と同じ
+/// - 後: 縮めた絵の、詰めた行の画素 @test(sake::guests wicshrink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを読んだ後で断る
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Shrink) -> Result<Rows, Halt>)]
+pub(super) fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
+    let decoding = framed(ctx, api, this)?.0;
+    let whole = picture(decoding, 0).ok_or(state("デコーダーの絵"))?.size;
+    let held = decoding.shrunk.iter().find(|(at, _)| *at == shrink).map(|(_, shot)| Rc::clone(shot));
+    let data = Rc::clone(&decoding.data);
+    // 元の大きさの、読む行を覆う行。
+    let small = shrink.size(whole).height;
+    let first = if rect.y == 0 { 0 } else { whole.height.saturating_sub(1).min(1) };
+    let below = if rect.y.saturating_add(rect.size.height) >= small { whole.height } else { whole.height.saturating_sub(1).max(first.saturating_add(1)) };
+    caught_up(ctx, api, this, Rect { x: 0, y: first, size: Size { width: whole.width, height: below.saturating_sub(first) } }, Way::Shrunk)?;
+    let shot = if let Some(shot) = held {
+        shot
+    } else {
+        let shot = Rc::new(sake_image::shrunk(&data, shrink).map_err(|_| state("一度読めた JPEG"))?);
+        settle(ctx, api, this)?.shrunk.push((shrink, Rc::clone(&shot)));
+        shot
+    };
+    drawn(&shot, rect)
+}
+
+/// 絵の矩形の画素。
+///
+/// # 契約
+/// - 前: `rect` は絵に収まる空でない矩形 @caller
+/// - 拒む: 画素の壊れたファイルは [`faulted`]
+/// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 絵はどれでも (写すだけ)
+#[flux_rs::spec(fn(&Picture, Rect) -> Result<Rows, Halt>)]
+fn drawn(shot: &Picture, rect: Rect) -> Result<Rows, Halt> {
     let format = shot.format;
     let held = shot.pixels.as_ref().map_err(|fault| faulted(*fault))?;
     let row = source::row_len(format, rect.size.width)?;
@@ -200,7 +243,11 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
     let shot = picture(decoding, number).ok_or(state("デコーダーの絵"))?;
     let (reads, height, container) = (shot.reads, shot.size.height, decoding.file.container);
     let below = rect.y.saturating_add(rect.size.height);
-    let mixed = way == Way::Mixed && rect.size.height > 1;
+    let mixed = match way {
+        Way::Straight => false,
+        Way::Mixed => rect.size.height > 1,
+        Way::Shrunk => true,
+    };
     let turn = turn_of(decoding.copied.get(&number).copied(), rect.y, mixed);
     let (reader, all) = (decoding.reader, below == height);
     let len = decoding.data.len();

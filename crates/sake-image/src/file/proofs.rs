@@ -1,6 +1,7 @@
 //! 絵のファイルの読み方の Kani の証明。
 
-use super::{Fault, Reads};
+use super::{Fault, Reads, Shrink};
+use crate::Size;
 use super::bmp::{Header, field};
 use super::inflate::{Bits, Stop};
 use super::png::{nearest, place};
@@ -129,4 +130,26 @@ fn picture_lines_are_apart() {
         assert!(end.max(past) <= u64::from(first) + u64::from(stride) * u64::from(height));
     }
     assert_eq!(Reads::Once.line(a), None);
+}
+
+/// 全ての大きさで: 縮めた絵は割合で割って切り上げた大きさで、選ぶ割合は求める大きさに足りる一番小さいもの。
+#[kani::proof]
+#[kani::unwind(2)]
+fn jpegs_shrink_by_halves() {
+    const ALL: [Shrink; 4] = [Shrink::Eighth, Shrink::Quarter, Shrink::Half, Shrink::Whole];
+    let any = || Size { width: kani::any(), height: kani::any() };
+    let (whole, wanted) = (any(), any());
+    let at: usize = kani::any();
+    kani::assume(at < ALL.len());
+    let small = ALL[at].size(whole);
+    let by = 8_u32 >> at;
+    assert!(u64::from(small.width) * u64::from(by) >= u64::from(whole.width));
+    assert!(small.width == 0 || u64::from(small.width - 1) * u64::from(by) < u64::from(whole.width));
+    assert!(ALL[at].unit() == 1 << at);
+    let chosen = Shrink::closest(whole, wanted);
+    // 選んだ割合は足りる。足りる割合が無ければ元の大きさ。
+    assert!(chosen == Shrink::Whole || chosen.size(whole).covers(wanted));
+    if small.covers(wanted) {
+        assert!(chosen.unit() <= ALL[at].unit());
+    }
 }

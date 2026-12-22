@@ -4,14 +4,16 @@
 //! - 一度だけ初期化でき、断った初期化は何も残さない。知らない補間を断ったときだけは、答えるはずだった形式を GetPixelFormat が答える。
 //! - 索引の源のパレットは初期化のときに写し、源の画素と解像度は後から読む。パレットは答えない。
 //! - 三次の二つの補間は、前の CopyPixels の行の計算を使い回す ([`Before`])。
+//! - JPEG の絵は、答えの大きさに足りる一番小さい 1/8・1/4・1/2 に縮めて読んでから計算する (guest/wicshrink.golden)。
 //! - CopyPixels の拒み方は切り抜きと同じ。
 
 use std::rc::Rc;
 
-use sake_image::{Format, Interpolation, Rect, ScaleRefused, Scaler, Size};
+use sake_image::{Format, Interpolation, Rect, ScaleRefused, Scaler, Shrink, Size};
 
 use super::cases::WindowscodecsCase;
 use super::converter::source_palette;
+use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
 use super::rules::{self, Kind, Refusal};
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
@@ -107,6 +109,8 @@ pub(in crate::win) struct Scaling {
     kind: Kind,
     /// 答える形式が源の形式と違うか。
     converts: bool,
+    /// 源を読む割合。JPEG の絵だけは、答えの大きさに足りるまで縮めて読む。
+    pub(super) shrink: Shrink,
     /// 計算。
     pub(super) scaler: Rc<Scaler>,
     /// 前に読んだ源の画素。
@@ -165,8 +169,9 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     rules::scaled(facts.format.bits(), target)?;
     let palette = source_palette(ctx, API, under, facts.format)?;
     let mode = interpolation(mode);
+    let shrink = if frame::is_jpeg(ctx, under) { Shrink::closest(facts.size, target) } else { Shrink::Whole };
     let known = mode.unwrap_or(Interpolation::Nearest);
-    let scaler = Scaler::new(known, facts.format, palette.as_ref(), facts.size, target).map_err(|refused| scaler_case(API, refused))?;
+    let scaler = Scaler::new(known, facts.format, palette.as_ref(), shrink.size(facts.size), target).map_err(|refused| scaler_case(API, refused))?;
     if let Err(refused) = mode {
         *object_mut(ctx, API, this)? = Object::Scaler(State::Refused(scaler.format()));
         return Err(refused.into());
@@ -176,7 +181,7 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
         Interpolation::Nearest | Interpolation::Linear | Interpolation::Fant => Before::Unused,
         Interpolation::Cubic | Interpolation::HighQualityCubic => Before::Nothing,
     };
-    let scaling = Scaling { source: under, kind, converts: scaler.format() != facts.format, scaler: Rc::new(scaler), before };
+    let scaling = Scaling { source: under, kind, converts: scaler.format() != facts.format, shrink, scaler: Rc::new(scaler), before };
     for held in scaling.holds() {
         retain(ctx, API, held)?;
     }

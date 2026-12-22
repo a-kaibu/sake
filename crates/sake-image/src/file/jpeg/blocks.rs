@@ -74,14 +74,109 @@ fn settle(value: i32, bits: u32) -> i16 {
     i16::from_le_bytes([low, high])
 }
 
-/// 一つの区画の標本 (行の順)。
+/// 一辺が `side` の標本に縮めた一つの区画 (8 個おきの行の順)。
+///
+/// # 契約
+/// - 後: 一辺が 8 なら [`full`]、4 と 2 と 1 なら低い係数だけから作る標本。余りは 128 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: 係数はどの値でも
+#[flux_rs::spec(fn(&Block, &Quants, usize) -> [u8; 64])]
+pub(super) fn samples(block: &Block, quants: &Quants, side: usize) -> [u8; 64] {
+    let (turned, near): (fn([i16; 8]) -> [i32; 8], u32) = match side {
+        4 => (halved, 1),
+        2 => (quartered, 2),
+        1 => {
+            // 直流だけ。
+            let level = block.first().copied().unwrap_or(0).wrapping_mul(quants.first().copied().unwrap_or(0).cast_signed());
+            return [sample(settle(i32::from(level), 3)); 64];
+        }
+        _ => return full(block, quants),
+    };
+    let mut whole = [0_i16; 64];
+    for ((to, &coefficient), &quant) in whole.iter_mut().zip(block).zip(quants) {
+        *to = coefficient.wrapping_mul(quant.cast_signed());
+    }
+    let mut columns = [[0_i16; 8]; 8];
+    for x in 0..8 {
+        let mut column = [0_i16; 8];
+        for (to, row) in column.iter_mut().zip(whole.as_chunks::<8>().0) {
+            *to = row.get(x).copied().unwrap_or(0);
+        }
+        for (row, value) in columns.iter_mut().zip(turned(column)).take(side) {
+            if let Some(to) = row.get_mut(x) {
+                *to = settle(value, 11_u32.wrapping_add(near));
+            }
+        }
+    }
+    let mut out = [128_u8; 64];
+    for (to, row) in out.as_chunks_mut::<8>().0.iter_mut().zip(columns).take(side) {
+        for (to, value) in to.iter_mut().zip(turned(row)).take(side) {
+            *to = sample(settle(value, 18_u32.wrapping_add(near)));
+        }
+    }
+    out
+}
+
+/// 128 を足して 8 ビットに挟んだ標本。
+///
+/// # 契約
+/// - 後: 標本の範囲に収まる値 @test(jpegs_match_the_reference)
+///
+/// 篩型で絞らない: 値はどれでも
+#[flux_rs::spec(fn(i16) -> u8)]
+fn sample(value: i16) -> u8 {
+    let [low, ..] = value.clamp(-128, 127).wrapping_add(128).to_le_bytes();
+    low
+}
+
+/// 8 個の係数から 4 個の値を作る一次元の逆変換。5 個目の係数は使わない。結果は 14 ビットの固定小数点のまま。
+///
+/// # 契約
+/// - 後: 初めの 4 個の値。余りは 0 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: 係数はどの値でも (折り返す)
+#[flux_rs::spec(fn([i16; 8]) -> [i32; 8])]
+fn halved([c0, c1, c2, c3, _, c5, c6, c7]: [i16; 8]) -> [i32; 8] {
+    let sum = i32::from(c0).wrapping_shl(14);
+    let even = weighed([(c2, 15137), (c6, -6270), (0, 0), (0, 0)]);
+    let inner = weighed([(c7, -1730), (c5, 11893), (c3, -17799), (c1, 8697)]);
+    let outer = weighed([(c7, -4176), (c5, -4926), (c3, 7373), (c1, 20995)]);
+    let (top, middle) = (sum.wrapping_add(even), sum.wrapping_sub(even));
+    [top.wrapping_add(outer), middle.wrapping_add(inner), middle.wrapping_sub(inner), top.wrapping_sub(outer), 0, 0, 0, 0]
+}
+
+/// 8 個の係数から 2 個の値を作る一次元の逆変換。直流と奇数番目の係数だけを使う。結果は 15 ビットの固定小数点のまま。
+///
+/// # 契約
+/// - 後: 初めの 2 個の値。余りは 0 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: 係数はどの値でも (折り返す)
+#[flux_rs::spec(fn([i16; 8]) -> [i32; 8])]
+fn quartered([c0, c1, _, c3, _, c5, _, c7]: [i16; 8]) -> [i32; 8] {
+    let sum = i32::from(c0).wrapping_shl(15);
+    let odd = weighed([(c7, -5906), (c5, 6967), (c3, -10426), (c1, 29692)]);
+    [sum.wrapping_add(odd), sum.wrapping_sub(odd), 0, 0, 0, 0, 0, 0]
+}
+
+/// 係数と重みの積の和。
+///
+/// # 契約
+/// - 後: 32 ビットで折り返した和 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: 係数はどの値でも (折り返す)
+#[flux_rs::spec(fn([(i16, i32); 4]) -> i32)]
+fn weighed(parts: [(i16, i32); 4]) -> i32 {
+    parts.into_iter().fold(0_i32, |sum, (value, by)| sum.wrapping_add(i32::from(value).wrapping_mul(by)))
+}
+
+/// 元の大きさの一つの区画の標本 (行の順)。
 ///
 /// # 契約
 /// - 後: 量子化を戻し、縦、横の順に逆変換して 128 を足し、8 ビットに挟んだ標本 @test(jpegs_match_the_reference)
 ///
 /// 篩型で絞らない: 係数はどの値でも
 #[flux_rs::spec(fn(&Block, &Quants) -> [u8; 64])]
-pub(super) fn samples(block: &Block, quants: &Quants) -> [u8; 64] {
+fn full(block: &Block, quants: &Quants) -> [u8; 64] {
     let mut whole = [0_i16; 64];
     for ((to, &coefficient), &quant) in whole.iter_mut().zip(block).zip(quants) {
         *to = coefficient.wrapping_mul(quant.cast_signed());
@@ -107,10 +202,7 @@ pub(super) fn samples(block: &Block, quants: &Quants) -> [u8; 64] {
     }
     let mut out = [0_u8; 64];
     for (to, row) in out.as_chunks_mut::<8>().0.iter_mut().zip(columns) {
-        *to = turn(row).map(|value| {
-            let sample = settle(value, 18).clamp(-128, 127).wrapping_add(128);
-            sample.to_le_bytes()[0]
-        });
+        *to = turn(row).map(|value| sample(settle(value, 18)));
     }
     out
 }

@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 
 use crate::{Format, Palette, Size};
 
+pub use self::jpeg::Shrink;
 pub use self::reach::{Extras, Reads};
 
 /// 絵のファイルの入れ物。
@@ -158,6 +159,18 @@ pub struct File {
     pub extras: Extras,
 }
 
+/// JPEG を縮めて読む。
+///
+/// # 契約
+/// - 拒む: [`File::read`] と同じ @test(broken_jpegs_answer_as_windows)
+/// - 後: `shrink` に縮めた絵 @test(shrunk_jpegs_match_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+#[flux_rs::spec(fn(&[u8], Shrink) -> Result<Picture, Unread>)]
+pub fn shrunk(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
+    jpeg::read(data, shrink)
+}
+
 impl File {
     /// ファイルを読む。
     ///
@@ -179,7 +192,7 @@ impl File {
             let rest = reach::first_block(data.len(), pictures.len() == 1);
             Ok(File { container: Container::Gif, pictures, palette, rest, extras: Extras::default() })
         } else if data.starts_with(jpeg::SIGNATURE) {
-            let pictures = vec![jpeg::read(data)?];
+            let pictures = vec![jpeg::read(data, Shrink::Whole)?];
             let (extras, scan) = Extras::of_jpeg(data);
             let rest = reach::first_block(data.len(), scan <= reach::BLOCK);
             Ok(File { container: Container::Jpeg, pictures, palette: None, rest, extras })

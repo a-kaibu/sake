@@ -78,7 +78,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self))]
     pub(super) fn lay(&mut self) {
         for (part, plane) in self.frame.parts.iter().zip(&mut self.planes) {
-            plane.stride = part.wide.saturating_mul(8);
+            plane.stride = part.wide.saturating_mul(part.side);
             self.grids.push(Grid { stride: part.wide.next_multiple_of(part.across.max(1)), rows: Vec::new() });
         }
     }
@@ -148,7 +148,7 @@ impl State {
             let Some(quants) = &part.quants else { continue };
             let start = line.wrapping_mul(part.down);
             for row in grid.rows.iter_mut().skip(start) {
-                strip(row, quants, part.wide, plane);
+                strip(row, quants, (part.wide, part.side), plane);
                 *row = Vec::new();
             }
         }
@@ -195,7 +195,7 @@ impl State {
                             blocks::smooth(block, &levels, quants, &latest);
                         }
                     }
-                    strip(&blocks, quants, part.wide, plane);
+                    strip(&blocks, quants, (part.wide, part.side), plane);
                 }
             }
         }
@@ -226,13 +226,15 @@ impl State {
     #[flux_rs::spec(fn(&Self, Colors) -> Rows)]
     pub(super) fn rows(&self, colors: Colors) -> Rows {
         let (across, down) = self.frame.finest();
-        let (width, height) = (usize::from(self.frame.width), usize::from(self.frame.height));
+        let unit = self.frame.unit;
+        let [width, height] = [self.frame.width, self.frame.height].map(|side| usize::from(side).saturating_mul(unit).div_ceil(8));
         let mut rows = Rows::new(samples::pixels(colors, &vec![vec![128; width]; self.frame.parts.len()]));
         let extents: Vec<Extent> = self.frame.parts.iter().map(|part| Extent {
-            width: width.saturating_mul(part.across).div_ceil(across),
-            height: height.saturating_mul(part.down).div_ceil(down),
-            across: across.checked_div(part.across).unwrap_or(1),
-            down: down.checked_div(part.down).unwrap_or(1),
+            width: usize::from(self.frame.width).saturating_mul(part.across.saturating_mul(part.side)).div_ceil(across.saturating_mul(8)),
+            height: usize::from(self.frame.height).saturating_mul(part.down.saturating_mul(part.side)).div_ceil(down.saturating_mul(8)),
+            across: across.saturating_mul(unit).checked_div(part.across.saturating_mul(part.side)).unwrap_or(1),
+            down: down.saturating_mul(unit).checked_div(part.down.saturating_mul(part.side)).unwrap_or(1),
+            blend: unit > 1,
         }).collect();
         // 標本のある行と、混ぜる隣の行まで。
         let held = self.planes.iter().zip(&extents).map(|(plane, extent)| {
@@ -249,18 +251,18 @@ impl State {
 /// 区画の一行の標本を足す。
 ///
 /// # 契約
-/// - 後: 標本が `wide` 個の区画の 8 行だけ増える @test(jpegs_match_the_reference)
+/// - 後: 標本が `wide` 個の区画の、一辺の標本の数の行だけ増える @test(jpegs_match_the_reference)
 /// - 変える: plane
 ///
 /// 篩型で絞らない: 区画はどの値でも
-#[flux_rs::spec(fn(&[Block], &Quants, usize, &mut Plane))]
-fn strip(blocks: &[Block], quants: &Quants, wide: usize, plane: &mut Plane) {
+#[flux_rs::spec(fn(&[Block], &Quants, (usize, usize), &mut Plane))]
+fn strip(blocks: &[Block], quants: &Quants, (wide, side): (usize, usize), plane: &mut Plane) {
     let start = plane.samples.len();
-    plane.samples.resize(start.saturating_add(wide.saturating_mul(64)), 128);
+    plane.samples.resize(start.saturating_add(wide.saturating_mul(side).saturating_mul(side)), 128);
     for (column, block) in blocks.iter().enumerate().take(wide) {
-        let rows = plane.samples.get_mut(start..).unwrap_or(&mut []).chunks_exact_mut(wide.saturating_mul(8));
-        for (to, from) in rows.zip(blocks::samples(block, quants).as_chunks::<8>().0) {
-            if let Some(to) = to.as_chunks_mut::<8>().0.get_mut(column) {
+        let rows = plane.samples.get_mut(start..).unwrap_or(&mut []).chunks_exact_mut(wide.saturating_mul(side).max(1));
+        for (to, from) in rows.zip(blocks::samples(block, quants, side).as_chunks::<8>().0) {
+            for (to, from) in to.iter_mut().skip(column.saturating_mul(side)).take(side).zip(from) {
                 *to = *from;
             }
         }

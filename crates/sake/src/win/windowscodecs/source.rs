@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Format, Palette, Rect, Size};
+use sake_image::{Format, Palette, Rect, Shrink, Size};
 
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
@@ -23,6 +23,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
+use crate::win::ole32::com::S_OK;
 use crate::win::state;
 
 /// 源の大きさ・形式・解像度。
@@ -143,6 +144,8 @@ pub(super) enum Way {
     Straight,
     /// 上に載る物が決める、測っていない順に。
     Mixed,
+    /// 縮めて。矩形は元の大きさでの、読む所を覆う行。
+    Shrunk,
 }
 
 /// 詰めた行の画素。
@@ -223,11 +226,12 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         }
         Object::Scaler(scaling) => {
             let scaling = scaling.ready()?;
-            let (source, scaler, before) = (scaling.source, Rc::clone(&scaling.scaler), scaling.before.clone());
+            let (source, shrink, scaler, before) = (scaling.source, scaling.shrink, Rc::clone(&scaling.scaler), scaling.before.clone());
             let part = scaler.part(rect).ok_or(Refusal::InvalidArgument)?;
-            let read = rows(ctx, api, source, part.reads(), Way::Mixed)?.bytes;
+            let mut under = |at: Rect| if shrink == Shrink::Whole { rows(ctx, api, source, at, Way::Mixed) } else { frame::shrunk(ctx, api, source, at, shrink) };
+            let read = under(part.reads())?.bytes;
             if let Before::Read(at, bytes) = before
-                && rows(ctx, api, source, at, Way::Mixed)?.bytes != *bytes
+                && under(at)?.bytes != *bytes
             {
                 return Err(unsupported(api, WindowscodecsCase::ChangedSource).into());
             }
@@ -426,14 +430,19 @@ pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Si
 ///
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 後: 出力先の NULL は E_INVALIDARG (JPEG の絵だけは何も書かずに S_OK)、初期化していない物は [`facts`] の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (u32, Va, Va)) -> Result<Reply, End> {
-    settled(given(width).and(given(height)).and_then(|()| facts(ctx, "IWICBitmapSource::GetSize", this)).and_then(|facts| {
+    const API: &str = "IWICBitmapSource::GetSize";
+    if frame::is_jpeg(ctx, this) && (width.get() == 0 || height.get() == 0) {
+        frame::shot(ctx, API, this)?;
+        return Ok(Reply::Return(S_OK));
+    }
+    settled(given(width).and(given(height)).and_then(|()| facts(ctx, API, this)).and_then(|facts| {
         write(ctx, width, &facts.size.width.to_le_bytes())?;
         write(ctx, height, &facts.size.height.to_le_bytes())
     }))

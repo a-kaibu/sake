@@ -78,6 +78,18 @@ impl Size {
     pub const fn full(self) -> Rect {
         Rect { x: 0, y: 0, size: self }
     }
+
+    /// 幅も高さも `other` 以上か。
+    ///
+    /// # 契約
+    /// - 後: `other` の絵が収まれば真 @kani(jpegs_shrink_by_halves)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Self) -> bool)]
+    pub const fn covers(self, other: Size) -> bool {
+        self.width >= other.width && self.height >= other.height
+    }
 }
 
 /// 裏返すなら、長さ `length` の中の `start` から `count` 個の範囲を端から端へ移した始まり。

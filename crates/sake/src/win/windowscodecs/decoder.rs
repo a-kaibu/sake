@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use sake_image::{Container, Fault, File, Unread};
+use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
 
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
@@ -118,6 +118,8 @@ pub(in crate::win) struct Decoding {
     pub(super) copied: BTreeMap<u32, Progress>,
     /// PNG の画素を広げる置き場を取ったか。
     pub(super) roomy: bool,
+    /// 縮めて読んだ JPEG の絵。
+    pub(super) shrunk: Vec<(Shrink, Rc<Picture>)>,
     /// JPEG の色のプロファイルを探したか。
     pub(super) profiled: bool,
 }
@@ -241,7 +243,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;
-    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, profiled: false })
+    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false })
 }
 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。
