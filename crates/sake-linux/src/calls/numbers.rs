@@ -229,6 +229,7 @@ impl FileCall {
             56 => FileCall::OpenAt,
             57 => FileCall::Close,
             59 => FileCall::PipeWith,
+            61 => FileCall::ListWide,
             62 => FileCall::Seek,
             67 => FileCall::ReadAt,
             68 => FileCall::WriteAt,
