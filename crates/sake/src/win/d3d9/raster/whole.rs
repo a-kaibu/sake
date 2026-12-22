@@ -73,6 +73,12 @@ pub(super) fn layer(source: u8, under: u8, alpha: u8, fades: bool) -> u8 {
 #[flux_rs::spec(fn([u8; _], Blend, [u8; _]) -> [u8; _])]
 pub(super) fn layered(source: Channels<u8>, blend: Blend, under: Channels<u8>) -> Channels<u8> {
     let [_, _, _, alpha] = source;
+    // 透けない色と透明な色の混ぜは、混ぜる前の値のまま ([`layer`])。絵のほとんどの画素。
+    match (blend, alpha) {
+        (Blend::Over, u8::MAX) => return source,
+        (Blend::Over | Blend::Glow, 0) => return under,
+        (Blend::Over | Blend::Glow | Blend::Replace | Blend::Sum, _) => {}
+    }
     let mut made = source;
     for (made, under) in made.iter_mut().zip(under) {
         *made = match blend {

@@ -77,6 +77,40 @@ impl Dye {
     }
 }
 
+/// テクセルの値の全てについて、[`Dye::on`] の答えを 8 ビットへ丸めた表。四つの値は互いに依らないので、値ごとに引ける。
+#[derive(Debug)]
+struct Dyed([Channels<u8>; 256]);
+
+impl Dyed {
+    /// `dye` の表。
+    ///
+    /// # 契約
+    /// - 後: 番号の値だけの標本に `dye` を掛けて [`blended`] で置き換えた値の並び @test(dyed_texels_match_the_single_precision_colors)
+    ///
+    /// 篩型で絞らない: 色はどの値でも (掛けて足すだけ)
+    #[flux_rs::spec(fn(&Dye) -> Self)]
+    fn new(dye: &Dye) -> Self {
+        let mut table = [[0; 4]; 256];
+        for (value, made) in (0..=u8::MAX).zip(&mut table) {
+            *made = blended(dye.on(shares([value; 4])), Blend::Replace, [0; 4]);
+        }
+        Dyed(table)
+    }
+
+    /// テクセル `texel` の色。
+    ///
+    /// # 契約
+    /// - 後: [`Dye::on`] の色を 8 ビットへ丸めた値 @test(dyed_texels_match_the_single_precision_colors)
+    ///
+    /// 篩型で絞らない: 値はどれも 8 ビット
+    #[flux_rs::spec(fn(&Self, [u8; _]) -> [u8; _])]
+    fn color(&self, [blue, green, red, alpha]: Channels<u8>) -> Channels<u8> {
+        let row = |value: u8| self.0.get(usize::from(value)).copied().unwrap_or_default();
+        let ([blue, _, _, _], [_, green, _, _], [_, _, red, _], [_, _, _, alpha]) = (row(blue), row(green), row(red), row(alpha));
+        [blue, green, red, alpha]
+    }
+}
+
 /// 8 ビットの値の、1 を全てとする単精度の割合。
 ///
 /// # 契約
@@ -262,6 +296,11 @@ impl Canvas<'_> {
     #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>))]
     pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade<'_>, blend: Blend, floor: Option<u8>) {
         let source = Source::of(shade, triangle, self.width);
+        let dyed = match &source {
+            Source::Texture { dye, .. } if self.alpha => Some(Dyed::new(dye)),
+            Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_) => None,
+        };
+        let least = floor.unwrap_or(0);
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
         let rows = within(triangle.rows(i64::from(self.height)), self.clip.top, self.clip.bottom);
         let stride = host_len(u32::from(self.width));
@@ -269,26 +308,31 @@ impl Canvas<'_> {
         for (line, y) in lines.skip(rows.start).take(rows.len()) {
             let span = within(triangle.span(i64::from(y), i64::from(self.width)), self.clip.left, self.clip.right);
             let texels = source.line(y);
-            // アルファのある描く先は、元の色を先に 8 ビットにする。
-            let first = if self.alpha { Blend::Replace } else { blend };
-            for (x, pixel) in (0..self.width).zip(line).skip(span.start).take(span.len()) {
-                let under = *pixel;
-                let made = match texels.and_then(|line| Some((line.dye, line.texel(x)?))) {
-                    Some((dye, texel)) if dye.tint == [u8::MAX; 4] => whole::paint(dye, texel, first, under),
-                    // 色を掛けた値の混ぜは、整数の計算とまれに違う。
-                    Some((dye, texel)) => blended(dye.on(shares(texel)), first, under),
-                    None => source.painted(x, y, first, under),
-                };
-                let [_, _, _, own] = made;
-                if floor.is_some_and(|least| own < least) {
-                    continue;
+            let pixels = (0..self.width).zip(line).skip(span.start).take(span.len());
+            if self.alpha {
+                // 元の色を先に 8 ビットにする。
+                for (x, pixel) in pixels {
+                    let under = *pixel;
+                    let made = match dyed.as_ref().and_then(|dyed| Some(dyed.color(texels?.texel(x)?))) {
+                        Some(made) => made,
+                        None => source.painted(x, y, Blend::Replace, under),
+                    };
+                    let [_, _, _, own] = made;
+                    if own >= least {
+                        *pixel = whole::layered(made, blend, under);
+                    }
                 }
-                *pixel = if self.alpha {
-                    whole::layered(made, blend, under)
-                } else {
-                    let [blue, green, red, _] = made;
-                    [blue, green, red, 0]
+                continue;
+            }
+            for (x, pixel) in pixels {
+                let under = *pixel;
+                let [blue, green, red, _] = match texels.and_then(|line| Some((line.dye, line.texel(x)?))) {
+                    Some((dye, texel)) if dye.tint == [u8::MAX; 4] => whole::paint(dye, texel, blend, under),
+                    // 色を掛けた値の混ぜは、整数の計算とまれに違う。
+                    Some((dye, texel)) => blended(dye.on(shares(texel)), blend, under),
+                    None => source.painted(x, y, blend, under),
                 };
+                *pixel = [blue, green, red, 0];
             }
         }
     }
@@ -427,7 +471,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{Blend, Channels, Corner, Dye, Triangle, blended, shares, whole};
+    use super::{Blend, Channels, Corner, Dye, Dyed, Triangle, blended, shares, whole};
 
     /// 端数の無いテクセルの整数の計算は、単精度の計算と同じ値。
     #[test]
@@ -443,6 +487,22 @@ mod tests {
                         let under = [low, low.reverse_bits(), !low, alpha];
                         assert_eq!(whole::paint(&dye, texel, blend, under), blended(dye.on(shares(texel)), blend, under), "{dye:?} {texel:?} {blend:?} {under:?}");
                     }
+                }
+            }
+        }
+    }
+
+    /// 値ごとの表の色は、四つの値を一度に求めた色と同じ値。
+    #[test]
+    fn dyed_texels_match_the_single_precision_colors() {
+        for seed in 0..=u8::MAX {
+            let mixed = [seed, seed.rotate_left(3), !seed, seed.reverse_bits()];
+            for (glow, alpha) in [([0; 4], None), ([seed.reverse_bits(), 9, seed, 0], None), ([0; 4], Some(seed))] {
+                let dye = Dye { tint: mixed, glow, alpha };
+                let table = Dyed::new(&dye);
+                for value in 0..=u8::MAX {
+                    let texel = [value, value.reverse_bits(), !value, value.rotate_left(5)];
+                    assert_eq!(table.color(texel), blended(dye.on(shares(texel)), Blend::Replace, [0; 4]), "{dye:?} {texel:?}");
                 }
             }
         }
