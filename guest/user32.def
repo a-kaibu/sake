@@ -17,6 +17,7 @@ CharUpperBuffA@8
 CharUpperW@4
 CheckMenuItem@12
 ClientToScreen@8
+ClipCursor@4
 CopyAcceleratorTableA@12
 CopyRect@8
 CreateCursor@28
@@ -41,6 +42,7 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FrameRect@12
+GetActiveWindow@0
 GetAsyncKeyState@4
 GetCapture@0
 GetClassInfoA@12

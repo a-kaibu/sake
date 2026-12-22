@@ -197,6 +197,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         drawn: false,
         size_pending: false,
         caption_icons_asked: false,
+        ime_status_open: false,
         props: Vec::new(),
         menu: None,
         title_icons: super::title_icons::TitleIcons::default(),

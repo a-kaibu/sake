@@ -130,6 +130,16 @@
 - GetDlgItem の無い番号は ERROR_CONTROL_ID_NOT_FOUND (0x58D)。SetDlgItemTextA は子があれば最後のエラーを 0 にする。
 - EndDialog は呼ぶたびに WM_WINDOWPOSCHANGING (旗 0x97、後ろ 0) を送って TRUE、最後のエラーは変えない。
 
+## モーダルのダイアログの表示・クリック・隠れた窓の置き直し (guest/dxmenu.golden・dxclick.golden・dxutwin.golden、808 と CI の Windows、体験版 4907)
+
+- WM_INITDIALOG の後も終わっていないダイアログは、メッセージの列が空になったときに見せる: DM_GETDEFID、WM_CHANGEUISTATE、
+  WM_SHOWWINDOW、WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED の順
+- ボタンの上の左の押しは、ボタンが捕まえて押した見かけになる。中で離すと捕まえを放してから WM_COMMAND (BN_CLICKED) を親へ送る
+- クライアントの大きさを変える旗 0 の SetWindowPos は、隠れた重なるウィンドウへ WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・前面にしない
+  活性化・WM_WINDOWPOSCHANGED (旗 0x100A: 位置は同じ) の中の WM_SIZE の順に送る。大きさが同じなら WM_NCCALCSIZE と
+  WM_WINDOWPOSCHANGED は無い
+- 矢印のカーソルのクラスの窓の WM_SETCURSOR の既定の処理は、クライアント領域でも枠・題名の欄でも矢印を据えて FALSE を返す
+
 ## 一度だけの準備の前置きと枠を変えない拡張の様式 (808、2026-12-20)
 
 - SetCursor・CharUpperA・SwapMouseButton は、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncesetcursor・oncecharupper・swapbutton.golden: 後の最初の AdjustWindowRect(Ex) が最後のエラーを 0 にする)。三つとも最後のエラーを変えない。
@@ -200,6 +210,11 @@
 - SetWindowLongA(GWL_WNDPROC) は最後のエラーを変えない。CallWindowProcA は前の (Static の) 手続きを呼び、最後のエラーを変えない。Static の手続きは WM_DWMNCRENDERINGCHANGED・WM_UAHDESTROYWINDOW・WM_DESTROY・WM_NCDESTROY に 0 を返す。
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
+
+## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
+
+- ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
+- 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
 
 ## 見えるポップアップの SetWindowPos (SWP_NOZORDER) (guest/swpmove.golden、808、2026-12-21、体験版 f5b8)
 

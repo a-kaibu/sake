@@ -74,11 +74,17 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 文字の種類とグリフ (Uniscribe)。
+    Usp10,
+    /// Direct3D 9。
+    D3d9,
+    /// 音の圧縮の管理。
+    Msacm32,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 17] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 20] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -104,6 +110,9 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Usp10 => "usp10",
+            Dll::D3d9 => "d3d9",
+            Dll::Msacm32 => "msacm32",
         }
     }
 
@@ -134,6 +143,9 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Usp10 => &super::usp10::TABLES,
+            Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::Msacm32 => &super::msacm32::TABLES,
         }
     }
 

@@ -19,6 +19,8 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
+/// GWL_STYLE (WM_STYLECHANGED の wParam)。
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
@@ -91,10 +93,10 @@ pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
     [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
 }
 
-/// WM_STYLECHANGED の既定の処理が題名の欄を用意するか ([`ask_icons`]): 拡張様式 (GWL_EXSTYLE) では、題名の欄があってメニューの
+/// WM_STYLECHANGED の既定の処理が題名の欄を用意するか ([`ask_icons`]): 題名の欄があってメニューの
 /// 無いウィンドウが、値が変わらなくても、まだ尋ねていなければ用意する (guest/ownedform.golden の exstyle・dragaccept.golden の
-/// on)。題名の欄の無いウィンドウは何もしない (guest/oncecapstyle.golden の bare)。様式 (GWL_STYLE) は値が変わらなければ何も
-/// しない (guest/sdlwindow.golden の setstyle)。
+/// on)。題名の欄の無いウィンドウは何もしない (guest/oncecapstyle.golden の bare)。様式 (GWL_STYLE) も同じ
+/// (guest/dxutwin.golden の restyle)。
 ///
 /// # 契約
 /// - 拒む: 様式 (GWL_STYLE など) が変わるか、メニューのあるウィンドウの拡張様式が変わるか、メニューと題名の欄のあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
@@ -106,11 +108,14 @@ pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
 #[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<bool, User32Case>)]
 pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<bool, User32Case> {
     let same = old == new;
-    if index != GWL_EXSTYLE {
+    if index != GWL_EXSTYLE && index != GWL_STYLE {
         return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
     if menu {
         return if same && (asked || !captioned) { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
+    }
+    if !captioned && !same && index == GWL_STYLE {
+        return Err(User32Case::StyleChangedOtherWindow);
     }
     Ok(captioned && !asked)
 }

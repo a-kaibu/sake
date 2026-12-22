@@ -1,4 +1,4 @@
-//! Flux が match の合流で止まった四つの形。判定は一つの match の中で完結する。
+//! Flux が match の合流で止まった形。判定は一つの match の中で完結する。
 
 use syn::visit::Visit;
 use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
@@ -6,8 +6,8 @@ use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
 use crate::Report;
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
-    // 条件付きの組の腕がない大半のファイルでは構文木をたどらない。
-    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.contains("None if ") {
+    // 条件付きの腕がない大半のファイルでは構文木をたどらない。
+    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.lines().any(|line| line.contains(" if ") && line.contains(" => ")) {
         return;
     }
     if let Ok(file) = report.parsed(text) {
@@ -31,6 +31,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         }
         if repeated_braced_guard(node) {
             self.report.add(self.path, line, "欄の名前で分ける列挙子 (`E::V { .. }`) を条件付きの腕と、他の列挙子と `|` でまとめた条件なしの腕で二度分けると Flux が合流で止まる (一度だけ分けて腕の中で if を使う)");
+        }
+        if guarded_beside_literals(node) {
+            self.report.add(self.path, line, "欄の値を比べる型紙 (`E::V { a: true, b: false }`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄を名前で受けて腕の中で if を使う)");
         }
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
@@ -158,6 +161,32 @@ fn repeated_braced_guard(node: &ExprMatch) -> bool {
     false
 }
 
+// Kind::TextStatic if plain => .., Kind::Edit { in_combo: true, multiline: false } => ..
+// 条件の腕があると、欄の値を比べる型紙の欄も借りられ、place_ty.rs の index out of bounds で止まる (コントロールの色の問い、
+// user32/control/repaint.rs)。
+fn guarded_beside_literals(node: &ExprMatch) -> bool {
+    node.arms.iter().any(|arm| arm.guard.is_some()) && node.arms.iter().any(|arm| compares_fields(&arm.pat))
+}
+
+/// 欄の名前で分ける型紙の欄を二つ以上、値と比べるか。
+fn compares_fields(pat: &Pat) -> bool {
+    match pat {
+        Pat::Struct(pat) => pat.fields.iter().filter(|field| matches!(&*field.pat, Pat::Lit(_))).count() > 1,
+        Pat::Or(or) => or.cases.iter().any(compares_fields),
+        Pat::Const(_) | Pat::Ident(_) | Pat::Lit(_) | Pat::Macro(_) | Pat::Paren(_) | Pat::Path(_) | Pat::Range(_) | Pat::Reference(_) | Pat::Rest(_) | Pat::Slice(_) | Pat::Tuple(_) | Pat::TupleStruct(_) | Pat::Type(_) | Pat::Verbatim(_) | Pat::Wild(_) | _ => false,
+    }
+}
+
+const LITERALS: &str = "
+const fn sample(kind: &Kind, plain: bool) -> u32 {
+    match kind {
+        Kind::TextStatic if plain => 1,
+        Kind::Edit { in_combo: true, multiline: false } => 2,
+        Kind::TextStatic | Kind::Edit { .. } => 3,
+    }
+}
+";
+
 const BRACED: &str = "
 fn sample(effect: Effect, lane: u8) -> Option<u8> {
     match effect {
@@ -238,13 +267,17 @@ pub(super) fn variants(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/mod.rs", VARIANTS);
 }
 
+pub(super) fn literal_fields(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/control/repaint.rs", LITERALS);
+}
+
 pub(super) fn braced_variants(repo: &mut crate::Repo) {
     repo.append("crates/sake-wasm/src/tier/xmm.rs", BRACED);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, VARIANTS, check};
+    use super::{BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -270,6 +303,9 @@ mod tests {
         assert_eq!(count("fn ok() { match b { B::A(..) if mono => (), B::A(x) => a(x) } match b { B::B(..) if mono => (), B::B(x) => b(x) } }"), 0);
         assert_eq!(count("fn ok() { match b { B::A(x) => if mono { a(x) }, B::B(y) => if mono { b(y) } } }"), 0);
         assert_eq!(count("fn ok() { /* match b.x { Some(x) if b.y => b.f(x), _ => 0 } */ }"), 0);
+        assert_eq!(count(LITERALS), 1);
+        assert_eq!(count(&LITERALS.replace(" if plain", "")), 0);
+        assert_eq!(count(&LITERALS.replace("in_combo: true, multiline: false", "..")), 0);
         assert_eq!(count(BRACED), 1);
         assert_eq!(count(&BRACED.replace("Effect::XmmLoad { .. } | ", "")), 0);
         assert_eq!(count("fn bad() { match (k, r) { (K::A { .. } | K::B { .. }, true) if f() => 1, (K::A { .. } | K::B { .. }, true) => 2 } }"), 1);

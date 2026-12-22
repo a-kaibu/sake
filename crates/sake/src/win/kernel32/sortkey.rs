@@ -426,6 +426,18 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     Some(key)
 }
 
+/// 大文字と小文字を区別しない並びの順 (lstrcmpiA と、user32 の一覧の CBS_SORT)。
+///
+/// # 契約
+/// - 拒む: 並びの順を測っていないバイトがあれば `None`
+/// - 後: 同じバイトなら等しい、他は [`compare_keys`] の順 @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], CodePage) -> Option<Ordering>)]
+pub(in crate::win) fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
+    if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, Rules { ignore_case: true, string_sort: false, code_page }) }
+}
+
 /// 二つの列をキーの順に比べる。
 ///
 /// # 契約

@@ -22,6 +22,7 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
+pub(in crate::win) mod look;
 mod needs;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
@@ -45,6 +46,8 @@ pub struct Hgdi(pub u32);
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
 const STOCK_BASE: u32 = 0x0090_0000;
+/// 消えないシステムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
+const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
 /// 作ったオブジェクトの最初のハンドル。
 const FIRST_HANDLE: u32 = 0x0100_0004;
 /// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
@@ -368,6 +371,17 @@ const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
 
+/// システムの色 `index` の消えないブラシのハンドル。
+///
+/// # 契約
+/// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
+///
+/// 篩型で絞らない: 番号はどの値でも (証明 gdi_system_brush_handles が範囲を確かめる)
+#[flux_rs::spec(fn(u8) -> Hgdi)]
+const fn system_brush_handle(index: u8) -> Hgdi {
+    Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
+}
+
 impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
     ///
@@ -496,6 +510,20 @@ impl Gdi {
     #[must_use]
     pub const fn default_bitmap(&self) -> Hgdi {
         stock(DEFAULT_BITMAP)
+    }
+
+    /// システムの色 `index` の消えないブラシ (色は `color`)。無ければ作る。標準のオブジェクトと同じく、DeleteObject は消さない。
+    ///
+    /// # 契約
+    /// - 後: その番号のブラシのハンドル (同じ番号はいつも同じハンドル) @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(gdi_system_brush_handles)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号は利用者がシステムの色の表の中で選ぶ (番地は飽和しない)
+    #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
+    pub(in crate::win) fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
+        let handle = system_brush_handle(index);
+        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(color)));
+        handle
     }
 
     /// 白のブラシ (DC が作られたときに選ばれている)。

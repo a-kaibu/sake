@@ -46,8 +46,8 @@ pub enum Then {
     Painted {
         /// 描き直すウィンドウ。
         hwnd: Hwnd,
-        /// 送った関数の答え。
-        answer: crate::win::user32::paint::PaintAnswer,
+        /// 送った者。
+        sender: crate::win::user32::paint::PaintSender,
     },
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
@@ -62,6 +62,15 @@ pub enum Then {
     },
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
+    /// acmDriverEnum の続き。
+    AcmEnum {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        instance: u32,
+        /// 次に呼ぶ駆動部の番号。
+        next: usize,
+    },
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。

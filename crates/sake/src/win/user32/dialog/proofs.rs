@@ -1,6 +1,8 @@
 //! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
-use super::{centered, direct_result, mul_div, to_pixels};
+use super::{centered, direct_result, shell_face, to_pixels};
+use crate::win::kernel32::muldiv::mul_div;
+use crate::run::CodePage;
 use crate::win::cases::User32Case;
 
 /// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
@@ -100,4 +102,17 @@ fn user_dialog_font_case() {
         BaseUnitsError::System(_) => assert!(case == User32Case::DialogFontUnmeasuredSize),
         BaseUnitsError::NotFont | BaseUnitsError::Unsized => assert!(case == User32Case::DialogFontUnsized),
     }
+}
+
+/// 任意の様式とコードページで、932 の DS_SETFONT と DS_FIXEDSYS の揃った MS Shell Dlg だけが MS Shell Dlg 2 になること。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_shell_face() {
+    let style: u32 = kani::any();
+    let page = if kani::any() { CodePage::Japanese } else { CodePage::Western };
+    let replaced: &[u8] = b"MS Shell Dlg 2";
+    let named: &[u8] = b"MS Shell Dlg";
+    let want = if matches!(page, CodePage::Japanese) && style & 0x48 == 0x48 { replaced } else { named };
+    assert_eq!(shell_face(style, named, page), want);
+    assert_eq!(shell_face(style, b"MS UI Gothic", page), b"MS UI Gothic");
 }

@@ -11,7 +11,7 @@ use crate::win::pixels::Masks;
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
-use crate::guest::{PAGE, Va, align_up, host_len};
+use crate::guest::{PageLen, Va, host_len};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::abi::{self, Guest};
 use crate::win::{Reply, state};
@@ -213,7 +213,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         super::needs::release_dib_bits(ctx, bits)?;
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
-    Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
+    Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette })?.0))
 }
 
 /// CreateDIBSection の使い方 (iUsage)。
@@ -253,9 +253,9 @@ pub const fn dib_usage(usage: u32) -> DibUsage {
 /// - 後: 並びのバイト数をページの境へ切り上げた長さ
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Layout) -> Result<u32, End>)]
-fn dib_mapped(layout: Layout) -> Result<u32, End> {
-    align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))
+#[flux_rs::spec(fn(Layout) -> Result<PageLen, End>)]
+fn dib_mapped(layout: Layout) -> Result<PageLen, End> {
+    PageLen::covering(layout.bytes()).ok_or(End::Limit(Resource::BackingBytes))
 }
 
 /// DIB の画素のメモリを確保する (中身は 0)。
@@ -311,7 +311,7 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: 
         super::needs::release_dib_bits(ctx, bits)?;
         return Err(state("DIB の画素を書けない"));
     }
-    insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette: Vec::new() })
+    insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })
 }
 
 /// DC に選んでいない DIB のビットマップを消し、画素のメモリを解放する (IPicture の Release)。

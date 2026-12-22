@@ -112,6 +112,8 @@ pub enum Param {
     MenuInit(Hwnd),
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHDRAWMENU の中身 ([`super::menu::draw_menu_bytes`])。
     MenuDraw(Hwnd),
+    /// 送る間だけの、コントロール (宛先でなくその子孫) へ描く、コントロールのフォントを選んだ DC (WM_CTLCOLOR*)。
+    Canvas(Hwnd),
     /// 送る間だけのウィンドウの DC で描く、メニューの行の項目の WM_UAHDRAWMENUITEM の中身 ([`super::menu::draw_item_bytes`])。
     MenuItem {
         /// ウィンドウ。
@@ -150,6 +152,20 @@ pub enum Check {
         cmd: u16,
         /// 送る前のメニューと番号の場所。
         before: (u32, super::accel::Place),
+    },
+    /// WM_CTLCOLOR* の答えのブラシと、送った DC の色で、コントロールの部分を描く。
+    Paint {
+        /// コントロール。
+        control: Hwnd,
+        /// 描く部分。
+        part: super::control::repaint::Part,
+    },
+    /// WM_CTLCOLORDLG の答えのブラシで、ダイアログのクライアントの全体を DC に塗る。
+    Fill {
+        /// ダイアログ。
+        hwnd: Hwnd,
+        /// WM_ERASEBKGND の DC。
+        dc: u32,
     },
 }
 
@@ -245,6 +261,8 @@ pub enum Effect {
     Unplace(Hwnd),
     /// 大きさを変えずに、移す先の長方形 ([`super::User::placing`]) へ動かす (位置だけの変わる MoveWindow)。
     Slide(Hwnd),
+    /// Z 順の先頭へ置く。
+    Raise(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。
@@ -252,6 +270,19 @@ pub enum Effect {
         /// 新しい拡張様式。
         value: u32,
     },
+    /// 描いたウィンドウの面をホストへ見せる ([`super::paint::present`])。
+    Present(Hwnd),
+    /// マウスの捕まえを替える (ボタンのコントロール。外した先へは何も送らない)。
+    Capture(Option<Hwnd>),
+    /// ボタンのコントロールの状態を替える。
+    Button {
+        /// ボタン。
+        hwnd: Hwnd,
+        /// 替え方。
+        change: super::control::button::Change,
+    },
+    /// 移す先の長方形 ([`super::User::placing`]) へ、子孫も一緒に移す。
+    Move(Hwnd),
     /// WS_DISABLED を替える (WM_CANCELMODE と WM_ENABLE の間)。
     Disabled {
         /// ウィンドウ。
@@ -313,6 +344,10 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
+    /// 見せ終えたモーダルのダイアログのメッセージの輪を始める。
+    ModalBegin(Hwnd),
+    /// モーダルのダイアログのメッセージの輪を続ける。
+    Modal(Hwnd),
     /// 持ち主を止め終えたダイアログ ([`super::User::openings`] の最後) を作る。
     OpenDialog,
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
@@ -375,9 +410,6 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
-    if let Some(dc) = sent.dc {
-        super::needs::discard_dc(ctx, dc);
-    }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
@@ -413,6 +445,15 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 window.unerased = result == 0;
             }
         }
+        Check::Paint { control, part } => {
+            let dc = sent.dc.ok_or(state("コントロールを描く DC が無い"))?;
+            super::control::repaint::paint(ctx, control, part, dc, Hgdi(result))?;
+        }
+        Check::Fill { hwnd, dc } => super::control::repaint::fill(ctx, hwnd, Hgdi(dc), Hgdi(result))?,
+    }
+    // 描く確かめが使い終わってから消す。
+    if let Some(dc) = sent.dc {
+        super::needs::discard_dc(ctx, dc);
     }
     if let Some((bytes, fixed)) = sent.fixed
         && first.is_none_or(|got| got != bytes.as_slice())
@@ -555,6 +596,11 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 dc = Some(handle);
                 Arg::Block(super::menu::draw_menu_bytes(ctx, hwnd, handle)?)
             }
+            Param::Canvas(control) => {
+                let handle = super::control::repaint::canvas(ctx, control)?;
+                dc = Some(handle);
+                Arg::Value(handle.0)
+            }
             Param::MenuItem { hwnd, position } => {
                 let handle = send_dc(ctx, hwnd)?;
                 dc = Some(handle);
@@ -603,14 +649,13 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、最後のエラーを 0 にして前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移して最初のダイアログの準備を済ませ ([`super::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、最後のエラーを 0 にして前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`super::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`super::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     super::msg::ensure_queue_in(ctx, thread)?;
-    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
-    let focused = queue.focus;
+    let focused = super::msg::queue(ctx.dll_mut(), thread)?.focus;
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(current) => {
@@ -618,6 +663,9 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
                 return Err(unsupported(API, User32Case::FocusDetached));
             }
             super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
+            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+                window.ime_status_open = false;
+            }
             Ok(vec![
                 Step::Succeed,
                 Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
@@ -627,8 +675,11 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
             ])
         }
         None => {
-            queue.focus = Some(hwnd);
+            super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
             ctx.dll_mut().metrics.focused();
+            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+                window.ime_status_open = window.visible;
+            }
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
             if super::needs::ime_detached(ctx, hwnd) {
@@ -687,6 +738,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
+        Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
+        Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }

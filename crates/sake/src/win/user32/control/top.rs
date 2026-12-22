@@ -34,7 +34,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
     if style != 0 || ex_style != 0 || !placement.overlapped {
         return Err(unsupported(API, User32Case::OtherTopStaticStyle));
     }
-    let text = match super::control_text(ctx, API, title)? {
+    let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };

@@ -4,7 +4,7 @@ use super::{CharRange, FontFile, Panose, ScanControl};
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-fn gothic() -> FontFile {
+pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
     FontFile::parse(&bytes).unwrap()
@@ -18,13 +18,13 @@ fn units(text: &str) -> Vec<u16> {
 #[test]
 fn the_collection_faces_are_named_in_every_language() {
     let file = gothic();
-    let names: Vec<(Vec<Vec<u16>>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone())).collect();
+    let names: Vec<(Vec<Vec<u16>>, Vec<u16>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone(), face.japanese.clone())).collect();
     assert_eq!(
         names,
         [
-            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic")),
-            (vec![units("MS UI Gothic")], units("MS UI Gothic")),
-            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic")),
+            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic"), units("ＭＳ ゴシック")),
+            (vec![units("MS UI Gothic")], units("MS UI Gothic"), units("MS UI Gothic")),
+            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic"), units("ＭＳ Ｐゴシック")),
         ]
     );
 }

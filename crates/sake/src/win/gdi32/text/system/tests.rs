@@ -1,6 +1,6 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{SystemFace, find, load};
+use super::{Choice, SystemFace, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
@@ -14,16 +14,22 @@ fn gdi() -> Gdi {
 #[test]
 fn faces_are_found_by_every_spelling_of_their_name() {
     let gdi = gdi();
-    let pgothic = Some(SystemFace { file: 0, face: 2 });
-    assert_eq!(find(&gdi.system, b"MS PGothic", CodePage::Western), pgothic);
-    assert_eq!(find(&gdi.system, b"ms pgothic\0junk", CodePage::Western), pgothic);
+    let pgothic = Some(SystemFace { file: 0, face: 2, code_page: CodePage::Western, choice: Choice::Named });
+    assert_eq!(find(&gdi.system, b"MS PGothic", 0, CodePage::Western), pgothic);
+    assert_eq!(find(&gdi.system, b"ms pgothic\0junk", 0, CodePage::Western), pgothic);
     // ＭＳ Ｐゴシック の CP932 のバイト。
     let japanese = [0x82, 0x6c, 0x82, 0x72, 0x20, 0x82, 0x6f, 0x83, 0x53, 0x83, 0x56, 0x83, 0x62, 0x83, 0x4e];
-    assert_eq!(find(&gdi.system, &japanese, CodePage::Japanese), pgothic);
-    assert_eq!(find(&gdi.system, b"MS UI Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 1 }));
-    assert_eq!(find(&gdi.system, b"MS Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 0 }));
-    assert_eq!(find(&gdi.system, b"", CodePage::Western), None);
-    assert_eq!(find(&gdi.system, b"MS PGothi", CodePage::Western), None);
+    assert_eq!(find(&gdi.system, &japanese, 0, CodePage::Japanese), Some(SystemFace { file: 0, face: 2, code_page: CodePage::Japanese, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"MS UI Gothic", 0, CodePage::Western), Some(SystemFace { file: 0, face: 1, code_page: CodePage::Western, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"MS Gothic", 0, CodePage::Western), Some(SystemFace { file: 0, face: 0, code_page: CodePage::Western, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"", 0, CodePage::Western), None);
+    assert_eq!(find(&gdi.system, b"MS PGothi", 0, CodePage::Western), None);
+    let chosen = |face, choice| Some(SystemFace { file: 0, face, code_page: CodePage::Japanese, choice });
+    assert_eq!(find(&gdi.system, b"ms shell dlg", 0, CodePage::Japanese), chosen(1, Choice::Substituted));
+    assert_eq!(find(&gdi.system, b"MS Shell Dlg 2", 0x80, CodePage::Japanese), chosen(1, Choice::Substituted));
+    assert_eq!(find(&gdi.system, b"SakeMissing", 1, CodePage::Japanese), chosen(2, Choice::Mapped));
+    assert_eq!(find(&gdi.system, b"SakeMissing", 0, CodePage::Japanese), None);
+    assert_eq!(find(&gdi.system, b"MS Shell Dlg", 0x80, CodePage::Western), None);
 }
 
 #[test]

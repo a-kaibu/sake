@@ -11,6 +11,7 @@
 //! 進める。
 
 pub mod cases;
+mod accesskeys;
 pub mod api;
 mod class;
 mod defproc;
@@ -60,19 +61,16 @@ mod form;
 mod usage;
 mod postable;
 mod richedit;
-mod timer;
+mod timers;
 mod title_icons;
 pub(in crate::win) mod page;
+pub use timers::Timer;
 pub use class::class_key;
-pub use timer::Timer;
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
-use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use crate::win::winmm::timer::interrupt_at_or_after;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -354,6 +352,9 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
+    /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
+    pub ime_status_open: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -462,6 +463,8 @@ pub struct User {
     pub dcs: paint::Dcs,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// キー操作の補助の設定。
+    pub access: accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
@@ -508,6 +511,55 @@ pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> 
 }
 
 impl User {
+    /// 子のウィンドウ `hwnd` の親。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無いか、子でなければ `None`
+    /// - 後: 親 @test(sake::guests dxmenu::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn parent_of(&self, hwnd: Hwnd) -> Option<Hwnd> {
+        match self.windows.get(&hwnd)?.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        }
+    }
+
+    /// ウィンドウ `hwnd` の一番上の親 (子でなければ自分)。
+    ///
+    /// # 契約
+    /// - 後: 親を辿った、親の無いウィンドウ @test(sake::guests dxmenu::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn root_of(&self, hwnd: Hwnd) -> Hwnd {
+        let mut root = hwnd;
+        while let Some(parent) = self.parent_of(root) {
+            root = parent;
+        }
+        root
+    }
+
+    /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
+    ///
+    /// # 契約
+    /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
+    /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
+    /// - 変える: self.windows, self.placing
+    /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
+    pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
+        let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
+        let current = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?.window;
+        let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
+        let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
+        let mut family = family::descendants(self, hwnd);
+        family.push(hwnd);
+        for member in family {
+            if let Some(window) = self.windows.get_mut(&member) {
+                window.window = moved(window.window);
+                window.client = moved(window.client);
+            }
+        }
+        Ok(())
+    }
+
     /// 名前とモジュールでクラスを探す。
     ///
     /// # 契約
@@ -563,71 +615,6 @@ impl User {
         self.windows.get(&Hwnd(hwnd))
     }
 
-    /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで
-    /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドのタイマの番号が尽きれば `None`
-    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
-    /// - 変える: self.next_order, self.next_thread_timer, self.timers
-    /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(taking_follows_the_windows_order)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32, u32, u32, Instant) -> Option<u32>)]
-    pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
-        let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
-        let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
-        let due = Instant::from_nanos(now.nanos().saturating_add(period.get()));
-        let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
-        if let Some(timer) = existing {
-            // 置き直したタイマは列の位置 (作った順) を保つ (Windows 実機の msgq2 の t3)。
-            *timer = Timer { period, due, proc_addr, ..*timer };
-            return Some(id);
-        }
-        let order = self.next_order;
-        self.next_order = order.saturating_add(1);
-        let id = if hwnd == 0 {
-            let fresh = if self.next_thread_timer == 0 { FIRST_THREAD_TIMER } else { self.next_thread_timer };
-            self.next_thread_timer = fresh.checked_sub(1).filter(|next| *next > 0)?;
-            fresh
-        } else {
-            id
-        };
-        self.timers.push(Timer { thread, hwnd, id, period, due, proc_addr, order });
-        Some(id)
-    }
-
-    /// タイマを外す。あったか。
-    ///
-    /// # 契約
-    /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(taking_follows_the_windows_order)
-    /// - 変える: self.timers
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32) -> bool)]
-    pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
-        let before = self.timers.len();
-        self.timers.retain(|timer| !(timer.thread == thread && timer.hwnd == hwnd && timer.id == id));
-        self.timers.len() != before
-    }
-
-    /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
-    ///
-    /// # 契約
-    /// - 拒む: 選び方に合うタイマが無ければ `None`
-    /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
-    #[must_use]
-    pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
-        // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で比べる。
-        let mut next: Option<Instant> = None;
-        for timer in &self.timers {
-            if timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER) && next.is_none_or(|next| timer.due < next) {
-                next = Some(timer.due);
-            }
-        }
-        next
-    }
-
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
@@ -653,35 +640,6 @@ impl User {
             queue.quit = None;
         }
         Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
-    }
-
-    /// `thread` の期限を過ぎた `filter` に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
-    /// 作ったものの WM_TIMER (Windows 実機の guest/timerorder.golden)。`remove` なら次の期限へ進める。
-    ///
-    /// # 契約
-    /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
-    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
-    /// - 変える: self.timers
-    pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
-        let pt = self.desktop.cursor;
-        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最初のものの位置を探す。
-        // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
-        let mut first: Option<((u64, Reverse<u64>), usize)> = None;
-        for (at, timer) in self.timers.iter().enumerate() {
-            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) {
-                let candidate = ((interrupt_at_or_after(timer.due), Reverse(timer.order)), at);
-                first = Some(match first {
-                    Some(best) => best.min(candidate),
-                    None => candidate,
-                });
-            }
-        }
-        let due = self.timers.get_mut(first?.1)?;
-        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt };
-        if remove {
-            due.restart(now);
-        }
-        Some(message)
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。

@@ -76,6 +76,7 @@
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
 
+mod copies;
 mod guards;
 
 use crate::{Repo, Report, Rule};
@@ -275,6 +276,11 @@ fn dyn_integer_iterator(line: &str) -> bool {
     })
 }
 
+/// `path` のファイルの crate を cargo flux が検査するか (Cargo.toml に `[package.metadata.flux]` がある)。
+fn fluxed(repo: &Repo, path: &str) -> bool {
+    path.split('/').nth(1).is_some_and(|name| repo.text(&format!("crates/{name}/Cargo.toml")).contains("[package.metadata.flux]"))
+}
+
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -284,6 +290,10 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             continue;
         }
         guards::check(path, text, report);
+        // cargo flux が見るのは印のある crate の、試験でない所だけ。
+        if fluxed(repo, path) && !path.ends_with("/tests.rs") {
+            copies::check(path, text, report);
+        }
         let lines: Vec<&str> = text.lines().collect();
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
@@ -555,6 +565,11 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     borrowed_loop,
     closure_tuple_filter,
     collected_default,
+    copies::cloned,
+    copies::folded,
+    copies::nested,
+    copies::numbered,
+    copies::skipped,
     dyn_fn_argument,
     dyn_integers,
     dyn_tuples,
@@ -572,6 +587,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
+    guards::literal_fields,
     guards::variants,
     impl_in_spec,
     inclusive_get,
@@ -689,7 +705,7 @@ fn variant_write(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
     breaks: BREAKS,
 };

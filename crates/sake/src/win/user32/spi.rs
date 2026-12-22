@@ -12,11 +12,14 @@
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
 
+use std::borrow::Cow;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
+use super::accesskeys::{self, Access};
 use super::frame::Once;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -75,16 +78,16 @@ const NONCLIENT_REFUSED: [u32; 2] = [0, 100];
 const ICON_TITLE_PARAMS: [u32; 2] = [0, 60];
 
 /// 操作の答え: 出力先の `offset` バイト目から書く語と、成否と最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Answer {
-    offset: u32,
-    words: &'static [u32],
-    ok: bool,
-    error: Option<WinError>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Answer {
+    pub(super) offset: u32,
+    pub(super) words: Cow<'static, [u32]>,
+    pub(super) ok: bool,
+    pub(super) error: Option<WinError>,
 }
 
 /// 書かずに最後のエラーを変えない FALSE。
-const REFUSED: Answer = Answer { offset: 0, words: &[], ok: false, error: None };
+const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None };
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
 ///
@@ -95,7 +98,7 @@ const REFUSED: Answer = Answer { offset: 0, words: &[], ok: false, error: None }
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
-    Answer { offset: 4, words: words.get(1..).unwrap_or(&[]), ok: true, error: None }
+    Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
 }
 
 /// # 契約
@@ -131,6 +134,40 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
     Ok(sized(words))
 }
 
+/// キー操作の補助の設定の操作の答え。
+///
+/// # 契約
+/// - 拒む: NULL か読めない構造、構造より大きいのが uiParam と cbSize の片方だけの読む操作なら `End`
+/// - 後: 読む操作は [`AccessKeys::read`](accesskeys::AccessKeys::read) の答え、書く操作は [`accesskeys::fits`] なら構造の cbSize の後の語を覚えて TRUE、違えば何も変えず FALSE (最後のエラーは変えない) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 構造を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Access, u32, u32) -> Result<Answer, End>)]
+fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, param: u32, out: u32) -> Result<Answer, End> {
+    const API: &str = "SystemParametersInfoA";
+    let (Access::Get(kind) | Access::Set(kind)) = access;
+    if out == 0 {
+        return Err(unsupported(API, User32Case::UnmeasuredStructCall));
+    }
+    let size = read_size(ctx, out)?;
+    match access {
+        Access::Get(_) => ctx.dll().access.read(kind, param, size).ok_or(unsupported(API, User32Case::UnmeasuredStructParam)),
+        Access::Set(_) if !accesskeys::fits(kind, param, size) => Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None }),
+        Access::Set(_) => {
+            let mut words = Vec::new();
+            for at in 1..=ctx.dll().access.words(kind).len() {
+                let offset = u32::try_from(at.saturating_mul(4)).map_err(|_| crate::win::state("補助の設定の大きさ"))?;
+                words.push(read_size(ctx, out.wrapping_add(offset))?);
+            }
+            for (slot, word) in ctx.dll_mut().access.words_mut(kind).iter_mut().zip(words) {
+                *slot = word;
+            }
+            Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: true, error: None })
+        }
+    }
+}
+
 /// 操作の答えを決める。
 ///
 /// # 契約
@@ -143,6 +180,9 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32) -> Result<Answer, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Result<Answer, End> {
     const API: &str = "SystemParametersInfoA";
+    if let Some(access) = accesskeys::action(action) {
+        return access_keys(ctx, access, param, out);
+    }
     match action {
         NONCLIENT if out == 0 => Ok(REFUSED),
         NONCLIENT => match read_size(ctx, out)? {
@@ -151,7 +191,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
             _ => Err(unsupported(API, User32Case::UnmeasuredMetricsSize)),
         },
-        ICON_TITLE_LOGFONT if out != 0 && ICON_TITLE_PARAMS.contains(&param) => Ok(Answer { offset: 0, words: &ICON_TITLE_FONT, ok: true, error: None }),
+        ICON_TITLE_LOGFONT if out != 0 && ICON_TITLE_PARAMS.contains(&param) => Ok(Answer { offset: 0, words: Cow::Borrowed(&ICON_TITLE_FONT), ok: true, error: None }),
         ICON if out != 0 => fixed(ctx, param, out, &ICON_METRICS),
         MINIMIZED if out != 0 => fixed(ctx, param, out, &MINIMIZED_METRICS),
         ANIMATION if out != 0 => fixed(ctx, param, out, &ANIMATION_INFO),
@@ -167,9 +207,9 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
                 let Some(&(_, error)) = SPI_NULLS.iter().find(|(measured, _)| *measured == action) else {
                     return Err(unsupported(API, User32Case::UnmeasuredNullOut));
                 };
-                return Ok(Answer { offset: 0, words: &[], ok: false, error: Some(error) });
+                return Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: Some(error) });
             }
-            Ok(Answer { offset: 0, words: simple.words, ok: simple.ok, error: simple.error })
+            Ok(Answer { offset: 0, words: Cow::Borrowed(simple.words), ok: simple.ok, error: simple.error })
         }
     }
 }
@@ -199,7 +239,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
     }
     let once = ctx.dll().metrics;
     let called = match once.called() {
-        Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
+        Once::Pending if (SPI_FIRST.contains(&action) || accesskeys::FIRST.contains(&action)) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
         Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,
@@ -209,7 +249,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
-    let bytes: Vec<u8> = crate::guest::le_bytes(answer.words);
+    let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }

@@ -109,6 +109,8 @@ pub struct Cursors {
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
+    extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -254,6 +256,31 @@ impl Cursors {
     /// - 失敗: 何も変えない @test(sake::guests bigicon::the_default_host_matches_windows)
     pub fn make_icon(&mut self) -> Option<Hcursor> {
         self.take()
+    }
+
+    /// 資源のアイコンの組から、共有でない新しいアイコンを作る。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルを (モジュール, 名前) のアイコンにして返す @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 変える: self.extracted, self.next
+    /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表に入れるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key) -> Option<Hcursor>)]
+    pub fn extract_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.extracted.insert(handle, (module, name));
+        Some(handle)
+    }
+
+    /// ExtractIconA が作ったアイコンか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::extract_icon`] が振ったハンドルなら真 @test(sake::guests dxutwin::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_extracted(&self, handle: Hcursor) -> bool {
+        self.extracted.contains_key(&handle)
     }
 
     /// 次のハンドルを取る。
