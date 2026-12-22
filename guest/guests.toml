@@ -4628,6 +4628,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
 name = "acmleft"
 about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
 golden = true
