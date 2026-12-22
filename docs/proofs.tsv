@@ -129,11 +129,13 @@ d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルフ
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
+d3d9_operand_counts	1	任意の 32 ビットの命令の語と四つの版
 d3d9_plain_elements	1	任意の要素の二語
 d3d9_present_round_trip	58	任意の 14 語
 d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
+d3d9_register_words	1	任意の 32 ビットの語
 d3d9_shader_registers	1	reads: 任意の元の語と、書いた成分・標本の全ての組、読む成分 3 通り
 d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
@@ -353,6 +355,7 @@ gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れ�
 gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_halftone_flags	1	256 の全ての番号
+gdi_handle_families	1	任意の 16 ビットの登録の番号の二つと、全ての種類の組。種類の読み取りは任意の 32 ビットの語
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
 gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
@@ -441,6 +444,9 @@ gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、
 gdiplus_scattered_runs	1	全ての長さと位置と始めの列 (run_column)。
 gdiplus_shared_color	5	一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)。
 gdiplus_spread_steps	1	成分の全ての値と八つの段 (spread・laid_coarse)。
+gdiplus_text_breaks	1	全ての種類の組と、空白の有無 (Kind::splits)。
+gdiplus_text_rooms	1	幅の全てのビット列と、書体の全ての高さ (Ruler::room、em と大きさは 2048)。
+gdiplus_text_tabs	4	二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)。
 gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
 gdiplus_tiled_places	1	-128 から 127 の位置と、7 画素までの絵 (laid_at)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
@@ -496,7 +502,9 @@ leading_bits_match_their_definition	1	両方の幅、全ての 64 ビットの�
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
 linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
+linux_huge_page_boundary	1	48 ビットまでの全ての先頭と、2 MiB の境
 linux_page_protection	1	全ての旗のビットの組
+linux_untagged_addresses	1	全ての 64 ビットの番地
 load_error_with_user32	1	任意の値と、変えない・決まった値・user32 を連れる DLL の三つ、user32 の有無
 load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
 load_touch_marks_writable_pages	3	2 ページのイメージの全ての位置・権限・写しの印
@@ -783,12 +791,13 @@ user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でな�
 user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
 user_frame_request	1	u32 の全ての後ろの窓と旗、全ての重なりの立場
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
+user_framed_flags	1	位置と大きさが替わるかの全ての組
 user_framed_show	1	三つの真偽の全ての組
 user_from_point_frame	1	全ての様式・大きさ・点
 user_full_menu_item_shape	1	full_shape: 全ての 32 ビットの種類と状態、サブメニューの有無
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hidden_move	1	位置と大きさが変わるかの全ての組。ゲストのメモリとメッセージの列を除く
-user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさの全ての組
+user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさ・活性かの全ての組
 user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
@@ -867,7 +876,7 @@ user_shared_run	1	縦横 0 から 15 の子と親の面、-32 から 31 の位�
 user_shared_small_icon	1	任意の 32 ビットの種類・大きさ・旗
 user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前
 user_show_owned_case	1	全ての様式と、送り残しと他のウィンドウの有無の全ての組
-user_shown_flags	1	Z 順の先頭にいるか・前面でないかの全ての組
+user_shown_flags	1	Z 順の先頭にいるか・前面でないか・様式で隠したかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽

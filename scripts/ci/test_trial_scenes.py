@@ -64,9 +64,11 @@ class PlanTest(unittest.TestCase):
             with self.assertRaises(scenes.PlanError, msg=after):
                 scenes.parse(PLAN.replace(before, after))
 
-    def test_only_the_steps_change_the_digest(self):
+    def test_the_steps_without_their_deadlines_make_the_digest(self):
         self.assertEqual(scenes.digest(PLAN, DESKTOP), scenes.digest("# 台本\n\n" + PLAN.replace("wait 5   # 起動の画面", "wait  5"), DESKTOP))
         self.assertNotEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("wait 5", "wait 6"), DESKTOP))
+        self.assertEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("within=9000", "within=90000"), DESKTOP))
+        self.assertNotEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("still=500", "still=600"), DESKTOP))
 
 
 class ScreenTest(unittest.TestCase):

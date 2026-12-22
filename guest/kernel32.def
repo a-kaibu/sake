@@ -16,6 +16,7 @@ CopyFileA@12
 CreateDirectoryA@8
 CreateDirectoryW@8
 CreateEventA@16
+CreateEventW@16
 CreateFiber@12
 CreateFiberEx@20
 CreateFileA@28

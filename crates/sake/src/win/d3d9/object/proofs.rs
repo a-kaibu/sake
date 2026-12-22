@@ -1,6 +1,6 @@
 //! Direct3D 9 のオブジェクトの種類の関数の表と、参照の数え方の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
 
-use super::{Kind, Lowered, Object, Surface, ComKind, VertexBuffer};
+use super::{ComKind, Kind, Lowered, Object, Shader, Stage, Surface, VertexBuffer};
 use crate::guest::Va;
 
 /// 段の面か、中身の要らない種類の一つ。
@@ -9,7 +9,7 @@ fn any_kind() -> Kind {
         0 => Kind::Factory,
         1 => Kind::VertexBuffer(VertexBuffer { device: kani::any(), length: kani::any(), usage: kani::any(), fvf: kani::any(), pool: kani::any(), base: Va::new(kani::any()) }),
         2 => Kind::Declaration { device: kani::any() },
-        4 => Kind::PixelShader { device: kani::any() },
+        4 => Kind::Shader(Shader { device: kani::any(), stage: if kani::any() { Stage::Vertex } else { Stage::Pixel }, words: Vec::new() }),
         3 => Kind::Surface(Surface::Level { texture: kani::any(), level: kani::any() }),
         _ => Kind::StateBlock { device: kani::any() },
     }
@@ -25,7 +25,8 @@ fn d3d9_kind_interfaces() {
         Kind::Factory => ComKind::Factory,
         Kind::VertexBuffer(_) => ComKind::VertexBuffer,
         Kind::Declaration { .. } => ComKind::Declaration,
-        Kind::PixelShader { .. } => ComKind::PixelShader,
+        Kind::Shader(Shader { stage: Stage::Vertex, .. }) => ComKind::VertexShader,
+        Kind::Shader(Shader { stage: Stage::Pixel, .. }) => ComKind::PixelShader,
         Kind::Surface(_) => ComKind::Surface,
         _ => ComKind::StateBlock,
     };

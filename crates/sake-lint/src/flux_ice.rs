@@ -75,7 +75,7 @@
 //!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
 //! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
-//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
+//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(0)` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
@@ -115,13 +115,20 @@
 //! - 借りた値の欄へ、`Some` の中身を型紙で選んだ真偽値を直に書く (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`):
 //!   止まらないが、前の分かれ道の全ての組を場合分けして解き、メモリを 10 GB 使う (ModRM の読み取り、sake-cpu の decode.rs。
 //!   CI の runner が途中で落ちた。PR #254)。名前のある関数の戻り値を書く。
+//! - 参照を受け取って `impl Trait` を返す関数の注釈で、戻り値を `_` と書く (`#[flux_rs::spec(fn(&Self) -> _)]
+//!   fn later(&self) -> impl Iterator<Item = u32>`): flux-fhir-analysis の struct_compat.rs が「index out of bounds」で止まった
+//!   (装置の二つ目からの裏の面、win/d3d9/device.rs)。スライスか集めた `Vec` を返す。
+//! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
+//!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
 mod breaks;
+mod carried;
 mod chains;
 mod copies;
 mod guards;
 mod lending;
 mod lines;
+mod opaque;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
@@ -337,6 +344,8 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
     }
     lending::check(path, text, report);
+    opaque::check(path, text, report);
+    carried::check(path, text, report);
     let lines: Vec<&str> = text.lines().collect();
     chains::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
@@ -433,6 +442,12 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
         if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
             report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
+        }
+        if line.contains("flux_rs::spec(fn(&") && line.trim_end().ends_with("-> _)]") {
+            report.add(path, at.saturating_add(1), "借りた引数を取り、戻り値の型を `_` に任せる注釈で Flux が ICE で止まる (隠した型が借りた寿命を持つ。写せる値は値で渡す)");
+        }
+        if line.split_once(".extend(").is_some_and(|(_, rest)| rest.contains(".filter(|")) && !path.ends_with("/tests.rs") {
+            report.add(path, at.saturating_add(1), "Vec::extend に閉包の filter の繰り返しを渡すと Flux が ICE で止まる (for 文で push する)");
         }
         if reassigned_match(line) {
             report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");

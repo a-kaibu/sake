@@ -112,9 +112,12 @@ def parse(text):
 def digest(text, desktop):
     """台本の手順と、動かす画面の大きさ (docs/trials.tsv の screen) のダイジェスト。注釈と空白の違いでは撮り直さない。
 
+    within (着くまでの期限) も入れない: 着いた画面の記録は期限では変わらず、sake の仮想の時刻は Windows より遅く進むことがあるので、
+    期限だけを延ばせる。
+
     ウィンドウを画面に合わせて縮めるゲームがあるので、Windows と sake は同じ大きさの画面で動かす。
     """
-    lines = (" ".join(raw.split("#", 1)[0].split()) for raw in text.splitlines())
+    lines = (" ".join(word for word in raw.split("#", 1)[0].split() if not word.startswith("within=")) for raw in text.splitlines())
     return hashlib.sha256("\n".join([desktop, *(line for line in lines if line)]).encode()).hexdigest()[:16]
 
 
