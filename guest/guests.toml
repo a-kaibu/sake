@@ -13,6 +13,8 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - language: 源の言語。"c" (既定)、"c++" (例外は throw だけが起こすと見る。cl.exe の /EHsc)、"c++-asynchronous" (CPU の例外なども
+#   catch (...) で受ける。/EHa)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
 #   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
@@ -5203,3 +5205,38 @@ golden = true
 name = "acmuser"
 about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAddA/W・acmDriverRemove) に届くメッセージの順と中身、関数の答えを測るゲスト (`guest/acmuser.c`)。"
 golden = true
+
+[[guest]]
+name = "crtexcept"
+about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "cxx"
+about = "C++ の例外の縦断シナリオのゲスト (`guest/cxx.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+
+[[guest]]
+name = "cxxasync"
+about = "CPU の例外も catch (...) で受ける C++ の縦断シナリオのゲスト (`guest/cxxasync.c`)。"
+golden = true
+safeseh = false
+language = "c++-asynchronous"
+
+[[guest]]
+name = "cxxescape"
+about = "後始末から漏れた C++ の例外が terminate で終わる縦断シナリオのゲスト (`guest/cxxescape.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+exit = 3
+stderr = true
+
+[[guest]]
+name = "purecall"
+about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
+golden = true
+safeseh = false
