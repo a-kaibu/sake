@@ -42,3 +42,5 @@ DeleteTimerQueue
 RegisterWaitForSingleObject
 UnregisterWait
 UnregisterWaitEx
+GetOverlappedResult
+GetOverlappedResultEx

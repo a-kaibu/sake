@@ -43,7 +43,8 @@ fn ship_wasm(repo: &Repo, report: &mut Report) {
         }
     }
     for (path, text) in repo.under("crates/", ".rs") {
-        if path.starts_with("crates/sake-lint/") {
+        // 規則の自己試験の文字列と、wasm に入らない試験のコード。
+        if path.starts_with("crates/sake-lint/") || path.ends_with("/tests.rs") || path.contains("/tests/") {
             continue;
         }
         for (at, line) in text.lines().enumerate() {
