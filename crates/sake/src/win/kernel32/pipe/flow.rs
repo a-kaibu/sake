@@ -98,7 +98,7 @@ impl Flow {
     /// `bytes` を書き終えて書く端を閉じたパイプ (`sake run` の標準入力)。
     ///
     /// # 契約
-    /// - 後: `bytes` を読み終えると相手の端が閉じている @test(pipes_follow_the_model)
+    /// - 後: `bytes` を読み終えると相手の端が閉じている @test(a_finished_input_ends)
     #[must_use]
     pub fn ended(bytes: &[u8]) -> Self {
         Self { room: bytes.len(), bytes: bytes.iter().copied().collect(), readers: 1, writers: 0, reading: VecDeque::new(), writing: VecDeque::new() }
@@ -210,10 +210,13 @@ impl Flow {
     /// 終わったスレッドの済んでいない仕事を捨てる (置いたバイトは残る)。
     ///
     /// # 契約
-    /// - 後: `thread` の仕事はどちらの列にも無い @test(pipes_follow_the_model)
+    /// - 後: `thread` の仕事はどちらの列にも無い @test(an_ended_thread_leaves_its_work)
     /// - 変える: self.reading, self.writing
     pub fn forget(&mut self, thread: ThreadId) {
         self.reading.retain(|(other, _)| *other != thread);
         self.writing.retain(|(other, _)| *other != thread);
     }
 }
+
+#[cfg(test)]
+mod tests;

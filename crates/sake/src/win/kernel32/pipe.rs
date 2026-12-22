@@ -208,7 +208,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs) -> Result<Rep
 /// `CreatePipe(hReadPipe, hWritePipe, lpPipeAttributes, nSize)`。
 ///
 /// # 契約
-/// - 拒む: ハンドルが尽きれば `End`
+/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、ハンドルが尽きれば `End`
 /// - 後: 空のパイプの読む端と書く端のハンドルを書いて TRUE (最後のエラーは変えない)。置ける量は大きさ (0 なら 4096)。書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 端を作った後で書けずに止まる
@@ -216,10 +216,8 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if attributes != 0
-        && let Err(reply) = ctx.read_or_raise::<[u32; 3]>(Va::new(attributes))?
-    {
-        return Ok(reply);
+    if attributes != 0 {
+        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes)?;
     }
     let room = if size == 0 { DEFAULT_ROOM } else { size };
     let key = ctx.dll_mut().pipes.insert(Flow::new(host_len(room)));
