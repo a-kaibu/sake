@@ -348,28 +348,33 @@ impl Frame {
         }
     }
 
-    /// 32 ビットの画素 (下のバイトから B・G・R・0、上の行から)。
+    /// `out` を 32 ビットの画素 (下のバイトから B・G・R・0、上の行から) にする。同じ大きさの絵を続けて置くときは
+    /// `out` のメモリをそのまま使う。
     ///
     /// # 契約
-    /// - 後: 一行が幅の画素で、縦横 2 画素ごとに同じ色差を使う @test(a_stream_decodes_to_the_measured_pictures)
+    /// - 後: `out` は幅 × 高さ × 4 バイトで、一行が幅の画素。縦横 2 画素ごとに同じ色差を使う。前の中身は残らない @test(a_stream_decodes_to_the_measured_pictures)
+    /// - 変える: out
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Vec<[u8; _]>)]
-    pub fn bgrx(&self) -> Vec<[u8; 4]> {
+    #[flux_rs::spec(fn(&Self, &mut Vec<u8>))]
+    pub fn bgrx(&self, out: &mut Vec<u8>) {
         let width = usize::from(self.size.width);
-        let mut out = Vec::with_capacity(width.saturating_mul(usize::from(self.size.height)));
-        // 行ごとに、まず三つの成分の和 (色差の分は横の 2 画素で一度だけ計算する) を並べ、次に画素へ切り詰める。
+        out.resize(width.saturating_mul(usize::from(self.size.height)).saturating_mul(4), 0);
+        let mut rows = out.as_chunks_mut::<4>().0.chunks_exact_mut(width);
+        // バイトの値ごとの三つの成分の分。画素は表を三つ引いて足すだけにする。
+        let (light, blues, reds) = (by_value(light), by_value(|blue| chroma(blue, NEUTRAL)), by_value(|red| chroma(NEUTRAL, red)));
+        // 行ごとに、まず三つの成分の和 (色差の分は横の 2 画素で一度だけ足す) を並べ、次に画素へ切り詰める。
         let mut sums: Vec<[i32; 2]> = Vec::with_capacity(width.div_ceil(2));
         self.for_rows(|y, blue, red| {
             sums.clear();
             sums.extend(y.as_chunks::<2>().0.iter().zip(blue.iter().zip(red)).take(width.div_ceil(2)).map(|(pair, (blue, red))| {
-                let chroma = chroma(*blue, *red);
-                pair.map(|y| light(y).wrapping_add(chroma))
+                let chroma = value_of(&blues, *blue).wrapping_add(value_of(&reds, *red));
+                pair.map(|y| value_of(&light, y).wrapping_add(chroma))
             }));
-            out.extend(sums.as_flattened().iter().take(width).map(|sum| clamped(*sum)));
+            for (pixel, sum) in rows.next().into_iter().flatten().zip(sums.as_flattened()) {
+                *pixel = clamped(*sum);
+            }
         });
-        out
     }
 }
 
@@ -424,6 +429,31 @@ fn light(y: u8) -> i32 {
 #[flux_rs::spec(fn(u8, u8) -> i32)]
 fn chroma(blue: u8, red: u8) -> i32 {
     pack(0, scaled(blue, 128, -100), scaled(blue, 128, 516)).wrapping_add(pack(scaled(red, 128, 409), scaled(red, 128, -209), 0))
+}
+
+/// 色の無い色差の値 (足す分が 0)。
+const NEUTRAL: u8 = 128;
+
+/// バイトの値ごとの `part` の値の表。
+///
+/// # 契約
+/// - 後: 位置 v が `part(v)` @test(the_tables_give_the_same_pixels)
+///
+/// 篩型で絞らない: 表の値はどの値でも
+#[flux_rs::spec(fn<F>(F) -> [i32; _])]
+fn by_value<F: Fn(u8) -> i32>(part: F) -> [i32; 256] {
+    core::array::from_fn(|value| u8::try_from(value).map_or(0, &part))
+}
+
+/// 表 `table` の、バイト `value` の値。
+///
+/// # 契約
+/// - 後: 位置 `value` の値 (256 個の表はどのバイトの値も含む) @test(the_tables_give_the_same_pixels)
+///
+/// 篩型で絞らない: 位置はバイトで、表の長さは型が決める
+#[flux_rs::spec(fn(&[i32; _], u8) -> i32)]
+fn value_of(table: &[i32; 256], value: u8) -> i32 {
+    table.get(usize::from(value)).copied().unwrap_or(0)
 }
 
 /// 輝度の分と色差の分の和 `sum` から B・G・R・0。
