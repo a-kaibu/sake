@@ -15,10 +15,16 @@ const SWEPT: [&str; 3] = ["file:***", "http:***", "http://***"];
 /// 実機の出力の写しの名前の終わり。
 const ORACLES: [&str; 3] = [".golden", ".ja-golden", "ja.txt"];
 
+/// 行に伏せ字があるか ([`SWEPT`] は伏せ字でない)。
+fn masked(line: &str) -> bool {
+    let rest = SWEPT.into_iter().fold(line.to_owned(), |rest, swept| rest.replace(swept, ""));
+    rest.contains(MASK)
+}
+
 /// 実機の出力の写しに伏せ字が無い。
 pub(crate) fn masked_oracles(repo: &Repo, report: &mut Report) {
     for (path, text) in ORACLES.into_iter().flat_map(|suffix| repo.under("guest/", suffix)) {
-        for (at, _) in text.lines().enumerate().filter(|(_, line)| SWEPT.into_iter().fold(line.to_owned(), |line, swept| line.replace(swept, "")).contains(MASK)) {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| masked(line)) {
             report.add(path, at.saturating_add(1), "CI のログの伏せ字 *** が実機の出力に混ざっている: 出力のファイルか 808 の出力の SHA-256 と合わせて元の字に戻す");
         }
     }

@@ -21,7 +21,7 @@ fn units(text: &str) -> Vec<u16> {
 fn asked(url: &[u16], ask: u32) -> Result<Vec<u16>, u32> {
     match ask.checked_sub(APPLY) {
         Some(flags) => applied_text(url, flags).ok_or(S_FALSE),
-        None => part_text(url, PARTS[usize::try_from(ask).expect("部分の番号") - 1], false),
+        None => part_text(url, (1..).zip(PARTS).find(|&(number, _)| number == ask).expect("部分の番号").1, false),
     }
 }
 
@@ -62,7 +62,7 @@ fn shapes() -> Vec<(String, String, u32)> {
             let name = fields.next().expect("名前");
             let (pattern, ask) = fields.next().and_then(|rest| rest.split_once("\", ")).expect("型紙と問い");
             let number = |text: &str| text.trim_end_matches('u').parse::<u32>().expect("数");
-            let ask = ask.strip_prefix("APPLY + ").map_or_else(|| number(ask), |flags| number(flags) + APPLY);
+            let ask = ask.strip_prefix("APPLY + ").map_or_else(|| number(ask), |flags| number(flags) | APPLY);
             (name.to_owned(), pattern.replace("\\\\", "\\"), ask)
         })
         .collect()
@@ -138,7 +138,7 @@ fn the_rules_match_the_windows_characters() {
 fn cell(answer: Result<Vec<u16>, u32>, empty: char) -> String {
     match answer {
         Ok(text) if text.is_empty() => format!("{empty}0,"),
-        Ok(text) => format!("S{},{}", text.len(), String::from_utf16(&text).expect("ASCII").replace(' ', "_")),
+        Ok(text) => format!("S{},{}", text.len(), text.iter().map(|&unit| char::from(u8::try_from(unit).expect("ASCII"))).collect::<String>().replace(' ', "_")),
         Err(E_INVALIDARG) => "I200,=".to_owned(),
         Err(E_FAIL) => "E200,=".to_owned(),
         Err(S_FALSE) => "F200,=".to_owned(),

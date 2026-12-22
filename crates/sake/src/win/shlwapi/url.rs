@@ -187,13 +187,13 @@ fn read_url(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, u
 ///
 /// # 契約
 /// - 拒む: 1252 に無い文字の A と、32 ビットに収まらない長さは `Unsupported`、kome の失敗は `End`。書けない出力先はアクセス違反の答え
-/// - 後: [`fitted`] の値を大きさの引数に書き、収まればバッファに終わりの 0 まで書いて S_OK、収まらなければ E_POINTER @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
+/// - 後: [`fitted`] の値を大きさの引数に書き、収まればバッファに終わりの 0 まで書いて `done`、収まらなければ E_POINTER @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 列はどの長さでも (大きさを確かめて写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, Output, u32, &[u16]) -> Result<Reply, End>)]
-fn write_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, out: Output, room: u32, text: &[u16]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, Output, u32, &[u16], u32) -> Result<Reply, End>)]
+fn write_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, out: Output, room: u32, text: &[u16], done: u32) -> Result<Reply, End> {
     let (len, bytes): (usize, Vec<u8>) = match family {
         Family::Ansi => {
             let mut bytes = ansi(text, ctx.core().code_page).ok_or(unsupported(api, ShlwapiCase::UnmappableText))?;
@@ -209,7 +209,7 @@ fn write_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family,
     }
     Ok(match ctx.write_or_raise(Va::new(out.size), &value.to_le_bytes())? {
         Err(raise) => raise,
-        Ok(()) if fits => Reply::Return(S_OK),
+        Ok(()) if fits => Reply::Return(done),
         Ok(()) => Reply::Return(E_POINTER),
     })
 }
@@ -254,11 +254,8 @@ fn get_part(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, u
         Ok(text) => text,
         Err(failure) => return Ok(Reply::Return(failure)),
     };
-    let reply = write_text(ctx, api, family, out, room, &text)?;
-    Ok(match reply {
-        Reply::Return(S_OK) if text.is_empty() && family == Family::Ansi => Reply::Return(S_FALSE),
-        reply => reply,
-    })
+    let done = if text.is_empty() && family == Family::Ansi { S_FALSE } else { S_OK };
+    write_text(ctx, api, family, out, room, &text, done)
 }
 
 /// UrlApplyScheme の本体。
@@ -277,7 +274,7 @@ fn apply_scheme(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Famil
         Err(reply) => return Ok(reply),
     };
     match applied_text(&units, flags) {
-        Some(text) => write_text(ctx, api, family, out, room, &text),
+        Some(text) => write_text(ctx, api, family, out, room, &text, S_OK),
         None => Ok(Reply::Return(S_FALSE)),
     }
 }

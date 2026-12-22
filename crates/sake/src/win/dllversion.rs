@@ -37,11 +37,11 @@ pub(in crate::win) struct DllVersion {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, DllVersion) -> Option<([u32; 7], usize)>)]
-const fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
+fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
     let [major, minor, build, qfe] = version.file;
-    let high = (major as u32) << 16 | minor as u32;
-    let low = (build as u32) << 16 | qfe as u32;
-    let words = [major as u32, minor as u32, build as u32, version.platform, 0, low, high];
+    let high = (u32::from(major)) << 16 | u32::from(minor);
+    let low = (u32::from(build)) << 16 | u32::from(qfe);
+    let words = [u32::from(major), u32::from(minor), u32::from(build), version.platform, 0, low, high];
     match size {
         SIZE => Some((words, 4)),
         SIZE_2 => Some((words, 7)),

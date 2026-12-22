@@ -19,6 +19,9 @@
 //!
 //! guest/d3d9init.golden の、` caps.differ=I V` は装置の D3DCAPS9 の I 番目の語が HAL の表と違って V であること、その前の
 //! `behavior.B=` (最初の装置は無い) と後の `creation=` の四語目は振る舞いの旗。
+//!
+//! guest/d3d9state.golden の `render.I=HR,V`・`stage.S.I=HR,V`・`sampler.S.I=HR,V` は、作ったばかりの装置の描画の状態・段 S の
+//! 状態・標本 S の取り方の番号 I を読んだ答えと値 ([`states`])。
 
 use crate::emit::{Lines, debug_table, table};
 use crate::indexed::hex;
@@ -259,5 +262,46 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
         }
         out.put(format_args!("{}", table(doc, head, &ty, &items)));
     }
+    Ok(out)
+}
+
+/// 読んだ答え `HR,V` の字句: 読めれば `Some(値)`、D3DERR_INVALIDCALL で何も書かれなければ `None`。
+fn first_value(text: &str) -> Result<String, String> {
+    match commas(text)?.as_slice() {
+        [0, value] => Ok(format!("Some({value:#x})")),
+        [0x8876_086C, UNTOUCHED] => Ok("None".to_owned()),
+        _ => Err(format!("測った書き方でない状態の値: {text}")),
+    }
+}
+
+/// 名前 `prefix` の後ろの `I=HR,V` の並びの字句。番号は 0 から順に並ぶ。
+fn first_values(golden: &str, prefix: &str) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    for line in after(golden, prefix) {
+        let (index, rest) = line.split_once('=').ok_or_else(|| format!("= の無い状態の行: {line}"))?;
+        if usize::try_from(hex(index)?).ok() != Some(found.len()) {
+            return Err(format!("番号の順に並ばない状態の行: {prefix}{line}"));
+        }
+        found.push(first_value(rest)?);
+    }
+    if found.is_empty() { Err(format!("{prefix} の行が無い")) } else { Ok(found) }
+}
+
+/// guest/d3d9state.golden (`golden`) から、作ったばかりの装置の状態の表 (`OUT_DIR/d3d9_state.rs`) を作る。
+///
+/// # 契約
+/// - 拒む: 書き方の違う行、欠けた行、番号の順でない行、標本の番号で違う最初の値なら `Err`
+/// - 後: `RENDER_STATES`・`TEXTURE_STAGES`・`SAMPLER_STATE` の Rust のソース
+pub fn states(golden: &str) -> Result<String, String> {
+    let stages = (0..8u32).map(|stage| Ok(format!("[{}]", first_values(golden, &format!("stage.{stage:#010x}."))?.join(", ")))).collect::<Result<Vec<_>, String>>()?;
+    let samplers = (0..16u32).map(|sampler| first_values(golden, &format!("sampler.{sampler:#010x}."))).collect::<Result<Vec<_>, String>>()?;
+    let sampler = samplers.first().ok_or("sampler の行が無い")?;
+    if samplers.iter().any(|other| other != sampler) {
+        return Err("標本の番号で違う最初の値".to_owned());
+    }
+    let mut out = String::new();
+    out.put(format_args!("{}", table("描画の状態の番号ごとの最初の値 (読めない番号は `None`)。", "static RENDER_STATES", "Option<u32>", &first_values(golden, "render.")?)));
+    out.put(format_args!("{}", table("段ごとの、段の状態の番号ごとの最初の値。", "static TEXTURE_STAGES", "[Option<u32>; 34]", &stages)));
+    out.put(format_args!("{}", table("標本の取り方の番号ごとの最初の値 (どの標本も同じ)。", "static SAMPLER_STATE", "Option<u32>", sampler)));
     Ok(out)
 }

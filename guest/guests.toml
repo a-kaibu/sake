@@ -2897,8 +2897,31 @@ about = "Direct3DCreate9 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d9coord"
+about = "Direct3D 9 のテクスチャ座標の補間の端数 (2 の冪の大きさの絵の線形の標本) のゲスト (`guest/d3d9coord.c`、体験版 47d8)。読み返した面の全ての画素を行と列の両方に走査するので一度の実行が重く (偽のホストの既定で 8 秒、8 通りの振る舞いで 60 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9point"
+about = "Direct3D 9 のテクスチャ座標の補間の端数 (2 の冪でない大きさの線形の標本と、点の標本) のゲスト (`guest/d3d9point.c`、体験版 47d8)。読み返した面の全ての画素を行と列の両方に走査するので一度の実行が重く (偽のホストの既定で 8 秒、8 通りの振る舞いで 60 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9draw"
+about = "Direct3D 9 の固定機能の画素 (覆い方・補間・標本・変調・混ぜ)のゲスト (`guest/d3d9draw.c`、体験版 47d8)。読み返した面の全ての画素の要約を取るので一度の実行が重く (偽のホストの既定で 4 秒、8 通りの振る舞いで 30 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
 name = "d3d9init"
 about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true
 
 [[guest]]
@@ -2907,8 +2930,35 @@ about = "Direct3D 9 の pure な装置と深度の形式ごとの装置を作り
 golden = true
 
 [[guest]]
-name = "d3d9perf"
-about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
+name = "d3d9state"
+about = "Direct3D 9 の状態の最初の値と設定の答え、場面の規則、Present、GetRasterStatusのゲスト (`guest/d3d9state.c`、体験版 47d8)。"
+golden = true
+
+[[guest]]
+name = "d3d9tex"
+about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
+golden = true
+
+[[guest]]
+name = "d3d9frame"
+about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimitiveUP で描き、StretchRect で裏の面へ写す Direct3D 9 のゲスト (`guest/d3d9frame.c`、体験版 e155)。 読み返した面の全ての画素の要約を取るので一度の実行が重く (偽のホストの既定で 4 秒、8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "dsdup8"
+about = "IDirectSound8 と IDirectSound の DuplicateSoundBuffer の複製の値・共有する中身・IDirectSoundBuffer8 の照会のゲスト (`guest/dsdup8.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
+name = "d3d9shade"
+about = "Direct3D 9 の ps_1_1 の作成と、頂点のアルファの混ぜ、左上だけの視野の A8R8G8B8 のテクスチャへの描画のゲスト (`guest/d3d9shade.c`、体験版 e155)。 読み返した面の全ての画素の要約を取るので一度の実行が重く (偽のホストの既定で 12 秒、8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9view"
+about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
 golden = true
 
 [[guest]]

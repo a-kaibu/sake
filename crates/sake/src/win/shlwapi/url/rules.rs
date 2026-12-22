@@ -81,21 +81,21 @@ pub(super) enum Spelled {
 }
 
 /// `:`。
-const COLON: u16 = b':' as u16;
+const COLON: u16 = 0x3A;
 /// `/`。
-const SLASH: u16 = b'/' as u16;
+const SLASH: u16 = 0x2F;
 /// `\`。
-const BACK: u16 = b'\\' as u16;
+const BACK: u16 = 0x5C;
 /// `?`。
-const QUESTION: u16 = b'?' as u16;
+const QUESTION: u16 = 0x3F;
 /// `#`。
-const SHARP: u16 = b'#' as u16;
+const SHARP: u16 = 0x23;
 /// `@`。
-const AT: u16 = b'@' as u16;
+const AT: u16 = 0x40;
 /// `.`。
-const DOT: u16 = b'.' as u16;
+const DOT: u16 = 0x2E;
 /// `|`。
-const BAR: u16 = b'|' as u16;
+const BAR: u16 = 0x7C;
 /// URL_APPLY_DEFAULT。
 const DEFAULT: u32 = 1;
 /// URL_APPLY_GUESSSCHEME。
@@ -460,8 +460,8 @@ pub(super) fn file_url(name: &[u16]) -> Vec<u16> {
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
 #[flux_rs::spec(fn(u8) -> [u16; 3])]
-pub(super) const fn percent(byte: u8) -> [u16; 3] {
-    [b'%' as u16, hex(byte >> 4), hex(byte & 15)]
+pub(super) fn percent(byte: u8) -> [u16; 3] {
+    [u16::from(b'%'), hex(byte >> 4), hex(byte & 15)]
 }
 
 /// 桁 `digit` (15 以下) の大文字の 16 進。
@@ -471,6 +471,6 @@ pub(super) const fn percent(byte: u8) -> [u16; 3] {
 ///
 /// 篩型で絞らない: 桁は呼び手が 4 ビットに切る (足し算は 8 ビットで回るだけ)
 #[flux_rs::spec(fn(u8) -> u16)]
-const fn hex(digit: u8) -> u16 {
-    (if digit < 10 { b'0'.wrapping_add(digit) } else { b'A'.wrapping_add(digit).wrapping_sub(10) }) as u16
+fn hex(digit: u8) -> u16 {
+    u16::from(if digit < 10 { b'0'.wrapping_add(digit) } else { b'A'.wrapping_add(digit).wrapping_sub(10) })
 }

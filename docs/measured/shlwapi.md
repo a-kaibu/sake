@@ -32,5 +32,24 @@
 - StrRStrI は終わりの引数より前から始まる最後の列を返し、列は終わりの引数を越えてよい。
 - 長音と繰り返しの印: 前の字がかななら {U+30FC, U+2015}、{U+FF70}、{U+3031, U+3033, U+3035, U+309D, U+30FD}、{U+3032, U+3034, U+309E, U+30FE}、{U+3005, U+303B}、{U+30A0}、{U+A015} の組の中だけで同じ。前が英数字・空白・漢字 (漢字は日本語版だけ) なら、初めの三つの組は互いに同じで、前の字の小文字とも同じになる。前が `-`・U+3001・U+30FB (英語版は漢字も) なら、初めの三つの組が互いに同じになるだけ。前に字が無ければ全ての印が同じ。
 - 英語版と日本語版の違い: U+2015 は日本語版だけが印。日本語版は U+AFF4 からのハングルと漢字の仲間が JIS の漢字の順の番号で重なる。
-- 最後のエラー (808): プロセスで一度だけの準備が二つある。A の文字列の準備 (StrStrA・StrStrIA・StrRStrIA と PathRemoveFileSpecA が共有する) は 14007、並べ方の準備 (CompareString と共有する) は 0 にする。両方を一度にする呼び出しの後は、StrStrA が 0、StrStrIA と StrRStrIA が 14007。StrStrA は初めの字の後の違う字を比べるとき、StrStrW は初めの字が見つかったときだけ並べ方の準備をする。空の文字列では何もしない。
+- 最後のエラー: プロセスで一度だけの準備が二つある。A の文字列の準備 (StrStrA・StrStrIA・StrRStrIA と PathRemoveFileSpecA が共有する) は 14007、並べ方の準備 (CompareString と共有する) は 0 にする。両方を一度にする呼び出しの後は、日本語版の StrStrA が 0、他は 14007。英語版の StrStrA は並べ方で比べるときだけ A の文字列の準備をする (日本語版は空でない文字列ならいつも)。StrStrA は初めの字の後の違う字を比べるとき、StrStrW は初めの字が見つかったときだけ並べ方の準備をする。空の文字列では何もしない。
 - GitHub Actions のログは `利用者:合言葉@` の形を `***` に置き換えるので、ログから写した出力は SHA-256 か行ごとの照合で確かめる (規則 masked-oracles)。
+
+## URL の関数 (guest/urlgrid.h・urlchars.h、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
+
+格子: スキーム・区切り・宛先・続きの組 825 個の部分 1 から 6 と旗 0 から 15 (urlgrid.h)、42 の型紙に入れた 1 から 0xFFFF の全ての単位と、パス・宛先・長さの並び (urlchars.h)。W の出力は 808 と SHA-256 で同じで、crates/sake/src/win/shlwapi/url/tests.rs が規則を全ての行と比べる。A の 932 の出力も 808 と SHA-256 で同じ。
+
+- スキームは初めの `:` の前の 2 字以上の英数字と `+` `-` `.`。答えは小文字にする。
+- 宛先を持つスキームは ftp・gopher・http・https・news・nntp・snews・telnet だけで、すぐ後に `/` か `\` が二つ要る。file は宛先だけを持ち、名前・合言葉・番号は E_FAIL。file の宛先は `#` で終わらず、ドライブの文字と `:` か `|` で始まれば空。
+- 宛先: 初めの `@` の前が名前と合言葉 (初めの `:` で分ける)、後ろが宛先と番号。`[` で始まる宛先は `]` の前の `:` で分けない。無い名前・合言葉・番号は E_INVALIDARG。
+- 問い合わせは初めの `?` の後ろで、初めの `#` がその後ろにあればその前まで。スキームのすぐ後が `#` なら空 (file の他)。about・javascript・knownfolder・mailto・shell・vbscript は持たない。
+- UrlApplyScheme の旗の順: スキームがあって FORCEAPPLY が無ければ S_FALSE、次に GUESSFILE、GUESSSCHEME (ftp・www・home・mosaic で始まり、後ろに一字以上)、DEFAULT (旗が 0 でも)。
+- ファイルの名前: タブと改行を除き、終わりの 0x20 以下を除き、`\` は `/`、制御文字・空白・`"#%&<>?[]^`{|}`・0x7F から 0xFF は `%XX`、0x100 からはそのまま。初めの `#` の前に `?` があるか、`#` のすぐ前が .htm・.html・.hta・.xml・.doc なら、そこから後ろはそのまま写す。`\\` の後にまた区切りが二つ続けば一組を捨てる。
+- 空の部分は A が S_FALSE、W が S_OK。A の空の URL だけが最後のエラーを 87 にする。
+
+## 小さい関数 (guest/shlmisc.c、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
+
+- FDSA_* は序数 208 から 211 だけで export する。決まりは crates/sake/src/win/shlwapi/fdsa.rs の頭。
+- IsOS (序数 437) は Windows の種類で答えが違う。sake は 808 の Windows 11 Home に合わせ、CI の Windows Server の違いは scripts/ci/windows-2025/shlmisc.diff に置く。種類 0x0E と 0x1C は初めだけ最後のエラーを変える。
+- SHUnlockShared(NULL) は Windows 自身が落ちる。
+- DllGetVersion は shlwapi が 10.0.10586.10068、comctl32 が 5.82.10586.8521 (808)。
