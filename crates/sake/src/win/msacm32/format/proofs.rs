@@ -43,3 +43,16 @@ fn acm_adpcm_blocks() {
     assert_eq!(u32::from(block), one * channels.count());
     assert!(codec.samples(channels, block).is_some());
 }
+
+/// IMA は一秒の標本が 88200 までの形式だけを実時間で受け取り、Microsoft はどの周波数でも受け取る。
+#[kani::proof]
+#[kani::unwind(3)]
+fn acm_adpcm_prompt() {
+    let rate: u32 = kani::any();
+    let Some(rate) = NonZeroU32::new(rate) else { return };
+    let samples = |channels: Channels| u64::from(rate.get()) * u64::from(channels.count());
+    for channels in [Channels::Mono, Channels::Stereo] {
+        assert_eq!(Codec::Ima.prompt(channels, rate), samples(channels) <= 88200);
+        assert!(Codec::Ms.prompt(channels, rate));
+    }
+}

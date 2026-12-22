@@ -31,7 +31,10 @@ use crate::{Repo, Report, Rule};
 const WASM: &str = "crates/sake-wasm/src/";
 const BODY: &str = "crates/sake-wasm/src/body.rs";
 const SIMPLIFY: &str = "crates/sake-ssa/src/simplify.rs";
-const TIER: &str = "crates/sake-wasm/src/tier.rs";
+/// 最適化の段 (tier.rs と tier/ の下)。
+const TIER: &str = "crates/sake-wasm/src/tier";
+/// 最適化の段が命令ごとの作用を書く所。
+const STEPS: &str = "crates/sake-wasm/src/tier/sketch.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 const WRAP: &str = "crates/sake-wasm/src/emit/wrap.rs";
 /// ブロックの module を作る所で組み立ててはならない section。
@@ -54,13 +57,16 @@ fn translator_cost(repo: &Repo, report: &mut Report) {
             report.add(SIMPLIFY, at.saturating_add(1), "簡約が木の表を使っている。共有の表は Seen (ハッシュ表)");
         }
     }
-    for (at, line) in repo.text(TIER).lines().enumerate() {
-        if line.contains("Code::Budget") {
-            report.add(TIER, at.saturating_add(1), "最適化の段が命令ごとの実行量の抜け道を作っている。周の初めに確かめて Code::Short で戻す");
+    for (path, text) in repo.under(TIER, ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains("Code::Budget") {
+                report.add(path, at.saturating_add(1), "最適化の段が命令ごとの実行量の抜け道を作っている。ブロックの初めに確かめて Code::Short で戻す");
+            }
         }
     }
-    for path in [EMIT, WRAP, TIER] {
-        for (at, line) in repo.text(path).lines().enumerate() {
+    let heads = [EMIT, WRAP].into_iter().map(|path| (path, repo.text(path)));
+    for (path, text) in heads.chain(repo.under(TIER, ".rs")) {
+        for (at, line) in text.lines().enumerate() {
             if SECTIONS.iter().any(|section| line.contains(section)) {
                 report.add(path, at.saturating_add(1), "ブロックごとに module の頭の section を組み立てている。翻訳器が一度だけ作る Head を使う");
             }
@@ -80,7 +86,7 @@ fn tree_table(repo: &mut Repo) {
 
 /// 自己試験: 命令ごとに実行量を確かめて抜ける。
 fn budget_per_step(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replacen("        for k in step.range() {", "        tier.op(Instruction::LocalGet(0));\n        tier.exit_if(before, index, Code::Budget);\n        for k in step.range() {", 1));
+    repo.edit(STEPS, |text| text.replacen("            for k in step.range() {", "            self.op(Instruction::LocalGet(0));\n            self.exit_if(before, index, Code::Budget);\n            for k in step.range() {", 1));
 }
 
 /// 自己試験: ブロックごとに module の頭を組み立てる。

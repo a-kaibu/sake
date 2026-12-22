@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use super::adpcm::{self, PAIRS};
+use super::adpcm::{self, Care, PAIRS, Strides};
 use super::pcm::{self, Bits, Channels, Converted, Pcm};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -20,6 +20,14 @@ pub(super) const TAG_PCM: u16 = 1;
 pub(super) const TAG_MS: u16 = 2;
 /// WAVE_FORMAT_DVI_ADPCM。
 pub(super) const TAG_IMA: u16 = 0x11;
+/// WAVE_FORMAT_ALAW・WAVE_FORMAT_MULAW・WAVE_FORMAT_GSM610・WAVE_FORMAT_MPEGLAYER3。
+pub(super) const TAG_ALAW: u16 = 6;
+pub(super) const TAG_ULAW: u16 = 7;
+pub(super) const TAG_GSM: u16 = 0x31;
+pub(super) const TAG_MPEG: u16 = 0x55;
+
+/// IMA ADPCM の駆動部が実時間で間に合うとする、一秒の標本の数の上限 (二つのチャンネルの 44100 Hz)。
+const IMA_SAMPLES: u32 = 88200;
 
 /// ADPCM の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +46,7 @@ impl Codec {
     ///
     /// 篩型で絞らない: 二つの決まった番号を返すだけ
     #[flux_rs::spec(fn(Self) -> u16)]
-    const fn tag(self) -> u16 {
+    pub(super) const fn tag(self) -> u16 {
         match self {
             Codec::Ima => TAG_IMA,
             Codec::Ms => TAG_MS,
@@ -54,6 +62,18 @@ impl Codec {
         match self {
             Codec::Ima => (4, 1),
             Codec::Ms => (7, 2),
+        }
+    }
+
+    /// 実時間の流れで間に合うとする形式か。
+    ///
+    /// # 契約
+    /// - 後: IMA は一秒の標本 (チャンネルの数と周波数の積) が [`IMA_SAMPLES`] まで、Microsoft はいつも真 @kani(acm_adpcm_prompt) @test(sake::guests acmrates::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self, Channels, NonZeroU32) -> bool)]
+    const fn prompt(self, channels: Channels, rate: NonZeroU32) -> bool {
+        match self {
+            Codec::Ima => rate.get().saturating_mul(channels.count()) <= IMA_SAMPLES,
+            Codec::Ms => true,
         }
     }
 
@@ -138,8 +158,40 @@ impl Adpcm {
     /// # 契約
     /// - 後: 標本は 4 ビットで、他は形式の値 @test(sake::guests acmstream::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> Fields)]
-    const fn fields(&self) -> Fields {
+    pub(super) const fn fields(&self) -> Fields {
         Fields { tag: self.codec.tag(), channels: self.channels.number(), rate: self.rate.get(), average: self.average, align: self.align, bits: 4 }
+    }
+
+    /// 勧める標準の形式。
+    ///
+    /// # 契約
+    /// - 拒む: 平均のバイト数が 32 ビットを越えれば `None`
+    /// - 後: ブロックが [`Adpcm::suggested`] の標準の形式 @test(sake::guests acmstream::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Codec, Channels, NonZeroU32) -> Option<Adpcm>)]
+    pub(super) fn standard(codec: Codec, channels: Channels, rate: NonZeroU32) -> Option<Adpcm> {
+        Adpcm::new(codec, channels, rate, Adpcm::suggested(channels, rate))
+    }
+
+    /// チャンネル。
+    ///
+    /// # 契約
+    /// - 後: 形式の値 @test(sake::guests acmstream::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> Channels)]
+    pub(super) const fn channels(&self) -> Channels {
+        self.channels
+    }
+
+    /// 形式のバイト。cbSize と後ろの欄まで。
+    ///
+    /// # 契約
+    /// - 後: 標準の形式のバイト @test(sake::guests acmstream::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
+    pub(super) fn bytes(&self) -> Vec<u8> {
+        let mut bytes = self.fields().bytes();
+        bytes.extend(self.codec.extra(self.samples));
+        bytes
     }
 
     /// 勧めるブロックのバイト数。
@@ -179,9 +231,9 @@ pub(super) struct Fields {
     /// nSamplesPerSec。
     pub(super) rate: u32,
     /// nAvgBytesPerSec。
-    average: u32,
+    pub(super) average: u32,
     /// nBlockAlign。
-    align: u16,
+    pub(super) align: u16,
     /// wBitsPerSample。
     pub(super) bits: u16,
 }
@@ -207,6 +259,23 @@ impl Fields {
         }
     }
 
+    /// 標準の PCM の欄。
+    ///
+    /// # 契約
+    /// - 後: ブロックは一フレームのバイト数、平均はそれと周波数の (32 ビットで回る) 積 @kani(acm_pcm_shapes) @test(sake::guests acmpcm::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 周波数はどの値でも (0 も勧める)
+    #[flux_rs::spec(fn(Channels, u32, Bits) -> Fields)]
+    pub(super) const fn pcm(channels: Channels, rate: u32, bits: Bits) -> Fields {
+        let (align, frame, bits) = match (channels, bits) {
+            (Channels::Mono, Bits::Eight) => (1, 1, 8),
+            (Channels::Mono, Bits::Sixteen) => (2, 2, 16),
+            (Channels::Stereo, Bits::Eight) => (2, 2, 8),
+            (Channels::Stereo, Bits::Sixteen) => (4, 4, 16),
+        };
+        Fields { tag: TAG_PCM, channels: channels.number(), rate, average: rate.wrapping_mul(frame), align, bits }
+    }
+
     /// 小さい端のバイト。
     ///
     /// # 契約
@@ -214,7 +283,7 @@ impl Fields {
     ///
     /// 篩型で絞らない: 欄はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
-    fn bytes(&self) -> Vec<u8> {
+    pub(super) fn bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(16);
         bytes.extend(self.tag.to_le_bytes());
         bytes.extend(self.channels.to_le_bytes());
@@ -259,41 +328,28 @@ pub(super) const fn bits(count: u16) -> Option<Bits> {
 }
 
 impl Pcm {
-    /// WAVEFORMATEX の欄。
+    /// 標準の WAVEFORMATEX の欄。
     ///
     /// # 契約
-    /// - 後: ブロックは一フレーム、平均は周波数との積 @test(sake::guests acmstream::the_default_host_matches_windows)
+    /// - 後: [`Fields::pcm`] の欄 @test(sake::guests acmpcm::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Fields)]
     const fn fields(self) -> Fields {
-        let (align, bits) = match (self.channels, self.bits) {
-            (Channels::Mono, Bits::Eight) => (1, 8),
-            (Channels::Mono, Bits::Sixteen) => (2, 16),
-            (Channels::Stereo, Bits::Eight) => (2, 8),
-            (Channels::Stereo, Bits::Sixteen) => (4, 16),
-        };
-        Fields { tag: TAG_PCM, channels: self.channels.number(), rate: self.rate.get(), average: self.rate.get().wrapping_mul(self.frame()), align, bits }
+        Fields::pcm(self.channels, self.rate.get(), self.bits)
     }
 }
 
-impl Format {
-    /// 形式のバイト。PCM は 16 バイト、ADPCM は cbSize と後ろの欄まで。
-    ///
-    /// # 契約
-    /// - 後: 標準の形式のバイト @test(sake::guests acmstream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
-    pub(super) fn bytes(&self) -> Vec<u8> {
-        match self {
-            Format::Pcm(pcm) => pcm.fields().bytes(),
-            Format::Adpcm(adpcm) => {
-                let mut bytes = adpcm.fields().bytes();
-                bytes.extend(adpcm.codec.extra(adpcm.samples));
-                bytes
-            }
-        }
-    }
+/// sake が変換をする種類か。
+///
+/// # 契約
+/// - 後: PCM と二つの ADPCM なら真 @test(sake::guests acmuser::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(super) fn converted(tag: u32) -> bool {
+    [TAG_PCM, TAG_IMA, TAG_MS].iter().any(|known| u32::from(*known) == tag)
+}
 
+impl Format {
     /// 欄 `fields` の PCM。
     ///
     /// # 契約
@@ -322,7 +378,7 @@ impl Format {
             TAG_PCM => return Ok(Format::pcm(&fields)),
             TAG_IMA => Codec::Ima,
             TAG_MS => Codec::Ms,
-            tag if super::driver::known(tag) => return Err(unsupported(api, Msacm32Case::OtherCodec)),
+            tag if super::driver::every().iter().any(|(_, driver)| driver.handles(tag)) => return Err(unsupported(api, Msacm32Case::OtherCodec)),
             _ => return Ok(None),
         };
         let standard = channels(fields.channels).zip(NonZeroU32::new(fields.rate)).and_then(|(channels, rate)| Adpcm::new(codec, channels, rate, fields.align));
@@ -332,72 +388,22 @@ impl Format {
         if got != extra || (Fields { average: own.average, ..fields }) != own {
             return Ok(None);
         }
-        if codec == Codec::Ms && fields.average != own.average {
-            return Err(unsupported(api, Msacm32Case::OtherAverage));
-        }
         Ok(Some(Format::Adpcm(adpcm)))
     }
 
-    /// `codec` と違う種類の ADPCM か。
+    /// wFormatTag。
     ///
     /// # 契約
-    /// - 後: PCM と同じ種類なら偽 @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Codec) -> bool)]
-    pub(super) fn other_codec(&self, codec: Codec) -> bool {
+    /// - 後: 種類の番号 @test(sake::guests acmstream::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 決まった番号
+    #[flux_rs::spec(fn(&Self) -> u16)]
+    pub(super) const fn tag(&self) -> u16 {
         match self {
-            Format::Pcm(_) => false,
-            Format::Adpcm(adpcm) => adpcm.codec != codec,
+            Format::Pcm(_) => TAG_PCM,
+            Format::Adpcm(adpcm) => adpcm.codec.tag(),
         }
     }
-
-    /// 勧める PCM のチャンネルは合うが周波数が合わないときの、書き残すチャンネルの数。
-    ///
-    /// # 契約
-    /// - 拒む: ADPCM から、チャンネルが元と同じで周波数の違う PCM を求めたのでなければ `None`
-    /// - 後: 元のチャンネルの数 @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Wanted) -> Option<u16{n: 1 <= n && n <= 2}>)]
-    pub(super) fn left_behind(&self, wanted: &Wanted) -> Option<u16> {
-        let (Format::Adpcm(own), None) = (self, wanted.codec) else { return None };
-        let count = own.channels.number();
-        let same = wanted.channels.is_none_or(|channels| channels == count);
-        let other = wanted.rate.is_some_and(|rate| rate != own.rate.get());
-        (same && other).then_some(count)
-    }
-
-    /// 勧める形式。`wanted` は、呼び手が決めた欄 (決めていない欄は `None`)。
-    ///
-    /// # 契約
-    /// - 拒む: 組の変換が無ければ `None`
-    /// - 後: 決めていない欄を元の形式と同じにした形式。ADPCM は 16 ビットにし、PCM への勧めのほかは標準のブロック @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Wanted) -> Option<Format>)]
-    pub(super) fn suggest(&self, wanted: &Wanted) -> Option<Format> {
-        let (own, rate, depth) = match self {
-            Format::Pcm(pcm) => (pcm.channels, pcm.rate, pcm.bits),
-            Format::Adpcm(adpcm) => (adpcm.channels, adpcm.rate, Bits::Sixteen),
-        };
-        let to = match wanted.codec {
-            None => Format::Pcm(Pcm {
-                channels: wanted.channels.map_or(Some(own), channels)?,
-                rate: wanted.rate.map_or(Some(rate), NonZeroU32::new)?,
-                bits: wanted.bits.map_or(Some(depth), bits)?,
-            }),
-            Some(codec) => Format::Adpcm(Adpcm::new(codec, own, rate, Adpcm::suggested(own, rate))?),
-        };
-        Conversion::new(self, &to).map(|_| to)
-    }
-}
-
-/// acmFormatSuggest で呼び手が決めた欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Wanted {
-    /// ADPCM の種類 (`None` は PCM)。
-    pub(super) codec: Option<Codec>,
-    /// nChannels。
-    pub(super) channels: Option<u16>,
-    /// nSamplesPerSec。
-    pub(super) rate: Option<u32>,
-    /// wBitsPerSample。
-    pub(super) bits: Option<u16>,
 }
 
 /// 開いた流れの変換。
@@ -418,21 +424,39 @@ pub(super) enum Conversion {
         to: Pcm,
     },
     /// PCM から ADPCM。
-    Encode,
+    Encode {
+        /// 元。
+        from: Pcm,
+        /// 先。
+        to: Adpcm,
+    },
+}
+
+/// 変換の仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Manner {
+    /// 揃ったブロックだけを使うか (ACM_STREAMCONVERTF_BLOCKALIGN)。
+    pub(super) whole: bool,
+    /// Microsoft ADPCM のブロックの頭の選び方。
+    pub(super) care: Care,
 }
 
 impl Conversion {
-    /// `from` から `to`。
+    /// 流れの開き方 `care` での、`from` から `to`。
     ///
     /// # 契約
-    /// - 拒む: ADPCM どうしか、ADPCM と PCM でチャンネルか周波数が違えば `None`
-    /// - 後: その組の変換 @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Format, &Format) -> Option<Conversion>)]
-    pub(super) fn new(from: &Format, to: &Format) -> Option<Conversion> {
+    /// - 拒む: ADPCM どうしか、ADPCM と PCM でチャンネルか周波数が違うか、実時間 ([`Care::Quick`]) で間に合わない形式 ([`Codec::prompt`]) なら `None`
+    /// - 後: その組の変換 @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmrates::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Format, &Format, Care) -> Option<Conversion>)]
+    pub(super) fn new(from: &Format, to: &Format, care: Care) -> Option<Conversion> {
+        let late = |format: &Format| matches!(format, Format::Adpcm(Adpcm { codec, channels, rate, .. }) if !codec.prompt(*channels, *rate));
+        if care == Care::Quick && (late(from) || late(to)) {
+            return None;
+        }
         match (*from, *to) {
             (Format::Pcm(from), Format::Pcm(to)) => Some(Conversion::Pcm { from, to }),
             (Format::Adpcm(from), Format::Pcm(to)) => (from.channels == to.channels && from.rate == to.rate).then_some(Conversion::Decode { from, to }),
-            (Format::Pcm(from), Format::Adpcm(to)) => (from.channels == to.channels && from.rate == to.rate).then_some(Conversion::Encode),
+            (Format::Pcm(from), Format::Adpcm(to)) => (from.channels == to.channels && from.rate == to.rate).then_some(Conversion::Encode { from, to }),
             (Format::Adpcm(_), Format::Adpcm(_)) => None,
         }
     }
@@ -445,29 +469,15 @@ impl Conversion {
     pub(super) const fn by_codec(&self) -> bool {
         match self {
             Conversion::Pcm { .. } => false,
-            Conversion::Decode { .. } | Conversion::Encode => true,
-        }
-    }
-
-    /// PCM の組と ADPCM の 16 ビットへの復号の他を、測っていない変換として止める。
-    ///
-    /// # 契約
-    /// - 拒む: ADPCM への圧縮か、8 ビットへの復号なら `api` の `End`
-    /// - 後: 測った変換
-    #[flux_rs::spec(fn(&Self, &str) -> Result<(), End>)]
-    pub(super) fn measured(&self, api: &'static str) -> Result<(), End> {
-        match self {
-            Conversion::Pcm { .. } | Conversion::Decode { to: Pcm { bits: Bits::Sixteen, .. }, .. } => Ok(()),
-            Conversion::Decode { to: Pcm { bits: Bits::Eight, .. }, .. } => Err(unsupported(api, Msacm32Case::DecodeToEightBits)),
-            Conversion::Encode => Err(unsupported(api, Msacm32Case::EncodeAdpcm)),
+            Conversion::Decode { .. } | Conversion::Encode { .. } => true,
         }
     }
 
     /// 元の `bytes` バイトに要る先のバイト数。
     ///
     /// # 契約
-    /// - 拒む: 元の一つのまとまり (PCM は一フレーム、ADPCM は一ブロック) に満たないか、32 ビットを越えれば `None`
-    /// - 後: 端数のブロックも一つに数えた大きさ @test(sake::guests acmadpcm::the_default_host_matches_windows)
+    /// - 拒む: PCM どうしで一フレーム、ADPCM の復号で一ブロックに満たないか、32 ビットを越えれば `None`
+    /// - 後: 端数のブロックも一つに数えた大きさ @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmpack::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (足りなければ拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
@@ -481,15 +491,15 @@ impl Conversion {
                 }
                 bytes.checked_next_multiple_of(align)?.checked_div(align)?.checked_mul(u32::from(from.samples).checked_mul(to.frame())?)
             }
-            Conversion::Encode => None,
+            Conversion::Encode { from, to } => bytes.div_ceil(to.source_block(*from)?.get()).checked_mul(u32::from(to.align)),
         }
     }
 
     /// 先の `bytes` バイトを満たす元のバイト数。
     ///
     /// # 契約
-    /// - 拒む: 先の一つのまとまり (PCM は一フレーム、ADPCM の復号は一ブロックの標本) に満たないか、32 ビットを越えれば `None`
-    /// - 後: PCM は切り上げたフレーム、ADPCM は収まる全てのブロックの大きさ @test(sake::guests acmadpcm::the_default_host_matches_windows)
+    /// - 拒む: 先の一つのまとまり (PCM は一フレーム、ADPCM の復号は一ブロックの標本、圧縮は一ブロック) に満たないか、32 ビットを越えれば `None`
+    /// - 後: PCM は切り上げたフレーム、ADPCM は収まる全てのブロックの大きさ @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmpack::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (足りなければ拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
@@ -500,23 +510,28 @@ impl Conversion {
                 0 => None,
                 blocks => blocks.checked_mul(u32::from(from.align)),
             },
-            Conversion::Encode => None,
+            Conversion::Encode { from, to } => match bytes.checked_div(u32::from(to.align))? {
+                0 => None,
+                blocks => blocks.checked_mul(to.source_block(*from)?.get()),
+            },
         }
     }
 
     /// `source` を変換する。出力は `room` バイトまで。`whole` なら元の全てのブロックだけを使う (ACM_STREAMCONVERTF_BLOCKALIGN)。
     ///
     /// # 契約
-    /// - 拒む: ADPCM への圧縮か、大きさが 32 ビットを越えれば `None`
-    /// - 後: PCM は [`pcm::convert`]。ADPCM は頭から順のブロックの標本で、頭の壊れたブロックがあれば、その前までを書いて 0 バイトと答える @test(sake::guests acmadpcm::the_default_host_matches_windows)
+    /// - 拒む: 大きさが 32 ビットを越えれば `None`
+    /// - 後: PCM は [`pcm::convert`]。ADPCM の復号は頭から順のブロックの標本で、頭の壊れたブロックがあれば、その前までを書いて 0 バイトと答える。ADPCM への圧縮は [`Adpcm::encode`] @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmpack::the_default_host_matches_windows)
+    /// - 変える: strides
+    /// - 失敗: 変えうる strides — 圧縮した後で大きさを表せないことがある
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (足りないブロックの扱いは形式が決める)
-    #[flux_rs::spec(fn(&Self, &[u8], u32, bool) -> Option<Converted>)]
-    pub(super) fn convert(&self, source: &[u8], room: u32, whole: bool) -> Option<Converted> {
+    #[flux_rs::spec(fn(&Self, &[u8], u32, Manner, &mut Strides) -> Option<Converted>)]
+    pub(super) fn convert(&self, source: &[u8], room: u32, manner: Manner, strides: &mut Strides) -> Option<Converted> {
         match self {
             Conversion::Pcm { from, to } => pcm::convert(*from, *to, source, room),
-            Conversion::Decode { from, to } => from.decode(*to, source, room, whole),
-            Conversion::Encode => None,
+            Conversion::Decode { from, to } => from.decode(*to, source, room, manner.whole),
+            Conversion::Encode { from, to } => to.encode(*from, source, room, manner, strides),
         }
     }
 }
@@ -526,7 +541,7 @@ impl Adpcm {
     ///
     /// # 契約
     /// - 拒む: 大きさが 32 ビットを越えれば `None`
-    /// - 後: IMA は足りない最後のブロックを使ったことにして捨て、Microsoft は頭があれば復号する。収まらない標本は捨て、IMA は一フレームの単位、Microsoft は一つの標本の単位で切る @test(sake::guests acmadpcm::the_default_host_matches_windows)
+    /// - 後: IMA は足りない最後のブロックを使ったことにして捨て、Microsoft は頭があれば復号する (一つのチャンネルを 8 ビットへ復号するときは、頭の二つの標本を書かない)。収まらない標本は捨て、16 ビットの IMA は一フレームの単位、他は一つの標本の単位で切る @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmpack::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (足りないブロックの扱いは形式が決める)
     #[flux_rs::spec(fn(&Self, Pcm, &[u8], u32, bool) -> Option<Converted>)]
@@ -535,9 +550,10 @@ impl Adpcm {
         let blocks = source.chunks_exact(align);
         let source = if whole { source.strip_suffix(blocks.remainder()).unwrap_or(source) } else { source };
         let used = u32::try_from(source.len()).ok()?;
-        let unit = match self.codec {
-            Codec::Ima => to.frame(),
-            Codec::Ms => 2,
+        let unit = match (self.codec, to.bits) {
+            (Codec::Ima, Bits::Sixteen) => to.frame(),
+            (Codec::Ms, Bits::Sixteen) => 2,
+            (Codec::Ima | Codec::Ms, Bits::Eight) => 1,
         };
         let limit = host_len(room.checked_rem(unit).map_or(0, |over| room.saturating_sub(over)));
         let head = host_len(self.channels.count().saturating_mul(7));
@@ -553,12 +569,63 @@ impl Adpcm {
                 bytes.truncate(limit);
                 return Some(Converted { used, bytes, wrote: 0 });
             };
-            for level in samples {
+            // msadp32.acm は、一つのチャンネルを 8 ビットへ復号するときだけ、頭の二つの標本を書かない。
+            let skipped = if (self.codec, self.channels, to.bits) == (Codec::Ms, Channels::Mono, Bits::Eight) { 2 } else { 0 };
+            for level in samples.into_iter().skip(skipped) {
                 pcm::push(&mut bytes, to.bits, level);
             }
         }
         bytes.truncate(limit);
         let wrote = u32::try_from(bytes.len()).ok()?;
         Some(Converted { used, bytes, wrote })
+    }
+    /// 一ブロックに圧縮する、`from` の元のバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさが 32 ビットを越えれば `None`
+    /// - 後: ブロックのフレームの数と一フレームのバイト数の積 @test(sake::guests acmpack::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, Pcm) -> Option<NonZeroU32>)]
+    fn source_block(&self, from: Pcm) -> Option<NonZeroU32> {
+        NonZeroU32::new(u32::from(self.samples).checked_mul(from.frame())?)
+    }
+
+    /// `source` の標本をブロックに圧縮する。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさが 32 ビットを越えれば `None`
+    /// - 後: IMA は足りない最後のブロックを使ったことにして捨てる。Microsoft は偶数のフレームだけを使い、足りない最後のブロックも、頭の足りないフレームを 0 にして圧縮する (元が一フレームだけなら、使ったことにして捨てる)。収まらないバイトは捨て、二つのチャンネルの IMA は 4 バイトの単位で切る @test(sake::guests acmpack::the_default_host_matches_windows)
+    /// - 変える: strides
+    /// - 失敗: 変えうる strides — 圧縮した後で大きさを表せないことがある
+    ///
+    /// 篩型で絞らない: 標本はどの数でも (足りないブロックの扱いは形式が決める)
+    #[flux_rs::spec(fn(&Self, Pcm, &[u8], u32, Manner, &mut Strides) -> Option<Converted>)]
+    fn encode(&self, from: Pcm, source: &[u8], room: u32, manner: Manner, strides: &mut Strides) -> Option<Converted> {
+        let block = host_len(self.source_block(from)?.get());
+        let pair = host_len(from.frame()).saturating_mul(2);
+        let unit = match self.codec {
+            Codec::Ima => block,
+            Codec::Ms => pair,
+        };
+        let blocks = if manner.whole { source.strip_suffix(source.chunks_exact(block.max(1)).remainder()).unwrap_or(source) } else { source };
+        let ready = blocks.strip_suffix(blocks.chunks_exact(unit.max(1)).remainder()).unwrap_or(blocks);
+        let used = if !manner.whole && (ready.is_empty() || self.codec == Codec::Ima) { source.len() } else { ready.len() };
+        let mut bytes = Vec::new();
+        for frames in ready.chunks(block.max(1)) {
+            let mut samples = pcm::heights(from.bits, frames);
+            // msadp32.acm は、ブロックの残りが一フレームだけなら、二つ目を 0 として頭を書く。
+            samples.resize(samples.len().max(host_len(self.channels.count()).saturating_mul(2)), 0);
+            let packed = match self.codec {
+                Codec::Ima => adpcm::pack_ima(self.channels, &samples, strides),
+                Codec::Ms => adpcm::pack_ms(self.channels, &samples, manner.care),
+            };
+            bytes.extend(packed.unwrap_or_default());
+        }
+        let grain = match (self.codec, self.channels) {
+            (Codec::Ima, Channels::Stereo) => 4,
+            (Codec::Ima, Channels::Mono) | (Codec::Ms, Channels::Mono | Channels::Stereo) => 1,
+        };
+        bytes.truncate(host_len(room.checked_rem(grain).map_or(0, |over| room.saturating_sub(over))));
+        let wrote = u32::try_from(bytes.len()).ok()?;
+        Some(Converted { used: u32::try_from(used).ok()?, bytes, wrote })
     }
 }

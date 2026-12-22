@@ -171,7 +171,7 @@ impl Compiler {
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
-        let block = self.emit(&prepared, self.native, &mut Off)?;
+        let block = self.emit(core::slice::from_ref(&prepared.block), self.native, &mut Off)?;
         Ok(Compiled::of(block, &prepared))
     }
 
@@ -180,15 +180,42 @@ impl Compiler {
     /// - 後: 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
     /// - 変える: meter
     /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
-    pub(crate) fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, native: Size, meter: &mut R) -> Result<Block, Error> {
-        let ir = &prepared.block;
-        if ir.steps.is_empty() {
-            return Err(Error::Empty(ir.stop));
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Size, &mut R) -> Result<Block, Error>)]
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], native: Size, meter: &mut R) -> Result<Block, Error> {
+        if let Some(stop) = blocks.first().and_then(nothing) {
+            return Err(Error::Empty(stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits, native);
+        let wasm = tier::module_of(&self.head, blocks, self.compact_exits, native);
         meter.leave(open);
-        let wasm = wasm.ok_or(Error::Unemitted)?;
-        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, sync: crate::abi::Sync::of(&ir.effects) })
+        wasm.and_then(|wasm| whole(blocks, wasm)).ok_or(Error::Unemitted)
     }
+}
+
+/// 命令が一つも無ければ、その理由。
+///
+/// # 契約
+/// - 拒む: 命令があれば `None`
+/// - 後: 持ち上げが止まった理由 @test(the_compiler_reports_why_it_has_no_block)
+fn nothing(block: &sake_ssa::ir::Block) -> Option<Stop> {
+    block.steps.is_empty().then_some(block.stop)
+}
+
+/// 持ち上げたブロック `blocks` (最初が入口) から作った module `wasm` と、その範囲。
+///
+/// # 契約
+/// - 前: 入口の先頭が一番低い @caller
+/// - 拒む: `blocks` が空なら `None`
+/// - 後: 入口から一番遠い終わりまでの範囲・命令の数の和・使う状態の合併と、入口でないブロックの先頭 @test(a_loop_of_many_blocks_is_one_region) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&[sake_ssa::ir::Block], Vec<u8>) -> Option<Block>)]
+fn whole(blocks: &[sake_ssa::ir::Block], wasm: Vec<u8>) -> Option<Block> {
+    let start = blocks.first()?.start();
+    // 番地は 32 ビットで回るので、終わりは入口からの長さで比べる。
+    let bytes = blocks.iter().map(|block| block.end().wrapping_sub(start)).max()?;
+    let sync = blocks.iter().fold(crate::abi::Sync::INTEGER, |sync, block| sync.with(crate::abi::Sync::of(&block.effects)));
+    let insts = blocks.iter().map(|block| block.steps.len()).sum();
+    let joined = blocks.iter().skip(1).map(sake_ssa::ir::Block::start).collect();
+    Some(Block { start, end: start.wrapping_add(bytes), insts, bytes, wasm, joined, sync })
 }

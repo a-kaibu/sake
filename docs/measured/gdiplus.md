@@ -71,6 +71,15 @@ GdipMeasureString の測り方は二つある。答えは描く先の文字の�
 
 道の削り方 (StringTrimmingEllipsisPath) の、二行目から後ろの行と U+000D のある行と一字も入らない幅は、規則が決まっていないので止まる。
 
+## 日本語版 Windows の書体 (gdipfam・gdipfont・gdiplist の ja-golden、808、2026-12-22)
+
+- 族は 321、族ごとの名前・寸法・別名・LOGFONT の選ぶ書体は guest/gdiplist.ja-golden から表にする (build/families.rs)。言語を決めない名前と LOGFONT の名前は日本語の名前。
+- 族の並びは、大文字にした、言語を決めない名前の順 (英語の Windows では英語の名前の順と同じ。日本語版ではメイリオが游ゴシック UI の後ろ、ＭＳ ゴシックが游明朝の後ろ)。
+- 無い言語の名前 (0x11・0x811・0x407 など) は、言語を決めない名前。英語の名前になるのは 0x409 など、その言語で英語の名前を持つときだけ。
+- 高さ 0 の LOGFONT の em は 18 (英語の Windows は 16)。
+- 機械の書体の集まりを初めて使った後の最後のエラーは 2 (英語の Windows は 0)。
+- 測った一覧の全てを出すと決めない機械 (既定) では、集まりが並べる族は、受け取ったフォントのファイルに面の有る族だけ (GDI の EnumFontFamiliesA と同じ決め方)。名前では測った族をどれも選べる。
+
 ## 書体の族とフォント (gdipfam・gdipfont・gdiplist の golden、CI の windows-2025、2026-12-22)
 
 答えと最後のエラー:

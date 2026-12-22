@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{carried, chains, copies, guards, lending, opaque};
+use super::{carried, chains, copies, guards, joins, lending, opaque};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -179,6 +179,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_closure,
     borrowed_loop,
+    chains::chosen,
+    chains::bound,
     chains::coloured,
     chains::deep,
     chains::divided,
@@ -230,6 +232,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     impl_in_spec,
     inclusive_get,
     inclusive_get_between,
+    joins::borrowed,
+    joins::built,
     lending::lent,
     lifetime_in_sig,
     map_then_filter_tuple,
@@ -257,6 +261,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     take_while_last,
     take_while_tuple,
     variant_write,
+    borrowed_opaque,
+    extended_filter,
 ];
 
 /// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
@@ -362,4 +368,14 @@ fn guarded_pair(repo: &mut Repo) {
 /// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
 fn fallible_lines(repo: &mut Repo) {
     repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
+}
+
+/// 自己試験: 外形の行き先を、借りた外形から作って返す。
+fn borrowed_opaque(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("#[flux_rs::spec(fn(Outline) -> _)]\nfn known(part: Outline)", &["#[flux_rs::spec(fn(", "&Outline) -> _)]\nfn known(part: &Outline)"].concat(), 1));
+}
+
+/// 自己試験: 終わりで要る値を、閉包の filter の繰り返しで足す。
+fn extended_filter(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("        if last.after().regs.contains(&eip) {\n            roots.push(eip);\n        }\n", &["        roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip));\n"].concat(), 1));
 }

@@ -26,3 +26,29 @@ pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-start
 pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal.elf"));
 /// glibc が始めに使うシステムコール (乱数・上限・名前・時刻・使う人など) の答えを書く。
 pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runtime.elf"));
+
+/// Arm64 のゲスト (同じ guest/linux/*.c)。Arm の Linux では、同じ実行ファイルをそのまま動かして比べられる。
+pub mod arm64 {
+    /// [`super::ECHO`] と同じもの。
+    pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-echo.elf"));
+    /// [`super::CAT`] と同じもの。
+    pub const CAT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-cat.elf"));
+    /// [`super::SORT`] と同じもの。
+    pub const SORT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-sort.elf"));
+    /// [`super::STACK`] と同じもの。
+    pub const STACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-stack.elf"));
+    /// [`super::FAULT`] と同じもの。
+    pub const FAULT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-fault.elf"));
+    /// [`super::TRANSFER`] と同じもの。
+    pub const TRANSFER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-transfer.elf"));
+    /// [`super::MEMORY`] と同じもの。
+    pub const MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-memory.elf"));
+    /// [`super::MEMORY_UNMARKED`] と同じもの。
+    pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-memory-unmarked.elf"));
+    /// [`super::STARTUP`] と同じもの。
+    pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-startup.elf"));
+    /// [`super::SIGNAL`] と同じもの。
+    pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-signal.elf"));
+    /// [`super::RUNTIME`] と同じもの。
+    pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-runtime.elf"));
+}

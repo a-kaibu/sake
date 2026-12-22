@@ -51,7 +51,7 @@ RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
 # 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
 LINUX_GUESTS = re.compile(r"^guest/linux/")
-LINUX_TESTS = ("sake-linux::native", "sake-linux::run", "sake-cli::linux")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::arm64", "sake-linux::run", "sake-cli::linux")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
@@ -730,7 +730,7 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux"), True)
+        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "arm64"), True)
     flux = flux_files(change)
     wanted = {
         "test": tests is None or bool(tests),
@@ -742,6 +742,7 @@ def jobs(change, tests, proofs):
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
+        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)
     return {name: on or name in edited for name, on in wanted.items()}

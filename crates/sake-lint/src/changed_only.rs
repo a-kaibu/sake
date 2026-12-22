@@ -37,7 +37,7 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
-const CHOSEN: [&str; 6] = ["windows", "trials", "oracle", "bench", "kani", "flux"];
+const CHOSEN: [&str; 7] = ["windows", "trials", "oracle", "bench", "kani", "flux", "arm64"];
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
 const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
@@ -46,6 +46,8 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("flux", "run: scripts/ci/flux.sh", "scripts/ci/flux.sh", "affected.py flux \"$CHECK_BASE\""),
     ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
 ];
+/// PR は合流のコミットとその親だけを取り出す (全ての枝の履歴を取ると 7〜9 秒)。main の push は、最後に成功した run のコミットまで辿る。
+const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
 const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
@@ -164,7 +166,7 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         }
     }
     for (name, step, script, choice) in SELECTING {
-        if !in_order(job(ci, name), &["fetch-depth: 0\n", "run: scripts/ci/check-base.sh\n", step]) {
+        if !in_order(job(ci, name), &[DEPTH, "run: scripts/ci/check-base.sh\n", step]) {
             report.add(CI, 1, format!("ジョブ {name} が、変更の起点を決めてから (check-base.sh) `{step}` を走らせない"));
         }
         if !repo.text(script).contains(choice) {
@@ -274,7 +276,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
         |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
-        |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
+        |repo| in_job(repo, "flux", DEPTH, "\n"),
+        |repo| in_job(repo, "lint", DEPTH, "fetch-depth: 0\n"),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" && [ \"${GITHUB_REF:-}\" != refs/heads/main ]", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("    export CARGO_PROFILE_RELEASE_LTO=off\n", "")),

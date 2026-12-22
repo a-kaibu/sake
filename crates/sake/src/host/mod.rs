@@ -728,6 +728,13 @@ pub enum Sound {
         /// 流れ。
         stream: SoundStream,
     },
+    /// プロセスの音の大きさを変えた。ホストは、これから鳴らす全ての流れの左右の音に、0xFFFF を 1 とする割合を掛ける。
+    Volume {
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
+    },
 }
 
 /// 音の出力先。実時間の音声の callback へは、[`crate::svc::audio::Ring`] を通して渡す

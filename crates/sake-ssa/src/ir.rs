@@ -130,6 +130,21 @@ pub enum Node<W = u32, I = Input, V = NoVector> {
     Packed(V),
 }
 
+impl<W, I, V> Node<W, I, V> {
+    /// 定数なら、その数。
+    ///
+    /// # 契約
+    /// - 拒む: 定数でなければ `None`
+    /// - 後: 定数の数 @test(an_outline_agrees_with_the_lifted_block)
+    #[must_use]
+    pub fn constant(self) -> Option<W> {
+        match self {
+            Node::Const(k) => Some(k),
+            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
+        }
+    }
+}
+
 /// 作用: メモリのアクセス (番地はセグメントの基底を足した後) と、命令の例外。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -460,6 +475,16 @@ impl<M: Isa> Block<M> {
         self.node_at(value.index())
     }
 
+    /// 値 `value` が定数なら、その数。
+    ///
+    /// # 契約
+    /// - 拒む: 値が定数でないか、番号が表の外なら `None`
+    /// - 後: 定数の数 @test(an_outline_agrees_with_the_lifted_block)
+    #[must_use]
+    pub fn constant(&self, value: Value) -> Option<M::Word> {
+        self.node(value)?.constant()
+    }
+
     /// 値の表の `at` 番目の定義。CPU の種類を決めた所では、欄 `nodes`・`effects`・`start` の代わりにこれと
     /// [`Block::effect`]・[`Block::start`] を通す (docs/flux.md)。
     ///
@@ -494,6 +519,15 @@ impl<M: Isa> Block<M> {
     #[must_use]
     pub const fn start(&self) -> M::Word {
         self.start
+    }
+
+    /// 最後の命令の次の番地。
+    ///
+    /// # 契約
+    /// - 後: 欄 `end` の値 @test(an_outline_agrees_with_the_lifted_block)
+    #[must_use]
+    pub const fn end(&self) -> M::Word {
+        self.end
     }
 
     /// 命令 `step` の作用。
