@@ -40,9 +40,6 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if repeated_guard(node) {
             self.report.add(self.path, line, "複数の列挙子を同じ条件の有無で二度ずつ分けると Flux が合流で止まる (各腕の中で if を使う)");
         }
-        if repeated_guard_in_some(node) {
-            self.report.add(self.path, line, "Some の中の複数の列挙子を同じ条件の腕と条件なしの腕で二度分けると Flux が止まる (place_ty.rs の index out of bounds。let Some で None を先に片付け、各腕の中で if を使う)");
-        }
         if repeated_braced_guard(node) {
             self.report.add(self.path, line, "欄の名前で分ける列挙子 (`E::V { .. }`) を条件付きの腕と、他の列挙子と `|` でまとめた条件なしの腕で二度分けると Flux が合流で止まる (一度だけ分けて腕の中で if を使う)");
         }
@@ -230,43 +227,6 @@ fn repeated_guard(node: &ExprMatch) -> bool {
     false
 }
 
-// match object { Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => .., Some(Object::Brush(_) | Object::Palette(_)) => .. }
-// (DeleteObject の答え、gdi32/deletion.rs)
-fn repeated_guard_in_some(node: &ExprMatch) -> bool {
-    let mut seen: Vec<(&Ident, String)> = Vec::new();
-    let mut arms = node.arms.iter();
-    while let Some(arm) = arms.next() {
-        let Some((_, cond)) = &arm.guard else { continue };
-        let Some(flag) = name(cond) else { continue };
-        let mut guarded = Vec::new();
-        parted_in_some(&arm.pat, false, &mut guarded);
-        for tag in guarded {
-            let mut again = Vec::new();
-            arms.as_slice().iter().filter(|other| other.guard.is_none()).for_each(|other| parted_in_some(&other.pat, false, &mut again));
-            if !again.contains(&tag) {
-                continue;
-            }
-            if seen.iter().any(|(kept, other)| *kept == flag && *other != tag) {
-                return true;
-            }
-            seen.push((flag, tag));
-        }
-    }
-    false
-}
-
-/// 型紙の `Some` の中 (`inside`) の、値を持つ列挙子 (`E::V(..)`) の道 (`|` の中も)。
-fn parted_in_some(pat: &Pat, inside: bool, found: &mut Vec<String>) {
-    match pat {
-        Pat::TupleStruct(part) if part.path.is_ident("Some") => part.elems.iter().for_each(|elem| parted_in_some(elem, true, found)),
-        Pat::TupleStruct(part) if inside && part.path.segments.len() == 2 => found.push(path_text(&part.path)),
-        Pat::Or(or) => or.cases.iter().for_each(|case| parted_in_some(case, inside, found)),
-        Pat::Paren(paren) => parted_in_some(&paren.pat, inside, found),
-        // 値を持つ列挙子でない型紙 (syn の Pat は列挙子が増えうるので、残りも何もしない)。
-        Pat::Const(_) | Pat::Ident(_) | Pat::Lit(_) | Pat::Macro(_) | Pat::Path(_) | Pat::Range(_) | Pat::Reference(_) | Pat::Rest(_) | Pat::Slice(_) | Pat::Struct(_) | Pat::Tuple(_) | Pat::TupleStruct(_) | Pat::Type(_) | Pat::Verbatim(_) | Pat::Wild(_) | _ => {}
-    }
-}
-
 /// 腕の型紙の中の、欄の名前で分ける列挙子 (`E::V { .. }`) の道 (組と `|` の中も)。
 fn braced(pat: &Pat, found: &mut Vec<String>) {
     match pat {
@@ -285,7 +245,7 @@ fn braced(pat: &Pat, found: &mut Vec<String>) {
     }
 }
 
-fn path_text(path: &Path) -> String {
+pub(super) fn path_text(path: &Path) -> String {
     path.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<_>>().join("::")
 }
 
@@ -376,17 +336,6 @@ fn sample(handles: &Handles, handle: u32) -> u32 {
         Some(Object::Section(key, rights)) => key.0 + rights.0,
         None if handle == 0 => 6,
         Some(Object::File(_)) | None => 0,
-    }
-}
-";
-
-const GUARDED_TWICE_IN_SOME: &str = "
-fn sample(object: Option<&Object>, in_use: bool) -> u32 {
-    match object {
-        None => 0,
-        Some(Object::Brush(_)) if in_use => 1,
-        Some(Object::Palette(_)) if in_use => 2,
-        Some(Object::Brush(_) | Object::Palette(_)) => 3,
     }
 }
 ";
@@ -532,10 +481,6 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
     repo.append("crates/sake-wasm/src/tier/xmm.rs", BRACED);
 }
 
-pub(super) fn guarded_twice_in_some(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/gdi32/deletion.rs", GUARDED_TWICE_IN_SOME);
-}
-
 #[cfg(test)]
 mod tests {
     use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
@@ -586,18 +531,5 @@ mod tests {
         assert_eq!(count("fn ok() { match e { E::A { x } => if x { 1 } else { 2 }, E::B { .. } => 3 } }"), 0);
         assert_eq!(count("fn ok() { match e { E::A { x } if x => 1, E::A { .. } | E::B => 2 } }"), 0);
         assert_eq!(count("fn ok() { match e { E::A { x: 0 } => 1, E::A { x } if f(x) => 2, E::A { x } => 3 } }"), 0);
-    }
-
-    #[test]
-    fn variants_parted_twice_inside_some_are_found() {
-        let found = |text: &str| {
-            let mut report = Report::new("flux-ice");
-            check("sample.rs", text, &mut report);
-            report.findings.len()
-        };
-        let twice = super::GUARDED_TWICE_IN_SOME;
-        assert_eq!(found(twice), 1);
-        assert_eq!(found(&twice.replace("Some(Object::Palette(_)) if in_use => 2,", "")), 0);
-        assert_eq!(found(&twice.replace("Some(Object::Brush(_) | Object::Palette(_)) => 3,", "Some(Object::Pen(_)) => 3,")), 0);
     }
 }

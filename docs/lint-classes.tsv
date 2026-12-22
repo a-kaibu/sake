@@ -58,8 +58,8 @@ gdi-selected	番人	描画が DC の状態と一緒に読む口 (Gdi::brush_on�
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
-guest-reselect	番人	実機のハンドルの値は Windows が決め、sake の型は及ばない。規則は、選んである画像か色空間を選び直すゲストが LOW_HANDLE で作らないことを止める
 guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
+guest-reselect	番人	実機のハンドルの値は Windows が決め、sake の型は及ばない。規則は、選んである画像か色空間を選び直すゲストが LOW_HANDLE で作らないことを止める
 guest-seh	意味	
 guest-shared-answers	意味	
 guest-stack-depth	意味	

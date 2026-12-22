@@ -142,6 +142,7 @@ mod loops;
 mod lending;
 mod lines;
 mod opaque;
+mod twice;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
@@ -351,6 +352,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
         copies::check(path, text, report);

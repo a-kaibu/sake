@@ -2225,6 +2225,8 @@ sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
 sake::guests loadiconw::any_working_host_matches_windows
 sake::guests loadiconw::the_default_host_matches_windows
+sake::guests loadimg::any_working_host_matches_windows
+sake::guests loadimg::the_default_host_matches_windows
 sake::guests loadpairs::any_working_host_matches_windows
 sake::guests loadpairs::the_default_host_matches_windows
 sake::guests loadplug::any_working_host_matches_windows
