@@ -4529,6 +4529,11 @@ about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲ�
 golden = true
 
 [[guest]]
+name = "d3d11views"
+about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11state"
 about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5977,6 +5982,126 @@ codepage = 1252
 [[guest]]
 name = "styleword"
 about = "SetWindowWord が GWL_STYLE の下の語を替えるときのメッセージのゲスト (`guest/styleword.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dcattr"
+about = "DC の残りの属性 (DC_BRUSH・DC_PEN の色、向き、まとめる数、ICM、原点) とビットマップの寸法、W 版の装置の DCのゲスト (`guest/dcattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "palsys"
+about = "システムのパレットと近い色・動かすパレットのゲスト (`guest/palsys.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charset"
+about = "TranslateCharsetInfo の文字セットの組のゲスト (`guest/charset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bmpmake"
+about = "ビットマップと模様のブラシを作る残りの関数と PolyPolyline・SetPixelVのゲスト (`guest/bmpmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadimg"
+about = "msimg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadimg.c`)。"
+golden = true
+
+[[guest]]
+name = "msimg"
+about = "msimg32 の三つの関数と gdi32 の同じ関数のゲスト (`guest/msimg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "colorsp"
+about = "論理的な色空間のゲスト (`guest/colorsp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "colorspw"
+about = "色空間の W の関数を最初に使うゲスト (`guest/colorspw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdifault"
+about = "NULL の番地を渡した gdi32 と msimg32 の残りの関数のゲスト (`guest/gdifault.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "dibmono"
+about = "DIB を白黒のビットマップへ写す色の規則のゲスト (`guest/dibmono.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monoblt"
+about = "白黒のビットマップと色の面の間の転送のゲスト (`guest/monoblt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ddbtops"
+about = "画面と互換のビットマップの画素の上の 8 ビットのゲスト (`guest/ddbtops.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patphase"
+about = "ビットマップの模様のブラシを写したときの位相を、模様の大きさ・原点・矩形・転送先の形式ごとに読むゲスト (`guest/patphase.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patmix"
+about = "ビットマップの模様のブラシを転送先と混ぜたときの位相を、模様の大きさ・原点・転送先の形式ごとに読むゲスト (`guest/patmix.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patshape"
+about = "狭い模様のブラシで、ROP・切り抜き・図形・他の転送ごとに塗った行を読むゲスト (`guest/patshape.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "roundrgn"
+about = "丸い角の矩形の領域と、枠のペンの無い RoundRect・Ellipse の塗る画素のゲスト (`guest/roundrgn.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibnear"
+about = "色表のある面へ描く色がどの番号になるかを、色表と描き方ごとに読むゲスト (`guest/dibnear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibdither"
+about = "模様と網かけのブラシで 1 ビットの面を塗るゲスト (`guest/dibdither.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monotile"
+about = "1 ビットの模様のブラシを 1 ビットの面へ、模様の大きさ・中身・二色・作り方を変えて塗った画素を読むゲスト (`guest/monotile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "brushorg"
+about = "DC へ別のビットマップを選んだ後のブラシの原点を読むゲスト (`guest/brushorg.c`)。"
 golden = true
 codepage = 1252
 

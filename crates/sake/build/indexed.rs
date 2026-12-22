@@ -497,7 +497,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
                 format!("Object::Font(Font::stock_font([{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], *b\"{padded}\"), Life::Live)", padded = padded_face(face))
             }
             (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec())".to_owned(),
-            (OBJ_COLORSPACE, [], None) => "Object::ColorSpace".to_owned(),
+            (OBJ_COLORSPACE, [], None) => "Object::ColorSpace(colorspace::ColorSpace::STANDARD, Life::Live)".to_owned(),
             (OBJ_BITMAP, words @ [_, _, _, _, _, _], None) => {
                 bitmap = Some(format!("{words:?}"));
                 "Object::Bitmap(Bitmap::Default, None)".to_owned()
