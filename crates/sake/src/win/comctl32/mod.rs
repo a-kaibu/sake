@@ -17,6 +17,8 @@ pub struct Comctl32 {
     lists: std::collections::BTreeMap<u32, imagelist::List>,
     /// 画像の並びを作ったことがあるか (初めて作るときだけ最後のエラーが 0 になる)。
     listed: bool,
+    /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
+    pub(super) flat: std::collections::BTreeMap<crate::win::user32::Hwnd, flat::Flat>,
 }
 
 impl crate::win::ctx::DllState for Comctl32 {

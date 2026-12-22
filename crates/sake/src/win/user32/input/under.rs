@@ -1,6 +1,7 @@
 //! 画面の点の下で、マウスのメッセージを受けるウィンドウ。
 
 use super::super::control::Mouse;
+use super::super::family::WS_DISABLED;
 use super::super::{Hwnd, Role, User};
 use crate::win::user32::input::Point;
 
@@ -28,7 +29,7 @@ enum Under {
 ///
 /// # 契約
 /// - 拒む: 点を含むウィンドウが並びに無いか、降りた先で動画を映すウィンドウが最も前なら `None`
-/// - 後: 並びの最も前の点を含むウィンドウから、点を含む最も前の子へ、無くなるまで降りた先。マウスを通す Static ([`super::super::control::Mouse::Through`]) は無いものとし、受け方を測っていない子の上ならその親 @test(the_pointer_reaches_the_deepest_shown_child)
+/// - 後: 並びの最も前の点を含むウィンドウから、点を含む最も前の子へ、無くなるまで降りた先。マウスを通す Static ([`super::super::control::Mouse::Through`]) と止めたゲストのクラスの子は無いものとし、受け方を測っていない子の上ならその親 @test(the_pointer_reaches_the_deepest_shown_child)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (空なら `None`)
 #[flux_rs::spec(fn<F>(&[Hwnd], F) -> Option<Hwnd>)]
@@ -36,6 +37,8 @@ fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Opti
     let mut at = order.iter().copied().find(|hwnd| pane(*hwnd).is_some())?;
     loop {
         let inner = pane(at)?.children.iter().copied().find_map(|child| match pane(child)?.role {
+            // 止めた子は飛ばす (Windows 実機 guest/formstay.golden の point.disabled)。
+            Role::Guest if pane(child)?.style & WS_DISABLED != 0 => None,
             Role::Guest => Some(Under::Takes(child)),
             Role::Screen => Some(Under::Screen),
             Role::Dialog(_) => Some(Under::Unmeasured),
@@ -61,7 +64,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 点の下に見えるウィンドウが無いか、動画を映すウィンドウがあれば `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の、マウスを受ける見える子 (無ければそれ自身) @test(the_input_scenario_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
+    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の、止めていない、マウスを受ける見える子 (無ければそれ自身) @test(sake::guests formstay::the_default_host_matches_windows) @test(the_input_scenario_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         deepest(&self.desktop.zorder, |hwnd| {
