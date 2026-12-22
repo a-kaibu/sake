@@ -59,6 +59,13 @@ static void shown(void *object) {
     put(name);
 }
 
+/* 装置が失われた訳。 */
+static void removed(const char *name) {
+    put(name);
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
+}
+
 static void *buffer(DWORD size, DWORD usage, DWORD bind, DWORD cpu, DWORD misc, DWORD stride) {
     DWORD desc[6] = {size, usage, bind, cpu, misc, stride};
     void *made = NULL;
@@ -176,7 +183,7 @@ static void ranges(DWORD stage, void *a, void *b) {
         shown(got[1]);
         put_words(first, 2);
         put_words(many, 2);
-        done();
+        removed("");
     }
     CTX(RANGES_CALL, STAGES[stage].set_ranges)(context, 0, 2, pair, NULL, NULL);
     ranged("range.null", stage);
@@ -248,6 +255,7 @@ static void input(void *constants, void *vertex, void *index) {
     list[3] = constants;
     CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 4, list, strides, offsets);
     vertices("vertices.odd", 4);
+    removed("vertices");
     strides[0] = 16;
     offsets[0] = 32;
     CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, list, strides, offsets);
@@ -277,7 +285,7 @@ static void input(void *constants, void *vertex, void *index) {
         shown(got);
         put_value("format", word);
         put_value("offset", place);
-        done();
+        removed("");
     }
     CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, NULL, 0, 0);
     CTX(WORD_TAKE, CONTEXT2_IA_GET_PRIMITIVE_TOPOLOGY)(context, &word);
@@ -502,10 +510,14 @@ void entry(void) {
         put(STAGES[i].name);
         done();
         stage(i, constants, other, vertex, a, b, srv, srv2);
+        removed("stage");
     }
     input(constants, vertex, index);
+    removed("input");
     output(stream, second, vertex);
+    removed("output");
     unordered(uav, uav2, srv, vertex);
+    removed("unordered");
     state(cull);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &a);
     CTX(ONE_CALL, CONTEXT2_RS_SET_STATE)(context, cull);
