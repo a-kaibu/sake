@@ -176,6 +176,14 @@ class Tests(Case):
         self.assertLessEqual({ALPHA, BETA}, self.picked({"guest/out.h": "x"}))
         self.assertEqual(self.picked({"guest/guests.toml": GUESTS.replace("golden = true\n", "golden = true\ngui = true\n", 1)}) & set(TABLE), {ALPHA})
 
+    def test_a_linux_guest_selects_the_tests_that_run_linux_guests(self):
+        linux = {f"{binary} runs" for binary in affected.LINUX_TESTS}
+        listed = TESTS + "".join(f"{row}\n" for row in sorted(linux))
+        for path in ("guest/linux/signal.c", "guest/linux/runtime.rs", "guest/linux/linux.h"):
+            with self.subTest(path):
+                change = self.change({"docs/tests.txt": listed, path: "x"})
+                self.assertLessEqual(linux, affected.select_tests(change, {**TABLE, **{row: set() for row in linux}}))
+
     def test_the_node_host_selects_the_node_tests(self):
         node = "sake-node::node node::alpha_on_node_matches_windows"
         self.assertIn(node, self.picked({"node/run.mjs": "x"}))
@@ -227,6 +235,8 @@ class Tests(Case):
         read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
         self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
             "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
+        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits"}, out)
+        self.assertEqual((out / "packages").read_text(encoding="utf-8"), "--bin=sake\n--package=sake-cli\n--package=sake-mpeg1\n")
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
         self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
