@@ -1,0 +1,24 @@
+// guest/accelinit.c の資源: 番号 10 の項目と、番号 20 の項目を持つポップアップの、位置の違う二つのメニューの行。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+FIRSTBAR MENU
+BEGIN
+    MENUITEM "Top", 10
+    POPUP "Open"
+    BEGIN
+        MENUITEM "In", 20
+        MENUITEM "Next", 21
+    END
+END
+
+SECONDBAR MENU
+BEGIN
+    MENUITEM "Before", 30
+    MENUITEM "Top", 10
+    POPUP "Open"
+    BEGIN
+        MENUITEM "Ahead", 31
+        MENUITEM "In", 20
+    END
+END

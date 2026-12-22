@@ -54,6 +54,7 @@ guest-stack-depth	意味
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guest-width-error	意味	
+guest-window-values	番人	当てずっぽうの数をウィンドウのハンドルにすると、測る機械の他のプログラムのウィンドウに当たる。ゲストは C で書くので Rust の型では止められず、規則が C の整数の値を見る
 guests-listed	意味	
 hot-path	意味	
 invariants-ledger	意味	

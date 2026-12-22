@@ -63,6 +63,7 @@ mod nls_table;
 mod meter;
 mod codepage;
 mod guest_text;
+mod guest_window_values;
 mod names;
 mod gdi_rows;
 mod geom_types;

@@ -267,8 +267,8 @@ void entry(void) {
     from_window("window.null.0", NULL, 0);
     from_window("window.null.1", NULL, 1);
     from_window("window.null.2", NULL, 2);
-    from_window("window.fake.0", (HWND)0x1234, 0);
-    from_window("window.fake.2", (HWND)0x1234, 2);
+    from_window("window.fake.0", (HWND)0xFFF0u, 0);
+    from_window("window.fake.2", (HWND)0xFFF0u, 2);
     from_window("window.inside.3", inside, 3);
     from_window("window.null.3", NULL, 3);
 
@@ -276,6 +276,6 @@ void entry(void) {
     DestroyWindow(outside);
     DestroyWindow(across);
     from_window("window.destroyed.2", inside, 2);
-    from_window("window.fake.3", (HWND)0x1234, 3);
+    from_window("window.fake.3", (HWND)0xFFF0u, 3);
     ExitProcess(42);
 }
