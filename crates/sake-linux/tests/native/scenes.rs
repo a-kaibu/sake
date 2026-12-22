@@ -77,7 +77,8 @@ pub(super) fn operation() -> impl Strategy<Value = String> {
         2 => (fd(), data(), place()).prop_map(move |(fd, data, at)| format!("181 {fd} '{data} {} {}", data.len(), halves(at))),
         4 => (fd(), place(), 0..6u32).prop_map(|(fd, at, whence)| format!("140 {fd} {} {} >8 {whence}", (at >> 32) & 0xFFFF_FFFF, at & 0xFFFF_FFFF)),
         2 => (fd(), -3..20i32, 0..6u32).prop_map(|(fd, at, whence)| format!("19 {fd} {at} {whence}")),
-        2 => (fd(), place()).prop_map(move |(fd, size)| format!("194 {fd} {}", halves(size))),
+        // (2 GiB を超える長さは、カーネルの版で答えが違う。files::resizing_a_descriptor_far_matches_linux が確かめる)
+        2 => (fd(), place()).prop_map(move |(fd, size)| format!("194 {fd} {}", halves(size.min(0x7FFF_FFFF)))),
         2 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("187 {to} {from} 0 {len}")),
         1 => (3..7i32, fd(), 0..12u32).prop_map(|(to, from, len)| format!("239 {to} {from} <0200000000000000 {len}")),
     ];

@@ -42,6 +42,17 @@ struct Gathered {
     whole: bool,
 }
 
+/// 頼まれた長さの合計。
+///
+/// # 契約
+/// - 後: 範囲の長さの和。32 ビットに収まらなければその上限
+///
+/// 篩型で絞らない: 範囲はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(&[Piece]) -> u32)]
+fn asked(pieces: &[Piece]) -> u32 {
+    pieces.iter().fold(0, |sum, (_, len)| sum.saturating_add(*len))
+}
+
 /// 写し終えた `done` バイトのうち、パイプが転送したことにする長さ (塊の倍数)。
 ///
 /// # 契約
@@ -101,6 +112,25 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(pieces)
     }
 
+    /// readv(2)。`count` 個の並びは `at` にある。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない記述子なら EBADF、並びを使えなければその理由、読めなければ `read` の理由
+    /// - 後: 読んだ長さ。並びの長さが全て 0 なら、読めない種類の記述子でも 0 @test(transfers_end_within_the_positions_as_linux)
+    /// - 変える: self.disk, self.host, self.input, self.memory
+    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory — 写す途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u32, Failure>)]
+    pub(super) fn read_vector(&mut self, descriptor: u32, at: u32, count: u32) -> Result<u32, Failure> {
+        let pieces = self.pieces(descriptor, at, count)?;
+        if asked(&pieces) > 0 {
+            return self.read(descriptor, &pieces);
+        }
+        let access = self.disk.files.opened(descriptor.cast_signed()).map_err(failure)?.access;
+        if access.reads() { Ok(0) } else { Err(Errno::BadDescriptor.into()) }
+    }
+
     /// 記述子 `descriptor` から `pieces` へ読む。
     ///
     /// # 契約
@@ -117,7 +147,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(Port::Output(_)) => return Err(Errno::BadDescriptor.into()),
             None => return self.read_file(descriptor.cast_signed(), pieces),
         }
-        let wanted = pieces.iter().fold(0u32, |sum, (_, len)| sum.saturating_add(*len)).min(TRANSFER_LIMIT);
+        let wanted = asked(pieces).min(TRANSFER_LIMIT);
         if wanted == 0 {
             return Ok(0);
         }
@@ -154,6 +184,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn read_file(&mut self, fd: i32, pieces: &[Piece]) -> Result<u32, Failure> {
         let mut done = 0u32;
         let mut room = vec![0; pieces.iter().map(|(_, len)| host_len(*len)).max().unwrap_or(0).min(FILE_PIECE)];
+        self.within(fd, None, asked(pieces), Access::reads)?;
         self.tick();
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
@@ -323,8 +354,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, &[Piece]) -> Result<u32, Failure>)]
     pub(super) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u32, Failure> {
         let sink = self.sink(descriptor)?;
+        self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         let Gathered { mut data, whole } = self.gather(pieces)?;
-        let asked = pieces.iter().fold(0u32, |sum, (_, len)| sum.saturating_add(*len)).min(TRANSFER_LIMIT);
+        let asked = asked(pieces).min(TRANSFER_LIMIT);
         if sink == Sink::File && asked > 0 {
             self.tick();
             match self.disk.files.vacancy(descriptor.cast_signed(), host_len(asked)) {
@@ -404,6 +436,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         u32::try_from(written).map_err(|_| state("上限を超えた転送").into())
     }
 
+    /// 読み書きの終わりが 64 ビットの位置に収まるか。`at` は始める位置で、無ければ今の位置。
+    ///
+    /// # 契約
+    /// - 拒む: `allowed` の向きに使える、位置を持つ記述子で、終わりが位置の上限を超えれば EINVAL
+    /// - 後: 収まるか、後の確かめが断る記述子 @test(transfers_end_within_the_positions_as_linux)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&Self, i32, Option<i64>, u32, _) -> Result<(), Failure>)]
+    fn within(&self, fd: i32, at: Option<i64>, count: u32, allowed: impl Fn(Access) -> bool) -> Result<(), Failure> {
+        let Ok(now) = self.disk.files.position(fd) else { return Ok(()) };
+        let usable = allowed(self.disk.files.opened(fd).map_err(failure)?.access);
+        if usable && at.unwrap_or(now).checked_add(i64::from(count)).is_none() { Err(Errno::Invalid.into()) } else { Ok(()) }
+    }
+
     /// 読む側の無いパイプへ書いたことの答え (SIGPIPE を送る)。
     ///
     /// # 契約
@@ -456,6 +502,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u32, Failure>)]
     pub(super) fn read_at(&mut self, fd: i32, (start, len): Piece, offset: i64) -> Result<u32, Failure> {
+        self.within(fd, Some(offset), len, Access::reads)?;
         let mut room = vec![0; host_len(len.min(TRANSFER_LIMIT)).min(FILE_PIECE)];
         let (mut at, mut from, mut rest, mut done) = (start, offset, len.min(TRANSFER_LIMIT), 0u32);
         loop {
@@ -486,6 +533,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u32, Failure>)]
     pub(super) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u32, Failure> {
+        self.within(fd, Some(offset), piece.1, Access::writes)?;
         // (内容を読む前に、書けるかを確かめる)
         self.disk.files.write_at(fd, &[], offset).map_err(failure)?;
         let Gathered { data, whole } = self.gather(&[piece])?;

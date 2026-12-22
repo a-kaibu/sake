@@ -374,6 +374,35 @@ fn writing_without_a_reader_matches_linux() {
     Bench::new().unwrap().agree(lines).unwrap();
 }
 
+/// 位置の上限の近くでは、どの種類・向きの記述子でも、終わりが上限を超える読み書きを Linux の通りに断る。
+#[test]
+fn transfers_end_within_the_positions_as_linux() {
+    let mut lines = String::new();
+    for opening in ["5 'a 32834 493", "5 'a 32833 493", "5 'a 33858 493", "5 'a 32832 493", "39 'a 493\n5 'a 65536 0"] {
+        for back in [0, 1, 3] {
+            let low = u32::MAX - back;
+            writeln!(lines, "@\n{opening}\n140 3 2147483647 {low} >8 0").unwrap();
+            for count in [0, 1, 3, 4] {
+                writeln!(lines, "3 3 >4 {count}\n4 3 'abcd {count}\n145 3 [4:{count},4:0 2\n146 3 [4:{count},4:0 2\n180 3 >4 {count} {low} 2147483647\n181 3 'abcd {count} {low} 2147483647\n19 3 0 1").unwrap();
+            }
+        }
+    }
+    Bench::new().unwrap().agree(&lines).unwrap();
+}
+
+/// 開いたファイルを 2 GiB より長くする。大きなファイルの印が無い記述子への ftruncate64 は、古い Linux だけが EINVAL で断るので、
+/// この機械が断らなければその答えと比べる。
+#[test]
+fn resizing_a_descriptor_far_matches_linux() {
+    let bench = Bench::new().unwrap();
+    let scene = |flags: u32| format!("@\n5 'a {flags} 493\n194 3 2147483647 0\n195 'a >96\n194 3 2147483648 0\n195 'a >96\n194 3 705032704 1\n195 'a >96\n194 3 0 0\n");
+    bench.agree(&scene(32834)).unwrap();
+    let (linux, _) = bench.native(&scene(66)).unwrap();
+    if !linux.out.lines().any(|answer| answer == "-22") {
+        bench.agree(&scene(66)).unwrap();
+    }
+}
+
 /// 行 `opening` で開いたもの (記述子 3) から、パイプ (5) とファイル (6) へ、`counts` の長さを `calls` のどの sendfile (`T` が写す先、
 /// `N` が長さ) でも二度ずつ写し、答えと読んだ時刻がこの機械の Linux と同じことを確かめる。
 fn sending_agrees(opening: &str, counts: &[u32], calls: &[&str]) {

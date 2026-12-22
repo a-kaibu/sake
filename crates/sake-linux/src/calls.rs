@@ -301,7 +301,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(Outcome::Exit(code));
             }
             Call::Read => self.read(first, &[(second, third)]),
-            Call::ReadVector => self.pieces(first, second, third).and_then(|pieces| self.read(first, &pieces)),
+            Call::ReadVector => self.read_vector(first, second, third),
             Call::Write => self.write(first, &[(second, third)]),
             Call::WriteVector => self.pieces(first, second, third).and_then(|pieces| self.write(first, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),

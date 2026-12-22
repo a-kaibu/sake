@@ -619,10 +619,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if size < 0 {
             return Err(Errno::Invalid.into());
         }
-        let small = self.disk.files.opened(fd).map_err(failure)?.kept & LARGE == 0;
-        if small && size > SMALL_END {
-            return Err(Errno::Invalid.into());
-        }
         done(self.disk.files.resize_open(fd, size))
     }
 
