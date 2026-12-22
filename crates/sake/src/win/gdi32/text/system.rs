@@ -657,7 +657,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     Ok(Line { ascent: metrics.ascent, height: metrics.height, letters: Letters::Images(glyphs) })
 }
 
-/// 描く文字の並び ([`line`])。
+/// 描く文字の並び ([`line`] の濃さの像か、[`bilevel::line`] の画素)。
 pub(super) struct Line {
     /// tmAscent。
     pub(super) ascent: i32,
@@ -673,6 +673,8 @@ pub(super) enum Letters {
     Dots(Vec<(i32, Dots)>),
     /// ClearType の濃さの像。
     Images(Vec<(i32, Image)>),
+    /// 平滑化しない輪郭の灯す画素の (列, 行)。行は基線のすぐ下が 0 ([`bilevel::line`])。
+    Lit(Vec<(i32, Vec<(i64, i64)>)>),
 }
 
 /// tmHeight (ダイアログの基準の単位の高さ)。
@@ -781,6 +783,8 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: boo
         (Choice::Substituted | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
     }
 }
+
+pub(super) mod bilevel;
 
 #[cfg(test)]
 pub(super) mod tests;

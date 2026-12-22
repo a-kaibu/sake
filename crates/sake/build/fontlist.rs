@@ -13,6 +13,9 @@
 //! (flags)、文字集合と名前の他の欄を見ない (fields・pitch)、呼び戻しの 0 で止めて 0、他の答えはそのまま返す (answer.five)、
 //! 最後のエラーを変えない、lParam をそのまま渡す。
 
+#[path = "fontlist/wide.rs"]
+pub mod wide;
+
 /// 表にする列挙: 行の名前、LOGFONTA の文字集合、名前。
 const MEASURED: [(&str, u32, &str); 7] = [
     ("default", 1, ""),

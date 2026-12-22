@@ -132,8 +132,8 @@ const fn ex_request(spin: u32, flags: u32) -> ExInit {
 /// 一つのクリティカルセクションの、互換層が持つ部分。
 #[derive(Debug)]
 pub(in crate::win) struct Section {
-    /// 待つスレッドを起こす合図。
-    wake: ObjectId,
+    /// 待つスレッドを起こす合図 (初めて待つか起こすときに作る。[`wake_of`])。
+    wake: Option<ObjectId>,
     /// 待ったまま終わったスレッドの数 (ゲストの LockCount には数が残る)。
     abandoned: u32,
     /// 初めてスレッドが待ったときに置いた記録のアドレス (DebugInfo が指す)。
@@ -170,22 +170,38 @@ const fn record_at(pool: u32, slot: u32) -> Option<u32> {
     }
 }
 
-/// スレッドが待つときの SpinCount: 回る回数を動的に決める印があり回る回数が 0 でなければ、回る回数を一つ減らす
-/// (Windows 実測: 0x020007d0 は一度待つと 0x020007cf、二度目で 0x020007ce)。
+/// スレッドが待つときに欄へ書くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Contended {
+    /// 新しい SpinCount。
+    spin: u32,
+    /// DebugInfo に記録を付けるか (NO_DEBUG_INFO の印のセクションには付けない)。
+    recorded: bool,
+}
+
+/// SpinCount が `spin` のセクションでスレッドが待つときに書くもの。回る回数を動的に決める印があれば回る回数を一つ
+/// 減らし、固定した回る回数は変えない (guest/secmany.golden の contend.*: 0x020007d0 は一度待つと 0x020007cf、二度目で
+/// 0x020007ce。4000 と 1 はそのまま)。
 ///
 /// # 契約
-/// - 拒む: 印が無ければ `ForeignSectionFields`、回る回数が 0 なら `DynamicSpinCountAtZero`
-/// - 後: 一つ減らした SpinCount
+/// - 拒む: 互換層の初期化が置かない値 (印 NO_DEBUG_INFO・DYNAMIC_SPIN・RESOURCE_TYPE の他の上位のビットか、固定した回る回数 0) は `ForeignSectionFields`、RESOURCE_TYPE の印は `ContendedResourceSection`、動的な回る回数が 0 なら `DynamicSpinCountAtZero`
+/// - 後: 新しい SpinCount と、NO_DEBUG_INFO の印が無ければ記録を付けること @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの SpinCount の値でも呼べる (ゲストの欄を読んだ値)
-#[flux_rs::sig(fn(u32) -> Result<u32, Kernel32Case>)]
-const fn contended_spin(spin: u32) -> Result<u32, Kernel32Case> {
-    if spin & DYNAMIC_SPIN == 0 {
+#[flux_rs::sig(fn(u32) -> Result<Contended, Kernel32Case>)]
+const fn contended(spin: u32) -> Result<Contended, Kernel32Case> {
+    if spin & !(SPIN_MASK | NO_DEBUG_INFO_FLAG | DYNAMIC_SPIN | RESOURCE_TYPE) != 0 {
         return Err(Kernel32Case::ForeignSectionFields);
     }
-    match (spin & SPIN_MASK).checked_sub(1) {
-        Some(count) => Ok((spin & !SPIN_MASK) | count),
-        None => Err(Kernel32Case::DynamicSpinCountAtZero),
+    if spin & RESOURCE_TYPE != 0 {
+        return Err(Kernel32Case::ContendedResourceSection);
+    }
+    let recorded = spin & NO_DEBUG_INFO_FLAG == 0;
+    match (spin & DYNAMIC_SPIN != 0, (spin & SPIN_MASK).checked_sub(1)) {
+        (true, Some(count)) => Ok(Contended { spin: (spin & !SPIN_MASK) | count, recorded }),
+        (true, None) => Err(Kernel32Case::DynamicSpinCountAtZero),
+        (false, Some(_)) => Ok(Contended { spin, recorded }),
+        (false, None) => Err(Kernel32Case::ForeignSectionFields),
     }
 }
 
@@ -312,11 +328,11 @@ fn unknown(api: &'static str) -> End {
 }
 
 /// # 契約
-/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがある、または起こす合図を作れなければ `End`
-/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、起こす合図と状態を作って 0。初期化済みのセクションなら (持ったままでも) 前の合図を手放して作り直す (Windows も欄を書き直すだけ) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
+/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
+/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、合図の無い状態を作って 0。初期化済みのセクションなら (持ったままでも) 前の合図を手放して作り直す (Windows も欄を書き直すだけ) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
-/// - 順序: ゲストの欄を書いてから前の合図を手放し、状態を作る
+/// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
+/// - 順序: ゲストの欄を書いてから状態を作り、前の合図を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
@@ -325,10 +341,10 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
 }
 
 /// # 契約
-/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがある、または起こす合図を作れなければ `End`
+/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
 /// - 後: InitializeCriticalSection と同じ欄で、SpinCount は渡した回数の下位 24 ビット (0 なら既定の印と回数)。TRUE を返し、最後のエラーは変えない。書けなければ access violation @test(sake::guests spincount::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
     Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.unwrap_or(Reply::Return(TRUE)))
@@ -338,7 +354,7 @@ fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (
 /// - 拒む: FORCE_DEBUG_INFO の旗は `Unsupported`。他は InitializeCriticalSectionAndSpinCount の拒むもの
 /// - 後: `ex_request` が `Invalid` なら構造に書かずに FALSE と ERROR_INVALID_PARAMETER、`Static` なら構造に書かずに TRUE、`Fields` なら InitializeCriticalSection と同じ欄でその SpinCount を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests critsecex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -356,10 +372,10 @@ fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, fl
 /// 欄を初期化して状態を作る (二つの初期化の共通)。
 ///
 /// # 契約
-/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがある、または起こす合図を作れなければ `End`
-/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount は `spin`)、起こす合図と状態を作って `None`。書けなければ access violation の答え
+/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
+/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount は `spin`)、合図の無い状態を作って `None`。書けなければ access violation の答え
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin(spin): Spin) -> Result<Option<Reply>, End> {
     let process = ctx.process();
@@ -379,21 +395,16 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
         return Ok(Some(Reply::Raise(access_violation(at.eip, fault))));
     }
     // 初期化し直し: 前の合図は欄からもう指されないので手放す。
-    if let Some(old) = ctx.dll_mut().sections.remove(&cs) {
-        ctx.env().kernel.release_object(process, old.wake)?;
+    let old = ctx.dll_mut().sections.insert(cs, Section { wake: None, abandoned: 0, record: None });
+    if let Some(wake) = old.and_then(|section| section.wake) {
+        ctx.env().kernel.release_object(process, wake)?;
     }
-    let spec = SignalSpec::new(SignalMode::Consume, 1);
-    let wake = match or_limit(ctx.env().kernel.create_object(process, spec))? {
-        Ok(object) => object,
-        Err(resource) => return Err(End::Limit(resource)),
-    };
-    ctx.dll_mut().sections.insert(cs, Section { wake, abandoned: 0, record: None });
     Ok(None)
 }
 
 /// # 契約
 /// - 拒む: 初期化していない、(待ったまま終わったスレッドの他に) 待つスレッドがある、欄を読めない、または合図を手放せなければ `End`
-/// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0 (他のスレッドが持っていても。Windows は持ち主を確かめない) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
+/// - 後: 状態と (作ってあれば) 起こす合図を手放し、ゲストの欄を 0 にして 0 (他のスレッドが持っていても。Windows は持ち主を確かめない) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
@@ -420,7 +431,9 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
         ctx.dll_mut().section_records.give_back(address)?;
     }
     ctx.dll_mut().sections.remove(&cs);
-    ctx.env().kernel.release_object(process, wake)?;
+    if let Some(wake) = wake {
+        ctx.env().kernel.release_object(process, wake)?;
+    }
     if let Err(reply) = ctx.write_or_raise(Va::new(cs), &[0u8; SECTION_LEN])? {
         return Ok(reply);
     }
@@ -477,10 +490,11 @@ fn pool(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Result<u32, MemFault>, End> {
 
 /// スレッドが待つ前に、Windows と同じく記録と SpinCount を書く: 初めて待つなら置き場から記録を取って
 /// 記録をつなぐ列の終わりに加え (ContentionCount 1)、DebugInfo をその記録に向ける。記録があれば ContentionCount を
-/// 一つ足す。SpinCount の回る回数を一つ減らす (guest/csreinit.golden の contended・contended2)。
+/// 一つ足す。NO_DEBUG_INFO の印のセクションには記録を付けない。SpinCount は [`contended`] の値にする (guest/csreinit.golden の
+/// contended・contended2、guest/secmany.golden の contend.*)。
 ///
 /// # 契約
-/// - 拒む: DebugInfo・SpinCount が互換層の置いた形でない、回る回数が 0、記録を使い切った、または置き場を取れなければ `End` で何も変えない
+/// - 拒む: DebugInfo・SpinCount が互換層の置いた形でない、[`contended`] の拒む SpinCount、記録を使い切った、または置き場を取れなければ `End` で何も変えない
 /// - 後: 記録と DebugInfo・SpinCount を書いた。触れられなければその `MemFault`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取った後で書く途中で触れられない所に当たる
@@ -497,9 +511,12 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
         Ok(fields) => fields,
         Err(fault) => return Ok(Err(fault)),
     };
-    let spin = contended_spin(spin).map_err(|case| unsupported(API, case))?;
+    let Contended { spin, recorded } = contended(spin).map_err(|case| unsupported(API, case))?;
     if debug_info != record.unwrap_or(NO_DEBUG_INFO) {
         return Err(unsupported(API, Kernel32Case::ForeignSectionFields));
+    }
+    if !recorded {
+        return abi::batch(process, ctx.env(), |memory| memory.write_u32(section.wrapping_add(SPIN_COUNT), spin));
     }
     let Some(address) = record else {
         let pool = match ctx.dll().section_records.pool {
@@ -532,6 +549,33 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
     })
 }
 
+/// セクション `cs` の待つスレッドを起こす合図。無ければ作る。
+///
+/// 待つスレッドは数えられてから待ちに入るので、起こす側が先に来ることがある。どちらから来ても同じ合図を使う。
+/// 一度も待たれないセクションには合図を作らない (体験版 47d8 は 1 万を超えるセクションを初期化する)。
+///
+/// # 契約
+/// - 拒む: 初期化していないセクション、合図を作れなければ `End`
+/// - 後: 前に作った合図。無ければ数 0・受け取ると減る合図を作って覚えたもの @test(sake::guests secmany::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作った後で、セクションの状態が無いと分かった所で止まる
+///
+/// 篩型で絞らない: セクションの番地はゲストが決める
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<ObjectId, End>)]
+fn wake_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cs: u32) -> Result<ObjectId, End> {
+    if let Some(wake) = ctx.dll().sections.get(&cs).ok_or(unknown(api))?.wake {
+        return Ok(wake);
+    }
+    let process = ctx.process();
+    let spec = SignalSpec::new(SignalMode::Consume, 1);
+    let wake = match or_limit(ctx.env().kernel.create_object(process, spec))? {
+        Ok(object) => object,
+        Err(resource) => return Err(End::Limit(resource)),
+    };
+    ctx.dll_mut().sections.get_mut(&cs).ok_or(unknown(api))?.wake = Some(wake);
+    Ok(wake)
+}
+
 /// `SectionWait(cs)`: ゲストの EnterCriticalSection が待つスレッドに数えた後で、記録と SpinCount を書き、
 /// 起こされるまで待つ。
 ///
@@ -546,10 +590,11 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
 pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let at = ctx.at();
-    let (wake, record) = ctx.dll().sections.get(&cs).map(|section| (section.wake, section.record)).ok_or(unknown("EnterCriticalSection"))?;
+    let record = ctx.dll().sections.get(&cs).ok_or(unknown("EnterCriticalSection"))?.record;
     if let Err(fault) = note_contention(ctx, cs, record)? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
+    let wake = wake_of(ctx, "EnterCriticalSection", cs)?;
     match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Section { cs })),
         Ok(WaitStart::Done(outcome)) => woken(outcome),
@@ -569,7 +614,7 @@ pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
-    let wake = ctx.dll().sections.get(&cs).ok_or(unknown("LeaveCriticalSection"))?.wake;
+    let wake = wake_of(ctx, "LeaveCriticalSection", cs)?;
     ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(0))
 }
