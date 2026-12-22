@@ -94,9 +94,12 @@ fn long_name(ctx: &mut Ctx<'_, '_, Kernel32>, name: &[u16]) -> Result<Vec<u16>, 
     let rest = name.get(drive..).unwrap_or_default();
     let rooted = rest.first().is_some_and(|unit| separator(*unit));
     let mut dir: Vec<Wtf8> = if rooted { Vec::new() } else { ctx.dll().current_dir.parts().to_vec() };
-    for piece in rest.split_inclusive(|unit| separator(*unit)) {
-        let length = piece.iter().take_while(|unit| !separator(**unit)).count();
-        let (part, ending) = piece.split_at_checked(length).unwrap_or((piece, &[]));
+    let mut left = rest;
+    while !left.is_empty() {
+        let length = left.iter().take_while(|unit| !separator(**unit)).count();
+        let (part, after) = left.split_at_checked(length).unwrap_or((left, &[]));
+        let (ending, next) = after.split_at_checked(1).unwrap_or((&[], &[]));
+        left = next;
         if part == [DOT, DOT] {
             dir.pop();
             out.extend_from_slice(part);
