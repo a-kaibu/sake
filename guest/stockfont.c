@@ -113,6 +113,24 @@ static void letters(const CANVAS *c) {
     put("\r\n");
 }
 
+/* 932 の 2 バイトの文字 (他のコードページでは二つの文字) を一つずつ描いた画素の値と幅。 */
+static void pairs(const CANVAS *c) {
+    static const char TEXT[] = "\x82\xa0\x83\x41\x8a\xbf\x8e\x9a\x81\x40\x81\xa0\x82\x60\x88\x9f\x98\x9f\xea\xa4";
+    unsigned int i;
+    put("pairs");
+    for (i = 0; i + 1 < sizeof TEXT; i += 2) {
+        LONG size[2] = {0, 0};
+        wash(c, 0);
+        TextOutA(c->dc, 3, 2, TEXT + i, 2);
+        GetTextExtentPoint32A(c->dc, TEXT + i, 2, size);
+        put(" ");
+        put_hex(digest(c));
+        put(":");
+        put_hex((DWORD)size[0]);
+    }
+    put("\r\n");
+}
+
 static void drawn(const CANVAS *c, const char *name, BOOL result) {
     DWORD error = GetLastError();
     POINT at = {0, 0};
@@ -194,6 +212,7 @@ void entry(void) {
         metrics(&c);
         widths(&c);
         letters(&c);
+        pairs(&c);
         strings(&c);
     }
     put("stockfont: end\r\n");
