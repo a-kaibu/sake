@@ -51,19 +51,19 @@ build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
-# 入力が後のゲストの前面の判定に効く)。
+# 入力が後のゲストの前面の判定に効く)。窓のゲストを選んだときは、sake-guest がその前の窓のゲストも一覧に入れる。
 guests=()
+read -ra names <<< "$chosen"
 declare -A files=() exits=() options=() on_sake=()
 while IFS=$'\t' read -r name file exit codepage _stderr sake; do
-    if [ "$chosen" != ALL ] && [[ " $chosen " != *" $name "* ]]; then continue; fi
     guests+=("$name")
     on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
     options[$name]="--codepage $codepage"
-done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list)
-if [ "$chosen" = ALL ] && [ "${#guests[@]}" -eq 0 ]; then
-    echo "guest/guests.toml に実機と比べるゲストが無い" >&2
+done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list "${names[@]}")
+if [ -n "$chosen" ] && [ "${#guests[@]}" -eq 0 ]; then
+    echo "guest/guests.toml に実機と比べるゲスト ($chosen) が無い" >&2
     exit 1
 fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
