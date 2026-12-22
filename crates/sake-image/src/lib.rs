@@ -7,6 +7,7 @@
 extern crate flux_core;
 
 mod convert;
+mod file;
 mod format;
 mod linear;
 mod palette;
@@ -14,6 +15,7 @@ mod place;
 mod scale;
 
 pub use self::convert::{Conversion, Refused};
+pub use self::file::{Container, Fault, File, Picture, Rows, Unread};
 pub use self::format::{Depth, Format};
 pub use self::palette::{Palette, Predefined};
 pub use self::place::{Rect, Size, Turn, copy_row, last_mask, paste_row};

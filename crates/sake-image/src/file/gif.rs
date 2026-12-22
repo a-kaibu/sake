@@ -1,0 +1,491 @@
+//! GIF。
+//!
+//! 画素の読み方 (小さい塊の読み足し方と、壊れた符号の扱い) は Windows の読み手の順のまま (komodaru/kikizake の WICIMAGE.GIF.READ)。
+
+use super::{Fault, Picture, Rows, Unread, word};
+use crate::{Depth, Format, Palette, Size};
+
+/// 絵を置く順の、始まりの行と間隔。
+const LACED: [(u32, usize); 4] = [(0, 8), (4, 8), (2, 4), (1, 2)];
+
+/// 読む位置。
+struct Reader<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Reader<'a> {
+    /// `count` バイト進む。
+    ///
+    /// # 契約
+    /// - 拒む: データが足りなければ `None` @test(animations_match_the_measured_rules)
+    /// - 後: 読んだバイト列 @test(animations_match_the_measured_rules)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 数はどの値でも (拒む)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Option<&[u8]>)]
+    fn take(&mut self, count: usize) -> Option<&'a [u8]> {
+        let end = self.at.checked_add(count)?;
+        let part = self.data.get(self.at..end)?;
+        self.at = end;
+        Some(part)
+    }
+
+    /// 1 バイト進む。
+    ///
+    /// # 契約
+    /// - 拒む: データが無ければ `None` @test(animations_match_the_measured_rules)
+    /// - 後: 読んだバイト @test(animations_match_the_measured_rules)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (拒む)
+    #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
+    fn byte(&mut self) -> Option<u8> {
+        self.take(1)?.first().copied()
+    }
+
+    /// 旗の下の 3 ビットの大きさの色の表。
+    ///
+    /// # 契約
+    /// - 拒む: 旗の上のビットが無ければ `Ok(None)`、途中で終われば `Short` @test(animations_match_the_measured_rules)
+    /// - 後: 不透明な色の並び @test(animations_match_the_measured_rules)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 旗はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u8) -> Result<Option<Vec<u32>>, Fault>)]
+    fn table(&mut self, flags: u8) -> Result<Option<Vec<u32>>, Fault> {
+        if flags & 0x80 == 0 {
+            return Ok(None);
+        }
+        let count = 2_usize.wrapping_shl(u32::from(flags & 7));
+        let given = self.take(count.wrapping_mul(3)).ok_or(Fault::Short)?;
+        let mut colors = Vec::with_capacity(count);
+        for &[red, green, blue] in given.as_chunks::<3>().0 {
+            colors.push(u32::from_le_bytes([blue, green, red, 255]));
+        }
+        Ok(Some(colors))
+    }
+
+    /// 小さい塊の並びを飛ばす。
+    ///
+    /// # 契約
+    /// - 後: 長さ 0 の塊の後か、ファイルの終わり @test(animations_match_the_measured_rules)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&mut Self))]
+    fn skip(&mut self) {
+        while let Some(count) = self.byte() {
+            if count == 0 {
+                return;
+            }
+            if self.take(usize::from(count)).is_none() {
+                self.at = self.data.len();
+            }
+        }
+    }
+}
+
+/// GIF を読む。
+///
+/// # 契約
+/// - 拒む: 見出し・色の表・絵の見出しの途中で終われば `Short`、絵の見出しの直後で終われば `Argument`、初めの絵の辺が 0 か大きすぎれば `Overflow`、知らない塊は `Unmeasured` @test(broken_animations_answer_as_windows)
+/// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0 @test(animations_match_the_measured_rules)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+#[flux_rs::spec(fn(&[u8]) -> Result<Vec<Picture>, Unread>)]
+pub(super) fn read(data: &[u8]) -> Result<Vec<Picture>, Unread> {
+    let mut reader = Reader { data, at: 0 };
+    let head = reader.take(13).ok_or(Fault::Short)?;
+    let (flags, back) = (head.get(10).copied().unwrap_or(0), head.get(11).copied().unwrap_or(0));
+    let global = reader.table(flags)?;
+    let ground = if global.is_some() { back } else { 0 };
+    let global = global.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
+    let mut pictures = Vec::new();
+    let mut clear = None;
+    loop {
+        match reader.byte() {
+            Some(0x21) => clear = extension(&mut reader, clear)?,
+            Some(0x2c) => {
+                let picture = picture(&mut reader, &global, ground, clear.take(), pictures.is_empty())?;
+                pictures.push(picture);
+            }
+            None if pictures.is_empty() => return Err(Fault::Short.into()),
+            Some(0x3b) | None => return Ok(pictures),
+            Some(_) => return Err(Unread::Unmeasured),
+        }
+    }
+}
+
+/// 拡張の塊を読み飛ばす。絵の扱いの塊なら透明な番目を拾う。
+///
+/// # 契約
+/// - 拒む: 塊の種類の前か、絵の扱いの塊の途中で終われば `Unmeasured`
+/// - 後: 次の絵の透明な番目 (絵の扱いの塊でなければ `clear`) @test(animations_match_the_measured_rules)
+/// - 変える: reader
+/// - 失敗: 変えうる reader — 読み進めた後で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Reader, Option<u8>) -> Result<Option<u8>, Unread>)]
+fn extension(reader: &mut Reader<'_>, clear: Option<u8>) -> Result<Option<u8>, Unread> {
+    let label = reader.byte().ok_or(Unread::Unmeasured)?;
+    let mut clear = clear;
+    if label == 0xf9 && reader.data.get(reader.at) == Some(&4) {
+        let Some(&[_, flags, _, _, index]) = reader.take(5).and_then(|block| block.first_chunk()) else { return Err(Unread::Unmeasured) };
+        clear = if flags & 1 == 1 { Some(index) } else { None };
+    }
+    reader.skip();
+    Ok(clear)
+}
+
+/// 絵の見出しから画素までを読む。
+///
+/// # 契約
+/// - 拒む: [`read`] の拒むもの
+/// - 後: 一つの絵。画素を読み進められなければ、画素を写すときの答えを持つ @test(broken_animations_answer_as_windows)
+/// - 変える: reader
+/// - 失敗: 変えうる reader — 読み進めた後で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Reader, &[u32], u8, Option<u8>, bool) -> Result<Picture, Unread>)]
+fn picture(reader: &mut Reader<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
+    let head = reader.take(9).ok_or(Fault::Short)?;
+    let (Some(width), Some(height), Some(&flags)) = (word(head, 4), word(head, 6), head.get(8)) else { return Err(Fault::Short.into()) };
+    let size = Size { width: u32::from(width), height: u32::from(height) };
+    if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).unwrap_or(0)) {
+        return Err(Fault::Overflow.into());
+    }
+    let mut colors = reader.table(flags)?.unwrap_or_else(|| global.to_vec());
+    let least = reader.byte().ok_or(Fault::Argument)?;
+    let data = reader.data.get(reader.at..).unwrap_or(&[]);
+    reader.skip();
+    if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
+        *color &= 0x00ff_ffff;
+    }
+    let pixels = rows(data, least, size, flags & 0x40 != 0, ground);
+    if pixels.is_err() && clear.is_some() {
+        return Err(Unread::Unmeasured);
+    }
+    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: Palette::custom(colors), pixels })
+}
+
+/// 絵の画素の行。
+///
+/// # 契約
+/// - 拒む: 符号の長さが 8 を超えれば `Memory`、読み進められなければ `Pixels` @test(broken_animations_answer_as_windows)
+/// - 後: 組み込んだ順の絵は上からの順に戻した行。符号の長さが 1 なら全て `ground` @test(animations_match_the_measured_rules)
+///
+/// 篩型で絞らない: データはどのバイト列でも (拒む)
+#[flux_rs::spec(fn(&[u8], u8, Size, bool, u8) -> Result<Rows, Fault>)]
+fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<Rows, Fault> {
+    let len = usize::from(u16::try_from(size.width).map_err(|_| Fault::Pixels)?);
+    let mut lines = Lines::new(data, least, size.width)?;
+    let mut rows = Rows::new(vec![if least == 1 { ground } else { 0 }; len]);
+    if len == 0 {
+        return Ok(rows);
+    }
+    let mut order = Vec::new();
+    if laced {
+        for (start, step) in LACED {
+            order.extend((start..size.height).step_by(step));
+        }
+    } else {
+        order.extend(0..size.height);
+    }
+    for y in order {
+        let mut row = vec![0; len];
+        let more = lines.next(&mut row)?;
+        if least != 1 {
+            rows.put(y, row);
+        }
+        if !more {
+            // データが尽きた後の行は全て 0。
+            break;
+        }
+    }
+    Ok(rows)
+}
+
+/// 表の一つの行: 前の符号と、その符号の並びの長さ (1 を引いた数) と、終わりのバイト。
+#[derive(Clone, Copy, Debug, Default)]
+struct Entry {
+    before: u16,
+    length: u16,
+    last: u8,
+}
+
+/// LZW の読み手。
+struct Lzw {
+    /// 初めの符号の長さ。
+    least: u32,
+    /// 表を空にする符号。
+    clear: u16,
+    /// 初めのバイトの、使ったビットの数。
+    used: u32,
+    /// 今の符号の長さ。
+    width: u32,
+    /// 符号が長くなる番目。
+    limit: u32,
+    /// 次に足す番目。
+    next: u16,
+    /// 前の行に収まらなかった並びの、残りの長さ。
+    pending: usize,
+    table: Vec<Entry>,
+}
+
+/// 読み進めた数。
+struct Moved {
+    /// 読んだバイト。
+    read: usize,
+    /// 書いた画素。
+    wrote: usize,
+}
+
+impl Lzw {
+    /// 初めの符号の長さから作る。
+    ///
+    /// # 契約
+    /// - 拒む: 8 を超えれば `Memory` @test(broken_animations_answer_as_windows)
+    /// - 後: 根だけの表。2 より短い長さは 2 @test(animations_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (拒む)
+    #[flux_rs::spec(fn(u8) -> Result<Self, Fault>)]
+    fn new(least: u8) -> Result<Lzw, Fault> {
+        if least > 8 {
+            return Err(Fault::Memory);
+        }
+        let least = u32::from(least.max(2));
+        let clear = 1_u16.wrapping_shl(least);
+        // 番目 4096 は、表が一杯になった後に書き続ける場所。
+        let mut table = vec![Entry::default(); 4097];
+        for (entry, last) in table.iter_mut().zip(0..=0xff_u8).take(usize::from(clear)) {
+            entry.last = last;
+        }
+        Ok(Lzw { least, clear, used: 0, width: least.wrapping_add(1), limit: 2_u32.wrapping_shl(least), next: clear.wrapping_add(1), pending: 0, table })
+    }
+
+    /// 表の行。
+    ///
+    /// # 契約
+    /// - 後: `code` 番目の行。表の外は空の行 @test(animations_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 番目はどの値でも
+    #[flux_rs::spec(fn(&Self, u16) -> Entry)]
+    fn entry(&self, code: u16) -> Entry {
+        self.table.get(usize::from(code)).copied().unwrap_or_default()
+    }
+
+    /// 前の行に収まらなかった並びの残りを書く。
+    ///
+    /// # 契約
+    /// - 後: 書いた数。残りが `out` より長ければ、その分は残る @test(animations_match_the_measured_rules)
+    /// - 変える: self, out
+    ///
+    /// 篩型で絞らない: 置き場の長さはどの値でも
+    #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> usize)]
+    fn finish(&mut self, out: &mut [u8]) -> usize {
+        if self.pending == 0 {
+            return 0;
+        }
+        let wrote = self.pending.min(out.len());
+        let mut code = self.entry(self.next).before;
+        for at in (0..self.pending).rev() {
+            let entry = self.entry(code);
+            if let Some(slot) = out.get_mut(at) {
+                *slot = entry.last;
+            }
+            code = entry.before;
+        }
+        self.pending = self.pending.saturating_sub(wrote);
+        wrote
+    }
+
+    /// 次の符号。
+    ///
+    /// # 契約
+    /// - 拒む: 符号のバイトが揃わなければ `None` @test(animations_match_the_measured_rules)
+    /// - 後: 符号と、読み終えたバイトの数 @test(animations_match_the_measured_rules)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: データはどのバイト列でも (拒む)
+    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<(u16, usize)>)]
+    fn code(&mut self, data: &[u8]) -> Option<(u16, usize)> {
+        let end = self.used.wrapping_add(self.width);
+        let mut word = 0_u32;
+        for shift in 0..end.div_ceil(8) {
+            word |= u32::from(*data.get(usize::try_from(shift).ok()?)?).wrapping_shl(shift.wrapping_mul(8));
+        }
+        let [low, high, _, _] = (word.wrapping_shr(self.used) & 1_u32.wrapping_shl(self.width).wrapping_sub(1)).to_le_bytes();
+        self.used = end & 7;
+        Some((u16::from_le_bytes([low, high]), usize::try_from(end >> 3).ok()?))
+    }
+
+    /// 符号の並びを書き、表に行を足す。
+    ///
+    /// # 契約
+    /// - 後: 書いた画素の数。`out` に収まらない分は残りとして覚える @test(animations_match_the_measured_rules)
+    /// - 変える: self, out
+    ///
+    /// 篩型で絞らない: 符号はどの値でも (表の外は次の番目とみなす)
+    #[flux_rs::spec(fn(&mut Self, u16, &mut [u8]) -> usize)]
+    fn string(&mut self, code: u16, out: &mut [u8]) -> usize {
+        let code = if code <= self.next {
+            code
+        } else if self.next == self.clear.wrapping_add(1) {
+            code & self.clear.wrapping_sub(1)
+        } else {
+            self.next
+        };
+        let entry = self.entry(code);
+        let length = usize::from(entry.length);
+        let mut first = entry.last;
+        let mut before = entry.before;
+        for at in (0..length).rev() {
+            let entry = self.entry(before);
+            first = entry.last;
+            if let Some(slot) = out.get_mut(at) {
+                *slot = entry.last;
+            }
+            before = entry.before;
+        }
+        if let Some(entry) = self.table.get_mut(usize::from(self.next)) {
+            entry.last = first;
+        }
+        // 次の番目そのものの符号なら、今決めたばかりの初めのバイトで終わる。
+        let last = self.entry(code).last;
+        if let Some(slot) = out.get_mut(length) {
+            *slot = last;
+        }
+        let whole = length.saturating_add(1);
+        self.pending = whole.saturating_sub(out.len());
+        if self.next < 0x1000 {
+            self.next = self.next.wrapping_add(1);
+            if u32::from(self.next) == self.limit && self.width < 12 {
+                self.limit = self.limit.wrapping_mul(2);
+                self.width = self.width.wrapping_add(1);
+            }
+        }
+        if let Some(added) = self.table.get_mut(usize::from(self.next)) {
+            *added = Entry { before: code, length: entry.length.wrapping_add(1) & 0xfff, last: 0 };
+        }
+        whole.min(out.len())
+    }
+
+    /// `out` が埋まるか、符号が尽きるか、終わりの符号まで読む。
+    ///
+    /// # 契約
+    /// - 後: 読んだバイトと書いた画素の数 @test(animations_match_the_measured_rules)
+    /// - 変える: self, out
+    ///
+    /// 篩型で絞らない: データはどのバイト列でも
+    #[flux_rs::spec(fn(&mut Self, &[u8], &mut [u8]) -> Moved)]
+    fn expand(&mut self, data: &[u8], out: &mut [u8]) -> Moved {
+        let mut read = 0_usize;
+        let mut wrote = self.finish(out);
+        while wrote < out.len() {
+            let Some((code, bytes)) = self.code(data.get(read..).unwrap_or(&[])) else { break };
+            read = read.saturating_add(bytes);
+            if code & !1 == self.clear {
+                // 終わりの符号も、表を空にする。
+                self.next = self.clear.wrapping_add(1);
+                self.width = self.least.wrapping_add(1);
+                self.limit = 1_u32.wrapping_shl(self.width);
+                if code != self.clear {
+                    break;
+                }
+                continue;
+            }
+            let wrote_now = self.string(code, out.get_mut(wrote..).unwrap_or(&mut []));
+            wrote = wrote.saturating_add(wrote_now);
+        }
+        Moved { read, wrote }
+    }
+}
+
+/// 一行ずつ読む読み手。
+struct Lines<'a> {
+    file: &'a [u8],
+    /// 次の小さい塊の位置。
+    at: usize,
+    ended: bool,
+    /// 読み込んだが解いていないバイト。
+    held: Vec<u8>,
+    /// 一度に読み込む量。
+    enough: usize,
+    lzw: Lzw,
+}
+
+impl<'a> Lines<'a> {
+    /// 符号の長さの後のデータから作る。
+    ///
+    /// # 契約
+    /// - 拒む: [`Lzw::new`] の拒むもの
+    /// - 後: 何も読んでいない読み手 @test(animations_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: データはどのバイト列でも
+    #[flux_rs::spec(fn(&[u8], u8, u32) -> Result<Self, Fault>)]
+    fn new(file: &'a [u8], least: u8, width: u32) -> Result<Lines<'a>, Fault> {
+        let enough = usize::try_from((width.max(12000) / 3).wrapping_mul(2).saturating_sub(256)).map_err(|_| Fault::Pixels)?;
+        Ok(Lines { file, at: 0, ended: false, held: Vec::new(), enough, lzw: Lzw::new(least)? })
+    }
+
+    /// 小さい塊を、量が足りるか終わりまで読み込む。
+    ///
+    /// # 契約
+    /// - 後: 揃わない塊に当たれば `false` で、その長さのバイトだけを読み捨てている @test(broken_animations_answer_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&mut Self) -> bool)]
+    fn refill(&mut self) -> bool {
+        while !self.ended && self.held.len() < self.enough {
+            let count = self.file.get(self.at).copied().unwrap_or(0);
+            if count == 0 {
+                self.ended = true;
+                return true;
+            }
+            self.at = self.at.saturating_add(1);
+            let end = self.at.saturating_add(usize::from(count));
+            let Some(part) = self.file.get(self.at..end) else { return false };
+            self.held.extend_from_slice(part);
+            self.at = end;
+        }
+        true
+    }
+
+    /// 次の一行を `row` (全て 0) に書く。
+    ///
+    /// # 契約
+    /// - 拒む: 3 バイト以上を持っていて読み進められなければ `Pixels` @test(broken_animations_answer_as_windows)
+    /// - 後: 届かない画素は 0 のまま。後の行も全て 0 と決まれば `false` @test(animations_match_the_measured_rules)
+    /// - 変える: self, row
+    /// - 失敗: 変えうる self, row — 途中まで書いた後で止まる
+    ///
+    /// 篩型で絞らない: 行の長さはどの値でも
+    #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<bool, Fault>)]
+    fn next(&mut self, row: &mut [u8]) -> Result<bool, Fault> {
+        let mut done = 0_usize;
+        loop {
+            if self.held.len() < 3 && !self.refill() {
+                return Ok(true);
+            }
+            // ここで空なら、塊は尽きている。
+            if self.held.is_empty() {
+                return Ok(false);
+            }
+            let Moved { read, wrote } = self.lzw.expand(&self.held, row.get_mut(done..).unwrap_or(&mut []));
+            if read == 0 && wrote == 0 {
+                return if self.held.len() >= 3 { Err(Fault::Pixels) } else { Ok(!self.ended) };
+            }
+            self.held.drain(..read);
+            done = done.saturating_add(wrote);
+            if done >= row.len() {
+                return Ok(true);
+            }
+        }
+    }
+}
