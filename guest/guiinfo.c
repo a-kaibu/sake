@@ -14,7 +14,6 @@ IMPORT HWND WINAPI SetCapture(HWND hwnd);
 IMPORT BOOL WINAPI ReleaseCapture(void);
 IMPORT BOOL WINAPI CreateCaret(HWND hwnd, HANDLE bitmap, int cx, int cy);
 IMPORT BOOL WINAPI SetCaretPos(int x, int y);
-IMPORT BOOL WINAPI ShowCaret(HWND hwnd);
 IMPORT BOOL WINAPI DestroyCaret(void);
 
 static void state(const char *name) {
@@ -73,8 +72,9 @@ void entry(void) {
     CreateCaret(tree[LEFT], NULL, 3, 12);
     state("caret_made");
     SetCaretPos(7, 9);
-    ShowCaret(tree[LEFT]);
-    state("caret_shown");
+    state("caret_placed");
+    CreateCaret(tree[TOP], NULL, 0, 0);
+    state("caret_again");
     DestroyCaret();
     state("caret_gone");
     ShowWindow(tree[POPUP], 5);

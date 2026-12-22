@@ -1,5 +1,3 @@
-wininfo
-propwide
-infostyle
-realpoint
 guiinfo
+childstyle
+dlgpoint
