@@ -1432,6 +1432,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdigone"
+about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
 name = "olebmp"
 about = "24 ビットと 32 ビットの BMP を、大きさと fRunmode の引数ごとに OleLoadPicture で読み、消したビットマップの絵を放すゲスト (`guest/olebmp.c`、体験版 4907)。"
 golden = true
