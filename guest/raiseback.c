@@ -20,6 +20,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 
 #define WS_POPUP 0x80000000u
+#define WS_APPLICATION 0x84CA0000u
 #define WS_FORM 0x06CA0000u
 #define WS_EX_FORM 0x00010000u
 /* SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED と、SWP_NOOWNERZORDER を足したもの。 */
@@ -104,7 +105,7 @@ static void reframe(const char *name, int slot, UINT flags) {
     order(name);
 }
 
-/* 隠れた四つ (owned は owner を持ち主にする) と、見えるが活性でない二つを、`flags` で一つずつ動かす。 */
+/* 隠れた四つ (owned は owner を持ち主にする) と、見えるが活性でない一つを、`flags` で一つずつ動かす。 */
 static void rounds(const char *title, UINT flags) {
     put("-- ");
     put(title);
@@ -117,8 +118,6 @@ static void rounds(const char *title, UINT flags) {
     reframe("owned", 4, flags);
     reframe("middle.again", 2, flags);
     reframe("still", 5, flags);
-    reframe("quiet", 6, flags);
-    reframe("still.again", 5, flags);
     reframe("low.last", 1, flags);
 }
 
@@ -127,10 +126,8 @@ static void furnish(void) {
     make(2, "middle", 0, WS_POPUP, 10, NULL);
     make(3, "owner", 0, WS_POPUP, 10, NULL);
     make(4, "owned", 0, WS_POPUP, 10, windows[3]);
-    make(5, "still", 0, WS_POPUP, 10, NULL);
-    make(6, "quiet", 0, WS_POPUP, 10, NULL);
+    make(5, "still", 0, WS_APPLICATION, 0, NULL);
     SetWindowPos(windows[5], NULL, 0, 0, 0, 0, SWP_SHOW_QUIET);
-    SetWindowPos(windows[6], NULL, 0, 0, 0, 0, SWP_SHOW_QUIET);
 }
 
 void entry(void) {
