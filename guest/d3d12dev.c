@@ -92,6 +92,27 @@ static void opened(void) {
             field("=", (DWORD)hr);
             field(" out=", shown(made));
             if (shown(made) == 1) {
+                /* 二度目の入口が同じものを返すか、どの IID の照会に答えるか (答えが同じポインタの IID も) */
+                void *twin = UNSET;
+                DWORD bit, answers = 0, same = 0;
+                hr = k < 5 ? D3D12GetInterface(&CLASSES[k], &OPENED[i], &twin) : D3D12GetDebugInterface(&OPENED[i], &twin);
+                field(" twin=", twin == made);
+                release(twin);
+                for (bit = 0; bit < 21; bit++) {
+                    void *found = UNSET;
+                    hr = SLOT(CALL2, made, 0)(made, (DWORD)(bit < 20 ? &OPENED[bit] : &IUNKNOWN), (DWORD)&found);
+                    if (hr == 0) {
+                        answers |= 1u << bit;
+                        same |= (DWORD)(found == made) << bit;
+                        release(found);
+                    } else if ((DWORD)hr != 0x80004002u || found != NULL) {
+                        field(" odd=", (DWORD)hr);
+                    }
+                }
+                field(" answers=", answers);
+                field(" same=", same);
+                field(" more=", (DWORD)SLOT(CALL0, made, 1)(made));
+                field(" less=", release(made));
                 field(" refs=", release(made));
             }
             put("\r\n");

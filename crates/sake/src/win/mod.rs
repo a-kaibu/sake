@@ -31,6 +31,8 @@ mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod d3d9;
+mod d3d12;
+mod dxbc;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
