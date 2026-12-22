@@ -1,0 +1,120 @@
+/*
+ * msimg32 の縦断シナリオ (AlphaBlend・TransparentBlt・GradientFill)。
+ *
+ * 同じ引数の gdi32 の GdiAlphaBlend・GdiTransparentBlt・GdiGradientFill と、答え・最後のエラー・描いた画素を並べて書く。
+ */
+#include "answer.h"
+#include "paint.h"
+
+typedef struct {
+    LONG x;
+    LONG y;
+    WORD red;
+    WORD green;
+    WORD blue;
+    WORD alpha;
+} VERTEX;
+
+typedef BOOL(WINAPI *BLEND)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
+typedef BOOL(WINAPI *GRADIENT)(HDC, const VERTEX *, DWORD, const void *, DWORD, DWORD);
+
+IMPORT BOOL WINAPI AlphaBlend(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, DWORD blend);
+IMPORT BOOL WINAPI TransparentBlt(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, UINT color);
+IMPORT BOOL WINAPI GradientFill(HDC dc, const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode);
+IMPORT BOOL WINAPI GdiAlphaBlend(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, DWORD blend);
+IMPORT BOOL WINAPI GdiTransparentBlt(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, UINT color);
+IMPORT BOOL WINAPI GdiGradientFill(HDC dc, const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode);
+
+#define SIDE 8
+static HDC target;
+static HDC source;
+static DWORD *drawn;
+static DWORD *read;
+
+static HDC canvas(DWORD **bits) {
+    static BITMAPINFO256 info;
+    HDC dc = CreateCompatibleDC(NULL);
+    info.header.size = 40;
+    info.header.width = SIDE;
+    info.header.height = -SIDE;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    SelectObject(dc, CreateDIBSection(NULL, &info, 0, (LPVOID *)bits, NULL, 0));
+    return dc;
+}
+
+static void clear(void) {
+    DWORD i;
+    GdiFlush();
+    for (i = 0; i < SIDE * SIDE; i++) {
+        drawn[i] = 0x00204060u + i;
+        read[i] = (i % 3 == 0) ? 0x00FF00FFu : 0x80402010u + i * 0x00010203u;
+    }
+}
+
+static void show(int rows) {
+    int y;
+    GdiFlush();
+    for (y = 0; y < rows; y++) {
+        words("  row", drawn + y * SIDE, SIDE);
+    }
+}
+
+static void blend(const char *name, BLEND with, HDC to, const int *at, HDC from, DWORD last) {
+    clear();
+    ANSWER(name, with(to, at[0], at[1], at[2], at[3], from, at[4], at[5], at[6], at[7], last));
+    show(5);
+}
+
+static void both(const char *name, int alpha, HDC to, const int *at, HDC from, DWORD last) {
+    put(name);
+    put(":\r\n");
+    blend(" msimg32", alpha ? AlphaBlend : TransparentBlt, to, at, from, last);
+    blend(" gdi32", alpha ? GdiAlphaBlend : GdiTransparentBlt, to, at, from, last);
+}
+
+static void gradient(const char *name, HDC to, const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode) {
+    static const GRADIENT with[] = {GradientFill, GdiGradientFill};
+    int i;
+    put(name);
+    put(":\r\n");
+    for (i = 0; i < 2; i++) {
+        clear();
+        ANSWER(i == 0 ? " msimg32" : " gdi32", with[i](to, vertices, count, mesh, meshes, mode));
+        show(4);
+    }
+}
+
+void entry(void) {
+    static const int same[] = {1, 1, 6, 4, 0, 0, 6, 4};
+    static const int minus[] = {1, 1, 6, 4, -1, 0, 6, 4};
+    static const int outside[] = {1, 1, 6, 4, 4, 0, 6, 4};
+    static const int empty[] = {1, 1, 0, 4, 0, 0, 6, 4};
+    static const VERTEX corners[] = {{0, 0, 0xFF00, 0, 0x1000, 0}, {8, 4, 0, 0x8000, 0xFF00, 0}};
+    static const DWORD pair[] = {0, 1};
+    static const DWORD beyond[] = {0, 2};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    target = canvas(&drawn);
+    source = canvas(&read);
+    both("alpha.half", 1, target, same, source, 0x00800000u);
+    both("alpha.pixel", 1, target, same, source, 0x01FF0000u);
+    both("alpha.minus", 1, target, minus, source, 0x00800000u);
+    both("alpha.outside", 1, target, outside, source, 0x00800000u);
+    both("alpha.empty", 1, target, empty, source, 0x00800000u);
+    both("alpha.badop", 1, target, same, source, 0x00800001u);
+    both("alpha.nulltarget", 1, NULL, same, source, 0x00800000u);
+    both("alpha.nullsource", 1, target, same, NULL, 0x00800000u);
+    both("transparent.same", 0, target, same, source, 0x00FF00FFu);
+    both("transparent.empty", 0, target, empty, source, 0x00FF00FFu);
+    both("transparent.minus", 0, target, minus, source, 0x00FF00FFu);
+    both("transparent.nulltarget", 0, NULL, same, source, 0x00FF00FFu);
+    both("transparent.nullsource", 0, target, same, NULL, 0x00FF00FFu);
+    gradient("gradient.horizontal", target, corners, 2, pair, 1, 0);
+    gradient("gradient.vertical", target, corners, 2, pair, 1, 1);
+    gradient("gradient.beyond", target, corners, 2, beyond, 1, 0);
+    gradient("gradient.mode3", target, corners, 2, pair, 1, 3);
+    gradient("gradient.none", target, corners, 2, pair, 0, 0);
+    gradient("gradient.novertices", target, corners, 0, pair, 1, 0);
+    gradient("gradient.nulldc", NULL, corners, 2, pair, 1, 0);
+    ExitProcess(42);
+}

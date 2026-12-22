@@ -1,0 +1,171 @@
+/*
+ * 論理的な色空間の縦断シナリオ (gdi32 の CreateColorSpaceA・CreateColorSpaceW・GetColorSpace・SetColorSpace・
+ * GetLogColorSpaceA・GetLogColorSpaceW・DeleteColorSpace)。
+ *
+ * - LOGCOLORSPACE の見出し (署名・版・大きさ) と種類と意図の確かめ方、読み戻した値、大きさの足りない入れ物。
+ * - DC の始めの色空間、選んだままの色空間を消す、標準の色空間 (GetStockObject の 20) を消す。
+ */
+#include "answer.h"
+#include "paint.h"
+
+#define SIGNATURE 0x50534F43u
+#define VERSION 0x400u
+#define HEAD 17
+#define LENGTH_A (HEAD * 4 + 260)
+#define LENGTH_W (HEAD * 4 + 520)
+#define LCS_CALIBRATED_RGB 0u
+#define LCS_SRGB 0x73524742u
+#define LCS_WINDOWS 0x57696E20u
+
+IMPORT HANDLE WINAPI CreateColorSpaceA(const void *space);
+IMPORT HANDLE WINAPI CreateColorSpaceW(const void *space);
+IMPORT HANDLE WINAPI GetColorSpace(HDC dc);
+IMPORT HANDLE WINAPI SetColorSpace(HDC dc, HANDLE space);
+IMPORT BOOL WINAPI GetLogColorSpaceA(HANDLE space, void *out, DWORD size);
+IMPORT BOOL WINAPI GetLogColorSpaceW(HANDLE space, void *out, DWORD size);
+IMPORT BOOL WINAPI DeleteColorSpace(HANDLE space);
+IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
+IMPORT int WINAPI SaveDC(HDC dc);
+IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
+
+static DWORD space[LENGTH_W / 4 + 1];
+static DWORD got[LENGTH_W / 4 + 1];
+
+static void prepare(DWORD type, DWORD intent, DWORD size) {
+    DWORD i;
+    for (i = 0; i < sizeof space / 4; i++) {
+        space[i] = 0;
+    }
+    space[0] = SIGNATURE;
+    space[1] = VERSION;
+    space[2] = size;
+    space[3] = type;
+    space[4] = intent;
+    for (i = 5; i < HEAD; i++) {
+        space[i] = 0x1000u * i + 7;
+    }
+}
+
+static HANDLE made(const char *name, HANDLE handle) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(handle != NULL);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    return handle;
+}
+
+#define MADE(name, call) (SetLastError(MARK), made((name), (call)))
+
+static void read_back(HANDLE handle) {
+    untouched(got, LENGTH_W / 4 + 1);
+    ANSWER(" get.a", GetLogColorSpaceA(handle, got, LENGTH_A));
+    words("  head", got, HEAD + 3);
+    line("  last", got[LENGTH_A / 4 - 1]);
+    line("  after", got[LENGTH_A / 4]);
+    untouched(got, LENGTH_W / 4 + 1);
+    ANSWER(" get.w", GetLogColorSpaceW(handle, got, LENGTH_W));
+    words("  head", got, HEAD + 3);
+    line("  last", got[LENGTH_W / 4 - 1]);
+    line("  after", got[LENGTH_W / 4]);
+}
+
+static void one(const char *name, DWORD type, DWORD intent, DWORD size) {
+    HANDLE handle;
+    prepare(type, intent, size);
+    handle = MADE(name, CreateColorSpaceA(space));
+    if (handle != NULL) {
+        read_back(handle);
+        ANSWER(" delete", DeleteColorSpace(handle));
+    }
+}
+
+void entry(void) {
+    HDC dc;
+    HDC screen;
+    HANDLE stock;
+    HANDLE first;
+    HANDLE second;
+    HANDLE old;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    dc = CreateCompatibleDC(NULL);
+    screen = GetDC(NULL);
+    stock = GetStockObject(20);
+    line("stock", stock != NULL);
+    read_back(stock);
+    line("initial.memory", GetColorSpace(dc) == stock);
+    line("initial.screen", GetColorSpace(screen) == stock);
+    one("calibrated", LCS_CALIBRATED_RGB, 4, LENGTH_A);
+    one("srgb", LCS_SRGB, 2, LENGTH_A);
+    one("windows", LCS_WINDOWS, 1, LENGTH_A);
+    one("intent8", LCS_SRGB, 8, LENGTH_A);
+    one("intent0", LCS_SRGB, 0, LENGTH_A);
+    one("intent3", LCS_SRGB, 3, LENGTH_A);
+    one("intent16", LCS_SRGB, 16, LENGTH_A);
+    one("type1", 1, 4, LENGTH_A);
+    one("type.dcmyk", 2, 4, LENGTH_A);
+    one("size.short", LCS_SRGB, 4, LENGTH_A - 4);
+    one("size.long", LCS_SRGB, 4, LENGTH_W);
+    one("size.zero", LCS_SRGB, 4, 0);
+    prepare(LCS_SRGB, 4, LENGTH_A);
+    space[0] = 0x434F5350u;
+    MADE("signature.other", CreateColorSpaceA(space));
+    prepare(LCS_SRGB, 4, LENGTH_A);
+    space[1] = 0x300;
+    MADE("version.other", CreateColorSpaceA(space));
+    prepare(LCS_SRGB, 4, LENGTH_A);
+    space[HEAD] = 0x2E627361u; /* "asb." */
+    first = MADE("named", CreateColorSpaceA(space));
+    if (first != NULL) {
+        read_back(first);
+        DeleteColorSpace(first);
+    }
+    prepare(LCS_SRGB, 4, LENGTH_W);
+    first = MADE("wide", CreateColorSpaceW(space));
+    read_back(first);
+    prepare(LCS_SRGB, 4, LENGTH_A);
+    MADE("wide.shortsize", CreateColorSpaceW(space));
+
+    ANSWER("type", GetObjectType(first));
+    ANSWER("get.short", GetLogColorSpaceA(first, got, LENGTH_A - 1));
+    ANSWER("get.wide.short", GetLogColorSpaceW(first, got, LENGTH_W - 1));
+    ANSWER("get.long", GetLogColorSpaceA(first, got, LENGTH_W));
+    ANSWER("get.null", GetLogColorSpaceA(NULL, got, LENGTH_A));
+    ANSWER("get.brush", GetLogColorSpaceA(GetStockObject(0), got, LENGTH_A));
+
+    prepare(LCS_CALIBRATED_RGB, 4, LENGTH_A);
+    second = CreateColorSpaceA(space);
+    SetLastError(MARK);
+    old = SetColorSpace(dc, first);
+    answered("set.old_is_stock", old == stock);
+    ANSWER("current.is_first", GetColorSpace(dc) == first);
+    ANSWER("save", SaveDC(dc));
+    SetLastError(MARK);
+    old = SetColorSpace(dc, second);
+    answered("set.old_is_first", old == first);
+    ANSWER("restore", RestoreDC(dc, -1));
+    ANSWER("restored.is_first", GetColorSpace(dc) == first);
+    ANSWER("set.null", (DWORD)SetColorSpace(dc, NULL));
+    ANSWER("set.brush", (DWORD)SetColorSpace(dc, GetStockObject(0)));
+    ANSWER("set.nulldc", (DWORD)SetColorSpace(NULL, first));
+    ANSWER("get.nulldc", (DWORD)GetColorSpace(NULL));
+    ANSWER("delete.selected", DeleteColorSpace(first));
+    ANSWER("delete.selected.type", GetObjectType(first));
+    ANSWER("delete.selected.current", GetColorSpace(dc) == first);
+    SetLastError(MARK);
+    old = SetColorSpace(dc, stock);
+    answered("set.back.old_is_first", old == first);
+    ANSWER("delete.unselected", DeleteColorSpace(first));
+    ANSWER("delete.again", DeleteColorSpace(first));
+    ANSWER("set.deleted", (DWORD)SetColorSpace(dc, first));
+    ANSWER("get.deleted", GetLogColorSpaceA(first, got, LENGTH_A));
+    ANSWER("delete.object", DeleteObject(second));
+    ANSWER("delete.stock", DeleteColorSpace(stock));
+    ANSWER("delete.null", DeleteColorSpace(NULL));
+    ANSWER("delete.brush", DeleteColorSpace(GetStockObject(0)));
+    ReleaseDC(NULL, screen);
+    DeleteDC(dc);
+    ExitProcess(42);
+}

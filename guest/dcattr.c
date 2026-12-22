@@ -1,0 +1,284 @@
+/*
+ * DC の残りの属性の縦断シナリオ (gdi32 の SetDCBrushColor・GetDCBrushColor・SetDCPenColor・GetDCPenColor・SetLayout・
+ * GetLayout・GdiSetBatchLimit・GdiGetBatchLimit・SetICMMode・GetDCOrgEx・SetBitmapDimensionEx・
+ * GetBitmapDimensionEx・CreateDCW・CreateICA・CreateICW)。
+ *
+ * - 色の属性: 作ったときの値、前の値、上の 8 ビット、NULL と消した DC と DC でないハンドル、DC_BRUSH と DC_PEN で描いた画素、
+ *   SaveDC・RestoreDC で戻るか。
+ * - 原点: メモリ DC・画面・場所を決めたウィンドウ (クライアントとウィンドウ全体)。
+ */
+#include "answer.h"
+#include "paint.h"
+
+typedef struct {
+    LONG cx;
+    LONG cy;
+} SIZE;
+
+IMPORT COLORREF WINAPI SetDCBrushColor(HDC dc, COLORREF color);
+IMPORT COLORREF WINAPI GetDCBrushColor(HDC dc);
+IMPORT COLORREF WINAPI SetDCPenColor(HDC dc, COLORREF color);
+IMPORT COLORREF WINAPI GetDCPenColor(HDC dc);
+IMPORT DWORD WINAPI SetLayout(HDC dc, DWORD layout);
+IMPORT DWORD WINAPI GetLayout(HDC dc);
+IMPORT DWORD WINAPI GdiSetBatchLimit(DWORD limit);
+IMPORT DWORD WINAPI GdiGetBatchLimit(void);
+IMPORT int WINAPI SetICMMode(HDC dc, int mode);
+IMPORT BOOL WINAPI GetDCOrgEx(HDC dc, POINT *out);
+IMPORT BOOL WINAPI SetBitmapDimensionEx(HBITMAP bitmap, int cx, int cy, SIZE *old);
+IMPORT BOOL WINAPI GetBitmapDimensionEx(HBITMAP bitmap, SIZE *out);
+IMPORT HDC WINAPI CreateDCW(const WORD *driver, const WORD *device, const WORD *port, const void *mode);
+IMPORT HDC WINAPI CreateICA(LPCSTR driver, LPCSTR device, LPCSTR port, const void *mode);
+IMPORT HDC WINAPI CreateICW(const WORD *driver, const WORD *device, const WORD *port, const void *mode);
+IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
+IMPORT int WINAPI SaveDC(HDC dc);
+IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
+IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
+IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
+IMPORT int WINAPI GetDeviceCaps(HDC dc, int index);
+IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
+IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
+IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR class_name, LPCSTR name, DWORD style, int x, int y, int cx, int cy, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
+IMPORT ATOM WINAPI RegisterClassA(const WNDCLASSA *class_);
+IMPORT LRESULT WINAPI DefWindowProcA(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT HINSTANCE WINAPI GetModuleHandleA(LPCSTR name);
+
+#define DC_BRUSH 18
+#define DC_PEN 19
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void colors(const char *kind, HDC dc, HDC dead) {
+    put(kind);
+    put(":\r\n");
+    ANSWER(" brush.get", GetDCBrushColor(dc));
+    ANSWER(" brush.set", SetDCBrushColor(dc, 0x00123456u));
+    ANSWER(" brush.set.high", SetDCBrushColor(dc, 0xFF654321u));
+    ANSWER(" brush.set.index", SetDCBrushColor(dc, 0x01000003u));
+    ANSWER(" brush.set.invalid", SetDCBrushColor(dc, 0xFFFFFFFFu));
+    ANSWER(" brush.back", SetDCBrushColor(dc, 0x00FFFFFFu));
+    ANSWER(" brush.after", GetDCBrushColor(dc));
+    ANSWER(" pen.get", GetDCPenColor(dc));
+    ANSWER(" pen.set", SetDCPenColor(dc, 0x00123456u));
+    ANSWER(" pen.set.high", SetDCPenColor(dc, 0xFF654321u));
+    ANSWER(" pen.set.index", SetDCPenColor(dc, 0x01000003u));
+    ANSWER(" pen.set.invalid", SetDCPenColor(dc, 0xFFFFFFFFu));
+    ANSWER(" pen.back", SetDCPenColor(dc, 0));
+    ANSWER(" pen.after", GetDCPenColor(dc));
+    ANSWER(" brush.dead", SetDCBrushColor(dead, 1));
+    ANSWER(" brush.dead.get", GetDCBrushColor(dead));
+    ANSWER(" pen.dead", SetDCPenColor(dead, 1));
+    ANSWER(" pen.dead.get", GetDCPenColor(dead));
+}
+
+static void drawn(void) {
+    static BITMAPINFO256 info;
+    DWORD *bits = NULL;
+    HDC dc = CreateCompatibleDC(NULL);
+    HBITMAP dib;
+    HGDIOBJ old;
+    info.header.size = 40;
+    info.header.width = 8;
+    info.header.height = -2;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    dib = CreateDIBSection(dc, &info, 0, (LPVOID *)&bits, NULL, 0);
+    old = SelectObject(dc, dib);
+    line("draw.brush.selected", SelectObject(dc, GetStockObject(DC_BRUSH)) != NULL);
+    line("draw.pen.selected", SelectObject(dc, GetStockObject(DC_PEN)) != NULL);
+    PatBlt(dc, 0, 0, 2, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x00102030u);
+    PatBlt(dc, 2, 0, 2, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x7F405060u);
+    PatBlt(dc, 4, 0, 2, 1, PATCOPY);
+    ANSWER("draw.save", SaveDC(dc));
+    SetDCBrushColor(dc, 0x00708090u);
+    SetDCPenColor(dc, 0x00708090u);
+    ANSWER("draw.restore", RestoreDC(dc, -1));
+    ANSWER("draw.brush.restored", GetDCBrushColor(dc));
+    ANSWER("draw.pen.restored", GetDCPenColor(dc));
+    PatBlt(dc, 6, 0, 2, 1, PATCOPY);
+    MoveToEx(dc, 0, 1, NULL);
+    LineTo(dc, 2, 1);
+    SetDCPenColor(dc, 0x00A0B0C0u);
+    LineTo(dc, 5, 1);
+    GdiFlush();
+    words("draw.row0", bits, 8);
+    words("draw.row1", bits + 8, 8);
+    SelectObject(dc, old);
+    DeleteObject(dib);
+    DeleteDC(dc);
+}
+
+static void layout(const char *kind, HDC dc) {
+    static const DWORD values[] = {0, 1, 0, 8, 9, 2, 0x10, 0x80000000u, 0xFFFFFFFFu, 0};
+    DWORD i;
+    put(kind);
+    put(":\r\n");
+    ANSWER(" layout.get", GetLayout(dc));
+    for (i = 0; i < sizeof values / sizeof values[0]; i++) {
+        line(" layout.value", values[i]);
+        ANSWER("  set", SetLayout(dc, values[i]));
+        ANSWER("  get", GetLayout(dc));
+    }
+}
+
+static void origin(const char *name, HDC dc) {
+    DWORD at[3];
+    untouched(at, 3);
+    ANSWER(name, GetDCOrgEx(dc, (POINT *)at));
+    words(" at", at, 3);
+}
+
+static void dimension(const char *name, HGDIOBJ bitmap) {
+    DWORD size[3];
+    put(name);
+    put(":\r\n");
+    untouched(size, 3);
+    ANSWER(" get", GetBitmapDimensionEx(bitmap, (SIZE *)size));
+    words("  size", size, 3);
+    untouched(size, 3);
+    ANSWER(" set", SetBitmapDimensionEx(bitmap, 123, -45, (SIZE *)size));
+    words("  size", size, 3);
+    ANSWER(" set.null", SetBitmapDimensionEx(bitmap, 7, 8, NULL));
+    untouched(size, 3);
+    ANSWER(" get.again", GetBitmapDimensionEx(bitmap, (SIZE *)size));
+    words("  size", size, 3);
+}
+
+static void device(const char *name, HDC dc) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(dc != NULL);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    if (dc != NULL) {
+        ANSWER(" type", GetObjectType(dc));
+        ANSWER(" bits", GetDeviceCaps(dc, 12));
+        ANSWER(" delete", DeleteDC(dc));
+        ANSWER(" type.deleted", GetObjectType(dc));
+    }
+}
+
+#define DEVICE(name, call) (SetLastError(MARK), device((name), (call)))
+
+void entry(void) {
+    static const WORD display[] = {'D', 'I', 'S', 'P', 'L', 'A', 'Y', 0};
+    static const WORD lower[] = {'d', 'i', 's', 'p', 'l', 'a', 'y', 0};
+    static const WORD other[] = {'S', 'A', 'K', 'E', 'D', 'R', 'V', 0};
+    WNDCLASSA class_ = {0};
+    HDC memory;
+    HDC dead;
+    HDC screen;
+    HDC client;
+    HDC whole;
+    HWND hwnd;
+    HBITMAP bitmap;
+    HGDIOBJ brush;
+    DWORD limit;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    memory = CreateCompatibleDC(NULL);
+    dead = CreateCompatibleDC(NULL);
+    DeleteDC(dead);
+    screen = GetDC(NULL);
+    brush = CreateSolidBrush(0x00112233u);
+
+    colors("memory", memory, dead);
+    colors("screen", screen, dead);
+    ANSWER("brush.null", SetDCBrushColor(NULL, 1));
+    ANSWER("brush.null.get", GetDCBrushColor(NULL));
+    ANSWER("pen.null", SetDCPenColor(NULL, 1));
+    ANSWER("pen.null.get", GetDCPenColor(NULL));
+    ANSWER("brush.notdc", SetDCBrushColor((HDC)brush, 1));
+    ANSWER("pen.notdc", SetDCPenColor((HDC)brush, 1));
+    drawn();
+
+    layout("layout.memory", memory);
+    layout("layout.screen", screen);
+    ANSWER("layout.null", GetLayout(NULL));
+    ANSWER("layout.null.set", SetLayout(NULL, 1));
+    ANSWER("layout.dead", GetLayout(dead));
+    ANSWER("layout.dead.set", SetLayout(dead, 1));
+
+    limit = GdiGetBatchLimit();
+    line("batch.first", limit);
+    ANSWER("batch.set1", GdiSetBatchLimit(1));
+    ANSWER("batch.get1", GdiGetBatchLimit());
+    ANSWER("batch.set0", GdiSetBatchLimit(0));
+    ANSWER("batch.get0", GdiGetBatchLimit());
+    ANSWER("batch.set20", GdiSetBatchLimit(20));
+    ANSWER("batch.set21", GdiSetBatchLimit(21));
+    ANSWER("batch.get21", GdiGetBatchLimit());
+    ANSWER("batch.setbig", GdiSetBatchLimit(0x7FFFFFFFu));
+    ANSWER("batch.getbig", GdiGetBatchLimit());
+    ANSWER("batch.setminus", GdiSetBatchLimit(0xFFFFFFFFu));
+    ANSWER("batch.getminus", GdiGetBatchLimit());
+    ANSWER("batch.restore", GdiSetBatchLimit(0));
+
+    ANSWER("icm.query", SetICMMode(memory, 3));
+    ANSWER("icm.on", SetICMMode(memory, 2));
+    ANSWER("icm.query.on", SetICMMode(memory, 3));
+    ANSWER("icm.off", SetICMMode(memory, 1));
+    ANSWER("icm.query.off", SetICMMode(memory, 3));
+    ANSWER("icm.outside", SetICMMode(memory, 4));
+    ANSWER("icm.query.outside", SetICMMode(memory, 3));
+    ANSWER("icm.zero", SetICMMode(memory, 0));
+    ANSWER("icm.big", SetICMMode(memory, 5));
+    ANSWER("icm.minus", SetICMMode(memory, -1));
+    ANSWER("icm.null", SetICMMode(NULL, 3));
+    ANSWER("icm.null.off", SetICMMode(NULL, 1));
+    ANSWER("icm.dead", SetICMMode(dead, 3));
+    ANSWER("icm.dead.off", SetICMMode(dead, 1));
+
+
+    class_.proc = proc;
+    class_.instance = GetModuleHandleA(NULL);
+    class_.class_name = "sake-dcattr";
+    RegisterClassA(&class_);
+    hwnd = CreateWindowExA(0, "sake-dcattr", "", WS_POPUP | 0x00800000u, 30, 20, 100, 50, NULL, NULL, class_.instance, NULL);
+    client = GetDC(hwnd);
+    whole = GetWindowDC(hwnd);
+    origin("origin.memory", memory);
+    origin("origin.screen", screen);
+    origin("origin.client", client);
+    origin("origin.whole", whole);
+    SetViewportOrgEx(client, 3, 4, NULL);
+    origin("origin.client.viewport", client);
+    origin("origin.null", NULL);
+    origin("origin.dead", dead);
+    ANSWER("brush.window", GetDCBrushColor(client));
+    ANSWER("pen.window", GetDCPenColor(client));
+    ANSWER("layout.window", GetLayout(client));
+    ReleaseDC(hwnd, whole);
+    ReleaseDC(hwnd, client);
+    DestroyWindow(hwnd);
+
+    bitmap = CreateCompatibleBitmap(screen, 4, 3);
+    dimension("dimension.device", bitmap);
+    dimension("dimension.brush", brush);
+    dimension("dimension.null", NULL);
+    DeleteObject(bitmap);
+
+    DEVICE("dcw.display", CreateDCW(display, NULL, NULL, NULL));
+    DEVICE("dcw.lower", CreateDCW(lower, NULL, NULL, NULL));
+    DEVICE("dcw.other", CreateDCW(other, NULL, NULL, NULL));
+    DEVICE("dcw.null", CreateDCW(NULL, NULL, NULL, NULL));
+    DEVICE("dcw.device", CreateDCW(NULL, display, NULL, NULL));
+    DEVICE("dcw.both", CreateDCW(display, display, NULL, NULL));
+    DEVICE("icw.display", CreateICW(display, NULL, NULL, NULL));
+    DEVICE("icw.other", CreateICW(other, NULL, NULL, NULL));
+    DEVICE("icw.null", CreateICW(NULL, NULL, NULL, NULL));
+    DEVICE("ica.display", CreateICA("DISPLAY", NULL, NULL, NULL));
+    DEVICE("ica.lower", CreateICA("display", NULL, NULL, NULL));
+    DEVICE("ica.other", CreateICA("SAKEDRV", NULL, NULL, NULL));
+    DEVICE("ica.null", CreateICA(NULL, NULL, NULL, NULL));
+    DeleteObject(brush);
+    ReleaseDC(NULL, screen);
+    DeleteDC(memory);
+    ExitProcess(42);
+}

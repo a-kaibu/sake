@@ -3138,3 +3138,46 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dcattr"
+about = "DC の残りの属性 (DC_BRUSH・DC_PEN の色、向き、まとめる数、ICM、原点) とビットマップの寸法、W 版の装置の DCのゲスト (`guest/dcattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "palsys"
+about = "システムのパレットと近い色・動かすパレットのゲスト (`guest/palsys.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charset"
+about = "TranslateCharsetInfo の文字セットの組のゲスト (`guest/charset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bmpmake"
+about = "ビットマップと模様のブラシを作る残りの関数と PolyPolyline・SetPixelVのゲスト (`guest/bmpmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msimg"
+about = "msimg32 の三つの関数と gdi32 の同じ関数のゲスト (`guest/msimg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "colorsp"
+about = "論理的な色空間のゲスト (`guest/colorsp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdifault"
+about = "NULL の番地を渡した gdi32 と msimg32 の残りの関数のゲスト (`guest/gdifault.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
