@@ -11,14 +11,22 @@ publish = false
 
 [workspace]
 
+[features]
+# x86 の形式意味論の模型と比べる試験 (scripts/ci/sail-x86.sh が作る実行ファイルが要る)。
+sail = []
+
+[[test]]
+name = "sail"
+required-features = ["sail"]
+
 [dependencies]
 libc = "0.2"
-
-[dev-dependencies]
 sake-cpu = { path = "../../crates/sake-cpu" }
 sake-isa = { path = "../../crates/sake-isa" }
 sake-x64 = { path = "../../crates/sake-x64" }
 sake-harness = { path = "../../crates/sake-harness" }
+
+[dev-dependencies]
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [profile.dev.package.sake-cpu]
