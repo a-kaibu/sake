@@ -5,7 +5,7 @@
 
 use super::first::Work;
 use super::ids::{face_of, factory_face};
-use super::held::{dropped, kind, retained};
+use super::held::{dropped, kind_at, referenced};
 use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;
 use crate::end::End;
@@ -158,12 +158,12 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
     let addr = if let Some(addr) = ctx.dll().objects.face(this, face) {
         addr
     } else {
-        let table = interface(kind(ctx, api, this)?, face);
+        let table = interface(kind_at(ctx, api, this)?, face);
         let addr = ctx.com_object(table)?;
         ctx.dll_mut().objects.add_face(this, face, addr)?;
         addr
     };
-    retained(ctx, api, this)?;
+    referenced(ctx, api, this)?;
     Ok(addr)
 }
 
@@ -186,7 +186,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    let face = match face_of(kind(ctx, API, this)?, wanted) {
+    let face = match face_of(kind_at(ctx, API, this)?, wanted) {
         Ok(face) => face,
         Err(refused) => return Ok(Reply::Return(refused)),
     };
@@ -205,7 +205,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    retained(ctx, "IDWriteFactory::AddRef", this).map(Reply::Return)
+    referenced(ctx, "IDWriteFactory::AddRef", this).map(Reply::Return)
 }
 
 /// IUnknown::Release。

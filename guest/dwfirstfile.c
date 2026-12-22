@@ -6,6 +6,7 @@
 #include "dwfirstface.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_first("dwfirstfile");
     twice("files", files);
     twice("loader", loaded);

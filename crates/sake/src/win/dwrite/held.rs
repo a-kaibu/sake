@@ -56,7 +56,7 @@ fn owned(kind: &Kind) -> Vec<Owned> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Kind, End>)]
-pub(super) fn kind<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
+pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, DwriteCase::NotObject))
 }
 
@@ -70,7 +70,7 @@ pub(super) fn kind<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<u32, End>)]
 pub(super) fn collection_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
-    let Kind::Collection { factory } = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Collection { factory } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*factory)
 }
 
@@ -84,7 +84,7 @@ pub(super) fn collection_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: 
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(&FamilyRow, Home), End>)]
 pub(super) fn family_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(&'static FamilyRow, Home), End> {
-    let Kind::Family { collection, row } = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Family { collection, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((row, Home { collection: *collection, family: this }))
 }
 
@@ -98,7 +98,7 @@ pub(super) fn family_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32)
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(Look, Home), End>)]
 pub(super) fn font_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Look, Home), End> {
-    let Kind::Font { home, look } = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Font { home, look } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*look, *home))
 }
 
@@ -112,7 +112,7 @@ pub(super) fn font_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<FontFace, End>)]
 pub(super) fn face_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<FontFace, End> {
-    let Kind::FontFace(face) = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::FontFace(face) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*face)
 }
 
@@ -141,7 +141,7 @@ pub(super) fn factory_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static st
 ///
 /// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<u32, End>)]
-pub(super) fn retained(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
+pub(super) fn referenced(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     ctx.dll_mut().objects.add_ref(this, unsupported(api, DwriteCase::NotObject))
 }
 
@@ -159,7 +159,7 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) 
     let factory = factory_mut(ctx, api, this)?;
     factory.users = factory.users.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     if factory.users == 1 {
-        retained(ctx, api, this)?;
+        referenced(ctx, api, this)?;
     }
     Ok(())
 }
@@ -197,7 +197,7 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
                 continue;
             }
         };
-        let holds = owned(kind(ctx, api, object)?);
+        let holds = owned(kind_at(ctx, api, object)?);
         let left = match ctx.dll_mut().objects.release(object).ok_or(unsupported(api, DwriteCase::NotObject))? {
             Dropped::Left(left) => left,
             Dropped::Last(faces) => {

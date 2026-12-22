@@ -6,6 +6,7 @@
 
 use super::bytecode::{Machine, Ppem, Program};
 use super::cleartype::{Dropout, Point};
+use super::design::long_metric;
 use super::strike::Strikes;
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::ops::RangeInclusive;
@@ -577,15 +578,9 @@ impl FontFile {
     #[flux_rs::spec(fn(&Self, &Face, u16, i16) -> Option<[i64; 2]>)]
     fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
         let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
-        let (index, whole) = (usize::from(glyph), face.advances.len());
-        // 送り幅の数より後ろのグリフは、最後の送り幅と、左の余白だけの並び。
-        let bearing = match index.checked_sub(whole) {
-            None => index.checked_mul(4)?.checked_add(2)?,
-            Some(after) => whole.checked_mul(4)?.checked_add(after.checked_mul(2)?)?,
-        };
-        let start = i64::from(left).checked_sub(i64::from(metrics.i16(bearing)?))?;
-        let advance = face.advances.get(index).or(face.advances.last())?;
-        Some([start, start.checked_add(i64::from(*advance))?])
+        let (advance, bearing) = long_metric(metrics, face.advances.len(), usize::from(glyph))?;
+        let start = i64::from(left).checked_sub(i64::from(bearing))?;
+        Some([start, start.checked_add(i64::from(advance))?])
     }
 
     /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。

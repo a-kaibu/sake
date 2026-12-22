@@ -7,6 +7,7 @@
 #include "dwfirstface.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_first("dwfirstface");
     twice("design", design);
     twice("table", table);

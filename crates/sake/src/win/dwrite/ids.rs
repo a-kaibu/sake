@@ -153,6 +153,8 @@ pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
 /// # 契約
 /// - 拒む: 面が無ければ E_NOINTERFACE
 /// - 後: 在る面 @kani(dwrite_family_ids)
+///
+/// 篩型で絞らない: 失敗は HRESULT で、呼び出し側は答えるだけ
 #[flux_rs::spec(fn(Option<Face>) -> Result<Face, u32>)]
 fn or_none(face: Option<Face>) -> Result<Face, u32> {
     face.ok_or(E_NOINTERFACE)

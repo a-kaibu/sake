@@ -41,7 +41,7 @@ mod tests {
     #[test]
     fn the_table_names_follow_the_rule() {
         let mut checked = 0;
-        for family in FAMILIES {
+        for family in &FAMILIES {
             for row in family.fonts.iter().filter(|row| row.simulations != 0) {
                 let made = |base: &&crate::win::dwrite::fonts::FontRow| {
                     let look = Look { row: FAMILIES.iter().flat_map(|family| family.fonts).find(|known| core::ptr::eq(*known, *base)).unwrap_or(row), added: row.simulations };

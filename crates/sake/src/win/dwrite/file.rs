@@ -6,7 +6,7 @@
 use super::api::{E_INVALIDARG, answered, created, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::held::{face_of, kind, retained};
+use super::held::{face_of, kind_at, referenced};
 use super::object::{Face, Kind};
 use super::text::{SHORT_BUFFER, given, measured, name};
 use super::{Dwrite, needs};
@@ -63,7 +63,9 @@ fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     if *mark != SYSTEM_PLACE || *end != 0 {
         return None;
     }
-    Some((u64::from_le_bytes(time.try_into().ok()?), PLACE.encode_utf16().chain(name.iter().copied()).collect()))
+    let mut path: Vec<u16> = PLACE.encode_utf16().collect();
+    path.extend_from_slice(name);
+    Some((u64::from_le_bytes(time.try_into().ok()?), path))
 }
 
 /// 道筋 `path` のファイルのオブジェクトを作る。
@@ -96,7 +98,7 @@ pub(super) fn file_made(ctx: &mut Ctx<'_, '_, Dwrite>, path: &'static str) -> Re
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(u32, &str), End>)]
 fn file_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u32, &'static str), End> {
-    let Kind::File { key, path } = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::File { key, path } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*key, path))
 }
 
@@ -111,8 +113,8 @@ fn file_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End>)]
 fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size): (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End> {
-    let Kind::Loader = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(super::text::read_bytes(ctx, key, (size, 1))?.map(|bytes| read_key(&bytes)))
+    let Kind::Loader = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(super::text::read_items(ctx, key, (size, 1))?.map(|bytes| read_key(&bytes)))
 }
 
 /// IDWriteFontFace::GetFiles。
@@ -139,7 +141,7 @@ pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (u3
         Ok(_) => return Ok(Reply::Return(E_INVALIDARG)),
         Err(reply) => return Ok(reply),
     }
-    retained(ctx, API, file)?;
+    referenced(ctx, API, file)?;
     answered(ctx, files, file)
 }
 
@@ -186,7 +188,7 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
         ctx.dll_mut().loader = Some(loader);
         loader
     };
-    retained(ctx, API, loader)?;
+    referenced(ctx, API, loader)?;
     answered(ctx, out, loader)
 }
 

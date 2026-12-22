@@ -5,7 +5,7 @@ use super::cases::DwriteCase;
 use super::factory::{begun, string};
 use super::first::Work;
 use super::fonts::{self, FAMILIES, FamilyRow, Look};
-use super::held::{collection_of, dropped, face_of, factory_mut, retained, used};
+use super::held::{collection_of, dropped, face_of, factory_mut, referenced, used};
 use super::object::{Face, Home, Kind};
 use super::text::measured;
 use super::Dwrite;
@@ -101,7 +101,7 @@ pub(super) fn get_font_family_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, &FamilyRow) -> Result<u32, End>)]
 fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, row: &'static FamilyRow) -> Result<u32, End> {
-    retained(ctx, api, this)?;
+    referenced(ctx, api, this)?;
     created(ctx, Face::Main, Kind::Family { collection: this, row })
 }
 
@@ -191,8 +191,8 @@ pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Va, (Home, Look)) -> Result<Reply, End>)]
 pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: Va, (home, look): (Home, Look)) -> Result<Reply, End> {
-    retained(ctx, api, home.collection)?;
-    retained(ctx, api, home.family)?;
+    referenced(ctx, api, home.collection)?;
+    referenced(ctx, api, home.family)?;
     made(ctx, out, Kind::Font { home, look })
 }
 

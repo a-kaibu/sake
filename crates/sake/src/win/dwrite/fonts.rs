@@ -16,6 +16,8 @@ pub(super) const OBLIQUE: u32 = 2;
 /// 集まりの一つの書体。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct FontRow {
+    /// 模倣を除いた書体の番号: 模倣していない行は集まりの初めからの自分の番号、模倣した行は元の行の番号。
+    pub(super) instance: u32,
     /// 太さ・幅・傾き。
     pub(super) shape: Shape,
     /// 模倣 (DWRITE_FONT_SIMULATIONS)。
@@ -59,14 +61,10 @@ pub(super) struct Look {
 /// 書体の実体を分ける鍵: 同じ工場で鍵の同じ書体は、一つの実体を分け合う (guest/dwobj.golden の face、guest/dwsim.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct FaceKey {
-    /// ファイルの道筋。
-    path: &'static str,
-    /// ファイルの中の実体の番号。
-    index: u32,
+    /// 模倣を除いた書体の番号 (一つのファイルから幾つもの太さ・幅・大きさ向けの形を作る可変の書体も分ける)。
+    instance: u32,
     /// 模倣。
     simulations: u32,
-    /// 形 (一つの実体から幾つもの太さと幅を作る可変の書体を分ける)。
-    shape: Shape,
 }
 
 impl Look {
@@ -97,15 +95,21 @@ impl Look {
         if self.added == 0 {
             return texts(self.row.names);
         }
-        self.row.names.iter().filter(|(locale, _)| *locale == ENGLISH).map(|(locale, name)| ((*locale).to_owned(), simulated(name, self.added).encode_utf16().collect())).collect()
+        let mut names = Texts::new();
+        for (locale, name) in self.row.names {
+            if *locale == ENGLISH {
+                names.push(((*locale).to_owned(), simulated(name, self.added).encode_utf16().collect()));
+            }
+        }
+        names
     }
 
     /// 書体の実体を分ける鍵。
     ///
     /// # 契約
-    /// - 後: 道筋・番号・模倣・形 @test(sake::guests dwobj::the_default_host_matches_windows)
+    /// - 後: 模倣を除いた書体の番号と、合わせた模倣 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
     pub(super) const fn key(self) -> FaceKey {
-        FaceKey { path: self.row.path, index: self.row.index, simulations: self.simulations(), shape: self.shape() }
+        FaceKey { instance: self.row.instance, simulations: self.simulations() }
     }
 }
 

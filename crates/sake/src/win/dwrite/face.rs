@@ -8,7 +8,7 @@ use super::first::Work;
 use super::held::face_of;
 use super::measure::{design_metrics, gdi_metrics, recommended};
 use super::params::params;
-use super::text::{given, measured, read_bytes};
+use super::text::{given, measured, read_items};
 use super::{Dwrite, needs};
 use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
@@ -28,7 +28,7 @@ use crate::win::ole32::com::S_OK;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, u32), u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32), glyphs: u32) -> Result<Result<Vec<u16>, Reply>, End> {
-    Ok(read_bytes(ctx, at, (count, 2))?.map(|bytes| {
+    Ok(read_items(ctx, at, (count, 2))?.map(|bytes| {
         bytes.chunks_exact(2).filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).map(|glyph| if u32::from(glyph) < glyphs { glyph } else { 0 }).collect()
     }))
 }
@@ -44,7 +44,8 @@ pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32),
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(face_of(ctx, "IDWriteFontFace::GetType", this)?.look.row.kind))
+    let face = face_of(ctx, "IDWriteFontFace::GetType", this)?;
+    Ok(Reply::Return(face.look.row.kind))
 }
 
 /// IDWriteFontFace::GetIndex。
@@ -58,7 +59,8 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(face_of(ctx, "IDWriteFontFace::GetIndex", this)?.look.row.index))
+    let face = face_of(ctx, "IDWriteFontFace::GetIndex", this)?;
+    Ok(Reply::Return(face.look.row.index))
 }
 
 /// IDWriteFontFace::IsSymbolFont。
@@ -72,7 +74,8 @@ pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(face_of(ctx, "IDWriteFontFace::IsSymbolFont", this)?.look.row.symbol))
+    let face = face_of(ctx, "IDWriteFontFace::IsSymbolFont", this)?;
+    Ok(Reply::Return(face.look.row.symbol))
 }
 
 /// IDWriteFontFace::GetGlyphCount。
@@ -86,7 +89,8 @@ pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(face_of(ctx, "IDWriteFontFace::GetGlyphCount", this)?.look.row.glyphs))
+    let face = face_of(ctx, "IDWriteFontFace::GetGlyphCount", this)?;
+    Ok(Reply::Return(face.look.row.glyphs))
 }
 
 /// IDWriteFontFace::GetSimulations。
@@ -100,7 +104,8 @@ pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(face_of(ctx, "IDWriteFontFace::GetSimulations", this)?.look.simulations()))
+    let face = face_of(ctx, "IDWriteFontFace::GetSimulations", this)?;
+    Ok(Reply::Return(face.look.simulations()))
 }
 
 /// IDWriteFontFace::GetMetrics。
@@ -167,7 +172,7 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
         let zeros = vec![0; host_len(count.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
         return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
     }
-    let points = match read_bytes(ctx, points, (count, 4))? {
+    let points = match read_items(ctx, points, (count, 4))? {
         Ok(points) => points,
         Err(reply) => return Ok(reply),
     };

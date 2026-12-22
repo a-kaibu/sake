@@ -12,7 +12,7 @@ use super::face::read_glyphs;
 use super::first::Work;
 use super::held::face_of;
 use super::real::positive;
-use super::text::read_bytes;
+use super::text::read_items;
 use super::{Dwrite, needs};
 use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
@@ -195,7 +195,7 @@ fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32)
     if at.get() == 0 {
         return Ok(Ok(vec![None; host_len(count)]));
     }
-    Ok(read_bytes(ctx, at, (count, size_of::<[f32; N]>()))?.map(|bytes| {
+    Ok(read_items(ctx, at, (count, size_of::<[f32; N]>()))?.map(|bytes| {
         let words: Vec<f32> = bytes.chunks_exact(4).filter_map(|word| word.try_into().ok().map(f32::from_le_bytes)).collect();
         words.chunks_exact(N).map(|chunk| chunk.try_into().ok()).collect()
     }))

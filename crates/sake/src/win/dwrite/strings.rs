@@ -5,7 +5,7 @@ use super::cases::DwriteCase;
 use super::collection::{E_FAIL, at, found};
 use super::factory::string;
 use super::fonts::{Texts, alike};
-use super::held::kind;
+use super::held::kind_at;
 use super::object::Kind;
 use super::text::{SHORT_BUFFER, given, measured, name};
 use super::Dwrite;
@@ -35,7 +35,7 @@ enum Part {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Texts, End>)]
 fn strings<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Texts, End> {
-    let Kind::Strings(texts) = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Strings(texts) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(texts)
 }
 

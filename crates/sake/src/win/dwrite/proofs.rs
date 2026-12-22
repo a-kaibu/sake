@@ -3,13 +3,18 @@
 use super::factory::{Method, method_of};
 use super::first::{First, Work};
 use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
-use super::ids::{FACTORY, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in};
+use super::font::{Information, information};
+use super::fonts::{BOLD, OBLIQUE};
+use super::ids::{FACTORY, FONT_FACE, FONT_FACE_REFERENCE, FONT_FAMILY, FONT_LIST, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in, family_face, font_face_face};
 use super::locale::{Part, Stage, folded, lower, shaped, tagged};
+use super::matching::{Drawn, Shape, apart, better, dot};
+use super::measure::{design_metrics, recommended, rounded};
 use super::object::Face;
 use super::params::{Modes, Params, Shown as ParamsShown};
 use super::real;
 use super::text::measured;
 use crate::win::Reply;
+use crate::win::gdi32::text::design::Extent;
 use crate::win::ole32::com::IID_IUNKNOWN;
 
 /// 語の並びで比べる範囲は、単精度の比較と同じ。
@@ -40,7 +45,9 @@ fn any_work() -> Work {
         0 => Work::Throw,
         1 => Work::Format,
         2 => Work::Params,
-        _ => Work::Monitor,
+        3 => Work::Monitor,
+        4 => Work::Design,
+        _ => Work::Table,
     }
 }
 
@@ -54,7 +61,7 @@ fn dwrite_first_works() {
     for _ in 0..4 {
         let work = any_work();
         first.does(work);
-        prepared |= work == last || (work == Work::Format && last == Work::Throw) || (work == Work::Monitor && last == Work::Params);
+        prepared |= work == last || (work == Work::Format && last == Work::Throw) || (work == Work::Monitor && last == Work::Params) || (work == Work::Table && last == Work::Design);
     }
     assert_eq!(first.does(last), !prepared);
     assert!(!first.does(last));
@@ -202,6 +209,43 @@ fn dwrite_params_ids() {
 #[kani::unwind(17)]
 fn dwrite_substitution_ids() {
     answers_only(&NUMBER_SUBSTITUTION, Face::Main);
+}
+
+/// 任意の IID が `ids` にあるか。
+fn among(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
+    let mut found = false;
+    for id in ids {
+        found |= u128::from_le_bytes(*id) == u128::from_le_bytes(wanted);
+    }
+    found
+}
+
+/// 家族は、一覧の版が一覧の面、家族の版が主な面、IUnknown が別の面で、他には答えない。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_family_ids() {
+    let wanted: [u8; 16] = kani::any();
+    let expected = if among(&FONT_LIST, wanted) {
+        Some(Face::List)
+    } else if among(&FONT_FAMILY, wanted) {
+        Some(Face::Main)
+    } else {
+        among(&[IID_IUNKNOWN], wanted).then_some(Face::Unknown)
+    };
+    assert_eq!(family_face(wanted), expected);
+}
+
+/// 書体の実体は、参照の版が参照の面、実体の版と IUnknown が主な面で、他には答えない。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_face_ids() {
+    let wanted: [u8; 16] = kani::any();
+    let expected = if among(&FONT_FACE_REFERENCE, wanted) {
+        Some(Face::Reference)
+    } else {
+        (among(&FONT_FACE, wanted) || among(&[IID_IUNKNOWN], wanted)).then_some(Face::Main)
+    };
+    assert_eq!(font_face_face(wanted), expected);
 }
 
 /// 描画の設定の読む方法は、小数なら同じ語を ST(0) で、番号なら EAX で返す。
@@ -402,4 +446,131 @@ fn dwrite_locale_shapes() {
         hyphen = at < length && name[at] == 0x2D;
     }
     assert_eq!(shaped(&name[..length]), expected && !single);
+}
+
+/// 任意の形。
+fn any_shape() -> Shape {
+    Shape { weight: kani::any(), stretch: kani::any(), style: kani::any() }
+}
+
+/// 書体の表にありうる形: 太さは 1 から 999、幅は 1 から 9、傾きは 0 から 2。
+fn listed_shape() -> Shape {
+    let shape = any_shape();
+    kani::assume((1..1000).contains(&shape.weight) && (1..10).contains(&shape.stretch) && (0..3).contains(&shape.style));
+    shape
+}
+
+/// 矢は重み付きの差を 32 ビットに折り返したもので、差は成分ごと、内積は基底との積が成分になり、小さい矢では数学の内積と同じ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn dwrite_match_arrows() {
+    let shape = any_shape();
+    let wrapped = |value: i64| i32::from_le_bytes(value.to_le_bytes()[..4].try_into().unwrap());
+    let arrow = shape.arrow();
+    assert_eq!(arrow, [wrapped((i64::from(shape.stretch) - 5) * 1100), wrapped(i64::from(shape.style) * 700), wrapped((i64::from(shape.weight) - 400) * 5)]);
+    let other: [i32; 3] = kani::any();
+    let between = apart(arrow, other);
+    for at in 0..3 {
+        assert_eq!(between[at], wrapped(i64::from(arrow[at]) - i64::from(other[at])));
+        let mut base = [0; 3];
+        base[at] = 1;
+        assert_eq!((dot(other, base), dot(base, other)), (other[at], other[at]));
+    }
+    let (left, right): ([i8; 3], [i8; 3]) = (kani::any(), kani::any());
+    let expected = (0..3).map(|at| i32::from(left[at]) * i32::from(right[at])).sum::<i32>();
+    assert_eq!(dot(left.map(i32::from), right.map(i32::from)), expected);
+}
+
+/// 模倣は、太さ 550 以下の書体に 550 を超えて 100 より遠い太さを頼まれたときの太字と、立った書体に傾きを頼まれたときの斜体だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_match_simulations() {
+    let (shape, wanted) = (listed_shape(), any_shape());
+    let made = shape.drawn(wanted);
+    let bold = wanted.weight > 550 && shape.weight <= 550 && i64::from(wanted.weight) - i64::from(shape.weight) > 100;
+    let oblique = wanted.style != 0 && shape.style == 0;
+    assert_eq!(made.simulations, if bold { BOLD } else { 0 } + if oblique { OBLIQUE } else { 0 });
+    assert_eq!(made.shape, Shape { weight: if bold { 700 } else { shape.weight }, stretch: shape.stretch, style: if oblique { 1 } else { shape.style } });
+    assert_eq!(shape.simulated(made.simulations), made.shape);
+}
+
+/// 任意の頼まれた形に対して、二つの書体が互いに合うことも、自分より合うことも無く、本物の太字は同じ幅と傾きの模倣の太字に勝つ。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dwrite_match_order() {
+    let wanted = any_shape();
+    let (a, b): (Drawn, Drawn) = (listed_shape().drawn(wanted), listed_shape().drawn(wanted));
+    let arrow = wanted.arrow();
+    assert!(!better(a, a, arrow));
+    assert!(!(better(a, b, arrow) && better(b, a, arrow)));
+    if a.shape != b.shape {
+        assert!(better(a, b, arrow) || better(b, a, arrow));
+    }
+    let alike = (a.shape.stretch, a.shape.style) == (b.shape.stretch, b.shape.style);
+    if alike && a.simulations & BOLD == 0 && a.shape.weight > 550 && b.simulations & BOLD != 0 {
+        assert!(better(a, b, arrow));
+    }
+}
+
+/// 情報の文字列の番号は、1 から 19 が名前表の番号、20 と 21 が meta の印で、他には無い。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dwrite_information_ids() {
+    /// 番号 1 から 19 の名前表の番号。
+    const NAMES: [u16; 19] = [0, 5, 7, 8, 9, 12, 10, 11, 13, 14, 1, 2, 16, 17, 19, 4, 6, 20, 21];
+    let id: u32 = kani::any();
+    let expected = match id {
+        1..=19 => Some(Information::Name(NAMES[usize::try_from(id - 1).unwrap()])),
+        20 => Some(Information::Scripts(*b"dlng")),
+        21 => Some(Information::Scripts(*b"slng")),
+        _ => None,
+    };
+    assert_eq!(information(id), expected);
+}
+
+/// 設計の寸法は、送りから箱と余白を引いた残りで、余白と箱の和が送りに戻る。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dwrite_design_metrics() {
+    let extent = Extent { bounds: kani::any(), width: kani::any(), height: kani::any(), top: kani::any() };
+    let [left, low, right, high] = extent.bounds.map(i32::from);
+    let [lead, width, trail, top, height, below, origin] = design_metrics(extent);
+    assert_eq!((lead, width, top, height), (left, i32::from(extent.width), i32::from(extent.top), i32::from(extent.height)));
+    assert_eq!(lead + (right - left) + trail, width);
+    assert_eq!(top + (high - low) + below, height);
+    assert_eq!(origin, top + high);
+}
+
+/// 丸めは、半分を足した単精度の和を超えない最大の整数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_rounding() {
+    let value: f32 = kani::any();
+    kani::assume(value.is_finite());
+    let (sum, made) = (value + 0.5, rounded(value));
+    assert!(made <= sum && made == made.trunc());
+    assert!(sum.abs() >= 8_388_608.0 || sum < made + 1.0);
+}
+
+/// 勧める方法は、設定、100 画素以上の輪郭、GDI の測り方、gasp の印の順に決まる。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dwrite_recommended_modes() {
+    /// 版 1、二つの行: 8 画素まで 2、残りは 10 (縦も滑らか)。
+    const GASP: [u8; 12] = [0, 1, 0, 2, 0, 8, 0, 2, 0xFF, 0xFF, 0, 10];
+    let (chosen, em, measuring): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let pixels = f32::from_bits(em);
+    let expected = if chosen != 0 {
+        Some(chosen)
+    } else if pixels >= 100.0 {
+        Some(6)
+    } else {
+        match measuring {
+            0 => Some(if pixels >= 8.5 { 5 } else { 4 }),
+            1 => Some(2),
+            2 => Some(3),
+            _ => None,
+        }
+    };
+    assert_eq!(recommended(chosen, (em, 1.0f32.to_bits()), measuring, &GASP), expected);
 }

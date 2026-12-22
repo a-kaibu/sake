@@ -3,7 +3,7 @@
 use super::api::{E_INVALIDARG, made, thrown, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::held::{kind, used};
+use super::held::{kind_at, used};
 use super::format::{Design, Format};
 use super::locale::{Found, lower, native, tagged};
 use super::object::Kind;
@@ -33,7 +33,7 @@ const BAD_MONITOR: u32 = 0x8007_05B5;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Va) -> Result<Result<(), Reply>, End>)]
 pub(super) fn begun(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, out: Va) -> Result<Result<(), Reply>, End> {
-    let Kind::Factory(_) = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Factory(_) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     ctx.write_or_raise(out, &[0; 4])
 }
 

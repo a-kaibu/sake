@@ -4,7 +4,7 @@ use super::api::{answered, made};
 use super::cases::DwriteCase;
 use super::collection::{E_FAIL, at, font_made};
 use super::fonts::{Look, texts};
-use super::held::{family_of, kind, retained};
+use super::held::{family_of, kind_at, referenced};
 use super::matching::{Shape, ranked};
 use super::object::{Home, Kind};
 use super::text::measured;
@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(Home, Vec<Look>), End>)]
 fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Home, Vec<Look>), End> {
-    if let Kind::List { home, fonts } = kind(ctx, api, this)? {
+    if let Kind::List { home, fonts } = kind_at(ctx, api, this)? {
         return Ok((*home, fonts.clone()));
     }
     let (row, home) = family_of(ctx, api, this)?;
@@ -48,7 +48,7 @@ pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    retained(ctx, API, home.collection)?;
+    referenced(ctx, API, home.collection)?;
     answered(ctx, out, home.collection)
 }
 
@@ -140,7 +140,7 @@ pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, s
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    retained(ctx, API, home.collection)?;
-    retained(ctx, API, home.family)?;
+    referenced(ctx, API, home.collection)?;
+    referenced(ctx, API, home.family)?;
     made(ctx, out, Kind::List { home, fonts: ranked(row.fonts, Shape { weight, stretch, style }) })
 }

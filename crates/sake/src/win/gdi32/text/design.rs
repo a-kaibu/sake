@@ -26,7 +26,7 @@ pub(in crate::win) struct Extent {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Reader, usize, usize) -> Option<(u16, i16)>)]
-fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Option<(u16, i16)> {
+pub(super) fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Option<(u16, i16)> {
     let last = whole.checked_sub(1)?;
     let advance = table.u16(index.min(last).checked_mul(4)?)?;
     let bearing = match index.checked_sub(whole) {
@@ -186,6 +186,8 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、head を読めないか、FILETIME に収まらなければ `None`
     /// - 後: 1904 年からの秒を、1601 年からの 100 ナノ秒にした数 @test(sake::guests dwobj::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻はファイルの値で、範囲を持たない
     #[flux_rs::spec(fn(&Self) -> Option<u64>)]
     pub(in crate::win) fn modified(&self) -> Option<u64> {
         /// 1601 年から 1904 年までの秒。

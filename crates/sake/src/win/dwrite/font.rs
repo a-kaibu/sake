@@ -4,7 +4,7 @@ use super::api::{answered, created, made};
 use super::cases::DwriteCase;
 use super::file::file_made;
 use super::fonts::Texts;
-use super::held::{collection_of, factory_mut, font_of, retained};
+use super::held::{collection_of, factory_mut, font_of, referenced};
 use super::object::{Face, FontFace, Kind};
 use super::text::given;
 use super::{Dwrite, needs};
@@ -91,7 +91,7 @@ pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u3
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    retained(ctx, API, home.family)?;
+    referenced(ctx, API, home.family)?;
     answered(ctx, out, home.family)
 }
 
@@ -106,7 +106,8 @@ pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(font_of(ctx, "IDWriteFont::GetWeight", this)?.0.shape().weight.cast_unsigned()))
+    let (look, _) = font_of(ctx, "IDWriteFont::GetWeight", this)?;
+    Ok(Reply::Return(look.shape().weight.cast_unsigned()))
 }
 
 /// IDWriteFont::GetStretch。
@@ -120,7 +121,8 @@ pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(font_of(ctx, "IDWriteFont::GetStretch", this)?.0.shape().stretch.cast_unsigned()))
+    let (look, _) = font_of(ctx, "IDWriteFont::GetStretch", this)?;
+    Ok(Reply::Return(look.shape().stretch.cast_unsigned()))
 }
 
 /// IDWriteFont::GetStyle。
@@ -134,7 +136,8 @@ pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(font_of(ctx, "IDWriteFont::GetStyle", this)?.0.shape().style.cast_unsigned()))
+    let (look, _) = font_of(ctx, "IDWriteFont::GetStyle", this)?;
+    Ok(Reply::Return(look.shape().style.cast_unsigned()))
 }
 
 /// IDWriteFont::IsSymbolFont。
@@ -148,7 +151,8 @@ pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(font_of(ctx, "IDWriteFont::IsSymbolFont", this)?.0.row.symbol))
+    let (look, _) = font_of(ctx, "IDWriteFont::IsSymbolFont", this)?;
+    Ok(Reply::Return(look.row.symbol))
 }
 
 /// IDWriteFont::GetSimulations。
@@ -162,7 +166,8 @@ pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(font_of(ctx, "IDWriteFont::GetSimulations", this)?.0.simulations()))
+    let (look, _) = font_of(ctx, "IDWriteFont::GetSimulations", this)?;
+    Ok(Reply::Return(look.simulations()))
 }
 
 /// IDWriteFont::GetMetrics。
@@ -277,11 +282,11 @@ pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
     let factory = collection_of(ctx, API, home.collection)?;
     let known = factory_mut(ctx, API, factory)?.faces.iter().find(|(key, _)| *key == look.key()).map(|(_, face)| *face);
     if let Some(face) = known {
-        retained(ctx, API, face)?;
+        referenced(ctx, API, face)?;
         return answered(ctx, out, face);
     }
     let file = file_made(ctx, look.row.path)?;
-    retained(ctx, API, factory)?;
+    referenced(ctx, API, factory)?;
     let face = created(ctx, Face::Main, Kind::FontFace(FontFace { factory, look, file }))?;
     factory_mut(ctx, API, factory)?.faces.push((look.key(), face));
     answered(ctx, out, face)

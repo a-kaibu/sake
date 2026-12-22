@@ -52,7 +52,7 @@ static HRESULT listed(void) {
     return SLOT(family, 8, MATCHFN)(family, 400, 5, 0, &list);
 }
 static HRESULT face_names(void) { return SLOT(font, 8, OUTFN)(font, &strings); }
-static HRESULT information(void) {
+static HRESULT informed(void) {
     BOOL exists = 0;
     return SLOT(font, 9, STRINGSFN)(font, 1, &strings, &exists);
 }
@@ -125,7 +125,6 @@ static void untouched(void) {
 }
 
 static void begin_first(const char *name) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put(name);
     put(": start\r\n");
     SetLastError(MARK);
@@ -137,7 +136,7 @@ static void begin_first(const char *name) {
     twice("match", matched);
     twice("list", listed);
     twice("face names", face_names);
-    twice("information", information);
+    twice("information", informed);
     twice("has", has);
     twice("face", made_face);
     twice("from face", from_face);

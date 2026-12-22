@@ -2,6 +2,7 @@
  * 書体の実体と文字列の、端の値の答え。MS Gothic の普通の書体で確かめる。
  *
  * - gdi: 画素にした大きさが 0 に近いか、とても大きいときの GetGdiCompatibleMetrics。
+ * - turned: 変換の行列を渡した GetGdiCompatibleMetrics。
  * - mode: 画素にした大きさが 1 に満たないときの GetRecommendedRenderingMode。
  * - text: 0x7FFFFFFF を超える入れ物の大きさの GetString と GetLocaleName。
  * - empty outline: 字の無い並びの、誤った大きさと NULL の受け手の GetGlyphRunOutline。
@@ -26,13 +27,16 @@ static void *params;
 static void *strings;
 static unsigned short words[10];
 
+/* 変換の行列。NULL なら渡さない。 */
+static const DWORD *matrix;
+
 static void gdi(DWORD em, DWORD ppd) {
     DWORD i;
     HRESULT hr;
     for (i = 0; i < 10; i++) {
         words[i] = 0x7777;
     }
-    hr = SLOT(face, 16, GDIFN)(face, em, ppd, NULL, words);
+    hr = SLOT(face, 16, GDIFN)(face, em, ppd, matrix, words);
     add("gdi ");
     add_hex(em, 8);
     add(" ");
@@ -44,6 +48,33 @@ static void gdi(DWORD em, DWORD ppd) {
         add_hex(words[i], 4);
     }
     flush();
+}
+static void turned(void) {
+    /* 恒等、2 倍、横だけ 2 倍、縦だけ 2 倍、90 度の回転、縦の反転、ずらし、0、NaN、斜め、3/4 倍。 */
+    static const DWORD MATRICES[][6] = {
+        {F_ONE, 0, 0, F_ONE, 0, 0},
+        {0x40000000u, 0, 0, 0x40000000u, 0, 0},
+        {0x40000000u, 0, 0, F_ONE, 0, 0},
+        {F_ONE, 0, 0, 0x40000000u, 0, 0},
+        {0, F_ONE, 0xbf800000u, 0, 0, 0},
+        {F_ONE, 0, 0, 0xbf800000u, 0, 0},
+        {F_ONE, 0, 0, F_ONE, 0x40400000u, 0x40a00000u},
+        {0, 0, 0, 0, 0, 0},
+        {0x7fc00000u, 0, 0, 0x7fc00000u, 0, 0},
+        {F_ONE, 0, F_ONE, F_ONE, 0, 0},
+        {0x3f400000u, 0, 0, 0x3f400000u, 0, 0},
+    };
+    DWORD i;
+    for (i = 0; i < COUNT(MATRICES); i++) {
+        add_field("turned ", i);
+        add(" ");
+        matrix = MATRICES[i];
+        gdi(0x41500000u, F_ONE);
+        add_field("turned ", i);
+        add(" ");
+        gdi(0x41900000u, 0x3fa00000u);
+    }
+    matrix = NULL;
 }
 static void mode(DWORD em) {
     DWORD got = MARK;
@@ -147,6 +178,7 @@ void entry(void) {
         gdi(LARGE[i], F_ONE);
         gdi(LARGE[i], LARGE[i]);
     }
+    turned();
     copied(6, 0, 0x7fffffffu);
     copied(6, 0, 0x80000000u);
     copied(8, 0, 0x7fffffffu);

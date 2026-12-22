@@ -5,7 +5,7 @@ use kome::Resource;
 use super::api::E_INVALIDARG;
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
-use super::held::kind;
+use super::held::kind_at;
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
@@ -29,7 +29,7 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    let Kind::Format(format) = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let Kind::Format(format) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(format)
 }
 
@@ -111,7 +111,7 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn read_bytes(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
+pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
     let size = host_len(count).checked_mul(each).ok_or(End::Limit(Resource::BackingBytes))?;
     let (process, place) = (ctx.process(), ctx.at());
     abi::read_vec(process, ctx.env(), at, size).or_raise(place)

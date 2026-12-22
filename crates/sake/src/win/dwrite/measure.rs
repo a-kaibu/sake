@@ -29,7 +29,7 @@ impl Mode {
     ///
     /// # 契約
     /// - 後: DWRITE_RENDERING_MODE の番号 @kani(dwrite_recommended_modes)
-    #[flux_rs::spec(fn(Self) -> u32)]
+    #[flux_rs::spec(fn(Self) -> u32{v: 2 <= v && v <= 6})]
     const fn number(self) -> u32 {
         match self {
             Mode::GdiClassic => 2,
@@ -62,7 +62,7 @@ pub(super) fn design_metrics(extent: Extent) -> [i32; 7] {
 ///
 /// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
 #[flux_rs::spec(fn(f32) -> f32)]
-fn rounded(value: f32) -> f32 {
+pub(super) fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
 }
 

@@ -6,8 +6,8 @@
 //! - face.F.N 地域="名前" ...: 書体の名前。
 //! - file.F.N type=face の種類 index=ファイルの中の番号 sim=模倣 glyphs=字の数 path=道筋: 書体の実体。
 //!
-//! 家族と書体の番号が 0 から隙間なく続くこと、face の模倣が書体の模倣と同じこと、模倣した書体の寸法・記号の印・字の数が、同じ家族の
-//! 模倣していない同じ番号の実体の書体と同じことも確かめ、合わなければビルドを失敗させる。
+//! 家族と書体の番号が 0 から隙間なく続くこと、face の模倣が書体の模倣と同じこと、模倣した書体の元が同じ家族に
+//! 一つだけあり、寸法・記号の印・字の数が元と同じことも確かめ、合わなければビルドを失敗させる。
 
 use crate::emit::{Lines, table};
 use crate::localenames::unescape;
@@ -110,16 +110,23 @@ fn families(golden: &str, names: &mut Vec<String>, paths: &mut Vec<String>) -> R
     Ok(families)
 }
 
-/// 模倣した書体の寸法が、模倣していない書体のものと同じことを確かめる。
-fn simulated_alike(family: &Family) -> Result<(), String> {
-    for font in &family.fonts {
-        let real = |other: &&Font| other.numbers.get(3) == Some(&0) && (other.path, other.index) == (font.path, font.index);
-        let alike = |other: &Font| (&other.metrics, other.numbers.get(4), other.glyphs) == (&font.metrics, font.numbers.get(4), font.glyphs);
-        if !family.fonts.iter().filter(real).any(alike) {
-            return Err(format!("模倣した書体の元が無い: {:?}", font.numbers));
+/// 書体 `font` の模倣の元: 同じ実体で模倣していない、太さと幅が同じ書体 (太字の模倣は太さを残さないので、ただ一つの書体) の番号。
+/// 元と、寸法・記号の印・字の数が同じことも確かめる。
+fn instance(family: &Family, font: &Font) -> Result<usize, String> {
+    let missing = || format!("模倣した書体の元が一つに決まらない: {:?}", font.numbers);
+    let [weight, stretch, _, simulations, symbol] = font.numbers.as_slice() else { return Err("書体の欄が足りない".to_owned()) };
+    let mut origins = Vec::new();
+    for (number, other) in family.fonts.iter().enumerate() {
+        let [known, wide, _, real, _] = other.numbers.as_slice() else { return Err("書体の欄が足りない".to_owned()) };
+        if *real == 0 && (other.path, other.index, wide) == (font.path, font.index, stretch) && (simulations & 1 != 0 || known == weight) {
+            origins.push((number, other));
         }
     }
-    Ok(())
+    let [(number, origin)] = origins.as_slice() else { return Err(missing()) };
+    if (&origin.metrics, origin.numbers.get(4), origin.glyphs) != (&font.metrics, Some(symbol), font.glyphs) {
+        return Err(missing());
+    }
+    Ok(*number)
 }
 
 /// 表の Rust のソース。
@@ -130,16 +137,18 @@ pub fn generate(golden: &str) -> Result<String, String> {
     let (mut names, mut paths) = (Vec::new(), Vec::new());
     let families = families(golden, &mut names, &mut paths)?;
     let mut rows = Vec::new();
+    let mut before = 0usize;
     for family in &families {
-        simulated_alike(family)?;
         let mut fonts = String::new();
         for font in &family.fonts {
             let [weight, stretch, style, simulations, symbol] = font.numbers.as_slice() else { return Err("書体の欄が足りない".to_owned()) };
+            let origin = before.saturating_add(instance(family, font)?);
             fonts.line(format_args!(
-                "        FontRow {{ shape: Shape {{ weight: {weight}, stretch: {stretch}, style: {style} }}, simulations: {simulations}, symbol: {symbol}, metrics: {:?}, names: NAMES[{}], kind: {}, index: {}, glyphs: {}, path: PATHS[{}] }},",
+                "        FontRow {{ instance: {origin}, shape: Shape {{ weight: {weight}, stretch: {stretch}, style: {style} }}, simulations: {simulations}, symbol: {symbol}, metrics: {:?}, names: NAMES[{}], kind: {}, index: {}, glyphs: {}, path: PATHS[{}] }},",
                 font.metrics, font.names, font.kind, font.index, font.glyphs, font.path
             ));
         }
+        before = before.saturating_add(family.fonts.len());
         rows.push(format!("\n    FamilyRow {{ names: NAMES[{}], fonts: &[\n{fonts}    ] }}", family.names));
     }
     let mut out = table("家族と書体の名前の並び。", "const NAMES", "Strings", &names);

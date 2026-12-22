@@ -6,6 +6,7 @@
 #include "dwfirstface.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_first("dwfirstoutline");
     twice("outline", outline);
     twice("design", design);
