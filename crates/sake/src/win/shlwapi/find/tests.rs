@@ -59,7 +59,7 @@ fn cell(found: Found) -> char {
 
 /// golden `golden` の全ての行を、字に分ける `split` と設定 `locale` の規則と比べ、比べた行の数を返す。
 fn compare(golden: &str, sets: &[[u16; 4]], digits: usize, locale: CodePage, split: impl Fn(&[u16]) -> Vec<Piece>) -> usize {
-    let mut rows = 0;
+    let mut rows = 0usize;
     for line in golden.lines().filter(|line| line.starts_with('s') && line.contains('=')) {
         let (head, rest) = line.split_once('=').expect("= がある");
         let set = usize::from(head.as_bytes()[1].saturating_sub(b'a'));

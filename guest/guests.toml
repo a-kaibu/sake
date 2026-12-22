@@ -2470,6 +2470,22 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "strmarkc"
+about = "前の字で変わる長音と繰り返しの印が、大小を区別する StrStrW でどの字と同じになるかを測るゲスト (`guest/strmarkc.c`、中身は `guest/strmark.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strsame"
+about = "大小を区別する StrStrW が二字目からの字として同じとみなす字を、全ての単位について測るゲスト (`guest/strsame.c`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
 name = "strfirst"
 about = "StrRStrIW がプロセスで初めて字を比べる準備をどこで行うかを問うゲスト (`guest/strfirst.c`)。"
 golden = true
