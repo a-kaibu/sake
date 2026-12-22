@@ -8,8 +8,7 @@ use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATE
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 use crate::win::{Reply, state};
-use super::api::own_window;
-use super::foreground::OTHER_APP_WINDOW;
+use super::api::{OTHER_APP_WINDOW, own_window};
 
 /// フォーカスの無いスレッドで、いちばん上の親 `root` の子孫 `child` へフォーカスを移す段。
 ///

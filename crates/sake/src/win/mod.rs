@@ -298,12 +298,12 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// ファイルのカーソル (LoadCursorFromFileA)。
+    CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
-    /// ファイルのカーソル (LoadCursorFromFileA)。
-    CursorFile,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。

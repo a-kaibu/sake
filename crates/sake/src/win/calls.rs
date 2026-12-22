@@ -332,8 +332,8 @@ impl Windows {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
+                Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -421,9 +421,8 @@ impl Windows {
             match reader {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
-                Whole::Library => {}
+                Whole::CursorFile | Whole::Library => {}
                 Whole::Movie => self.winmm.movies.forget_read(io),
-                Whole::CursorFile => {}
                 Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
             }

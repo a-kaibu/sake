@@ -1,15 +1,16 @@
-//! 前面のウィンドウ: SetForegroundWindow と GetForegroundWindow。
+//! 前面のウィンドウの関数: SetForegroundWindow と GetForegroundWindow。
 
 #[cfg(kani)]
 mod proofs;
 
+use super::api::{OTHER_APP_WINDOW, own_window, take_activation};
+use super::{Raise, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::input::api::{WM_ERASEBKGND, WM_NCPAINT, own_window, take_activation};
-use crate::win::user32::input::{self, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps};
+use crate::win::user32::defproc::{WM_ERASEBKGND, WM_NCPAINT};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 
@@ -72,7 +73,7 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
         Bring::Activate => {}
     }
     let previous = take_activation(ctx, API, handle)?;
-    let steps = activation_steps(ctx.dll(), handle, previous, input::Raise::Moved)?;
+    let steps = activation_steps(ctx.dll(), handle, previous, Raise::Moved)?;
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
@@ -87,22 +88,18 @@ pub(in crate::win::user32) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<S
     let mut steps = vec![
         Step::Effect(Effect::Foreground),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER })),
     ];
     if user.window(hwnd.0).is_none_or(|window| window.ex_style & crate::win::user32::place::WS_EX_TOPMOST == 0) {
         steps.extend([
             send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
             Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED }),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_CHANGED }),
             Step::Effect(Effect::Arranged),
         ]);
     }
     steps
 }
-
-/// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、
-/// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
-pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// # 契約
 /// - 拒む: ホストのウィンドウがフォーカスを持たないか、別のスレッドのウィンドウが前面へ来る途中なら `End`

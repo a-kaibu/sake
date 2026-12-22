@@ -14,7 +14,6 @@ use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
-use crate::win::user32::input::foreground::OTHER_APP_WINDOW;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
@@ -38,7 +37,7 @@ const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
 pub(in crate::win::user32) const WM_SHOWWINDOW: u32 = 0x0018;
 pub(in crate::win::user32) const WM_NCPAINT: u32 = 0x0085;
-pub(super) const WM_ERASEBKGND: u32 = 0x0014;
+const WM_ERASEBKGND: u32 = 0x0014;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
 pub(in crate::win::user32) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
@@ -427,6 +426,10 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
 pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
     framed_steps(handle, Place::Behind, Painted::Nothing)
 }
+
+/// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、
+/// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
+pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// # 契約
 /// - 拒む: なし

@@ -3,7 +3,6 @@
 use super::{cursor, lock, notify};
 use crate::win::cases::DsoundCase;
 
-
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
 #[kani::unwind(1)]

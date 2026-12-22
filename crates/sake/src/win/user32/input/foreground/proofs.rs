@@ -1,4 +1,4 @@
-//! 前面にする形 (`bring_case`) の性質。Windows 実機との照合は guest/sdlwindow.c・guest/input.c の縦断試験。
+//! SetForegroundWindow の場合分けの全ての組。
 
 use super::{Bring, bring_case};
 use crate::win::user32::Hwnd;

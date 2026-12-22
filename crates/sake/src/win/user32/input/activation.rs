@@ -174,7 +174,12 @@ impl Activation {
     /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
     pub(in crate::win::user32) const fn withdraw(&mut self, hwnd: Hwnd) {
-        if let Some(coming) = self.coming && coming.0 == hwnd.0 {
+        let coming = self.coming;
+        let gone = match coming {
+            Some(coming) => coming.0 == hwnd.0,
+            None => false,
+        };
+        if gone {
             self.replace(self.focused, self.active, self.behind, None);
         }
     }
