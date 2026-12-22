@@ -6,6 +6,7 @@
 
 use super::bytecode::Ppem;
 pub(in crate::win::gdi32) use self::chars::{Chars, wide_chars};
+pub(super) use self::letter::Letter;
 use self::shell::ShellFont;
 use super::cleartype::{self, Image};
 use super::font::Font;
@@ -418,11 +419,38 @@ impl Sized<'_> {
         if let Some(width) = self.shell.and_then(|shell| shell.letter(code)) {
             return Ok((glyph, width));
         }
-        if self.instructed(glyph)? {
-            return Ok((glyph, self.designed(glyph)?));
+        Ok((glyph, self.stepped(glyph, doubles(code, double_byte(code), self.code_page))?))
+    }
+
+    /// 行の高さ (tmHeight)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Sized::rows`] の拒むもの、32 ビットに収まらなければ `Unsized`
+    /// - 後: 行の上と下の画素の数の和 @test(the_pgothic_dialog_font_has_measured_base_units)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(&Self) -> Result<i32, SystemError>)]
+    pub(super) fn height(&self) -> Result<i32, SystemError> {
+        let (ascent, descent) = self.rows()?;
+        ascent.checked_add(descent).ok_or(SystemError::Unsized)
+    }
+
+    /// グリフ `glyph` の送り幅。`doubled` は、等幅の面の全角を半角の画素の数の 2 倍にするか ([`doubles`])。文字の分からないグリフなら `None`。
+    ///
+    /// # 契約
+    /// - 拒む: [`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、LTSH の無い可変の幅の面は `Unmeasured`
+    /// - 後: em の単位で幅の無いグリフは (太字でも) 0、可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`Sized::widened`] @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests kanawidth_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u16, Option<bool>) -> Result<i32, SystemError>)]
+    pub(super) fn stepped(&self, glyph: u16, doubled: Option<bool>) -> Result<i32, SystemError> {
+        if self.units(glyph)? == 0 {
+            return Ok(0);
         }
-        let units = u32::from(self.units(glyph)?);
-        Ok((glyph, self.widened(units, doubles(code, double_byte(code), self.code_page))?))
+        if self.instructed(glyph)? {
+            return self.designed(glyph);
+        }
+        self.widened(u32::from(self.units(glyph)?), doubled)
     }
 
     /// グリフ `glyph` の送り幅が、この大きさでは hmtx に比例しないか。
@@ -698,44 +726,50 @@ pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
     }
 }
 
-/// 文字の列 `codes` (Unicode の符号位置) を描く並び: tmAscent・行の高さと、文字ごとの送り幅と画素。
+/// 文字の列 `letters` を描く並び: tmAscent・行の高さと、文字ごとの送り幅と画素。
 ///
 /// Windows (guest/textstrike.golden): 面に埋め込みのビットマップがある大きさは、ビットマップの点をそのまま白黒で描き、送り幅は
-/// ビットマップの寸法でなく hmtx の [`scaled`]。
+/// ビットマップの寸法でなく hmtx の [`scaled`]。`paletted` は描く先が 8 ビットの画素かで、他の大きさはそこへ [`bilevel::line`] で描く。
 ///
 /// # 契約
-/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 拒む: [`sized`]・[`metrics`] の拒むもの、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
+/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像か [`bilevel::line`] の画素。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
-pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line, SystemError> {
-    let metrics = metrics(files, face, logical)?;
+/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[Letter], bool) -> Result<Line, SystemError>)]
+pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter], paletted: bool) -> Result<Line, SystemError> {
     let found = sized(files, face, logical)?;
     let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
+    if paletted && !found.face.has_strike(ppem) {
+        return bilevel::line(files, face, logical, letters);
+    }
+    let metrics = metrics(files, face, logical)?;
     if found.face.has_strike(ppem) {
         if found.bold || !draws_strike(logical.quality(), found.face.grays(ppem)) {
             return Err(SystemError::Unmeasured);
         }
         let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).ok_or(SystemError::Strike(StrikeError::NoStrike))?;
-        let dots = codes.iter().map(|&code| {
-            let (glyph, step) = found.placed(code)?;
-            Ok((step, strikes.dots(ppem, glyph).map_err(SystemError::Strike)?))
-        });
-        return Ok(Line { ascent: metrics.ascent, height: metrics.height, letters: Letters::Dots(dots.collect::<Result<_, SystemError>>()?) });
+        let (mut steps, mut dots) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
+        for &letter in letters {
+            let (glyph, step) = found.lettered(letter)?;
+            steps.push(step);
+            dots.push(strikes.dots(ppem, glyph).map_err(SystemError::Strike)?);
+        }
+        return Ok(Line { ascent: metrics.ascent, height: metrics.height, steps, letters: Letters::Dots(dots) });
     }
     let largest = if found.bold { LARGEST_BOLD } else { LARGEST };
     if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || !found.face.draws_plain_outlines(ppem) || ppem > largest {
         return Err(SystemError::Unmeasured);
     }
-    let mut glyphs = Vec::with_capacity(codes.len());
-    for &code in codes {
-        let (glyph, step) = found.placed(code)?;
+    let (mut steps, mut images) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
+    for &letter in letters {
+        let (glyph, step) = found.lettered(letter)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
         let image = cleartype::image(&contours, found.face.upm, |size| found.face.dropout(size), ppem, found.bold).ok_or(SystemError::Undrawable)?;
-        glyphs.push((step, image));
+        steps.push(step);
+        images.push(image);
     }
-    Ok(Line { ascent: metrics.ascent, height: metrics.height, letters: Letters::Images(glyphs) })
+    Ok(Line { ascent: metrics.ascent, height: metrics.height, steps, letters: Letters::Images(images) })
 }
 
 /// 描く文字の並び ([`line`] の濃さの像か、[`bilevel::line`] の画素)。
@@ -744,18 +778,20 @@ pub(super) struct Line {
     pub(super) ascent: i32,
     /// tmHeight。
     pub(super) height: i32,
-    /// 文字。
+    /// 文字ごとの送り幅。
+    pub(super) steps: Vec<i32>,
+    /// 文字ごとの画素。
     pub(super) letters: Letters,
 }
 
-/// 並べる文字ごとの、送り幅と画素。
+/// 並べる文字ごとの画素。
 pub(super) enum Letters {
     /// 埋め込みのビットマップの点 (白黒)。
-    Dots(Vec<(i32, Dots)>),
+    Dots(Vec<Dots>),
     /// ClearType の濃さの像。
-    Images(Vec<(i32, Image)>),
+    Images(Vec<Image>),
     /// 平滑化しない輪郭の灯す画素の (列, 行)。行は基線のすぐ下が 0 ([`bilevel::line`])。
-    Lit(Vec<(i32, Vec<(i64, i64)>)>),
+    Lit(Vec<Vec<(i64, i64)>>),
 }
 
 /// tmHeight (ダイアログの基準の単位の高さ)。
@@ -767,8 +803,7 @@ pub(super) enum Letters {
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<i32, SystemError>)]
 pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<i32, SystemError> {
-    let (ascent, descent) = sized(files, face, logical)?.rows()?;
-    ascent.checked_add(descent).ok_or(SystemError::Unsized)
+    sized(files, face, logical)?.height()
 }
 
 /// 面に無い文字 `code` を、つないだ別のフォントでなく、面の既定の文字のグリフ ([`Sized::undefined`]) で描くか。
@@ -898,6 +933,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: boo
 
 pub(super) mod bilevel;
 mod chars;
+mod letter;
 mod shell;
 
 #[cfg(test)]

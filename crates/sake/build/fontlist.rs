@@ -40,6 +40,8 @@ const SAME_AS: [(&str, &str); 7] = [
 
 /// 最後のエラーの印 (変えなければこのまま)。
 const MARK: u32 = 1234;
+/// ERROR_INVALID_HANDLE。
+const INVALID_HANDLE: u32 = 6;
 /// TrueType の FontType。
 const TRUETYPE: u32 = 4;
 
@@ -188,7 +190,7 @@ fn summary_of<'a>(summaries: &'a [(String, Summary)], label: &str) -> Result<&'a
 
 /// ゲストの出力 (`guest` は初めと終わりの行の名前) を、書体の行 (`row` で読む) と答えの行に分ける。初めの acp の行が
 /// `acp_page` でなければ誤り。名前はコードページのバイトのまま扱う (行の各々のバイトを一つの文字にして読む)。
-fn parse<R>(output: &[u8], guest: &str, acp_page: u32, row: fn(&str) -> Result<R, String>) -> Result<(Vec<(String, R)>, Vec<(String, Summary)>), String> {
+fn parse<R>(output: &[u8], guest: &str, acp_page: u32, row: fn(&str) -> Result<R, String>) -> Result<Parsed<R>, String> {
     let golden: String = output.iter().map(|&byte| char::from(byte)).collect();
     let mut rows: Vec<(String, R)> = Vec::new();
     let mut summaries: Vec<(String, Summary)> = Vec::new();
@@ -212,10 +214,16 @@ fn parse<R>(output: &[u8], guest: &str, acp_page: u32, row: fn(&str) -> Result<R
         }
     }
     for (label, summary) in &summaries {
+        if label.rsplit('.').next() == Some("dc") {
+            if (summary.result, summary.error, summary.calls) != (0, INVALID_HANDLE, 0) {
+                return Err(format!("{label} が、DC でないハンドルの答えでない"));
+            }
+            continue;
+        }
         if summary.error != MARK {
             return Err(format!("{label} が最後のエラーを変えた"));
         }
-        let expected = if label.starts_with("stop.") { 0 } else if label == "answer.five" { 5 } else { 1 };
+        let expected = if label.starts_with("stop.") || label.starts_with("fonts.stop.") { 0 } else if label == "answer.five" { 5 } else { 1 };
         if summary.result != expected {
             return Err(format!("{label} の答えが {expected} でない"));
         }
@@ -317,23 +325,32 @@ fn family_row(text: &str) -> Result<FamilyRow, String> {
     Ok(FamilyRow { kind, strings, font, metric, truetype })
 }
 
+/// [`parse`] の答え: 列挙の名前の付いた行と、列挙ごとの答え。
+type Parsed<R> = (Vec<(String, R)>, Vec<(String, Summary)>);
+
+/// 表にする家族の列挙 (行の名前と、表の鍵の書き方) の、同じ行を一度だけにした書体と、鍵と書体の番号の表の行。
+/// `same_as` の二つの列挙の呼び戻しの数が同じことも確かめる。
+fn listed_families<R: Clone + PartialEq>((rows, summaries): &Parsed<R>, same_as: &[(&str, &str)], families: &[(&str, String)]) -> Result<(Vec<R>, String), String> {
+    for (label, same) in same_as {
+        if summary_of(summaries, label)?.calls != summary_of(summaries, same)?.calls {
+            return Err(format!("{label} の呼び戻しの数が {same} と違う"));
+        }
+    }
+    let mut unique: Vec<R> = Vec::new();
+    let mut lists = String::new();
+    for (label, key) in families {
+        let indices = numbered(rows, summaries, label, &mut unique)?;
+        lists.push_str(&format!("    ({key}, &[{indices}]),\n"));
+    }
+    Ok((unique, lists))
+}
+
 /// 932 の日本語の Windows (guest/fontfam.ja-golden) の EnumFontFamiliesA の出力から `FAMILY_ROWS_932` と `FAMILY_LISTS_932` を作る。
 /// 名前は 932 のバイトのまま扱う。答え・最後のエラー・呼び戻しの数の事実 (大文字と小文字を区別しない、DC の種類に依らない、
 /// 呼び戻しの 0 で止めて 0、他の答えはそのまま返す、最後のエラーを変えない) も確かめる。
 pub fn generate_families(output: &[u8]) -> Result<String, String> {
-    let (rows, summaries) = parse(output, "fontfam", 932, family_row)?;
-    for (label, same) in FAMILY_SAME_AS {
-        if summary_of(&summaries, label)?.calls != summary_of(&summaries, same)?.calls {
-            return Err(format!("{label} の呼び戻しの数が {same} と違う"));
-        }
-    }
-    let mut unique: Vec<FamilyRow> = Vec::new();
-    let mut lists = String::new();
-    for (label, face) in FAMILIES {
-        let indices = numbered(&rows, &summaries, label, &mut unique)?;
-        let face = face.map_or_else(|| "None".to_owned(), |face| format!("Some(\"{face}\")"));
-        lists.push_str(&format!("    ({face}, &[{indices}]),\n"));
-    }
+    let parsed = parse(output, "fontfam", 932, family_row)?;
+    let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, face)| (label, format!("{face:?}"))))?;
     let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub(crate) static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style] = &row.strings;
