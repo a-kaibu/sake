@@ -1247,6 +1247,7 @@ sake::guests imagelist::any_working_host_matches_windows
 sake::guests imagelist::the_default_host_matches_windows
 sake::guests imewnd::any_working_host_matches_windows
 sake::guests imewnd::the_default_host_matches_windows
+sake::guests imewnd_matches_japanese_windows
 sake::guests imgiat::any_working_host_matches_windows
 sake::guests imgiat::the_default_host_matches_windows
 sake::guests imgwrite::any_working_host_matches_windows

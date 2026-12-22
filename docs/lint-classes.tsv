@@ -70,6 +70,7 @@ measured-tables	意味
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
 meter-frames	意味	
 miss-keeps-links	意味	
+missing-window	番人	user32::api::missing。規則は既定の IME のウィンドウを断らずに ERROR_INVALID_WINDOW_HANDLE を答えることを止める
 mmx-in-tier	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	

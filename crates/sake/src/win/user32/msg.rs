@@ -6,7 +6,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
-use super::api::{send, window_or_fail};
+use super::api::{missing, send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Retrieve, retrieve_with};
 use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
@@ -112,8 +112,8 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 }
 
 /// # 契約
-/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の拒むもの
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
+/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の、既定の IME のウィンドウは [`super::ime::control`] の拒むもの
+/// - 後: 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
 ///   (guest/childproc.golden の proc.0x00000000)。そうでなければ手続きを呼び、その値を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -125,6 +125,9 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     const API: &str = "SendMessageA";
     if hwnd == HWND_BROADCAST {
         return Err(unsupported(API, User32Case::Broadcast));
+    }
+    if let Some(owner) = ctx.dll().ime.owner(hwnd) {
+        return super::ime::control(ctx, owner, message, wparam, lparam);
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
@@ -285,7 +288,7 @@ pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, firs
     if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported("PeekMessageA", User32Case::QueueStatusFilter));
     }
-    let Some(target) = target(ctx, hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE) };
+    let Some(target) = target(ctx, hwnd) else { return missing(ctx, hwnd, FALSE) };
     let how = How::Peek { remove: flags & PM_REMOVE != 0 };
     retrieve_with(ctx, at.thread, Retrieve::new(Va::new(msg), Filter::new(target, first, last), how))
 }
@@ -300,7 +303,7 @@ pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, firs
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
-    let Some(target) = target(ctx, hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, u32::MAX) };
+    let Some(target) = target(ctx, hwnd) else { return missing(ctx, hwnd, u32::MAX) };
     retrieve(ctx, at.thread, Va::new(msg), Filter::new(target, first, last))
 }
 

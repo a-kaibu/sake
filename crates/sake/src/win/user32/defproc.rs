@@ -61,7 +61,7 @@ const DC_TEXT: u32 = 0x0008;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
 /// WM_IME_NOTIFY。
-const WM_IME_NOTIFY: u32 = 0x0282;
+pub(super) const WM_IME_NOTIFY: u32 = 0x0282;
 /// IMN_CLOSESTATUSWINDOW・IMN_OPENSTATUSWINDOW。
 const IMN_CLOSESTATUSWINDOW: u32 = 0x0001;
 const IMN_OPENSTATUSWINDOW: u32 = 0x0002;
@@ -385,12 +385,12 @@ fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height)
 }
 
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
-/// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウには送らずに 0
-/// (guest/showpopcap.golden)。
+/// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウと、既定の IME のウィンドウの
+/// 状態の窓を閉じたスレッド (guest/imewnd.golden) には送らずに 0 (guest/showpopcap.golden)。
 ///
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
-/// - 後: 上の答え @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -398,7 +398,7 @@ fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    if super::needs::ime_detached(ctx, handle) {
+    if super::needs::ime_detached(ctx, handle) || ctx.dll().ime.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };

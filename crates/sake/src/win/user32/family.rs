@@ -11,7 +11,6 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::seq::{Done, Send, Step};
@@ -496,7 +495,8 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
         return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
     }
     let (Some(start), Some(end)) = (origin(ctx.dll(), from), origin(ctx.dll(), to)) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+        super::ime::not_ime(ctx.dll(), from)?;
+        return super::api::missing(ctx, to, 0);
     };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);

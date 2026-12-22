@@ -178,6 +178,7 @@ imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、�
 imagelist_opening	6	ImageList_Read の 28 バイトの見出しの全ての値。目印と版の違いは断り、測った三つの印と 0 でない大きさだけが欄の値。流れの読み込みを除く
 imagelist_order	12	三つの印と色表の有無の全て。部分の順が見出しから終わりまで一度ずつ進むこと。流れの読み込みを除く
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
+imm_status_notices	1	任意の二つの状態 (開け閉め・変換と文の方式の u32 全域)
 init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
 installed_region_values	6	hex4: 全ての u32 の番号
 interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメモリの読み書きを除く
@@ -393,7 +394,7 @@ user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウ�
 user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_iconic_style	1	全ての 32 ビットの様式
-user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
+user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く

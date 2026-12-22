@@ -147,6 +147,21 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
     guest_name(ctx.process(), ctx.env(), at, api, addr)
 }
 
+/// 無いウィンドウ `hwnd` の答え: `value` と ERROR_INVALID_WINDOW_HANDLE。
+///
+/// # 契約
+/// - 拒む: 既定の IME のウィンドウ ([`super::ime::not_ime`]) なら `End`
+/// - 後: 最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` @test(the_gui_scenario_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
+pub(in crate::win) fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
+    super::ime::not_ime(ctx.dll(), hwnd)?;
+    ctx.fail(WinError::INVALID_WINDOW_HANDLE, value)
+}
+
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
 ///
 /// # 契約
@@ -159,7 +174,7 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<&Window, Reply>, End>)]
 pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(ctx.fail(WinError::INVALID_WINDOW_HANDLE, value)?));
+        return Ok(Err(missing(ctx, hwnd, value)?));
     }
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }
@@ -332,13 +347,14 @@ fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: 既定の IME のウィンドウ ([`super::ime::not_ime`]) なら `End`
 /// - 後: ウィンドウかデスクトップなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    super::ime::not_ime(ctx.dll(), hwnd)?;
     Ok(Reply::Return(u32::from(hwnd == desktop::DESKTOP || ctx.dll().window(hwnd).is_some())))
 }
 

@@ -124,7 +124,7 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 /// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
-/// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
+/// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る。最後のエラーは WM_SHOWWINDOW の後で 0 にする (guest/imewnd.golden)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
@@ -174,6 +174,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     let steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0)),
+        Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_SHOW)),
         Step::Effect(Effect::Show(handle)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], input::SWP_ZORDER)),

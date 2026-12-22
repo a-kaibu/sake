@@ -35,7 +35,6 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
 #[cfg(kani)]
@@ -139,7 +138,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+        return super::api::missing(ctx, hwnd, 0);
     };
     let (pid, id) = ctx.guest_ids(window.thread)?;
     if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), pid).or_fault()?.is_err() {

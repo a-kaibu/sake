@@ -688,6 +688,12 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_status_notices"
+domain = "任意の二つの状態の間の WM_IME_NOTIFY の番号と順"
+
+[[check]]
 apis = ["kernel32!CancelWaitableTimer"]
 clauses = []
 kani = "waitable_cancel_reply"
@@ -2696,7 +2702,7 @@ kani = "user_uncover_local"
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
-domain = "送り先のウィンドウと拒む形"
+domain = "引数の形・フォーカス・ウィンドウの有無の全ての組の、送り先のウィンドウと拒む形"
 
 [[check]]
 apis = ["user32!WaitMessage"]

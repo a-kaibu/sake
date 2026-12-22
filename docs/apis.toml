@@ -4833,10 +4833,45 @@ verified = ["immctx.golden: get.null, get_detached.null, get_attached.null"]
 
 [[api]]
 module = "imm32"
+name = "ImmGetConversionStatus"
+contract = "自分のスレッドの既定の入力文脈の変換と文の方式を書いて TRUE、最後のエラーは 0。初めの文の方式は 8、変換の方式は 1 (日本語版 Windows は 0x19)。NULL の入力文脈は何も書かずに FALSE で、最後のエラーを変えない。"
+unsupported = ["Imm32Case::NullStatusOut", "Imm32Case::UnknownContext"]
+verified = ["imewnd.golden: convert, conversion, sentence", "imewnd.ja-golden: convert, conversion, sentence"]
+
+[[api]]
+module = "imm32"
+name = "ImmGetDefaultIMEWnd"
+contract = "NULL か自分のスレッドのウィンドウなら、ウィンドウのあるスレッドに一つの既定の IME のウィンドウを返す。ウィンドウの無いスレッドの NULL は NULL。どれも最後のエラーを変えない。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["Imm32Case::OtherThreadsWindow", "User32Case::ImeWindow"]
+verified = ["imewnd.golden: none.default, before.default, create.default, default, default.null, default.missing, focused.default, none.again, gone.default"]
+
+[[api]]
+module = "imm32"
+name = "ImmGetOpenStatus"
+contract = "自分のスレッドの既定の入力文脈の IME を開いているか (初めは閉じている)。最後のエラーは 0。NULL の入力文脈は FALSE で、最後のエラーを変えない。"
+unsupported = ["Imm32Case::UnknownContext"]
+verified = ["imewnd.golden: open", "imewnd.ja-golden: open"]
+
+[[api]]
+module = "imm32"
 name = "ImmReleaseContext"
 contract = "自分のスレッドのウィンドウとスレッドの既定の入力文脈なら (何度でも) TRUE を返し、最後のエラーは変えない。"
 unsupported = ["Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "Imm32Case::ContextsRunOut", "Imm32Case::UnknownContext"]
 verified = ["immctx.golden: release.null, release_again.null"]
+
+[[api]]
+module = "imm32"
+name = "ImmSetConversionStatus"
+contract = "自分のスレッドの既定の入力文脈の変換と文の方式を替えて TRUE、最後のエラーは 0。変わり、入力文脈の付いたウィンドウにフォーカスがあれば、変わった方の WM_IME_NOTIFY (IMN_SETCONVERSIONMODE・IMN_SETSENTENCEMODE の順) をそのウィンドウへ送る。NULL の入力文脈は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Imm32Case::UnknownContext"]
+verified = ["imewnd.golden: convert.again, convert.null, focus.convert, focus.mode, focus.sentence, focus.both"]
+
+[[api]]
+module = "imm32"
+name = "ImmSetOpenStatus"
+contract = "自分のスレッドの既定の入力文脈の IME を開け閉めして TRUE、最後のエラーは 0。変わり、入力文脈の付いたウィンドウにフォーカスがあれば、WM_IME_NOTIFY (IMN_SETOPENSTATUS) をそのウィンドウへ送る。NULL の入力文脈は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Imm32Case::UnknownContext"]
+verified = ["imewnd.golden: close, close.again, open.null, focus.on, focus.on.again, focus.off"]
 
 [[api]]
 module = "kernel32"
@@ -9007,9 +9042,9 @@ verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: u
 [[api]]
 module = "user32"
 name = "WINNLSEnableIME"
-contract = "1252 の Windows は FALSE と ERROR_CALL_NOT_IMPLEMENTED で何もしない。932 の Windows は、呼んだスレッドの IME を入れるか切り、前の状態 (初めは TRUE) を返す。状態が変わらなければ何も送らず、最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (引数で指すか NULL) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーを 0 にする。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。"
-unsupported = ["User32Case::ImeUnfocusedThread", "User32Case::ImeUnfocusedWindow"]
-verified = ["winnls.golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on", "winnls.ja-golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on"]
+contract = "1252 の Windows は FALSE と ERROR_CALL_NOT_IMPLEMENTED で何もしない。932 の Windows は、呼んだスレッドの IME を入れるか切り、前の状態 (初めは TRUE) を返す。状態が変わらなければ何も送らず、最後のエラーも変えない。変わるなら、引数のウィンドウ (NULL ならフォーカスのあるウィンドウ) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーを 0 にする (フォーカスを得たことの無いプロセスで初めてなら ERROR_INVALID_HANDLE)。無いウィンドウと、フォーカスの無いスレッドの NULL は何も送らず、最後のエラーを 0 にする。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。"
+unsupported = ["User32Case::ImeFirstOnThread", "User32Case::ImeOtherThreadsWindow", "User32Case::ImeWindow", "User32Case::ImeWindowlessThread"]
+verified = ["imewnd.ja-golden: before.disable, before.enable, create.disable, enable, disable.null, enable.missing, focus.other", "winnls.golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on", "winnls.ja-golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on"]
 
 [[api]]
 module = "user32"

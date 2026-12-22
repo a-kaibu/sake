@@ -78,7 +78,7 @@ pub const fn next_default_context(made: u32) -> Option<u32> {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Imm32>, &str, Hwnd) -> Result<ThreadId, End>)]
-fn own_window(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, hwnd: Hwnd) -> Result<ThreadId, End> {
+pub(super) fn own_window(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, hwnd: Hwnd) -> Result<ThreadId, End> {
     let Some(owner) = super::needs::window_thread(ctx, hwnd) else { return Err(unsupported(api, Imm32Case::MissingWindow)) };
     if owner != ctx.thread() {
         return Err(unsupported(api, Imm32Case::OtherThreadsWindow));

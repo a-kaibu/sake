@@ -55,7 +55,7 @@ const fn answer(held: Option<bool>, action: Action) -> Result<bool, WinError> {
 /// ウィンドウ `hwnd` の理由へ操作 `action` をして答える。
 ///
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
+/// - 拒む: 別のスレッドのウィンドウか既定の IME のウィンドウなら `Unsupported`
 /// - 後: [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -64,6 +64,7 @@ const fn answer(held: Option<bool>, action: Action) -> Result<bool, WinError> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Action) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Action) -> Result<Reply, End> {
     let thread = ctx.at().thread;
+    super::ime::not_ime(ctx.dll(), hwnd)?;
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd));
     if window.as_ref().is_some_and(|window| window.thread != thread) {
         return Err(unsupported(api, User32Case::OtherThreadWindow));

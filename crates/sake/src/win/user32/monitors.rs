@@ -243,7 +243,7 @@ fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -
         return answer(ctx, false, flags);
     }
     let Some(window) = ctx.dll().window(hwnd) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+        return super::api::missing(ctx, hwnd, 0);
     };
     let found = on_screen(window.window);
     answer(ctx, found, flags)
