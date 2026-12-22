@@ -329,10 +329,12 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
         return Ok(reply);
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    *point_of(&mut current.attributes, which) = [x.cast_signed(), y.cast_signed()];
-    if matches!(which, Point::Position) {
+    let point = [x.cast_signed(), y.cast_signed()];
+    *point_of(&mut current.attributes, which) = point;
+    match which {
+        Point::BrushOrigin => current.attributes.pattern_origin = point,
         // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
-        current.attributes.dash = 0;
+        Point::Position => current.attributes.dash = 0,
     }
     Ok(Reply::Return(TRUE))
 }

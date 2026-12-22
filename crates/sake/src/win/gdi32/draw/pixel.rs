@@ -5,6 +5,7 @@ use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::{Gdi, colorref};
+use crate::win::gdi32::entry::transferred;
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
 /// 上下を返さない描画)。

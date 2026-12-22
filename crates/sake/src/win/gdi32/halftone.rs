@@ -8,6 +8,7 @@ use super::surface::{Depth, Rgb};
 
 #[cfg(kani)]
 mod proofs;
+pub(super) mod smooth;
 
 /// 赤の値の明るさ (65536 分の幾つか)。
 const RED: [u16; 256] = [
@@ -121,17 +122,29 @@ const fn kept(color: Rgb, from: Depth) -> Rgb {
     Rgb { red: color.red & 0xF8, green: color.green & green, blue: color.blue & 0xF8 }
 }
 
-/// 形式 `from` の模様の、位置 (`x`, `y`) の色 `color` の画素が白くなるか。
+/// 形式 `from` の模様の画素 `color` の明るさ。
 ///
 /// # 契約
-/// - 後: [`level`] が、位置を 16 で割った余りのしきい値以上。黒は常に偽、白は常に真 @kani(gdi_halftone_ends) @test(sake::guests dibdither::the_default_host_matches_windows)
+/// - 後: 16 ビットの形式の下の桁を落とした色の [`level`]。黒は 0、白 (16 ビットの形式で一番明るい色も) は大きい方の端 @kani(gdi_halftone_ends)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(Rgb, Depth) -> u8)]
+pub(super) fn tone(color: Rgb, from: Depth) -> u8 {
+    level(kept(color, from))
+}
+
+/// 模様の中の位置 (`x`, `y`) の、明るさ `level` の画素が白くなるか。
+///
+/// # 契約
+/// - 後: `level` が、位置を 16 で割った余りのしきい値以上。黒は常に偽、白は常に真 @kani(gdi_halftone_ends) @test(sake::guests dibdither::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置はどの値でも (16 で折り返す)
-#[flux_rs::spec(fn(Rgb, Depth, u32, u32) -> bool)]
-pub(super) fn white(color: Rgb, from: Depth, x: u32, y: u32) -> bool {
+#[flux_rs::spec(fn(u8, u32, u32) -> bool)]
+pub(super) fn white(level: u8, x: u32, y: u32) -> bool {
     let [column, ..] = x.to_le_bytes();
     let [row, ..] = y.to_le_bytes();
     let threshold = THRESHOLDS.get(usize::from(row % 16)).and_then(|line| line.get(usize::from(column % 16)));
-    threshold.is_some_and(|threshold| level(kept(color, from)) >= *threshold)
+    threshold.is_some_and(|threshold| level >= *threshold)
 }

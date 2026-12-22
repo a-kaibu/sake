@@ -241,6 +241,9 @@ gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣
 gdi_six_raised	1	全ての二つの標本の組
 gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
 gdi_six_windows	7	全ての三つの画素の標本
+gdi_smooth_around	1	任意の長さと、その中の任意の隣り合う二つの位置
+gdi_smooth_between	4	任意の二つの明るさと、その間の任意の今の明るさと、任意の先の画素
+gdi_smooth_small	10	3x3 の全ての模様と、一組の明るさ (33 と 178)
 gdi_solid_in_two_colors	4	2 色の面の一色: 任意の二色の色表と任意の色
 gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て。画素の色とゲストへの書き込みを除く
 gdi_spare_written	6	書いた画素の上の 8 ビット: 3 画素の装置のビットマップと、任意の範囲とバイト

@@ -4582,7 +4582,7 @@ verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.swee
 module = "gdi32"
 name = "BitBlt"
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通す。転送元を使わない ROP は PatBlt と同じ。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。白黒から色の面へは 0 を文字の色・1 を背景の色に、色の面から白黒へは背景の色と等しい画素だけを白にする。転送元のビットマップの外に写る画素は描かず、転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE。色表のある面の番号は、描き方で選び方が違う: 直の色の画素から 8 ビットの面へは、上の 5 ビットずつが同じ色のうち、その真ん中に最も近い色 (同じ色が無ければ止まる)。他は最も近い色。"
-unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::NegativeWidthOrHeight", "Gdi32Case::RopWithSourceNullDc", "Gdi32Case::BltOutsideSourceBitmap", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::MonoBrushToTwoColors", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::NonGrayBrushToMono", "Gdi32Case::UnmeasuredGrayBrushToMono", "Gdi32Case::MonoColorBlt", "Gdi32Case::DirectColorOffTable"]
+unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::NegativeWidthOrHeight", "Gdi32Case::RopWithSourceNullDc", "Gdi32Case::BltOutsideSourceBitmap", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::NonGrayBrushToMono", "Gdi32Case::UnmeasuredGrayBrushToMono", "Gdi32Case::MonoColorBlt", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows", "hollowfill.golden: 0x00000000 blt result", "monoblt.golden: 0x00ffffff blt, 0x00332211 blt, unused.blt", "ddbtops.golden: srccopy:, srcinvert:, srcand:, srccopy.device:, srccopy.itself:", "dibnear.golden: blit.device:, blit32:, blit24:, blit16:, blit8:, back.blit32:, same.blit32:"]
 
 [[api]]
@@ -4873,7 +4873,7 @@ verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again
 module = "gdi32"
 name = "Ellipse"
 contract = "楕円の中をブラシで塗り枠をペンで引く。箱は左右・上下の順に整える。ペンがあるとき形はパスの Ellipse と同じ 4 つの 3 次ベジェを 28.4 固定小数点 (座標は 32 ビットに折り返す) で HFD に平坦化した折れ線で、枠は grid intersect quantization の化粧線。ブラシもあるとき先に平坦化した形を画素の上端の走査線で塗り、その輪郭を引く。PS_NULL では中だけを CreateEllipticRgn と同じ行の区間を、ブラシと ROP2 で塗る。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::CurveBeyondFlattener", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::CurveBeyondFlattener", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b", "roundrgn.golden: draw, framed:"]
 
 [[api]]
@@ -4965,14 +4965,14 @@ verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnu
 module = "gdi32"
 name = "FillRgn"
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
 module = "gdi32"
 name = "FrameRgn"
 contract = "領域の縁をブラシで塗る。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの。NULL なら 0。"
-unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdirgn2.golden: framergn, fr:, null.frame", "patshape.golden: others.3:, others.5:"]
 
 [[api]]
@@ -5441,7 +5441,7 @@ verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e
 module = "gdi32"
 name = "MaskBlt"
 contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスクが NULL なら全ての画素を前景の ROP で写して TRUE。"
-unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::MaskNotBitmap", "Gdi32Case::MonoColorBlt", "Gdi32Case::BltOutsideSourceBitmap", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::MaskNotBitmap", "Gdi32Case::MonoColorBlt", "Gdi32Case::BltOutsideSourceBitmap", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdimask.golden: basic, swapped, offset, zero.width, neg.width, null.mask, color.mask, null.dc, enlarge", "patshape.golden: others.3:, others.5:"]
 
 [[api]]
@@ -5476,8 +5476,8 @@ verified = ["gdirgn2.golden: paintrgn, p:, null.paint, null.rgn.paint"]
 module = "gdi32"
 name = "PatBlt"
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。上の 8 ビットを覚えた装置のビットマップは、上の 8 ビットも DIB と同じに ROP の値になる。ビットマップの模様は、幅 3 以下か、模様を写す・反転して写す・XOR する以外の ROP なら、原点より左から塗り始める矩形で、負の差のバイト数を符号なしに読んだ余りの位置から並ぶ。色の模様は、8 ビットの面では BitBlt と同じに番号を選び、1 ビットの面と白黒のビットマップでは模様の中の位置の 16x16 のしきい値で白か黒にする (文字の色と背景の色が同じ DC では、最も近い番号か、白だけが白)。網かけの線は、1 ビットの面では背景と色が違えば必ずもう一方の番号。1 ビットの面への一色は、色表にある色はその番号、白は白に近い方、他はもう一方。"
-unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::RopWithSource", "Gdi32Case::NegativeWidthOrHeight", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::MonoBrushToTwoColors", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::NonGrayBrushToMono", "Gdi32Case::UnmeasuredGrayBrushToMono", "Gdi32Case::DirectColorOffTable"]
-verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert", "hollowfill.golden: 0x00000000 pat result", "patphase.golden: dib32.left1:, dib24.left1:, dib16.left1:, dib8.left1:", "patmix.golden: and24:", "patshape.golden: operations.4:, figures.4:", "ddbtops.golden: patcopy:, dstinvert:, patinvert:, whiteness:, blackness:", "dibnear.golden: single:, pattern32:, pattern24:, pattern16:, pattern8:, invert32:, packed32:, pattern.device:, solid:, hatch:", "dibdither.golden: grey, counts, sizes, sources, inks, tables"]
+unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::RopWithSource", "Gdi32Case::NegativeWidthOrHeight", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::NonGrayBrushToMono", "Gdi32Case::UnmeasuredGrayBrushToMono", "Gdi32Case::DirectColorOffTable"]
+verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert", "hollowfill.golden: 0x00000000 pat result", "patphase.golden: dib32.left1:, dib24.left1:, dib16.left1:, dib8.left1:", "patmix.golden: and24:", "patshape.golden: operations.4:, figures.4:", "ddbtops.golden: patcopy:, dstinvert:, patinvert:, whiteness:, blackness:", "dibnear.golden: single:, pattern32:, pattern24:, pattern16:, pattern8:, invert32:, packed32:, pattern.device:, solid:, hatch:", "dibdither.golden: grey, counts, sizes, sources, inks, tables", "monotile.golden: section:, packed:, same.section:, origin:, invert:, reversed.target:"]
 
 [[api]]
 module = "gdi32"
@@ -5531,7 +5531,7 @@ verified = ["bmpmake.golden: polypolyline.three, polypolyline.one, polypolyline.
 module = "gdi32"
 name = "Polygon"
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
@@ -5629,7 +5629,7 @@ verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.colo
 module = "gdi32"
 name = "RoundRect"
 contract = "角を楕円の弧にした矩形の中をブラシで塗り枠をペンで引く。角の直径は矩形の幅と高さに対する比へ換算して 1 に制限し、楕円の半軸を単精度で縮めて最も近い 28.4 固定小数点にする。4 つの角は win32k の象限ベジェで、パスを hybrid forward differencing で平坦化し、中は走査線・枠は grid intersect quantization で描く。角が 0x0 なら Rectangle と同じ。DC が NULL なら FALSE。PS_NULL では中だけを CreateRoundRectRgn と同じ行の区間で塗る。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable", "Gdi32Case::MonoBrushToTwoColors"]
+unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdiround.golden: round, round.b, round.c, zero.corner, null.dc", "roundrgn.golden: draw, framed:"]
 
 [[api]]
@@ -9505,7 +9505,7 @@ verified = ["gdirect.golden: equal.yes, equal.no"]
 module = "user32"
 name = "FillRect"
 contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。左右・上下が逆なら正規化する。DC のブラシは変わらない。中空のブラシなら何も描かずに 1。"
-unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::SystemColorBrush", "Gdi32Case::NotBrush", "User32Case::UnreadableRect", "Gdi32Case::MonoBrushToTwoColors", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::DirectColorOffTable"]
+unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::SystemColorBrush", "Gdi32Case::NotBrush", "User32Case::UnreadableRect", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout", "hollowfill.golden: fill, fill.empty"]
 
 [[api]]

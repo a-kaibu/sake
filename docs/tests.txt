@@ -840,6 +840,8 @@ sake::guests bmpmake::any_working_host_matches_windows
 sake::guests bmpmake::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
+sake::guests brushorg::any_working_host_matches_windows
+sake::guests brushorg::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
 sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
@@ -1566,6 +1568,8 @@ sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
 sake::guests monoblt::any_working_host_matches_windows
 sake::guests monoblt::the_default_host_matches_windows
+sake::guests monotile::any_working_host_matches_windows
+sake::guests monotile::the_default_host_matches_windows
 sake::guests movecopy::any_working_host_matches_windows
 sake::guests movecopy::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows

@@ -63,7 +63,6 @@ cases! {
         MemoryDcWithBitmap = "既定でないビットマップを選んだメモリ DC",
         MissingStrikeGlyph = "埋め込みビットマップの大きさに無い文字",
         MixedMonoAndColorBlt = "白黒と色の混ざった転送",
-        MonoBrushToTwoColors = "2 色の面への 1 ビットの模様のブラシ (Windows は周りの画素も混ぜて網かけにする)",
         MonoColorBlt = "白黒と色の面の間の COLORONCOLOR でない伸縮",
         NameInvalidCp932 = "932 の画面で CP932 として正しくない名前",
         NameWithoutNul = "NUL の無い名前",

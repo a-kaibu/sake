@@ -3486,3 +3486,15 @@ name = "dibdither"
 about = "模様と網かけのブラシで 1 ビットの面を塗るゲスト (`guest/dibdither.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "monotile"
+about = "1 ビットの模様のブラシを 1 ビットの面へ、模様の大きさ・中身・二色・作り方を変えて塗った画素を読むゲスト (`guest/monotile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "brushorg"
+about = "DC へ別のビットマップを選んだ後のブラシの原点を読むゲスト (`guest/brushorg.c`)。"
+golden = true
+codepage = 1252

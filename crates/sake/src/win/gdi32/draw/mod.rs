@@ -9,6 +9,7 @@ mod blit;
 mod clip;
 mod curve;
 mod dib_blit;
+mod inks;
 mod line;
 mod pixel;
 mod polygon;
@@ -46,13 +47,14 @@ use super::api::dc_ref_of;
 use super::arc::{self, Extent};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity, elliptic_rows, rounded_rows};
-use super::entry::{hatch_raw, solid_raw, transferred};
+use super::entry::{hatch_raw, solid_raw};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::tile::{self, Cells, Reading};
+use super::tile::{self, Reading};
 use super::wide;
 use super::Attributes;
+use self::inks::{Inks, tile_cells};
 use self::pixel::Mix;
-use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device, halftone};
+use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{FALSE, TRUE, unsupported};
@@ -351,92 +353,6 @@ fn cell_step(depth: Depth) -> u32 {
     u32::from(depth.bits() / 8).max(1)
 }
 
-/// 塗る面の、色を選ぶ形式と色表。白黒の装置のビットマップは、黒と白の 2 色の面と同じに選ぶ。
-struct Inks<'a> {
-    depth: Depth,
-    palette: &'a [Quad],
-    /// 白黒の装置のビットマップか (面の生の値は番号でなく黒と白の色)。
-    mono: bool,
-}
-
-impl<'a> Inks<'a> {
-    /// # 契約
-    /// - 後: 面 `pixels` の形式と色表。白黒の装置のビットマップは 1 ビットと黒・白の色表
-    /// - 変える: なし
-    fn of(pixels: &'a Pixels) -> Inks<'a> {
-        if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
-            return Inks { depth: Depth::Indexed1, palette: &device::MONO_TABLE, mono: true };
-        }
-        Inks { depth: pixels.layout().depth(), palette: pixels.palette(), mono: false }
-    }
-
-    /// 選んだ生の値 `raw` の、面へ書く生の値。
-    ///
-    /// # 契約
-    /// - 後: 白黒の装置のビットマップなら番号 0 が黒、他が白の 32 ビットの値。他は `raw` のまま @test(sake::guests dibdither::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
-    const fn stored(&self, raw: u32) -> u32 {
-        if !self.mono {
-            return raw;
-        }
-        if raw == 0 { 0 } else { 0x00FF_FFFF }
-    }
-}
-
-/// ビットマップのブラシ `tile` の、面 `inks` での画素の生の値。
-///
-/// # 契約
-/// - 拒む: 文字の色と背景の色が違う DC の、2 色の面への 1 ビットの模様、`transferred` の拒む色、PALETTEINDEX などの文字と背景の色なら `End`
-/// - 後: 2 色の面へは [`halftone::white`] で白か黒にして、色表のそれに近い方の番号。ただし文字の色と背景の色が同じなら、DIB は最も近い番号、白黒のビットマップは模様の白い画素 ([`tile::Painting`] の `whites`) だけが白。他は画素ごとの `transferred` の値で、32 ビットの面へは上の 8 ビットも写す @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 画素の値はどれでも (色表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, &tile::Tile, &Inks, &Attributes) -> Result<Vec<u32>, End>)]
-fn tile_cells(api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, attributes: &Attributes) -> Result<Vec<u32>, End> {
-    // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
-    let plain = attributes.text == attributes.background;
-    match &tile.cells {
-        Cells::Mono(whites) if inks.mono && plain => return Ok(whites.iter().map(|white| inks.stored(u32::from(*white))).collect()),
-        Cells::Color(painting) if inks.mono && plain => return Ok(painting.whites.iter().map(|white| inks.stored(u32::from(*white))).collect()),
-        Cells::Mono(_) | Cells::Color(_) if inks.depth == Depth::Indexed1 && !plain && tile.depth == Depth::Indexed1 => return Err(unsupported(api, Gdi32Case::MonoBrushToTwoColors)),
-        Cells::Mono(_) | Cells::Color(_) => {}
-    }
-    let words = match &tile.cells {
-        Cells::Color(painting) => painting.words.clone(),
-        Cells::Mono(cells) => {
-            let text = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, Gdi32Case::PaletteTextColor))?;
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
-            tile::painted(cells, text, back)
-        }
-    };
-    // 32 ビットの面へは上の 8 ビットも写す (guest/bmpmake.golden の pattern.dib32)。
-    if inks.depth == Depth::Rgb32 {
-        return Ok(words);
-    }
-    let end = |color: Rgb| to_raw(color, inks.depth, inks.palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
-    let (dark, light) = (end(device::BLACK)?, end(device::WHITE)?);
-    let mut cells = Vec::with_capacity(words.len());
-    let (mut x, mut y) = (0u32, 0u32);
-    for word in words {
-        let [blue, green, red, _] = word.to_le_bytes();
-        let color = Rgb { red, green, blue };
-        cells.push(if inks.depth == Depth::Indexed1 && !plain {
-            inks.stored(if halftone::white(color, tile.depth, x, y) { light } else { dark })
-        } else {
-            transferred(color, tile.depth, inks.depth, inks.palette).map_err(|case| unsupported(api, case))?
-        });
-        x = x.wrapping_add(1);
-        if x == tile.width {
-            (x, y) = (0, y.wrapping_add(1));
-        }
-    }
-    Ok(cells)
-}
-
 /// ブラシの色の、DIB の形式での模様。中空のブラシなら `None` (何も描かない。Windows 実機 guest/hollowfill.golden)。
 ///
 /// # 契約
@@ -461,11 +377,11 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, pixels: &Pixels, attribut
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
             let [fore, back] = hatch_raw(color, back, inks.depth, inks.palette).ok_or(empty)?;
-            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin }
+            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.pattern_origin }
         }
         Brush::Tile(handle) => {
             let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(api, tile, &inks, attributes)?, size: [tile.width, tile.height], origin: attributes.brush_origin, depth: inks.depth }
+            Pattern::Tile { cells: tile_cells(api, tile, &inks, attributes)?, size: [tile.width, tile.height], origin: attributes.pattern_origin, depth: inks.depth }
         }
     }))
 }

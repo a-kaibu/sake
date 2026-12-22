@@ -107,7 +107,7 @@ impl Gdi {
 
     /// # 契約
     /// - 拒む: メモリ DC でないか、選べないビットマップなら何も変えず None
-    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)
+    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)。違うビットマップなら模様を並べる原点を (0, 0) に戻す @test(sake::guests brushorg::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub(super) fn select_bitmap(&mut self, dc: Hgdi, bitmap: Hgdi) -> Option<Hgdi> {
         if !self.available_bitmap(bitmap, dc) {
@@ -116,6 +116,9 @@ impl Gdi {
         let state = self.dc_state_mut(dc)?;
         let old = state.bitmap()?;
         state.surface = Surface::Bitmap(bitmap);
+        if old != bitmap {
+            state.attributes.pattern_origin = [0, 0];
+        }
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);
         Some(old)
