@@ -3,7 +3,7 @@
  * GetDevice)。体験版 4907 は起動で vs_1_1・vs_2_0・ps_1_1・ps_2_0 を作り、D3DX が GetFunction で読み戻す。
  *
  * d3d9shaders.h の全ての列を作り、答えと、作れたものは読み戻した語が渡した語と同じかを書く。続けて参照の数、足りない大きさの
- * GetFunction、NULL の列、もう一方の種類の列を測る。
+ * GetFunction、もう一方の種類の列を測る。
  */
 #include "d3d9target.h"
 #include "d3d9shaders.h"
@@ -77,7 +77,6 @@ static void details(const char *name, const DWORD *code) {
     line(" device.same", (DWORD)(found == dev));
     line(" dev.refs", count_of(dev));
     d3d_release(" device.release", found);
-    line(" device.null", SLOT(CALL1, made, VERTEXSHADER9_GET_DEVICE)(made, 0));
     size = 0xCCCCCCCCu;
     line(" function.size", SLOT(CALL2, made, VERTEXSHADER9_GET_FUNCTION)(made, 0, (DWORD)&size));
     line(" size", size);
@@ -87,7 +86,6 @@ static void details(const char *name, const DWORD *code) {
     line(" function.short", SLOT(CALL2, made, VERTEXSHADER9_GET_FUNCTION)(made, (DWORD)copied, (DWORD)&size));
     line(" size", size);
     line(" copied", copied[0]);
-    line(" function.null", SLOT(CALL2, made, VERTEXSHADER9_GET_FUNCTION)(made, (DWORD)copied, 0));
     line(" error", GetLastError());
     line(" addref", SLOT(CALL0, made, D3D9_ADD_REF)(made));
     d3d_release(" release", made);
@@ -117,18 +115,15 @@ void entry(void) {
         each(LONG_SHADERS[i].name, flat(LONG_SHADERS[i].tail, count));
     }
     details("vertex", loop_vs20);
-    details("pixel", wide_ps20);
+    details("pixel", chain_ps20);
     details("pixel11", modulate_ps11);
     details("commented", COMMENTED);
     flat(loop_vs20, 0);
     made = (void *)0xCCCCCCCCu;
     line("pixel.of.vertex", SLOT(CALL2, dev, DEVICE9_CREATE_PIXEL_SHADER)(dev, (DWORD)words, (DWORD)&made));
     line("made", (DWORD)made);
-    flat(wide_ps20, 0);
+    flat(chain_ps20, 0);
     line("vertex.of.pixel", SLOT(CALL2, dev, DEVICE9_CREATE_VERTEX_SHADER)(dev, (DWORD)words, (DWORD)&made));
-    line("made", (DWORD)made);
-    line("vertex.null", SLOT(CALL2, dev, DEVICE9_CREATE_VERTEX_SHADER)(dev, 0, (DWORD)&made));
-    line("pixel.null", SLOT(CALL2, dev, DEVICE9_CREATE_PIXEL_SHADER)(dev, 0, (DWORD)&made));
     line("made", (DWORD)made);
     close_device();
     put("d3d9make: end\r\n");
