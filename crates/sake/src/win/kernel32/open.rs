@@ -22,6 +22,7 @@ use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::stat::file_time;
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
@@ -250,7 +251,7 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     }
     if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
-        let now = ctx.env().host.wall().utc;
+        let now = file_time(ctx);
         let stamps = ctx.parts().1.files.stamps();
         if opened.existed {
             stamps.wrote(&folded, now);

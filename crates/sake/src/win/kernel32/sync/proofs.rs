@@ -3,7 +3,6 @@
 //! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
 use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended_spin, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
-use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
 use crate::win::cases::Kernel32Case;
 use kome::WaitOutcome;
 

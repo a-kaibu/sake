@@ -51,6 +51,8 @@ pub(in crate::win::user32) const MF_GRAYED: u32 = 0x0001;
 pub(in crate::win::user32) const MF_DISABLED: u32 = 0x0002;
 /// 区切り (MF_SEPARATOR)。
 pub(in crate::win::user32) const MF_SEPARATOR: u32 = 0x0800;
+/// ラジオの印の種類の項目 (MF_RADIOCHECK) に GetMenuState が足すビット (guest/formmenu.golden)。
+const RADIO_CHECK: u32 = 0x0200;
 /// Windows の絵のついたシステムメニューの項目に GetMenuState が足すビット (guest/sysmenuthick.golden)。
 const SYSTEM_PICTURE: u32 = 0x2000_0000;
 /// サブメニューの項目 (MF_POPUP)。
@@ -119,6 +121,7 @@ pub(in crate::win::user32) fn item_state(entry: &Item, count: Option<usize>) -> 
         (Target::Separator(_), _) => MF_SEPARATOR,
         (Target::Popup(_) | Target::Linked { .. }, Some(count)) if count <= COUNT_LIMIT => u32::try_from(count).ok()? << COUNT_SHIFT | MF_POPUP,
         (Target::Popup(_) | Target::Linked { .. }, _) => return None,
+        (Target::Command(_), _) if entry.radio => RADIO_CHECK,
         (Target::Command(_), _) => 0,
     };
     Some(marks | kind)
@@ -253,10 +256,7 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, i
             if sub.is_some_and(|sub| ctx.dll().menus.get(sub).is_none()) {
                 return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
             }
-            if sub.is_some_and(|sub| ctx.dll().menus.reaches(sub, owner)) {
-                return Err(unsupported(API, User32Case::SubmenuInsideItself));
-            }
-            ctx.dll_mut().menus.link_item(owner, index, sub).ok_or(unsupported(API, User32Case::LinkUnnumberedItem))?;
+            ctx.dll_mut().menus.link_item(owner, index, sub).map_err(|case| unsupported(API, case))?;
             (None, None)
         }
     };
@@ -313,17 +313,27 @@ pub(super) fn locate(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, item
     Ok(usize::try_from(item).ok().filter(|&index| index < count).map(|index| (menu, index)))
 }
 
+/// ウィンドウのメニューの行の項目を変えてよいか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BarItem {
+    /// 変えてはいけない (測っていない)。
+    Fixed,
+    /// 変えてよい (見えるウィンドウのものでも何も送らず、次に描き直すまで描かない。Windows 実機 guest/formmenu.golden の enable.bar・
+    /// formshow.golden の enable.gray)。
+    Free,
+}
+
 /// CheckMenuItem・EnableMenuItem: 旗 `flags` が `allowed` の他を含まなければ項目を探し、`change` で変えてその答えを返す。
 ///
 /// # 契約
-/// - 拒む: `allowed` の他の旗、16 ビットを超える番号、負の位置、ウィンドウのメニューの行の項目、kome の失敗なら `End`
+/// - 拒む: `allowed` の他の旗、16 ビットを超える番号、負の位置、`bar` の許さないウィンドウのメニューの行の項目、kome の失敗なら `End`
 /// - 後: 見つけた項目に `change` を当ててその答え。無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), u32, fn(&mut Item, u32) -> u32) -> Result<Reply, End>)]
-fn change_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), allowed: u32, change: fn(&mut Item, u32) -> u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), u32, BarItem, fn(&mut Item, u32) -> u32) -> Result<Reply, End>)]
+fn change_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), allowed: u32, bar: BarItem, change: fn(&mut Item, u32) -> u32) -> Result<Reply, End> {
     if flags & !allowed != 0 {
         return Err(unsupported(api, User32Case::OtherMenuFlags));
     }
@@ -333,7 +343,11 @@ fn change_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flag
     let Some((owner, index)) = locate(ctx, api, menu, item, flags & MF_BYPOSITION != 0)? else {
         return Ok(Reply::Return(MISSING));
     };
-    if is_bar(ctx, owner) {
+    let fixed = match bar {
+        BarItem::Fixed => super::insert::is_bar(ctx, owner),
+        BarItem::Free => false,
+    };
+    if fixed {
         return Err(unsupported(api, User32Case::MarkMenuBarItem));
     }
     let entry = ctx.dll_mut().menus.item_mut(owner, index).ok_or(unsupported(api, User32Case::DestroyedMenu))?;
@@ -378,7 +392,7 @@ const fn set_enable(entry: &mut Item, flags: u32) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
-    change_item(ctx, "CheckMenuItem", args, MF_BYPOSITION | MF_CHECKED | MF_GRAYED, set_check)
+    change_item(ctx, "CheckMenuItem", args, MF_BYPOSITION | MF_CHECKED | MF_GRAYED, BarItem::Fixed, set_check)
 }
 
 /// # 契約
@@ -390,7 +404,7 @@ fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn enable_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
-    change_item(ctx, "EnableMenuItem", args, MF_BYPOSITION | MF_GRAYED | MF_DISABLED | MF_CHECKED, set_enable)
+    change_item(ctx, "EnableMenuItem", args, MF_BYPOSITION | MF_GRAYED | MF_DISABLED | MF_CHECKED, BarItem::Free, set_enable)
 }
 
 #[cfg(kani)]

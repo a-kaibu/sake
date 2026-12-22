@@ -4,9 +4,9 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::decode::decode;
 use sake_cpu::{Cpu, Reg};
-use sake_harness::{Code, DATA, Rng, instruction_bytes, sse_program};
+use sake_harness::{Code, DATA, Rng, instruction_bytes, mmx_program, sse_program, x87_program};
 use sake_ssa::ir::Stop;
-use sake_ssa::lift::lift;
+use sake_ssa::lift::{Extent, Reach, lift};
 use sake_ssa::support::{Support, Unlifted, support};
 
 use super::harness::{CODE, Case, Ram, compare};
@@ -103,4 +103,53 @@ fn support_matches_what_the_lifter_does() {
     }
     assert!(body > 0 && branch > 0, "{body} {branch}");
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), Unlifted::ALL.to_vec());
+}
+
+/// 無作為な命令の列 (整数・SSE・x87・x87 と MMX の混ぜ物) で、命令の種類だけから決めた区切り ([`Extent`]) は、持ち上げた
+/// ブロックの命令の数と終わった理由に等しい。どの理由も現れる。
+#[test]
+fn the_extent_ends_where_the_lifter_does() {
+    let mut rng = Rng::new(0xE07E);
+    let (mut branch, mut unlifted, mut shared, mut long) = (0usize, 0usize, 0usize, 0usize);
+    for round in 0..8_000u32 {
+        let mut bytes = Vec::new();
+        for _ in 0..8 {
+            match rng.below(5) {
+                0 | 1 => {
+                    let mut one = instruction_bytes(&mut rng, &[0x66, 0xF2, 0xF3], 3);
+                    let Ok(inst) = decode(&one, CODE) else { continue };
+                    one.truncate(usize::from(inst.len));
+                    bytes.extend(one);
+                }
+                2 => bytes.extend(sse_program(&mut rng, 2)),
+                3 => bytes.extend(x87_program(&mut rng, 1)),
+                _ => bytes.extend(mmx_program(&mut rng, 1)),
+            }
+        }
+        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
+        let mut extent = Extent::default();
+        let (mut at, mut taken) = (0usize, 0usize);
+        let stop = loop {
+            let eip = CODE.wrapping_add(u32::try_from(at).unwrap());
+            let Ok(inst) = decode(&bytes[at..], eip) else { break Stop::Undecodable };
+            let reach = extent.take(inst.op);
+            if let Reach::Before(stop) = reach {
+                break stop;
+            }
+            at = at.wrapping_add(usize::from(inst.len));
+            taken = taken.wrapping_add(1);
+            if reach == Reach::Last {
+                break Stop::Branch;
+            }
+        };
+        assert_eq!((block.steps.len(), block.stop), (taken, stop), "{round}: {bytes:02X?}");
+        match stop {
+            Stop::Branch => branch = branch.wrapping_add(1),
+            Stop::Unlifted => unlifted = unlifted.wrapping_add(1),
+            Stop::Shared => shared = shared.wrapping_add(1),
+            Stop::Undecodable | Stop::Limit | Stop::Gate => {}
+        }
+        long = long.wrapping_add(usize::from(taken > 4));
+    }
+    assert!(branch > 200 && unlifted > 200 && shared > 200 && long > 500, "分岐 {branch}、持ち上げない {unlifted}、逆の組 {shared}、長い {long} (偏っている)");
 }

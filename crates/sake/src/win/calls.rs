@@ -384,10 +384,11 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                let written = self.core.files.resize(key, len, env.host.wall().utc);
+                let now = self.core.file_time(env);
+                let written = self.core.files.resize(key, len, now);
                 super::kernel32::notify::written(&mut self.core, env, written)?;
             }
-            let wrote = matches!(direction, Direction::Write).then(|| env.host.wall().utc);
+            let wrote = matches!(direction, Direction::Write).then(|| self.core.file_time(env));
             self.core.files.end(key, u64::from(done), wrote, env.host);
         }
         Ok(())
