@@ -20,3 +20,17 @@
 - PathAddBackslash は長さ 259 以上で NULL。PathQuoteSpaces は長さ + 3 が 260 以上で FALSE。PathAddExtension の NULL の拡張子は `.exe`。
 - PathRemoveArgs: `"` の外の初めの空白を 0 にし、引数があれば引数の前までの空白を全て 0 にする (`   ` は初めだけ 0)。
 - PathIsUNCServer は `\\?` を偽、W の `\\?\UNC\server` を真とする。
+
+## StrStr・StrStrI・StrRStrI の A と W (guest/strgrid.h・strfirst.h・strfold.h・strsame.c・strkind.c・strmark.h、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
+
+格子: 4 字の組 (A は 3 組、W は 6 組) の長さ 0 から 4 の全ての文字列と 24 個の探す側。比べ方の表は、全ての UTF-16 の単位について測った出力から build.rs が作る (日本語版は名前の終わりが `ja.txt`)。日本語版の出力はどれも 808 の出力と SHA-256 で同じ。
+
+- NULL の引数の答えは NULL で、最後のエラーは変えない。
+- StrStrW は初めの字の同じ単位の所で、続く列を CompareString (大小を区別する) と同じ並べ方で比べる。StrStrI と StrRStrI は初めの字から大小を区別しない並べ方で比べる。比べる列は探す側と同じ長さに切る。A の StrStrI と StrRStrI はバイトの数で切るので、2 バイトの字の途中でも切れる (932 の `a%83a` の中の `a%83` は 0 で見つかる)。
+- StrStrA だけは、列でなく一字ずつを単独で比べる。無視される字は、無視される字か文字列の終わりとだけ同じになる。932 の途切れた先頭のバイトは、初めの字のときは他の先頭のバイトと区別する。
+- 空の探す側: StrStr と StrRStrI は NULL、StrStrI は初めの無視される字 (U+00AD など) の所で、無ければ NULL。
+- StrRStrI は終わりの引数より前から始まる最後の列を返し、列は終わりの引数を越えてよい。
+- 長音と繰り返しの印: 前の字がかななら {U+30FC, U+2015}、{U+FF70}、{U+3031, U+3033, U+3035, U+309D, U+30FD}、{U+3032, U+3034, U+309E, U+30FE}、{U+3005, U+303B}、{U+30A0}、{U+A015} の組の中だけで同じ。前が英数字・空白・漢字 (漢字は日本語版だけ) なら、初めの三つの組は互いに同じで、前の字の小文字とも同じになる。前が `-`・U+3001・U+30FB (英語版は漢字も) なら、初めの三つの組が互いに同じになるだけ。前に字が無ければ全ての印が同じ。
+- 英語版と日本語版の違い: U+2015 は日本語版だけが印。日本語版は U+AFF4 からのハングルと漢字の仲間が JIS の漢字の順の番号で重なる。
+- 最後のエラー (808): プロセスで一度だけの準備が二つある。A の文字列の準備 (StrStrA・StrStrIA・StrRStrIA と PathRemoveFileSpecA が共有する) は 14007、並べ方の準備 (CompareString と共有する) は 0 にする。両方を一度にする呼び出しの後は、StrStrA が 0、StrStrIA と StrRStrIA が 14007。StrStrA は初めの字の後の違う字を比べるとき、StrStrW は初めの字が見つかったときだけ並べ方の準備をする。空の文字列では何もしない。
+- GitHub Actions のログは `利用者:合言葉@` の形を `***` に置き換えるので、ログから写した出力は SHA-256 か行ごとの照合で確かめる (規則 masked-oracles)。
