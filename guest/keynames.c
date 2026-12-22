@@ -365,6 +365,18 @@ static void layouts(void) {
     result("activate.flags", (DWORD)ActivateKeyboardLayout(layout, 0x40000000u));
     SetLastError(MARK);
     result("activate.short", (DWORD)ActivateKeyboardLayout((HANDLE)0x0409u, 0));
+    SetLastError(MARK);
+    result("activate.japanese", (DWORD)ActivateKeyboardLayout((HANDLE)0x04110411u, 0));
+    SetLastError(MARK);
+    result("activate.japanese.short", (DWORD)ActivateKeyboardLayout((HANDLE)0x0411u, 0));
+    SetLastError(MARK);
+    result("activate.high", (DWORD)ActivateKeyboardLayout((HANDLE)0x04090000u, 0));
+    SetLastError(MARK);
+    result("activate.other.high", (DWORD)ActivateKeyboardLayout((HANDLE)0x04110409u, 0));
+    SetLastError(MARK);
+    result("list.minus", (DWORD)GetKeyboardLayoutList(-1, list));
+    SetLastError(MARK);
+    result("list.null", (DWORD)GetKeyboardLayoutList(1, NULL));
     line("layout.after", (DWORD)GetKeyboardLayout(0));
 }
 
