@@ -201,7 +201,11 @@ static HRESULT WINAPI filter_run(void *self, TIME64 start) {
 }
 static HRESULT WINAPI filter_state(void *self, DWORD wait, DWORD *state) {
     DWORD hr = 0;
-    who(self, "GetState"); f("wait", wait); f("state", P(self)->state); end();
+    {
+        static DWORD seen[2][8]; DWORD key = P(self)->state | (wait == 0 ? 8 : 16), me = GetCurrentThreadId(), i;
+        for (i = 0; i < 3 && threads[i] != me; i++) { }
+        if (seen[P(self)->source][i] != key) { seen[P(self)->source][i] = key; who(self, "GetState"); f("wait", wait); f("state", P(self)->state); end(); }
+    }
     *state = P(self)->state;
     if (!P(self)->source && P(self)->state == 1 && WaitForSingleObject(have, wait) != 0) { hr = 0x40237; }
     return (HRESULT)hr;
@@ -456,6 +460,7 @@ static HRESULT WINAPI reader_allocator(void *self, void *preferred, DWORD *props
     HRESULT hr; DWORD got[4] = {0, 0, 0, 0};
     P(self)->asked = TRUE;
     who(self, "RequestAllocator"); f("preferred", preferred != NULL); f("count", props[0]); f("bytes", props[1]); f("align", props[2]); f("prefix", props[3]); end();
+    if (props[2] == 0) { props[2] = 1; }
     if (preferred != NULL) {
         hr = ((F3)SLOT(preferred, 3))(preferred, props, got);
         res(" preferred SetProperties", hr);
@@ -550,6 +555,7 @@ static void list(void) {
     ((F2)SLOT(graph, 5))(graph, &filters);
     while (((F4)SLOT(filters, 3))(filters, (void *)1, &filter, NULL) == 0) {
         ((F2)SLOT(filter, 12))(filter, info);
+        if (*(void **)((BYTE *)info + 256) != NULL) { void *owner = *(void **)((BYTE *)info + 256); ((F1)SLOT(owner, 2))(owner); }
         ((F2)SLOT(filter, 3))(filter, &id);
         begin(" FILTER "); for (i = 0; info[i]; i++) { char c[2] = {(char)info[i], 0}; t(c); } t(" class="); g(&id); end();
         ((F2)SLOT(filter, 10))(filter, &pins);
@@ -557,9 +563,14 @@ static void list(void) {
             HRESULT hr = ((F2)SLOT(pin, 6))(pin, &to), hr2;
             ((F2)SLOT(pin, 8))(pin, pi);
             begin("  PIN "); for (i = 0; ((WORD *)pi)[4 + i]; i++) { char c[2] = {(char)((WORD *)pi)[4 + i], 0}; t(c); } f("dir", pi[1]); f("connected", (DWORD)hr); end();
-            if (hr == 0) { hr2 = ((F2)SLOT(pin, 7))(pin, &m); begin("  TYPE"); f("hr", (DWORD)hr2); if (hr2 == 0) { media(&m); } end(); }
+            if (hr == 0) { hr2 = ((F2)SLOT(pin, 7))(pin, &m); begin("  TYPE"); f("hr", (DWORD)hr2); if (hr2 == 0) { media(&m); CoTaskMemFree(m.data); } end(); ((F1)SLOT(to, 2))(to); }
+            if (*(void **)pi != NULL) { ((F1)SLOT(*(void **)pi, 2))(*(void **)pi); }
+            ((F1)SLOT(pin, 2))(pin);
         }
+        ((F1)SLOT(pins, 2))(pins);
+        ((F1)SLOT(filter, 2))(filter);
     }
+    ((F1)SLOT(filters, 2))(filters);
 }
 static void positions(const char *name) {
     TIME64 now = {0x55555555, 0}, end_at = {0x55555555, 0}; DWORD st = 0x55555555;
