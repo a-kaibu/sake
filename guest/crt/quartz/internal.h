@@ -70,6 +70,7 @@ IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *sta
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 IMPORT DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD milliseconds);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI QueryPerformanceCounter(TIME *count);
 IMPORT BOOL WINAPI PostMessageA(HWND window, UINT message, DWORD wparam, LONG lparam);
 IMPORT HWND WINAPI GetDesktopWindow(void);

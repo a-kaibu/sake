@@ -3628,7 +3628,7 @@ kani = "ole_clsid_braced"
 domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
 
 [[check]]
-apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface"]
+apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface", "sake!MusicGraph"]
 clauses = []
 kani = "quartz_wanted"
 domain = "IID の全ての 16 バイト"
@@ -3643,7 +3643,7 @@ domain = "CoCreateInstance の初期化の有無・出力先の NULL・全ての
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_class_rules"
-domain = "表の三つのクラスの全て"
+domain = "表の四つのクラスの全て"
 
 [[check]]
 apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", "ole32!IMalloc::Alloc", "ole32!IMalloc::Realloc", "ole32!IMalloc::Free", "ole32!IMalloc::GetSize", "ole32!IMalloc::HeapMinimize", "shell32!SHGetMalloc"]
@@ -3717,6 +3717,18 @@ kani = "oleaut_bstr_room"
 domain = "全ての長さ"
 
 [[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_graph"
+domain = "quartz.c の CreateObject のフィルタグラフ (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。測っていない IID は互換層が止める"
+
+[[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_pool"
+domain = "quartz.c の CreateObject の標本の入れ物 (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか"
+
+[[check]]
 apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
 clauses = []
 kani = "quartz_audio_answers"
@@ -3784,6 +3796,42 @@ kani = "user_progress_clamp_in_range"
 apis = ["sake!CrtUnsupported"]
 clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
+
+[[check]]
+apis = ["sake!MpegBitRate"]
+clauses = []
+kani = "quartz_movie_bit_rate"
+domain = "4 MiB までの一枚と、測った七つの一枚の時間。復号した絵の長さは guest/dstimes.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegSound", "sake!MpegEnd"]
+clauses = []
+kani = "quartz_movie_answers"
+domain = "復号の進みの四つの全て (出せたものは任意の 32 ビット)"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegTail", "sake!MpegFacts", "sake!MpegRewind"]
+clauses = []
+kani = "quartz_movie_moments"
+domain = "33 ビットの全ての時刻の組"
+
+[[check]]
+apis = ["sake!MpegDraw"]
+clauses = []
+kani = "quartz_movie_rows"
+domain = "幅 1 画素・高さ 2 行の全ての画素。他の大きさは guest/dsmovie.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegFull", "sake!MpegFeed"]
+clauses = []
+kani = "quartz_movie_enough"
+domain = "開いた復号器の全ての組と、溜まりの全ての長さ"
+
+[[check]]
+apis = ["sake!MpegOpen", "sake!MpegClose"]
+clauses = []
+kani = "quartz_movie_numbers"
+domain = "動画の番号の全ての 32 ビット"
 
 [[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]

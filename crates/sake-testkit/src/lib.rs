@@ -38,6 +38,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
     ("dsalloc", JapaneseGolden(include_bytes!("../../../guest/dsalloc.ja-golden"))),
+    ("dsgone", JapaneseGolden(include_bytes!("../../../guest/dsgone.ja-golden"))),
     ("dsmovie", JapaneseGolden(include_bytes!("../../../guest/dsmovie.ja-golden"))),
     ("dspins", JapaneseGolden(include_bytes!("../../../guest/dspins.ja-golden"))),
     ("dstimes", JapaneseGolden(include_bytes!("../../../guest/dstimes.ja-golden"))),

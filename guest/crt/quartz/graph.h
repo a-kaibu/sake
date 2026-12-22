@@ -41,8 +41,11 @@ struct GRAPH {
     MOVIE *movie;
     STATE state;
     BOOL rolling;           /* 全てのフィルタへ Run を伝え終えたか。 */
+    BOOL ran;               /* 前に止まっていたときから、一度でも走ったか。 */
     void *clock;
     BOOL clock_chosen;      /* 時計を決めたか (SetSyncSource か、初めの再生)。 */
+    BOOL own_clock;         /* その時計を、初めの再生でグラフが自分で選んだか。 */
+    BOOL sorted;            /* 流れを用意するときに、フィルタを描き手から源への順に並べたか。 */
     TIME start;             /* 流れの時刻 0 の、時計の時刻。 */
     TIME reached;           /* 止めた所の流れの時刻。 */
     HANDLE starter;         /* 描き手の用意を待って Run を伝えるスレッド。 */

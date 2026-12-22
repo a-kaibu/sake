@@ -43,30 +43,46 @@ static void *song_face(GRAPH *graph, SONG_KIND kind) {
     return graph->song[kind];
 }
 
-/* 次に外すフィルタ: 描き手があればその新しいもの、無ければ残りの新しいもの。 */
+/* 次に外すフィルタ: 一度でも流れを用意したグラフは描き手から、他は足した新しい順。 */
 static MEMBER *take_member(GRAPH *graph) {
     MEMBER **at = &graph->filters, *member;
-    while (*at != NULL && !renders((*at)->filter)) { at = &(*at)->next; }
-    if (*at == NULL) { at = &graph->filters; }
+    if (graph->sorted) {
+        while (*at != NULL && !renders((*at)->filter)) { at = &(*at)->next; }
+        if (*at == NULL) { at = &graph->filters; }
+    }
     member = *at;
     if (member != NULL) { *at = member->next; }
     return member;
 }
-/* 参照の無くなったグラフを片づける: 止め、つなぎを外し、フィルタを放す。 */
-static void destroy(GRAPH *graph) {
-    int i;
+/* 足されたフィルタの全てか、描き手だけを、つなぎ・時計・グラフの順に外して放す。 */
+static void drop_members(GRAPH *graph, BOOL renderers) {
     MEMBER *member;
-    halt(graph, FALSE);
-    set_clock(graph, NULL);
-    /* 足した新しい順ではなく、描き手から源へ向かう順に、ピンを外してから、時計とグラフを外す。 */
-    while ((member = take_member(graph)) != NULL) {
+    while (graph->filters != NULL) {
+        if (renderers) {
+            for (member = graph->filters; member != NULL && !renders(member->filter); member = member->next) { }
+            if (member == NULL) { return; }
+        }
+        member = take_member(graph);
         unplug(member->filter);
         FILTER_CLOCK(member->filter, NULL);
         FILTER_JOIN(member->filter, NULL, NULL);
         RELEASE(member->filter);
         give(member);
     }
+}
+/*
+ * 参照の無くなったグラフを片づける: 止め、フィルタを一つずつ外す。動画の部品は Render がつないだときに足した一番新しいフィルタなので、
+ * 並べ替えていないグラフでは初めに、描き手から並べたグラフでは描き手の次に外れる。
+ */
+static void destroy(GRAPH *graph) {
+    int i;
+    halt(graph, FALSE);
+    /* グラフが自分で選んだ時計だけを、初めに全てのフィルタから外す。 */
+    if (graph->own_clock) { set_clock(graph, NULL); }
+    if (graph->sorted) { drop_members(graph, TRUE); }
     if (graph->movie != NULL) { close_movie(graph->movie); }
+    drop_members(graph, FALSE);
+    if (graph->clock != NULL) { RELEASE(graph->clock); }
     for (i = 0; i < SONG_FACES; i++) {
         if (graph->song[i] != NULL) { RELEASE(graph->song[i]); }
     }
@@ -88,12 +104,20 @@ static DWORD WINAPI graph_release(void *self) {
     return 0;
 }
 
+/* ピンがつながっていれば、相手と自分のつなぎを外す。 */
+static void unplug_pin(void *pin) {
+    void *peer = NULL;
+    if (PIN_CONNECTED(pin, &peer) < 0 || peer == NULL) { return; }
+    PIN_DISCONNECT(peer);
+    PIN_DISCONNECT(pin);
+    RELEASE(peer);
+}
 /* フィルタのピンを全て外す。 */
 static void unplug(void *filter) {
     void *walk = NULL, *pin = NULL;
     if (FILTER_PINS(filter, &walk) < 0) { return; }
     while (PINS_NEXT(walk, &pin) == S_OK) {
-        PIN_DISCONNECT(pin);
+        unplug_pin(pin);
         RELEASE(pin);
     }
     RELEASE(walk);
@@ -116,7 +140,7 @@ static HRESULT WINAPI builder_add(void *self, void *filter, const WCHAR *name) {
     if (filter == NULL) { return E_POINTER; }
     if (graph->song[SONG_BUILDER] != NULL) { CrtUnsupported("IFilterGraph::AddFilter", "音楽を鳴らすグラフへ足すフィルタ"); }
     EnterCriticalSection(&graph->lock);
-    if (graph->state != STOPPED) { CrtUnsupported("IFilterGraph::AddFilter", "止まっていないグラフへ足すフィルタ"); }
+    if (graph->state != STOPPED || graph->sorted) { CrtUnsupported("IFilterGraph::AddFilter", "止まっていないか、一度流したグラフへ足すフィルタ"); }
     if (name == NULL) {
         graph->named++;
         number_name(numbered, graph->named);
@@ -133,6 +157,7 @@ static HRESULT WINAPI builder_add(void *self, void *filter, const WCHAR *name) {
     } else {
         member->next = graph->filters;
         graph->filters = member;
+        if (graph->clock != NULL) { FILTER_CLOCK(filter, graph->clock); }
     }
     LeaveCriticalSection(&graph->lock);
     return hr;

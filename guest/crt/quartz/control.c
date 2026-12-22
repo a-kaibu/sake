@@ -80,26 +80,31 @@ static TIME clock_now(GRAPH *graph) {
     return now;
 }
 
+/* 描き手の全てが用意を終えたか。錠を持たずに呼ぶ。 */
+static BOOL all_ready(GRAPH *graph) {
+    MEMBER *member;
+    BOOL ready = TRUE;
+    EnterCriticalSection(&graph->lock);
+    for (member = graph->filters; member != NULL && ready; member = member->next) {
+        DWORD state = 0;
+        ready = FILTER_STATE(member->filter, 0, &state) != VFW_S_STATE_INTERMEDIATE;
+    }
+    ready = ready && (graph->movie == NULL || movie_ready(graph->movie));
+    LeaveCriticalSection(&graph->lock);
+    return ready;
+}
 /* 描き手の全てが用意を終えるか、やめさせられるまで待つ。用意が済めば TRUE。錠を持たずに呼ぶ。 */
 static BOOL wait_ready(GRAPH *graph) {
-    for (;;) {
-        MEMBER *member;
-        BOOL ready = TRUE;
-        EnterCriticalSection(&graph->lock);
-        for (member = graph->filters; member != NULL && ready; member = member->next) {
-            DWORD state = 0;
-            ready = FILTER_STATE(member->filter, 0, &state) != VFW_S_STATE_INTERMEDIATE;
-        }
-        ready = ready && (graph->movie == NULL || movie_ready(graph->movie));
-        LeaveCriticalSection(&graph->lock);
-        if (ready) { return TRUE; }
+    while (!all_ready(graph)) {
         if (WaitForSingleObject(graph->cancelled, 10) == 0) { return FALSE; }
     }
+    return TRUE;
 }
 /* 全てのフィルタを、流れの時刻 `reached` から走らせる。錠の中で呼ぶ。 */
 static void roll(GRAPH *graph) {
     graph->start = clock_now(graph) - graph->reached;
     graph->rolling = TRUE;
+    graph->ran = TRUE;
     tell_all(graph, ORDER_RUN);
 }
 static DWORD WINAPI starter_thread(void *parameter) {
@@ -143,6 +148,7 @@ static void halt(GRAPH *graph, BOOL gently) {
         tell_all(graph, ORDER_STOP);
         graph->state = STOPPED;
         graph->rolling = FALSE;
+        graph->ran = FALSE;
         if (graph->movie != NULL) { rewind_movie(graph->movie); }
     }
     LeaveCriticalSection(&graph->lock);
@@ -181,7 +187,8 @@ static HRESULT change(GRAPH *graph, STATE wanted) {
     if (before == wanted) { LeaveCriticalSection(&graph->lock); return waiting ? S_FALSE : S_OK; }
     if (before == STOPPED) {
         if (graph->reached != 0 || graph->completed) { CrtUnsupported("IMediaControl", "流した後で止めたグラフを、位置を戻さずに流すこと"); }
-        if (!graph->clock_chosen) { choose_clock(graph); }
+        if (!graph->clock_chosen) { choose_clock(graph); graph->own_clock = TRUE; }
+        graph->sorted = TRUE;
     } else if (before == RUNNING) {
         graph->reached = stream_time(graph);
         graph->rolling = FALSE;
@@ -197,7 +204,8 @@ static HRESULT change(GRAPH *graph, STATE wanted) {
             graph->starter = CreateThread(NULL, 0, starter_thread, graph, 0, NULL);
         }
     } else if (!waiting) {
-        announce(graph, EC_PAUSED, S_OK, 0);
+        /* 用意しただけの一時停止からの Run は、用意を終えた知らせを繰り返さない。走ってからの一時停止ならまた知らせる。 */
+        if (wanted == PAUSED || graph->ran) { announce(graph, EC_PAUSED, S_OK, 0); }
         if (wanted == RUNNING) { roll(graph); }
     }
     LeaveCriticalSection(&graph->lock);
@@ -217,15 +225,30 @@ static HRESULT WINAPI control_stop(void *self) {
     halt(graph, TRUE);
     return S_OK;
 }
-static HRESULT WINAPI control_state(void *self, LONG timeout, DWORD *state) {
-    GRAPH *graph = GRAPH_OF(self);
-    BOOL waiting;
-    if (has_song(graph)) { return ((HRESULT(WINAPI *)(void *, LONG, DWORD *))SLOT(song_face(graph, SONG_CONTROL), 10))(song_face(graph, SONG_CONTROL), timeout, state); }
+/* 切り替えが済んだか。一時停止は描き手の用意で済み、用意を終えた知らせ (starter が送る) より早いことがある。走るのは starter の後。 */
+static BOOL settled(GRAPH *graph) {
+    BOOL paused, waiting;
     EnterCriticalSection(&graph->lock);
-    *state = graph->state;
+    paused = graph->state == PAUSED;
     waiting = graph->starter != NULL && WaitForSingleObject(graph->starter, 0) != 0;
     LeaveCriticalSection(&graph->lock);
-    return waiting ? VFW_S_STATE_INTERMEDIATE : S_OK;
+    return !waiting || (paused && all_ready(graph));
+}
+/* 切り替えが済むまで、長くても `timeout` ミリ秒待つ。 */
+static HRESULT WINAPI control_state(void *self, LONG timeout, DWORD *state) {
+    GRAPH *graph = GRAPH_OF(self);
+    DWORD waited;
+    BOOL done;
+    if (has_song(graph)) { return ((HRESULT(WINAPI *)(void *, LONG, DWORD *))SLOT(song_face(graph, SONG_CONTROL), 10))(song_face(graph, SONG_CONTROL), timeout, state); }
+    done = settled(graph);
+    for (waited = 0; !done && waited < (DWORD)timeout; waited++) {
+        Sleep(1);
+        done = settled(graph);
+    }
+    EnterCriticalSection(&graph->lock);
+    *state = graph->state;
+    LeaveCriticalSection(&graph->lock);
+    return done ? S_OK : VFW_S_STATE_INTERMEDIATE;
 }
 static HRESULT WINAPI control_absent(void) {
     CrtUnsupported("IMediaControl", "測っていない方法");
@@ -245,6 +268,7 @@ static HRESULT WINAPI filter_set_clock(void *self, void *clock) {
     EnterCriticalSection(&graph->lock);
     if (graph->state != STOPPED) { CrtUnsupported("IMediaFilter", "測っていない方法か使い方"); }
     graph->clock_chosen = TRUE;
+    graph->own_clock = FALSE;
     set_clock(graph, clock);
     announce(graph, EC_CLOCK_CHANGED, 0, 0);
     LeaveCriticalSection(&graph->lock);

@@ -1551,6 +1551,7 @@ sake::guests dsdesc::any_working_host_matches_windows
 sake::guests dsdesc::the_default_host_matches_windows
 sake::guests dsdup8::any_working_host_matches_windows
 sake::guests dsdup8::the_default_host_matches_windows
+sake::guests dsgone_matches_japanese_windows
 sake::guests dsguid::any_working_host_matches_windows
 sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows

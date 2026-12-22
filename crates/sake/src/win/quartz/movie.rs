@@ -69,6 +69,9 @@ fn refused(why: Unplayable) -> End {
 /// # 契約
 /// - 拒む: 出せなかった理由の、ゲストへの答え (続きが要れば 0、終わりなら 2、絵を残したままの終わりなら 3)
 /// - 後: 出せたもの (ゲストへの答えは 1) @kani(quartz_movie_answers)
+///
+/// 篩型で絞らない: どの進みでも (四つだけの列挙)
+#[flux_rs::spec(fn(Progress<T>) -> Result<T, u32>)]
 fn made<T>(progress: Progress<T>) -> Result<T, u32> {
     match progress {
         Progress::Made(value) => Ok(value),
@@ -360,12 +363,23 @@ fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
         32 => 4,
         _ => return None,
     };
-    let width = usize::from(frame.size().width());
     let mut whole = Vec::new();
     frame.bgrx(&mut whole);
+    Some(bottom_up(&whole, usize::from(frame.size().width()), kept))
+}
+
+/// B・G・R・0 の画素 `whole` (上の行から、一行 `width` 画素) の、下の行からの、一画素 `kept` バイトの並び。
+///
+/// # 契約
+/// - 後: 行は下から上へ、一行は画素の初めの `kept` バイト (4 なら全て、他は 3) を左から並べて 4 バイトの境まで 0 @kani(quartz_movie_rows)
+///
+/// 篩型で絞らない: 幅はどの値でも (溢れれば飽和し、行が無いので空になる)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Vec<u8>)]
+fn bottom_up(whole: &[u8], width: usize, kept: usize) -> Vec<u8> {
     let stride = width.saturating_mul(kept).next_multiple_of(4);
-    let mut out = Vec::with_capacity(stride.saturating_mul(usize::from(frame.size().height())));
-    for row in whole.chunks_exact(width.saturating_mul(4)).rev() {
+    let rows = whole.chunks_exact(width.saturating_mul(4).max(1));
+    let mut out = Vec::with_capacity(stride.saturating_mul(rows.len()));
+    for row in rows.rev() {
         let end = out.len().saturating_add(stride);
         if kept == 4 {
             out.extend_from_slice(row);
@@ -374,7 +388,7 @@ fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
         }
         out.resize(end, 0);
     }
-    Some(out)
+    out
 }
 
 #[cfg(kani)]

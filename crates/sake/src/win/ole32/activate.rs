@@ -68,6 +68,9 @@ impl QuartzClass {
     ///
     /// # 契約
     /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
+    ///
+    /// 篩型で絞らない: どのクラスでも (二つだけの列挙)
+    #[flux_rs::spec(fn(Self) -> u32)]
     const fn kind(self) -> u32 {
         match self {
             QuartzClass::FilterGraph => 0,

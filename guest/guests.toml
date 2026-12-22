@@ -4449,6 +4449,11 @@ about = "DirectShow のメモリの割り当て役 (CLSID_MemoryAllocator) の�
 exit = 42
 
 [[guest]]
+name = "dsgone"
+about = "映像の描き手がグラフから外れるときの EC_WINDOW_DESTROYED と、フィルタグラフを解放するときに外す順のゲスト (`guest/dsgone.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
 name = "dsmovie"
 about = "自作の読み手と描き手をフィルタグラフへ足して MPEG-1 の動画を流すゲスト (`guest/dsmovie.c`、体験版 47d8)。つなぐ順・型・標本・知らせ・止めた後を日本語版 Windows 実機 (932) と比べる。"
 exit = 42

@@ -102,10 +102,10 @@ static void restart_movie(MOVIE *movie) {
     pause_movie(movie);
 }
 
-/* つなぎを外して捨てる。止まっている間に、足されたフィルタのピンを外した後で呼ぶ。 */
+/* つなぎを両側とも外して捨てる。止まっている間に呼ぶ。 */
 static void close_movie(MOVIE *movie) {
-    out_disconnect(&movie->part[PART_OUT]);
-    leave_source(movie);
+    unplug_pin(&movie->part[PART_OUT]);
+    unplug_pin(&movie->part[PART_IN]);
     close_sound(&movie->sound);
     MpegClose(movie->stream);
     CloseHandle(movie->quit);

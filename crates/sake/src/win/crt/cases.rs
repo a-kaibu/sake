@@ -4,7 +4,7 @@ cases! {
     /// crt の、扱わない使い方。
     CrtCase, Crt {
         AddToMusicGraph = "音楽を鳴らすグラフへ足すフィルタ",
-        AddWhileRunning = "止まっていないグラフへ足すフィルタ",
+        AddWhileRunning = "止まっていないか、一度流したグラフへ足すフィルタ",
         ArgAbove2Pow63 = "絶対値が 2^63 以上の引数",
         CommitStream = "書き出しを OS に確かめる流れ (開き方の c)",
         ConsoleStdHandleSwap = "コンソールのアプリケーションの標準の番号の差し替え",

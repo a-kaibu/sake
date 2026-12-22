@@ -32,6 +32,7 @@ static void halt(GRAPH *graph, BOOL gently);
 static void set_clock(GRAPH *graph, void *clock);
 static void choose_clock(GRAPH *graph);
 static void unplug(void *filter);
+static void unplug_pin(void *pin);
 static BOOL renders(void *filter);
 static BOOL has_song(GRAPH *graph);
 static BOOL each_open_input(GRAPH *graph, BOOL (*visit)(void *context, void *pin), void *context);
