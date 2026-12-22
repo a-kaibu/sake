@@ -121,11 +121,11 @@ impl Texture {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Form {
     /// 種類。
-    layout: Layout,
+    pub(super) layout: Layout,
     /// 段の数。0 は全て。
-    levels: u32,
+    pub(super) levels: u32,
     /// 初めの段の形。
-    shape: Shape,
+    pub(super) shape: Shape,
 }
 
 impl Form {

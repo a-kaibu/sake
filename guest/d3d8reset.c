@@ -9,7 +9,6 @@
 #define MANAGED 1u
 #define SYSTEMMEM 2u
 #define DYNAMIC 0x200u
-#define DISCARD 0x2000u
 #define ONE 0x3F800000u
 
 static void *d3d;
@@ -100,30 +99,29 @@ static void kept(void) {
     line("kept.pixel.delete", SLOT(CALL1, dev, DEVICE8_DELETE_PIXEL_SHADER)(dev, pixel));
 }
 
-/* 状態の塊を持ったままの Reset。 */
+/* 状態の塊を持ったままの Reset。塊の番号を Reset の後に据えると実機は落ちる。 */
 static void blocks(void) {
     DWORD words[PRESENT8_WORDS];
-    DWORD all = 0, recorded = 0, word = 0, hr;
-    SLOT(CALL2, dev, DEVICE8_SET_RENDER_STATE)(dev, 60, 0x11223344u);
-    line("block.create", SLOT(CALL2, dev, DEVICE8_CREATE_STATE_BLOCK)(dev, 1, (DWORD)&all));
+    DWORD held = 0, fresh = 0, word = 0, hr;
+    present_words(words);
     SLOT(CALL0, dev, DEVICE8_BEGIN_STATE_BLOCK)(dev);
     SLOT(CALL2, dev, DEVICE8_SET_RENDER_STATE)(dev, 60, 0x55667788u);
-    line("block.end", SLOT(CALL1, dev, DEVICE8_END_STATE_BLOCK)(dev, (DWORD)&recorded));
-    present_words(words);
+    line("block.end", SLOT(CALL1, dev, DEVICE8_END_STATE_BLOCK)(dev, (DWORD)&held));
+    line("block.token", held);
     line("block.reset", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
-    line("block.level", SLOT(CALL0, dev, DEVICE8_TEST_COOPERATIVE_LEVEL)(dev));
-    line("block.apply", SLOT(CALL1, dev, DEVICE8_APPLY_STATE_BLOCK)(dev, recorded));
-    hr = SLOT(CALL2, dev, DEVICE8_GET_RENDER_STATE)(dev, 60, (DWORD)&word);
-    d3d_words("block.state", hr, &word, 1);
-    line("block.apply.all", SLOT(CALL1, dev, DEVICE8_APPLY_STATE_BLOCK)(dev, all));
-    hr = SLOT(CALL2, dev, DEVICE8_GET_RENDER_STATE)(dev, 60, (DWORD)&word);
-    d3d_words("block.state.all", hr, &word, 1);
-    line("block.delete", SLOT(CALL1, dev, DEVICE8_DELETE_STATE_BLOCK)(dev, recorded));
-    line("block.delete.all", SLOT(CALL1, dev, DEVICE8_DELETE_STATE_BLOCK)(dev, all));
+    line("block.create", SLOT(CALL2, dev, DEVICE8_CREATE_STATE_BLOCK)(dev, 1, (DWORD)&fresh));
+    line("block.token", fresh);
+    line("block.apply", SLOT(CALL1, dev, DEVICE8_APPLY_STATE_BLOCK)(dev, fresh));
+    line("block.delete", SLOT(CALL1, dev, DEVICE8_DELETE_STATE_BLOCK)(dev, fresh));
     /* 記録の途中の Reset。 */
     line("record.begin", SLOT(CALL0, dev, DEVICE8_BEGIN_STATE_BLOCK)(dev));
+    SLOT(CALL2, dev, DEVICE8_SET_RENDER_STATE)(dev, 60, 0x55667788u);
     line("record.reset", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
-    line("record.end", SLOT(CALL1, dev, DEVICE8_END_STATE_BLOCK)(dev, (DWORD)&recorded));
+    hr = SLOT(CALL2, dev, DEVICE8_GET_RENDER_STATE)(dev, 60, (DWORD)&word);
+    d3d_words("record.state", hr, &word, 1);
+    fresh = 0;
+    line("record.end", SLOT(CALL1, dev, DEVICE8_END_STATE_BLOCK)(dev, (DWORD)&fresh));
+    line("record.token", fresh);
 }
 
 static void *texture(DWORD side, DWORD levels, DWORD usage, DWORD pool) {
@@ -251,10 +249,21 @@ static void touch_volume(const char *name, void *tex, DWORD base) {
     }
 }
 
+/* 立体の Lock の旗。 */
+static void volume_flags(const char *name, void *tex) {
+    static const DWORD flags[] = {0, 0x1, 0x10, 0x800, 0x1000, 0x2000, 0x2800, 0x3000, 0x8000, 0x2010};
+    DWORD locked[3], i;
+    for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
+        DWORD hr = SLOT(CALL4, tex, VOLUMETEXTURE8_LOCK_BOX)(tex, 0, (DWORD)locked, 0, flags[i]);
+        d3d_words(name, hr, &flags[i], 1);
+        if (hr == 0) {
+            SLOT(CALL1, tex, VOLUMETEXTURE8_UNLOCK_BOX)(tex, 0);
+        }
+    }
+}
+
 static void update_volume(void) {
     static const DWORD part[6] = {1, 0, 3, 2, 1, 2};
-    static const DWORD flags[] = {0, 0x10, 0x800, 0x1000, 0x2000, 0x2800, 0x3000, 0x8000, 0x2010};
-    DWORD locked[3], i;
     void *source = NULL;
     void *target = NULL;
     SLOT(CALL8, dev, DEVICE8_CREATE_VOLUME_TEXTURE)(dev, 4, 4, 2, 1, 0, D3DFMT_A8R8G8B8, SYSTEMMEM, (DWORD)&source);
@@ -272,13 +281,8 @@ static void update_volume(void) {
     line("volume.dirty", SLOT(CALL1, source, VOLUMETEXTURE8_ADD_DIRTY_BOX)(source, (DWORD)part));
     line("volume.part", SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)source, (DWORD)target));
     touch_volume(" slice", target, 0);
-    for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
-        DWORD hr = SLOT(CALL4, target, VOLUMETEXTURE8_LOCK_BOX)(target, 0, (DWORD)locked, 0, flags[i]);
-        d3d_words("volume.flags", hr, &flags[i], 1);
-        if (hr == 0) {
-            SLOT(CALL1, target, VOLUMETEXTURE8_UNLOCK_BOX)(target, 0);
-        }
-    }
+    volume_flags("volume.dynamic", target);
+    volume_flags("volume.system", source);
     d3d_release("volume.source.release", source);
     d3d_release("volume.target.release", target);
 }
@@ -317,11 +321,21 @@ void entry(void) {
     if (SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)window, 0x40, (DWORD)words, (DWORD)&dev) != 0) {
         ExitProcess(1);
     }
+    reset_with(0, 64, 0, 64);
+    reset_with(0, 64, 0, 64);
+    reset_with(0, 80, 1, 60);
+    reset_with(12, 1, 3, 0);
+    reset_with(12, 1, 3, 0);
+    reset_with(12, 2, 3, 0);
+    reset_with(12, 5, 3, 0);
+    reset_with(12, 0x80000000u, 3, 0);
+    reset_with(10, 3, 3, 0);
+    reset_with(10, 4, 3, 0);
+    reset_with(8, 1, 9, 70);
     update_shapes(8, 4, 8, 4);
     update_shapes(8, 4, 8, 2);
     update_shapes(8, 2, 8, 4);
     update_shapes(8, 4, 4, 3);
-    update_shapes(8, 1, 4, 1);
     update_shapes(4, 1, 8, 1);
     update_shapes(4, 3, 8, 4);
     update_cube();

@@ -234,7 +234,7 @@ pub(super) enum Manner {
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(Manner, u32, u32) -> bool)]
-const fn takes_flags(manner: Manner, pool: u32, flags: u32) -> bool {
+pub(super) const fn takes_flags(manner: Manner, pool: u32, flags: u32) -> bool {
     let common = LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE;
     match (manner, pool, flags & LOCK_DISCARD) {
         (Manner::Loose, POOL_MANAGED.., _) => true,
