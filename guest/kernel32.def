@@ -37,6 +37,7 @@ DeleteCriticalSection@4
 DeleteFiber@4
 DeleteFileA@4
 DeleteFileW@4
+DeleteTimerQueue@4
 DeleteTimerQueueEx@8
 DeleteTimerQueueTimer@12
 DisableThreadLibraryCalls@4
