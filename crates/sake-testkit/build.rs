@@ -190,7 +190,7 @@ const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
 ];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    let (out, guest) = sake_guestbuild::dirs(&[""])?;
     let mut libs = Vec::new();
     for dll in DLLS {
         let lib = out.join(format!("{dll}.lib"));

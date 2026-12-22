@@ -341,6 +341,7 @@ sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
 sake-harness::scratch leftover_names_are_skipped_and_kept
@@ -393,6 +394,7 @@ sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_6
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_7
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_8
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_9
+sake-lint tests::only_the_breakages_a_change_concerns_are_checked_again
 sake-lint tests::rule_names_are_unique
 sake-lint tests::the_contracts_rule_detects_the_first_quarter_of_its_breakages
 sake-lint tests::the_contracts_rule_detects_the_fourth_quarter_of_its_breakages
