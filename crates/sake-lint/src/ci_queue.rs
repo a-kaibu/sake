@@ -68,7 +68,7 @@ const NOW: &str = "gh api \"repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER\" --jq '.d
 /// main の push で重いジョブを飛ばす所。
 const PUSHED: &str = "if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n    ready=false\n";
 /// 下書きの PR でも走らせる早いジョブ。
-const LIGHT: [&str; 4] = ["scope", "lint", "test", "windows"];
+const LIGHT: [&str; 5] = ["scope", "lint", "clippy", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
