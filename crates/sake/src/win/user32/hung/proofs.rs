@@ -11,7 +11,7 @@ use super::Read;
 fn user_hung_after_five_seconds() {
     const LIMIT: u64 = 5_000_000_000;
     let [at, until, now]: [u64; 3] = kani::any();
-    kani::assume(at <= until && until <= now && until - at <= 4_000_000_000_000_000);
+    kani::assume(at <= until && until <= now);
     let mut read = Read::at(Instant::from_nanos(at));
     assert_eq!(read.hung(Instant::from_nanos(now)), Some(now - at > LIMIT));
     let mut waiting = read;
@@ -21,6 +21,6 @@ fn user_hung_after_five_seconds() {
     match read.hung(Instant::from_nanos(now)) {
         Some(true) => assert!(now - until > LIMIT),
         Some(false) => assert!(now - at <= LIMIT),
-        None => assert!(now - at > LIMIT && now - until <= LIMIT + 1_000_000),
+        None => assert!(now - at > LIMIT && now - until <= LIMIT),
     }
 }

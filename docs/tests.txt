@@ -1872,6 +1872,8 @@ sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests strikes::the_default_host_matches_windows
+sake::guests styleword::any_working_host_matches_windows
+sake::guests styleword::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
 sake::guests swapbutton::any_working_host_matches_windows

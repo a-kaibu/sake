@@ -454,6 +454,8 @@ user_changing_sizes	1	u32 の全ての旗と様式
 user_char_kinds	1	全ての CT_CTYPE1・CT_CTYPE3 の印と求める印の組
 user_char_prev_offset	7	任意の二つの先頭のバイトの範囲と、長さ 1 から 5 の全てのバイト
 user_char_prev_units	8	長さ 1 から 6 の全ての印の並び
+user_child_climb	1	任意の番号・親・探す親と、三つの家族の位置
+user_child_enum_reach	1	任意の番号
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
 user_child_point_skips	1	childpoint::skipped: 任意の旗と様式と WS_VISIBLE の有無。子の並びの探索と点の内外を除く
@@ -580,6 +582,7 @@ user_text_whole_characters	7	whole: 任意の 5 バイトと 5 までの大き�
 user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ
 user_tool_window	1	任意の様式と拡張の様式
+user_top_child	1	二つまでの任意の子の並び
 user_typed_chars_come_back	14	全ての 16 ビットの字
 user_typed_ignored_bits	14	全ての 32 ビットの仮想キーと走査コード。キーの状態は全て離したもの
 user_uncover_local	1	任意の長方形・原点・点

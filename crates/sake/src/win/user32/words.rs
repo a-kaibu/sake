@@ -1,7 +1,9 @@
 //! ウィンドウの追加のバイトの 16 ビットの語 (user32 の `GetWindowWord`・`SetWindowWord`)。
 //!
-//! Windows 実機 (guest/wininfo.golden) で測った規則: 位置から 2 バイトが追加のバイトに収まれば読み書きし、最後のエラーは変えない。
-//! GWL_USERDATA は利用者の値の下の語。他の外の位置と負の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
+//! Windows 実機 (guest/wininfo.golden・guest/styleword.golden・guest/deskinfo.golden) で測った規則: 位置から 2 バイトが追加のバイトに収まれば読み書きし、最後のエラーは変えない。
+//! GWL_USERDATA は利用者の値の下の語。GWL_STYLE は SetWindowWord だけが様式の下の語を替え、手続きへは何も送らない (GetWindowWord は
+//! 外の位置)。デスクトップの 0 以上の位置は、読めば 0 でエラーを変えず、書けば ERROR_ACCESS_DENIED。
+//! 他の外の位置と負の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
 
 use crate::end::End;
 use crate::win::Reply;
@@ -12,8 +14,8 @@ use crate::win::error::WinError;
 use crate::win::state;
 use crate::win::user32::User;
 
-use super::api::GWL_USERDATA;
-use super::{Hwnd, Role};
+use super::api::{GWL_STYLE, GWL_USERDATA};
+use super::{desktop, Hwnd, Role};
 
 #[cfg(kani)]
 mod proofs;
@@ -40,7 +42,9 @@ fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
 ///
 /// # 契約
 /// - 拒む: 2 バイトが追加のバイトの外なら `None`
-/// - 後: その 2 バイト @kani(user_extra_word_fits)
+/// - 後: その 2 バイトを借りる @kani(user_extra_word_fits)
+/// - 変える: extra
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
 #[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; 2]>)]
@@ -51,14 +55,21 @@ fn word_at(extra: &mut [u8], offset: u32) -> Option<&mut [u8; 2]> {
 /// `hwnd` の追加のバイトの `index` からの語を読み、`value` があれば書き換える。
 ///
 /// # 契約
-/// - 拒む: システムのコントロールの追加のバイト (Windows の内部の欄) なら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 前の語 (GWL_USERDATA は利用者の値の下の語)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、追加のバイトの外は ERROR_INVALID_INDEX で 0 @test(sake::guests wininfo::the_default_host_matches_windows)
+/// - 拒む: システムのコントロールの追加のバイト (Windows の内部の欄) と様式の下の語の書き換え、デスクトップの負の番号なら `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 前の語 (GWL_USERDATA は利用者の値の、書き換える GWL_STYLE は様式の下の語)。デスクトップは 0 で、書き換えは ERROR_ACCESS_DENIED。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、追加のバイトの外は ERROR_INVALID_INDEX で 0 @test(sake::guests wininfo::the_default_host_matches_windows) @test(sake::guests styleword::the_default_host_matches_windows) @test(sake::guests deskinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32), Option<u16>) -> Result<Reply, End>)]
 fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32), value: Option<u16>) -> Result<Reply, End> {
+    if hwnd == desktop::DESKTOP {
+        return match (index.cast_signed() < 0, value) {
+            (true, _) => Err(unsupported(api, User32Case::UnmeasuredDesktopLong)),
+            (false, None) => Ok(Reply::Return(0)),
+            (false, Some(_)) => ctx.fail(WinError::ACCESS_DENIED, 0),
+        };
+    }
     if let Err(reply) = super::api::window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);
     }
@@ -68,7 +79,16 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32,
         window.user_data = new;
         return Ok(Reply::Return(old));
     }
-    if matches!(window.role, Role::Control(_)) {
+    let control = matches!(window.role, Role::Control(_));
+    if index == GWL_STYLE && value.is_some() {
+        if control {
+            return Err(unsupported(api, User32Case::ControlStyleWord));
+        }
+        let (old, new) = low_exchanged(window.style, value);
+        window.style = new;
+        return Ok(Reply::Return(old));
+    }
+    if control {
         return Err(unsupported(api, User32Case::ControlExtraBytes));
     }
     let Some(word) = word_at(&mut window.extra, index) else {

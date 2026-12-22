@@ -137,8 +137,14 @@ fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
 #[flux_rs::spec(fn(Family, u32) -> Option<Hwnd>)]
 const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
     match family {
-        Family::Child { parent, .. } if ex_style & WS_EX_NOPARENTNOTIFY == 0 => Some(parent),
-        Family::Child { .. } | Family::Owned { .. } | Family::Top => None,
+        Family::Child { parent, .. } => {
+            if ex_style & WS_EX_NOPARENTNOTIFY == 0 {
+                Some(parent)
+            } else {
+                None
+            }
+        }
+        Family::Owned { .. } | Family::Top => None,
     }
 }
 

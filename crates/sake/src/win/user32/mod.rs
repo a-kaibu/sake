@@ -44,7 +44,7 @@ pub(crate) mod enumerate;
 mod ancestry;
 mod childpoint;
 mod hung;
-mod threadinfo;
+pub mod threadinfo;
 mod wininfo;
 mod words;
 pub(crate) mod wintext;
@@ -518,8 +518,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.quiet, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -540,6 +540,7 @@ impl User {
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
         self.carets.remove(&thread);
+        self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }
 }

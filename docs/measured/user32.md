@@ -188,6 +188,9 @@
 - GetGUIThreadInfo の挿入点の長方形は、作り直しても前の位置から始まり、0 の幅と高さは 1。
 - 最後に活性だった持たれるウィンドウは、隠れても変わらず、壊れればその持ち主に替わる。
 - IsHungAppWindow は、列を最後に読んでから 5 秒を過ぎたかだけで決まる。隠れたウィンドウでも、メッセージが残っていなくても TRUE になる。SendMessageA・PostMessageA・DefWindowProcA は読んだことにならない。
+- GetGUIThreadInfo は、メッセージの列をまだ持たない別のスレッドなら ERROR_INVALID_PARAMETER (guest/threadinfo.golden の other.plain)。
+- SetWindowWord の GWL_STYLE は様式の下の語を替え、WM_STYLECHANGING も WM_STYLECHANGED も送らない。GetWindowWord の GWL_STYLE と、両方の GWL_EXSTYLE・GWL_ID は ERROR_INVALID_INDEX (guest/styleword.golden)。
+- デスクトップ (guest/deskinfo.golden): GetWindowInfo の拡張の様式は 0xE0000800、クラスは #32769 (アトム 0x8001)、語は 0 で書き換えは ERROR_ACCESS_DENIED、GetAncestor は全て NULL、IsHungAppWindow は FALSE、GetLastActivePopup は自分。
 - 子の作成と破棄の WM_PARENTNOTIFY は直の親だけに届く (親の手続きが DefWindowProcA へ渡しても、その親へは届かない)。WS_EX_NOPARENTNOTIFY の子は知らせない。
 
 ## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)

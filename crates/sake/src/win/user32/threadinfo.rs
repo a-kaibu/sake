@@ -1,8 +1,9 @@
 //! スレッドの、活性・フォーカス・捕まえ・挿入点の欄 (user32 の `GetGUIThreadInfo`) と、最後に活性だった持たれるウィンドウ
 //! (`GetLastActivePopup`)。
 //!
-//! Windows 実機 (guest/wininfo.golden・guest/guiinfo.golden・guest/lastpopup.golden) で測った規則:
-//! - GetGUIThreadInfo は cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。
+//! Windows 実機 (guest/wininfo.golden・guest/guiinfo.golden・guest/lastpopup.golden・guest/threadinfo.golden) で測った規則:
+//! - GetGUIThreadInfo は cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない
+//!   別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。
 //! - 挿入点の長方形は最後に置いた位置からの大きさで、0 の幅と高さは 1。挿入点が無ければ全て 0。
 //! - 最後に活性だったウィンドウは、持ち主を辿った一番上のウィンドウだけが覚える。持たれるウィンドウは、さらに持つウィンドウが
 //!   活性でも自分を返す。覚えたウィンドウが壊れればその持ち主に替わり、隠れただけでは変わらない。
@@ -38,21 +39,43 @@ const INFO_SIZE: u32 = 48;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Popups(BTreeMap<Hwnd, Hwnd>);
 
+/// 最後に活性だったウィンドウとして覚え終わったウィンドウ。[`Popups::activated`] だけが作り、ウィンドウを活性にする
+/// `Activation::activate` と `Activation::activate_behind` はこれしか受けないので、覚えずに活性にする所は書けない。
+///
+/// ```compile_fail,E0423
+/// let _ = sake::win::user32::threadinfo::Noted(sake::win::user32::Hwnd(1));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Noted(Hwnd);
+
+impl Noted {
+    /// 覚えたウィンドウ。
+    ///
+    /// # 契約
+    /// - 後: 活性になるウィンドウ @kani(user_activation_changes)
+    #[must_use]
+    #[flux_rs::spec(fn(Noted) -> Hwnd)]
+    pub const fn hwnd(self) -> Hwnd {
+        self.0
+    }
+}
+
 impl Popups {
     /// 一番上の持ち主が `root` のウィンドウ `hwnd` が活性になった。
     ///
     /// # 契約
-    /// - 後: `root` の答えは `hwnd` @test(sake::guests guiinfo::the_default_host_matches_windows)
+    /// - 後: `root` の答えは `hwnd`。覚えた印を返す @test(sake::guests guiinfo::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Popups, Hwnd, Hwnd))]
-    fn activated(&mut self, root: Hwnd, hwnd: Hwnd) {
+    #[flux_rs::spec(fn(&mut Popups, Hwnd, Hwnd) -> Noted)]
+    pub(super) fn activated(&mut self, root: Hwnd, hwnd: Hwnd) -> Noted {
         if root == hwnd {
             self.0.remove(&root);
         } else {
             self.0.insert(root, hwnd);
         }
+        Noted(hwnd)
     }
 
     /// 持ち主 `root` の、最後に活性だったウィンドウ。
@@ -110,11 +133,11 @@ impl User {
         while let Some(Family::Owned { owner }) = self.windows.get(&root).map(|window| window.family) {
             root = owner;
         }
-        self.desktop.popups.activated(root, hwnd);
+        let noted = self.desktop.popups.activated(root, hwnd);
         if behind {
-            self.desktop.activation.activate_behind(hwnd);
+            self.desktop.activation.activate_behind(noted);
         } else {
-            self.desktop.activation.activate(hwnd);
+            self.desktop.activation.activate(noted);
         }
     }
 }
@@ -134,14 +157,15 @@ fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 番号 0 で、別のスレッドのウィンドウが前面へ来る途中か、このアプリのウィンドウが前面でなければ `Unsupported`
-/// - 後: このプロセスの番号 `id` のスレッド。無ければ `None` @test(sake::guests threadinfo::the_default_host_matches_windows)
+/// - 後: このプロセスの番号 `id` のスレッド。無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None` @test(sake::guests threadinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Option<ThreadId>, End>)]
 fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
     const API: &str = "GetGUIThreadInfo";
     if id != 0 {
-        return Ok(ctx.core().threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread));
+        let found = ctx.core().threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread);
+        return Ok(found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some()));
     }
     let activation = &ctx.dll().desktop.activation;
     if activation.coming().is_some() {
@@ -184,13 +208,16 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (u32, u32)) -> R
 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`Popups::last`] (持ち主のあるウィンドウと子は自分)。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests lastpopup::the_default_host_matches_windows) @test(sake::guests guiinfo::the_default_host_matches_windows)
+/// - 後: [`Popups::last`] (持ち主のあるウィンドウと子とデスクトップは自分)。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests lastpopup::the_default_host_matches_windows) @test(sake::guests guiinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_last_active_popup(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    if hwnd == super::desktop::DESKTOP {
+        return Ok(Reply::Return(hwnd));
+    }
     if let Err(reply) = super::api::window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);
     }

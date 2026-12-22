@@ -156,7 +156,7 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (u32, u32)) -> Result<Reply,
 /// - 拒む: `thread` に途中の列挙が無ければ `End`
 /// - 後: 呼び返しが 0 なら列挙を終えて FALSE、他は次のウィンドウへ。次が無ければ呼び返しの答え @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 途中の列挙が無いと分かって止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, u32) -> Result<Reply, End>)]

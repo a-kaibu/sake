@@ -9027,15 +9027,15 @@ verified = ["menuradio.golden: radio.command, radio.position, radio.again, radio
 [[api]]
 module = "user32"
 name = "ChildWindowFromPoint"
-contract = "親のクライアントの座標の点を含む最初の子 (隠れた子・無効の子も)、無ければ親、点が親のクライアントの外なら NULL。最後のエラーは変えず、子へ何も送らない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
-unsupported = []
-verified = ["winpoint.golden: (plain の列)", "realpoint.golden: plain"]
+contract = "親のクライアントの座標の点を含む最初の子 (隠れた子・無効の子も)、無ければ親、点が親のクライアントの外なら NULL。最後のエラーは変えず、子へ何も送らない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。デスクトップの画面の外の点は 0。"
+unsupported = ["User32Case::PointOnDesktop"]
+verified = ["deskinfo.golden: point", "winpoint.golden: (plain の列)", "realpoint.golden: plain"]
 
 [[api]]
 module = "user32"
 name = "ChildWindowFromPointEx"
-contract = "ChildWindowFromPoint の探索で、CWP_SKIPINVISIBLE は WS_VISIBLE の無い子、CWP_SKIPDISABLED は WS_DISABLED の子、CWP_SKIPTRANSPARENT は WS_EX_TRANSPARENT の子を飛ばす。他のビットは見ない。"
-unsupported = []
+contract = "ChildWindowFromPoint の探索で、CWP_SKIPINVISIBLE は WS_VISIBLE の無い子、CWP_SKIPDISABLED は WS_DISABLED の子、CWP_SKIPTRANSPARENT は WS_EX_TRANSPARENT の子を飛ばす。他のビットは見ない。デスクトップの画面の外の点は 0。"
+unsupported = ["User32Case::PointOnDesktop"]
 verified = ["winpoint.golden: (flags の列)"]
 
 [[api]]
@@ -9597,7 +9597,7 @@ verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindo
 [[api]]
 module = "user32"
 name = "GetGUIThreadInfo"
-contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
+contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
 unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
 verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
 
@@ -9660,9 +9660,9 @@ verified = ["keyboard.golden: type.0, type.1, type.2, type.3, type.minus, type.b
 [[api]]
 module = "user32"
 name = "GetLastActivePopup"
-contract = "持ち主を辿った一番上のウィンドウには、その下で最後に活性だったウィンドウ (壊れればその持ち主)、他のウィンドウと子には自分。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
+contract = "持ち主を辿った一番上のウィンドウには、その下で最後に活性だったウィンドウ (壊れればその持ち主)、他のウィンドウと子には自分。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。デスクトップは自分。"
 unsupported = []
-verified = ["lastpopup.golden: hidden, nested.active, nested.gone, popup.active, popup.gone, popup.again, top.gone, lost, null", "guiinfo.golden: (last の列)"]
+verified = ["deskinfo.golden: popup", "lastpopup.golden: hidden, nested.active, nested.gone, popup.active, popup.gone, popup.again, top.gone, lost, null", "guiinfo.golden: (last の列)"]
 
 [[api]]
 module = "user32"
@@ -9807,9 +9807,9 @@ verified = ["dialog.golden: owner", "ownedpop.golden: popup parent, owner parent
 [[api]]
 module = "user32"
 name = "GetWindowInfo"
-contract = "ウィンドウとクライアントの長方形、様式、拡張の様式 (WS_VISIBLE なら 0x800、子でなければさらに 0x20000000 を足す)、活性の印、枠の幅、クラスのアトム、版 0x0500 を cbSize の後ろへ書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+contract = "ウィンドウとクライアントの長方形、様式、拡張の様式 (WS_VISIBLE なら 0x800、子でなければさらに 0x20000000 を足す)、活性の印、枠の幅、クラスのアトム、版 0x0500 を cbSize の後ろへ書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。デスクトップは画面の全体の長方形と枠の幅 0、アトム 0x8001。"
 unsupported = []
-verified = ["wininfo.golden: info, info.size", "infostyle.golden: veiled.before, veiled.shown, inner.under_hidden", "guiinfo.golden: (style・ex・status の列)"]
+verified = ["deskinfo.golden: info", "wininfo.golden: info, info.size", "infostyle.golden: veiled.before, veiled.shown, inner.under_hidden", "guiinfo.golden: (style・ex・status の列)"]
 
 [[api]]
 module = "user32"
@@ -9849,9 +9849,9 @@ verified = ["wndthread.golden: own, own.null_process, other, gone, bogus, null"]
 [[api]]
 module = "user32"
 name = "GetWindowWord"
-contract = "追加のバイトの位置から 2 バイトの語、GWL_USERDATA は利用者の値の下の語。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::ControlExtraBytes"]
-verified = ["wininfo.golden: index, window.gone, userdata"]
+contract = "追加のバイトの位置から 2 バイトの語、GWL_USERDATA は利用者の値の下の語。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。デスクトップの 0 以上の位置は 0。"
+unsupported = ["User32Case::UnmeasuredDesktopLong", "User32Case::ControlExtraBytes"]
+verified = ["deskinfo.golden: word.get, word.wild", "wininfo.golden: index, window.gone, userdata"]
 
 [[api]]
 module = "user32"
@@ -9975,9 +9975,9 @@ verified = ["bootdlg.golden: isdialog"]
 [[api]]
 module = "user32"
 name = "IsHungAppWindow"
-contract = "ウィンドウのスレッドが列を最後に読んでから 5 秒を過ぎれば TRUE。GetMessageA・PeekMessageA (空でも)・WaitMessage・MsgWaitForMultipleObjects が読み、列を待っている間は FALSE。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+contract = "ウィンドウのスレッドが列を最後に読んでから 5 秒を過ぎれば TRUE。GetMessageA・PeekMessageA (空でも)・WaitMessage・MsgWaitForMultipleObjects が読み、列を待っている間は FALSE。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。デスクトップは FALSE。"
 unsupported = ["User32Case::HungAfterQuietPeeks"]
-verified = ["hungwin.golden: 4000, 6500, 9000, own"]
+verified = ["deskinfo.golden: hung", "hungwin.golden: 4000, 6500, 9000, own"]
 
 [[api]]
 module = "user32"
@@ -10306,21 +10306,21 @@ verified = ["cursor.golden: pt.inside, pt.left_top, pt.right, pt.bottom, pt.left
 [[api]]
 module = "user32"
 name = "RealChildWindowFromPoint"
-contract = "ChildWindowFromPoint の探索で、WS_VISIBLE の無い子を飛ばし、枠のボタン (BS_GROUPBOX) は点を含む他の子が無いときだけ、重なれば Z 順の一番下のものを答えにする。子へは何も送らない。"
-unsupported = []
-verified = ["winpoint.golden: (real の列)", "realpoint.golden: over, glass, right, veiled, none, outside, left_clear, both_clear, glass_clear, inner_clear, parent_clear", "dlgpoint.golden: item"]
+contract = "ChildWindowFromPoint の探索で、WS_VISIBLE の無い子を飛ばし、枠のボタン (BS_GROUPBOX) は点を含む他の子が無いときだけ、重なれば Z 順の一番下のものを答えにする。子へは何も送らない。デスクトップの画面の外の点は 0。"
+unsupported = ["User32Case::PointOnDesktop"]
+verified = ["deskinfo.golden: real", "winpoint.golden: (real の列)", "realpoint.golden: over, glass, right, veiled, none, outside, left_clear, both_clear, glass_clear, inner_clear, parent_clear", "dlgpoint.golden: item"]
 
 [[api]]
 module = "user32"
 name = "RealGetWindowClassA"
-contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 バイトまで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら終わりの 0 だけを書いて ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 バイトまで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら終わりの 0 だけを書いて ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。デスクトップは #32769。"
 unsupported = ["User32Case::WideClassName"]
-verified = ["wininfo.golden: real.ansi", "dlgpoint.golden: dialog, inner"]
+verified = ["deskinfo.golden: class", "wininfo.golden: real.ansi", "dlgpoint.golden: dialog, inner"]
 
 [[api]]
 module = "user32"
 name = "RealGetWindowClassW"
-contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 文字まで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら何も書かず ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+contract = "クラスの名前 (システムのコントロールはその登録した名前) を、大きさ -1 文字まで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら何も書かず ERROR_INSUFFICIENT_BUFFER で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。デスクトップは #32769。"
 unsupported = ["User32Case::WideClassName"]
 verified = ["wininfo.golden: real.wide", "dlgpoint.golden: dialog, inner"]
 
@@ -10638,9 +10638,9 @@ verified = ["sdlwindow.golden: settext", "editchild.golden: settext, text, text.
 [[api]]
 module = "user32"
 name = "SetWindowWord"
-contract = "GetWindowWord の語を値の下の 16 ビットに替えて前の語を返す。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::ControlExtraBytes"]
-verified = ["wininfo.golden: index, window.gone, userdata"]
+contract = "GetWindowWord の語を値の下の 16 ビットに替えて前の語を返す。最後のエラーは変えない。他の位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は様式の下の語を、メッセージを送らずに替える。デスクトップの 0 以上の位置は ERROR_ACCESS_DENIED で 0。"
+unsupported = ["User32Case::UnmeasuredDesktopLong", "User32Case::ControlStyleWord", "User32Case::ControlExtraBytes"]
+verified = ["deskinfo.golden: word.set", "styleword.golden: (全ての行)", "wininfo.golden: index, window.gone, userdata"]
 
 [[api]]
 module = "user32"
@@ -10972,7 +10972,7 @@ verified = ["mcierror.golden: code, missing, missing.error, none, device, game, 
 module = "winmm"
 name = "mciSendCommandA"
 contract = "動画の装置 (mpegvideo) を一つ扱う。MCI_OPEN (種類と名前) はファイルを読んで番号 1 を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
-unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
+unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::ChildOfChild", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
 verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close"]
 
 [[api]]

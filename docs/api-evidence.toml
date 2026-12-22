@@ -2832,6 +2832,11 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
+apis = ["user32!EnumChildWindows"]
+clauses = []
+kani = "user_child_enum_reach"
+
+[[check]]
 apis = ["user32!EnumDisplaySettingsA"]
 clauses = []
 kani = "user_display_settings"
@@ -3037,6 +3042,11 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
+apis = ["user32!GetTopWindow"]
+clauses = []
+kani = "user_top_child"
+
+[[check]]
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
@@ -3108,6 +3118,11 @@ apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumeric
 clauses = []
 kani = "user_char_kinds"
 domain = "全ての文字の種類の印での答え。種類の表とコードページの表の引き方を除く"
+
+[[check]]
+apis = ["user32!IsChild"]
+clauses = []
+kani = "user_child_climb"
 
 [[check]]
 apis = ["user32!IsDialogMessageA"]

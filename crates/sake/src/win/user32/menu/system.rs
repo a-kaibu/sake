@@ -17,7 +17,7 @@
 //!   GetClassInfoA から見える。どちらも最後のエラーは変えない (guest/classstyle.golden)。
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
-//! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
+//! GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、SetClassLongA の無いウィンドウ、無いメニュー) は `Unsupported`。
 
 use std::num::NonZeroU32;
 

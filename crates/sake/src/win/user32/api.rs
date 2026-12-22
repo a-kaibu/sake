@@ -110,7 +110,7 @@ const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
 const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
 const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
 const GWL_ID: u32 = (-12i32).cast_unsigned();
-const GWL_STYLE: u32 = (-16i32).cast_unsigned();
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// システムのウィンドウクラスの名前 (大文字)。

@@ -4,6 +4,7 @@ use super::activation::Activation;
 use super::keys;
 use super::scans::{Scans, dik};
 use crate::host::{Scan, Vk};
+use crate::win::user32::threadinfo::Popups;
 use crate::win::user32::{Hwnd, Point};
 
 /// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。
@@ -16,6 +17,7 @@ fn user_activation_changes() {
     for _ in 0..3 {
         let before = activation.clone();
         let hwnd = Hwnd(kani::any());
+        let noted = Popups::default().activated(hwnd, hwnd);
         match kani::any::<u8>() {
             0 => {
                 let focused: bool = kani::any();
@@ -23,11 +25,11 @@ fn user_activation_changes() {
                 assert_eq!((activation.focused(), activation.active(), activation.behind()), (focused, before.active(), before.behind()));
             }
             1 => {
-                activation.activate(hwnd);
+                activation.activate(noted);
                 assert_eq!((activation.active(), activation.behind()), (Some(hwnd), false));
             }
             2 => {
-                activation.activate_behind(hwnd);
+                activation.activate_behind(noted);
                 assert_eq!((activation.active(), activation.behind()), (Some(hwnd), true));
             }
             3 => {
