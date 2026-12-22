@@ -1,6 +1,6 @@
-//! COM の仮想関数の表 (crates/sake/src/win/{ddraw,d3d9,dxgi,d3d11}/vtables.rs とその下) の約束:
+//! COM の仮想関数の表 (crates/sake/src/win/{ddraw,d3d8,d3d9,dxgi,d3d11}/vtables.rs とその下) の約束:
 //!
-//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・
+//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/d3d8.h・guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・
 //!   guest/wmi.h・guest/wasapi.h の番号の列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
 //! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
 //! - 表はどれも crates/sake/src/win/ole32/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
@@ -13,6 +13,10 @@ pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 pub(crate) const COM_RS: &str = "crates/sake/src/win/ole32/com.rs";
 /// ゲストのヘッダ。
 pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
+/// Direct3D 8 の仮想関数の表。
+const D3D8_VTABLES_RS: &str = "crates/sake/src/win/d3d8/vtables.rs";
+/// Direct3D 8 のゲストのヘッダ。
+const D3D8_H: &str = "guest/d3d8.h";
 /// Direct3D 9 の仮想関数の表。
 const D3D9_VTABLES_RS: &str = "crates/sake/src/win/d3d9/vtables.rs";
 /// Direct3D 9 のゲストのヘッダ。
@@ -36,8 +40,9 @@ const WASAPI_VTABLES_RS: &str = "crates/sake/src/win/winmm/wasapi/vtables.rs";
 /// WASAPI のゲストのヘッダ。
 const WASAPI_H: &str = "guest/wasapi.h";
 /// 表とヘッダの組: (表のファイル、一覧での表の道、ヘッダ)。
-const PAIRS: [(&[&str], &str, &str); 6] = [
+const PAIRS: [(&[&str], &str, &str); 7] = [
     (&[VTABLES_RS], "&crate::win::ddraw::vtables::", DDRAW_H),
+    (&[D3D8_VTABLES_RS], "&crate::win::d3d8::vtables::", D3D8_H),
     (&[D3D9_VTABLES_RS], "&crate::win::d3d9::vtables::", D3D9_H),
     (&[DXGI_VTABLES_RS], "&crate::win::dxgi::vtables::", DXGI_H),
     (&[D3D11_VTABLES_RS, D3D11_CONTEXT_RS], "&crate::win::d3d11::vtables::", D3D11_H),
@@ -209,7 +214,7 @@ pub(crate) fn offset_reader(repo: &mut Repo) {
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・guest/wmi.h・guest/wasapi.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・guest/wmi.h・guest/wasapi.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -229,6 +234,11 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(WMI_H, |text| text.replacen("    ROWS_RESET,\n", "", 1)),
         |repo| repo.edit(WASAPI_VTABLES_RS, |text| text.replacen("\"IAudioClient::Stop\"", "\"IAudioClient::Start\"", 1)),
         |repo| repo.edit(WASAPI_H, |text| text.replacen("    CLIENT_STOP,\n", "", 1)),
+        |repo| repo.edit(D3D8_VTABLES_RS, |text| {
+            text.replacen("        Slot::Missing(\"IDirect3DDevice8::DrawRectPatch\"),\n        Slot::Missing(\"IDirect3DDevice8::DrawTriPatch\"),\n", "        Slot::Missing(\"IDirect3DDevice8::DrawTriPatch\"),\n        Slot::Missing(\"IDirect3DDevice8::DrawRectPatch\"),\n", 1)
+        }),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,\n", "", 1)),
+        |repo| repo.edit(D3D8_H, |text| text.replacen("    TEXTURE8_LOCK_RECT,\n", "", 1)),
         |repo| repo.edit(D3D9_VTABLES_RS, |text| {
             text.replacen("        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n", "        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n", 1)
         }),

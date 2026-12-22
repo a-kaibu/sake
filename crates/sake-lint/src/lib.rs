@@ -26,6 +26,7 @@ mod doc;
 mod dup;
 mod evidence;
 mod exceptions;
+mod artifacts;
 mod fast;
 mod guest;
 mod guests;
@@ -50,12 +51,15 @@ mod outputs;
 mod leftovers;
 mod disk_changes;
 mod child_uses;
+mod declared_once;
 mod owned;
 mod owners;
 mod mutants;
 mod pins;
 mod reclaim;
 mod x87;
+mod proof_vtables;
+mod flux_arms;
 mod flux_ice;
 mod api_shadow;
 mod machine_ids;
@@ -72,6 +76,7 @@ mod gdiplus;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;
+mod ported;
 mod rounding;
 mod absent_dll;
 mod block_limit;
@@ -100,8 +105,10 @@ mod parked_swapped;
 mod windows_fields;
 mod crt;
 mod test_build;
+mod sst;
 mod testfloat;
 mod license;
+mod linux_abi;
 mod lints;
 mod syntax;
 mod node;
@@ -133,6 +140,8 @@ pub use self::rules::RULES;
 pub struct Repo {
     // 自己試験は一箇所を壊すごとに Repo を複製する。未変更の本文は全てのスレッドで共有する。
     files: BTreeMap<String, std::sync::Arc<str>>,
+    /// 中身が実行ファイル (PE・ELF・Wasm) か書庫 (zip・gzip) のファイルのパス。
+    pub(crate) artifacts: Vec<String>,
 }
 
 /// 読まないディレクトリ (生成物と外から取ってきたもの)。
@@ -172,6 +181,8 @@ impl Repo {
             } else if leftovers::packaged(&path) {
                 // 中身は文字でないので読まず、置いてあることだけを規則に見せる。
                 self.files.insert(path, "".into());
+            } else if artifacts::is_artifact(&std::fs::read(entry.path())?) {
+                self.artifacts.push(path);
             }
         }
         Ok(())

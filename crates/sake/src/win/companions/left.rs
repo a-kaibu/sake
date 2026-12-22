@@ -90,8 +90,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
-        // d3dx9_35 は Windows に付かない DLL で、808 に無い。sake の表は互換層だけの関数。
-        Dll::D3dx9 | Dll::Sake => Left::Unmeasured,
+        // d3d8 は loadpairs で測った 35 個に無い。d3dx9_35 は Windows に付かない DLL で、808 に無い。sake の表は互換層だけの関数。
+        Dll::D3d8 | Dll::D3dx9 | Dll::Sake => Left::Unmeasured,
     }
 }
 

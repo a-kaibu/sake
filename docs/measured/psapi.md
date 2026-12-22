@@ -9,9 +9,9 @@ CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置
 - 成功は最後のエラーを変えない。NULL のプロセスは FALSE と ERROR_INVALID_HANDLE。
 - 先頭は実行ファイル、ntdll、kernel32 で、その後の並びは走らせるたびに変わる。
 
-## export の名前 (guest/exportsnet.golden)
+## export の名前 (guest/exportsdev.golden)
 
-psapi.dll は 27 個の名前を export する。ws2_32.dll・winhttp.dll・hid.dll の名前も同じゲストで測った。
+psapi.dll は 27 個の名前を export する。hid.dll の名前も同じゲストで測った。
 
 ## 一緒に読み込まれる DLL (808、2026-12-22、体験版 35b2)
 

@@ -49,17 +49,6 @@ impl WinError {
         WinError(code)
     }
 
-    /// ゲストが最後のエラーとして渡した番号 (WSASetLastError)。
-    ///
-    /// # 契約
-    /// - 後: 番号が `code` @test(sake::guests sockopen::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストは u32 の全ての値を渡せる
-    #[flux_rs::sig(fn(u32) -> WinError)]
-    pub(in crate::win) const fn of_guest(code: u32) -> WinError {
-        WinError(code)
-    }
-
     /// 番号 (`GetLastError` がゲストへ返す値)。
     ///
     /// # 契約
@@ -140,6 +129,16 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalizeW の長すぎるパス、guest/pathcanon.golden)
     pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
+    /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
+    pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
+    /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
+    pub const BAD_FLAGS: WinError = WinError(0x8009_0009);
+    /// NTE_BAD_PROV_TYPE (範囲の外の提供者の種類、guest/cryptw.golden)
+    pub const BAD_PROV_TYPE: WinError = WinError(0x8009_0014);
+    /// NTE_PROV_TYPE_NOT_DEF (既定の提供者の無い種類、guest/cryptw.golden)
+    pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
+    /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)
+    pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -262,7 +261,7 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
-    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null)
+    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);

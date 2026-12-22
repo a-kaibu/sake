@@ -31,6 +31,7 @@ crt-ledger	意味
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
+declared-once	体裁	同じファイルで同じ module の宣言と同じ use を二度書かない
 disk-changes-noted	意味	
 dll-layout	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
@@ -41,6 +42,7 @@ fast-path-calls	意味
 file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	
+flux-arms	意味	
 flux-ice	意味	
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
@@ -73,6 +75,7 @@ link-sets	意味
 link-table-owner	意味	
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
+linux-abi-contained	意味	
 machine-ids	方針	公開のリポジトリに、測った人の機械の装置を書かない
 measured-tables	意味	
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
@@ -82,6 +85,7 @@ mmx-in-tier	意味
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
+no-artifacts	意味	
 no-bulk-copies	番人	Window と Image は Clone を持たない。規則は Clone を足すことと矩形の外を写すことを止める
 no-local-allow	方針	lint を黙らせない
 no-pie-bins	意味	
@@ -98,7 +102,9 @@ parked-swapped	番人	休んでいるプロセスの状態 Parked の欄は exch
 path-grid	意味	
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
+ported-measured	意味	
 proofs-listed	意味	
+proofs-vtables	意味	
 query-scan	意味	
 quiet-ended	意味	
 replay-complete	意味	
@@ -108,11 +114,13 @@ rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
+shared-api-names	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
+sst-compares	意味	
 surface-caps	番人	ddraw の Surface::caps と memory.rs の Memory・Shape。規則は面の性質を数で書くことを止める
 teb-offsets	意味	
 test-budget	方針	試験の上限
@@ -134,5 +142,6 @@ user-queue-writes	番人	列への書き込みは msg::queue。規則はその�
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 weekly-checks	方針	週次の検査
+window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	

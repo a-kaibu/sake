@@ -3,6 +3,7 @@
 cases! {
     /// ole32 の、扱わない使い方。
     Ole32Case, Ole32 {
+        HeapExhausted = "GUID の文字列を置けないヒープ",
         InitCountExhausted = "尽きた初期化の回数",
         KeepOnRelease = "fDeleteOnRelease が FALSE",
         LongClassText = "256 単位より長いクラスの文字列",
@@ -15,7 +16,6 @@ cases! {
         OleUninitializeWithoutOle = "OLE を初期化していないで COM を初期化しているスレッドの OleUninitialize",
         OtherInitFlags = "測っていない CoInitializeEx の旗",
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
-        ReallocToZero = "ブロックの大きさ 0 への Realloc",
         ReservedGivenToEx = "CoInitializeEx の NULL でない予約の引数",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
         SingleOnMultiThread = "複数のスレッドのアパートメントのスレッドの CoInitialize か OleInitialize",

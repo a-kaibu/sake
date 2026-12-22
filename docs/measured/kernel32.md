@@ -220,6 +220,15 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
 
+## OutputDebugStringW (guest/dbgstrw.golden・dbgstrv.golden、808、2026-12-21、体験版 9e38)
+
+- デバッガの付いていないプロセスでは、普通の文字列・空の文字列・NULL・4 KiB より長い文字列のどれでも最後のエラーを変えずに戻り、FS:[0] の連なりのハンドラは例外を見ない。
+- 終わりの 0 まで読めない文字列は、呼び出し元の連なりのハンドラが 0xC0000005 (読み、読めないアドレス) を見る。
+- ベクタ化されたハンドラは例外を二つ見る (続けて起きる)。0x4001000A は旗 0・引数 4 つで、終わりの 0 を含む単位の数、渡した文字列の番地、ANSI にしたバイトの数 (終わりの 0 を含む。U+3055 U+3051 と改行は 4 単位で 6)、ANSI の番地。
+  0x40010006 は旗 0・引数 2 つで、ANSI のバイトの数と番地。NULL は長さ 1 の空の文字列で、番地は NULL でない。
+- 一つ目のハンドラから順に一つ目の例外、続けて二つ目の例外を見る (guest/dbgstrv.golden、CI の windows-2025、2026-12-22)。二つの例外の ANSI の番地は同じ。呼び出し元の FS:[0] の連なりのハンドラは呼ばれない。
+  ハンドラの中の最後のエラーは呼ぶ前のまま。続けると答えると続ける時のハンドラが呼ばれて関数が戻り、一つ目に答えれば二つ目は起きない。どの場合も最後のエラーは変わらない。
+
 ## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
 
 - VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない
@@ -290,6 +299,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 
 - 答えは測った 20 の ASCII の組の全てで CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値と同じ: 小文字は大文字より前 (a < A)、ハイフンとアポストロフィは後ろに回り (a-b > ab)、空白は前 (a b < ab)。
 - プロセスで最初の lstrcmpA だけが最後のエラーを 0 にする。NULL は空の列より前、両方 NULL は 0 で、どれも最後のエラーは ERROR_INVALID_PARAMETER。
+
+## lstrcmpW・lstrcmpiW・lstrlenW (guest/cmpw.golden、808 の日本語版 Windows、2026-12-21、体験版 9e38)
+
+- lstrcmpW・lstrcmpiW の順と答えと最後のエラーは、同じ文字の lstrcmpA・lstrcmpiA と全ての組で同じ。NULL の決まりと、プロセスで最初の比べる呼び出しが最後のエラーを 0 にすることも同じ。
+- lstrlenW は終わりの 0 がページの終わりを越えて読めなければ 0 を返す。NULL も 0。どちらも最後のエラーを変えない。
 
 ## lstrcpyW (guest/lstrw.golden、808、2026-12-21)
 

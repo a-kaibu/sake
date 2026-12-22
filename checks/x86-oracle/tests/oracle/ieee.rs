@@ -7,7 +7,7 @@
 use std::arch::asm;
 
 use sake_cpu::f80::{Exceptions, Rounding};
-use sake_cpu::ieee::{self, Ieee, Mode, Size};
+use sake_cpu::ieee::{self, Ieee, IntWidth, Mode, Size};
 
 /// 一つの演算の試行の数 (丸め方ごと)。
 const CASES: u32 = 200_000;
@@ -350,8 +350,8 @@ fn integer_conversions_match_the_cpu() {
                     (Size::Double, false) => cvtsd2si(a, mxcsr(mode)),
                     (Size::Double, true) => cvttsd2si(a, mxcsr(mode)),
                 };
-                let ours = ieee::to_int(size, a, mode, truncate);
-                if (cpu.0, flags(cpu.1)) != ours {
+                let ours = ieee::to_int(size, a, mode, truncate, IntWidth::Dword);
+                if (u64::from(cpu.0), flags(cpu.1)) != ours {
                     failures.push(format!("to_int {size:?} truncate={truncate} {mode:?} a={a:#x}: CPU {:#x} {:?}、ieee {:#x} {:?}", cpu.0, flags(cpu.1), ours.0, ours.1));
                 }
             }

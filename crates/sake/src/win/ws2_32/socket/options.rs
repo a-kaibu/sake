@@ -1,5 +1,4 @@
-//! ソケットの設定と名前と、バイトの並びと最後のエラー (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`・`getsockname`・
-//! `getpeername`・`htons`・`ntohs`・`WSASetLastError`)。
+//! ソケットの設定と名前 (ws2_32 の `setsockopt`・`getsockopt`・`ioctlsocket`・`getsockname`・`getpeername`)。
 //!
 //! Windows 実機 (guest/sockopen.golden・sockend.golden) で測った規則:
 //! - TCP_NODELAY は一バイトの値で、読むと 1 バイトだけを書いて長さを 1 にする。入れるときは初めのバイトだけを見る。UDP のソケットは
@@ -24,14 +23,11 @@ use super::{Kind, SOCKET_ERROR, Socket, SocketKey, find};
 mod proofs;
 
 /// 設定と名前の関数。
-pub static APIS: [Api; 8] = [
-    api!(Ws2_32, "WSASetLastError", wsa_set_last_error),
+pub static APIS: [Api; 5] = [
     api!(Ws2_32, "getpeername", getpeername),
     api!(Ws2_32, "getsockname", getsockname),
     api!(Ws2_32, "getsockopt", getsockopt),
-    api!(Ws2_32, "htons", swap_short),
     api!(Ws2_32, "ioctlsocket", ioctlsocket),
-    api!(Ws2_32, "ntohs", swap_short),
     api!(Ws2_32, "setsockopt", setsockopt),
 ];
 
@@ -251,43 +247,4 @@ fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (u32, Va, Va)) -> 
 fn getpeername(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (u32, Va, Va)) -> Result<Reply, End> {
     let error = find(ctx, "getpeername", socket)?.err().unwrap_or(WinError::WSA_NOT_CONNECTED);
     ctx.fail(error, SOCKET_ERROR)
-}
-
-/// `htons(値)` と `ntohs(値)`。
-///
-/// # 契約
-/// - 後: 下位の 16 ビットの二つのバイトを入れ替えた値。最後のエラーは変えない @kani(ws2_option_answers) @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 拒む: なし
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (入れ替えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(swapped(value)))
-}
-
-/// 下位の 16 ビットの二つのバイトを入れ替えた値。
-///
-/// # 契約
-/// - 後: 上位の 16 ビットは 0 @kani(ws2_option_answers)
-///
-/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> u32)]
-const fn swapped(value: u32) -> u32 {
-    let [low, high, _, _] = value.to_le_bytes();
-    u32::from_le_bytes([high, low, 0, 0])
-}
-
-/// `WSASetLastError(値)`。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ End
-/// - 後: GetLastError と WSAGetLastError が `error` を返す @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (u32,)) -> Result<Reply, End> {
-    ctx.fail(WinError::of_guest(error), 0)
 }

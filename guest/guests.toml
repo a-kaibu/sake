@@ -3144,8 +3144,16 @@ about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "exportsdev"
+about = "hid.dll・psapi.dll が export する名前を全て書くゲスト (`guest/exportsdev.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsnet"
-about = "ws2_32.dll・winhttp.dll・hid.dll・psapi.dll が export する名前を全て書くゲスト (`guest/exportsnet.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+about = "通信と暗号の DLL (ws2_32・wsock32・wininet・winhttp・crypt32・bcrypt) が export する名前を全て書くゲスト (`guest/exportsnet.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
 own = true
 measured_only = true
@@ -3813,3 +3821,194 @@ name = "clipboard2"
 about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadiconw"
+about = "LoadIconW・LoadCursorW が A の版と同じハンドルと最後のエラーを返すことを確かめるゲスト (`guest/loadiconw.c`、資源は `guest/loadiconw.rc`)。"
+golden = true
+
+[[guest]]
+name = "widewin"
+about = "W のクラスとウィンドウを体験版 9e38 と同じ順に作って見せるゲスト (`guest/widewin.c`、資源は `guest/widewin.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classdc"
+about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d8caps"
+about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d8caps.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8init"
+about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8lock"
+about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8reset"
+about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8state"
+about = "Direct3D 8 の装置の状態・状態の塊・シェーダーの番号・頂点の流れを使うゲスト (`guest/d3d8state.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipblend"
+about = "GDI+ の線のグラデーションの筆の混ぜ方を読み書きする関数を、並びの長さ・端の位置・頂の場所の格子に通すゲスト (`guest/gdipblend.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbrush"
+about = "GDI+ の一色の筆と網かけの筆 (GpBrush) の 10 個の関数を、色と形の番号の格子に通すゲスト (`guest/gdipbrush.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipcap"
+about = "GDI+ の線の端 (GpCustomLineCap・GpAdjustableArrowCap) の 23 個の関数を、道の形と値の格子に通すゲスト (`guest/gdipcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfmt"
+about = "GDI+ の文字の並べ方 (GpStringFormat) の 22 個の関数を、番号の境・タブの位置・測る範囲の数の格子に通すゲスト (`guest/gdipfmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipline"
+about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippath"
+about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippen"
+about = "GDI+ のペン (GpPen)・領域 (GpRegion) を作る関数と消す関数と、GdipAlloc・GdipFree を、単位の番号・長方形・大きさの格子に通すゲスト (`guest/gdippen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgblend"
+about = "GDI+ の道のグラデーションの筆の混ぜ方を読み書きする関数を、並びの長さ・端の位置・頂の場所の格子に通すゲスト (`guest/gdippgblend.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgrad"
+about = "GDI+ の道のグラデーションの筆 (GpPathGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点の並び・色・行列の格子に通すゲスト (`guest/gdippgrad.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d7twice"
+about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わせるゲスト (`guest/d3d7twice.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7halcopy"
+about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "exportsdi"
+about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "ddhold"
+about = "DirectDraw の本体から作った面・クリッパ・色表・装置・頂点バッファが、本体のインターフェイスの参照をいくつ持つかのゲスト (`guest/ddhold.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "netaddr"
+about = "ws2_32 のバイト順と IPv4 の住所の文字列 (htonl・htons・ntohl・ntohs・inet_addr・inet_ntoa) と WSASetLastError を格子で問うゲスト (`guest/netaddr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "guidtext"
+about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysmenustyle"
+about = "様式ごとのシステムメニューの項目を確かめるゲスト (`guest/sysmenustyle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monitorw"
+about = "GetMonitorInfoW の cbSize と装置名を確かめるゲスト (`guest/monitorw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showsized"
+about = "大きさを変えて活性になった後に SW_SHOWDEFAULT で見せるウィンドウを確かめるゲスト (`guest/showsized.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptmd5"
+about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wsprintfw"
+about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cmpw"
+about = "lstrcmpW・lstrcmpiW・lstrlenW を確かめるゲスト (`guest/cmpw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dbgstrv"
+about = "ベクタ化されたハンドラが見る OutputDebugStringW の二つの例外と、続けると答えたときを確かめるゲスト (`guest/dbgstrv.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dbgstrw"
+about = "デバッガの付いていないプロセスの OutputDebugStringW を確かめるゲスト (`guest/dbgstrw.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "crypta"
+about = "暗号のサービスの SHA-1 と乱数 (CryptAcquireContextA・CryptGenRandom) を確かめるゲスト (`guest/crypta.c`)。"
+golden = true
+
+[[guest]]
+name = "cryptw"
+about = "暗号のサービスの無い提供者と知らない旗の答えを確かめるゲスト (`guest/cryptw.c`)。"
+golden = true

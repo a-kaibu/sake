@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 86] = [
+pub static INTERFACES: [&Interface; 96] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -117,6 +117,16 @@ pub static INTERFACES: [&Interface; 86] = [
     &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
     &crate::win::winmm::wasapi::vtables::IUNKNOWN,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::d3d8::vtables::IDIRECT3D8,
+    &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
+    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,
+    &crate::win::d3d8::vtables::IDIRECT3DTEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUMETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DCUBETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVERTEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DINDEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DSURFACE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUME8,
     &crate::win::d3d9::vtables::IDIRECT3D9,
     &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,

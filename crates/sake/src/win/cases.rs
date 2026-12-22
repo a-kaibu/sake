@@ -40,6 +40,7 @@ pub use super::shcore::cases::ShcoreCase;
 pub use super::psapi::cases::PsapiCase;
 pub use super::winhttp::cases::WinhttpCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
@@ -177,6 +178,8 @@ pub enum Case {
     Shlwapi(ShlwapiCase),
     /// usp10 の使い方。
     Usp10(Usp10Case),
+    /// d3d8 の使い方。
+    D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
     /// msacm32 の使い方。

@@ -9,9 +9,14 @@ CoInitializeEx@8
 CoSetProxyBlanket@32
 CoTaskMemAlloc@4
 CoTaskMemFree@4
+CoTaskMemRealloc@8
 CoUninitialize@0
 CreateStreamOnHGlobal@12
+IIDFromString@8
+IsEqualGUID@8
 OleInitialize@4
 OleUninitialize@0
 PropVariantClear@4
+StringFromCLSID@8
 StringFromGUID2@12
+StringFromIID@8

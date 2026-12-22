@@ -1,6 +1,6 @@
-//! ソケットの設定の答え (`option_of`・`got`・`swapped`) の性質。Windows 実機との照合は guest/sockopen.c・sockend.c の縦断試験。
+//! ソケットの設定の答え (`option_of`・`got`) の性質。Windows 実機との照合は guest/sockopen.c・sockend.c の縦断試験。
 
-use super::{Got, Kind, SocketOption, got, option_of, swapped};
+use super::{Got, Kind, SocketOption, got, option_of};
 
 /// 全ての長さで、値を書くのは入れ物に収まるときだけで、入れ替えは二度で元の 16 ビットに戻る。
 #[kani::proof]
@@ -21,7 +21,4 @@ fn ws2_option_answers() {
             }
         }
     }
-    let value: u32 = kani::any();
-    assert_eq!(swapped(swapped(value)), value & 0xFFFF);
-    assert_eq!(swapped(0x1234), 0x3412);
 }
