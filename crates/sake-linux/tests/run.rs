@@ -1,0 +1,116 @@
+//! 本物の Linux と比べる代わりに、決まった答えで確かめる試験 (どの機械でも走る)。
+
+use sake::host::StorageError;
+use sake::run::Reference;
+use sake_host_fake::{Behavior, FakeHost};
+use sake_linux::end::{Case, End, Unsupported};
+use sake_linux::input::Input;
+use sake_linux::run::{Options, Outcome, run};
+use sake_linux::stack::{Contents, Identity};
+use sake_testkit::linux;
+
+/// 既定のホストの上で、引数の無い `exe` を実行した結果と標準出力。
+fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
+    let mut host = FakeHost::new(Behavior::default());
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity, random: [0; 16] };
+    let outcome = run(&mut host, input, &mut Reference, exe, contents, options);
+    (outcome, host.stdout().to_vec())
+}
+
+/// 小分けに届き、`fails` なら最後に失敗する入力。
+struct Pieces {
+    left: Vec<Vec<u8>>,
+    fails: bool,
+}
+
+impl Input for Pieces {
+    fn arrived(&mut self) -> Result<&[u8], StorageError> {
+        match self.left.first() {
+            None if self.fails => Err(StorageError::AccessDenied),
+            None => Ok(&[]),
+            Some(piece) => Ok(piece),
+        }
+    }
+
+    fn consume(&mut self, count: usize) {
+        if let Some(piece) = self.left.first_mut() {
+            piece.drain(..count);
+            if piece.is_empty() {
+                self.left.remove(0);
+            }
+        }
+    }
+}
+
+#[test]
+fn reading_consumes_the_input_in_order() {
+    let left: Vec<Vec<u8>> = [1usize, 5000, 20_000, 3].iter().map(|len| (0..*len).map(|at| u8::try_from((at * 7 + len) % 256).unwrap()).collect()).collect();
+    let wanted = left.concat();
+    let (outcome, out) = start(linux::CAT, &mut Pieces { left, fails: false }, Options::default());
+    assert_eq!((outcome.end, out), (End::Exited(0), wanted));
+}
+
+#[test]
+fn a_failing_input_stops_the_run() {
+    let (outcome, out) = start(linux::CAT, &mut Pieces { left: vec![b"abc".to_vec()], fails: true }, Options::default());
+    assert_eq!((outcome.end, out), (End::Host(StorageError::AccessDenied), b"abc".to_vec()));
+}
+
+#[test]
+fn the_step_limit_stops_an_endless_program() {
+    // jmp $
+    let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut &[][..], Options { step_limit: 1234, ..Options::default() });
+    assert_eq!((outcome.end, outcome.steps), (End::StepLimit, 1234));
+}
+
+#[test]
+fn uses_without_an_answer_stop_with_their_name() {
+    let mapping = |flags: u32, file: u32| [0u32, 0, 0x1000, 5, flags, file];
+    let cases = [
+        (mapping(0x4_0022, 0), 192, Case::HugePages),
+        (mapping(0x2022, 0), 192, Case::Locked),
+        (mapping(0x122, 0), 192, Case::GrowsDown),
+        (mapping(0x2, 0), 192, Case::PipeMapping),
+        ([2, 0x40_0000, 0x1000, 0x0100_0001, 0, 0], 125, Case::GrowingProtection),
+    ];
+    for (operation, call, case) in cases {
+        let input: Vec<u8> = operation.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let (outcome, _) = start(linux::MEMORY, &mut &input[..], Options::default());
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call, case }));
+    }
+}
+
+/// 触れたページだけが内容を持つ: 大きく取っても、置く内容は触れた所の周りだけ。
+#[test]
+fn only_touched_pages_take_room() {
+    let input: Vec<u8> = [[0u32, 0, 0x7000_0000, 3, 0x22, u32::MAX], [4, 0xF7FF_D000, 0, 0, 0, 0]].iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
+    let (outcome, out) = start(linux::MEMORY, &mut &input[..], Options::default());
+    assert_eq!(outcome.end, End::Exited(0));
+    assert!(out.ends_with(b"answer 87ffe000\nanswer 00000001\n"), "{}", String::from_utf8_lossy(&out));
+    assert!(outcome.peak_guest_bytes < 0x10_0000, "{}", outcome.peak_guest_bytes);
+}
+
+#[test]
+fn unknown_calls_stop_with_their_number() {
+    // mov eax, 5; int 0x80 (open)
+    let code = [0xB8, 5, 0, 0, 0, 0xCD, 0x80];
+    let exe = image(&code);
+    let (outcome, _) = start(&exe, &mut &[][..], Options::default());
+    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(5)));
+    assert_eq!(outcome.steps, 2);
+}
+
+/// 命令 `code` だけの実行ファイル (ヘッダの後ろが、ちょうど一ページの終わりまで命令の並びに見える)。
+fn image(code: &[u8]) -> Vec<u8> {
+    const PAGE: u32 = sake::guest::PAGE;
+    let mut exe = b"\x7fELF\x01\x01\x01".to_vec();
+    exe.resize(16, 0);
+    exe.extend([2u16, 3].iter().flat_map(|half| half.to_le_bytes()));
+    exe.extend([1u32, 0x0804_8054, 52, 0, 0].iter().flat_map(|word| word.to_le_bytes()));
+    exe.extend([52u16, 32, 1, 0, 0, 0].iter().flat_map(|half| half.to_le_bytes()));
+    exe.extend([1u32, 0, 0x0804_8000, 0x0804_8000, PAGE, PAGE, 5, PAGE].iter().flat_map(|word| word.to_le_bytes()));
+    exe.extend(code);
+    exe.resize(sake::guest::host_len(PAGE), 0);
+    exe
+}
