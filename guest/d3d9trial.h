@@ -29,7 +29,7 @@ static inline void digest_in(void *surface, void *into, DWORD cx, DWORD cy, DWOR
         }
     }
     for (x = 0; x < 8; x++) {
-        some[x] = word_at((const BYTE *)locked[1], locked[0], 40 + 97 * x, 30 + 73 * x) & mask;
+        some[x] = word_at((const BYTE *)locked[1], locked[0], (40 + 97 * x) % cx, (30 + 73 * x) % cy) & mask;
     }
     SLOT(CALL0, into, SURFACE9_UNLOCK_RECT)(into);
     d3d_words("  digest", hash, some, 8);

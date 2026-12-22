@@ -134,6 +134,20 @@ void entry(void) {
         moved(&TURNS[5], 3.37f * (float)(int)i, -1.71f * (float)(int)i, ramps[1]);
         moved(&TURNS[7], -2.63f * (float)(int)i, 5.19f * (float)(int)i, ramps[1]);
     }
+    for (i = 0; i < 12; i++) {
+        /* 傾き (右の辺の上下のずれ) と、右・下・左へはみ出す長さ。 */
+        static const float rests[12][4] = {{0, 0.5f, 0, 0}, {0, 1, 0, 0}, {0, 5, 0, 0}, {0, 30, 0, 0}, {0, 0, 0.5f, 0}, {0, 0, 7.3f, 0},
+                                           {0, 0, 0, 0.5f}, {0, 0, 0, 40}, {3, 0.5f, 0, 0}, {3, 2, 0, 0}, {3, 0, 0.5f, 0}, {3, 40, 0, 0}};
+        const float *rest = rests[i];
+        float right = rest[1] == 0 ? 700.3f : 799.5f + rest[1], low = rest[2] == 0 ? 520.6f : 599.5f + rest[2];
+        float left = rest[3] == 0 ? right - 233.7f : -0.5f - rest[3], up = low - 171.9f;
+        TURNED at = {{0}, 0.7890625f, 0.640625f, 256};
+        at.place[0] = left; at.place[1] = up;
+        at.place[2] = rest[3] == 0 ? right : left + 233.7f; at.place[3] = up + rest[0];
+        at.place[4] = left - rest[0]; at.place[5] = low;
+        at.place[6] = at.place[2] - rest[0]; at.place[7] = low + rest[0];
+        moved(&at, 0, 0, ramps[1]);
+    }
     for (i = 0; i < 5; i++) {
         static const WORD sizes[5][2] = {{640, 480}, {1024, 768}, {1280, 720}, {256, 256}, {801, 601}};
         float x, y;

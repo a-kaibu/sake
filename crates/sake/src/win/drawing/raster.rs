@@ -7,10 +7,12 @@
 //!   (guest/d3d9shade.golden)。
 
 use self::columns::Columns;
+use self::pieces::{Piece, Spot};
 use super::sample::{Plane, Sheet, Texture};
 use crate::guest::host_len;
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::geom::Rect;
+use crate::win::single::nearest_f32;
 
 /// 位置の端数の細かさ (1 画素の分け方)。
 const GRID: i64 = 256;
@@ -199,8 +201,8 @@ impl<'a> Source<'a> {
     /// - 後: `shade` と同じ種類で、テクスチャなら `triangle` の座標の平面を持つ @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (列の数)
-    #[flux_rs::spec(fn(&Shade, &Triangle, u16) -> Self)]
-    fn of(shade: &'a Shade, triangle: &Triangle, width: u16) -> Self {
+    #[flux_rs::spec(fn(&Shade, &Piece, u16) -> Self)]
+    fn of(shade: &'a Shade, triangle: &Piece, width: u16) -> Self {
         match shade {
             Shade::Diffuse => Source::Diffuse(triangle.colors()),
             Shade::Flat(color) => Source::Flat(shares(*color)),
@@ -348,6 +350,22 @@ impl Canvas<'_> {
     /// 篩型で絞らない: 範囲はどの値でも (面の中だけを描く)
     #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Rect<u32>))]
     pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade, blend: Blend, clip: Rect<u32>) {
+        // 描く範囲は面の左上から始まるので、その右下の端が大きさになる。
+        let [right, bottom] = [(clip.right, self.width), (clip.bottom, self.height)].map(|(end, len)| u16::try_from(end).unwrap_or(len).clamp(1, len.max(1)));
+        for piece in pieces::pieces(&triangle.corners, [right, bottom]) {
+            self.cover(&piece, shade, blend, clip);
+        }
+    }
+
+    /// 切り分けた三角形 `triangle` の、範囲 `clip` の中の画素を色 `shade` で描き、`blend` で混ぜる。
+    ///
+    /// # 契約
+    /// - 後: [`Canvas::paint`] の、`triangle` の覆う画素の分 @test(sake::guests d3d9draw::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (面の中だけを描く)
+    #[flux_rs::spec(fn(&mut Self, &Piece, &Shade, Blend, Rect<u32>))]
+    fn cover(&mut self, triangle: &Piece, shade: &Shade, blend: Blend, clip: Rect<u32>) {
         let source = Source::of(shade, triangle, self.width);
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
         let rows = within(triangle.rows(i64::from(self.height)), clip.top, clip.bottom);
@@ -393,23 +411,39 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
     start..end.max(start)
 }
 
-/// 向きを揃えた三角形: 面の上で時計回り。
+/// 描く三角形。頂点は渡された順。
 #[derive(Clone, Copy, Debug)]
 pub(in crate::win) struct Triangle {
     /// 頂点。
     corners: [Corner; 3],
 }
 
-/// `a` から `b` への辺の、点 (`x`, `y`) での値 (右側が正)。
+impl Triangle {
+    /// 三頂点の三角形。`back` が偽なら、面の上で反時計回りの三角形は描かない (D3DCULL_CCW)。
+    ///
+    /// # 契約
+    /// - 拒む: 面積が無いか、反時計回りで `back` が偽なら `None`
+    /// - 後: 同じ順の三頂点の三角形 @test(sake::guests d3d9draw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
+    #[flux_rs::spec(fn([Corner; _], bool) -> Option<Self>)]
+    pub(in crate::win) const fn new(corners: [Corner; 3], back: bool) -> Option<Self> {
+        let [a, b, c] = &corners;
+        let area = edge([a.x, a.y], [b.x, b.y], [c.x, c.y]);
+        if area > 0 || (area < 0 && back) { Some(Triangle { corners }) } else { None }
+    }
+}
+
+/// `a` から `b` への辺の、点 `at` での値 (右側が正)。
 ///
 /// # 契約
 /// - 後: 辺と点の外積
 ///
 /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
-#[flux_rs::spec(fn(&Corner, &Corner, i64, i64) -> i64)]
-const fn edge(a: &Corner, b: &Corner, x: i64, y: i64) -> i64 {
-    let across = b.x.saturating_sub(a.x).saturating_mul(y.saturating_sub(a.y));
-    across.saturating_sub(b.y.saturating_sub(a.y).saturating_mul(x.saturating_sub(a.x)))
+#[flux_rs::spec(fn([i64; _], [i64; _], [i64; _]) -> i64)]
+const fn edge([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
+    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
+    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
 }
 
 /// 三頂点の位置 `places` (1/[`GRID`] 画素) の間の、`len` 個の画素の中の番号。
@@ -426,26 +460,7 @@ fn reach(places: [i64; 3], len: i64) -> std::ops::Range<i64> {
     start..floor_div(most, GRID).saturating_add(1).clamp(start, len)
 }
 
-impl Triangle {
-    /// 三頂点の三角形。`back` が偽なら、面の上で反時計回りの三角形は描かない (D3DCULL_CCW)。
-    ///
-    /// # 契約
-    /// - 拒む: 面積が無いか、反時計回りで `back` が偽なら `None`
-    /// - 後: 時計回りに並べ直した三角形 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
-    #[flux_rs::spec(fn([Corner; _], bool) -> Option<Self>)]
-    pub(in crate::win) const fn new([a, b, c]: [Corner; 3], back: bool) -> Option<Self> {
-        let area = edge(&a, &b, c.x, c.y);
-        if area > 0 {
-            return Some(Triangle { corners: [a, b, c] });
-        }
-        if area < 0 && back {
-            return Some(Triangle { corners: [a, c, b] });
-        }
-        None
-    }
-
+impl Piece {
     /// 縦の位置 `row` の行の、幅 `width` の面の中の覆う画素。
     ///
     /// # 契約
@@ -456,13 +471,14 @@ impl Triangle {
     fn span(&self, row: i64, width: i64) -> std::ops::Range<i64> {
         let (mut start, mut end) = (0, width);
         let y = row.saturating_mul(GRID);
-        let [a, b, c] = &self.corners;
+        let [a, b, c] = self.spots.map(|spot| spot.at);
         for (from, to) in [(a, b), (b, c), (c, a)] {
-            let (run, rise) = (to.x.saturating_sub(from.x), to.y.saturating_sub(from.y));
+            let ([from_x, from_y], [to_x, to_y]) = (from, to);
+            let (run, rise) = (to_x.saturating_sub(from_x), to_y.saturating_sub(from_y));
             let owned = rise < 0 || (rise == 0 && run > 0);
             // 値は x について 1 画素ごとに -rise × GRID だけ変わる。覆うのは値が least 以上の画素。
             let least = i64::from(!owned);
-            let need = least.saturating_sub(edge(from, to, 0, y));
+            let need = least.saturating_sub(edge(from, to, [0, y]));
             let step = rise.saturating_neg().saturating_mul(GRID);
             match step.cmp(&0) {
                 std::cmp::Ordering::Greater => start = start.max(ceil_div(need, step)),
@@ -482,7 +498,7 @@ impl Triangle {
     /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
     #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
     fn rows(&self, height: i64) -> std::ops::Range<i64> {
-        reach(self.corners.map(|corner| corner.y), height)
+        reach(self.spots.map(|Spot { at: [_, y], .. }| y), height)
     }
 
     /// 幅 `width` の面の中の、三角形の掛かりうる列。
@@ -493,38 +509,50 @@ impl Triangle {
     /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
     #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
     fn columns(&self, width: i64) -> std::ops::Range<i64> {
-        reach(self.corners.map(|corner| corner.x), width)
+        reach(self.spots.map(|Spot { at: [x, _], .. }| x), width)
+    }
+
+    /// 値 `values` の平面。
+    ///
+    /// # 契約
+    /// - 後: 頂点の位置の [`Plane::new`] @test(sake::guests d3d9coord::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
+    #[flux_rs::spec(fn(&Self, [f32; _]) -> Plane)]
+    fn plane(&self, values: [f32; 3]) -> Plane {
+        let [a, b, c] = self.spots.map(|spot| spot.at);
+        // 面積の 2 倍は、1/GRID 画素の二乗の数。
+        Plane::new(self.spots.map(|spot| spot.place), nearest_f32(edge(a, b, c)) / 65536.0, values)
     }
 
     /// 頂点の色の平面 (青・緑・赤・アルファ、1 が全て)。
     ///
     /// # 契約
-    /// - 後: 色を 255 で割った単精度の値の [`Plane::new`] @test(sake::guests d3d9shade::the_default_host_matches_windows)
+    /// - 後: 四つの値ずつの平面 @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 色はどの値でも (割るだけ)
+    /// 篩型で絞らない: 色はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn(&Self) -> [Plane; _])]
     fn colors(&self) -> [Plane; 4] {
-        let places = self.corners.map(|corner| corner.place);
-        let of = |pick: fn(Channels<u8>) -> u8| Plane::new(places, self.corners.map(|corner| share(pick(corner.color))));
+        let of = |pick: fn(Channels<f32>) -> f32| self.plane(self.spots.map(|spot| pick(spot.color)));
         [of(|[blue, _, _, _]| blue), of(|[_, green, _, _]| green), of(|[_, _, red, _]| red), of(|[_, _, _, alpha]| alpha)]
     }
 
     /// 大きさ `size` のテクスチャの、テクセルの単位の座標の平面 (横と縦)。
     ///
     /// # 契約
-    /// - 後: 頂点の座標に `size` を掛けた値の [`Plane::new`] @test(sake::guests d3d9coord::the_default_host_matches_windows)
+    /// - 後: 頂点の座標に `size` を掛けた値の平面 @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (掛けるだけ)
     #[flux_rs::spec(fn(&Self, [u16; _]) -> [Plane; _])]
     fn coordinates(&self, [width, height]: [u16; 2]) -> [Plane; 2] {
-        let places = self.corners.map(|corner| corner.place);
-        let across = self.corners.map(|Corner { uv: [u, _], .. }| u * f32::from(width));
-        let down = self.corners.map(|Corner { uv: [_, v], .. }| v * f32::from(height));
-        [Plane::new(places, across), Plane::new(places, down)]
+        let across = self.spots.map(|Spot { uv: [u, _], .. }| u * f32::from(width));
+        let down = self.spots.map(|Spot { uv: [_, v], .. }| v * f32::from(height));
+        [self.plane(across), self.plane(down)]
     }
 }
 
 mod columns;
+mod pieces;
 mod whole;
 
 #[cfg(kani)]

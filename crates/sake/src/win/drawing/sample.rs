@@ -113,18 +113,20 @@ pub(super) struct Plane {
 }
 
 impl Plane {
-    /// 三頂点の平面。
+    /// 画素の角を整数とする位置 `places` に値 `values` を持つ三頂点の平面。初めの頂点の値を元にする。
     ///
     /// # 契約
-    /// - 前: 三頂点は一直線に並ばない @caller
-    /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    #[flux_rs::spec(fn([[f32; _]; _], [f32; _]) -> Self)]
-    pub(super) fn new(places: [[f32; 2]; 3], values: [f32; 3]) -> Self {
-        let [[px, py], [qx, qy], [rx, ry]] = places.map(|place| place.map(|at| at + 0.5));
+    /// - 前: `twice` は三頂点の面積の 2 倍で、0 でない @caller
+    /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
+    #[flux_rs::spec(fn([[f32; _]; _], f32, [f32; _]) -> Self)]
+    pub(super) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
+        let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
         let (dx1, dy1, dx2, dy2) = (qx - px, qy - py, rx - px, ry - py);
         let (a, b) = (q - p, r - p);
-        let scale = 1.0 / (dx1 * dy2 - dx2 * dy1);
+        let scale = 1.0 / twice;
         let across = (a * dy2 - b * dy1) * scale;
         let down = (b * dx1 - a * dx2) * scale;
         Plane { constant: (p - px * across) - py * down, across, down }
