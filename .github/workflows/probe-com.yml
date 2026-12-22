@@ -1,0 +1,253 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: checksum
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > checksum.exe
+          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
+          B64
+          set +e
+          timeout 60 ./checksum.exe > checksum.txt
+          echo "exit=$?"
+          sha256sum checksum.txt
+          echo BEGIN-checksum
+          gzip -9c checksum.txt | base64 -w 4000
+          echo END-checksum
+      - name: dnsname
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > dnsname.exe
+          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
+          /H/p/n8DpQ7F3AAaAAA=
+          B64
+          set +e
+          timeout 60 ./dnsname.exe > dnsname.txt
+          echo "exit=$?"
+          sha256sum dnsname.txt
+          echo BEGIN-dnsname
+          gzip -9c dnsname.txt | base64 -w 4000
+          echo END-dnsname
+      - name: errgive
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > errgive.exe
+          H4sIAIuBKmsC/+1YCWwU5xX+1yzENeujKUuAGpi1HakFssy1s7uWHLbGF4HUSw1rJxAnazzYa5Zdd3aWqzQ1st16vLVKSRS1lNAiSKSihtAmRd42+IBC0ijm
+          sBNCcRtRhJQFhIEKo2CO6ftnZg+MDyohpRL80uz/3vvfe//3jn9mZ55/cQPSIYT06N7hQOOPDXClzf5LGnr/Gz2mdt2SHtOyWk+AqBf8NYJ7LbHK7fP5RaKK
+          J4Sgj/D4iILSMmKtv5o35yDkLERoiU6PpJW5vVF/Z1GSbrIuDSEDMMmaMEO7oqgwnYTQJE0SnZEzHsQE5GhWFDM0BxlxV9HRYlJNRh2wVQMkxgt6mejBR2YW
+          QgVjrJtFfoOIoaZogAz3J59A6BWzUO0W3QitnqAKFJ2M+yA6zKoaIvA6qeYGTblPr8ss8F7/KjUmpbhYb+p9evno8XikxvKyclfdoGycl+VAu6eRDhRebHKg
+          yJ+hTToQZp8mHIjqdUV6QNL4N314vsJHSqF/wgaVXojpZJOq95aq12nAxqqwPLJVM/6mwkeexAZTVeNJmP4Z0JGvMLUYU0Fo+vCPMXU+KUqdwdSfNDAOzd8C
+          vFKMtc+p3tp1CVozErVMCVrbsNY2LG3CXiswpcPrb2JqM1AHe+E8hWaSkJXlcl8dko0lQErdkTdgMXIWFsPHtV3eR+ouArZ1wDIYyMYloE79PVKD1f+I1QfV
+          rZ/CWx/RTDdqpjw2bcBQLqla12AhvH4qSPdj23cw9Tam/kqoCV2gWa7ExcK3yro5sjEH9nR+qM/BdaW6Sho263SozaEL3pDO1aEfOJfKFlxg2WgDvYrDuPLS
+          qZA3Z0rr9KZ+cZ50fFcmLBfnyYA5mBL57RMIKZKWXxHw69iN6dbZxU39wX/W4vTIRiU9LtlYoeZmE0TwXmrHXVmWFcOop+Ujetq5BrAXBc9UvrzipQs0qAAe
+          p3QK8L8IY2RMkx8Mk/RlOaBapqI6DxkPPdHcJX47Dzc0TLg12/Nh9w47pDO94OolQ0cJsJcmdhTC1DqrqT+Uij2LzxRtualsPTmyFZ40qrTtezpl35ZfYwyt
+          s4qa+qXu4KlLSdJHWvRRuCsnjRV4JG+SUkRIwOEylxbwMUW/KOphxoge8Jb3BIwb1KGGO4hGLsKJiWMWYcWFd0FhNBivTXwgGLKxQG37+lFALB4PxJwxQKSN
+          AaJyhdLPTum4bPwOTsRRtVax8p3UDy/f0S3YSx51uTCMn50SmyMN9V1s7hXTChu79Y13koNXDuKT1WZ45zbEUSgNScf6LjaeS5dONnSXt3zW0EM2DqWkH/gs
+          /cA/0vPPRFHW6kdA+bx0rbH7duMd3fpwiM3ZchenLL3pl+A9akZFzdqcOsmo4GvA9iZKLlbxXe2LQBOnFWNwMoDrVMEdxOCKpatST1+k8Wy61I3BHcHgvgJw
+          RxRwp7cMaWn4GKaQ4r5lO3afr+5VKl3A+GTd+gNqQ74EHTlSAVsnjFNADyi4qC6n07nU6ZSNhFKLOhlIFkg4lZkwVR52UTeKwjPASvpPLT6OEd8tWcY3NLMi
+          i1wFNnxHvRmeB5rqqjykR+G38Y3yBEQc/lxZU21p1ZbqAhXcBSExZ8qw8vcmjVx+orVSH41tX5IWW2hzzrS2Ep2UGg805kgaxdGC0PxYpS6qbTRKpS4+UBuZ
+          kkZIdKnaRjJuI4jRFUkHx6GCnEyJhARB1Q4ZYgmQi5KH5eCYbvwc7NVF23C0+EdxMjf0anLsKD2Mc0ToxjlHBVBkR7ISdbzs8veHR30ajR81foSPGfVrozh5
+          5mFHPQf9L1G7nLvidwqU8ORvN2EBfvZfp25I/3YtddZilcQ/AJIFm+LTfviTx+ORHSfgr+XJpxzow2kOVMOLZn5tvbhRofzreEFjA8Cu9ggBUVlQKWINXy8i
+          Hx8QzUGfx+cRUb3X7fFFGXdNAhOodwt8lPF7Y6RinWCbYBlTVQixVuDd1ea4ESBC7tUiIMSU6h9T2ALPmgEmFf2amFaNplUT11IWtYhjoSe4gHfnAC+s46sT
+          DOIyogoRbkSQiBeEGs86PpcIiG5BTE2JC3hfdWqK+r4V/d4x7FUenTbF6fxs9TvC7QRZKcgcIMvIisteANmyrJHf614BuQ+uV+H6OVw74PoDXB/A1avZfAHz
+          AKbBT0a2KsuCmc5+eD4QWuj1B/gSt6/ay2MOEijyy5Q84tXCDR7RKfhX8YEAcMW8uMQdEAsFwS8glS8Tq2PGqGzYernbIxb5hTKPr8bLl1bV8avwt5VywSPy
+          RR51P/8iaBqP2+vZpHhY6F+u9F5cUurl71EBfpgKoFB2XORb7ddQJPBreMHHexnaXO314s6KU+6gqDH/xwP+R+HvRzqNrorSj8ejMeBGVA0FTyZTySfJTNJE
+          UmQeuYh8gawkfeQm8qfkVnI7uYfcR3aQH5GfkufJAXKI1FNp1Czqu1Qu9RxVQXmoINVM/YL6DfUW9S7VSX1CDVDXqVR6Nv00PZfOowvpCtpD++kg/SN6F/0e
+          HaY76ZN0P32Zvk7fpO/SyUw6M52Zz1iZPKaKqWV8jMhsY/Ywe5n9zCHmY+ZfzABznRliEDudnctSrJVdxJayVWyA3cj+hG1md7L72QPsB2wf288OsDfY26zL
+          stJSZWmzvGHZYRm03LIkcdkcy+VyDq6Ie5mr437IbeYaua3cDm4f1851cme4y9wgd4vLsM60Zls567PWAuub1t3W31u/sF6z3rTK1im2mbZsG2d71lZg22nb
+          Y9tr+9T2pe2KbdCWYv+Wfbp9np2159pft2+3/87eZT9q/9x+wX7FPmi/ZVe/3yr3e1JPJpPqd1qDwhvIr7v8/wUFouvZABgAAA==
+          B64
+          set +e
+          timeout 60 ./errgive.exe > errgive.txt
+          echo "exit=$?"
+          sha256sum errgive.txt
+          echo BEGIN-errgive
+          gzip -9c errgive.txt | base64 -w 4000
+          echo END-errgive
+      - name: checkcuta
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > checkcuta.exe
+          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
+          B64
+          set +e
+          timeout 60 ./checkcuta.exe > checkcuta.txt
+          echo "exit=$?"
+          sha256sum checkcuta.txt
+          echo BEGIN-checkcuta
+          gzip -9c checkcuta.txt | base64 -w 4000
+          echo END-checkcuta
+      - name: checkcutb
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > checkcutb.exe
+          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
+          B64
+          set +e
+          timeout 60 ./checkcutb.exe > checkcutb.txt
+          echo "exit=$?"
+          sha256sum checkcutb.txt
+          echo BEGIN-checkcutb
+          gzip -9c checkcutb.txt | base64 -w 4000
+          echo END-checkcutb
+      - name: checkcutc
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > checkcutc.exe
+          H4sIAIuBKmsC/+1Xb2xTVRQ/b+uw7F8bWSMEhFesiShp3nt9b5+A1LFui26hUOgEdFLbJy1sbdO9hkUMbnTL+phVPy6GQBA/8GGaKYN0ILKGP40Jw8hCwr8P
+          iF8K8j+ISoB67nt9K4MyMeGDUU5y3z333HPv+Z0/9/a2aVUHUACgg4lkh7+nDmyVc/ZVwtDUUXOSahw1L/cH2ulwJLQ24mmjvZ5gMCTR74l0JBqkA0G6domL
+          bgv5RKsFwOkAaKR0cKuef1nb7zwUUWVUJYD+AUDGXNNQEb4IYEpOovXgzK8pBnuPomjMbWDMb6VRAw2wYDLn0FQSu/moNwuenHahvmWSeaskdkjYvzglB0j/
+          aPBxizXWiM8jeQB8lCogPkP5IxDtVlUN9GQf5rGujFgjYmvIq/qkJJfsV/mIXg08o/8VrXA1u2OXq9b9ljUlaTvsBMYO/o+q7JA1jeA4CXezWfaHeFzH26Ez
+          9Zw9eitdokOdplWfQbrEjlwn7pIu6UaOnOl0SRy5RqoYuX7kzoOBSpdsRa6MIrPnkOOfB2BvD1LsFYdcazHu9h5EI9kdxMTCbDFAtDQDJQCKIN6vx699J+G3
+          bK9ASPXRM338HkBumJwb+Zp8c+xSzwmpsj6W0sWy+ui1g+QsJMoPkF3r5Zvy6Nil2AWD/FNnqjl+snOUid0pNew9adh72lBzRjP4qa6AwSXyxVjqbixLbRjO
+          BFEhuQoJIZdj0/tPoCRr+g6BJHDoxI/R6faT4GRNu1Aq6yxZ0xBhai26Cd7N1YwlnJRsIszRTmJ1YWyBBQ6QE2/o3o7frjvKgrLMDez6FMVEhJIFZcVmsuK1
+          YWJvXrlFiUVflUUNhYOE4p4+evWAGoqvSCgcOC3/OEksuu7nzG0m5hQriTpKiUR8G7HWJP9J4nGPko9u+PbXuePwluXh1aj6Kjqm60OLjoTJ0L0VcSjuK+5h
+          DGYXazEIax4pMTDnstq33KKbmNcrE/JK5ifN7Lg3Q0WFvRnPLnrzjZaa3qLCqaHVAEuWchZr6vpYpmfksRV3HXFlYucNcorgOkJw/YG4jii4To1HbVaRFrX4
+          58REjWovX3R78/mnCgd4HJWeoHoa56CXmvwc7K74/j5uh0dXW7Gi0Iot2+Zh4ddFz2Sqcfo2Hg1K+eWRrxp69Ihn3atZ0yBquAn24enIZVYST6b06TO9yAzP
+          IaI6VdRQlWknsmlExuVk05NK5acyb5EpcjFkXtCmMrXIZYrRsmbH5d4yo/usNF8+rkCt08D3QyHws+u6z0bPtaw+RG5H+TjGVi3KgmlXq+WfRdkMk0e55d3V
+          7xxyO3fk6w/SOuVZwY40dCanEkHCTkVvsbfln91LnX6ikhVAuXsOkytHqffYYV3LIZc7l7MJV9B2TVAway2rL25ChWPP6L9O57CmTmHzRiUr0BHPBhpoj4Qf
+          Lz7UsVsfCPpoqCjV3gvae9340Duim87zb5jVd/DHD8iaUTZIF36DHMvJL2B/nfCoa8RGY1tkfnIdgMV+0bveFW1r8oTDoq8u0CoSqaMjIDkjIa/YTq6RelFq
+          9LRLjkgkFAF17JJ8DZ6gT9V2PTSP4xVBvzLtc3R4xbAUCAVxa0kk082RgCQqhgJtnrWivzVs9bW2wnoxEhRbbZwy+FeTUf1PUMYYGRMzk3mF4ZlFTAOzjHmb
+          eZ8JM33MVuYLZhfzNZNkKthp7Az2dXYp28yuYQPsB2yMldkBdg+7n02xM7mXuHncm5yLW8lt4nq5BHeRu8H9zplss20WW5et1/aJbcA2ZNtnM/EzeTNfzzfx
+          Ln4lv5Hv4fv5AX4/n+Z/4W/yOqFUMAqLhY1Cl9ArbBO+FPYIaWFUGBNOC5eFe0Jx9dRqQ/Wzl/vTob8AyrB9JQAQAAA=
+          B64
+          set +e
+          timeout 60 ./checkcutc.exe > checkcutc.txt
+          echo "exit=$?"
+          sha256sum checkcutc.txt
+          echo BEGIN-checkcutc
+          gzip -9c checkcutc.txt | base64 -w 4000
+          echo END-checkcutc
+      - name: checkcutd
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > checkcutd.exe
+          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
+          B64
+          set +e
+          timeout 60 ./checkcutd.exe > checkcutd.txt
+          echo "exit=$?"
+          sha256sum checkcutd.txt
+          echo BEGIN-checkcutd
+          gzip -9c checkcutd.txt | base64 -w 4000
+          echo END-checkcutd
