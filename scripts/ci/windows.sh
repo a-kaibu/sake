@@ -136,20 +136,38 @@ exe_of() {
     echo "$dir/${files[$name]}"
 }
 
+run_native() {
+    local name="$1"
+    set +e
+    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
+    set -e
+    code="${code:-時間切れか動かせない}"
+}
+
+# 既定の分解能を測るゲスト。測る前に既定の間隔へ落ち着くのを待つ。出力が記録と違い、測った直後の間隔が既定でなければ、
+# 他のプロセスが時計を細かくしていた無効な測りなので、待ち直して測り直す (三度まで)。間隔が既定のままで違えば測り直さず、
+# そのまま失敗にする。
+run_native_timed() {
+    local name="$1" attempt
+    for attempt in 1 2 3; do
+        if ! python -B scripts/ci/timer_resolution.py; then
+            failed=1
+            powercfg //requests >&2 || true
+        fi
+        run_native "$name"
+        if matches_stdout "Windows 実機" "$name" "guest/$name.golden" "target/windows-$name.txt" || python -B scripts/ci/timer_resolution.py --after; then
+            return
+        fi
+        echo "$name の測り $attempt は無効 (測る間に他のプロセスが時計を細かくした)" >&2
+    done
+}
+
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")"; then failed=1; fi
         continue
     fi
-    # 待ちの格子と時計の関係のゲストは既定の分解能を測る。他のプロセスが時計を細かくしている間は測らない。
-    if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]] && ! python -B scripts/ci/timer_resolution.py; then
-        failed=1
-        powercfg //requests >&2 || true
-    fi
-    set +e
-    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
-    set -e
-    code="${code:-時間切れか動かせない}"
+    if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
