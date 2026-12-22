@@ -260,7 +260,7 @@ impl<H: Speaker> Speaker for Tally<H> {
         match &sound {
             Sound::Play { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
             Sound::Music { file, .. } => add(&mut self.crossings.sound_bytes, file.len()),
-            Sound::Open { .. } | Sound::Close { .. } => {}
+            Sound::Open { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
         }
         self.inner.sound(sound);
     }

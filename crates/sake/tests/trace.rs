@@ -244,6 +244,7 @@ fn a_changed_frame_or_sound_is_found() {
                 Some(Event::Sound(SoundKey::Music { file, .. })) => file[0] ^= 1,
                 Some(Event::Sound(SoundKey::Open { format, .. })) => format.rate ^= 1,
                 Some(Event::Sound(SoundKey::Close { stream })) => stream.0 ^= 1,
+                Some(Event::Sound(SoundKey::Volume { left, .. })) => *left ^= 1,
                 other => panic!("出力でない {other:?}"),
             }
             match trace::replay(&changed, &mut Reference, exe, Options::default()) {
@@ -254,7 +255,7 @@ fn a_changed_frame_or_sound_is_found() {
             match moved.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.at = kome::Instant::from_nanos(frame.at.nanos().wrapping_add(1)),
                 Some(Event::Sound(SoundKey::Play { at: played, .. } | SoundKey::Music { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Close { .. })) => continue,
+                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
                 other => panic!("出力でない {other:?}"),
             }
             assert!(matches!(trace::replay(&moved, &mut Reference, exe, Options::default()), Err(ReplayError::Diverged(divergence)) if divergence.index == at));
