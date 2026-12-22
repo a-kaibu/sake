@@ -4,6 +4,8 @@
   コンパイルし直す (sake では一つ約 10 秒。証明が 200 を超えると、解く時間よりコンパイルの時間が長くなっていた)。
 - どの証明を走らせたかは cargo kani の記録 (--export-json) から読み、ソースにある証明と過不足なく同じで、全て成功した
   ことを確かめる。画面の文は読まない。
+- `kani.py BASE` は、BASE からの変更を通る証明だけを解く (affected.py)。どの証明がどの関数を通るかの表 (KANI_MAP) は、毎朝の
+  run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は guest/crt を変えたときだけ解く。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
 """
 
@@ -16,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+import affected
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = "docs/proofs.tsv"
@@ -105,11 +109,54 @@ def verified(report, names):
     return {row["harness_id"]: int(row["duration_ms"]) / 1000 for row in results}
 
 
-def run_rust(package, names):
+def harnesses(root):
+    """全ての Rust の証明 (`crate 証明の完全な名前`)。"""
+    return [f"{package} {name}" for package, names in rust_proofs(root).items() for name in names]
+
+
+def write_table(out):
+    """どの証明がどの関数を通るかの表を書く。証明ごとの検査の対象 (goto) に残った関数が、その証明の通りうる全て。"""
+    sources, reached = affected.Sources(ROOT), {}
+    for package in rust_proofs(ROOT):
+        with tempfile.TemporaryDirectory(dir=ROOT / "target") as scratch:
+            subprocess.run([*command(package), "--only-codegen", "--target-dir", scratch], cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
+            built = {"_" + path.name.split("__", 1)[1].removesuffix(".out"): path for path in Path(scratch).rglob("*__*.out") if not path.name.endswith(".symtab.out")}
+            with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+                for mangled, shown in zip(built, pool.map(goto_functions, built.values()), strict=True):
+                    _, modules, function = affected.function_of(mangled)
+                    reached[f"{package} {'::'.join([*modules, function])}"] = {key for name in shown if (key := sources.key(name))}
+    same(list(reached), harnesses(ROOT), "表の証明とソースの証明")
+    affected.write_map(out, reached, affected.git("rev-parse", "HEAD").strip())
+    print(f"{len(reached)} 個の証明の表を {out} に書いた")
+
+
+def goto_functions(path):
+    """goto のファイルに残った関数の飾りの名前。"""
+    shown = subprocess.run([str(bundled("goto-instrument")), "--list-goto-functions", str(path)], check=True, capture_output=True, text=True).stdout
+    return set(re.findall(r"/\* (_R\w+) \*/", shown))
+
+
+def bundled(tool):
+    """Kani に同梱の CBMC の道具。"""
+    kani = Path(os.environ.get("KANI_HOME", Path.home() / ".kani"))
+    found = sorted(kani.glob(f"kani-*/bin/{tool}"))
+    require(len(found) == 1, f"Kani に同梱の {tool} が一つに決まらない (cargo kani setup): {found}")
+    return found[0]
+
+
+def command(package):
+    """crate の証明をコンパイルする cargo kani。assert ごとに届くかを調べる検査は切る: 証明の成否に関わらず、届くたびに反例の
+    道筋を書き出す時間が、解く時間より長い。"""
+    return ["cargo", "kani", "-p", package, "-Z", "stubbing", "-Z", "unstable-options", "--no-assertion-reach-checks"]
+
+
+def run_rust(package, names, every):
+    # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
+    picked = [] if every else ["--exact", *(part for name in names for part in ("--harness", name))]
     with tempfile.TemporaryDirectory() as scratch:
         receipt = Path(scratch) / "receipt.json"
         done = subprocess.run(
-            ["cargo", "kani", "-p", package, "-Z", "stubbing", "-Z", "unstable-options", "--jobs", str(JOBS),
+            [*command(package), *picked, "--jobs", str(JOBS),
              "--output-format", "terse", "--harness-timeout", str(LIMIT), "--export-json", str(receipt)],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
         try:
@@ -134,20 +181,24 @@ def run_c(cbmc, name, path, bound):
     return time.monotonic() - started
 
 
-def main():
+def main(base):
     rust, c = rust_proofs(ROOT), c_proofs(ROOT)
     ledger = read_ledger((ROOT / LEDGER).read_text(encoding="utf-8"))
     same([name.rsplit("::", 1)[1] for names in rust.values() for name in names] + list(c), ledger, f"ソースの証明と {LEDGER}")
+    change = affected.Change(base) if base else None
+    wanted = affected.select_proofs(change, affected.read_map(ROOT / affected.KANI_MAP), harnesses(ROOT)) if change else None
+    if change and not affected.matches(change, r"^(?:guest/crt/|scripts/ci/kani\.py$)"):
+        c = {}
     times = {}
-    for package, names in sorted(rust.items()):
+    for package, every in sorted(rust.items()):
+        names = [name for name in every if wanted is None or f"{package} {name}" in wanted]
+        if not names:
+            continue
         started = time.monotonic()
-        times.update(run_rust(package, names))
+        times.update(run_rust(package, names, len(names) == len(every)))
         print(f"{package}: {len(names)} 個の証明 {time.monotonic() - started:.0f} 秒 (コンパイルを含む)", flush=True)
-    kani = Path(os.environ.get("KANI_HOME", Path.home() / ".kani"))
-    found = sorted(kani.glob("kani-*/bin/cbmc"))
-    require(len(found) == 1, f"Kani に同梱の cbmc が一つに決まらない (cargo kani setup): {found}")
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-        running = {name: pool.submit(run_c, str(found[0]), name, path, ledger[name][0]) for name, path in c.items()}
+        running = {name: pool.submit(run_c, str(bundled("cbmc")), name, path, ledger[name][0]) for name, path in c.items()}
         times.update({name: job.result() for name, job in running.items()})
     for name, seconds in sorted(times.items(), key=lambda row: -row[1]):
         bound, scope = ledger[name.rsplit("::", 1)[-1]]
@@ -157,6 +208,12 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        match sys.argv[1:]:
+            case ["map", out]:
+                write_table(out)
+            case [] | [_]:
+                main("".join(sys.argv[1:]))
+            case _:
+                sys.exit("使い方: kani.py [BASE] | map OUT")
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"FAILED    {error}")
