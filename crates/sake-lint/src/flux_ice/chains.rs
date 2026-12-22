@@ -176,7 +176,8 @@ fn bound_then_mapped(lines: &[&str]) -> Vec<usize> {
             found.push(at);
         }
         let bound = line.trim_start().strip_prefix("let ").and_then(|rest| rest.split_once(" = "));
-        if let Some((name, rest)) = bound.filter(|(name, rest)| variable(name) && rest.contains(".filter(|(")) {
+        // 繰り返しだけを見る。Option の filter と map は止まらない (user32/input/raw.rs)。
+        if let Some((name, rest)) = bound.filter(|(name, rest)| variable(name) && rest.contains("iter()") && rest.contains(".filter(|(")) {
             names.extend(rest.ends_with(';').then_some(name));
         }
     }
@@ -463,6 +464,7 @@ mod tests {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         // 一つの filter_map、別の関数の同じ名前。
         assert_eq!(count("let sizes = rows.iter().filter_map(|(known, size)| (*known == tag).then_some(*size));\nsizes.map(|(size)| size)"), 0);
+        assert_eq!(count(&BOUND.replace("rows.iter()", "front")), 0);
         assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         // cargo flux が見ない、同じファイルの試験。
