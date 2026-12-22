@@ -1363,6 +1363,8 @@ sake::guests acmadpcm::any_working_host_matches_windows
 sake::guests acmadpcm::the_default_host_matches_windows
 sake::guests acmedge::any_working_host_matches_windows
 sake::guests acmedge::the_default_host_matches_windows
+sake::guests acmforeign::any_working_host_matches_windows
+sake::guests acmforeign::the_default_host_matches_windows
 sake::guests acmleft::any_working_host_matches_windows
 sake::guests acmleft::the_default_host_matches_windows
 sake::guests acmmode::any_working_host_matches_windows
