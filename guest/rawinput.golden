@@ -1,0 +1,142 @@
+rawinput: start
+list.count=0x00000000 error=0x000004d2
+  some=0x00000001
+list.size=0xffffffff error=0x00000057
+  count=0x0000004d
+list.null=0xffffffff error=0x000003e6
+list.null.both=0xffffffff error=0x000003e6
+list.short=0xffffffff error=0x0000007a
+  all=0x00000001
+list.full=0x00000001 error=0x000004d2
+  count=0x000001f4
+  unknown=0x00000000
+raw.mouse=0x00000001 error=0x000004d2
+  registered.count=0x00000000 error=0x000004d2
+    count=0x00000001
+  registered=0x00000001 error=0x000004d2
+    usage=0x00010002
+    flags=0x00000000
+    target=0x00000000
+raw.mouse.window=0x00000001 error=0x000004d2
+  registered.count=0x00000000 error=0x000004d2
+    count=0x00000001
+  registered=0x00000001 error=0x000004d2
+    usage=0x00010002
+    flags=0x00000000
+    target=0x00000001
+raw.keyboard=0x00000001 error=0x000004d2
+raw.joystick=0x00000001 error=0x000004d2
+raw.pad=0x00000001 error=0x000004d2
+  registered.count=0x00000000 error=0x000004d2
+    count=0x00000004
+  registered=0x00000004 error=0x000004d2
+    usage=0x00010002
+    flags=0x00000000
+    target=0x00000001
+    usage=0x00010004
+    flags=0x00000000
+    target=0x00000001
+    usage=0x00010005
+    flags=0x00000100
+    target=0x00000001
+    usage=0x00010006
+    flags=0x00000000
+    target=0x00000001
+raw.sink.null=0x00000000 error=0x00000057
+raw.nolegacy=0x00000000 error=0x00000057
+raw.remove.window=0x00000000 error=0x00000057
+raw.remove=0x00000001 error=0x000004d2
+raw.remove.again=0x00000001 error=0x000004d2
+raw.page0=0x00000000 error=0x00000057
+raw.usage0=0x00000000 error=0x00000057
+raw.page.only=0x00000001 error=0x000004d2
+raw.page.only.remove=0x00000001 error=0x000004d2
+raw.flags=0x00000000 error=0x000003ec
+raw.count0=0x00000000 error=0x00000057
+raw.size=0x00000000 error=0x00000057
+raw.window=0x00000000 error=0x00000057
+raw.null=0x00000000 error=0x00000057
+  registered.count=0x00000000 error=0x000004d2
+    count=0x00000003
+  registered=0x00000003 error=0x000004d2
+    usage=0x00010004
+    flags=0x00000000
+    target=0x00000001
+    usage=0x00010005
+    flags=0x00000100
+    target=0x00000001
+    usage=0x00010006
+    flags=0x00000000
+    target=0x00000001
+raw.keyboard.remove=0x00000001 error=0x000004d2
+raw.joystick.remove=0x00000001 error=0x000004d2
+raw.pad.remove=0x00000001 error=0x000004d2
+  registered.count=0x00000000 error=0x000004d2
+    count=0x00000000
+  registered=0x00000000 error=0x000004d2
+data.none=0xffffffff error=0x00000006
+  size=0x0000004d
+data.header=0xffffffff error=0x00000057
+data.command=0xffffffff error=0x00000006
+notify.class=0x00000001 error=0x00000000
+notify.all=0x00000001 error=0x00000000
+  other=0x00000001
+notify.remove=0x00000001 error=0x00000000
+notify.remove.one=0x00000001 error=0x00000000
+notify.remove.null=0x00000000 error=0x00000006
+notify.window.null=0x00000001 error=0x00000000
+notify.window.bad=0x00000001 error=0x00000000
+notify.filter.null=0x00000000 error=0x00000057
+notify.size=0x00000001 error=0x00000000
+notify.size28=0x00000001 error=0x00000000
+notify.type=0x00000000 error=0x0000000d
+notify.flags=0x00000001 error=0x00000000
+touch.is.before=0x00000000 error=0x000004d2
+  flags=0x0000004d
+touch.remove.before=0x00000001 error=0x000004d2
+touch=0x00000001 error=0x000004d2
+touch.is=0x00000001 error=0x000004d2
+  flags=0x00000000
+touch.again=0x00000001 error=0x000004d2
+touch.is=0x00000001 error=0x000004d2
+  flags=0x00000002
+touch.flags=0x00000000 error=0x000003ec
+touch.remove=0x00000001 error=0x000004d2
+touch.null=0x00000000 error=0x00000578
+touch.bad=0x00000000 error=0x00000578
+extra=0x00000000 error=0x000004d2
+extra.set=0x00000000 error=0x000004d2
+extra.now=0x00001234 error=0x000004d2
+queue.posted=0x00080008 error=0x000004d2
+queue.posted.again=0x00080000 error=0x000004d2
+queue.other=0x00000000 error=0x000004d2
+queue.bad=0x00000000 error=0x000003ec
+extra.after=0x00000000 error=0x000004d2
+queue.empty=0x00000000 error=0x000004d2
+validate.hidden=0x00000001 error=0x000004d2
+from.hidden=0x00000000 error=0x000004d2
+validate.clean=0x00000001 error=0x000004d2
+  update=0x00000001 error=0x000004d2
+    left=0x00000000
+    top=0x00000000
+    right=0x00000032
+    bottom=0x0000003c
+validate.part=0x00000001 error=0x000004d2
+  update=0x00000001 error=0x000004d2
+    left=0x00000000
+    top=0x00000000
+    right=0x00000032
+    bottom=0x0000003c
+validate.all=0x00000001 error=0x000004d2
+  update=0x00000000 error=0x000004d2
+    left=0x00000000
+    top=0x00000000
+    right=0x00000000
+    bottom=0x00000000
+validate.bad=0x00000000 error=0x00000578
+from.inside=0x00000001 error=0x000004d2
+from.corner=0x00000001 error=0x000004d2
+from.last=0x00000001 error=0x000004d2
+from.right=0x00000000 error=0x000004d2
+from.outside=0x00000000 error=0x000004d2
+rawinput: end

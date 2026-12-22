@@ -3,6 +3,7 @@
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;
+use crate::win::kernel32::folders::Chars;
 
 use super::tree::Data;
 use super::{HKEY_LOCAL_MACHINE, PREDEFINED_FIRST};
@@ -136,30 +137,40 @@ fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     Ok(bytes)
 }
 
-/// A 版で読む値。
+/// 読む値。
 pub(super) struct Answer {
     /// 値の種類 (REG_*)。
     pub(super) kind: u32,
-    /// A 版の中身 (文字列は 0 で終わる ANSI)。
+    /// 答える中身 (文字列は 0 で終わる、A 版は ANSI、W 版は UTF-16)。
     pub(super) bytes: Vec<u8>,
-    /// 文字列なら 0 で終わらせた UTF-16 のバイト。
-    pub(super) wide: Option<Vec<u8>>,
+    /// 入れ物に入るなら `bytes` の前に同じ場所へ書くもの (A 版の文字列 の、0 で終わらせた UTF-16 のバイト)。
+    pub(super) under: Option<Vec<u8>>,
 }
 
-/// A 版で読む値の種類と中身。
+/// REG_SZ の UTF-16 のバイト (0 で終わっていなければ 0 を足す)。
 ///
 /// # 契約
-/// - 拒む: ASCII でない文字列の値なら `End`
-/// - 後: 種類、A 版の中身、文字列なら 0 で終わらせた UTF-16 のバイト
-pub(super) fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
-    match data {
-        Data::Text(kind, units) => {
-            let mut wide: Vec<u8> = crate::guest::le_bytes(units);
-            if units.last() != Some(&0) {
-                wide.extend([0, 0]);
-            }
-            Ok(Answer { kind: kind.code(), bytes: ansi_of(api, units)?, wide: Some(wide) })
-        }
-        Data::Bytes(code, bytes) => Ok(Answer { kind: *code, bytes: bytes.clone(), wide: None }),
+/// - 後: 単位の並びのバイト (終わりが 0 でなければ 0 を足す) @test(sake::guests regw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
+fn terminated(units: &[u16]) -> Vec<u8> {
+    let mut bytes: Vec<u8> = crate::guest::le_bytes(units);
+    if units.last() != Some(&0) {
+        bytes.extend([0, 0]);
     }
+    bytes
+}
+
+/// A 版か W 版で読む値の種類と中身。
+///
+/// # 契約
+/// - 拒む: A 版で ASCII でない文字列の値なら `End`
+/// - 後: 種類と、版の中身 (文字列は 0 で終わらせた ANSI か UTF-16)、A 版の文字列 なら前に書く UTF-16 のバイト @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
+pub(super) fn answer_of(api: &'static str, chars: Chars, data: &Data) -> Result<Answer, End> {
+    Ok(match (data, chars) {
+        (Data::Text(kind, units), Chars::Ansi) => Answer { kind: kind.code(), bytes: ansi_of(api, units)?, under: Some(terminated(units)) },
+        (Data::Text(kind, units), Chars::Wide) => Answer { kind: kind.code(), bytes: terminated(units), under: None },
+        (Data::Bytes(code, bytes), Chars::Ansi | Chars::Wide) => Answer { kind: *code, bytes: bytes.clone(), under: None },
+    })
 }

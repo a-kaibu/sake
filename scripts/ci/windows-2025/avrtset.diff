@@ -1,0 +1,35 @@
+--- guest/avrtset.golden
++++ windows-2025/avrtset
+@@ -9 +9 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -15 +15 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -21 +21 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -29 +29 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -42 +42 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -50 +50 @@
+-  priority=0x0000000d
++  priority=0x0000000f
+@@ -77 +77 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -89 +89 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -101 +101 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -113 +113 @@
+-  priority=0x0000000f
++  priority=0x00000012
+@@ -121 +121 @@
+-  priority=0x0000000f
++  priority=0x00000012

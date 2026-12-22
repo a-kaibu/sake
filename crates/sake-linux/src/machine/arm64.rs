@@ -1,10 +1,11 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use sake::end::Broken;
 use sake::host::Clock;
-use sake_arm64::exec::{self, COUNTER_HZ, Exit, Trap};
+use sake::run::WideExecutor;
+use sake_arm64::exec::{COUNTER_HZ, Exit, Trap};
 use sake_arm64::{Cpu, Gpr, Index, Size};
 use sake_cpu::alu::low32;
-use sake_guestmem::region::VecRegion;
 use sake_isa::Access;
 use sake_process::space::{Ran, Why};
 
@@ -22,16 +23,21 @@ const _: () = assert!(COUNTER_HZ == SECOND);
 /// システムレジスタを読む命令 (MRS) のうち、CPU の識別と機能のレジスタ (op0 = 3、op1 = 0、CRn = 0) を読むもの。
 const IDENTIFICATION: (u32, u32) = (0xFFFF_F000, 0xD538_0000);
 
-/// Arm64 の CPU と、参照実行器。
-#[derive(Clone, Debug)]
-pub struct Arm64 {
+/// Arm64 の CPU と、実行器 `X`。
+#[derive(Debug)]
+pub struct Arm64<'a, X> {
+    executor: &'a mut X,
     cpu: Cpu,
 }
 
-impl Default for Arm64 {
-    /// 始める前の CPU。
-    fn default() -> Arm64 {
-        Arm64 { cpu: Cpu::new(0) }
+impl<X: WideExecutor<Cpu, Exit = Exit>> Arm64<'_, X> {
+    /// 実行器 `executor` で動かす、始める前の CPU。
+    ///
+    /// # 契約
+    /// - 後: レジスタが全て 0 の CPU。`executor` は動かすまで変わらない @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    /// - 変える: executor
+    pub const fn new(executor: &mut X) -> Arm64<'_, X> {
+        Arm64 { executor, cpu: Cpu::new(0) }
     }
 }
 
@@ -66,12 +72,12 @@ const fn access(access: Access) -> kome::Access {
     }
 }
 
-impl Machine for Arm64 {
+impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     const ABI: Abi = Abi::Arm64;
-    type Region = VecRegion;
+    type Region = X::Region;
 
-    fn begin(&mut self) -> VecRegion {
-        VecRegion::default()
+    fn begin(&mut self) -> X::Region {
+        self.executor.start()
     }
 
     ///
@@ -99,17 +105,17 @@ impl Machine for Arm64 {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<VecRegion>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<VecRegion>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let cpu = &mut self.cpu;
-        let (ran, _) = memory.space.turn(left, |_| None, |memory, budget| {
-            let ran = exec::run(cpu, memory, None, budget);
-            let why = match ran.exit {
+    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+        let Arm64 { executor, cpu } = self;
+        let (ran, _) = memory.space.turn(left, X::base, |memory, budget| {
+            let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
             };
-            Ok(Ran { exit: ran.exit, why, steps: ran.steps })
+            Ok(Ran { exit, why, steps })
         })?;
         host.ran(ran.steps);
         let stop = match ran.exit {
@@ -123,7 +129,7 @@ impl Machine for Arm64 {
                 cpu.answer_counter(rt, host.now().nanos());
                 Stop::Resume
             }
-            // 参照実行器は、命令を実行するたびに読み直す。
+            // どの実行器も、書き換えた命令を次に実行するときに読み直す。
             Exit::InvalidateCode(_) => Stop::Resume,
             Exit::Trap(trap) => Stop::Failed(signal(trap, cpu.pc)?),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
@@ -133,8 +139,8 @@ impl Machine for Arm64 {
 
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<VecRegion>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, _: &mut ProcessMemory<VecRegion>, _: &Request) -> Result<Option<u64>, Failure> {
+    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
+    fn own_call(&mut self, _: &mut ProcessMemory<X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
         Ok(None)
     }
 

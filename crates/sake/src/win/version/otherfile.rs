@@ -20,7 +20,7 @@ pub(super) const EMPTY: WinError = WinError::RESOURCE_DATA_NOT_FOUND;
 /// PE でないファイルのエラー (text.*・mz.*)。
 const NOT_IMAGE: WinError = WinError::RESOURCE_DATA_NOT_FOUND;
 /// 資源の無い実行ファイルのエラー (bare.*)。
-const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
+pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 
 /// 読み込みが終端した。中身から版の情報を取り出して覚えた問い合わせに答え、ファイルを閉じる。
 ///

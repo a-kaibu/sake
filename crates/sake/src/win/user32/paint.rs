@@ -227,11 +227,11 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     }
 }
 
-/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: user, env
 /// - 失敗: 変えうる user — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる

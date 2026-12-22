@@ -4,8 +4,9 @@
 //! 積に誤差が無く元の値と等しいときに正確。途中で上に溢れれば誤差が NaN になり、誤差が無いとは決して答えない。
 
 use sake_cpu::ieee::Size;
+use sake_cpu::inst::sse::Lane;
 
-use crate::ir::V128;
+use crate::ir::{V128, Value};
 use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
 
 use super::{Extent, Floats, Rounding};
@@ -35,6 +36,20 @@ const fn splitter(size: Size) -> u64 {
     match size {
         Size::Single => 0x4580_0800,
         Size::Double => 0x41A0_0000_0200_0000,
+    }
+}
+
+/// 幅 `bits` の整数の値が届かない、2 の冪の指数。
+///
+/// # 契約
+/// - 後: 符号つきなら `bits - 1`、符号なしなら `bits`
+///
+/// 篩型で絞らない: 幅は 32 か 64 の定数
+#[flux_rs::spec(fn(Sign, u32) -> u32)]
+pub(crate) const fn magnitude(signed: Sign, bits: u32) -> u32 {
+    match signed {
+        Sign::Signed => bits.wrapping_sub(1),
+        Sign::Unsigned => bits,
     }
 }
 
@@ -208,18 +223,54 @@ pub(crate) trait Lossless: Floats {
         }
     }
 
-    /// 符号つきの 32 ビットの整数の欄 `ints` を単精度にした `r` の、[`Lossless::kept`]。
+    /// 32 ビットの整数の欄 `ints` を単精度にした `r` の、[`Lossless::kept`]。
     ///
     /// # 契約
-    /// - 後: 仮定が [`Rounding::Exact`] なら、欄の一つでも `r` を整数へ戻した値が `ints` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges)
+    /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `r` を整数へ戻した値が `ints` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges) @test(exact_arm64_floats_match_the_reference_at_the_edges)
     /// - 変える: self
-    fn kept_ints(&mut self, ints: V128, r: V128) {
+    fn kept_ints(&mut self, signed: Sign, extent: Extent, ints: V128, r: V128) {
         if self.unrounded() {
-            // 2 の 31 乗へ切り上がった欄は、戻すと端へ飽和して元の値に見える。
-            self.require_range(Size::Single, Extent::All, r, Sign::Signed, 31);
-            let back = self.vector(Packed::Un(VectorUn::Change(Change::ToInts(Sign::Signed, Size::Single)), r));
+            // 型の範囲の外へ切り上がった欄は、戻すと端へ飽和して元の値に見える。
+            self.require_range(Size::Single, extent, r, signed, magnitude(signed, 32));
+            let back = self.vector(Packed::Un(VectorUn::Change(Change::ToInts(signed, Size::Single)), r));
             let same = self.lanewise(VectorBin::Equal(lane_of(Size::Single)), back, ints);
-            self.require(Size::Single, Extent::All, same);
+            self.require(Size::Single, extent, same);
+        }
+    }
+
+    /// 64 ビットの整数 `int` を大きさ `size` にした最下位の欄 `r` の、[`Lossless::kept`]。
+    ///
+    /// # 契約
+    /// - 後: 仮定が [`Rounding::Exact`] なら、`r` を整数へ戻した値が `int` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges) @test(exact_arm64_floats_match_the_reference_at_the_edges)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, Sign, Size, Value, V128) -> ())]
+    fn kept_word(&mut self, signed: Sign, size: Size, int: Value, r: V128) {
+        if self.unrounded() {
+            // 型の範囲の外へ切り上がった値は、戻すと端へ飽和して元の値に見える。
+            self.require_range(size, Extent::Low, r, signed, magnitude(signed, 64));
+            let back = self.packed(Packed::ToWord(signed, size, r));
+            let [back, int] = [back, int].map(|word| self.vector(Packed::Splat(Lane::Q, word)));
+            let same = self.lanewise(VectorBin::Equal(Lane::Q), back, int);
+            self.require(Size::Double, Extent::Low, same);
+        }
+    }
+
+    /// 一度だけ丸める倍精度の積和の、最後の和 `a + b` と、`b` を求めたときの誤差 `lost` の、[`Lossless::kept`]。
+    ///
+    /// # 契約
+    /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `a + b` が正確でないか、`lost` が 0 でないときに抜ける作用 @test(exact_arm64_floats_match_the_reference_at_the_edges)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, Extent, [V128; 2], V128) -> ())]
+    fn kept_sum(&mut self, extent: Extent, [a, b]: [V128; 2], lost: V128) {
+        if self.unrounded() {
+            let zero = self.every(Size::Double, 0);
+            self.require_same(Size::Double, extent, lost, zero);
+            let [_, error] = self.sum(Size::Double, a, b);
+            self.require_same(Size::Double, extent, error, zero);
         }
     }
 }
