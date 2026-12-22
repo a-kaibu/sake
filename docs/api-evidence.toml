@@ -24,6 +24,7 @@ apis = [
     "d3d9!IDirect3DShaderValidator9::AddRef", "d3d9!IDirect3DShaderValidator9::Release", "d3d9!IDirect3DStateBlock9::AddRef", "d3d9!IDirect3DStateBlock9::Release",
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
+    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -34,20 +35,26 @@ apis = [
     "d3d9!IDirect3D9::CheckDepthStencilMatch", "d3d9!IDirect3D9::CheckDeviceFormat", "d3d9!IDirect3D9::CheckDeviceFormatConversion", "d3d9!IDirect3D9::CheckDeviceMultiSampleType",
     "d3d9!IDirect3D9::CheckDeviceType", "d3d9!IDirect3D9::CreateDevice", "d3d9!IDirect3D9::EnumAdapterModes", "d3d9!IDirect3D9::GetAdapterCount",
     "d3d9!IDirect3D9::GetAdapterDisplayMode", "d3d9!IDirect3D9::GetAdapterIdentifier", "d3d9!IDirect3D9::GetAdapterModeCount", "d3d9!IDirect3D9::GetAdapterMonitor",
-    "d3d9!IDirect3D9::GetDeviceCaps", "d3d9!IDirect3DDevice9::Clear", "d3d9!IDirect3DDevice9::CreateOffscreenPlainSurface", "d3d9!IDirect3DDevice9::CreateStateBlock",
-    "d3d9!IDirect3DDevice9::CreateTexture", "d3d9!IDirect3DDevice9::CreateVertexBuffer", "d3d9!IDirect3DDevice9::CreateVertexDeclaration", "d3d9!IDirect3DDevice9::GetBackBuffer",
-    "d3d9!IDirect3DDevice9::GetCreationParameters", "d3d9!IDirect3DDevice9::GetDepthStencilSurface", "d3d9!IDirect3DDevice9::GetDeviceCaps", "d3d9!IDirect3DDevice9::GetDirect3D",
-    "d3d9!IDirect3DDevice9::GetDisplayMode", "d3d9!IDirect3DDevice9::GetNumberOfSwapChains", "d3d9!IDirect3DDevice9::GetRenderTarget", "d3d9!IDirect3DDevice9::GetRenderTargetData",
-    "d3d9!IDirect3DDevice9::GetTransform", "d3d9!IDirect3DDevice9::GetViewport", "d3d9!IDirect3DDevice9::SetTransform", "d3d9!IDirect3DDevice9::TestCooperativeLevel",
-    "d3d9!IDirect3DShaderValidator9::Begin", "d3d9!IDirect3DShaderValidator9::End", "d3d9!IDirect3DShaderValidator9::Instruction", "d3d9!IDirect3DSurface9::GetDesc",
-    "d3d9!IDirect3DSurface9::GetType", "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DSurface9::UnlockRect", "d3d9!IDirect3DTexture9::GetLevelCount",
-    "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType", "d3d9!IDirect3DTexture9::LockRect",
-    "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType", "d3d9!IDirect3DVertexBuffer9::Lock",
-    "d3d9!IDirect3DVertexBuffer9::Unlock",
+    "d3d9!IDirect3D9::GetDeviceCaps", "d3d9!IDirect3DDevice9::BeginScene", "d3d9!IDirect3DDevice9::Clear", "d3d9!IDirect3DDevice9::CreateOffscreenPlainSurface",
+    "d3d9!IDirect3DDevice9::CreateStateBlock", "d3d9!IDirect3DDevice9::CreateTexture", "d3d9!IDirect3DDevice9::CreateVertexBuffer", "d3d9!IDirect3DDevice9::CreateVertexDeclaration",
+    "d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::EndScene", "d3d9!IDirect3DDevice9::GetBackBuffer", "d3d9!IDirect3DDevice9::GetCreationParameters",
+    "d3d9!IDirect3DDevice9::GetDepthStencilSurface", "d3d9!IDirect3DDevice9::GetDeviceCaps", "d3d9!IDirect3DDevice9::GetDirect3D", "d3d9!IDirect3DDevice9::GetDisplayMode",
+    "d3d9!IDirect3DDevice9::GetFVF", "d3d9!IDirect3DDevice9::GetNumberOfSwapChains", "d3d9!IDirect3DDevice9::GetRasterStatus", "d3d9!IDirect3DDevice9::GetRenderState",
+    "d3d9!IDirect3DDevice9::GetRenderTarget", "d3d9!IDirect3DDevice9::GetRenderTargetData", "d3d9!IDirect3DDevice9::GetSamplerState", "d3d9!IDirect3DDevice9::GetStreamSource",
+    "d3d9!IDirect3DDevice9::GetTexture", "d3d9!IDirect3DDevice9::GetTextureStageState", "d3d9!IDirect3DDevice9::GetTransform", "d3d9!IDirect3DDevice9::GetViewport",
+    "d3d9!IDirect3DDevice9::Present", "d3d9!IDirect3DDevice9::SetFVF", "d3d9!IDirect3DDevice9::SetRenderState", "d3d9!IDirect3DDevice9::SetSamplerState",
+    "d3d9!IDirect3DDevice9::SetStreamSource", "d3d9!IDirect3DDevice9::SetTexture", "d3d9!IDirect3DDevice9::SetTextureStageState", "d3d9!IDirect3DDevice9::SetTransform",
+    "d3d9!IDirect3DDevice9::TestCooperativeLevel", "d3d9!IDirect3DDevice9::UpdateTexture", "d3d9!IDirect3DShaderValidator9::Begin", "d3d9!IDirect3DShaderValidator9::End",
+    "d3d9!IDirect3DShaderValidator9::Instruction", "d3d9!IDirect3DSurface9::GetDC", "d3d9!IDirect3DSurface9::GetDesc", "d3d9!IDirect3DSurface9::GetType",
+    "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DSurface9::ReleaseDC", "d3d9!IDirect3DSurface9::UnlockRect", "d3d9!IDirect3DTexture9::AddDirtyRect",
+    "d3d9!IDirect3DTexture9::GetLevelCount", "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType",
+    "d3d9!IDirect3DTexture9::LockRect", "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType",
+    "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
+    "d3d9!IDirect3DDevice9::StretchRect",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
-domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c の縦断試験"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c・d3d9state.c・d3d9tex.c・d3d9draw.c・d3d9coord.c・d3d9frame.c・d3d9view.c の縦断試験"
 
 [[check]]
 apis = [
@@ -75,11 +82,11 @@ domain = "変換の番号"
 
 [[check]]
 apis = [
-    "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DTexture9::LockRect",
+    "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DTexture9::LockRect",
 ]
 clauses = []
 kani = "d3d9_lock_rects"
-domain = "Lock できる矩形"
+domain = "Lock できる矩形と、StretchRect の元と先の矩形"
 
 [[check]]
 apis = [
@@ -267,6 +274,12 @@ kani = "d3d9_single_control"
 domain = "x87 の制御語の精度の欄"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::Clear", "d3d9!IDirect3DDevice9::GetViewport", "d3d9!IDirect3DDevice9::SetRenderTarget", "d3d9!IDirect3DDevice9::SetViewport"]
+clauses = []
+kani = "d3d9_viewport_areas"
+domain = "任意の 32 ビットの視野と面の大きさの範囲と画素。面を据えることとゲストのメモリの読み書きは guest/d3d9view.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::Clear"]
 clauses = []
 kani = "d3d9_clear_flags"
@@ -279,10 +292,52 @@ kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader"]
+clauses = []
+kani = "d3d9_shader_registers"
+domain = "任意の 32 ビットの元の語と、書いた成分・標本したテクスチャの全ての組で、ps_1_1 が読めるレジスタだけを受けること。命令の順と作ったオブジェクトは試験 only_sound_shaders_are_taken と guest/d3d9shade.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreateVertexDeclaration"]
 clauses = []
 kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
+clauses = []
+kani = "d3d9_address_stays_inside"
+domain = "2 の冪の長さ 1・2・1024・2048・16384 と任意の 32 ビットの番号の、繰り返しと端止め"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
+clauses = []
+kani = "d3d9_address_stays_inside_uneven"
+domain = "2 の冪でない長さ 240・720・1280 と任意の 16 ビットの番号の、繰り返しと端止め"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
+clauses = []
+kani = "d3d9_whole_rounding"
+domain = "端数の無いテクセルの混ぜの、任意の 32 ビットの分子の丸め。覆い方・標本・混ぜの式は guest/d3d9draw.c・d3d9frame.c・d3d9shade.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_layered_values"
+domain = "任意の 8 ビットの元の色と先の色の、アルファ 0 と 255 の A8R8G8B8 の面の混ぜ。間のアルファは raster.rs の試験、元の色の求め方は guest/d3d9shade.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
+clauses = []
+kani = "d3d9_texture_memory"
+domain = "任意の 64 ビットの使った量の答え。使った量の数え方は guest/d3d9view.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
+clauses = []
+kani = "d3d9_raster_wraps"
+domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
@@ -385,6 +440,12 @@ apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast
 # DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
 clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface::ReleaseDC", "ddraw!IDirectDrawSurface7::ReleaseDC"]
+clauses = []
+kani = "ddraw_returnable_dc"
+domain = "貸した DC の有無とハンドルの組の答え。DC を消すことは guest/dddc.c の縦断試験"
 
 [[check]]
 apis = ["dinput!IDirectInput::EnumDevices", "dinput8!IDirectInput8::EnumDevices"]
@@ -536,6 +597,12 @@ clauses = []
 kani = "dsound_playback_cursor"
 test = "sake win::dsound::cursor_tests::exhaustive_playback_cursors"
 domain = "再生位置の計算のみ。長さ 0..32 バイト、累計 0..2048 バイト、ループの有無を 1 バイトずつ進むモデルと照合。時計、書き込み位置、停止処理とホスト出力は除く"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::GetVolume", "dsound!IDirectSoundBuffer::SetVolume", "dsound!IDirectSoundBuffer::GetPan", "dsound!IDirectSoundBuffer::SetPan", "dsound!IDirectSoundBuffer::GetFrequency", "dsound!IDirectSoundBuffer::SetFrequency"]
+clauses = []
+kani = "dsound_controls"
+domain = "任意の 32 ビットの旗で、三つの制御を持つか。値の範囲と答えは guest/dsound.c・dsdup8.c の縦断試験"
 
 [[check]]
 apis = ["dsound!IDirectSoundBuffer::Lock"]
@@ -988,6 +1055,34 @@ clauses = []
 kani = "gdi_text_aligned"
 test = "sake::guests widefont_matches_japanese_windows"
 domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
+
+[[check]]
+apis = ["gdiplus!GdipCreateMatrix", "gdiplus!GdipCreateMatrix2", "gdiplus!GdipCreateMatrix3", "gdiplus!GdipCreateMatrix3I", "gdiplus!GdipCloneMatrix", "gdiplus!GdipDeleteMatrix"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した行列のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix"]
+clauses = []
+kani = "gdiplus_matrix_order"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "順の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipSetMatrixElements", "gdiplus!GdipGetMatrixElements"]
+clauses = []
+kani = "gdiplus_matrix_elements"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "六つの要素の全てのビット列"
 
 [[check]]
 apis = ["gdiplus!GdiplusStartup", "gdiplus!GdiplusShutdown"]

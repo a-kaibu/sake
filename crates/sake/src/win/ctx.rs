@@ -254,6 +254,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         super::abi::Guest::or_raise(super::abi::modify_u32(self.win.core.process, self.env, addr, change), self.at)
     }
 
+    /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなかったなら、この呼び出しの access violation の答え
+    /// - 後: 触れられたなら `result` の値
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn or_raise<T>(&self, result: Result<T, sake_cpu::exec::MemFault>) -> Result<T, Reply> {
+        result.map_err(|fault| Reply::Raise(super::access_violation(self.at.eip, fault)))
+    }
+
     /// kome の今の時刻。
     ///
     /// # 契約

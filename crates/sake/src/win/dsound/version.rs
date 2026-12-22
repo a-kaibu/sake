@@ -16,20 +16,6 @@ pub(super) const fn device_answers(version: Version, seven: bool, eight: bool) -
     }
 }
 
-/// 版 `version` の装置のバッファを DuplicateSoundBuffer で写せるか。
-///
-/// # 契約
-/// - 後: 7 の装置のバッファだけ (8 の装置のバッファの複製は Windows で測っていない) @kani(dsound_device_query)
-///
-/// 篩型で絞らない: 版はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Version) -> bool)]
-pub(super) const fn duplicable(version: Version) -> bool {
-    match version {
-        Version::Seven => true,
-        Version::Eight => false,
-    }
-}
-
 /// 版 `version` の装置の、一次バッファか `primary` のバッファが IDirectSoundBuffer8 か。
 ///
 /// # 契約
@@ -192,4 +178,31 @@ pub(super) const fn verdict(version: Version, positional: bool, algorithm: Algor
         (Version::Seven, Algorithm::NoVirtualization) => if positional { Verdict::Accept } else { Verdict::Invalid },
         (Version::Eight, Algorithm::NoVirtualization | Algorithm::Hrtf | Algorithm::Unknown) => if positional { Verdict::Unmeasured } else { Verdict::Invalid },
     }
+}
+
+/// 旗で頼まないと使えないバッファの制御。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Control {
+    /// DSBCAPS_CTRLFREQUENCY。
+    Frequency,
+    /// DSBCAPS_CTRLPAN。
+    Pan,
+    /// DSBCAPS_CTRLVOLUME。
+    Volume,
+}
+
+/// 旗 `flags` で作ったバッファが `control` を持つか。持たないバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL。
+///
+/// # 契約
+/// - 後: 制御の旗のビットがあれば真 (Windows 実機 guest/dsdup8.golden) @test(sake::guests dsdup8::the_default_host_matches_windows) @kani(dsound_controls)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32, Control) -> bool)]
+pub(super) const fn controllable(flags: u32, control: Control) -> bool {
+    let bit = match control {
+        Control::Frequency => 0x20,
+        Control::Pan => 0x40,
+        Control::Volume => 0x80,
+    };
+    flags & bit != 0
 }
