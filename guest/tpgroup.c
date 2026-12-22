@@ -208,8 +208,7 @@ static void twice_event(void) {
     SetEventWhenCallbackReturns(at, done);
 }
 
-static void twice_apart(void) {
-    DisassociateCurrentThreadFromCallback(at);
+static void second_apart(void) {
     DisassociateCurrentThreadFromCallback(at);
 }
 
@@ -223,7 +222,6 @@ static void WINAPI inside(HANDLE instance, LPVOID parameter, HANDLE work) {
         raising("long.first", runs_long);
         raising("long.second", runs_long);
         raising("event.twice", twice_event);
-        raising("apart.twice", twice_apart);
         return;
     case 1:
         SetEventWhenCallbackReturns(instance, done);
@@ -242,6 +240,8 @@ static void WINAPI inside(HANDLE instance, LPVOID parameter, HANDLE work) {
         kept[0] = GetLastError();
         SetEvent(entered);
         WaitForSingleObject(gate, SOON);
+        at = instance;
+        raising("apart.second", second_apart);
         SetEvent(done);
         return;
     }
@@ -254,7 +254,16 @@ static void instances(void) {
     mode = 0;
     SubmitThreadpoolWork(work);
     WaitForThreadpoolWorkCallbacks(work, FALSE);
+    /* 環境で長いと言った仕事。 */
+    given.flags = 1u;
+    narrow = CreateThreadpoolWork(inside, NULL, &given);
+    put("lengthy\r\n");
+    SubmitThreadpoolWork(narrow);
+    WaitForThreadpoolWorkCallbacks(narrow, FALSE);
+    CloseThreadpoolWork(narrow);
+    given.flags = 0;
     given.pool = pool;
+    put("narrow\r\n");
     narrow = CreateThreadpoolWork(inside, NULL, &given);
     SubmitThreadpoolWork(narrow);
     WaitForThreadpoolWorkCallbacks(narrow, FALSE);

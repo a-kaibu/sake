@@ -276,6 +276,67 @@ static void again(void) {
     CloseThreadpoolWait(wait);
 }
 
+/* 一つのスレッドの置き場がふさがっている間に、二度済んだ待ち。それぞれの答え。 */
+static DWORD results[4];
+
+static void WINAPI records(HANDLE instance, LPVOID parameter, HANDLE self, DWORD result) {
+    (void)instance;
+    (void)parameter;
+    (void)self;
+    results[count & 3] = result;
+    counts();
+}
+
+static void queued(void) {
+    Environ given = environ();
+    HANDLE pool = CreateThreadpool(NULL);
+    HANDLE plug;
+    long long due = MILLI;
+    SetThreadpoolThreadMaximum(pool, 1);
+    given.pool = pool;
+    plug = CreateThreadpoolTimer(blocks, NULL, &given);
+    ResetEvent(gate);
+    SetThreadpoolTimer(plug, &due, 0, 0);
+    waited("queued.plugged", entered, SOON);
+    wait = CreateThreadpoolWait(records, NULL, &given);
+    SetEvent(object);
+    SetThreadpoolWait(wait, object, NULL);
+    Sleep(QUIET);
+    say("queued.again", SetThreadpoolWaitEx(wait, object, &due, NULL));
+    Sleep(QUIET);
+    count = 0;
+    goal = 3;
+    SetEvent(gate);
+    waited("queued.done", done, QUIET);
+    line("queued.count", (DWORD)count);
+    line("queued.result1", results[1]);
+    line("queued.result2", results[2]);
+    /* 取り消して待つと、置いた対象も期限も外れるか。 */
+    WaitForSingleObject(object, 0);
+    count = 0;
+    goal = 1;
+    SetThreadpoolWait(wait, object, NULL);
+    WaitForThreadpoolWaitCallbacks(wait, FALSE);
+    SetEvent(object);
+    waited("waited.kept", done, QUIET);
+    SetThreadpoolWait(wait, object, NULL);
+    count = 0;
+    WaitForThreadpoolWaitCallbacks(wait, TRUE);
+    SetEvent(object);
+    waited("waited.cancelled", done, QUIET);
+    waited("waited.cancelled.object", object, 0);
+    CloseThreadpoolWait(wait);
+    CloseThreadpoolTimer(plug);
+    timer = CreateThreadpoolTimer(ticks, NULL, NULL);
+    count = 0;
+    due = MILLI * 50;
+    SetThreadpoolTimer(timer, &due, 0, 0);
+    WaitForThreadpoolTimerCallbacks(timer, FALSE);
+    is_set("timer.kept");
+    waited("timer.kept", done, SOON);
+    CloseThreadpoolTimer(timer);
+}
+
 /* 組で片付けるタイマーと待ち。 */
 static volatile LONG cancelled;
 
@@ -343,6 +404,11 @@ static void mutex_wait(void) {
     SetThreadpoolWait(wait, mutex, NULL);
 }
 
+static void section_wait(void) {
+    wait = CreateThreadpoolWait(woke, NULL, NULL);
+    SetThreadpoolWait(wait, CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, 4u, 0, 4096u, NULL), NULL);
+}
+
 static void bad_wait(void) {
     wait = CreateThreadpoolWait(woke, NULL, NULL);
     SetThreadpoolWait(wait, (HANDLE)0x7FF0u, NULL);
@@ -355,6 +421,7 @@ __declspec(noreturn) void entry(void) {
     overlapping();
     waiting();
     again();
+    queued();
     put("group.wait\r\n");
     grouped(FALSE);
     put("group.cancel\r\n");
@@ -367,6 +434,7 @@ __declspec(noreturn) void entry(void) {
     raising("null.wait", null_await);
     raising("null.wait.close", null_await_close);
     raising("wait.bad", bad_wait);
+    raising("wait.section", section_wait);
     raising("wait.mutex", mutex_wait);
     line("wait.mutex.self", raised_info[2] == (DWORD)wait);
     line("wait.mutex.function", raised_info[4] == (DWORD)woke);

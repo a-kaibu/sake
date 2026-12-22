@@ -68,6 +68,7 @@ IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT HANDLE WINAPI CreateSemaphoreA(LPVOID security, LONG initial, LONG most, LPCSTR name);
 IMPORT HANDLE WINAPI CreateMutexA(LPVOID security, BOOL owned, LPCSTR name);
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT HANDLE WINAPI CreateFileMappingA(HANDLE file, LPVOID security, DWORD protect, DWORD high, DWORD low, LPCSTR name);
 IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);
 IMPORT BOOL WINAPI TryEnterCriticalSection(CRITICAL_SECTION *section);
