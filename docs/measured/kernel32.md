@@ -178,6 +178,15 @@
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
 
+## OutputDebugStringW (guest/dbgstrw.golden・dbgstrv.golden、808、2026-12-21、体験版 9e38)
+
+- デバッガの付いていないプロセスでは、普通の文字列・空の文字列・NULL・4 KiB より長い文字列のどれでも最後のエラーを変えずに戻り、FS:[0] の連なりのハンドラは例外を見ない。
+- 終わりの 0 まで読めない文字列は、呼び出し元の連なりのハンドラが 0xC0000005 (読み、読めないアドレス) を見る。
+- ベクタ化されたハンドラは例外を二つ見る (続けて起きる)。0x4001000A は旗 0・引数 4 つで、終わりの 0 を含む単位の数、渡した文字列の番地、ANSI にしたバイトの数 (終わりの 0 を含む。U+3055 U+3051 と改行は 4 単位で 6)、ANSI の番地。
+  0x40010006 は旗 0・引数 2 つで、ANSI のバイトの数と番地。NULL は長さ 1 の空の文字列で、番地は NULL でない。
+- 一つ目のハンドラから順に一つ目の例外、続けて二つ目の例外を見る (guest/dbgstrv.golden、CI の windows-2025、2026-12-22)。二つの例外の ANSI の番地は同じ。呼び出し元の FS:[0] の連なりのハンドラは呼ばれない。
+  ハンドラの中の最後のエラーは呼ぶ前のまま。続けると答えると続ける時のハンドラが呼ばれて関数が戻り、一つ目に答えれば二つ目は起きない。どの場合も最後のエラーは変わらない。
+
 ## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
 
 - VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない
@@ -236,6 +245,11 @@
 
 - 答えは測った 20 の ASCII の組の全てで CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値と同じ: 小文字は大文字より前 (a < A)、ハイフンとアポストロフィは後ろに回り (a-b > ab)、空白は前 (a b < ab)。
 - プロセスで最初の lstrcmpA だけが最後のエラーを 0 にする。NULL は空の列より前、両方 NULL は 0 で、どれも最後のエラーは ERROR_INVALID_PARAMETER。
+
+## lstrcmpW・lstrcmpiW・lstrlenW (guest/cmpw.golden、808 の日本語版 Windows、2026-12-21、体験版 9e38)
+
+- lstrcmpW・lstrcmpiW の順と答えと最後のエラーは、同じ文字の lstrcmpA・lstrcmpiA と全ての組で同じ。NULL の決まりと、プロセスで最初の比べる呼び出しが最後のエラーを 0 にすることも同じ。
+- lstrlenW は終わりの 0 がページの終わりを越えて読めなければ 0 を返す。NULL も 0。どちらも最後のエラーを変えない。
 
 ## lstrcpyW (guest/lstrw.golden、808、2026-12-21)
 
@@ -310,6 +324,17 @@
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
 
+## ベクタ化された例外のハンドラ (guest/vectored.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- AddVectoredExceptionHandler・AddVectoredContinueHandler は first が 0 なら末尾、他のどの値でも先頭へ足す。同じ関数も足した数だけ呼ぶ。
+  足す・外すはどれも最後のエラーを変えない。外した番号・NULL・もう一方の一覧の番号を外すのは FALSE。
+- 例外のハンドラは FS:[0] の連なりより先に呼び、呼ぶ間 FS:[0] は変わらない。-1 だけが続ける答えで、残りの例外のハンドラと連なりを飛ばす。
+  他の値 (-2・0x80000000・1・2 も) は次へ進む。続けられない例外でも -1 なら続く (0xC0000025 は上がらない)。
+- 続ける時のハンドラは、例外のハンドラ・連なりのハンドラ・未処理の例外の関数のどれが続けると答えても、続ける前に呼ぶ。-1 なら残りを呼ばない。
+  連なりのハンドラが RtlUnwind で抜け出せば呼ばない。書き換えた CONTEXT は続けた所に効く。
+- 呼ばれている間に自分や他を外せて、外したものは呼ばれない。後ろに足したものは同じ例外で呼ばれ、先頭に足したものは次の例外から呼ばれる。
+- ハンドラの中の例外は、入れ子の印も前の記録も無い新しい例外として先頭のハンドラから配る。
+
 ## ローダの錠 (guest/loaderlock.golden)
 
 - 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
@@ -351,6 +376,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- 大きさ 0 はファイル全体。空のファイルの全体は 1006、ファイルより大きい大きさ (4 GiB 以上も) は 8。成功は最後のエラー 0。
+- 権利: 書くだけのハンドルは 5。読むハンドルの PAGE_READWRITE と、GENERIC_EXECUTE の無いハンドルの PAGE_EXECUTE_READ は 5。閉じたハンドルとイベントは 6。PAGE_NOACCESS は 87、PE でないファイルの SEC_IMAGE は 193、SEC_RESERVE と SEC_COMMIT は成功。
+- 見え方の範囲は切り上げない大きさで確かめる: 0x12345 バイトの写像の位置 0x10000 から 0x2345 は置け、0x2346 は 5。VirtualQuery の大きさはページへ切り上げる。PAGE_READONLY の写像への READ|EXECUTE は 5。
+- 最後のページの写像の大きさの後ろには、ファイルの続きが見える (ファイルの終わりの後ろは 0)。
+- WriteFile の内容は見え方に見える (書くまで共有の見え方の写したページには見えない)。終わりを越えて伸ばした書き込みも、最後のページの中なら見え、写像の大きさは変わらない。
+- 写像か見え方が残る間: 縮める SetEndOfFile・CREATE_ALWAYS・TRUNCATE_EXISTING・先への CopyFileA は 1224 で何も変えない。同じ長さと伸ばす SetEndOfFile・DeleteFileA・MoveFileA・MoveFileExA の置き換え・元からの CopyFileA は成功し、見え方の中身は残る。ファイルのハンドルを閉じた後は、共有を許さずに開くこともできる。
 
 ## 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、guest/profile.golden、808)
 

@@ -163,7 +163,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     insets(style, ex_style).map_err(|case| unsupported(API, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
     let parent = Hwnd(parent);
-    let atom = match creation_class(ctx, class_name, instance)? {
+    let atom = match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
         Ok(CreationClass::Guest(atom)) => atom,
         Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
         Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
@@ -187,7 +187,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         instance,
         window: rect,
         client: rect,
-        text: Vec::new(),
+        text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,

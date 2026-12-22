@@ -68,6 +68,13 @@ const LIGHT: [&str; 4] = ["scope", "lint", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
+/// 書庫のパッケージを入れる唯一の台本と、応えの無い鏡を待ち続けないための取り寄せの時間の上限。
+const APT: &str = "scripts/ci/apt.sh";
+const APT_LIMITED: [&str; 3] = [
+    "    sudo timeout -k 5 60 \"${apt[@]}\" update &&\n",
+    "        sudo timeout -k 5 120 \"${apt[@]}\" install -y --no-install-recommends --download-only \"$@\"\n",
+    "        sudo \"${apt[@]}\" install -y --no-install-recommends --no-download \"$@\"\n",
+];
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
 /// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。push の run は
@@ -102,6 +109,23 @@ fn jobs(text: &str) -> Vec<(&str, usize, Vec<&str>)> {
         }
     }
     found
+}
+
+/// パッケージは時間を限って取り寄せる台本だけが入れる (直に呼んだ apt-get は、応えの無い鏡を待ってジョブを何十分も止める)。
+fn apt_limited(repo: &Repo, report: &mut Report) {
+    for line in APT_LIMITED {
+        if !repo.text(APT).contains(line) {
+            report.add(APT, 1, format!("`{}` が無い (取り寄せの時間を限り、組み込みは網を使わない)", line.trim()));
+        }
+    }
+    for (path, text) in repo.under(".github/workflows/", ".yml").chain(repo.under("scripts/", ".sh")) {
+        if path == APT {
+            continue;
+        }
+        for (at, _) in text.lines().enumerate().filter(|(_, row)| row.contains("apt-get") || row.contains("apt install")) {
+            report.add(path, at.saturating_add(1), format!("apt を直に呼ぶ ({APT} を使う。応えの無い鏡を待ち続け、枠を塞ぐ)"));
+        }
+    }
 }
 
 /// CI の待ち行列の約束。
@@ -141,6 +165,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         report.add(CI, at.saturating_add(1), "PR の CI が変異試験を走らせる (毎朝の nightly.yml が main に入った差分に当てる)");
     }
     kani_once(repo, &ci, report);
+    apt_limited(repo, report);
     for tool in TOOLS {
         let script = repo.text(tool);
         if !script.contains(PREBUILT) || script.contains("cargo install") {
@@ -269,6 +294,16 @@ fn tool_from_source(repo: &mut Repo) {
     repo.edit(TOOLS[1], |text| text.replace(PREBUILT, "\ncargo install --locked "));
 }
 
+/// 自己試験: apt を時間を限らずに直に呼ぶ。
+fn apt_direct(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("run: scripts/ci/apt.sh valgrind valgrind", "run: sudo apt-get install -y valgrind"));
+}
+
+/// 自己試験: 取り寄せの時間を限らない。
+fn apt_unlimited(repo: &mut Repo) {
+    repo.edit(APT, |text| text.replace("sudo timeout -k 5 60 ", "sudo "));
+}
+
 /// 自己試験: PR でも実行中の run を取り消さない。
 fn no_cancel(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(CANCEL, "  cancel-in-progress: false\n"));
@@ -348,7 +383,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、書庫のパッケージは時間を限って取り寄せ (scripts/ci/apt.sh)、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, unasked_draft, event_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, unasked_draft, event_draft, light_skipped, tool_from_source, apt_direct, apt_unlimited, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };
