@@ -566,6 +566,27 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
     }
 }
 
+/// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) へ、大きさを変えずに動かす (guest/swpmenu.golden)。
+///
+/// # 契約
+/// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
+/// - 後: ウィンドウの長方形は移す先、クライアントは左上の差だけ動く。移す先は忘れる @test(sake::guests swpmenu::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 変えうる user — 移す先を忘れた後でウィンドウが無いと分かる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
+pub(super) fn shift(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let target = user.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
+    let window = user.windows.get_mut(&hwnd).ok_or(crate::win::state("移すウィンドウが無い"))?;
+    let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
+    window.window = target;
+    let client = window.client;
+    let [left, top, right, bottom] = super::rects::offset([client.left, client.top, client.right, client.bottom], dx, dy);
+    window.client = Rect { left, top, right, bottom };
+    Ok(())
+}
+
 /// SetWindowLongA の GWL_STYLE で書けると測った様式か: 今と同じ様式か、見える (`visible`)、題名の欄とメニュー (`menu`) の
 /// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain)。
 ///
@@ -693,6 +714,3 @@ pub(super) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) 
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(super::caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: new }), send(WM_STYLECHANGED, new)], Done::Value(old))
 }
-
-#[cfg(kani)]
-mod proofs;

@@ -743,15 +743,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 entry.bar.inactive = inactive;
             }
         }
-        Effect::Shift(hwnd) => {
-            let target = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-            let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
-            let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
-            window.window = target;
-            let client = window.client;
-            let [left, top, right, bottom] = super::rects::offset([client.left, client.top, client.right, client.bottom], dx, dy);
-            window.client = super::Rect { left, top, right, bottom };
-        }
+        Effect::Shift(hwnd) => super::place::shift(user, hwnd)?,
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
         }

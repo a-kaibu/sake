@@ -13,8 +13,10 @@
 //! WM_IME_SETCONTEXT を送る。
 
 mod effect;
+mod step;
 
 pub use self::effect::Effect;
+pub use self::step::{Done, Step};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -23,7 +25,6 @@ use std::collections::VecDeque;
 use kome::ThreadId;
 
 use super::sent::Sender;
-use super::retrieve::Retrieve;
 use super::{Hwnd, input};
 use super::control::OwnControl;
 use crate::end::End;
@@ -228,67 +229,6 @@ impl Send {
     pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
-}
-
-/// 列の段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
-    /// メッセージを送る。
-    Send(Send),
-    /// そのスレッドのフォーカスを `Hwnd` へ移す (既にあれば何もしない)。
-    Focus(Hwnd),
-    /// `Hwnd` が活性のままで、そのスレッドにフォーカスが無ければ、フォーカスを移す
-    /// (WM_ACTIVATE の手続きが移さなかった場合)。
-    FocusIfNone(Hwnd),
-    /// [`Step::FocusIfNone`] の、次に WM_NCPAINT で枠を描く列のもの。描き終えたところに [`Step::FocusSettled`] を置く。
-    FocusBeforePaint(Hwnd),
-    /// `Hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを移して ERROR_INVALID_HANDLE になった最後のエラーを 0 に
-    /// 戻す。枠を描かない列ではフォーカスのすぐ後 ([`Step::FocusIfNone`] が共にする。guest/showpopcap.golden・swpmove.golden)、
-    /// 枠を描く列では WM_NCPAINT の後 (guest/fullwin.golden の show: WM_NCPAINT に入ったときは 6)。
-    FocusSettled(Hwnd),
-    /// そのスレッドのフォーカスを外す。
-    Unfocus,
-    /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
-    /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
-    DropFocus,
-    /// 同じ親の自分のコントロールの間でフォーカスを移す (無ければ [`Step::Focus`]、既にあれば何もしない)。
-    Refocus(Hwnd),
-    /// コントロールが見えていれば、全体をその場で描き直す。
-    Repaint(Hwnd),
-    /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
-    Paint(Hwnd),
-    /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`super::paint::erase_step`])。
-    Painted(Hwnd),
-    /// 状態を変える。
-    Effect(Effect),
-    /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
-    Succeed,
-    /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
-    Error(crate::win::error::WinError),
-}
-
-/// 送り終えたときの続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Done {
-    /// この値を関数の結果にする。
-    Value(u32),
-    /// メッセージを取り出し直す。
-    Retrieve(Retrieve),
-    /// 隠し終えたウィンドウの破棄を続ける (WM_DESTROY を送る)。
-    Destroy {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// 破棄の結果。
-        done: u32,
-    },
-    /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。
-    BeginPaint(super::paint::Painting),
-    /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
-    MenuBar(super::menu::Placing),
-    /// 持ち主を止め終えたダイアログ ([`super::User::openings`] の最後) を作る。
-    OpenDialog,
-    /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
-    MenuRect(super::menu::rect::Relaying),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
