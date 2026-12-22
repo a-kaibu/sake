@@ -2,6 +2,7 @@
  * パイプの端と NUL を写した (DuplicateHandle) ときの数え方と、それらへの GetFileInformationByHandle・GetFileTime・CancelIo。
  *
  * - 端の写しは同じ端を指し、元を閉じても、全ての写しを閉じるまで相手には開いて見える。
+ * - 番号 (index_low) は実行のたびに変わるので、二つの間で同じかだけを書く。
  * - 情報の行は答えと最後のエラーと、変わらない欄 (属性、時刻が 0 か、長さ、リンクの数)。
  */
 #include "out.h"
@@ -83,7 +84,7 @@ static void peek(const char *name, HANDLE pipe) {
     say(name, answer, available);
 }
 
-static void info(const char *name, HANDLE file) {
+static DWORD info(const char *name, HANDLE file) {
     INFORMATION data;
     DWORD i, times[6], zero;
     BOOL answer;
@@ -133,10 +134,12 @@ static void info(const char *name, HANDLE file) {
     SetLastError(MARK);
     answer = CancelIo(file);
     say(".cancel", answer, 0);
+    return data.index_low;
 }
 
 void entry(void) {
     HANDLE read, write, second, third, nul;
+    DWORD of_read, of_write, of_copy;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
 
     CreatePipe(&read, &write, NULL, 0);
@@ -161,6 +164,19 @@ void entry(void) {
 
     CreatePipe(&read, &write, NULL, 0);
     third = copy("read2.copy", read, 2);
+    send("write2.unread", write, "mno", 3);
+    of_read = info("pipe2.read", read);
+    of_copy = info("pipe2.copy", third);
+    of_write = info("pipe2.write", write);
+    line("index.copy_same", of_read == of_copy);
+    line("index.ends_same", of_read == of_write);
+    second = NULL;
+    nul = NULL;
+    CreatePipe(&second, &nul, NULL, 0);
+    line("index.pipes_same", info("pipe3.read", second) == of_read);
+    shut("pipe3.write.close", nul);
+    info("pipe3.broken", second);
+    shut("pipe3.read.close", second);
     shut("read2.close", read);
     send("write2.one_left", write, "gh", 2);
     shut("read2.last", third);
