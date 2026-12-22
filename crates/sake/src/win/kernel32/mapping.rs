@@ -28,10 +28,11 @@ use crate::win::kernel32::objects::{self, Closed, Name, ObjectName, Shared};
 use crate::win::state;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
     api!(Kernel32, "CreateFileMappingW", create_file_mapping_w),
     api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
+    api!(Kernel32, "OpenFileMappingW", open_file_mapping_w),
     api!(Kernel32, "MapViewOfFile", map_view_of_file),
     api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
     api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
@@ -474,23 +475,56 @@ fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: Sect
     Ok(handle)
 }
 
+/// `OpenFileMappingA`。
+///
 /// # 契約
-/// - 拒む: 測っていない権利か継承する印、空の名前、`read_name` の拒む名前なら `End`
-/// - 後: 名前が NULL なら ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前なら ERROR_INVALID_HANDLE で NULL。写像なら権利 ([`open_rights`]) の新しいハンドルを返し、最後のエラーは変えない (guest/filemap.golden の named.open*・named.gone、guest/filemap2.golden の open.*・views_only.open・unmapped.open) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 拒む: `read_name` の拒む名前と [`open_mapping`] の拒むもの
+/// - 後: 既定の ANSI コードページの名前の [`open_mapping`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenFileMappingA";
-    let Some(rights) = open_rights(access) else { return Err(unsupported(API, Kernel32Case::UnmeasuredRights)) };
+    let name = objects::read_name(ctx, API, name)?;
+    open_mapping(ctx, API, (access, inherit), name)
+}
+
+/// `OpenFileMappingW`。
+///
+/// # 契約
+/// - 拒む: `read_name_wide` の拒む名前と [`open_mapping`] の拒むもの
+/// - 後: UTF-16 の名前の [`open_mapping`] の答え (A 版の同じ名前と同じ写像) @test(sake::guests openw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn open_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "OpenFileMappingW";
+    let name = objects::read_name_wide(ctx, API, name)?;
+    open_mapping(ctx, API, (access, inherit), name)
+}
+
+/// 名前 `name` の写像を開く (OpenFileMappingA・OpenFileMappingW)。
+///
+/// # 契約
+/// - 拒む: 測っていない権利か継承する印、空の名前なら `End`
+/// - 後: 名前が NULL なら ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前なら ERROR_INVALID_HANDLE で NULL。写像なら権利 ([`open_rights`]) の新しいハンドルを返し、最後のエラーは変えない (guest/filemap.golden の named.open*・named.gone、guest/filemap2.golden の open.*・views_only.open・unmapped.open) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32), Name) -> Result<Reply, End>)]
+fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inherit): (u32, u32), name: Name) -> Result<Reply, End> {
+    let Some(rights) = open_rights(access) else { return Err(unsupported(api, Kernel32Case::UnmeasuredRights)) };
     if inherit != 0 {
-        return Err(unsupported(API, Kernel32Case::InheritedMapping));
+        return Err(unsupported(api, Kernel32Case::InheritedMapping));
     }
-    match objects::read_name(ctx, API, name)? {
+    match name {
         Name::Null => ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Name::Empty => Err(unsupported(API, Kernel32Case::EmptyMappingName)),
+        Name::Empty => Err(unsupported(api, Kernel32Case::EmptyMappingName)),
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
             Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),

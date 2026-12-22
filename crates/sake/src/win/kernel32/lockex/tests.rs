@@ -6,7 +6,7 @@ use crate::svc::files::{FileKey, Files, Hold, Share, Span};
 use crate::win::threads::some_threads;
 use kome::ThreadId;
 
-fn opened(files: &mut Files, token: u32) -> FileKey {
+fn opened(files: &mut Files, token: u64) -> FileKey {
     let share = Share { read: true, write: true, delete: true };
     files.insert(FileToken(token), HostPath::new(Vec::new()).folded(), true, true, share, 0)
 }
