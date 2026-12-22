@@ -138,6 +138,7 @@ typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列�
 underflow-guard	意味	
 unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い入口を止める
 unsafe-outside-workspace	意味	
+unsettled-drawn	意味	
 user-default	意味	
 user-queue-writes	番人	列への書き込みは msg::queue。規則はその外で書くことと黙って捨てることを止める
 verified-lines	意味	
@@ -147,4 +148,3 @@ window-dc-live	意味
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	
 x87-guarded	意味	
-unsettled-drawn	意味	

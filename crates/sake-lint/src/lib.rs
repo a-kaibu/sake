@@ -64,6 +64,7 @@ mod flux_arms;
 mod flux_views;
 mod flux_ice;
 mod api_shadow;
+mod manifest;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
