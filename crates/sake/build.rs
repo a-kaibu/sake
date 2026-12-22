@@ -9,7 +9,7 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。1252 の似た文字の表 (`OUT_DIR/bestfit_table.rs`、build/bestfit.rs) は guest/bestfit.golden から作る。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
-//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と中間調のパレット (`OUT_DIR/halftone_table.rs`、build/halftone.rs) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/halftone.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。キー操作の補助の設定の表 (`OUT_DIR/access_keys_table.rs`) は guest/dxutwin.golden から作る。
+//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と中間調のパレット (`OUT_DIR/halftone_table.rs`、build/halftone.rs) と文字セットの組 (`OUT_DIR/charset_table.rs`、build/charsets.rs) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/halftone.golden・guest/charset.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。キー操作の補助の設定の表 (`OUT_DIR/access_keys_table.rs`) は guest/dxutwin.golden から作る。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
@@ -70,6 +70,8 @@ mod d3d9;
 mod dwfonts;
 #[path = "build/dxfont.rs"]
 mod dxfont;
+#[path = "build/charsets.rs"]
+mod charsets;
 #[path = "build/families.rs"]
 mod families;
 #[path = "build/fold.rs"]
@@ -277,6 +279,15 @@ fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error
     Ok([localesex, localealt, localedef, numbered, ids, forms])
 }
 
+/// 文字の置き換え・中間調のパレット・文字セットの組・書体の名前の表を書く。
+fn letter_tables(guest: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
+    emit(out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
+    emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
+    emit(out, &guest.join("charset.golden"), "charset_table.rs", charsets::generate)?;
+    emit(out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
     let root = manifest.parent().and_then(Path::parent).ok_or("ワークスペースの根が無い")?;
@@ -301,9 +312,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
     fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
-    emit(&out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
-    emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
-    emit(&out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
+    letter_tables(&guest, &out)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
     fs::write(out.join("stock_table.rs"), literal::readable(&table))?;

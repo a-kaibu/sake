@@ -47,6 +47,7 @@ pub mod pixels;
 mod fixed3d;
 mod gdiplus;
 mod mpr;
+mod msimg32;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
@@ -105,12 +106,12 @@ use kome::{
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-use self::error::{STATUS_ACCESS_VIOLATION, WinError};
+use self::error::WinError;
 use self::handles::Handles;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
@@ -269,6 +270,8 @@ pub struct Windows {
     gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// msimg32 の状態 (自分の物は無い)。
+    msimg32: msimg32::Msimg32,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
     msvfw32: msvfw32::Msvfw32,
     /// ws2_32 の状態 (始めた数)。
@@ -435,6 +438,7 @@ impl Windows {
             gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
+            msimg32: msimg32::Msimg32,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
