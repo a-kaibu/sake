@@ -5,7 +5,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_wasm::abi::{Code, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
-use sake_wasm::dispatch::Engine;
+use sake_wasm::dispatch::Loader;
 
 use super::harness::{CODE, DATA, Wasmi, called_like_the_reference, direct, eager, program, same_for};
 

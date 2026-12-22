@@ -67,8 +67,7 @@ impl Head {
     pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
         let mut module_imports = ImportSection::new();
-        module_imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-        module_imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
+        crate::emit::import_memories(&mut module_imports);
         let mut chain = 0u32;
         for (index, import) in (0u32..).zip(imports.functions().iter().copied()) {
             crate::emit::import_type(&mut types, import);

@@ -19,6 +19,7 @@ kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f729
 # 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
 kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 sake-isa = { path = "crates/sake-isa" }
+sake-x64 = { path = "crates/sake-x64" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }

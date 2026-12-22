@@ -1,7 +1,7 @@
 //! Guest SSA の変換の約束 (docs/plan.md の E1): ブロックを変換する関数 (`&Block` を受け取って
 //! `Block` を返す公開の関数) は、どれも翻訳の検証の試験が z3 で前後の同値を確かめる。
 //!
-//! - 変換 `NAME` ごとに、試験 (tests/ssa/smt.rs) に `fn NAME_is_equivalent...` がある。
+//! - 変換 `NAME` ごとに、試験 (tests/ssa/smt.rs) に `fn NAME_is_equivalent_...` がある。
 //! - その試験の答えの照合は `unsat` (同値) を求める。
 //! - CI のジョブ test は試験の前に、週次の変異試験も、固定した版の z3 を入れる (scripts/ci/z3.sh)。
 
@@ -48,8 +48,8 @@ pub(crate) fn ssa_validated(repo: &Repo, report: &mut Report) {
             if !(line.contains("&Block") && line.contains("-> Block")) {
                 continue;
             }
-            if !tests.contains(&format!("fn {name}_is_equivalent")) {
-                report.add(path, at.saturating_add(1), format!("ブロックを変換する {name} の前後の同値を、{SMT_TESTS} の fn {name}_is_equivalent... が z3 で確かめていない"));
+            if !tests.contains(&format!("fn {name}_is_equivalent_")) {
+                report.add(path, at.saturating_add(1), format!("ブロックを変換する {name} の前後の同値を、{SMT_TESTS} の fn {name}_is_equivalent_... が z3 で確かめていない"));
             }
         }
     }

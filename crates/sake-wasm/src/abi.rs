@@ -26,13 +26,14 @@ use sake_cpu::Width;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
+use sake_isa::Address;
 use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
 mod slot;
 mod trap;
 mod x87;
 
-pub use self::slot::{Slot, link_partner};
+pub use self::slot::{LINK_HASH, LINK_SHIFT, Linked, Slot, WIDE_LINK_HASH, WIDE_LINK_SHIFT, link_partner, link_slot};
 pub use self::trap::{DIVIDE_KIND, trap_code, trap_from};
 pub use self::x87::{decode_x87, encode_x87, exact_f64};
 
@@ -221,19 +222,8 @@ const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュ
 pub const LINK_TAGS: u32 = 1024;
 const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= 65536, "印は状態の記憶の一頁に収める");
 
-/// ブロックの先頭 `eip` を置くつなぎの表の欄 (乗算のハッシュの上の [`LINK_SLOTS`] のビット数だけ)。生成したコードも同じ式で
-/// 引く。
-///
-/// # 契約
-/// - 後: ブロックの先頭 `eip` を置くつなぎの表の欄 (`eip * LINK_HASH` の上位 log2(LINK_SLOTS) ビット。LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
-#[must_use]
-///
-/// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> u32)]
-pub const fn link_slot(eip: u32) -> u32 {
-    eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
-}
-
+/// 64 ビットの番地のつなぎの表の欄の印 (8 バイトずつ、[`crate::wide::abi`] の状態の記憶の中) の終わり。
+const _: () = assert!(LINK_TAGS + LINK_SLOTS * 8 <= 65536, "64 ビットの印も状態の記憶の一頁に収める");
 /// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを
 /// 遅い経路へ回す。
 pub static NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
@@ -246,11 +236,6 @@ pub struct Bases {
     /// 領域の先頭 ([`REGION_BASE`])。
     pub region: u32,
 }
-
-/// [`link_slot`] の乗数。
-pub const LINK_HASH: u32 = 0x9E37_79B1;
-/// [`link_slot`] のずらす幅 (32 − 欄の数のビット数)。
-pub const LINK_SHIFT: u32 = 32 - LINK_SLOTS.trailing_zeros();
 
 /// `run` が返る理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,26 +307,26 @@ impl Code {
     }
 }
 
-/// 実行中のブロックの命令が占めるバイト (`start` から `bytes` バイト。アドレスは 32 ビットで回る)。
+/// 実行中のブロックの命令が占めるバイト (`start` から `bytes` バイト。番地の型 `A` の端で回る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Span {
+pub struct Span<A = u32> {
     /// 最初のバイト。
-    pub start: u32,
+    pub start: A,
     /// バイト数。
     pub bytes: u32,
 }
 
-impl Span {
+impl<A: Address> Span<A> {
     /// `addr` から `len` バイトと重なるか。
     ///
     /// # 契約
-    /// - 後: `addr` から `len` バイトが、命令の占めるバイトと重なるか (アドレスは 32 ビットで回る) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
+    /// - 後: `addr` から `len` バイトが、命令の占めるバイトと重なるか (番地の型の端で回る) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
     ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (32 ビットで回る引き算で重なりを調べる)
-    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
-    pub const fn overlaps(self, addr: u32, len: u32) -> bool {
-        addr.wrapping_sub(self.start) < self.bytes || (self.bytes > 0 && self.start.wrapping_sub(addr) < len)
+    /// 篩型で絞らない: 番地と長さはどの値でも (端で回る距離で重なりを調べる)
+    #[flux_rs::spec(fn(Self, A, u32) -> bool)]
+    pub fn overlaps(self, addr: A, len: u32) -> bool {
+        addr.since(self.start) < u64::from(self.bytes) || (self.bytes > 0 && self.start.since(addr) < u64::from(len))
     }
 }
 
@@ -349,12 +334,19 @@ impl Span {
 /// いれば、どのアドレス (別名を含む) からの書き込みでも、ブロックの命令のバイトが変わったかも
 /// しれない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Watch {
-    first: (Page, Generation),
-    second: Option<(Page, Generation)>,
+pub struct Watch<P = Page> {
+    first: Held<P>,
+    second: Option<Held<P>>,
 }
 
-impl Watch {
+/// 頁と、翻訳したときのその頁の世代 (組にしないのは、総称の型の導いた `Clone` が組の欄で Flux を止めるため)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Held<P> {
+    page: P,
+    generation: Generation,
+}
+
+impl<P: Copy> Watch<P> {
     /// 頁と世代の列から作る。三頁以上なら `None` (そのブロックは置かない)。
     ///
     /// # 契約
@@ -363,11 +355,11 @@ impl Watch {
     #[must_use]
     ///
     /// 篩型で絞らない: 頁の並びはどの長さでも (三つ以上は拒む)
-    #[flux_rs::spec(fn(&[(Page, Generation)]) -> Option<Watch>)]
-    pub const fn new(pages: &[(Page, Generation)]) -> Option<Self> {
+    #[flux_rs::spec(fn(&[(P, Generation)]) -> Option<Self>)]
+    pub const fn new(pages: &[(P, Generation)]) -> Option<Self> {
         match *pages {
-            [first] => Some(Watch { first, second: None }),
-            [first, second] => Some(Watch { first, second: Some(second) }),
+            [(page, generation)] => Some(Watch { first: Held { page, generation }, second: None }),
+            [(page, generation), (next, after)] => Some(Watch { first: Held { page, generation }, second: Some(Held { page: next, generation: after }) }),
             [] | [_, _, _, ..] => None,
         }
     }
@@ -376,16 +368,16 @@ impl Watch {
     ///
     /// # 契約
     /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
-    pub fn pages(&self) -> impl Iterator<Item = Page> {
-        core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
+    pub fn pages(&self) -> impl Iterator<Item = P> {
+        core::iter::once(self.first).chain(self.second).map(|held| held.page)
     }
 
     /// 占める頁と、翻訳したときのその頁の対応と保護 ([`Generation::map`])。
     ///
     /// # 契約
     /// - 後: 占める頁 (一つ目、あれば二つ目) と、翻訳したときのその頁の対応と保護 @test(a_remapped_linked_block_between_runs_runs_the_new_code)
-    pub fn mappings(&self) -> impl Iterator<Item = (Page, MapId)> {
-        core::iter::once(self.first).chain(self.second).map(|(page, generation)| (page, generation.map))
+    pub fn mappings(&self) -> impl Iterator<Item = (P, MapId)> {
+        core::iter::once(self.first).chain(self.second).map(|held| (held.page, held.generation.map))
     }
 
     /// どれかの頁の世代が変わったか。
@@ -393,19 +385,19 @@ impl Watch {
     /// # 契約
     /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
-    pub fn changed<B: Backing + ?Sized>(&self, bus: &B) -> bool {
-        let moved = |(page, generation): (Page, Generation)| bus.generation(page) != generation;
+    pub fn changed<A, B: Backing<A, P> + ?Sized>(&self, bus: &B) -> bool {
+        let moved = |held: Held<P>| bus.generation(held.page) != held.generation;
         moved(self.first) || self.second.is_some_and(moved)
     }
 }
 
 /// 実行中のブロックの命令: 占めるバイトと、占める頁の世代。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Running {
+pub struct Running<A = u32, P = Page> {
     /// 命令が占めるバイト。
-    pub span: Span,
+    pub span: Span<A>,
     /// 命令が占める頁の世代。
-    pub watch: Watch,
+    pub watch: Watch<P>,
 }
 
 /// `store` の結果。
@@ -447,8 +439,8 @@ impl Stored {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (重なりを調べるだけ)
-    #[flux_rs::spec(fn<E, B>(&Result<(), E>, u32, u32, Running, &B) -> Stored)]
-    pub fn of<E, B: Backing + ?Sized>(written: &Result<(), E>, addr: u32, len: u32, code: Running, bus: &B) -> Stored {
+    #[flux_rs::spec(fn<E, A, P, B>(&Result<(), E>, A, u32, Running<A, P>, &B) -> Stored)]
+    pub fn of<E, A: Address, P: Copy, B: Backing<A, P> + ?Sized>(written: &Result<(), E>, addr: A, len: u32, code: Running<A, P>, bus: &B) -> Stored {
         match written {
             Err(_) => Stored::Fault,
             Ok(()) if code.span.overlaps(addr, len) || code.watch.changed(bus) => Stored::Code,

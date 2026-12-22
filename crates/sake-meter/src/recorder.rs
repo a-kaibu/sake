@@ -150,7 +150,7 @@ pub struct Recorder<C, A> {
     events: Vec<(u64, u64, Event)>,
     max_events: usize,
     dropped: u64,
-    blocks: BTreeMap<(u32, Tier), BlockStat>,
+    blocks: BTreeMap<(u64, Tier), BlockStat>,
     missing: BTreeMap<(String, String), bool>,
     stats: BTreeMap<&'static str, u64>,
 }
@@ -327,7 +327,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             Event::Sound { stream, bytes } => Mark::Sound { stream: *stream, bytes: *bytes },
             Event::SoundStarved { stream } => Mark::SoundStarved { stream: *stream },
             Event::Gauges(gauges) => Mark::Gauges(*gauges),
-            Event::Call { module, name, caller, args, returned } => Mark::Call { api: format!("{module}!{name}"), caller: self.names.place(*caller), args: args.clone(), returned: *returned },
+            Event::Call { module, name, caller, args, returned } => Mark::Call { api: format!("{module}!{name}"), caller: self.names.place((*caller).into()), args: args.clone(), returned: *returned },
             Event::Stop { eip, reason, stack } => Mark::Stop { eip: *eip, reason: reason.clone(), stack: stack.iter().map(|frame| self.names.label(*frame)).collect() },
         }
     }

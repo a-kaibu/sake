@@ -229,7 +229,7 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]

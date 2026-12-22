@@ -68,6 +68,17 @@ pub struct Compiled {
     pub deduped: bool,
 }
 
+impl Compiled {
+    /// `prepared` から作った module `block` と、その計数。
+    ///
+    /// # 契約
+    /// - 後: `block` と、`prepared` の終わった理由・値の数・作用の数・`deduped`
+    const fn of(block: Block, prepared: &Prepared) -> Compiled {
+        let ir = &prepared.block;
+        Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped }
+    }
+}
+
 /// 最適化の段がブロックを返さなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -118,8 +129,7 @@ impl Compiler {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
         let block = self.emit(&prepared, &mut Off)?;
-        let ir = &prepared.block;
-        Ok(Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped })
+        Ok(Compiled::of(block, &prepared))
     }
 
     /// # 契約

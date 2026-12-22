@@ -192,7 +192,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 持ち上げる命令なら、(待つ命令がメモリを読むなら待つ確かめと) 読み出しの作用、計算 (書く命令は書く番地つき) の作用を足し、値を返す命令なら EFLAGS の STATUS のビットか AX へ入れて真。持ち上げない命令なら何も足さずに偽 @test(x87_blocks_match_the_reference)
-    /// - 変える: self.b, self.next
+    /// - 変える: self.b, self.next, self.flags
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (命令を持ち上げるだけ)
     #[flux_rs::spec(fn(&mut Self, X87, u32, u8) -> bool)]
@@ -205,7 +205,7 @@ impl Exec<'_> {
         let src = match read_of(op) {
             Some((mem, size)) => {
                 if op.waits() {
-                    self.b.effects.push(Effect::X87Wait);
+                    self.b.effect(Effect::X87Wait);
                 }
                 offset = self.offset(self.old, mem);
                 let base = self.segment(mem.seg);
@@ -226,18 +226,18 @@ impl Exec<'_> {
             None => zero,
         };
         // EFLAGS を読むのは FCMOVcc だけ: ほかの命令に入口の EFLAGS を渡すと、遅延したフラグを毎回作ることになる。
-        let flags = if matches!(op, X87::MoveIf { .. }) { self.old.flags } else { zero };
+        let flags = if matches!(op, X87::MoveIf { .. }) { self.flags.old() } else { zero };
         let step = X87Step { op: Unit::X87(lifted), at, len, src, offset, addr, flags };
         if step.yields() {
             let value = self.b.yielding(Effect::X87(step));
             // 値を返すのは FCOMI の形 (STATUS のビット) と FNSTSW AX (状態語) だけ (X87Step::yields)。
             if matches!(op, X87::CompareFlags { .. }) {
-                self.status(Flags::STATUS, value);
+                self.flags.set(self.b, Flags::STATUS, value);
             } else {
                 self.set_part(RegRef::low(Width::W16, Reg::Eax), value);
             }
         } else {
-            self.b.effects.push(Effect::X87(step));
+            self.b.effect(Effect::X87(step));
         }
         true
     }

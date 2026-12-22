@@ -433,7 +433,7 @@ tests = [
     "crates/sake-ssa/tests/ssa/lift.rs::malformed_blocks_are_refused",
     "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_random_blocks",
     "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_guest_code",
-    "crates/sake-ssa/tests/ssa/smt.rs::smt_operations_mean_what_eval_computes",
+    "crates/sake-ssa/tests/ssa/words.rs::smt_operations_mean_what_eval_computes",
     "crates/sake-ssa/tests/ssa/smt.rs::smt_finds_a_wrong_transformation",
 ]
 proofs = []

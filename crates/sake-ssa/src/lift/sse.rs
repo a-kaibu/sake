@@ -155,11 +155,11 @@ impl Exec<'_> {
                         Float::Packed { op, size, dst, src: [lane(0), lane(1), lane(2), lane(3)] }
                     }
                 };
-                self.b.effects.push(Effect::Float(float));
+                self.b.effect(Effect::Float(float));
             }
             Sse::ConvertFromInt { size, dst, src } => {
                 let value = self.read(Width::W32, src);
-                self.b.effects.push(Effect::Float(Float::FromInt { size, dst, value }));
+                self.b.effect(Effect::Float(Float::FromInt { size, dst, value }));
             }
             Sse::ConvertToInt { size, truncate, dst, src } => {
                 let [low, high] = self.scalar_operand(size, src);
@@ -169,7 +169,7 @@ impl Exec<'_> {
             Sse::Convert { kind: Convert::IntsToDoubles, dst, src } => {
                 let source = self.sse_source(src, Span::Eight, false);
                 let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
-                self.b.effects.push(Effect::Float(Float::FromInts { dst, values }));
+                self.b.effect(Effect::Float(Float::FromInts { dst, values }));
             }
             Sse::MoveHalf { half, xmm, other } => return self.move_half(half, xmm, other),
             Sse::Int { op, lane, dst, src } => return self.int_lanes(op, lane, dst, src),
@@ -294,7 +294,7 @@ impl Exec<'_> {
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8, &[Value]))]
     fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
         for (lane, value) in (first..4).zip(lanes) {
-            self.b.effects.push(Effect::XmmStore { xmm, lane, value: *value });
+            self.b.effect(Effect::XmmStore { xmm, lane, value: *value });
         }
     }
 

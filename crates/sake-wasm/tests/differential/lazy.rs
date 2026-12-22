@@ -53,6 +53,7 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
 fn every_lazy_formula_fits_the_flags_locals() {
     for op in LazyOp::ALL {
         let formula = sake_wasm::chain::formula(op).unwrap();
+        assert!(formula.block.nodes.iter().all(|node| !matches!(node, sake_ssa::ir::Node::Load(_) | sake_ssa::ir::Node::Wide(..))), "{op:?}: 記憶を読むか割る");
         let used = formula.slots.iter().flatten().count();
         assert!(u32::try_from(used).unwrap() <= sake_wasm::chain::FLAGS_MAX_VALUES, "{op:?} {used}");
         // 番号は 0 から隙間なく振る。

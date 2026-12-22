@@ -4,15 +4,20 @@
 //! その作用の後でだけ決まり、作用の値 (番地と書く値) はその作用より前に作った値だけを使う。
 
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
 
+use crate::isa::{Action, Isa, Operands, Statepoint, X86};
+
 mod mmx;
+mod ops;
 mod sse;
 mod x87;
 pub use self::sse::{Arith, Chunk, Float, Span};
 pub use self::mmx::LiftedMmx;
+pub use self::ops::{Bin, Un, Wide};
 pub use self::x87::{Lifted, Moves, Unit, X87Step};
 
 /// 値の番号。
@@ -91,10 +96,10 @@ pub(crate) fn position(number: u32) -> usize {
 
 /// ブロックの入口の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Input {
+pub enum Input<R = Reg> {
     /// レジスタ。
-    Reg(Reg),
-    /// EFLAGS。
+    Reg(R),
+    /// EFLAGS (64 ビットの CPU では RFLAGS で、上の 32 ビットは 0)。
     Flags,
     /// FS の基底。
     FsBase,
@@ -102,169 +107,13 @@ pub enum Input {
     GsBase,
 }
 
-listed! {
-/// 32 ビットの二項演算。シフトの量は下位 5 ビット。比較は 0 か 1。
+/// 一つの値。`W` は一語、`I` は入口の状態 (既定は 32 ビットの x86)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Bin {
-    /// 和 (2^32 を法とする)。
-    Add,
-    /// 差 (2^32 を法とする)。
-    Sub,
-    /// ビットごとの積。
-    And,
-    /// ビットごとの和。
-    Or,
-    /// ビットごとの排他的和。
-    Xor,
-    /// 左シフト。
-    Shl,
-    /// 論理右シフト。
-    Shr,
-    /// 算術右シフト。
-    Sar,
-    /// 等しければ 1。
-    Eq,
-    /// 符号なしで小さければ 1。
-    Ult,
-    /// 符号つきで小さければ 1。
-    Slt,
-    /// 積 (2^32 を法とする)。
-    Mul,
-    /// 符号つきの 64 ビットの積の上位 32 ビット。
-    MulHigh,
-    /// 符号なしの 64 ビットの積の上位 32 ビット。
-    MulHighU,
-}
-}
-
-impl Bin {
-    /// 値。
-    ///
-    /// # 契約
-    /// - 後: 32 ビットの演算の値 (和・差・積は 2^32 を法とし、上位の積は符号つきの 64 ビットの積の上位 32 ビット、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
-    ///
-    /// 篩型で絞らない: 演算の値は引数に応じた任意の 32 ビット (比較だけ 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
-    #[must_use]
-    #[flux_rs::spec(fn(Bin, u32, u32) -> u32)]
-    pub const fn apply(self, a: u32, b: u32) -> u32 {
-        match self {
-            Bin::Add => a.wrapping_add(b),
-            Bin::Sub => a.wrapping_sub(b),
-            Bin::And => a & b,
-            Bin::Or => a | b,
-            Bin::Xor => a ^ b,
-            Bin::Shl => a.wrapping_shl(b),
-            Bin::Shr => a.wrapping_shr(b),
-            Bin::Sar => a.cast_signed().wrapping_shr(b).cast_unsigned(),
-            Bin::Eq => bit(a == b),
-            Bin::Ult => bit(a < b),
-            Bin::Slt => bit(a.cast_signed() < b.cast_signed()),
-            Bin::Mul => a.wrapping_mul(b),
-            Bin::MulHigh => sake_cpu::alu::imul(sake_cpu::Width::W32, a, b).0.high,
-            Bin::MulHighU => sake_cpu::alu::mul(sake_cpu::Width::W32, a, b).0.high,
-        }
-    }
-
-    /// 二つの引数を入れ替えても値が変わらないか。
-    ///
-    /// # 契約
-    /// - 後: 二つの引数を入れ替えても値が変わらないか (和・ビットごとの積と和・排他的和・等しい・積・上位の積) @test(simplify_is_equivalent_on_random_blocks)
-    #[must_use]
-    pub const fn commutes(self) -> bool {
-        match self {
-            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq | Bin::Mul | Bin::MulHigh | Bin::MulHighU => true,
-            Bin::Sub | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Ult | Bin::Slt => false,
-        }
-    }
-}
-
-listed! {
-/// 単項演算 (32 ビット)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Un {
-    /// 下から続く 0 のビットの数 (0 なら 32)。
-    Ctz,
-    /// 上から続く 0 のビットの数 (0 なら 32)。
-    Clz,
-}
-}
-
-impl Un {
-    /// 値。
-    ///
-    /// # 契約
-    /// - 後: 下か上から続く 0 のビットの数 (0 なら 32、Wasm の i32.ctz・i32.clz と同じ) @test(smt_operations_mean_what_eval_computes)
-    #[must_use]
-    #[flux_rs::spec(fn(Un, u32) -> u32{v: v <= 32})]
-    pub const fn apply(self, a: u32) -> u32 {
-        match self {
-            Un::Ctz => a.trailing_zeros(),
-            Un::Clz => a.leading_zeros(),
-        }
-    }
-}
-
-listed! {
-/// 64 ビットを 32 ビットで割る演算 (`hi:lo` を `divisor` で割る。DIV・IDIV の 32 ビットの形)。割り算が
-/// #DE になる入力 ([`sake_cpu::alu::div`]・[`sake_cpu::alu::idiv`] の誤り) では商と余りは 0、溢れの判定は
-/// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Wide {
-    /// 符号なしの商。
-    DivU,
-    /// 符号なしの余り。
-    RemU,
-    /// 符号つきの商 (0 の方向へ丸める)。
-    DivS,
-    /// 符号つきの余り (被除数と同じ符号)。
-    RemS,
-    /// 符号なしの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
-    OverU,
-    /// 符号つきの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
-    OverS,
-}
-}
-
-impl Wide {
-    /// 値。
-    ///
-    /// # 契約
-    /// - 後: `hi:lo` を `divisor` で割った商・余り (#DE になる入力では 0)、または商が収まらないか (除数が 0 なら 0)。sake-cpu の alu::div・alu::idiv (32 ビット) と同じ @test(smt_operations_mean_what_eval_computes)
-    ///
-    /// 篩型で絞らない: 商と余りは引数に応じた任意の 32 ビット (溢れの判定は 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
-    #[must_use]
-    #[flux_rs::spec(fn(Wide, u32, u32, u32) -> u32)]
-    pub const fn apply(self, hi: u32, lo: u32, divisor: u32) -> u32 {
-        let width = sake_cpu::Width::W32;
-        let result = match self {
-            Wide::DivU | Wide::RemU | Wide::OverU => sake_cpu::alu::div(width, lo, hi, divisor),
-            Wide::DivS | Wide::RemS | Wide::OverS => sake_cpu::alu::idiv(width, lo, hi, divisor),
-        };
-        match (self, result) {
-            (Wide::DivU | Wide::DivS, Ok((pair, _))) => pair.low,
-            (Wide::RemU | Wide::RemS, Ok((pair, _))) => pair.high,
-            (Wide::OverU | Wide::OverS, Err(sake_cpu::alu::DivideError::Overflow)) => 1,
-            (Wide::DivU | Wide::DivS | Wide::RemU | Wide::RemS, Err(_)) | (Wide::OverU | Wide::OverS, Ok(_) | Err(sake_cpu::alu::DivideError::ByZero)) => 0,
-        }
-    }
-}
-
-/// 真なら 1。
-///
-/// # 契約
-/// - 後: `condition` が真なら 1、偽なら 0 @flux
-#[flux_rs::spec(fn(bool) -> u32{v: v <= 1})]
-const fn bit(condition: bool) -> u32 {
-    if condition { 1 } else { 0 }
-}
-
-/// 一つの値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Node {
+pub enum Node<W = u32, I = Input> {
     /// 定数。
-    Const(u32),
+    Const(W),
     /// ブロックの入口の状態。
-    Input(Input),
+    Input(I),
     /// 作用 (番号) が読んだ値。
     Load(EffectId),
     /// 二項演算。
@@ -273,7 +122,7 @@ pub enum Node {
     Un(Un, Value),
     /// 条件 (0 でなければ成り立つ) で選ぶ。
     Select(Value, Value, Value),
-    /// 64 ビットを 32 ビットで割る (上位、下位、除数)。
+    /// 二語を一語で割る (上位、下位、除数)。
     Wide(Wide, Value, Value, Value),
 }
 
@@ -366,15 +215,29 @@ pub enum LazyKind {
     Logic,
 }
 
-/// 遅延したフラグの演算: 種類・幅と、CF を前の値のまま残すか (INC・DEC)。
+/// 遅延したフラグの演算: 種類・幅 (`B` は CPU の幅の型、既定は 32 ビットの x86) と、CF を前の値のまま残すか (INC・DEC)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LazyOp {
+pub struct LazyOp<B = Width> {
     /// 種類。
     pub kind: LazyKind,
     /// 幅。
-    pub width: Width,
+    pub width: B,
     /// CF を前の値のまま残すか。
     pub keeps_carry: bool,
+}
+
+impl<B: Copy> LazyOp<B> {
+    /// 演算が決める EFLAGS のビット (STATUS、CF を残すなら CF を除く)。
+    ///
+    /// # 契約
+    /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
+    ///
+    /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
+    #[must_use]
+    #[flux_rs::spec(fn(LazyOp<B>) -> u32)]
+    pub const fn defines(self) -> u32 {
+        if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
+    }
 }
 
 impl LazyOp {
@@ -434,18 +297,6 @@ impl LazyOp {
         LazyOp::ALL.into_iter().find(|op| op.code() == code)
     }
 
-    /// 演算が決める EFLAGS のビット (STATUS、CF を残すなら CF を除く)。
-    ///
-    /// # 契約
-    /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
-    ///
-    /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
-    #[must_use]
-    #[flux_rs::spec(fn(LazyOp) -> u32)]
-    pub const fn defines(self) -> u32 {
-        if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
-    }
-
     /// 遅延したフラグを作った EFLAGS: `prior` の決めないビットはそのまま、決めるビットは参照実行器の alu の値。
     ///
     /// # 契約
@@ -468,9 +319,9 @@ impl LazyOp {
 /// 遅延したフラグ: statepoint の EFLAGS が `op.apply(a, b, prior)` と同じ値であること。最適化の段は、EFLAGS を
 /// 作らずに演算と引数を状態へ置ける (読む所で作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Lazy {
+pub struct Lazy<O = LazyOp> {
     /// 演算。
-    pub op: LazyOp,
+    pub op: O,
     /// 一つ目の引数 (論理演算は結果)。
     pub a: Value,
     /// 二つ目の引数 (論理演算は使わない)。
@@ -479,7 +330,7 @@ pub struct Lazy {
     pub prior: Value,
 }
 
-impl Lazy {
+impl<O> Lazy<O> {
     /// 使う値 (a、b、prior の順)。
     ///
     /// # 契約
@@ -493,7 +344,7 @@ impl Lazy {
     /// # 契約
     /// - 後: a、b、prior を `map` で置き換えた遅延したフラグ @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub fn map(self, mut map: impl FnMut(Value) -> Value) -> Lazy {
+    pub fn map(self, mut map: impl FnMut(Value) -> Value) -> Lazy<O> {
         Lazy { op: self.op, a: map(self.a), b: map(self.b), prior: map(self.prior) }
     }
 }
@@ -511,17 +362,50 @@ pub struct State {
 
 /// 一つの命令: 作用の範囲と、命令の後の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Step {
+pub struct Step<M: Isa = X86> {
     /// 作用の表のこの命令の範囲の始め。
     pub first: u32,
     /// 範囲の終わり (含まない)。
     pub end: u32,
     /// 命令の後の状態。
-    pub after: State,
+    pub after: M::State,
     /// 命令の作用が不可分な一組か (LOCK)。変換はこれを変えず、前後の読み出しを跨いで使い回さない。
     pub atomicity: Atomicity,
     /// 命令の後の EFLAGS (`after.flags`) を遅延した形でも表せるなら、その形。
-    pub lazy: Option<Lazy>,
+    pub lazy: Option<Lazy<M::LazyOp>>,
+}
+
+impl<M: Isa> Step<M> {
+    /// 命令の作用の番号の範囲。
+    ///
+    /// # 契約
+    /// - 後: `first` から `end` の前までの番号 @test(simplify_is_equivalent_on_random_blocks)
+    ///
+    /// 篩型で絞らない: 範囲の外の番号は作用の列を読む所が拒む
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Range<u32>)]
+    pub const fn range(&self) -> Range<u32> {
+        self.first..self.end
+    }
+
+    /// 命令の後の状態。CPU の種類を決めた所で欄 `after` の中を読むには、これを通す (docs/flux.md)。
+    ///
+    /// # 契約
+    /// - 後: 欄 `after` の値 @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub const fn after(&self) -> M::State {
+        self.after
+    }
+
+    /// 命令の後の EFLAGS の遅延した形。[`Step::after`] と同じく、CPU の種類を決めた所ではこれを通す。
+    ///
+    /// # 契約
+    /// - 拒む: 遅延した形で表せなければ `None`
+    /// - 後: 欄 `lazy` の値 @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub const fn lazy(&self) -> Option<Lazy<M::LazyOp>> {
+        self.lazy
+    }
 }
 
 /// ブロックが終わった理由。
@@ -541,32 +425,84 @@ pub enum Stop {
     Shared,
 }
 
-/// 一つのブロック。
+/// 一つのブロック。`M` は CPU の種類 (既定は 32 ビットの x86)。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Block {
+pub struct Block<M: Isa = X86> {
     /// 最初の命令のアドレス。
-    pub start: u32,
+    pub start: M::Word,
     /// 最後の命令の次のアドレス (命令は `start` から `end` の手前までを続けて占める)。
-    pub end: u32,
+    pub end: M::Word,
     /// 値。
-    pub nodes: Vec<Node>,
+    pub nodes: Vec<NodeOf<M>>,
     /// メモリの作用 (命令の順)。
-    pub effects: Vec<Effect>,
+    pub effects: Vec<M::Effect>,
     /// 命令。
-    pub steps: Vec<Step>,
+    pub steps: Vec<Step<M>>,
     /// 終わった理由。
     pub stop: Stop,
 }
 
-impl Block {
+/// CPU の種類 `M` のブロックの値。
+pub type NodeOf<M> = Node<<M as Isa>::Word, <M as Isa>::Input>;
+
+impl<M: Isa> Block<M> {
     /// 値の定義。
     ///
     /// # 契約
     /// - 拒む: 値の番号が表の外なら `None`
     /// - 後: 値 `value` の定義 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub fn node(&self, value: Value) -> Option<Node> {
-        self.nodes.get(value.index()).copied()
+    pub fn node(&self, value: Value) -> Option<NodeOf<M>> {
+        self.node_at(value.index())
+    }
+
+    /// 値の表の `at` 番目の定義。CPU の種類を決めた所では、欄 `nodes`・`effects`・`start` の代わりにこれと
+    /// [`Block::effect`]・[`Block::start`] を通す (docs/flux.md)。
+    ///
+    /// # 契約
+    /// - 拒む: `at` が表の外なら `None`
+    /// - 後: `at` 番目の値の定義 @test(simplify_is_equivalent_on_random_blocks)
+    ///
+    /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, usize) -> Option<_>)]
+    pub fn node_at(&self, at: usize) -> Option<NodeOf<M>> {
+        self.nodes.get(at).copied()
+    }
+
+    /// 作用の表の `at` 番目の作用。
+    ///
+    /// # 契約
+    /// - 拒む: `at` が表の外なら `None`
+    /// - 後: `at` 番目の作用 @test(simplify_is_equivalent_on_random_blocks)
+    ///
+    /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, usize) -> Option<M::Effect>)]
+    pub fn effect(&self, at: usize) -> Option<M::Effect> {
+        self.effects.get(at).copied()
+    }
+
+    /// 最初の命令の番地。
+    ///
+    /// # 契約
+    /// - 後: 欄 `start` の値 @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub const fn start(&self) -> M::Word {
+        self.start
+    }
+
+    /// 命令 `step` の作用。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲が作用の列の外なら `None`
+    /// - 後: 命令 `step` の作用の範囲 @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 作用の数は列の長さで、範囲が外なら拒む
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, &Step<M>) -> Option<&[M::Effect]>)]
+    pub fn effects_of(&self, step: &Step<M>) -> Option<&[M::Effect]> {
+        self.effects.get(position(step.first)..position(step.end))
     }
 
     /// 作用と statepoint が使う値 (ブロックの外から見える値)。
@@ -588,7 +524,7 @@ impl Block {
     ///
     /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<u32>>)]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
         let mut loaded = alloc::vec![false; self.effects.len()];
@@ -623,7 +559,7 @@ impl Block {
     ///
     /// 篩型で絞らない: 並べた番号と時の表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Block) -> Option<(Vec<usize>, Vec<u32>)>)]
+    #[flux_rs::spec(fn(&Self) -> Option<(Vec<usize>, Vec<u32>)>)]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
         let mut order: Vec<usize> = (0..self.nodes.len()).collect();
@@ -652,7 +588,7 @@ impl Block {
     ///
     /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<u32>>)]
     pub fn checked_times(&self) -> Option<Vec<u32>> {
         self.times().filter(|times| self.effects_and_states_ok(times))
     }
@@ -664,42 +600,17 @@ impl Block {
     /// - 後: 作用と statepoint が well_formed の約束を守っていれば真
     ///
     /// 篩型で絞らない: 表はどの長さも受け付け、外へ出る読みは get が None で拒む (前の約束は呼ぶ側の文書)
-    #[flux_rs::spec(fn(&Block, &[u32]) -> bool)]
+    #[flux_rs::spec(fn(&Self, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
         // 番号が 32 ビットに収まらない作用は、値からも欄の読み出しからも指せないので約束を守らない。
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| EffectId::at(k).is_some_and(|k| effect.operands().all(|value| time(value).is_some_and(|t| t <= k.0))));
-        // x87 の命令と MMX の命令は一つのブロックに混ざらない (同じレジスタを違う形で持つ: Unit)。
-        let holds = |mmx: bool| self.effects.iter().any(|effect| matches!(effect, Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) == mmx));
-        if holds(true) && holds(false) {
-            return false;
-        }
-        // 欄の読み出しは、すぐ前の広い読み出し (間には欄の読み出しだけ) の欄の数の中を読む。
-        let mut wide: Option<(EffectId, Span)> = None;
-        for (k, effect) in self.effects.iter().enumerate() {
-            match *effect {
-                Effect::LoadWide { addr: _, span } => wide = EffectId::at(k).map(|k| (k, span)),
-                Effect::LoadLane { of, lane } => {
-                    if !wide.is_some_and(|(at, span)| at == of && lane < span.lanes()) {
-                        return false;
-                    }
-                }
-                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => wide = None,
-            }
-        }
         let mut expected = 0u32;
         for step in &self.steps {
             if step.first != expected || step.end < step.first {
                 return false;
             }
-            let range = usize::try_from(step.first).ok().zip(usize::try_from(step.end).ok());
-            let Some(effects) = range.and_then(|(first, end)| self.effects.get(first..end)) else { return false };
-            // 書いた後に置けるのは XMM の欄の書き込みだけで、メモリへの書き込みは最後の作用。
-            let committed = effects.iter().position(|effect| effect.commits()).map_or(&[][..], |at| effects.get(at.saturating_add(1)..).unwrap_or(&[]));
-            if committed.iter().any(|effect| !matches!(effect, Effect::XmmStore { .. })) {
-                return false;
-            }
-            if effects.iter().rev().skip(1).any(|effect| effect.writes_memory()) {
+            if self.effects_of(step).is_none() {
                 return false;
             }
             if !step.after.values().chain(step.lazy.into_iter().flat_map(Lazy::values)).all(|value| time(value).is_some_and(|t| t <= step.end)) {
@@ -707,7 +618,7 @@ impl Block {
             }
             expected = step.end;
         }
-        effects_ok && usize::try_from(expected).ok() == Some(self.effects.len())
+        effects_ok && usize::try_from(expected).ok() == Some(self.effects.len()) && M::Effect::ordered(&self.effects, self.steps.iter().filter_map(|step| self.effects_of(step)))
     }
 }
 
@@ -716,7 +627,7 @@ impl Effect {
     ///
     /// # 契約
     /// - 後: 番地と、書き込みなら書く値 @test(simplify_is_equivalent_on_random_blocks)
-    pub fn operands(self) -> impl Iterator<Item = Value> {
+    pub fn operands(self) -> Operands<5> {
         let used: [Option<Value>; 5] = match self {
             Self::Load { addr, width: _ } | Self::LoadWide { addr, span: _ } => [Some(addr), None, None, None, None],
             Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } | Self::Mxcsr | Self::X87Wait => [None, None, None, None, None],
@@ -811,24 +722,5 @@ impl Effect {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
             Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
         }
-    }
-}
-
-impl State {
-    /// 使う値 (レジスタ、EFLAGS、EIP の順)。
-    ///
-    /// # 契約
-    /// - 後: レジスタ (Reg::ALL の順)、EFLAGS、EIP の値 @test(simplify_is_equivalent_on_random_blocks)
-    pub fn values(self) -> impl Iterator<Item = Value> {
-        self.regs.into_iter().chain([self.flags, self.eip])
-    }
-
-    /// 値を `map` で置き換えたもの。
-    ///
-    /// # 契約
-    /// - 後: 全ての値を `map` で (values と同じ順に) 置き換えた状態 @test(simplify_is_equivalent_on_random_blocks)
-    #[must_use]
-    pub fn map(self, mut map: impl FnMut(Value) -> Value) -> State {
-        State { regs: self.regs.map(&mut map), flags: map(self.flags), eip: map(self.eip) }
     }
 }

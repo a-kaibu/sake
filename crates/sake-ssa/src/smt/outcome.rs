@@ -21,13 +21,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write;
 
-use sake_cpu::{Reg, Width};
+use sake_cpu::Width;
 
-use super::{CHECK, Shape, expr, input_name};
+use super::{CHECK, Shape, expr};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
 
-use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
+use crate::ir::{Arith, Block, Effect, Float, Node, Value};
+use crate::isa::{Entry, Isa, Statepoint, X86};
 
 /// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
 ///
@@ -36,7 +37,7 @@ use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
 ///
 /// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
 #[flux_rs::spec(fn(Float) -> u32)]
-pub(super) fn float_code(float: Float) -> u32 {
+pub(crate) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
         sake_cpu::ieee::Size::Double => 1,
@@ -340,7 +341,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     }
     pending.emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
     for (i, step) in block.steps.iter().enumerate() {
-        let oks: String = (0..step.end).fold(String::new(), |mut text, k| { text.push_str(&alloc::format!(" {p}ok{k}")); text });
+        let oks: String = (0..step.range().end).fold(String::new(), |mut text, k| { text.push_str(&alloc::format!(" {p}ok{k}")); text });
         writeln!(out, "(define-fun {p}done{i} () Bool (and true{oks}))").map_err(fmt)?;
     }
     // 最初に失敗したアクセス (番地と、種類・幅の番号)。全て成功したら 0。
@@ -422,9 +423,9 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
 pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     super::comparable(a, b)?;
     let mut out = String::from("(set-logic QF_AUFBV)\n");
-    let inputs = Reg::ALL.map(Input::Reg).into_iter().chain([Input::Flags, Input::FsBase, Input::GsBase]);
+    let inputs = <X86 as Isa>::Input::all();
     for input in inputs {
-        out.push_str(&alloc::format!("(declare-const {} (_ BitVec 32))\n", input_name(input)));
+        out.push_str(&alloc::format!("(declare-const {} (_ BitVec 32))\n", input.name()));
     }
     out.push_str("(declare-const mem (Array (_ BitVec 32) (_ BitVec 8)))\n");
     // 仮想の頁から実体の頁への対応 (別名を許す)。
@@ -450,12 +451,12 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(assert (or false");
     for (i, (x, y)) in a.steps.iter().zip(&b.steps).enumerate() {
         out.push_str(&alloc::format!("\n  (distinct adone{i} bdone{i})"));
-        for (xv, yv) in x.after.values().zip(y.after.values()) {
+        for (xv, yv) in x.after().values().zip(y.after().values()) {
             out.push_str(&alloc::format!("\n  (and adone{i} (distinct a{} b{}))", xv.0, yv.0));
         }
         // 一歩の後のメモリ・XMM・MXCSR・浮動小数点の作用の状態 (側 `side` の名前)。
         let after = |side: char, end: u32| [alloc::format!("(select {side}m{end} probe)"), alloc::format!("(select {side}x{end} xprobe)"), alloc::format!("{side}mx{end}"), alloc::format!("{side}f{end}")];
-        for (xv, yv) in after('a', x.end).iter().zip(&after('b', y.end)) {
+        for (xv, yv) in after('a', x.range().end).iter().zip(&after('b', y.range().end)) {
             out.push_str(&alloc::format!("\n  (and adone{i} (distinct {xv} {yv}))"));
         }
     }

@@ -152,7 +152,7 @@ impl Chunk {
     /// # 契約
     /// - 後: 同じ大きさで、欄ごとに `map` を通した値 @test(simplify_and_dedupe_are_equivalent_on_sse_blocks)
     #[must_use]
-    pub fn map(self, map: impl Fn(Value) -> Value) -> Chunk {
+    pub fn map(self, map: impl FnMut(Value) -> Value) -> Chunk {
         match self {
             Chunk::Eight(lanes) => Chunk::Eight(lanes.map(map)),
             Chunk::Sixteen(lanes) => Chunk::Sixteen(lanes.map(map)),
