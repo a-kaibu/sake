@@ -424,7 +424,9 @@ gdiplus_trace_diamond	1	全ての i32 の差の組 (in_diamond)。
 gdiplus_trace_steps	1	16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)。
 gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・narrowed)。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
+gl_accum_values	6	全ての 32 ビットの語と整数、0 から 16 の全てのビット数、-1 から 1 の全ての単精度。累積の成分の回し方と消す値
 gl_attributes	66	全ての 32 ビットのマスクと、正の全ての太さと大きさ。状態を積んで六つの値を変えて下ろすと、マスクの組だけが戻る
+gl_clear_buffers	6	全ての 32 ビットのマスク。glClear の受け付け方と消す面
 gl_command_between	33	全ての 32 ビットの語と単精度の全てのビット列。glBegin と glEnd の間で断る呼び出しと読む呼び出し
 gl_command_buffers	33	全ての 32 ビットのマスクと値、単精度・倍精度の全てのビット列。面を消す値とマスクの残り方
 gl_command_current	33	単精度の全てのビット列と全てのバイト。今の色・法線・色の番号・縁の旗と、奥行きのずれ・画素の拡大
@@ -443,6 +445,7 @@ gl_component_words	13	32 ビットの整数の全ての値と、単精度・倍�
 gl_context_ends	1	文脈の使われ方の全ての組。wglDeleteContext・wglCopyContext・wglShareLists の答え
 gl_context_links	1	描く先の全ての種類とハンドルと大きさ、二つの形式の番号の全ての 32 ビットの値。wglMakeCurrent のつなぎ方
 gl_context_starts	1	描く先の全ての様子。wglCreateContext の作れる条件と文脈の形式
+gl_copy_args	4	矩形と面の全ての 32 ビットの値。glCopyPixels の受け付け方と誤りの順
 gl_first_error	33	五つの誤りの全ての二つの組と、glBegin と glEnd の間か否か。glGetError の答え
 gl_format_answers	42	描く先の全ての種類、番号と大きさの全ての 32 ビットの値。DescribePixelFormat の答え
 gl_format_choice	1	求めの欄と形式の番号の全ての 32 ビットの値。離れ方が 17 以下で、奥行きの足りない形式は同じ残りの欄の足りる形式より遠い
@@ -450,16 +453,23 @@ gl_format_chosen	42	描く先の全ての種類と、求めの全ての欄の値
 gl_format_kept	1	描く先の全ての様子と、番号の全ての 32 ビットの値。SetPixelFormat の答えと残る形式
 gl_format_numbers	1	二つの番号の全ての 32 ビットの値。1..36 だけが番号になり、違う番号は違う形式
 gl_format_swaps	1	描く先の全ての様子と、面のビットの全ての 32 ビットの値。SwapBuffers・wglSwapLayerBuffers・wglSwapMultipleBuffers の答え
+gl_image_args	14	大きさ・並び・型の全ての 32 ビットの値と、三つの画素の型。glReadPixels と glDrawPixels の受け付け方と誤りの順
+gl_image_rows	6	1024 より狭い全ての幅と列の続き、四つの要素と三つの並び。画像の行は 4 バイトの境に並び、次の行に重ならない
+gl_index_word	1	倍精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000
 gl_layer_planes	1	描く先の全ての様子と、番号と面の全ての 32 ビットの値。重ねの面の関数の答え
+gl_map_entries	1	32 ビットと 16 ビットの全ての整数、0 から 1 の全ての単精度。画素の表に書いた値の読み戻し
+gl_map_sizes	11	名前と数の全ての 32 ビットの値。glPixelMap の受け付け方と誤りの順
 gl_matrix_products	33	三つの有限の単精度の全ての値。単位行列への移動と拡大の掛け算
 gl_matrix_projections	33	六つの倍精度の全てのビット列。glOrtho と glFrustum の断り方
 gl_matrix_rotation	5	-1 から 1 の全てのサインとコサインと、長さ 0 の軸と三つの座標の軸。glRotate の行列
 gl_matrix_stacks	33	行列の十六の数の全てのビット列と、三つの積み場。選んだ積み場の一番上だけが変わり、下ろすと戻る
 gl_narrow	1	倍精度の全てのビット列。処理系の単精度への変換と同じ (NaN どうしは同じとみなす)
+gl_overlaps	1	位置・大きさ・面の大きさの全ての 32 ビットの値。画像と面の重なりは両方の中で、漏れが無い
 gl_query_lengths	33	光・面・名前の全ての 32 ビットの値。glGetLight・glGetMaterial・glGetClipPlane・glGetString の受け付け方と値の数
 gl_query_values	33	単精度の全てのビット列と全ての 32 ビットの整数。書いた値が glGet と glGetLight で同じビットで読める
 gl_truncated	1	単精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000
 gl_value_forms	3	全ての 32 ビットの整数・真偽・単精度の全てのビット列。glGet の型ごとの変え方
+gl_wide	1	倍精度の全てのビット列。処理系の符号の無い 64 ビットへの変換と同じ
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_largest_free	6	四つの空いた範囲と残りの全ての長さ

@@ -451,6 +451,9 @@ pub fn put_word(to: &mut [u8], word: Word, swap: bool) {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{Direction, Element, Image, Packing, Part, PixelFormat, TypeName, put_word, words};

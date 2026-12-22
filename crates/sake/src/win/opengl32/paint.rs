@@ -82,27 +82,20 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
         ctx.dll_mut().fit(target, number, size);
     }
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
-    let height = frame.bounds().top;
     let (read, written) = rows(context, frame, touch);
-    let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, flipped(&read, height))? };
+    let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, read.clone())? };
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
-    for (y, row) in read.rev().zip(&held) {
-        frame.line_mut(Plane::Front, y).iter_mut().zip(row).for_each(|(to, from)| *to = *from);
+    // 描く先に無い行 (見えていないウィンドウ) は 0 と読める。
+    for (y, row) in read.zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
+        let line = frame.line_mut(Plane::Front, y);
+        match row {
+            Some(row) => line.iter_mut().zip(row).for_each(|(to, from)| *to = from),
+            None => line.fill(0),
+        }
     }
     let done = draw(context, frame);
     show(ctx, api, (dc, target, Plane::Front), &written)?;
     Ok(Some(done))
-}
-
-/// 下から数えた行の続き `rows` を、高さ `height` の面の上から数えた行にする。
-///
-/// # 契約
-/// - 後: 同じ行の続き @test(sake::guests gldib::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 行は面の中のもの
-#[flux_rs::spec(fn(&Range<u32>, u32) -> Range<u32>)]
-const fn flipped(rows: &Range<u32>, height: u32) -> Range<u32> {
-    height.saturating_sub(rows.end)..height.saturating_sub(rows.start)
 }
 
 /// 描く先 `target` の面 `plane` の、下から数えた行 `rows` を、DC の描く先へ書く。
@@ -117,9 +110,8 @@ const fn flipped(rows: &Range<u32>, height: u32) -> Range<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target, Plane), &Range<u32>) -> Result<(), End>)]
 fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane): (Hgdi, Target, Plane), rows: &Range<u32>) -> Result<(), End> {
     let Some(frame) = ctx.dll().surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
-    let top = flipped(rows, frame.bounds().top).start;
-    let lines: Vec<_> = rows.clone().rev().map(|y| frame.line(plane, y).to_vec()).collect();
-    needs::put_target_rows(ctx, api, dc, top, &lines)
+    let lines: Vec<_> = rows.clone().map(|y| frame.line(plane, y).to_vec()).collect();
+    needs::put_target_rows(ctx, api, dc, rows.start, &lines)
 }
 
 /// DC `dc` の面 `planes` を入れ替える。答えは描く先の様子から `answer` が決める。
@@ -132,7 +124,7 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (u32, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
-pub(in crate::win) fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (u32, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
+pub(in crate::win) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (u32, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, dc);
     let seen = ctx.dll().seen(aim);
     let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
@@ -160,7 +152,7 @@ fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (u32,)) -> Result<Reply, E
 
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
-/// - 後: いつも 0。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION、他は [`Frame::accumulate`] @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: いつも 0。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION、他は [`Frame::accumulate`] @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 ///

@@ -399,6 +399,9 @@ fn level(table: &[f32], value: f64) -> f64 {
     f64::from(held.copied().unwrap_or(0.0))
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{Entry, MapName, Maps};

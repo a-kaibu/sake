@@ -3,19 +3,20 @@
  *
  * - share.*: 一つ目の文脈が書いた奥行き・ステンシル・蓄積を、同じ DC の二つ目の文脈で読む。
  * - swap_bitmap.*: 文脈を付けたまま DC の選ぶビットマップを替える。どちらの面に書くか、付け直した後、大きさの違う面。
+ * - sizes.*: 画素ごとに違う奥行きとステンシルを置き、面の大きさを替えて読む。
  * - maps.*: glPushAttrib は画素の表を積むか。
  * - window.*: 裏の面を消して SwapBuffers。前の面は GetPixel でも読む。入れ替えた後の裏の面、前の面への描画、重ねの面の番号、
- *   大きさを変えた後、見えていないウィンドウ。
+ *   一部だけを消した絵の置き方、見えていないウィンドウ。
  */
 #include "glbits.h"
 
 IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, const void *pixels);
 IMPORT BOOL WINAPI GetClientRect(HWND window, RECT *rect);
-IMPORT BOOL WINAPI SetWindowPos(HWND window, HWND after, int x, int y, int width, int height, UINT flags);
 IMPORT BOOL WINAPI ShowWindow(HWND window, int show);
 
 #define GL_FRONT 0x404u
 #define GL_BACK 0x405u
+#define GL_PIXEL_MAP_I_TO_I 0xC70u
 #define GL_PIXEL_MAP_R_TO_R 0xC76u
 
 static void color(const char *name, float red, float green, float blue) {
@@ -103,6 +104,59 @@ static void swap_bitmap(void) {
     wglMakeCurrent(NULL, NULL);
 }
 
+/* 奥行きの 4 バイトの値と、ステンシルの 1 バイトの値を、面の下の行から書き出す。 */
+static void planes(int width, int height) {
+    static DWORD depth[8 * 4];
+    static BYTE stencil[8 * 4];
+    glPixelStorei(0xD05, 1);
+    glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
+    glReadPixels(0, 0, width, height, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencil);
+    dump("sizes.depth", (const BYTE *)depth, width * 4, height);
+    dump("sizes.stencil", stencil, width, height);
+}
+
+static void sizes(void) {
+    static const int size[][2] = {{4, 2}, {4, 3}, {6, 3}, {3, 2}, {4, 2}, {5, 4}};
+    HBITMAP bitmap;
+    BYTE *pixels;
+    HDC dc = gl_surface(32, FALSE, 4, 2, &bitmap, &pixels);
+    HGLRC context;
+    int i;
+    int j;
+    pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 8);
+    context = wglCreateContext(dc);
+    line("sizes.made", (DWORD)wglMakeCurrent(dc, context));
+    glEnable(0xB71);
+    glDepthFunc(0x207);
+    for (i = 0; i < 6; i++) {
+        int width = size[i][0];
+        int height = size[i][1];
+        float depth[8 * 4];
+        BYTE stencil[8 * 4];
+        line("sizes.width", (DWORD)width);
+        line("sizes.height", (DWORD)height);
+        if (i > 0) {
+            HDC other = gl_surface(32, FALSE, width, height, &bitmap, &pixels);
+            SelectObject(other, CreateBitmap(1, 1, 1, 1, NULL));
+            line("sizes.select", SelectObject(dc, bitmap) != NULL);
+            if (i & 1) {
+                line("sizes.again", (DWORD)wglMakeCurrent(dc, context));
+            }
+            planes(width, height);
+        }
+        for (j = 0; j < width * height; j++) {
+            ((volatile float *)depth)[j] = (float)(i * 32 + j + 1) * (1.0f / 256.0f);
+            ((volatile BYTE *)stencil)[j] = (BYTE)(i * 32 + j + 1);
+        }
+        glPixelStorei(0xCF5, 1);
+        glDrawPixels(width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
+        glDrawPixels(width, height, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencil);
+        planes(width, height);
+    }
+    line("sizes.error", glGetError());
+    wglMakeCurrent(NULL, NULL);
+}
+
 static void maps(void) {
     static const DWORD masks[] = {0x20u, 0xFFFFFu};
     static const float before[] = {0.25f, 0.5f};
@@ -125,6 +179,23 @@ static void maps(void) {
         line("maps.size", (DWORD)size);
         dump("maps.values", (const BYTE *)values, 16, 1);
     }
+    for (i = 0; i < 4; i++) {
+        static const DWORD longs[] = {0u, 0x80000000u, 0xFFFFFFFFu, 0x12345678u};
+        static const WORD shorts[] = {0, 0x8000u, 0xFFFFu, 0x1234u};
+        DWORD name = i & 1 ? GL_PIXEL_MAP_R_TO_R : GL_PIXEL_MAP_I_TO_I;
+        DWORD wide[4];
+        WORD narrow[4];
+        if (i < 2) {
+            glPixelMapuiv(name, 4, longs);
+        } else {
+            glPixelMapusv(name, 4, shorts);
+        }
+        glGetPixelMapuiv(name, wide);
+        glGetPixelMapusv(name, narrow);
+        dump("maps.longs", (const BYTE *)wide, 16, 1);
+        dump("maps.shorts", (const BYTE *)narrow, 8, 1);
+    }
+    line("maps.error", glGetError());
     wglMakeCurrent(NULL, NULL);
 }
 
@@ -173,13 +244,6 @@ static void window(const char *name, BOOL visible) {
         line("beside", GetPixel(dc, i & 1 ? x + 1 : x - 1, y));
         line("over", GetPixel(dc, x, i & 2 ? y - 1 : y + 1));
     }
-    SetWindowPos(hwnd, NULL, 40, 40, 260, 220, 4);
-    line("resized", GetPixel(dc, 5, 5) != CLR_INVALID);
-    seen("read", GL_RGBA, GL_UNSIGNED_BYTE);
-    color("after", 1.0f, 1.0f, 0.0f);
-    line("swapped", (DWORD)SwapBuffers(dc));
-    line("inside", GetPixel(dc, 5, 5));
-    line("outside", GetPixel(dc, 230, 150));
     wglMakeCurrent(NULL, NULL);
     DestroyWindow(hwnd);
 }
@@ -189,6 +253,7 @@ void entry(void) {
     line("class", gl_class("SakeGlShare", 0x20u) != 0);
     share();
     swap_bitmap();
+    sizes();
     maps();
     window("window", TRUE);
     window("hidden", FALSE);

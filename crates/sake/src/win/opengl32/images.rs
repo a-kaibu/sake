@@ -1,11 +1,13 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
 use sake_gl::error::GlError;
+use sake_gl::frame::Bounds;
 use sake_gl::frame::draw::{Brush, Stamp, paints};
 use sake_gl::frame::pen::writable;
 use sake_gl::frame::read::{Overlap, Reader};
 use sake_gl::image::{Direction, Image, Packing, Piece, PixelFormat};
 use sake_gl::number::{index, truncated, word};
+use sake_gl::raster::Raster;
 use sake_gl::transfer::Change;
 
 use crate::end::End;
@@ -40,6 +42,9 @@ fn place(base: Va, piece: &Piece) -> Va {
 /// - 後: `piece` の長さのバイト @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 長さは [`Image::piece`] が決める
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, &Piece) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
     let process = ctx.process();
@@ -93,6 +98,19 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
     done
 }
 
+/// 今の文脈の、画像を描く所: ラスタの位置と、画素の拡大と、面の書ける範囲。
+///
+/// # 契約
+/// - 拒む: 今の文脈が無いか、ラスタの位置が使えなければ `None`
+/// - 後: 今の状態の値 @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 変える: ctx
+fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Raster, [f32; 2], Bounds)> {
+    let thread = ctx.thread();
+    let (context, frame) = ctx.dll_mut().stage(thread)?;
+    let raster = context.groups.current.raster;
+    raster.valid.then(|| (raster, context.groups.transfer.zoom, writable(frame, &context.groups)))
+}
+
 /// 画像 `image` の、置き方 `stamp` で描く所のある行と、その行の画素の続きのバイト。
 ///
 /// # 契約
@@ -100,6 +118,9 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
 /// - 後: 下の行からの (行の番号、バイト、初めの画素のビット)。触れられなければ access violation の答え @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 行と列は置き方が決める
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, &sake_gl::pixel::Store, &Stamp, Va) -> Result<Result<Vec<(u32, Vec<u8>, u8)>, Reply>, End>)]
 fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: &sake_gl::pixel::Store, stamp: &Stamp, from: Va) -> Result<Result<Vec<(u32, Vec<u8>, u8)>, Reply>, End> {
     let columns = stamp.across.reach(image.width);
     let mut rows = Vec::new();
@@ -127,14 +148,9 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: &sake_gl::p
 fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind, from): (i32, i32, u32, u32, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width, height], format, kind, Direction::Draw, context.format.kind)?, context.unpack))) else { return done };
-    let thread = ctx.thread();
-    let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return done };
-    let raster = context.groups.current.raster;
-    if !raster.valid {
-        return done;
-    }
+    let Some((raster, zoom, bounds)) = brushed(ctx) else { return done };
     let [x, y, _] = raster.window;
-    let stamp = Stamp::new([x, y], context.groups.transfer.zoom, image.format == PixelFormat::DepthComponent, writable(frame, &context.groups));
+    let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let rows = match image_rows(ctx, &image, &store, &stamp, from)? {
         Ok(rows) => rows,
         Err(reply) => return Ok(reply),
@@ -163,14 +179,9 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
     let done = Ok(Reply::Return(0));
     let size = |side: i32| u32::try_from(side).map_err(|_| GlError::InvalidValue);
     let Some((image, store)) = checked(ctx, |context| Ok((Image { width: size(width)?, height: size(height)?, format: PixelFormat::ColorIndex, packing: Packing::Bits }, context.unpack))) else { return done };
-    let thread = ctx.thread();
-    let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return done };
-    let raster = context.groups.current.raster;
-    if !raster.valid {
-        return done;
-    }
+    let Some((raster, _, bounds)) = brushed(ctx) else { return done };
     let [x, y, ..] = raster.shown;
-    let stamp = Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), writable(frame, &context.groups));
+    let stamp = Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds);
     if from.get() != 0 {
         let rows = match image_rows(ctx, &image, &store, &stamp, from)? {
             Ok(rows) => rows,
@@ -183,6 +194,7 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
             }
         })?;
     }
+    let thread = ctx.thread();
     if let Some(context) = ctx.dll_mut().current_state(thread) {
         context.groups.current.raster.advance([right, up]);
     }

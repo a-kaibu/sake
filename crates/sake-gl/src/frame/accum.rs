@@ -29,7 +29,7 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Channel {
     /// ビット数 (無い成分は 0)。
-    bits: u8,
+    pub(super) bits: u8,
 }
 
 impl Channel {
@@ -61,7 +61,7 @@ impl Channel {
     ///
     /// 篩型で絞らない: どの整数でも (回す)
     #[flux_rs::spec(fn(Self, i32) -> i16)]
-    fn wrapped(self, value: i32) -> i16 {
+    pub(super) fn wrapped(self, value: i32) -> i16 {
         let unused = 32u32.saturating_sub(u32::from(self.bits));
         let [low, high, ..] = (value.checked_shl(unused).unwrap_or(0) >> unused.min(31)).to_le_bytes();
         i16::from_le_bytes([low, high])

@@ -3588,6 +3588,11 @@ kani = "oleaut_bstr_room"
 domain = "全ての長さ"
 
 [[check]]
+apis = ["opengl32!glAccum"]
+clauses = []
+kani = "gl_accum_values"
+
+[[check]]
 apis = ["opengl32!glAlphaFunc", "opengl32!glLineStipple", "opengl32!glLineWidth", "opengl32!glPointSize", "opengl32!glScissor", "opengl32!glViewport"]
 clauses = []
 kani = "gl_command_ranges"
@@ -3598,9 +3603,19 @@ clauses = []
 kani = "gl_command_words"
 
 [[check]]
+apis = ["opengl32!glBitmap"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
 apis = ["opengl32!glBlendFunc", "opengl32!glPolygonMode"]
 clauses = []
 kani = "gl_command_pairs"
+
+[[check]]
+apis = ["opengl32!glClear"]
+clauses = []
+kani = "gl_clear_buffers"
 
 [[check]]
 apis = ["opengl32!glClearAccum", "opengl32!glClearColor", "opengl32!glClearDepth", "opengl32!glClearIndex", "opengl32!glClearStencil", "opengl32!glColorMask", "opengl32!glDepthMask", "opengl32!glDepthRange", "opengl32!glIndexMask", "opengl32!glStencilMask"]
@@ -3626,6 +3641,11 @@ kani = "gl_component_words"
 apis = ["opengl32!glColorMaterial", "opengl32!glStencilFunc", "opengl32!glStencilOp"]
 clauses = []
 kani = "gl_command_triples"
+
+[[check]]
+apis = ["opengl32!glCopyPixels"]
+clauses = []
+kani = "gl_copy_args"
 
 [[check]]
 apis = ["opengl32!glDisable", "opengl32!glEnable", "opengl32!glIsEnabled"]
@@ -3673,6 +3693,11 @@ clauses = []
 kani = "gl_first_error"
 
 [[check]]
+apis = ["opengl32!glGetPixelMapfv", "opengl32!glGetPixelMapuiv", "opengl32!glGetPixelMapusv"]
+clauses = []
+kani = "gl_map_entries"
+
+[[check]]
 apis = ["opengl32!glHint"]
 clauses = []
 kani = "gl_command_hint"
@@ -3688,6 +3713,11 @@ clauses = []
 kani = "gl_matrix_products"
 
 [[check]]
+apis = ["opengl32!glPixelMapfv", "opengl32!glPixelMapuiv", "opengl32!glPixelMapusv"]
+clauses = []
+kani = "gl_map_sizes"
+
+[[check]]
 apis = ["opengl32!glPixelStoref", "opengl32!glPixelStorei", "opengl32!glPixelTransferf", "opengl32!glPixelTransferi"]
 clauses = []
 kani = "gl_command_pixels"
@@ -3696,6 +3726,11 @@ kani = "gl_command_pixels"
 apis = ["opengl32!glPopAttrib", "opengl32!glPushAttrib"]
 clauses = []
 kani = "gl_attributes"
+
+[[check]]
+apis = ["opengl32!glReadPixels", "opengl32!glDrawPixels"]
+clauses = []
+kani = "gl_image_args"
 
 [[check]]
 apis = ["opengl32!glRotated", "opengl32!glRotatef"]

@@ -83,15 +83,19 @@ fn the_measured_choices_follow() {
     assert_eq!(seen, 703);
 }
 
+/// `ask` がそのまま答える面の語。
+fn words(ask: impl Fn(Side) -> Result<Side, GlError>) -> Vec<u32> {
+    Side::ALL.iter().filter(|side| ask(**side) == Ok(**side)).map(|side| side.word()).collect()
+}
+
 #[test]
 fn sides_follow_the_buffers() {
-    let words = |ask: &dyn Fn(Side) -> Result<Side, GlError>| Side::ALL.iter().filter(|side| ask(**side) == Ok(**side)).map(|side| side.word()).collect::<Vec<_>>();
     let [single, double] = [1, 3].map(|number| Number::new(number).unwrap().format());
     assert_eq!([single.shown(), double.shown()], [Side::Front, Side::Back]);
-    assert_eq!(words(&|side| single.drawn(side)), [0, 0x400, 0x404, 0x406, 0x408]);
-    assert_eq!(words(&|side| double.drawn(side)), [0, 0x400, 0x402, 0x404, 0x405, 0x406, 0x408]);
-    assert_eq!(words(&|side| single.read(side)), [0x400, 0x404, 0x406]);
-    assert_eq!(words(&|side| double.read(side)), [0x400, 0x402, 0x404, 0x405, 0x406]);
+    assert_eq!(words(|side| single.drawn(side)), [0, 0x400, 0x404, 0x406, 0x408]);
+    assert_eq!(words(|side| double.drawn(side)), [0, 0x400, 0x402, 0x404, 0x405, 0x406, 0x408]);
+    assert_eq!(words(|side| single.read(side)), [0x400, 0x404, 0x406]);
+    assert_eq!(words(|side| double.read(side)), [0x400, 0x402, 0x404, 0x405, 0x406]);
     assert_eq!([Side::None, Side::FrontAndBack, Side::Back].map(|side| single.read(side)), [Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Err(GlError::InvalidOperation)]);
 }
 

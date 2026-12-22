@@ -6,7 +6,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 
-use super::paint::swap;
+use super::paint::flip;
 use super::seen::Seen;
 use super::{Opengl32, needs};
 
@@ -95,5 +95,5 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32)) -> Result<Reply, End>)]
 fn wgl_swap_layer_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, planes): (u32, u32)) -> Result<Reply, End> {
-    swap(ctx, "wglSwapLayerBuffers", (dc, planes), Seen::swap_layers)?.reply(ctx)
+    flip(ctx, "wglSwapLayerBuffers", (dc, planes), Seen::swap_layers)?.reply(ctx)
 }

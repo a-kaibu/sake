@@ -15,7 +15,7 @@ use crate::win::gdi32::Hgdi;
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
-use super::paint::swap;
+use super::paint::flip;
 use super::seen::{MAIN_PLANE, Seen};
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
@@ -283,7 +283,7 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
 fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
-    swap(ctx, "wglSwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
+    flip(ctx, "wglSwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
 }
 
 /// # 契約
@@ -306,7 +306,7 @@ fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (u
             Ok(pair) => pair,
             Err(reply) => return Ok(reply),
         };
-        let answer = swap(ctx, "wglSwapMultipleBuffers", (dc, planes), Seen::swap_one)?;
+        let answer = flip(ctx, "wglSwapMultipleBuffers", (dc, planes), Seen::swap_one)?;
         if let Some(error) = answer.error {
             ctx.set_last_error(error)?;
         }

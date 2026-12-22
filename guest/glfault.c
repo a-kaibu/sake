@@ -1,8 +1,9 @@
 /*
  * 画像と画素の表の番地に触れられないとき。例外の種類と、落ちる前に書いた所・描いた所。
  *
- * 触れられる 1 ページと触れられないページの境をまたぐ画像と、NULL の画像を渡す。どの行も、例外の後の glGetError と、面と
- * ページの終わりのバイトを書き出す。
+ * 触れられる 1 ページと触れられないページの境をまたぐ画像と、NULL の画像を渡し、例外と、面とページの終わりのバイトを書き出す。
+ * Windows では、opengl32 の中で落ちた後のプロセスは次の GL の関数で終わるので、一つの場合ごとに子プロセス (同じ実行ファイル、
+ * 引数 "child <場合の一字>") で行い、子がファイルに書いたものを親が標準出力に写す。GL の状態は、落ちなかったときだけ書く。
  */
 #include "glbits.h"
 #include "sehseen.h"
@@ -13,7 +14,29 @@
 #define PAGE_NOACCESS 0x01u
 #define PAGE_READWRITE 0x04u
 #define GL_BITMAP 0x1A00u
+#define SEEN "sake_glfault.txt"
 
+typedef struct {
+    DWORD cb;
+    LPCSTR reserved;
+    LPCSTR desktop;
+    LPCSTR title;
+    DWORD x, y, width, height, columns, rows, fill, flags;
+    WORD show, reserved_size;
+    BYTE *reserved_bytes;
+    HANDLE input, output, error;
+} STARTUPINFOA;
+
+typedef struct {
+    HANDLE process;
+    HANDLE thread;
+    DWORD process_id;
+    DWORD thread_id;
+} PROCESS_INFORMATION;
+
+IMPORT BOOL WINAPI CreateProcessA(LPCSTR application, char *command, LPVOID process_security, LPVOID thread_security,
+                                  BOOL inherit, DWORD flags, LPVOID environment, LPCSTR directory, STARTUPINFOA *startup,
+                                  PROCESS_INFORMATION *information);
 IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect);
 
 static BYTE *base;
@@ -62,29 +85,12 @@ static void get_map(void) {
     glGetPixelMapfv(0xC76, (float *)at);
 }
 
-static void run(const char *name, void (*body)(void), BYTE *where) {
-    Registration frame;
-    DWORD escaped;
+/* エラーと、画素の表と、ラスタの位置。 */
+static void state(void) {
     float values[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
     float moved[4];
     int size;
-    at = where;
-    seen.code = 0;
-    seen.info[0] = 0;
-    seen.info[1] = 0;
-    wash(base + PAGE - 48, 48);
-    glClearColor(0.25f, 0.5f, 0.75f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    escaped = attempt(&frame, on_fault, body);
-    put(name);
-    line(".escaped", escaped);
-    line("  code", seen.code);
-    line("  kind", seen.info[0]);
-    line("  address", where == NULL ? seen.info[1] : seen.info[1] == 0 ? 0 : seen.info[1] - (DWORD)base);
     line("  error", glGetError());
-    dump("  page", base + PAGE - 48, 16, 3);
-    glFinish();
-    dump("  surface", pixels, 20, 4);
     glGetIntegerv(0xCB6, &size);
     line("  size", (DWORD)size);
     if (size <= 4) {
@@ -95,31 +101,114 @@ static void run(const char *name, void (*body)(void), BYTE *where) {
     dump("  raster", (const BYTE *)moved, 16, 1);
 }
 
-void entry(void) {
+static void run(const char *name, void (*body)(void), BYTE *where) {
+    Registration frame;
+    DWORD escaped;
+    at = where;
+    seen.code = 0;
+    seen.info[0] = 0;
+    seen.info[1] = 0;
+    wash(base + PAGE - 48, 48);
+    glClearColor(0.25f, 0.5f, 0.75f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glFinish();
+    escaped = attempt(&frame, on_fault, body);
+    put(name);
+    line(".escaped", escaped);
+    line("  code", seen.code);
+    line("  kind", seen.info[0]);
+    line("  address", seen.info[1] < 0x10000u ? seen.info[1] : seen.info[1] - (DWORD)base);
+    dump("  page", base + PAGE - 48, 16, 3);
+    dump("  surface", pixels, 20, 4);
+    if (!escaped) {
+        state();
+    }
+}
+
+static const struct {
+    const char *name;
+    void (*body)(void);
+    /* ページの終わりから戻る大きさ。0 なら番地は `low`。 */
+    DWORD back;
+    DWORD low;
+} CASES[] = {
+    {"read.null", read_color, 0, 0},
+    {"read.edge", read_color, 24, 0},
+    {"read.bits", read_bits, 6, 0},
+    {"read.nothing", read_nothing, 0, 0},
+    {"draw.null", draw_color, 0, 0},
+    {"draw.edge", draw_color, 24, 0},
+    {"bitmap.null", draw_bits, 0, 0},
+    {"bitmap.edge", draw_bits, 6, 0},
+    {"bitmap.low", draw_bits, 0, 0x10},
+    {"get.null", get_map, 0, 0},
+    {"get.edge", get_map, 8, 0},
+    {"set.null", set_map, 0, 0},
+    {"set.edge", set_map, 8, 0},
+    {"set.empty", set_empty_map, 0, 0},
+};
+#define COUNT (sizeof CASES / sizeof CASES[0])
+
+static __declspec(noreturn) void child(DWORD number) {
     static const float first[] = {0.125f, 0.25f, 0.5f, 1.0f};
+    DWORD back = CASES[number].back;
     HBITMAP bitmap;
     HDC dc;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    out = CreateFileA(SEEN, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     base = VirtualAlloc(NULL, 2 * PAGE, MEM_RESERVE, PAGE_NOACCESS);
     VirtualAlloc(base, PAGE, MEM_COMMIT, PAGE_READWRITE);
     dc = gl_surface(32, FALSE, 5, 4, &bitmap, &pixels);
-    line("format", (DWORD)pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 8));
+    pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 8);
     line("made", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     glDisable(GL_DITHER);
     glPixelMapfv(0xC76, 4, first);
-    run("read.null", read_color, NULL);
-    run("read.edge", read_color, base + PAGE - 24);
-    run("read.bits", read_bits, base + PAGE - 6);
-    run("read.nothing", read_nothing, NULL);
-    run("draw.null", draw_color, NULL);
-    run("draw.edge", draw_color, base + PAGE - 24);
-    run("bitmap.null", draw_bits, NULL);
-    run("bitmap.edge", draw_bits, base + PAGE - 6);
-    run("bitmap.low", draw_bits, (BYTE *)0x10);
-    run("get.null", get_map, NULL);
-    run("get.edge", get_map, base + PAGE - 8);
-    run("set.null", set_map, NULL);
-    run("set.edge", set_map, base + PAGE - 8);
-    run("set.empty", set_empty_map, NULL);
+    run(CASES[number].name, CASES[number].body, back == 0 ? (BYTE *)CASES[number].low : base + PAGE - back);
+    CloseHandle(out);
+    ExitProcess(7);
+}
+
+/* 子の書いたファイルを標準出力に写す。 */
+static void copy(void) {
+    static BYTE bytes[4096];
+    DWORD count = 0;
+    DWORD written;
+    HANDLE file = CreateFileA(SEEN, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    ReadFile(file, bytes, sizeof bytes, &count, NULL);
+    WriteFile(out, bytes, count, &written, NULL);
+    CloseHandle(file);
+    DeleteFileA(SEEN);
+}
+
+void entry(void) {
+    static const char tail[] = "\" child ";
+    static STARTUPINFOA startup;
+    PROCESS_INFORMATION info;
+    char command[600];
+    const char *own = GetCommandLineA();
+    DWORD end = length(own);
+    DWORD i;
+    if (end > 8 && own[end - 8] == ' ' && own[end - 7] == 'c' && own[end - 3] == 'd' && own[end - 2] == ' ') {
+        child((DWORD)(own[end - 1] - 'a'));
+    }
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    startup.cb = sizeof startup;
+    command[0] = '"';
+    for (i = 0; i < COUNT; i++) {
+        DWORD last = 1 + GetModuleFileNameA(NULL, command + 1, 500);
+        DWORD k;
+        for (k = 0; tail[k] != 0; k++) {
+            ((volatile char *)command)[last++] = tail[k];
+        }
+        command[last++] = (char)('a' + i);
+        command[last] = 0;
+        if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &info)) {
+            line("create", GetLastError());
+            continue;
+        }
+        WaitForSingleObject(info.process, INFINITE);
+        CloseHandle(info.process);
+        CloseHandle(info.thread);
+        copy();
+    }
     ExitProcess(42);
 }

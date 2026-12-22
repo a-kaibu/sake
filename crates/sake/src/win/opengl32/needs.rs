@@ -48,11 +48,11 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
     }
 }
 
-/// DC `dc` の描く先の、上から数えた行 `rows` の画素の値 (gdi32)。
+/// DC `dc` の描く先の、面の行 `rows` の画素の値 (gdi32)。
 ///
 /// # 契約
 /// - 拒む: [`draw::raw_rows`] の拒むもの
-/// - 後: 上の行からの、左からの画素の値 @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: 行の順の、左からの画素の値。描く先の外の行は無い @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
@@ -64,7 +64,7 @@ pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc
     draw::raw_rows(&mut Ctx::new(win, env, at), api, dc, rows)
 }
 
-/// DC `dc` の描く先の、上から数えた行 `top` からの行を、画素の値 `rows` にする (gdi32)。
+/// DC `dc` の描く先の、面の行 `first` からの行を、画素の値 `rows` にする (gdi32)。
 ///
 /// # 契約
 /// - 拒む: [`draw::put_raw_rows`] の拒むもの
@@ -74,10 +74,10 @@ pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc
 ///
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
-pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, top: u32, rows: &[Vec<u32>]) -> Result<(), End> {
+pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, first: u32, rows: &[Vec<u32>]) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    draw::put_raw_rows(&mut Ctx::new(win, env, at), api, dc, top, rows)
+    draw::put_raw_rows(&mut Ctx::new(win, env, at), api, dc, first, rows)
 }
 
 /// 画面の幅と高さ。

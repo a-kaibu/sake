@@ -26,7 +26,7 @@ pub static APIS: [Api; 6] = [
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation
-/// - 後: いつも 0。名前と数の誤りは [`MapName::sized`]、他は表が渡した値になる @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: いつも 0。名前と数の誤りは [`MapName::sized`]、他は表が渡した値になる @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる。表は変えない
 ///
@@ -48,7 +48,7 @@ fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, count, from): (u3
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。書けない番地は access violation
-/// - 後: いつも 0。知らない名前は GL_INVALID_ENUM、他は表の値を型に合わせて書く @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: いつも 0。知らない名前は GL_INVALID_ENUM、他は表の値を型に合わせて書く @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///

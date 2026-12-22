@@ -478,6 +478,9 @@ pub const fn indexed(format: Format) -> bool {
     matches!(format.kind, Kind::Index)
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{Bounds, Channels, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, largest, planes, read_plane};

@@ -14,7 +14,7 @@ use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
 use crate::win::opengl32::Opengl32;
 use crate::win::opengl32::formats::{Aim, Answer};
-use crate::win::opengl32::paint::swap;
+use crate::win::opengl32::paint::flip;
 use crate::win::opengl32::seen::MAIN_PLANE;
 use crate::win::state;
 use crate::win::user32::Hwnd;
@@ -173,7 +173,7 @@ pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Answer
     if !win.table_loaded("opengl32") {
         return with_pixel_formats(ctx, super::Hgdi(dc), |formats, aim| formats.seen(aim).swap()).ok_or(unsupported("SwapBuffers", Opengl32Case::EndedDc));
     }
-    swap(&mut Ctx::new(win, env, at), "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())
+    flip(&mut Ctx::new(win, env, at), "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())
 }
 
 /// SetPixelFormat を呼んだことを覚える。

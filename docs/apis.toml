@@ -12735,6 +12735,13 @@ verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null,
 
 [[api]]
 module = "opengl32"
+name = "glAccum"
+contract = "累積の面の演算を、はさみの内側の画素に行う。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: share.accum"]
+
+[[api]]
+module = "opengl32"
 name = "glAlphaFunc"
 contract = "アルファの比べ方と 0..1 に収めた基準を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
@@ -12749,10 +12756,24 @@ verified = ["glset.golden: begin"]
 
 [[api]]
 module = "opengl32"
+name = "glBitmap"
+contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。画像が NULL なら動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null, bitmap.edge, bitmap.low"]
+
+[[api]]
+module = "opengl32"
 name = "glBlendFunc"
 contract = "混ぜる係数の組を覚える。その側で使えない係数は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
 verified = ["glset.golden: glBlendFunc(0x302,, glBlendFunc(0x308,, glBlendFunc(0x300,, glBlendFunc(1,"]
+
+[[api]]
+module = "opengl32"
+name = "glClear"
+contract = "ビットの選ぶ面を、はさみの内側だけ、書いてよいビットだけ消す。知らないビットは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: clear, masked, clipped"]
 
 [[api]]
 module = "opengl32"
@@ -13036,6 +13057,13 @@ verified = ["glset.golden: glColorMaterial(0x404,, glColorMaterial(0x405,, glCol
 
 [[api]]
 module = "opengl32"
+name = "glCopyPixels"
+contract = "面の矩形をラスタの位置へ写す。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM。位置が使えなければ何もしない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: copied"]
+
+[[api]]
+module = "opengl32"
 name = "glCullFace"
 contract = "捨てる面を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
@@ -13075,6 +13103,13 @@ name = "glDrawBuffer"
 contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
 verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glDrawPixels"
+contract = "画像をラスタの位置に描く。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: drawn", "glfault.golden: draw.null, draw.edge"]
 
 [[api]]
 module = "opengl32"
@@ -13229,6 +13264,27 @@ name = "glGetMaterialiv"
 contract = "面の材質の値を書く。表と裏のどちらでもない面と知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
 verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapfv"
+contract = "画素の表の全ての値を単精度で書く。知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: get.null, get.edge"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapuiv"
+contract = "画素の表の全ての値を符号の無い 32 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapusv"
+contract = "画素の表の全ての値を符号の無い 16 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
 
 [[api]]
 module = "opengl32"
@@ -13554,6 +13610,27 @@ verified = ["glset.golden: glOrtho(0.0,, glOrtho(1.0,"]
 
 [[api]]
 module = "opengl32"
+name = "glPixelMapfv"
+contract = "名前と数を確かめ、画素の表を単精度の並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: set.null, set.edge, set.empty"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapuiv"
+contract = "名前と数を確かめ、画素の表を符号の無い 32 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapusv"
+contract = "名前と数を確かめ、画素の表を符号の無い 16 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
+
+[[api]]
+module = "opengl32"
 name = "glPixelStoref"
 contract = "ゲストの画像の並びの値を覚える (glPixelStoref は四捨五入した整数)。知らない名前は GL_INVALID_ENUM、負の大きさと 1・2・4・8 でない揃えは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
@@ -13642,6 +13719,13 @@ name = "glReadBuffer"
 contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
 verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glReadPixels"
+contract = "面の画素を画像の並びで書く。窓の外の画素は書かない。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE、色の形式から番号を読むのは GL_INVALID_OPERATION。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: read", "glfault.golden: read.null, read.edge, read.nothing"]
 
 [[api]]
 module = "opengl32"
