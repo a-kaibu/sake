@@ -439,6 +439,384 @@ verified = ["d2dmath.golden: vec3, error.vec3"]
 
 [[api]]
 module = "d2d1"
+name = "ID2D1Bitmap::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbitmap.golden: bitmap.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromBitmap"
+contract = "元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbitmap.golden: bitmap.whole, bitmap.point, bitmap.itself, mixed.bitmap", "d2dorder.golden: pending.bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromMemory"
+contract = "番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: memory, memory.whole, memory.whole.short", "d2dorder.golden: pending.memory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromRenderTarget"
+contract = "描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。形式が違えば E_INVALIDARG。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: target.whole, target.drawing", "d2dorder.golden: pending.target, pending.fault, clipped.copy"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbitmap.golden: bitmap.unknown, bitmap.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::BeginDraw"
+contract = "描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Clear"
+contract = "切り抜きの中を、変換を見ずに色で塗り替える。NULL の色は透けた黒で、透けを見ない描画先では透けを 1 とする。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat"]
+verified = ["d2dpaint.golden: clear, clear.clip, clear.null"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateBitmap"
+contract = "ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap, pitch, bitmap.inherit"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget"
+contract = "描画先と同じ装置の、新しいビットマップに描く描画先を作って S_OK。大きさも形式も頼まなければ描画先と同じで、長さだけなら描画先の点の数で切り上げた画素、画素だけなら描画先の点の数。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。知らない選び方は E_INVALIDARG。誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible, compatible.options"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateGradientStopCollection"
+contract = "色の並びを順のまま持つ物を作って S_OK。色が無いか、知らない混ぜ方か外の塗り方なら E_INVALIDARG で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: stops.made, stops.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateLinearGradientBrush"
+contract = "二つの点と記述の値をそのまま持ち、色の並びの参照を一つ持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateSolidColorBrush"
+contract = "色と記述の値をそのまま持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid, solid.properties"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawBitmap"
+contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::EndDraw"
+contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillRectangle"
+contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Flush"
+contract = "溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.flush, two.flush"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetAntialiasMode"
+contract = "滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: antialias.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetBitmap"
+contract = "描く先のビットマップの参照を一つ増やしてポインタを書き、S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: compatible.bitmap, compatible.bitmap.same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: compatible.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetMaximumBitmapSize"
+contract = "8388608。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTags"
+contract = "NULL でない出力先に、二つの印をそれぞれ書く。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTextAntialiasMode"
+contract = "文字の滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::IsSupported"
+contract = "頼む種類と形式と透けが、どれも 0 か描画先のものなら 1、他は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredSupport"]
+verified = ["d2dtarget.golden: supported.is"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::PopAxisAlignedClip"
+contract = "一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dpaint.golden: clip.smooth, clip.error", "d2dorder.golden: two.fault, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::PushAxisAlignedClip"
+contract = "変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: clip.smooth, clip.aliased, clip.nested.smooth", "d2dorder.golden: left.second, left.third"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::RestoreDrawingState"
+contract = "描画の状態を描画先へ写す。知らない滑らかさと文字の滑らかさは、元のまま残す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.antialias, restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SaveDrawingState"
+contract = "描画先の状態を描画の状態へ写す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: saved.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetAntialiasMode"
+contract = "0 か 1 なら滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.antialias"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetDpi"
+contract = "どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTags"
+contract = "二つの 64 ビットの印を持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTextAntialiasMode"
+contract = "0 から 3 なら文字の滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTransform"
+contract = "行列をそのまま持つ (NaN や無限大も)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1DrawingStateBlock1::AddRef"
 contract = "参照を一つ増やし、増やした後の数。"
 unsupported = ["D2d1Case::NotObject"]
@@ -551,6 +929,13 @@ verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.ref
 
 [[api]]
 module = "d2d1"
+name = "ID2D1Factory2::CreateHwndRenderTarget"
+contract = "描画先を作って S_OK。ウィンドウが無い誤り (ERROR_INVALID_WINDOW_HANDLE)、記述の番号か一インチの点の数の誤り (E_INVALIDARG)、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、大き過ぎる誤り (D2DERR_EXCEEDS_MAX_BITMAP_SIZE) の順に調べ、どれも NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: hwnd"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1Factory2::CreatePathGeometry"
 contract = "まだ開いていない道を作って S_OK。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
@@ -611,6 +996,27 @@ name = "ID2D1Factory2::ReloadSystemMetrics"
 contract = "S_OK (画面の 1 インチの点の数は変わらない)。"
 unsupported = ["D2d1Case::NotObject"]
 verified = ["d2dfact.golden: reload"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
 
 [[api]]
 module = "d2d1"
@@ -768,6 +1174,419 @@ verified = ["d2dfact.golden: sink.close, path.after.segments"]
 
 [[api]]
 module = "d2d1"
+name = "ID2D1GradientStopCollection::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: linear.stops.refs, stops.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetColorInterpolationGamma"
+contract = "混ぜ方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: stops.gamma"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetExtendMode"
+contract = "範囲の外の塗り方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: stops.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetGradientStopCount"
+contract = "色の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: stops.count"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetGradientStops"
+contract = "初めの count 色を順に書く。持つ色より後の欄は変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: stops.read, stops.short"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: stops.unknown, stops.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear.stops.refs, stops.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: target.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::BeginDraw"
+contract = "描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CheckWindowState"
+contract = "D2D1_WINDOW_STATE_NONE (0)。"
+unsupported = ["D2d1Case::HiddenWindow", "D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Clear"
+contract = "切り抜きの中を、変換を見ずに色で塗り替える。NULL の色は透けた黒で、透けを見ない描画先では透けを 1 とする。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat"]
+verified = ["d2dpaint.golden: clear, clear.clip, clear.null"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateBitmap"
+contract = "ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap, pitch, bitmap.inherit"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget"
+contract = "描画先と同じ装置の、新しいビットマップに描く描画先を作って S_OK。大きさも形式も頼まなければ描画先と同じで、長さだけなら描画先の点の数で切り上げた画素、画素だけなら描画先の点の数。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。知らない選び方は E_INVALIDARG。誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible, compatible.options"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateGradientStopCollection"
+contract = "色の並びを順のまま持つ物を作って S_OK。色が無いか、知らない混ぜ方か外の塗り方なら E_INVALIDARG で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: stops.made, stops.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateLinearGradientBrush"
+contract = "二つの点と記述の値をそのまま持ち、色の並びの参照を一つ持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateSolidColorBrush"
+contract = "色と記述の値をそのまま持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid, solid.properties"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawBitmap"
+contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::EndDraw"
+contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillRectangle"
+contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Flush"
+contract = "溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.flush, two.flush"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetAntialiasMode"
+contract = "滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: antialias.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: target.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetHwnd"
+contract = "ウィンドウの番号。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetMaximumBitmapSize"
+contract = "8388608。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTags"
+contract = "NULL でない出力先に、二つの印をそれぞれ書く。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTextAntialiasMode"
+contract = "文字の滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::IsSupported"
+contract = "頼む種類と形式と透けが、どれも 0 か描画先のものなら 1、他は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredSupport"]
+verified = ["d2dtarget.golden: supported.is"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::PopAxisAlignedClip"
+contract = "一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dpaint.golden: clip.smooth, clip.error", "d2dorder.golden: two.fault, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::PushAxisAlignedClip"
+contract = "変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: clip.smooth, clip.aliased, clip.nested.smooth", "d2dorder.golden: left.second, left.third"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: target.unknown, target.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: target.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Resize"
+contract = "画素の大きさを変えて S_OK。描いている間は D2DERR_WRONG_STATE。大き過ぎれば D2DERR_EXCEEDS_MAX_BITMAP_SIZE で、大きさは変わらず、次に大きさを変えられるまで EndDraw が D2DERR_RECREATE_TARGET を返す。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: resize.hr, resize.drawing, resize.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::RestoreDrawingState"
+contract = "描画の状態を描画先へ写す。知らない滑らかさと文字の滑らかさは、元のまま残す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.antialias, restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SaveDrawingState"
+contract = "描画先の状態を描画の状態へ写す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: saved.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetAntialiasMode"
+contract = "0 か 1 なら滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.antialias"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetDpi"
+contract = "どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTags"
+contract = "二つの 64 ビットの印を持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTextAntialiasMode"
+contract = "0 から 3 なら文字の滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTransform"
+contract = "行列をそのまま持つ (NaN や無限大も)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: linear.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetEndPoint"
+contract = "終わりの点を書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: linear.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetGradientStopCollection"
+contract = "色の並びの参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: linear.stops.same, linear.stops.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetOpacity"
+contract = "濃さ (ST(0))。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetStartPoint"
+contract = "始めの点を書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: linear.unknown, linear.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetEndPoint"
+contract = "終わりの点をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetOpacity"
+contract = "濃さをそのまま持つ (負、NaN、無限大も)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetStartPoint"
+contract = "始めの点をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetTransform"
+contract = "行列をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1Multithread::AddRef"
 contract = "参照を一つ増やし、増やした後の数。"
 unsupported = ["D2d1Case::NotObject"]
@@ -905,6 +1724,76 @@ name = "ID2D1RoundedRectangleGeometry::Release"
 contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
 unsupported = ["D2d1Case::NotObject"]
 verified = ["d2dfact.golden: rounded.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: solid.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetColor"
+contract = "赤、緑、青、透けを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: solid.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetOpacity"
+contract = "濃さ (ST(0))。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: solid.unknown, solid.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetColor"
+contract = "色をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetOpacity"
+contract = "濃さをそのまま持つ (負、NaN、無限大も)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetTransform"
+contract = "行列をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
 
 [[api]]
 module = "d2d1"
@@ -10614,7 +11503,6 @@ module = "dwrite"
 name = "IDWriteFactory3::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10624,7 +11512,6 @@ module = "dwrite"
 name = "IDWriteFactory6::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10634,7 +11521,6 @@ module = "dwrite"
 name = "IDWriteFactory7::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -10700,7 +11586,6 @@ module = "dwrite"
 name = "IDWriteFactory::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -10876,7 +11761,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::FindFamilyName"
 contract = "どれかの地域の名前が、大文字と小文字を区別せずに同じ家族の番号と 1、無ければ 0xFFFFFFFF と 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::LongString",
     "DwriteCase::NotObject",
 ]
@@ -10887,7 +11771,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamily"
 contract = "まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -10897,7 +11780,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamilyCount"
 contract = "家族の数 @test(sake::guests dwfonts::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)"]
@@ -10907,7 +11789,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFromFontFace"
 contract = "実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
     "DwriteCase::StrangeFace",
 ]

@@ -32,8 +32,8 @@
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //!
-//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts.golden・dwfresh.golden・dwtypo.golden・
-//! dwtypofresh.golden から作る (build/dwfonts.rs)。
+//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
+//! .golden と .ja-golden から作る (build/dwfonts.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -104,13 +104,17 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
-/// DirectWrite の書体の集まりの表を、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
-fn dwfonts_table(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Error>> {
-    let goldens = ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].map(|name| guest.join(format!("{name}.golden")));
-    let mut texts = [const { String::new() }; 4];
-    for (golden, text) in goldens.iter().zip(&mut texts) {
-        println!("cargo:rerun-if-changed={}", golden.display());
-        *text = fs::read_to_string(golden)?;
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
+    let mut goldens = Vec::new();
+    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
+        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
+            let golden = guest.join(format!("{name}.{}", machine.extension));
+            println!("cargo:rerun-if-changed={}", golden.display());
+            *text = fs::read_to_string(&golden)?;
+            goldens.push(golden);
+        }
     }
     fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
     Ok(goldens)

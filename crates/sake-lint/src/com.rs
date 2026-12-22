@@ -41,6 +41,8 @@ const WASAPI_VTABLES_RS: &str = "crates/sake/src/win/winmm/wasapi/vtables.rs";
 const WASAPI_H: &str = "guest/wasapi.h";
 /// Direct2D の表。
 const D2D1_VTABLES_RS: &str = "crates/sake/src/win/d2d1/vtables.rs";
+/// Direct2D の描画先と、描画先の作る物の表。
+const D2D1_TARGETS_RS: &str = "crates/sake/src/win/d2d1/vtables/targets.rs";
 /// Direct2D のゲストのヘッダ。
 const D2D_H: &str = "guest/d2d.h";
 /// 表とヘッダの組: (表のファイル、一覧での表の道、ヘッダ)。
@@ -52,7 +54,7 @@ const PAIRS: [(&[&str], &str, &str); 8] = [
     (&[D3D11_VTABLES_RS, D3D11_CONTEXT_RS], "&crate::win::d3d11::vtables::", D3D11_H),
     (&[WMI_VTABLES_RS], "&crate::win::ole32::wmi::vtables::", WMI_H),
     (&[WASAPI_VTABLES_RS], "&crate::win::winmm::wasapi::vtables::", WASAPI_H),
-    (&[D2D1_VTABLES_RS], "&crate::win::d2d1::vtables::", D2D_H),
+    (&[D2D1_VTABLES_RS, D2D1_TARGETS_RS], "&crate::win::d2d1::vtables::", D2D_H),
 ];
 /// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
 const FIRST: &str = "QUERY_INTERFACE,";

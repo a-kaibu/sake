@@ -11,28 +11,115 @@ domain = "種類と度合いの全ての値"
 
 [[check]]
 apis = [
-    "d2d1!D2D1CreateFactory", "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface",
-    "d2d1!ID2D1DrawingStateBlock1::Release", "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface",
-    "d2d1!ID2D1EllipseGeometry::Release", "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release",
-    "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory", "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release",
-    "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface", "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1Multithread::AddRef",
-    "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release", "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory",
-    "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release", "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory",
-    "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release", "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory",
-    "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release", "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory",
-    "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release", "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory",
-    "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
+    "d2d1!D2D1CreateFactory", "d2d1!ID2D1Bitmap::AddRef", "d2d1!ID2D1Bitmap::GetFactory", "d2d1!ID2D1Bitmap::QueryInterface",
+    "d2d1!ID2D1Bitmap::Release", "d2d1!ID2D1BitmapRenderTarget::AddRef", "d2d1!ID2D1BitmapRenderTarget::GetFactory", "d2d1!ID2D1BitmapRenderTarget::QueryInterface",
+    "d2d1!ID2D1BitmapRenderTarget::Release", "d2d1!ID2D1Device::AddRef", "d2d1!ID2D1Device::GetFactory", "d2d1!ID2D1Device::QueryInterface",
+    "d2d1!ID2D1Device::Release", "d2d1!ID2D1DeviceContext::AddRef", "d2d1!ID2D1DeviceContext::QueryInterface", "d2d1!ID2D1DeviceContext::Release",
+    "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface", "d2d1!ID2D1DrawingStateBlock1::Release",
+    "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface", "d2d1!ID2D1EllipseGeometry::Release",
+    "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release", "d2d1!ID2D1GdiInteropRenderTarget::AddRef",
+    "d2d1!ID2D1GdiInteropRenderTarget::QueryInterface", "d2d1!ID2D1GdiInteropRenderTarget::Release", "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory",
+    "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release", "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface",
+    "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1GradientStopCollection::AddRef", "d2d1!ID2D1GradientStopCollection::GetFactory", "d2d1!ID2D1GradientStopCollection::QueryInterface",
+    "d2d1!ID2D1GradientStopCollection::Release", "d2d1!ID2D1HwndRenderTarget::AddRef", "d2d1!ID2D1HwndRenderTarget::GetFactory", "d2d1!ID2D1HwndRenderTarget::QueryInterface",
+    "d2d1!ID2D1HwndRenderTarget::Release", "d2d1!ID2D1LinearGradientBrush::AddRef", "d2d1!ID2D1LinearGradientBrush::GetFactory", "d2d1!ID2D1LinearGradientBrush::QueryInterface",
+    "d2d1!ID2D1LinearGradientBrush::Release", "d2d1!ID2D1Multithread::AddRef", "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release",
+    "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory", "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release",
+    "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory", "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release",
+    "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory", "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release",
+    "d2d1!ID2D1SolidColorBrush::AddRef", "d2d1!ID2D1SolidColorBrush::GetFactory", "d2d1!ID2D1SolidColorBrush::QueryInterface", "d2d1!ID2D1SolidColorBrush::Release",
+    "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory", "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release",
+    "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory", "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
 ]
 clauses = []
 kani = "d2d_interfaces"
-domain = "測った 25 個の IID と 10 種類の物の全ての組"
+domain = "測った IID と 17 種類の物の全ての組"
 
 [[check]]
 apis = [
+    "d2d1!ID2D1Bitmap::CopyFromBitmap", "d2d1!ID2D1Bitmap::CopyFromMemory", "d2d1!ID2D1Bitmap::CopyFromRenderTarget",
+]
+clauses = []
+kani = "d2d_areas_meet"
+domain = "範囲の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetDpi", "d2d1!ID2D1Bitmap::GetSize", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetDpi",
+    "d2d1!ID2D1BitmapRenderTarget::GetSize", "d2d1!ID2D1BitmapRenderTarget::SetDpi", "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetDpi", "d2d1!ID2D1HwndRenderTarget::GetSize", "d2d1!ID2D1HwndRenderTarget::SetDpi",
+]
+clauses = []
+kani = "d2d_dots"
+domain = "数の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelFormat", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetPixelFormat", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetPixelFormat",
+]
+clauses = []
+kani = "d2d_bitmap_formats"
+domain = "番号と大きさの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelSize", "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1BitmapRenderTarget::GetPixelSize",
+    "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1HwndRenderTarget::GetPixelSize", "d2d1!ID2D1HwndRenderTarget::Resize",
+]
+clauses = []
+kani = "d2d_child_extents"
+domain = "長さと画素の数の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::EndDraw",
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip",
+    "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::EndDraw",
+    "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush", "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
+]
+clauses = []
+kani = "d2d_first_error_ends_the_frame"
+domain = "全ての四つの呼び出しの並びと全ての印"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1BitmapRenderTarget::GetBitmap", "d2d1!ID2D1Factory2::CreateGeometryGroup",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1LinearGradientBrush::GetGradientStopCollection",
+    "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+]
+clauses = []
+kani = "d2d_objects_hold_their_parts"
+domain = "工場・図形・道・装置・色の並びのポインタの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget",
+]
+clauses = []
+kani = "d2d_child_formats"
+domain = "番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateGradientStopCollection", "d2d1!ID2D1GradientStopCollection::GetColorInterpolationGamma", "d2d1!ID2D1GradientStopCollection::GetExtendMode", "d2d1!ID2D1GradientStopCollection::GetGradientStopCount",
+    "d2d1!ID2D1GradientStopCollection::GetGradientStops", "d2d1!ID2D1HwndRenderTarget::CreateGradientStopCollection",
+]
+clauses = []
+kani = "d2d_stop_collections"
+domain = "個数と番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateSolidColorBrush", "d2d1!ID2D1BitmapRenderTarget::GetTextRenderingParams", "d2d1!ID2D1BitmapRenderTarget::GetTransform", "d2d1!ID2D1BitmapRenderTarget::SetTransform",
     "d2d1!ID2D1DrawingStateBlock1::GetDescription", "d2d1!ID2D1DrawingStateBlock1::GetTextRenderingParams", "d2d1!ID2D1DrawingStateBlock1::SetDescription", "d2d1!ID2D1EllipseGeometry::GetEllipse",
     "d2d1!ID2D1Factory2::CreateDrawingStateBlock", "d2d1!ID2D1Factory2::CreateEllipseGeometry", "d2d1!ID2D1Factory2::CreateRectangleGeometry", "d2d1!ID2D1Factory2::CreateRoundedRectangleGeometry",
-    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1RectangleGeometry::GetRect",
-    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1TransformedGeometry::GetTransform",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1HwndRenderTarget::CreateSolidColorBrush",
+    "d2d1!ID2D1HwndRenderTarget::GetTextRenderingParams", "d2d1!ID2D1HwndRenderTarget::GetTransform", "d2d1!ID2D1HwndRenderTarget::SetTransform", "d2d1!ID2D1LinearGradientBrush::GetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::GetOpacity", "d2d1!ID2D1LinearGradientBrush::GetStartPoint", "d2d1!ID2D1LinearGradientBrush::GetTransform", "d2d1!ID2D1LinearGradientBrush::SetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::SetOpacity", "d2d1!ID2D1LinearGradientBrush::SetStartPoint", "d2d1!ID2D1LinearGradientBrush::SetTransform", "d2d1!ID2D1RectangleGeometry::GetRect",
+    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1SolidColorBrush::GetColor", "d2d1!ID2D1SolidColorBrush::GetOpacity", "d2d1!ID2D1SolidColorBrush::GetTransform",
+    "d2d1!ID2D1SolidColorBrush::SetColor", "d2d1!ID2D1SolidColorBrush::SetOpacity", "d2d1!ID2D1SolidColorBrush::SetTransform", "d2d1!ID2D1TransformedGeometry::GetTransform",
 ]
 clauses = []
 kani = "d2d_values_are_kept"
@@ -40,11 +127,62 @@ domain = "図形の数と行列の語の全ての値"
 
 [[check]]
 apis = [
-    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
 ]
 clauses = []
-kani = "d2d_objects_hold_their_parts"
-domain = "工場・図形・道のポインタの全ての値"
+kani = "d2d_cover_levels"
+domain = "画素の近くの全ての縁と画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_walks"
+domain = "全ての歩きの、初めから 256 画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_weighted_bytes"
+domain = "全てのバイトと重み"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
+]
+clauses = []
+kani = "d2d_ramp_places"
+domain = "全ての番号と、作られる全ての表の長さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::RestoreDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetAntialiasMode",
+    "d2d1!ID2D1BitmapRenderTarget::SetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::RestoreDrawingState",
+    "d2d1!ID2D1HwndRenderTarget::SetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::SetTextAntialiasMode",
+]
+clauses = []
+kani = "d2d_states_keep_known_modes"
+domain = "記述の 12 語の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetTags", "d2d1!ID2D1BitmapRenderTarget::SaveDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetTags", "d2d1!ID2D1HwndRenderTarget::GetTags",
+    "d2d1!ID2D1HwndRenderTarget::SaveDrawingState", "d2d1!ID2D1HwndRenderTarget::SetTags",
+]
+clauses = []
+kani = "d2d_states_round_trip"
+domain = "記述の 12 語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::IsSupported", "d2d1!ID2D1HwndRenderTarget::IsSupported",
+]
+clauses = []
+kani = "d2d_supported_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -53,6 +191,14 @@ apis = [
 clauses = []
 kani = "d2d_group_sources"
 domain = "塗り方と番号の全ての値、二つの図形の並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CheckWindowState", "d2d1!ID2D1HwndRenderTarget::GetHwnd",
+]
+clauses = []
+kani = "d2d_window_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -527,6 +673,7 @@ apis = [
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
     "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
+    "d3d9!IDirect3DIndexBuffer9::AddRef", "d3d9!IDirect3DIndexBuffer9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -554,10 +701,35 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
     "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DPixelShader9::GetDevice", "d3d9!IDirect3DPixelShader9::GetFunction", "d3d9!IDirect3DVertexShader9::GetDevice",
     "d3d9!IDirect3DVertexShader9::GetFunction",
+    "d3d9!IDirect3D9::QueryInterface", "d3d9!IDirect3DDevice9::BeginStateBlock", "d3d9!IDirect3DDevice9::ColorFill", "d3d9!IDirect3DDevice9::EndStateBlock",
+    "d3d9!IDirect3DDevice9::GetClipPlane", "d3d9!IDirect3DDevice9::GetClipStatus", "d3d9!IDirect3DDevice9::GetCurrentTexturePalette", "d3d9!IDirect3DDevice9::GetGammaRamp",
+    "d3d9!IDirect3DDevice9::GetIndices", "d3d9!IDirect3DDevice9::GetLight", "d3d9!IDirect3DDevice9::GetLightEnable", "d3d9!IDirect3DDevice9::GetMaterial",
+    "d3d9!IDirect3DDevice9::GetNPatchMode", "d3d9!IDirect3DDevice9::GetPaletteEntries", "d3d9!IDirect3DDevice9::GetPixelShader", "d3d9!IDirect3DDevice9::GetPixelShaderConstantB",
+    "d3d9!IDirect3DDevice9::GetPixelShaderConstantF", "d3d9!IDirect3DDevice9::GetPixelShaderConstantI", "d3d9!IDirect3DDevice9::GetScissorRect", "d3d9!IDirect3DDevice9::GetSoftwareVertexProcessing",
+    "d3d9!IDirect3DDevice9::GetStreamSourceFreq", "d3d9!IDirect3DDevice9::GetVertexDeclaration", "d3d9!IDirect3DDevice9::GetVertexShader", "d3d9!IDirect3DDevice9::GetVertexShaderConstantB",
+    "d3d9!IDirect3DDevice9::GetVertexShaderConstantF", "d3d9!IDirect3DDevice9::GetVertexShaderConstantI", "d3d9!IDirect3DDevice9::LightEnable", "d3d9!IDirect3DDevice9::MultiplyTransform",
+    "d3d9!IDirect3DDevice9::QueryInterface", "d3d9!IDirect3DDevice9::SetClipPlane", "d3d9!IDirect3DDevice9::SetClipStatus", "d3d9!IDirect3DDevice9::SetCurrentTexturePalette",
+    "d3d9!IDirect3DDevice9::SetGammaRamp", "d3d9!IDirect3DDevice9::SetIndices", "d3d9!IDirect3DDevice9::SetLight", "d3d9!IDirect3DDevice9::SetMaterial",
+    "d3d9!IDirect3DDevice9::SetNPatchMode", "d3d9!IDirect3DDevice9::SetPaletteEntries", "d3d9!IDirect3DDevice9::SetPixelShader", "d3d9!IDirect3DDevice9::SetPixelShaderConstantB",
+    "d3d9!IDirect3DDevice9::SetPixelShaderConstantF", "d3d9!IDirect3DDevice9::SetPixelShaderConstantI", "d3d9!IDirect3DDevice9::SetScissorRect", "d3d9!IDirect3DDevice9::SetSoftwareVertexProcessing",
+    "d3d9!IDirect3DDevice9::SetVertexDeclaration", "d3d9!IDirect3DDevice9::SetVertexShader", "d3d9!IDirect3DDevice9::SetVertexShaderConstantB", "d3d9!IDirect3DDevice9::SetVertexShaderConstantF",
+    "d3d9!IDirect3DDevice9::SetVertexShaderConstantI", "d3d9!IDirect3DDevice9::ShowCursor", "d3d9!IDirect3DIndexBuffer9::FreePrivateData", "d3d9!IDirect3DIndexBuffer9::GetDesc",
+    "d3d9!IDirect3DIndexBuffer9::GetDevice", "d3d9!IDirect3DIndexBuffer9::GetPriority", "d3d9!IDirect3DIndexBuffer9::GetPrivateData", "d3d9!IDirect3DIndexBuffer9::GetType",
+    "d3d9!IDirect3DIndexBuffer9::Lock", "d3d9!IDirect3DIndexBuffer9::PreLoad", "d3d9!IDirect3DIndexBuffer9::QueryInterface", "d3d9!IDirect3DIndexBuffer9::SetPriority",
+    "d3d9!IDirect3DIndexBuffer9::SetPrivateData", "d3d9!IDirect3DIndexBuffer9::Unlock", "d3d9!IDirect3DStateBlock9::Apply", "d3d9!IDirect3DStateBlock9::Capture",
+    "d3d9!IDirect3DStateBlock9::GetDevice", "d3d9!IDirect3DSurface9::FreePrivateData", "d3d9!IDirect3DSurface9::GetContainer", "d3d9!IDirect3DSurface9::GetDevice",
+    "d3d9!IDirect3DSurface9::GetPriority", "d3d9!IDirect3DSurface9::GetPrivateData", "d3d9!IDirect3DSurface9::PreLoad", "d3d9!IDirect3DSurface9::QueryInterface",
+    "d3d9!IDirect3DSurface9::SetPriority", "d3d9!IDirect3DSurface9::SetPrivateData", "d3d9!IDirect3DTexture9::FreePrivateData", "d3d9!IDirect3DTexture9::GenerateMipSubLevels",
+    "d3d9!IDirect3DTexture9::GetAutoGenFilterType", "d3d9!IDirect3DTexture9::GetDevice", "d3d9!IDirect3DTexture9::GetLOD", "d3d9!IDirect3DTexture9::GetPriority",
+    "d3d9!IDirect3DTexture9::GetPrivateData", "d3d9!IDirect3DTexture9::PreLoad", "d3d9!IDirect3DTexture9::QueryInterface", "d3d9!IDirect3DTexture9::SetAutoGenFilterType",
+    "d3d9!IDirect3DTexture9::SetLOD", "d3d9!IDirect3DTexture9::SetPriority", "d3d9!IDirect3DTexture9::SetPrivateData", "d3d9!IDirect3DVertexBuffer9::FreePrivateData",
+    "d3d9!IDirect3DVertexBuffer9::GetDevice", "d3d9!IDirect3DVertexBuffer9::GetPriority", "d3d9!IDirect3DVertexBuffer9::GetPrivateData", "d3d9!IDirect3DVertexBuffer9::PreLoad",
+    "d3d9!IDirect3DVertexBuffer9::QueryInterface", "d3d9!IDirect3DVertexBuffer9::SetPriority", "d3d9!IDirect3DVertexBuffer9::SetPrivateData", "d3d9!IDirect3DVertexDeclaration9::GetDeclaration",
+    "d3d9!IDirect3DVertexDeclaration9::GetDevice", "d3d9!IDirect3DVertexDeclaration9::QueryInterface",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
-domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c・d3d9state.c・d3d9tex.c・d3d9draw.c・d3d9coord.c・d3d9frame.c・d3d9view.c の縦断試験"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c・d3d9state.c・d3d9tex.c・d3d9draw.c・d3d9coord.c・d3d9frame.c・d3d9view.c・d3d9param.c・d3d9own.c・d3d9block.c・d3d9copy.c・d3d9bind.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1570,6 +1742,12 @@ apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
 clauses = []
 kani = "d3d9_texture_memory"
 domain = "任意の 64 ビットの使った量の答え。使った量の数え方は guest/d3d9view.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::GetFVF", "d3d9!IDirect3DDevice9::GetVertexDeclaration", "d3d9!IDirect3DDevice9::SetFVF", "d3d9!IDirect3DDevice9::SetVertexDeclaration"]
+clauses = []
+kani = "d3d9_layout_round_trip"
+domain = "据えた頂点の並びを覚える三語の往復。据え方ごとの答えは guest/d3d9own.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
