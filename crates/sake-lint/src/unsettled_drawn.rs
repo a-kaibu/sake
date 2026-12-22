@@ -44,7 +44,7 @@ fn hiding(repo: &mut Repo) {
 
 /// 自己試験: 直した絵の番号を、文書にだけ残す。
 fn stale(repo: &mut Repo) {
-    repo.edit("guest/d3d8scene.c", |text| text.replacen("unsettled[] = {0x28, ", LIST, 1));
+    repo.edit("guest/d3d8scene.c", |text| text.replacen("unsettled[] = {0xe4", LIST, 1));
 }
 
 /// 規則。

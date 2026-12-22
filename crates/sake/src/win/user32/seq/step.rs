@@ -46,12 +46,33 @@ pub enum Step {
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
+    /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`crate::win::user32::dialog::navigate`])。
+    Dialog {
+        /// 決めること。
+        act: crate::win::user32::dialog::navigate::Act,
+        /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
+        answer: u32,
+    },
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
     Error(crate::win::error::WinError),
+}
+
+impl Step {
+    /// `hwnd` へ値の引数で送り、答えを使わない段。
+    ///
+    /// # 契約
+    /// - 後: 値の引数の送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
+    pub const fn tell(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
+        Step::Send(Send::values(hwnd, message, wparam, lparam))
+    }
 }
 
 /// 送り終えたときの続き。

@@ -569,8 +569,11 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
+            | Op::Cmpxchg8b { .. }
             | Op::Cpuid
             | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

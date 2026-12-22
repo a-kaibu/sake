@@ -17,6 +17,8 @@ impl Check {
             Check::Reply(sender) => Some(Sender::Waiting(sender)),
             Check::Notify => Some(Sender::Notify),
             Check::Nothing
+            | Check::Succeed
+            | Check::Answer
             | Check::Erase(_)
             | Check::FramePainted(_)
             | Check::ZeroUnsupported(_)

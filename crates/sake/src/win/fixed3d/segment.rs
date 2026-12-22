@@ -8,7 +8,7 @@ use super::cover::{places, snap};
 use super::draw::Brush;
 use super::line::Line;
 use super::pixel::Target;
-use super::plane::{Near, Run};
+use super::plane::{Near, Run, paired};
 use super::vertex::{Values, Vertex, View};
 use crate::win::geom::Point;
 
@@ -174,20 +174,22 @@ impl Brush<'_> {
             (if tall { y } else { x }) + 0.5
         });
         let scale = 1.0 / (end - start);
-        let value = |at: u16| {
+        let value = |center: f32| {
             near.whole(one.joined(&two, |one, two| {
                 let slope = (two - one) * scale;
-                (one - slope * start) + slope * (f32::from(at) + 0.5)
+                (one - slope * start) + slope * center
             }))
         };
+        let [left, top] = self.base;
         let hue = self.pipeline.flat.then(|| a.values.diffuse());
         let [across, down] = self.window.clone();
         let [columns, rows] = line.reach(across.end, down.end);
         for row in rows.filter(|row| down.contains(row)) {
             for column in columns.clone().filter(|column| across.contains(column) && line.lights(*column, row)) {
-                let at = if tall { row } else { column };
-                let values = value(at);
-                let pair = [value(at & !1), value(at | 1)];
+                let (at, base) = if tall { (row, top) } else { (column, left) };
+                let values = value(f32::from(at) + 0.5);
+                let first = paired(at, base);
+                let pair = [value(first), value(first + 1.0)];
                 self.dot(target, [column, row], &Run { values: hue.map_or(values, |hue| values.colored(hue)), pair, tall });
             }
         }
