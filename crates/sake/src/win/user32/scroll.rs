@@ -71,6 +71,9 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 横は WS_HSCROLL、縦は WS_VSCROLL @kani(user_scroll_side)
+    ///
+    /// 篩型で絞らない: どちらのバーでも (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     const fn style(self) -> u32 {
         match self {
             Side::Horizontal => WS_HSCROLL,

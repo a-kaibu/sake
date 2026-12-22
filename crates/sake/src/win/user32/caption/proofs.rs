@@ -1,0 +1,94 @@
+//! アイコンの種類・ウィンドウのアイコンの覚え・様式の変化が尋ねる条件・CreateIcon の大きさの Kani の検証。
+
+use crate::win::error::WinError;
+
+/// WM_GETICON の種類は 0・1・2 の三つだけで、語と行き来でき、尋ねる順は ICON_SMALL2・ICON_SMALL・ICON_BIG で終わる。任意の語。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_kind() {
+    use crate::win::user32::caption::Kind;
+    let word: u32 = kani::any();
+    let kind = Kind::of(word);
+    assert_eq!(kind.is_some(), word <= 2);
+    if let Some(kind) = kind {
+        assert_eq!(kind.word(), word);
+        assert_eq!(kind.next().map(Kind::word), match word { 2 => Some(0), 0 => Some(1), _ => None });
+    }
+}
+
+/// アイコンの覚え: 任意の三つの WM_SETICON の列の後で、大きいアイコンと置いた小さいアイコンは最後に置いたもの、ICON_SMALL2 は置いた
+/// 小さいアイコンか、今の大きいアイコンから作ったもの。同じ大きいアイコンを置き直しても作り直さない。
+#[kani::proof]
+#[kani::unwind(4)]
+fn user_icons_set() {
+    use crate::win::user32::caption::{Icons, Kind, Making};
+    use core::num::NonZeroU32;
+    let mut icons = Icons::default();
+    let (mut big, mut small) = (0, 0);
+    let mut made: Option<(u32, u32)> = None;
+    for _ in 0..3 {
+        let (to_big, icon): (bool, u32) = (kani::any(), kani::any());
+        let (after, making) = icons.set(to_big, NonZeroU32::new(icon));
+        *(if to_big { &mut big } else { &mut small }) = icon;
+        if small != 0 || big == 0 {
+            made = None;
+            assert_eq!(making, Making::Keep);
+        }
+        icons = match making {
+            Making::Keep => after,
+            Making::From(source) => {
+                assert!(source.get() == big && small == 0 && made.is_none_or(|(from, _)| from != big));
+                let handle: NonZeroU32 = kani::any();
+                made = Some((big, handle.get()));
+                after.made(handle)
+            }
+        };
+        assert_eq!(icons.get(Kind::Big), big);
+        assert_eq!(icons.get(Kind::Small), small);
+        assert_eq!(icons.get(Kind::SmallOrMade), if small != 0 { small } else { made.map_or(0, |(_, handle)| handle) });
+        assert!(made.is_none_or(|(from, _)| from == big));
+    }
+}
+
+/// CreateIcon の大きさ: 負の高さは拒み、0 は ERROR_INVALID_PARAMETER、負の幅は最後のエラーを変えずに失敗、他はその大きさ。任意の幅と高さ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_sized() {
+    use crate::win::user32::icons::{Sized, sized};
+    let (width, height): (i32, i32) = (kani::any(), kani::any());
+    match sized(width, height) {
+        None => assert!(height < 0),
+        Some(Sized::Fail(Some(error))) => assert!(error == WinError::INVALID_PARAMETER && height >= 0 && (width == 0 || height == 0)),
+        Some(Sized::Fail(None)) => assert!(width < 0 && height > 0),
+        Some(Sized::Make(w, h)) => assert!(width > 0 && height > 0 && i64::from(w) == i64::from(width) && i64::from(h) == i64::from(height)),
+    }
+}
+
+/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
+/// 無いウィンドウ) だけが尋ねる。任意の番号・様式・ウィンドウの形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_style_change_asks() {
+    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (captioned, menu): (bool, bool) = (kani::any(), kani::any());
+    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu);
+    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
+    match answer {
+        Ok(true) => assert!(old != new && measured),
+        Ok(false) => assert!(old == new),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Err(_) => panic!("他の拒む形は無い"),
+    }
+}
+
+/// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_accept_files_style() {
+    let (old, accept): (u32, bool) = (kani::any(), kani::any());
+    let new = crate::win::user32::caption::accept_files_style(old, accept);
+    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
+    assert_eq!(new & !bit, old & !bit);
+    assert_eq!(new & bit != 0, accept);
+}

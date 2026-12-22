@@ -1032,10 +1032,14 @@ sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
 sake::guests iconadjust::any_working_host_matches_windows
 sake::guests iconadjust::the_default_host_matches_windows
+sake::guests iconclass::any_working_host_matches_windows
+sake::guests iconclass::the_default_host_matches_windows
 sake::guests iconerr::any_working_host_matches_windows
 sake::guests iconerr::the_default_host_matches_windows
 sake::guests iconfirst::any_working_host_matches_windows
 sake::guests iconfirst::the_default_host_matches_windows
+sake::guests iconown::any_working_host_matches_windows
+sake::guests iconown::the_default_host_matches_windows
 sake::guests icons::any_working_host_matches_windows
 sake::guests icons::the_default_host_matches_windows
 sake::guests image::any_working_host_matches_windows
@@ -1201,6 +1205,8 @@ sake::guests oncecharupper::any_working_host_matches_windows
 sake::guests oncecharupper::the_default_host_matches_windows
 sake::guests onceclassex::any_working_host_matches_windows
 sake::guests onceclassex::the_default_host_matches_windows
+sake::guests oncecreateicon::any_working_host_matches_windows
+sake::guests oncecreateicon::the_default_host_matches_windows
 sake::guests oncedesk::any_working_host_matches_windows
 sake::guests oncedesk::the_default_host_matches_windows
 sake::guests oncedialog::any_working_host_matches_windows
@@ -1293,6 +1299,8 @@ sake::guests savebits::any_working_host_matches_windows
 sake::guests savebits::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
+sake::guests scrollbars::any_working_host_matches_windows
+sake::guests scrollbars::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows
@@ -1325,6 +1333,8 @@ sake::guests semname::any_working_host_matches_windows
 sake::guests semname::the_default_host_matches_windows
 sake::guests setend::any_working_host_matches_windows
 sake::guests setend::the_default_host_matches_windows
+sake::guests seticon::any_working_host_matches_windows
+sake::guests seticon::the_default_host_matches_windows
 sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
@@ -1474,6 +1484,8 @@ sake::guests window::any_working_host_matches_windows
 sake::guests window::the_default_host_matches_windows
 sake::guests wintext::any_working_host_matches_windows
 sake::guests wintext::the_default_host_matches_windows
+sake::guests wizform::any_working_host_matches_windows
+sake::guests wizform::the_default_host_matches_windows
 sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests wow64::any_working_host_matches_windows

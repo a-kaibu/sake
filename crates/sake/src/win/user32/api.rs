@@ -260,13 +260,13 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     };
     require_ansi(API, class.encoding)?;
-    if class.icon_replaced {
+    if class.icons.replaced {
         return Err(unsupported(API, User32Case::ClassIconReplaced));
     }
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ClassMenuNameInfo));
     }
-    let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
+    let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
@@ -359,9 +359,9 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
     require_ansi(API, class.encoding)?;
-    let icon = class.icon;
+    let atom = class.atom;
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = entry_error(ctx, API, icon, placement.overlapped)?;
+    let entry_error = entry_error(ctx, API, atom)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
@@ -374,11 +374,11 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         },
         None => menu,
     };
-    let Some(class) = atom.and_then(|atom| ctx.dll_mut().local.classes.get_mut(&atom)) else {
+    let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) else {
         return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0);
     };
     class.windows = class.windows.saturating_add(1);
-    let (atom, proc_addr, extra) = (class.atom, class.proc_addr, class.window_extra);
+    let (proc_addr, extra) = (class.proc_addr, class.window_extra);
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     let rect = placement.rect;
     let window = Window {
@@ -425,33 +425,24 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
 
-/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
-/// iconadjust・oncepopup・onceadjust・oncemetrics.golden)。IDI_APPLICATION のアイコンのクラスの重なるウィンドウは
-/// ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。資源の
-/// アイコンとアイコンの無いクラスは準備の他に変えない。
+/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconclass・iconfirst・
+/// iconadjust・oncepopup・onceadjust・oncemetrics.golden)。クラスの小さいアイコンを作るときの最後のエラーにし
+/// ([`super::class::icon::window_begins`])、続けてプロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。
 ///
 /// # 契約
-/// - 拒む: 測っていないクラスのアイコン、[`super::frame::MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
+/// - 拒む: [`super::class::icon::window_begins`] と [`super::frame::MetricsOnce::first`] の拒むものなら `End`
+/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — クラスの小さいアイコンを作った後で準備が拒む
+/// - 順序: クラスの小さいアイコンを作ってから準備を共にする
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool) -> Result<Option<WinError>, End>)]
-fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, overlapped: bool) -> Result<Option<WinError>, End> {
-    let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
-    let known = icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
-    if !known {
-        return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
-    }
-    if ctx.dll_mut().local.metrics.first(api)? {
-        return Ok(Some(WinError::SUCCESS));
-    }
-    Ok((overlapped && system.is_some()).then_some(WinError::INVALID_HANDLE))
+/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u16) -> Result<Option<WinError>, End>)]
+fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Result<Option<WinError>, End> {
+    let error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
+    let first = ctx.dll_mut().local.metrics.first(api)?;
+    Ok(if first { Some(WinError::SUCCESS) } else { error })
 }
-
-/// IDI_APPLICATION。
-const IDI_APPLICATION: u32 = 32512;
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
 ///

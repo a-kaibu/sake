@@ -256,6 +256,7 @@ user_changing_sizes	1	u32 の全ての旗と様式
 user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
 user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
+user_class_icons_registered	1	全ての u32 の二つのハンドル
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
@@ -279,11 +280,15 @@ user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差�
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_frame_request	1	u32 の全ての後ろの窓と旗
+user_frame_without_bars	1	全ての様式と長方形
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+user_icon_kind	1	全ての u32 の語
+user_icon_sized	1	全ての i32 の幅と高さ
 user_iconic_answer	1	任意の様式。ウィンドウの表の探索を除く
+user_icons_set	4	任意のアイコンの三つの WM_SETICON の列
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
@@ -298,6 +303,7 @@ user_metrics_control_created	1	子の準備の全3種と、二つの準備の全
 user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの準備・riched32 の読み込みのそれぞれ両方。どちらも済んでいない最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
 user_move_window_case	1	u32 の全ての様式と真偽
+user_moved_flags	1	i16 の左上と負でない i16 の大きさの全ての長方形の組
 user_msgwait_masks	5	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
@@ -312,6 +318,11 @@ user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と Inf
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_screen_window	1	u32 の全てのハンドル
+user_scroll_disabled	1	任意の覚え・跡・様式と範囲
+user_scroll_moves	1	任意の覚えと位置
+user_scroll_range_fits	1	全ての範囲・ページ・位置
+user_scroll_settles	1	任意の覚え・跡・様式と収めた範囲
+user_scroll_side	1	全ての u32 の bar
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数

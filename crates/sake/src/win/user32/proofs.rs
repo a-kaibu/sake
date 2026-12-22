@@ -340,35 +340,6 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) だけが尋ねる。任意の番号・様式・ウィンドウの形。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_style_change_asks() {
-    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (captioned, menu): (bool, bool) = (kani::any(), kani::any());
-    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu);
-    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
-    match answer {
-        Ok(true) => assert!(old != new && measured),
-        Ok(false) => assert!(old == new),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
-        Err(_) => panic!("他の拒む形は無い"),
-    }
-}
-
-/// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_accept_files_style() {
-    let (old, accept): (u32, bool) = (kani::any(), kani::any());
-    let new = crate::win::user32::caption::accept_files_style(old, accept);
-    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
-    assert_eq!(new & !bit, old & !bit);
-    assert_eq!(new & bit != 0, accept);
-}
-
 /// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -552,25 +523,4 @@ fn user_class_fields() {
     assert_eq!(field == Some(ClassField::Style), index == -26);
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
-}
-
-/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
-/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_frame_without_bars() {
-    let client = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let style: u32 = kani::any();
-    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
-    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
-    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
-    let fits = (!vertical || wide) && (!horizontal || tall);
-    match super::frame::without_bars(client, style) {
-        Some(inner) => {
-            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
-            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
-            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
-        }
-        None => assert!(!fits),
-    }
 }

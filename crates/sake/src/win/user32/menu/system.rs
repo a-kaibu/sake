@@ -12,12 +12,12 @@
 //!   項目ならサブメニューを入れ子まで壊す。範囲の外と負の位置は FALSE。最後のエラーは変えず、メッセージは送らない。
 //!   メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。
 //! - GetClassLongA(GCL_HICON) はクラスのアイコン。SetClassLongA(GCL_HICON) は前のアイコンを返し、最後のエラーを
-//!   ERROR_INVALID_HANDLE にする (成功しても、前のアイコンが無くても)。
+//!   小さいアイコンを作るときのものにする (標準のアイコンなら ERROR_INVALID_HANDLE。[`crate::win::user32::class::icon`])。
 //! - GetClassLongA(GCL_STYLE) はクラスの様式。SetClassLongA(GCL_STYLE) は前の様式を返して替え、同じクラスの全てのウィンドウと
 //!   GetClassInfoA から見える。どちらも最後のエラーは変えない (guest/classstyle.golden)。
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
-//! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
+//! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、無いウィンドウやメニュー) は `Unsupported`。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -193,8 +193,8 @@ pub(in crate::win::user32) const fn measured_style(style: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、NULL のアイコン、測っていない印のある今か新しい様式、無いウィンドウは `Unsupported`
-/// - 後: GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない @test(sake::guests classstyle::the_default_host_matches_windows)
+/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、[`crate::win::user32::class::icon::replace`] の拒むアイコン、測っていない印のある今か新しい様式、無いウィンドウは `Unsupported`
+/// - 後: GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーは小さいアイコンを作るときのものにする @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests iconclass::the_default_host_matches_windows)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない @test(sake::guests classstyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
 ///
@@ -204,17 +204,16 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
     const API: &str = "SetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => {
-            if value == 0 {
-                return Err(unsupported(API, User32Case::UnmeasuredNullIcon));
+            let (old, error) = crate::win::user32::class::icon::replace(ctx.dll_mut(), atom, value).map_err(|case| unsupported(API, case))?;
+            if let Some(error) = error {
+                ctx.set_last_error(error)?;
             }
-            let old = core::mem::replace(&mut class.icon, value);
-            class.icon_replaced = true;
-            ctx.fail(WinError::INVALID_HANDLE, old)
+            Ok(Reply::Return(old))
         }
         ClassField::Style => {
+            let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
             if !measured_style(class.style) || !measured_style(value) {
                 return Err(unsupported(API, User32Case::UnmeasuredClassStyle));
             }
@@ -237,7 +236,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
     let atom = class_of(ctx, API, hwnd)?;
     let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
-        ClassField::Icon => Ok(Reply::Return(class.icon)),
+        ClassField::Icon => Ok(Reply::Return(class.icons.big)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),
         ClassField::Style => Err(unsupported(API, User32Case::UnmeasuredClassStyle)),
     }

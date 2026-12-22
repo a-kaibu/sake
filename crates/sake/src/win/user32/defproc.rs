@@ -294,8 +294,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_GETICON => super::caption::get_icon(ctx, handle, wparam),
         WM_SETICON => super::caption::set_icon(ctx, handle, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
-            if cursor != 0 {
+            if ctx.dll().local.classes.get(&atom).is_some_and(|class| class.cursor != 0) {
                 return Err(unsupported(API, User32Case::ClassCursorSetCursor));
             }
             Ok(Reply::Return(0))
@@ -306,8 +305,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen)))], Done::Value(0))
         }
         super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(API, User32Case::CancelModeWithCapture)),
-        // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
-        // WM_SETFONT は何も覚えない (guest/wizform.golden)。
+        // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせと WM_SETFONT は何もしない (guest/translateaccel.golden・wizform.golden)。
         WM_SETFONT | WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
@@ -429,6 +427,6 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }
     let at = ctx.at();
-    let client = super::frame::without_bars(insets.client(rect), style).ok_or(unsupported(API, User32Case::ScrollBarWiderThanClient))?;
+    let client = super::frame::bars::without_bars(insets.client(rect), style).ok_or(unsupported(API, User32Case::ScrollBarWiderThanClient))?;
     super::frame::write_rect(ctx, at, lparam, client, 0)
 }

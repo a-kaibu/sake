@@ -37,7 +37,7 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
+/// - 拒む: [`aimed`] の拒むハンドル、kome の失敗なら `End`
 /// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -45,9 +45,9 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32, u32)) -> Result<Reply, End> {
-    let thread = handle == CURRENT_THREAD || matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Thread(_)));
-    if !thread {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    match aimed(ctx, "SetThreadPriority", handle)? {
+        Aimed::Live(_) | Aimed::Exited => {}
+        Aimed::NotThread => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     }
     if !PRIORITIES.contains(&priority.cast_signed()) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -86,7 +86,7 @@ pub(in crate::win) enum Aimed {
 /// スレッドの関数に渡されたハンドルの指す先を引く。
 ///
 /// # 契約
-/// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
+/// - 拒む: 現在のプロセスの疑似ハンドル、子のプロセスのスレッドのハンドルかレジストリのキーのハンドルなら `Unsupported`
 /// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`)、他は `NotThread`
 /// - 失敗: 何も変えない
 ///
@@ -101,8 +101,9 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
+        Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadHandle)),
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
             Ok(Aimed::NotThread)
         }
     }

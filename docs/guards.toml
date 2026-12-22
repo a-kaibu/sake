@@ -100,7 +100,7 @@ functions = [
 
 [[guard]]
 replaces = "once-first"
-keeps = "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、IDI_APPLICATION のクラスの重なるウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)"
+keeps = "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、標準のアイコンのクラスの最初のウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)"
 tests = [
     "sake::guests createerr::any_working_host_matches_windows",
     "sake::guests createerr::the_default_host_matches_windows",
@@ -987,7 +987,7 @@ functions = [
 
 [[guard]]
 replaces = "measured-indices:delphiapp"
-keeps = "Delphi の TApplication の流れの実測: 枠より小さいウィンドウのクライアントは左・上に揃え、題名の欄のあるポップアップは WS_EX_WINDOWEDGE を足し、GetClassInfoA は WNDCLASSA の名前に問うたポインタを書き、システムメニューは実機の 7 項目、前のアイコンの無い WM_SETICON は最後のエラーを ERROR_INVALID_HANDLE にし、import した DLL は全て読み込んだものにする (guest/delphiapp.golden)"
+keeps = "Delphi の TApplication の流れの実測: 枠より小さいウィンドウのクライアントは左・上に揃え、題名の欄のあるポップアップは WS_EX_WINDOWEDGE を足し、GetClassInfoA は WNDCLASSA の名前に問うたポインタを書き、システムメニューは実機の 7 項目、標準のアイコンの WM_SETICON は最後のエラーを ERROR_INVALID_HANDLE にし、import した DLL は全て読み込んだものにする (guest/delphiapp.golden)"
 tests = [
     "sake::guests delphiapp::any_working_host_matches_windows",
     "sake::guests delphiapp::the_default_host_matches_windows",
@@ -997,7 +997,7 @@ functions = [
     "crates/sake/src/win/user32/frame.rs placement",
     "crates/sake/src/win/user32/api.rs get_class_info_a",
     "crates/sake/src/win/user32/menu/system.rs get_system_menu",
-    "crates/sake/src/win/user32/defproc.rs icon_message",
+    "crates/sake/src/win/user32/caption.rs set_icon",
     "crates/sake/src/win/kernel32/dynamic.rs Windows::imported_table",
 ]
 

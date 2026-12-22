@@ -1,6 +1,6 @@
 //! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
-use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
+use super::{Rect, History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
 
 fn history(number: u8) -> History {
@@ -73,4 +73,25 @@ fn user_metrics_first_dialog() {
     assert_eq!(after.first_dialog(rich), !initial.dialog && !rich);
     assert_eq!(after, MetricsOnce { dialog: true, ..initial });
     assert!(!after.first_dialog(kani::any()));
+}
+
+/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
+/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_without_bars() {
+    let client = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
+    let style: u32 = kani::any();
+    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
+    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
+    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
+    let fits = (!vertical || wide) && (!horizontal || tall);
+    match super::bars::without_bars(client, style) {
+        Some(inner) => {
+            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
+            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
+            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
+        }
+        None => assert!(!fits),
+    }
 }

@@ -57,12 +57,19 @@ impl Clone for Cursor {
 }
 
 /// CreateIcon の白黒のアイコン。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Mono {
     /// 幅と高さ。
     pub size: (u32, u32),
     /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
     pub planes: [Vec<u8>; 2],
+}
+
+/// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
+impl Clone for Mono {
+    fn clone(&self) -> Mono {
+        Mono { size: self.size, planes: self.planes.clone() }
+    }
 }
 
 /// カーソルの表。
@@ -83,6 +90,8 @@ pub struct Cursors {
     pub created: BTreeMap<Hcursor, Mono>,
     /// WM_SETICON が大きいアイコンから作った小さいアイコン。ハンドルは [`Cursors::make_icon`] だけが振る。
     made: BTreeSet<Hcursor>,
+    /// 小さいアイコンを作ったクラスが使ううちに DestroyIcon したアイコンと、その後にそのクラスのウィンドウを作ったか。
+    held: BTreeMap<Hcursor, bool>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -161,11 +170,51 @@ impl Cursors {
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests iconown::the_default_host_matches_windows)
     /// - 変える: self.created, self.next
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
     pub fn create_icon(&mut self, icon: Mono) -> Option<Hcursor> {
         let handle = self.take()?;
         self.created.insert(handle, icon);
         Some(handle)
+    }
+
+    /// クラスが使ううちに DestroyIcon したアイコンを覚える。
+    ///
+    /// # 契約
+    /// - 後: `icon` は、その後にウィンドウを作っていないものになる @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.held
+    pub fn hold(&mut self, icon: Hcursor) {
+        self.held.insert(icon, false);
+    }
+
+    /// クラスが使ううちに DestroyIcon したアイコンなら、その後にそのクラスのウィンドウを作ったか。
+    ///
+    /// # 契約
+    /// - 拒む: [`Cursors::hold`] したアイコンでなければ `None`
+    /// - 後: [`Cursors::window_uses`] の後なら真 @test(sake::guests iconclass::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held(&self, icon: Hcursor) -> Option<bool> {
+        self.held.get(&icon).copied()
+    }
+
+    /// 大きいアイコンが `icon` のクラスのウィンドウを作る。
+    ///
+    /// # 契約
+    /// - 後: `icon` が [`Cursors::hold`] したものなら、ウィンドウを作ったと覚える @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.held
+    pub fn window_uses(&mut self, icon: Hcursor) {
+        if let Some(used) = self.held.get_mut(&icon) {
+            *used = true;
+        }
+    }
+
+    /// CreateIcon のアイコンを ([`Cursors::hold`] したものも) 忘れる。
+    ///
+    /// # 契約
+    /// - 後: `icon` はどの種類でもないハンドルになる @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.created, self.held
+    pub fn release(&mut self, icon: Hcursor) {
+        self.created.remove(&icon);
+        self.held.remove(&icon);
     }
 
     /// WM_SETICON が大きいアイコンから作る小さいアイコンを新しいハンドルで置く。
@@ -174,7 +223,7 @@ impl Cursors {
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests seticon::the_default_host_matches_windows)
     /// - 変える: self.made, self.next
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
     pub fn make_icon(&mut self) -> Option<Hcursor> {
         let handle = self.take()?;
         self.made.insert(handle);
@@ -247,8 +296,8 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 二つの面。触れられなければ access violation の答え @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を読むために借りる
 ///
 /// 篩型で絞らない: 番地や大きさはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [u32; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]

@@ -1505,6 +1505,12 @@ test = "sake win::user32::geometry_tests::exhaustive_client_coordinates"
 domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。画面とクライアント間の 32 ビット変換と往復"
 
 [[check]]
+apis = ["user32!CreateIcon"]
+clauses = []
+kani = "user_icon_sized"
+domain = "CreateIcon の全ての幅と高さ"
+
+[[check]]
 apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user32_shown"
@@ -1551,6 +1557,24 @@ clauses = []
 kani = "user_client_edges"
 test = "sake win::user32::geometry_tests::exhaustive_client_edges"
 domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・1 の 625 組 × 枠なしと題名つきの 2 通り。メニュー・メッセージ配送を除く"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_frame_without_bars"
+domain = "全ての様式と長方形"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_icon_kind"
+domain = "WM_GETICON・WM_SETICON の種類"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_icons_set"
+domain = "任意のアイコンの三つの WM_SETICON の列"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
@@ -1874,6 +1898,12 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_geometry"
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
 
 [[check]]
+apis = ["user32!RegisterClassExA", "user32!SetClassLongA"]
+clauses = []
+kani = "user_class_icons_registered"
+domain = "登録の全てのアイコンの組"
+
+[[check]]
 apis = ["user32!RegisterClassExA"]
 clauses = []
 kani = "user_ansi_class_ex_words"
@@ -1904,6 +1934,36 @@ clauses = []
 kani = "user_child_window_menu"
 
 [[check]]
+apis = ["user32!SetScrollInfo", "user32!GetScrollInfo"]
+clauses = []
+kani = "user_scroll_side"
+domain = "全ての bar"
+
+[[check]]
+apis = ["user32!SetScrollInfo"]
+clauses = []
+kani = "user_scroll_disabled"
+domain = "SIF_DISABLENOSCROLL の形"
+
+[[check]]
+apis = ["user32!SetScrollInfo"]
+clauses = []
+kani = "user_scroll_moves"
+domain = "SIF_POS の位置"
+
+[[check]]
+apis = ["user32!SetScrollInfo"]
+clauses = []
+kani = "user_scroll_range_fits"
+domain = "渡された範囲を収める規則"
+
+[[check]]
+apis = ["user32!SetScrollInfo"]
+clauses = []
+kani = "user_scroll_settles"
+domain = "SIF_ALL の様式・覚え・最後のエラー"
+
+[[check]]
 apis = ["user32!SetTimer"]
 clauses = []
 kani = "user_timer_reply"
@@ -1926,6 +1986,12 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_moved_flags"
+domain = "SetWindowPos・MoveWindow の動かす旗"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

@@ -14,9 +14,13 @@ use crate::win::{Reply, state};
 use core::num::NonZeroU32;
 
 use super::cursor::Hcursor;
+use super::icons::Copied;
 use super::defproc::WM_GETICON;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, User};
+
+#[cfg(kani)]
+mod proofs;
 
 /// WM_STYLECHANGING・WM_STYLECHANGED。
 const WM_STYLECHANGING: u32 = 0x007C;
@@ -107,7 +111,7 @@ impl Kind {
     ///
     /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> Option<Kind>)]
-    const fn next(self) -> Option<Kind> {
+    pub(super) const fn next(self) -> Option<Kind> {
         match self {
             Kind::SmallOrMade => Some(Kind::Small),
             Kind::Small => Some(Kind::Big),
@@ -239,7 +243,7 @@ pub(super) fn answered(hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
 /// - 後: プロセスで最初の一度だけ真 (最後のエラーを 0 にする) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
-pub(super) fn load_caption(user: &mut User) -> bool {
+pub(super) const fn load_caption(user: &mut User) -> bool {
     !core::mem::replace(&mut user.local.caption_icons_loaded, true)
 }
 
@@ -252,8 +256,8 @@ pub(super) fn load_caption(user: &mut User) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (種類を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn get_icon(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let kind = Kind::of(wparam).ok_or(unsupported("DefWindowProcA", User32Case::OtherGetIcon))?;
     Ok(Reply::Return(ctx.dll().window(handle.0).map_or(0, |window| window.icons.get(kind))))
 }
@@ -280,9 +284,9 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, [wparam, lpara
     let (icons, making) = before.set(kind == Kind::Big, NonZeroU32::new(lparam));
     let (icons, error) = match making {
         Making::Keep => (icons, None),
-        Making::From(source) => match super::icons::copied(ctx.dll(), Hcursor(source.get())) {
-            None => (icons, None),
-            Some(error) => {
+        Making::From(source) => match super::icons::copied(ctx.dll(), Hcursor(source.get())).map_err(|case| unsupported(API, case))? {
+            Copied::Nothing => (icons, None),
+            Copied::Made(error) => {
                 let made = ctx.dll_mut().cursors.make_icon().and_then(|made| NonZeroU32::new(made.0));
                 (icons.made(made.ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?), error)
             }

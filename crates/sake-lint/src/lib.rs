@@ -46,6 +46,7 @@ mod teb_offsets;
 mod listed;
 mod outputs;
 mod leftovers;
+mod child_handles;
 mod child_uses;
 mod owned;
 mod owners;

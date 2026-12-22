@@ -2537,5 +2537,6 @@ exit = 42
 
 [[guest]]
 name = "iconclass"
-about = "アイコンの種類ごとの、クラスのアイコンのあるウィンドウを作る間の最後のエラーのゲスト (`guest/iconclass.c`)。"
+about = "クラスのアイコンのゲスト (`guest/iconclass.c`、体験版 c02c の Inno Setup の子): アイコンの種類ごとに、ウィンドウを作る間・SetClassLongA・DestroyIcon の答えと最後のエラーを確かめる。"
+golden = true
 exit = 42
