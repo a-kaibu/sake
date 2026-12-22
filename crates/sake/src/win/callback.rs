@@ -249,8 +249,6 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
-    /// 子のコントロールを壊す前の、親への WM_PARENTNOTIFY (WM_DESTROY)。
-    ParentNotify,
 }
 
 /// ゲストの関数の呼び出し。
@@ -262,6 +260,22 @@ pub struct Callback {
     pub args: Vec<Arg>,
     /// 戻った後の続き。
     pub then: Then,
+}
+
+impl Then {
+    /// ゲストの関数を呼ぶ前に、入口の ESP の下で 0 に消す所 (ESP からの下への距離の、遠い端と近い端)。
+    ///
+    /// EnumDisplayModes の呼び返しだけが持つ: Windows 実機 (808 の guest/ddstack.c、2026-12-22) の ddraw は、モードを読む大きな構造を
+    /// スタックで消してから呼び返すので、入口の下の 0x30 から 0xD4 に 0 が残る。体験版 4025 の呼び返しは、そこに置いた DEVMODEA の
+    /// dmSize を書かずに ChangeDisplaySettingsA へ渡す。
+    ///
+    /// # 契約
+    /// - 拒む: EnumDisplayModes の呼び返しでなければ `None`
+    /// - 後: 遠い端 0xD4 と近い端 0x2C @test(sake::guests ddstack::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> Option<(u32{v: v == 0xD4}, u32{v: v == 0x2C})>)]
+    const fn cleared(&self) -> Option<(u32, u32)> {
+        if matches!(self, Self::DDrawEnumModes { .. }) { Some((0xD4, 0x2C)) } else { None }
+    }
 }
 
 /// 呼び出し中の手続きの記録。
@@ -340,7 +354,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、引数が大きすぎる、またはスレッドを続けられなければ `End`
-    /// - 後: 枠の分だけ下げてから、引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
+    /// - 後: 枠の分だけ下げてから、引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、[`Then::cleared`] の所を 0 で消し、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     /// - 順序: スタックへ積んでから、続きを覚えてスレッドを続ける
@@ -380,6 +394,10 @@ impl Windows {
         let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
+        if let Some((far, near)) = callback.then.cleared() {
+            let len = usize::try_from(far.saturating_sub(near)).map_err(|_| state("消す所の長さ"))?;
+            placed.push((entry.wrapping_add(far.wrapping_neg()), vec![0; len]));
+        }
         let written = abi::batch(self.core.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
         if let Err(fault) = written {
             return self.raise(env, thread, access_violation(cpu.eip, fault));
