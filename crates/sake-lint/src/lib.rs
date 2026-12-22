@@ -83,6 +83,7 @@ mod gdi_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
+mod one_blob;
 mod path_grid;
 mod ported;
 mod rounding;

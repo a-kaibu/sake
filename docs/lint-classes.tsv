@@ -98,6 +98,7 @@ no-pie-bins	意味
 no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
+one-blob	番人	共有の ID3DBlob (win/d3dcompiler/blob.rs)。規則は他の DLL が同じ IID のオブジェクトを自分で持つことを止める
 oracle-tests	意味	
 os-free-files	番人	旗・失敗・命令は型 (Access・Status・Refusal) でだけ渡す。規則は OS の番号や名前がその型の代わりに入ることを止める
 outside-locks	意味	
