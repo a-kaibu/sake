@@ -25,7 +25,7 @@ fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
 #[test]
 fn lifted_blocks_and_their_rewrites_match_the_reference() {
     let mut instructions = 0usize;
-    let mut stops = [0usize; 5];
+    let mut stops = [0usize; 6];
     let (mut lifted, mut kept) = (0usize, 0usize);
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..5000u64 {
@@ -40,6 +40,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
             Stop::Undecodable => 2,
             Stop::Limit => 3,
             Stop::Gate => 4,
+            Stop::Shared => 5,
         };
         stops[slot] = stops[slot].wrapping_add(1);
         let mut eip = CODE;
@@ -91,7 +92,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
 
 /// 種 `seed` の場合 `case` を持ち上げたブロックが約束を満たし、それと簡約・重複ロードの削減をしたブロックが参照実行器と
 /// 同じに動く。持ち上げたブロックを返す。
-fn rewrites_match(seed: u64, case: &super::harness::Case) -> Block {
+pub(super) fn rewrites_match(seed: u64, case: &super::harness::Case) -> Block {
     let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
     assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
     compare(&block, case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
@@ -136,10 +137,11 @@ fn x87_blocks_match_the_reference() {
         // EFLAGS を読むのは FCMOVcc だけ (ほかの命令に入口の EFLAGS を渡すと、最適化の段が遅延したフラグを毎回作る)。
         for effect in &block.effects {
             if let sake_ssa::ir::Effect::X87(step) = *effect
-                && !matches!(step.op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
+                && let sake_ssa::ir::Unit::X87(op) = step.op
+                && !matches!(op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
             {
                 let node = block.nodes.get(usize::try_from(step.flags.0).unwrap()).copied();
-                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", step.op.get());
+                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", op.get());
             }
         }
         let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();

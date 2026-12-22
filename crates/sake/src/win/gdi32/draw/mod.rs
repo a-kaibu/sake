@@ -7,6 +7,7 @@
 mod blit;
 mod clip;
 mod curve;
+mod dib_blit;
 mod line;
 mod pixel;
 mod polygon;
@@ -20,13 +21,14 @@ mod proofs;
 
 pub(super) use self::region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use self::blit::*;
-pub(in crate::win) use self::blit::stretch_di_bits;
+pub(in crate::win) use self::dib_blit::stretch_di_bits;
 pub(super) use self::clip::*;
 pub(super) use self::curve::*;
+pub(super) use self::dib_blit::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub(crate) use self::clip::erase_background;
+pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(crate) use self::pixel::draw_bitmap;
 pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;

@@ -108,7 +108,7 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
 pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    crate::win::kernel32::file::read_whole(ctx, path)
+    crate::win::kernel32::file::read_whole(ctx, path, crate::win::kernel32::file::Writers::Allowed)
 }
 
 /// ウィンドウ `target` のクライアントの幅と高さ (user32 の [`screen::client_size`])。

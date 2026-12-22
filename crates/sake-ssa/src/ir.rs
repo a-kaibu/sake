@@ -8,10 +8,12 @@ use alloc::vec::Vec;
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
 
+mod mmx;
 mod sse;
 mod x87;
 pub use self::sse::{Arith, Chunk, Float, Span};
-pub use self::x87::{Lifted, Moves, X87Step};
+pub use self::mmx::LiftedMmx;
+pub use self::x87::{Lifted, Moves, Unit, X87Step};
 
 /// 値の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -348,7 +350,7 @@ pub enum Effect {
     /// x87 の待つ命令がメモリの相手を読む前の確かめ: 隠していない例外が待っていれば、命令の前の状態で #MF
     /// (参照実行器は読む前に確かめる)。
     X87Wait,
-    /// x87 の命令の計算 ([`X87Step`])。x87 の状態の変更は命令の最後の作用の後で決まる。メモリへ書く命令は、この作用が
+    /// x87 か MMX の命令の計算 ([`X87Step`])。x87 の状態の変更は命令の最後の作用の後で決まる。メモリへ書く命令は、この作用が
     /// 書く (命令の最後の作用)。
     X87(X87Step),
 }
@@ -535,6 +537,8 @@ pub enum Stop {
     Limit,
     /// 次の命令は境界の範囲 (API の入口) にある。
     Gate,
+    /// 次の命令は x87 の命令でブロックは MMX の命令を持つか、その逆 (同じレジスタに重なる。次のブロックはこの命令から持ち上げる)。
+    Shared,
 }
 
 /// 一つのブロック。
@@ -630,10 +634,10 @@ impl Block {
     /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
     /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 ([`Effect::commits`]) の後は
     /// XMM の欄の書き込みだけで (書いた後に命令が止まらない)、メモリへの書き込みは範囲の最後に一つまでで、
-    /// statepoint はその命令までに決まる値だけを使う。
+    /// x87 の命令と MMX の命令は混ざらず ([`Unit`])、statepoint はその命令までに決まる値だけを使う。
     ///
     /// # 契約
-    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
+    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、x87 の命令と MMX の命令は混ざらず、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
         self.checked_times().is_some()
@@ -665,6 +669,11 @@ impl Block {
         let time = |value: Value| times.get(value.index()).copied();
         // 番号が 32 ビットに収まらない作用は、値からも欄の読み出しからも指せないので約束を守らない。
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| EffectId::at(k).is_some_and(|k| effect.operands().all(|value| time(value).is_some_and(|t| t <= k.0))));
+        // x87 の命令と MMX の命令は一つのブロックに混ざらない (同じレジスタを違う形で持つ: Unit)。
+        let holds = |mmx: bool| self.effects.iter().any(|effect| matches!(effect, Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) == mmx));
+        if holds(true) && holds(false) {
+            return false;
+        }
         // 欄の読み出しは、すぐ前の広い読み出し (間には欄の読み出しだけ) の欄の数の中を読む。
         let mut wide: Option<(EffectId, Span)> = None;
         for (k, effect) in self.effects.iter().enumerate() {
@@ -723,7 +732,8 @@ impl Effect {
         used.into_iter().flatten()
     }
 
-    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄と MXCSR の読み出し、整数への変換、FCOMI の形と FNSTSW AX)。
+    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄と MXCSR の読み出し、整数への変換、FCOMI の形と FNSTSW AX、
+    /// レジスタへ書く MMX の命令)。
     ///
     /// # 契約
     /// - 後: 読み出し・XMM の欄の読み出し・MXCSR の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)

@@ -78,10 +78,10 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "Mmx"
-ops = "MMX の命令 (接頭辞の無い 0F 60 から 0F 7F・0F C4・0F C5・0F D0 から 0F FE、EMMS、CVTPI2PS・CVTPI2PD・CVT(T)PS2PI・CVT(T)PD2PI、MOVQ2DQ・MOVDQ2Q)"
-why = "MM レジスタは x87 の物理的なレジスタの仮数に重なり、命令は TOP と空きの印を変え (EMMS は空きにする)、書いたレジスタの指数を全て 1 にする。最適化の段は x87 のレジスタを f64 の値で持つので、MMX の命令の前でブロックを止め、参照実行器 (sake_cpu::exec::sse::mmx) が x87 の状態の上で計算する。熱い所に来たら、x87 の値の持ち方と MM の 64 ビットの値の受け渡しを足して持ち上げる"
+ops = "MASKMOVQ (0F F7) と、XMM を読み書きする MOVQ2DQ・MOVDQ2Q・CVTPI2PS・CVTPI2PD・CVT(T)PS2PI・CVT(T)PD2PI"
+why = "MM レジスタだけの命令は、最適化の段が MM レジスタを v128 の局所変数に置いて計算する (x87 の命令とは別のブロックにする)。残りは、バイトごとに書くかどうかの決まる書き込みと、MXCSR と XMM の半分の両方に触れる変換で、参照実行器 (sake_cpu::exec::sse::mmx) が計算する。熱い所に来た形から持ち上げる"
 lift_in = "E3"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference", "sake-wasm::differential tier::mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier"]
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference", "sake-wasm::differential mmx::mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier"]
 
 [[unlifted]]
 kind = "Cpuid"

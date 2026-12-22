@@ -10,7 +10,7 @@
 //! ([`Plan::silent`])。
 
 use sake_cpu::ieee::Size;
-use sake_ssa::ir::{Block, Effect, EffectId, Float, Node, Value};
+use sake_ssa::ir::{Block, Effect, EffectId, Float, Node, Span, Unit, Value};
 
 /// 半分の下位にある、入力の番人を通ることが分かったスカラー値。確かな欄の型は `size` に限る。
 #[derive(Clone, Copy, Debug)]
@@ -47,12 +47,12 @@ pub(crate) fn bit(half: usize) -> u16 {
     u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
 }
 
-/// パックの計算の二つ目のオペランドを直に読む所 ([`Plan::vector`])。
+/// パックの計算と MMX の計算の二つ目のオペランドを直に読む所 ([`Plan::vector`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Vector {
     /// XMM レジスタ (二つの半分の局所変数か、その v128 の写し)。
     Xmm(u8),
-    /// 受け渡しの領域の 16 バイト (すぐ前の広い読み出しが写した)。
+    /// 受け渡しの領域 (パックの計算は 16 バイト、MMX の計算は 8 バイト。すぐ前の広い読み出しが写した)。
     Scratch,
 }
 
@@ -80,7 +80,7 @@ pub(crate) struct Plan {
     /// 作用ごとに、組の二つ目で、二つの値が一つの XMM の半分の下位と上位の欄の読み出し (128・64 ビットのレジスタの間の
     /// 移動が作る形) なら、読む半分。半分は局所変数を丸ごと写す (欄に分けて組み直さない)。
     pub(crate) copy: Vec<Option<usize>>,
-    /// 作用ごとに、パックの計算の二つ目のオペランドを直に読む所。
+    /// 作用ごとに、パックの計算と MMX の計算の二つ目のオペランドを直に読む所。
     pub(crate) vector: Vec<Option<Vector>>,
     /// XMM ごとの v128 の写しの局所変数 (パックの計算が読むか書く XMM だけ。半分の局所変数の後)。
     pub(crate) vectors: [Option<u32>; 8],
@@ -155,8 +155,8 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     }
 }
 
-/// 作用 `k` のパックの計算の二つ目のオペランド `src` を直に読める所: すぐ前の四つの作用が一つの XMM の欄 0 から 3 の
-/// 読み出しならその XMM、すぐ前の四つの作用が 16 バイトの広い読み出し (その一つ前の作用) の欄 0 から 3 なら受け渡しの
+/// 作用 `k` のパックの計算 (欄は四つ) か MMX の計算 (欄は二つ) の二つ目のオペランド `src` を直に読める所: すぐ前の作用が
+/// 一つの XMM の欄の 0 からの読み出しならその XMM、大きさ `span` の広い読み出し (その一つ前の作用) の欄の 0 からの読み出しなら受け渡しの
 /// 領域 (持ち上げが計算の命令の中で作る形)。読み出しと計算の間に作用が無いので、その間に XMM も受け渡しの領域も
 /// 変わらない。
 ///
@@ -165,12 +165,12 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
 /// - 後: 直に読める所
 ///
 /// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
-#[flux_rs::spec(fn(&Block, usize, [Value; 4]) -> Option<Vector>)]
-fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
-    let first = k.checked_sub(4)?;
+#[flux_rs::spec(fn(&Block, usize, &[Value], Span) -> Option<Vector>)]
+fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<Vector> {
+    let first = k.checked_sub(src.len())?;
     let mut xmm = None;
     let mut wide = None;
-    for ((at, value), lane) in (first..k).zip(src).zip(0u8..) {
+    for ((at, value), lane) in (first..k).zip(src.iter().copied()).zip(0u8..) {
         let Some(Node::Load(load)) = block.node(value) else { return None };
         if load.index() != at {
             return None;
@@ -196,8 +196,8 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
         (Some(reg), None) => Some(Vector::Xmm(reg)),
         (None, Some(of)) => {
             let of_at = of.index();
-            let sixteen = matches!(block.effects.get(of_at).copied(), Some(Effect::LoadWide { span: sake_ssa::ir::Span::Sixteen, addr: _ }));
-            (sixteen && of_at.checked_add(1) == Some(first)).then_some(Vector::Scratch)
+            let whole = matches!(block.effects.get(of_at).copied(), Some(Effect::LoadWide { span: read, addr: _ }) if read == span);
+            (whole && of_at.checked_add(1) == Some(first)).then_some(Vector::Scratch)
         }
         (Some(_), Some(_)) | (None, None) => None,
     }
@@ -342,14 +342,14 @@ fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
 /// ブロック `block` の XMM の局所変数を `first` から割り当てる。
 ///
 /// # 契約
-/// - 後: 読むか書く半分ごとに first から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM を触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
+/// - 後: 読むか書く半分ごとに first から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM も MM レジスタも触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
 ///
 /// 篩型で絞らない: 番号はどの値でも (割り当てを決めるだけ)
 #[flux_rs::spec(fn(&Block, u32) -> Plan)]
 pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     let effects = &block.effects;
-    // XMM を触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
-    if !effects.iter().any(|effect| effect.touches_xmm()) {
+    // XMM も MM レジスタも触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
+    if !effects.iter().any(|effect| effect.touches_xmm() || super::mmx::step_of(*effect).is_some()) {
         return Plan { locals: [None; HALVES], written: 0, direct: Vec::new(), silent: Vec::new(), paired: Vec::new(), wide: Vec::new(), copy: Vec::new(), store_halves: Vec::new(), vector: Vec::new(), vectors: [None; 8], work: None, count: 0, vector_count: 0 };
     }
     let mut touched = 0u16;
@@ -378,7 +378,8 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, src),
+            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, &src, Span::Sixteen),
+            Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) => direct_vector(block, k, &step.src, Span::Eight),
             Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
         })
         .collect();

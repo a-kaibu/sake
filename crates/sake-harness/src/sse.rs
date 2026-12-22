@@ -127,6 +127,16 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 /// - 後: 一つの命令の符号を `bytes` の末尾へ足す。書く整数のレジスタは EBX・ESP・EBP でなく、メモリのオペランドは \[EBX + disp8\]
 /// - 変える: rng, bytes
 fn sse_selected(rng: &mut Rng, bytes: &mut Vec<u8>) {
+    /// reg の欄に置くもの。
+    #[derive(Clone, Copy)]
+    enum Field {
+        /// XMM の番号。
+        Xmm,
+        /// 書く整数のレジスタの番号。
+        Int,
+        /// 命令を選ぶ決まった番号。
+        Number(u8),
+    }
     /// r/m に置けるもの。
     #[derive(Clone, Copy)]
     enum Rm {
@@ -137,36 +147,36 @@ fn sse_selected(rng: &mut Rng, bytes: &mut Vec<u8>) {
         /// メモリ。
         Mem,
     }
-    // (接頭辞 (0 は無し)、2 バイト目、reg の欄 (None なら XMM の番号、Some(None) なら整数のレジスタ、Some(Some(n)) なら命令の番号)、r/m、即値を持つか)
-    const FORMS: [(u8, u8, Option<Option<u8>>, Rm, bool); 22] = [
-        (0, 0xC6, None, Rm::Any, true),
-        (0x66, 0xC6, None, Rm::Any, true),
-        (0x66, 0x70, None, Rm::Any, true),
-        (0xF2, 0x70, None, Rm::Any, true),
-        (0xF3, 0x70, None, Rm::Any, true),
-        (0x66, 0xC4, None, Rm::Any, true),
-        (0x66, 0xC5, Some(None), Rm::Xmm, true),
-        (0, 0x50, Some(None), Rm::Xmm, false),
-        (0x66, 0x50, Some(None), Rm::Xmm, false),
-        (0x66, 0xD7, Some(None), Rm::Xmm, false),
-        (0x66, 0x71, Some(Some(2)), Rm::Xmm, true),
-        (0x66, 0x71, Some(Some(4)), Rm::Xmm, true),
-        (0x66, 0x71, Some(Some(6)), Rm::Xmm, true),
-        (0x66, 0x72, Some(Some(2)), Rm::Xmm, true),
-        (0x66, 0x72, Some(Some(4)), Rm::Xmm, true),
-        (0x66, 0x72, Some(Some(6)), Rm::Xmm, true),
-        (0x66, 0x73, Some(Some(2)), Rm::Xmm, true),
-        (0x66, 0x73, Some(Some(3)), Rm::Xmm, true),
-        (0x66, 0x73, Some(Some(6)), Rm::Xmm, true),
-        (0x66, 0x73, Some(Some(7)), Rm::Xmm, true),
-        (0, 0xAE, Some(Some(3)), Rm::Mem, false),
-        (0, 0x18, Some(Some(1)), Rm::Mem, false),
+    // (接頭辞 (0 は無し)、2 バイト目、reg の欄、r/m、即値を持つか)
+    const FORMS: [(u8, u8, Field, Rm, bool); 22] = [
+        (0, 0xC6, Field::Xmm, Rm::Any, true),
+        (0x66, 0xC6, Field::Xmm, Rm::Any, true),
+        (0x66, 0x70, Field::Xmm, Rm::Any, true),
+        (0xF2, 0x70, Field::Xmm, Rm::Any, true),
+        (0xF3, 0x70, Field::Xmm, Rm::Any, true),
+        (0x66, 0xC4, Field::Xmm, Rm::Any, true),
+        (0x66, 0xC5, Field::Int, Rm::Xmm, true),
+        (0, 0x50, Field::Int, Rm::Xmm, false),
+        (0x66, 0x50, Field::Int, Rm::Xmm, false),
+        (0x66, 0xD7, Field::Int, Rm::Xmm, false),
+        (0x66, 0x71, Field::Number(2), Rm::Xmm, true),
+        (0x66, 0x71, Field::Number(4), Rm::Xmm, true),
+        (0x66, 0x71, Field::Number(6), Rm::Xmm, true),
+        (0x66, 0x72, Field::Number(2), Rm::Xmm, true),
+        (0x66, 0x72, Field::Number(4), Rm::Xmm, true),
+        (0x66, 0x72, Field::Number(6), Rm::Xmm, true),
+        (0x66, 0x73, Field::Number(2), Rm::Xmm, true),
+        (0x66, 0x73, Field::Number(3), Rm::Xmm, true),
+        (0x66, 0x73, Field::Number(6), Rm::Xmm, true),
+        (0x66, 0x73, Field::Number(7), Rm::Xmm, true),
+        (0, 0xAE, Field::Number(3), Rm::Mem, false),
+        (0, 0x18, Field::Number(1), Rm::Mem, false),
     ];
     let Some((prefix, opcode, reg, rm, immediate)) = rng.pick(&FORMS) else { return };
     let reg = match reg {
-        None => rng.byte() & 7,
-        Some(None) => writable(rng),
-        Some(Some(number)) => number,
+        Field::Xmm => rng.byte() & 7,
+        Field::Int => writable(rng),
+        Field::Number(number) => number,
     };
     let other = rng.byte() & 7;
     let memory = match rm {

@@ -75,16 +75,15 @@ impl Exec<'_> {
                 let source = self.sse_source(other, Span::Eight, false);
                 let lanes = [self.source_lane(source, first), self.source_lane(source, first | 1)];
                 self.xmm_write_from(xmm, if low { 0 } else { 2 }, &lanes);
-                true
             }
             Half::StoreLow | Half::StoreHigh => {
                 let Xmm::Mem(mem) = other else { return false };
                 let first = if half == Half::StoreHigh { 2 } else { 0 };
                 let lanes = [self.xmm_load(xmm, first), self.xmm_load(xmm, first | 1)];
                 self.put_mem(mem, &lanes, false);
-                true
             }
         }
+        true
     }
 
     /// UNPCKL*・PUNPCKL* (`first` が 0) と UNPCKH*・PUNPCKH* (`first` が 2): `dst` と `src` の欄 `first` からの 64 ビットを、幅 `lane` の
@@ -361,35 +360,29 @@ impl Exec<'_> {
     /// - 後: 持ち上げる演算なら `dst` の欄ごとに `dst op src` にして `true` @test(sse_blocks_match_the_reference)
     /// - 変える: self.b
     pub(super) fn int_lanes(&mut self, op: Int, lane: Lane, dst: RegBits, src: Xmm) -> bool {
-        let wide = match (op, lane) {
-            (Int::Add | Int::Sub, Lane::Q) => true,
-            (Int::Add | Int::Sub | Int::Equal | Int::Greater, Lane::D) => false,
+        // 欄ごとの演算、オペランドを入れ替えるか (a > b は b < a)、結果を全ビットのマスクにするか。
+        let (by, swapped, mask) = match (op, lane) {
+            (Int::Add, Lane::D | Lane::Q) => (Bin::Add, false, false),
+            (Int::Sub, Lane::D | Lane::Q) => (Bin::Sub, false, false),
+            (Int::Equal, Lane::D) => (Bin::Eq, false, true),
+            (Int::Greater, Lane::D) => (Bin::Slt, true, true),
             _ => return false,
         };
         let source = self.sse_source(src, Span::Sixteen, true);
         let b = [0, 1, 2, 3].map(|at| self.source_lane(source, at));
         let a = self.whole(dst);
-        let result = if wide {
+        let result = if lane == Lane::Q {
             let ([a0, a1, a2, a3], [b0, b1, b2, b3]) = (a, b);
-            let [low, high] = [([a0, a1], [b0, b1]), ([a2, a3], [b2, b3])].map(|(a, b)| self.quad(op == Int::Add, a, b));
+            let [low, high] = [([a0, a1], [b0, b1]), ([a2, a3], [b2, b3])].map(|(a, b)| self.quad_sum(op == Int::Add, a, b));
             let ([r0, r1], [r2, r3]) = (low, high);
             [r0, r1, r2, r3]
         } else {
             let zero = self.b.c(0);
             let mut result = a;
             for (slot, value) in result.iter_mut().zip(b) {
-                *slot = match op {
-                    Int::Add => self.b.bin(Bin::Add, *slot, value),
-                    Int::Sub => self.b.bin(Bin::Sub, *slot, value),
-                    Int::Equal => {
-                        let holds = self.b.bin(Bin::Eq, *slot, value);
-                        self.b.bin(Bin::Sub, zero, holds)
-                    }
-                    _ => {
-                        let holds = self.b.bin(Bin::Slt, value, *slot);
-                        self.b.bin(Bin::Sub, zero, holds)
-                    }
-                };
+                let (left, right) = if swapped { (value, *slot) } else { (*slot, value) };
+                let found = self.b.bin(by, left, right);
+                *slot = if mask { self.b.bin(Bin::Sub, zero, found) } else { found };
             }
             result
         };
@@ -405,7 +398,7 @@ impl Exec<'_> {
     ///
     /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, bool, [Value; 2], [Value; 2]) -> [Value; 2])]
-    fn quad(&mut self, add: bool, a: [Value; 2], b: [Value; 2]) -> [Value; 2] {
+    fn quad_sum(&mut self, add: bool, a: [Value; 2], b: [Value; 2]) -> [Value; 2] {
         let ([a0, a1], [b0, b1]) = (a, b);
         let op = if add { Bin::Add } else { Bin::Sub };
         let low = self.b.bin(op, a0, b0);

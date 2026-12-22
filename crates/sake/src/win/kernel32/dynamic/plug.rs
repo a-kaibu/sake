@@ -27,7 +27,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::file::{Started, Unstarted, read_whole, whole_bytes};
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::library::{module_stem, served, with_extension};
 use crate::win::kernel32::needs;
@@ -265,7 +265,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str, &HostPath) -> Result<Option<Reply>, End>)]
 fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &HostPath) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
-    match read_whole(ctx, path)? {
+    match read_whole(ctx, path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
             fetching(ctx, thread)?.reading = Some((name.to_owned(), path.clone()));
             Ok(Some(Reply::Block(Pending::Whole { io, file, reader: Whole::Library, answer: None })))
@@ -326,8 +326,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: 
         Err(PeError::Truncated(_) | PeError::Malformed(_)) => fetch.refused = Some(WinError::BAD_EXE_FORMAT),
     }
     let (_, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value: 0, error: WinError::SUCCESS })
 }
 

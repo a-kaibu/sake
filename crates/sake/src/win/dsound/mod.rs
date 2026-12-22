@@ -119,8 +119,8 @@ pub(crate) struct Notification {
 pub(crate) struct Buffer {
     /// 作った装置の版。
     pub(crate) version: Version,
-    /// 一次バッファか。
-    pub(crate) primary: bool,
+    /// 一次バッファなら、作った装置のオブジェクト (協調レベルで SetFormat と Lock の答えが変わる)。
+    pub(crate) primary: Option<u32>,
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
     pub(crate) flags: u32,
     /// バイト数。

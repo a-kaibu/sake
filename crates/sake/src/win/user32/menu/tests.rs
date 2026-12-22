@@ -1,4 +1,4 @@
-use super::{Bar, Item, MENU_CHARS, Menu, Target, text_width};
+use super::{Bar, Item, MENU_CHARS, Menu, Menus, Target, text_width};
 use crate::end::{End, Unsupported};
 use crate::win::cases::{Case, User32Case};
 
@@ -32,5 +32,21 @@ fn only_a_measured_active_laid_out_bar_is_relaid() {
                 assert_eq!(menu.relaid_flags(), want, "laid_out={laid_out} inactive={inactive} measured={measured:?}");
             }
         }
+    }
+}
+
+/// メニューは自分と、入れ子の下のメニューまでに着き、上のメニューには着かない (SetMenuItemInfoA が輪を作るつなぎを拒む根拠)。
+#[test]
+fn a_menu_reaches_itself_and_its_submenus() {
+    let mut menus = Menus::default();
+    let popup = |sub| Menu { items: vec![Item { checked: false, grayed: false, disabled: false, target: Target::Popup(sub), text: Vec::new(), picture: false, data: 0, measured: false }], ..Menu::default() };
+    let handles = [Some(Menu::default()), None, None].into_iter().fold(Vec::new(), |mut made: Vec<u32>, menu: Option<Menu>| {
+        let menu = menu.unwrap_or_else(|| popup(made.last().copied().unwrap_or(0)));
+        made.extend(menus.insert(menu));
+        made
+    });
+    let [low, middle, top] = handles[..] else { panic!("{handles:?}") };
+    for (from, reached) in [(low, [true, false, false]), (middle, [true, true, false]), (top, [true, true, true])] {
+        assert_eq!([low, middle, top].map(|to| menus.reaches(from, to)), reached, "{from:#x}");
     }
 }

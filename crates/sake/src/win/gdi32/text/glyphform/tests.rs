@@ -1,7 +1,8 @@
 //! 字の形を、CI の Windows の GetGlyphOutlineW の画素と比べる (msgothic.ttc の MS PGothic の高さ -24)。
 
 use super::{Form, Shade, form, lit, packed};
-use crate::win::gdi32::text::hinted;
+use crate::win::gdi32::text::bytecode::Ppem;
+use crate::win::gdi32::text::sysface::FontFile;
 use proptest::prelude::*;
 
 /// 空白 のグリフの番号 (cmap)。
@@ -15,7 +16,8 @@ const GLYPH_SCREEN: u16 = 12348;
 fn letter(glyph: u16, shade: Shade, bold: bool) -> Option<Form> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    form(&hinted::outline(bytes, 2, glyph, 24).unwrap(), shade, bold, (-3, 21))
+    let file = FontFile::parse(bytes).unwrap();
+    form(&file.hinted(&file.faces[2], glyph, Ppem { wide: 24, tall: 24 }).unwrap(), shade, bold, (-3, 21))
 }
 
 /// 行ごとの濃さの字: 濃さに `0` の番号を足した字。
