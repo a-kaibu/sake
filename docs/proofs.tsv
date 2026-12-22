@@ -763,7 +763,7 @@ ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 oleaut_bstr_block	1	8 の倍数の全ての u32 の番地
-oleaut_bstr_byte_room	1	全ての u32 のバイトの長さと、全ての UTF-16 の単位の長さ
+oleaut_bstr_byte_room	1	全ての u32 のバイトの長さ
 oleaut_bstr_room	1	全ての u32 の長さ。ヒープとゲストのメモリの読み書きを除く
 oleaut_date_century	1	全ての年
 oleaut_date_days	13	任意の年・月・日
@@ -772,7 +772,8 @@ oleaut_decimal_words	1	96 ビットの全ての値と桁の数と符号と、任
 oleaut_digits_split	6	任意の三桁の数字と -4 から 2 までの冪
 oleaut_nearest	5	任意の 16 ビットの値を 10・100・1000・10000 と 0 で割る
 oleaut_real_rounds	1	任意の 16 ビットの整数の半分と、無限と NaN
-oleaut_whole_bits	1	全ての整数の種類と、任意の 64 ビットと 128 ビットの値
+oleaut_variant_clearing	1	全ての 16 ビットの種類
+oleaut_variant_number	1	全ての整数の種類と、任意の 64 ビットと 128 ビットの値
 oleaut_work_failure	1	任意の番地の手順。後始末の要る三つと要らない三つ
 oleaut_work_order	4	任意の番地の三つの手順
 only_minus_one_continues	1	任意の 32 ビットの答え
@@ -1170,7 +1171,6 @@ uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 valid_code_page_table	40	u32 の全てのコードページの番号
 valid_locale_table	16	u32 の全ての地域の番号と旗
 variable_shifts_agree_with_the_model_of_arm	5	ASRV・LSLV・LSRV・RORV の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
-variant_kinds	1	全ての 16 ビットの種類
 variant_targets	1	全ての 16 ビットの種類
 vectored_numbers_are_fresh	1	任意の使った範囲 (0 を含まない) と先頭・末尾
 version_condition_mask	2	64 ビットの任意の前の値・0 から 8 の一番上のビットと任意の下のビット・任意の条件、9 から 31 のビット

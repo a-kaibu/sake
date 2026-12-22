@@ -35,7 +35,7 @@ pub(super) enum Held {
 ///
 /// # 契約
 /// - 拒む: VARIANT の種類でなければ `None`。配列と参照の旗は VT_EMPTY と VT_NULL に付かない
-/// - 後: 参照は何でも `Plain`、参照でない配列は `Array`、他は旗の無い種類の持ち方 @kani(variant_kinds) @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 後: 参照は何でも `Plain`、参照でない配列は `Array`、他は旗の無い種類の持ち方 @kani(oleaut_variant_clearing) @test(sake::guests varhold::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(u16) -> Option<Held>)]
@@ -63,7 +63,7 @@ pub(super) const fn held(kind: u16) -> Option<Held> {
 /// 種類 `kind` が、Windows の VariantClear の落ちる VT_CLSID か。
 ///
 /// # 契約
-/// - 後: 旗を除いて VT_CLSID なら真 @kani(variant_kinds)
+/// - 後: 旗を除いて VT_CLSID なら真 @kani(oleaut_variant_clearing)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u16) -> bool)]

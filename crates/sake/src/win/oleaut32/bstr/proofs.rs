@@ -2,7 +2,7 @@
 
 use super::{Room, block_of, byte_room, room, string_of};
 
-/// 置き場所の大きさは 32 ビットであふれず、中身と前の語と終わりの 0 が丁度入る。全ての長さ。
+/// 置き場所の大きさは 32 ビットであふれず、中身と前の語と終わりの 0 が丁度入り、バイトの長さから求めた大きさと合う。全ての長さ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn oleaut_bstr_room() {
@@ -12,6 +12,7 @@ fn oleaut_bstr_room() {
             assert!(length < 0x3FFF_FFFF);
             assert_eq!(u64::from(bytes), u64::from(length) * 2);
             assert_eq!(u64::from(size), u64::from(length) * 2 + 6);
+            assert_eq!(byte_room(bytes), Some(size));
         }
         Room::Refused => assert!(length >= 0x8000_0000),
         Room::TooLong => assert!(length >= 0x3FFF_FFFF && length <= 0x7FFF_FFF0),
@@ -31,7 +32,7 @@ fn oleaut_bstr_block() {
     assert_eq!(block_of(0), None);
 }
 
-/// 置き場所の大きさは 32 ビットであふれず、中身と前の語と終わりの 0 が丁度入る。UTF-16 の単位の長さの置き場所とも合う。全てのバイトの長さ。
+/// 置き場所の大きさは 32 ビットであふれず、中身と前の語と終わりの 0 が丁度入る。全てのバイトの長さ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn oleaut_bstr_byte_room() {
@@ -39,9 +40,5 @@ fn oleaut_bstr_byte_room() {
     match byte_room(bytes) {
         Some(size) => assert_eq!(u64::from(size), u64::from(bytes) + 6),
         None => assert!(bytes > 0xFFFF_FFEA),
-    }
-    let units: u32 = kani::any();
-    if let Room::Fits { bytes, size } = room(units) {
-        assert_eq!(byte_room(bytes), Some(size));
     }
 }

@@ -81,7 +81,7 @@ impl Whole {
     /// 下の幅のビット `bits` の値。
     ///
     /// # 契約
-    /// - 後: 幅の外のビットは見ない @kani(oleaut_whole_bits)
+    /// - 後: 幅の外のビットは見ない @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: ビットはどの値でも (幅で切るだけ)
     #[flux_rs::spec(fn(Self, u64) -> i128)]
@@ -94,7 +94,7 @@ impl Whole {
     /// 値 `value` を幅で切ったビット。
     ///
     /// # 契約
-    /// - 後: 幅の中のビットだけで、[`Whole::value`] の逆 @kani(oleaut_whole_bits)
+    /// - 後: 幅の中のビットだけで、[`Whole::value`] の逆 @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: 値はどの値でも (幅で切るだけ)
     #[flux_rs::spec(fn(Self, i128) -> u64)]
@@ -108,7 +108,7 @@ impl Whole {
     ///
     /// # 契約
     /// - 拒む: 種類の範囲の外なら DISP_E_OVERFLOW
-    /// - 後: [`Whole::value`] で元の値に戻る @kani(oleaut_whole_bits)
+    /// - 後: [`Whole::value`] で元の値に戻る @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(Self, i128) -> Result<u64, Refused>)]

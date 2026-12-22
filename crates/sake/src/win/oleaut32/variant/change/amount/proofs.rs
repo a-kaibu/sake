@@ -21,7 +21,7 @@ fn whole() -> Whole {
 /// どの種類のどのビットでも、値にして切れば幅の中の元のビットに戻る。範囲の中の値だけが入り、入ったビットは元の値に戻る。
 #[kani::proof]
 #[kani::unwind(1)]
-fn oleaut_whole_bits() {
+fn oleaut_variant_number() {
     let kind = whole();
     let bits: u64 = kani::any();
     let inside = u64::MAX >> (64 - kind.width());

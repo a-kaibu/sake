@@ -4,13 +4,14 @@
  */
 #include "out.h"
 
-/* 初めの三つが測る DLL、後は guest/loadpairs.c と guest/loaddx.c と guest/loadd2d.c の一覧。 */
+/* 初めの三つが測る DLL、後は guest/loadpairs.c と guest/loaddx.c と guest/loadd2d.c の一覧のうち、crypt32 か rpcrt4 を一緒に
+   読み込むかが Windows の版で違うもの (d3d8・d3d9・ddraw・ksproxy.ax・shell32) を除いたもの。 */
 static const char *const NAMES[] = {
     "crypt32.dll", "imagehlp.dll", "rpcrt4.dll",
-    "advapi32.dll", "avrt.dll", "combase.dll", "comctl32.dll", "d2d1.dll", "d3d11.dll", "d3d8.dll", "d3d9.dll",
-    "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll", "dwrite.dll", "dxgi.dll", "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll",
-    "kernel.appcore.dll", "kernel32.dll", "ksproxy.ax", "ksuser.dll", "mpr.dll", "msacm32.dll", "msdmo.dll", "msvfw32.dll", "ole32.dll",
-    "oleaut32.dll", "olepro32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll",
+    "advapi32.dll", "avrt.dll", "combase.dll", "comctl32.dll", "d2d1.dll", "d3d11.dll",
+    "dinput.dll", "dinput8.dll", "dsound.dll", "dwrite.dll", "dxgi.dll", "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll",
+    "kernel.appcore.dll", "kernel32.dll", "ksuser.dll", "mpr.dll", "msacm32.dll", "msdmo.dll", "msvfw32.dll", "ole32.dll",
+    "oleaut32.dll", "olepro32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shlwapi.dll", "user32.dll", "usp10.dll",
     "uxtheme.dll", "version.dll", "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
 };
 #define MEASURED 3u

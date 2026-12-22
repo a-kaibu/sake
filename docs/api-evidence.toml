@@ -5331,7 +5331,7 @@ kani = "oleaut_bstr_byte_room"
 domain = "全てのバイトの長さ"
 
 [[check]]
-apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "ole32!IWbemClassObject::Get"]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysAllocString", "oleaut32!VariantChangeType", "ole32!IWbemClassObject::Get"]
 clauses = []
 kani = "oleaut_bstr_room"
 domain = "全ての長さ"
@@ -5387,14 +5387,14 @@ domain = "任意の 16 ビットの整数の半分"
 [[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
 clauses = []
-kani = "oleaut_whole_bits"
-domain = "全ての整数の種類と、任意のビットと値"
+kani = "oleaut_variant_clearing"
+domain = "全ての 16 ビットの種類の断り方"
 
 [[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
 clauses = []
-kani = "variant_kinds"
-domain = "全ての 16 ビットの種類の断り方"
+kani = "oleaut_variant_number"
+domain = "全ての整数の種類と、任意のビットと値"
 
 [[check]]
 apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd", "oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPutElement"]
@@ -5411,7 +5411,7 @@ domain = "任意の番地の三つの手順の進む順"
 [[check]]
 apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd"]
 clauses = []
-kani = "variant_kinds"
+kani = "oleaut_variant_clearing"
 domain = "全ての 16 ビットの種類の、持つものと断り方"
 
 [[check]]
@@ -5423,7 +5423,7 @@ domain = "全ての 16 ビットの参照の種類の、参照の先の持ち方
 [[check]]
 apis = ["oleaut32!VariantInit"]
 clauses = []
-kani = "variant_kinds"
+kani = "oleaut_variant_clearing"
 domain = "VariantInit の書く種類 0 を含む、全ての 16 ビットの種類の持つもの。書く 16 バイトは guest/varhold.c の縦断試験。"
 
 [[check]]

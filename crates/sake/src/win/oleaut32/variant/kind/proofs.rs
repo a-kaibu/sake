@@ -5,7 +5,7 @@ use super::{ARRAY, BYREF, Held, Target, class_id, held, target};
 /// 全ての種類で、VARIANT の種類は旗の無い 24 個と、配列・参照・両方の旗の付いた 22 個ずつだけ。参照は放すものを持たず、VT_CLSID はどれも種類でない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn variant_kinds() {
+fn oleaut_variant_clearing() {
     let kind: u16 = kani::any();
     let base = kind & 0xFFF;
     let flags = kind & 0xF000;
