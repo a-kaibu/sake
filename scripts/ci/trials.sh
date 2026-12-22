@@ -91,7 +91,7 @@ stage_one() {
   [ ! -f "$root/docs/trial-scenes/$sha/excluded.txt" ] || return 0
   rm -rf "$place"
   mkdir -p "$place"
-  python3 -B scripts/ci/trial_scenes.py program "docs/trial-scenes/$sha" > "$place/program.txt"
+  python3 -B scripts/ci/trial_scenes.py program docs/trials.tsv "docs/trial-scenes/$sha" > "$place/program.txt"
   path="$(fresh "$sha" stages "$exe")" || return 1
   (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$place/run.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps 1000000000000 --virtual-clock --no-guest --scenes "$place/program.txt" --shots "$place" > "$place/run.log" 2>&1) || true
   [ -n "${TRIAL_STAGES_KEEP_SHOTS:-}" ] || rm -f "$place"/*.bmp

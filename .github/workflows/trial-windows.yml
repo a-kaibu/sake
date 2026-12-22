@@ -1,12 +1,13 @@
 name: trial-windows
 
 # 体験版の場面の台本 (docs/trial-scenes/<sha>/plan.txt) を Windows 実機で動かし、着いた画面の記録 (windows.txt) を撮る
-# (scripts/ci/trial_windows.py)。台本を変えて push すると、記録が今の台本のものでない体験版だけを撮り直す。撮れた記録は成果物
+# (scripts/ci/trial_windows.py)。台本を変えて push すると、記録が今の台本と画面の大きさのものでない体験版だけを撮り直す。撮れた記録は成果物
 # trial-windows-* にあり、windows.txt だけをコミットする。リポジトリと成果物は公開なので、画面の絵は書かず、升の色だけを出す。
 on:
   push:
     paths:
       - docs/trial-scenes/**
+      - docs/trials.tsv
       - scripts/ci/trial_windows.py
       - .github/workflows/trial-windows.yml
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
       - id: parts
         # 撮り直す体験版を、多くても 5 つの Windows に分ける (同時実行の枠 20 を PR の検査に残す)。
         run: |
-          stale=$(python3 -B scripts/ci/trial_scenes.py stale docs/trial-scenes)
+          stale=$(python3 -B scripts/ci/trial_scenes.py stale docs/trials.tsv docs/trial-scenes)
           echo "撮り直す: $stale"
           python3 -c 'import json, sys; ids = sys.argv[1:]; print("parts=" + json.dumps([" ".join(ids[at::5]) for at in range(min(5, len(ids)))]))' $stale >> "$GITHUB_OUTPUT"
 

@@ -346,6 +346,7 @@ def record(repository, out, only):
         if sha in installs:
             trial_install.install(installs[sha], work)
         plan = trial_scenes.read(os.path.join(SCENES, sha, "plan.txt"))
+        desktop = resize(trials[sha]["screen"])
         game = Game(work, os.path.join(work, *trials[sha]["exe"].split("/")))
         player = Player(game, place)
         try:
@@ -354,27 +355,35 @@ def record(repository, out, only):
             game.kill()
         if done:
             with open(os.path.join(place, "windows.txt"), "w", encoding="utf-8", newline="\n") as file:
-                file.write(trial_scenes.write_record(plan, player.screens))
+                file.write(trial_scenes.write_record(plan, desktop, player.screens))
         failed = failed or not done
         shutil.rmtree(work, ignore_errors=True)
         print("::endgroup::", flush=True)
     return 1 if failed else 0
 
 
-def setup():
-    import winreg
-
-    # 1280x720 のゲームが縮まないよう、それより大きい画面にする (DEVMODEW: 220 バイト、大きさは 68、欄の印は 72、幅と高さは 172)。
+def resize(desktop):
+    """画面を desktop (sake に見せるのと同じ "幅x高さ") にし、変わった後の大きさを同じ形で返す。変わらなければ止める。"""
+    width, height = (int(side) for side in desktop.split("x"))
+    # DEVMODEW: 220 バイト、大きさは 68、欄の印は 72、幅と高さは 172。
     mode = ctypes.create_string_buffer(220)
     struct.pack_into("<H", mode, 68, 220)
     struct.pack_into("<I", mode, 72, 0x80000 | 0x100000)
-    struct.pack_into("<II", mode, 172, 1920, 1080)
-    print("画面の大きさを変えた答え", user32.ChangeDisplaySettingsW(mode, 0))
-    size = [user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)]
+    struct.pack_into("<II", mode, 172, width, height)
+    answer = user32.ChangeDisplaySettingsW(mode, 0)
+    size = f"{user32.GetSystemMetrics(0)}x{user32.GetSystemMetrics(1)}"
+    if size != desktop:
+        raise OSError(f"画面を {desktop} にできない (答え {answer}、今は {size})")
+    return size
+
+
+def setup():
+    import winreg
+
     subprocess.run(["tzutil", "/s", "Tokyo Standard Time"], check=True)
     with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide", 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
         winreg.SetValueEx(key, "PreferExternalManifest", 0, winreg.REG_DWORD, 1)
-    print("画面", size, "音の装置", ctypes.WinDLL("winmm").waveOutGetNumDevs())
+    print("音の装置", ctypes.WinDLL("winmm").waveOutGetNumDevs())
     return 0
 
 
