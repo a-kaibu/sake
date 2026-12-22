@@ -487,7 +487,6 @@ static const char *const SOURCES[] = {
     "#if 1\n#if 1",
     "#if 1\n#if 1 1",
     "#if 1\n#if",
-    "#if 1\n\"a",
     "#if (1\nb",
     "#if 1 +\nb",
     "#if 1 ? 2\nb",

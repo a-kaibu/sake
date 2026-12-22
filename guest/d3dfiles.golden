@@ -62,4 +62,22 @@ null both 1 80070003 3
  7 40000000 held write 1 80070020 20
  7 c0000000 held write 1 80070020 20
 create null ffffffff 3 ffffffff 3 ffffffff 3
+d3dsub\C:\x 1 7b
+d3dsub\C:\x 1 7b
+C:\C:\x 1 7b
+C:\C:\x 1 7b
+nodir\C:\x 1 7b
+nodir\C:\x 1 7b
+C:\nodir\C:\x\y 1 7b
+C:\nodir\C:\x\y 1 7b
+d3dsub\a:b\x 1 7b
+d3dsub\a:b\x 1 7b
+d3dsub\:\x 1 7b
+d3dsub\:\x 1 7b
+d3dsub\a:\x 1 7b
+d3dsub\a:\x 1 7b
+d3dsub\C:\* 1 7b
+d3dsub\C:\* 1 7b
+d3dsub\C:\ 1 7b
+d3dsub\C:\ 1 7b
 blobs 0 0
