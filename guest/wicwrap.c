@@ -166,6 +166,40 @@ void entry(void) {
         RELEASE(index);
         SetLastError(MARK);
     }
+
+    /* 索引でない形式の元のパレットと、読む前に変えた元の解像度 */
+    {
+        DWORD colors[2] = {0xff000000u, 0xff0000ffu};
+        void *object;
+        CALL2(palette, PALETTE_CUSTOM, colors, 2);
+        CALL7(wic, NEW_BITMAP_MEMORY, 2, 2, &formats[F_BGRA].guid, 8, 16, data, &bits);
+        CALL1(bits, SET_PALETTE, palette);
+        SetLastError(MARK);
+        for (i = 1; i <= 3; i++) {
+            object = NULL;
+            CALL4(bits, SET_RESOLUTION, 0, 0x40520000, 0, 0x40520000);
+            if (i == 3) {
+                CALL6(wic, NEW_BITMAP_RECT, bits, 0, 0, 1, 1, &object);
+            } else {
+                CALL3(wic, NEW_BITMAP_SOURCE, bits, i, &object);
+            }
+            put("kept ");
+            put_hex(i);
+            put("\r\n");
+            CALL4(bits, SET_RESOLUTION, 0, 0x40590000, 0, 0x40590000);
+            SetLastError(MARK);
+            high("  resolution", object);
+            palette_of("  palette", object, palette);
+            line("  source", references(bits));
+            CALL2(palette, PALETTE_CUSTOM, colors, 2);
+            show("  set", CALL1(object, SET_PALETTE, palette));
+            show("  resolution", CALL4(object, SET_RESOLUTION, 0, 0, 0, 0));
+            line("  source", references(bits));
+            RELEASE(object);
+            SetLastError(MARK);
+        }
+        RELEASE(bits);
+    }
     RELEASE(palette);
     line("wic.last", RELEASE(wic));
     CoUninitialize();

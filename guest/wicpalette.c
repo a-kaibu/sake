@@ -150,6 +150,31 @@ void entry(void) {
         RELEASE(converter);
         SetLastError(MARK);
     }
+    /* 色が形式より多い決まったパレットと、色が形式より多い渡したパレット */
+    for (type = F_IDX4 - 2; type <= F_IDX8; type++) {
+        DWORD kind;
+        put(formats[type].name);
+        put("\r\n");
+        for (kind = 2; kind <= 12; kind++) {
+            void *converter = NULL;
+            unsigned char pixels[4] = {0, 0, 0, 0};
+            CALL1(wic, NEW_CONVERTER, &converter);
+            SetLastError(MARK);
+            put("  ");
+            put_hex(kind);
+            if (show(" null", CALL7(converter, INITIALIZE, bitmap, &formats[type].guid, 0, NULL, 0, 0, kind)) == 0) {
+                CALL1(converter, COPY_PALETTE, other);
+                CALL1(other, PALETTE_COUNT, &transparent);
+                line("  count", transparent);
+                CALL1(other, PALETTE_TYPE, &transparent);
+                line("  type", transparent);
+                show("  copy", CALL4(converter, COPY_PIXELS, NULL, 2, 4, pixels));
+                bytes("  pixels", pixels, 4);
+            }
+            RELEASE(converter);
+        }
+    }
+    SetLastError(MARK);
     RELEASE(bitmap);
     RELEASE(other);
     line("palette.last", RELEASE(palette));
