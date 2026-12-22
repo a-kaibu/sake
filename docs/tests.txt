@@ -1146,6 +1146,8 @@ sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
 sake::guests attrex::any_working_host_matches_windows
 sake::guests attrex::the_default_host_matches_windows
+sake::guests attrlong::any_working_host_matches_windows
+sake::guests attrlong::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
 sake::guests avrtset::any_working_host_matches_windows
@@ -1209,6 +1211,8 @@ sake::guests childshow::any_working_host_matches_windows
 sake::guests childshow::the_default_host_matches_windows
 sake::guests childsnap::any_working_host_matches_windows
 sake::guests childsnap::the_default_host_matches_windows
+sake::guests childwarm::any_working_host_matches_windows
+sake::guests childwarm::the_default_host_matches_windows
 sake::guests childwin::any_working_host_matches_windows
 sake::guests childwin::the_default_host_matches_windows
 sake::guests classcursor::any_working_host_matches_windows
@@ -2217,6 +2221,17 @@ sake::guests pathcanon::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows
 sake::guests pathgrid_matches_japanese_windows
 sake::guests pathgridw::the_default_host_matches_windows
+sake::guests pathjoin::the_default_host_matches_windows
+sake::guests pathjoin_matches_japanese_windows
+sake::guests pathjoinw::the_default_host_matches_windows
+sake::guests pathpfx::any_working_host_matches_windows
+sake::guests pathpfx::the_default_host_matches_windows
+sake::guests pathpfx_matches_japanese_windows
+sake::guests pathpfxw::any_working_host_matches_windows
+sake::guests pathpfxw::the_default_host_matches_windows
+sake::guests pathwarm::any_working_host_matches_windows
+sake::guests pathwarm::the_default_host_matches_windows
+sake::guests pathwarm_matches_japanese_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
@@ -2513,6 +2528,8 @@ sake::guests toolpopup::any_working_host_matches_windows
 sake::guests toolpopup::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
+sake::guests trackcc::any_working_host_matches_windows
+sake::guests trackcc::the_default_host_matches_windows
 sake::guests translateaccel::any_working_host_matches_windows
 sake::guests translateaccel::the_default_host_matches_windows
 sake::guests trialmisc::any_working_host_matches_windows
@@ -2703,6 +2720,7 @@ sake::path path::a_plain_name_matches_itself_in_any_case
 sake::path path::any_name_is_plain_parts_or_refused
 sake::path path::dos_wildcards_match_like_windows
 sake::path path::names_fold_dots_like_the_model
+sake::path path::names_over_max_path_are_counted_before_folding
 sake::path path::refused_forms_are_refused
 sake::path path::search_names_split_like_windows
 sake::path path::wide_names_keep_lone_surrogates

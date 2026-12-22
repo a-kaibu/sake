@@ -2,7 +2,6 @@
 
 pub mod cases;
 mod autocomplete;
-mod canon;
 mod blocks;
 mod fdsa;
 mod find;
@@ -36,12 +35,12 @@ impl crate::win::ctx::DllState for Shlwapi {
 /// この DLL の関数の表 ([`crate::win::api::Dll::Shlwapi`] の [`crate::win::api::Dll::tables`])。win/shlwapi/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 9] = [
     &autocomplete::APIS,
-    &canon::APIS,
     &blocks::APIS,
     &fdsa::APIS,
     &find::APIS,
     &identity::APIS,
     &path::APIS,
+    &path::join::APIS,
     &search::APIS,
     &url::APIS,
 ];

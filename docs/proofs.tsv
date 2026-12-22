@@ -50,7 +50,6 @@ calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類�
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
 cancel_targets	5	CancelIo の対象の全ての種類
-canon_roots	5	is_root と part_of の、長さ 4 までの全ての UTF-16 の単位の列。
 change_filter	1	任意の 32 ビットのフィルタ、ファイルとディレクトリ
 child_measured_arguments	1	任意の 7 つの引数
 child_name_ends_at	6	4 バイトまでのコマンド行と位置
@@ -554,10 +553,13 @@ page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
 park_wake_counts	1	ParkWake の起こす数。全ての u32 の種類、全ての列の長さと先頭から続く共有の数。列の操作と合図を除く
 path_add_backslash_never_panics	5	path::rules の PathAddBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_add_extension_never_panics	5	path::rules の PathAddExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_append_names	6	path::rules::join の appended: 3 単位の任意の足す道筋
+path_bare_root_forms	5	path::rules::join の bare_root: 長さ 0 から 3 の任意の書いた道筋 (W・A の 1252 と 932)
+path_combine_joins	6	path::rules::join の joined と below: 2 単位ずつの任意の二つの道筋
 path_find_extension_never_panics	5	path::rules の PathFindExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_find_file_name_never_panics	5	path::rules の PathFindFileName: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_find_next_component_never_panics	5	path::rules の PathFindNextComponent: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_first_call	1	path::first_call: 初めの呼び出しの全ての状態、全ての族、全ての働き
+path_first_call	5	path::walks と FirstCall::begin: 初めの呼び出しの全ての状態、A の全ての働き、長さ 0 から 3 の任意の文字列
 path_get_args_never_panics	5	path::rules の PathGetArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_get_drive_number_never_panics	5	path::rules の PathGetDriveNumber: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_is_file_spec_never_panics	5	path::rules の PathIsFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
@@ -566,6 +568,9 @@ path_is_root_never_panics	5	path::rules の PathIsRoot: 長さ 0 から 3 の任
 path_is_unc_never_panics	5	path::rules の PathIsUnc: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_is_unc_server_never_panics	5	path::rules の PathIsUncServer: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_is_unc_server_share_never_panics	5	path::rules の PathIsUncServerShare: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_joined_fits	1	kernel32::path の joined_fits: 名前と現在のディレクトリの全ての長さ、区切りで始まるか
+path_look_answers	1	path::join の directory_answer と exists_answer: 全ての 32 ビットの属性
+path_part_bounds	6	path::rules::join の part_end と part_of: 4 単位の任意の文字列 (W・A の 1252 と 932) と任意の始めの位置
 path_quote_spaces_never_panics	7	path::rules の PathQuoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_remove_args_never_panics	5	path::rules の PathRemoveArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_remove_backslash_never_panics	5	path::rules の PathRemoveBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
@@ -574,6 +579,7 @@ path_remove_extension_never_panics	5	path::rules の PathRemoveExtension: 長さ
 path_remove_file_spec_never_panics	5	path::rules の PathRemoveFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_rename_extension_never_panics	5	path::rules の PathRenameExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_skip_root_never_panics	5	path::rules の PathSkipRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_step_back_bounds	6	path::rules::join の step_back: 4 単位の任意の書いた道筋と任意の長さ、`.` と `..`
 path_strip_path_never_panics	5	path::rules の PathStripPath: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_strip_to_root_never_panics	5	path::rules の PathStripToRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_unquote_spaces_never_panics	5	path::rules の PathUnquoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
@@ -692,6 +698,7 @@ toolhelp_flags	1	CreateToolhelp32Snapshot の旗の全ての 32 ビットの値
 toolhelp_positions	1	写しの項目の数と位置の全ての値
 top_of_gap_is_the_highest_fit	1	空きの全ての先頭と終わり、全ての長さ (top_of_gap)。答えが 64 KiB の倍数で収まり、それより高い先頭が収まらないこと。マッピングの走査を除く
 touch_flags	1	全 u32 の旗
+track_mouse_asked	1	user32::input::track の Asked::of と told: 任意の 16 バイトの頼みと任意の追跡
 trailing_weights_trim	5	sortkey::Trailing: 三つまでの任意の重みの列と既定の重み。書いた列は終わりの既定の重みを除いたもの
 transfer_targets	4	任意の番号のファイル・スレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドルの、両方の向き
 unary_operations_stay_in_width	5	全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)

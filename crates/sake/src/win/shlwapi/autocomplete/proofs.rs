@@ -27,9 +27,7 @@ fn autocomplete_refusals() {
             | ShlwapiCase::SharedWithOtherProcess
             | ShlwapiCase::UnknownShared
             | ShlwapiCase::UnmappableText
-            | ShlwapiCase::UnmeasuredFirstAnsiPathCall
             | ShlwapiCase::UnmeasuredNullPath
-            | ShlwapiCase::UnmeasuredVerbatimUnc
             | ShlwapiCase::UnmeasuredWeights
             | ShlwapiCase::UnreadablePath
             | ShlwapiCase::UnreadableText
