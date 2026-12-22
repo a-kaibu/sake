@@ -18,6 +18,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::IDENTITY;
 use crate::win::error::WinError;
 use crate::win::state;
 
@@ -31,8 +32,6 @@ const FPU_PRESERVE: u32 = 2;
 pub(super) const TARGETS: u32 = 4;
 /// 1.0 のビット。
 pub(super) const ONE: u32 = 0x3F80_0000;
-/// 単位行列。
-const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
 
 /// IDirect3DDevice9 の状態。
 #[derive(Debug)]

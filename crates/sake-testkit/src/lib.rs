@@ -3,6 +3,7 @@
 //! 同じ実行ファイルを Windows 実機でも動かし、`guest/*.golden` (Windows 実機の標準出力) と
 //! 比べる。CI の `windows` ジョブが実機の側を確かめる。
 
+pub mod linux;
 pub mod synth;
 mod fonts;
 

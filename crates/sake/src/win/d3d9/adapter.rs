@@ -3,41 +3,8 @@
 //! 表は guest/d3d9caps.golden と guest/d3d9init.golden から build/d3d9.rs が作る。表に無い問いは測っていないので `None`。
 
 use super::bits::X8R8G8B8;
-use super::{D3D_OK, INVALIDCALL, INVALIDDEVICE, NOAUTOGEN, NOTAVAILABLE};
-
-/// 検査の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Answer {
-    /// D3D_OK。
-    Ok,
-    /// D3DERR_NOTAVAILABLE。
-    NotAvailable,
-    /// D3DOK_NOAUTOGEN。
-    NoAutogen,
-    /// D3DERR_INVALIDCALL。
-    InvalidCall,
-    /// D3DERR_INVALIDDEVICE。
-    InvalidDevice,
-}
-
-impl Answer {
-    /// 答えの番号。
-    ///
-    /// # 契約
-    /// - 後: 名前の HRESULT @test(sake::guests d3d9caps::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (決まった番号を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
-    pub(super) const fn code(self) -> u32 {
-        match self {
-            Answer::Ok => D3D_OK,
-            Answer::NotAvailable => NOTAVAILABLE,
-            Answer::NoAutogen => NOAUTOGEN,
-            Answer::InvalidCall => INVALIDCALL,
-            Answer::InvalidDevice => INVALIDDEVICE,
-        }
-    }
-}
+use crate::win::d3d::Identifier;
+pub(super) use crate::win::d3d::Answer;
 
 /// D3DCAPS9 の語の数。
 const CAPS: usize = 76;
@@ -55,20 +22,6 @@ pub(super) struct Caps {
 
 /// D3DADAPTER_IDENTIFIER9 のバイト数。
 pub(super) const IDENTIFIER: usize = 1100;
-/// DriverVersion の下位の語。d3d10warp.dll の版の終わりの二つの番号 (実機の CI の 26100.33648) で、Windows の更新のたびに変わるので
-/// guest/d3d9caps.golden には無い。
-const DRIVER_BUILD: u32 = 0x65F4_8370;
-
-/// GetAdapterIdentifier の旗ごとの答え。
-#[derive(Debug)]
-struct Identifier {
-    /// 旗。
-    flags: u32,
-    /// Driver・Description・DeviceName。
-    texts: [&'static str; 3],
-    /// DriverVersion の上位の語から後ろの語。
-    words: [u32; 10],
-}
 
 include!(concat!(env!("OUT_DIR"), "/d3d9_table.rs"));
 
@@ -213,27 +166,6 @@ pub(super) fn depth_match(kind: u32, display: u32, target: u32, depth: u32) -> O
 pub(super) fn samples(kind: u32, format: u32, windowed: bool, count: u32) -> Option<(Answer, u32)> {
     let (_, answers) = SAMPLES.iter().find(|(key, _)| *key == (kind, format, windowed))?;
     answers.get(crate::guest::host_len(count)).copied()
-}
-
-/// 旗 `flags` の D3DADAPTER_IDENTIFIER9 の全てのバイト。文字列の後ろは 0。
-///
-/// # 契約
-/// - 拒む: 受けない旗なら `None`
-/// - 後: 512 バイトの Driver と Description、32 バイトの DeviceName、DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<[u8; _]>)]
-pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
-    let found = IDENTIFIERS.iter().find(|known| known.flags == flags)?;
-    let mut bytes = [0; IDENTIFIER];
-    let texts = [0, 512, 1024].into_iter().zip(found.texts.map(str::as_bytes));
-    for (at, text) in texts {
-        bytes.get_mut(at..)?.get_mut(..text.len())?.copy_from_slice(text);
-    }
-    for (slot, word) in bytes.get_mut(1056..)?.as_chunks_mut::<4>().0.iter_mut().zip(std::iter::once(&DRIVER_BUILD).chain(&found.words)) {
-        slot.copy_from_slice(&word.to_le_bytes());
-    }
-    Some(bytes)
 }
 
 /// CheckDeviceFormatConversion の答え。
