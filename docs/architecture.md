@@ -31,7 +31,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
 | `sake-host-native` | OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む | `flux-rs`、`jiff`、`kome`、`sake`、`sake-meter` |
 | `sake-cli` | sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える | `flux-rs`、`getrandom`、`sake`、`sake-bench`、`sake-files`、`sake-guestmem`、`sake-host-native`、`sake-linux`、`sake-mac`、`sake-prof` |
-| `sake-linux` | Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-process` |
+| `sake-linux` | Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ | `flux-rs`、`kome`、`sake`、`sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-process` |
 | `sake-jit` | 翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する | `flux-rs`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-wasm` |
 | `sake-runner` | 試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る | `sake`、`sake-host-fake`、`sake-jit`、`sake-wasmi` |
 | `sake-harness` | 試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない | `sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-x64` |

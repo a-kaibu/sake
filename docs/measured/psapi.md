@@ -57,4 +57,5 @@ SetWindowTextA、RegOpenKeyExA、CoTaskMemAlloc、timeGetTime、timeBeginPeriod�
 - DragAcceptFiles は、ウィンドウを作った後の集まりに advapi32・sechost・windows.storage を足す (SHGetMalloc と同じ)。
 - SystemParametersInfoA は、sake の答えるどの操作でも GetSystemMetrics と同じ三つだけを読み込む。手元のドライブの道筋の
   WNetGetUniversalNameA は何も読み込まない (guest/spimods.golden)。
+- CI の Windows Server 2025 は、DragAcceptFiles の後に wintypes も読み込んでいる (scripts/ci/windows-2025/deedmods.diff)。
 - psapi を取り込むゲストの数 (count) は、NAMES の他に exe・ntdll・kernel32・kernelbase・psapi の五つを含む。

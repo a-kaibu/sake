@@ -1,11 +1,12 @@
 //! 時刻を読むシステムコール。時刻はホストの時計のもの。
 
+use sake::guest::le_bytes;
 use sake::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
 use sake_guestmem::region::Region;
 
 use crate::calls::Service;
-use crate::end::{Case, state};
+use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
@@ -16,8 +17,8 @@ const SECOND: u64 = 1_000_000_000;
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
-    /// 秒とナノ秒が 32 ビットずつ (old_timespec32)。
-    Narrow,
+    /// 秒とナノ秒が `long` ずつ (old_timespec32。Arm64 では __kernel_timespec と同じ)。
+    Long,
     /// 秒とナノ秒が 64 ビットずつ (__kernel_timespec)。
     Wide,
 }
@@ -49,19 +50,6 @@ const fn since_1970(wall: WallClock) -> Moment {
     Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
 }
 
-/// 32 ビットの欄を二つ並べる。
-///
-/// # 契約
-/// - 後: `first`、`second` の順の小さい端からの並び
-///
-/// 篩型で絞らない: 値はどれでも (並べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> [u8; 8])]
-const fn pair(first: u32, second: u32) -> [u8; 8] {
-    let [a, b, c, d] = first.to_le_bytes();
-    let [e, f, g, h] = second.to_le_bytes();
-    [a, b, c, d, e, f, g, h]
-}
-
 impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// clock_gettime(2)。
     ///
@@ -72,8 +60,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, Shape) -> Result<u32, Failure>)]
-    pub(super) fn clock(&mut self, clock: u32, at: u32, shape: Shape) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u64, Shape) -> Result<u64, Failure>)]
+    pub(super) fn clock(&mut self, clock: u32, at: u64, shape: Shape) -> Result<u64, Failure> {
         let now = match clock {
             // CLOCK_REALTIME とその粗いもの、うるう秒の無いもの (ずれを知らされていなければ同じ)。
             0 | 5 | 11 => since_1970(self.host.wall()),
@@ -84,11 +72,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。
             _ => return Err(Errno::Invalid.into()),
         };
-        let done = match shape {
-            Shape::Narrow => self.memory.copy_out(at, &pair(low32(now.seconds), low32(now.nanos)))? == 8,
-            Shape::Wide => self.memory.copy_out(at, &[now.seconds.to_le_bytes(), now.nanos.to_le_bytes()].concat())? == 16,
+        let words = [now.seconds, now.nanos];
+        let bytes = match shape {
+            Shape::Long => self.abi.encode(&words),
+            Shape::Wide => le_bytes(&words),
         };
-        if done { Ok(0) } else { Err(Errno::BadAddress.into()) }
+        if self.memory.copy_out(at, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 
     /// time(2)。
@@ -100,11 +89,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
-    pub(super) fn seconds(&mut self, at: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
+    pub(super) fn seconds(&mut self, at: u64) -> Result<u64, Failure> {
         let seconds = low32(since_1970(self.host.wall()).seconds);
         self.give(at, &seconds.to_le_bytes())?;
-        Ok(seconds)
+        Ok(seconds.into())
     }
 
     /// gettimeofday(2)。カーネルの持つ地域のずれは、誰も入れていないので 0。
@@ -116,11 +105,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.host, self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn time_of_day(&mut self, at: u32, zone: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
+    pub(super) fn time_of_day(&mut self, at: u64, zone: u64) -> Result<u64, Failure> {
         let now = since_1970(self.host.wall());
-        let micros = u32::try_from(now.nanos / 1000).map_err(|_| state("1 秒を超えるマイクロ秒"))?;
-        self.give(at, &pair(low32(now.seconds), micros))?;
+        self.give(at, &self.abi.encode(&[now.seconds, now.nanos / 1000]))?;
         self.give(zone, &[0; 8])
     }
 }
