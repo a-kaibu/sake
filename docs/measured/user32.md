@@ -1,17 +1,69 @@
+## BeginPaint を呼ばない EndPaint と、描き直しを済ませない WM_PAINT (guest/endstray・enddisp.golden、808、2026-12-21、体験版 0b71)
 
-## 区切りとメニューの項目の印 (guest/menusep.golden)
+- EndPaint の PAINTSTRUCT の hdc が NULL なら TRUE で、最後のエラーは ERROR_DC_NOT_FOUND (1425)。更新の領域は残り、次の UpdateWindow がまた WM_PAINT を送る。
+- もう返した DC の EndPaint は TRUE で最後のエラーを変えない。GetDC の DC を渡しても TRUE で、その DC を返す (後の ReleaseDC は最後のエラーを変えずに 0)。
+- WM_PAINT の手続きが BeginPaint も DefWindowProcA も呼ばずに戻ると、DispatchMessageA と UpdateWindow は、消去を求められていれば続けて WM_ERASEBKGND を一度送る。更新の領域は残って次の WM_PAINT が来るが、消去はもう来ない。WM_ERASEBKGND が 0 を返したら、後の BeginPaint の fErase が 1。DispatchMessageA の答えは WM_PAINT の手続きの結果のまま。
 
-- 資源の名前の空の項目は灰色で選べない項目 (MF_GRAYED | MF_DISABLED) になり、サブメニューでなければ区切り (MF_SEPARATOR) に
-  なる。区切りは資源の番号を持ち (0 でも 11 でも)、GetMenuItemID はその番号、GetMenuStringA は 0 (最後のエラーは変えない)。
-  名前の空のサブメニューはサブメニューのまま灰色で選べない。
-- GetMenuState は MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・MF_SEPARATOR (0x800) の和に、サブメニューなら
-  (項目の数 << 8) | MF_POPUP を足す (印のあるサブメニュー 0x21B も)。
-- MF_BYCOMMAND は区切りも番号で見つけ、位置の順にサブメニューの中を先に探す (番号 0 の DeleteMenu は入れ子の区切りを消す)。
-- CheckMenuItem は区切りとサブメニューの項目にも印をつけ、前の印 (8 か 0) を返す。MF_GRAYED は見ない。無い項目は -1 (エラーは
-  変えない)、メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。
-- EnableMenuItem は灰色と選べないを旗のとおりにし (MF_ENABLED は両方外す)、前の二つの和を返す。MF_CHECKED は見ない。
-- AppendMenuA: MF_STRING と MF_GRAYED | MF_CHECKED は名前の項目、MF_SEPARATOR は灰色で選べない区切り (番号を持つ)、MF_POPUP は
-  サブメニュー。どれも TRUE で最後のエラーを変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
+## ComboBox の中の Edit と FindWindowExA (guest/comboedit.golden、808、2026-12-20)
+
+- FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
+- 中の Edit は番号 0x3E9、クラス Edit、様式 0x50000380、拡張の様式 0、題は空、ComboBox の中の (3, 3) から右に SM_CXVSCROLL と 3、下に 3 を残す。
+- ダイアログを開くと msctf.dll と uxtheme.dll が読み込まれる (開く前は読み込まれていない)。
+
+## InvalidateRect の hWnd が NULL (guest/invalall.golden、808、2026-12-21、体験版 0b71)
+
+- TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
+
+## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
+
+- riched32.dll を読み込む前の GetClassInfoExA(NULL, "RichEdit") は ERROR_CLASS_DOES_NOT_EXIST で 0。読み込んだ後は RICHEDIT と RichEdit20A が在り (名前は大文字と小文字を区別しない)、様式 0x4088・追加のバイト 4・背景 6 (COLOR_WINDOW + 1)・アイコンとカーソルと小さなアイコンは 0、照会した名前のポインタをそのまま返す。RICHEDIT50W は無い (msftedit は読み込まれない)。
+- 見えないダイアログの WM_INITDIALOG の中で CreateWindowExA("RichEdit", "", 0x50a10844, ...) は作れるが、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を一つ送る。様式は WS_VSCROLL を外した 0x50810844、拡張の様式は WS_EX_CLIENTEDGE、長方形はダイアログの縁の分だけ内に入る。WM_GETFONT は 0、EM_GETLIMITTEXT は 0x7FFF。
+- RICHEDIT への WM_SETFONT は 1 を返して最後のエラーを ERROR_INVALID_HANDLE にし、後の WM_GETFONT は 0 のまま。EM_EXLIMITTEXT(0, 0x400000) は 0 を返し、上限を替える。
+- 見えないダイアログの中の WS_VISIBLE のコントロールの ShowWindow(SW_HIDE) は 0x18、SetWindowPos(..., SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER) で同じ親の子の次へ移すのは TRUE、テンプレートから作った Edit の DestroyWindow は TRUE。どれも最後のエラーを変えず、ダイアログには何も送らない。
+
+## wvsprintfA (guest/wvsprintf.golden、808、2026-12-21、体験版 0b71)
+
+- 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
+
+## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
+
+- SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
+- 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)
+
+- ShowCursor の表示の数は 808 では -1 から始まる (最初の ShowCursor(FALSE) は -2)。CI の Windows は 0 から (マウスの有無で変わる)。ゲストは最初の数からの差だけを比べる。bShow で 1 ずつ増減し、新しい数を返す。最後のエラーは変えない。
+- 題名の欄のある親の無いウィンドウは、隠れたままでも CreateWindowExA の直後に WM_DWMNCRENDERINGCHANGED (wParam 1) を取り出せる (見せたときや動かしたときではない)。
+- 隠れた重なるウィンドウ (0x02CA0000) の MoveWindow(TRUE): WM_WINDOWPOSCHANGING (旗 0x14、後ろの窓 NULL) の既定の処理が WM_GETMINMAXINFO を送る。長方形が今と同じなら、それで終えて TRUE (最後のエラーは変えない)。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C、後ろの窓 NULL)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE をこの順に送る) を送る。最初の MoveWindow はその後で WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送り、プロセスで最初ならその前に最後のエラーを 0 にする。2 度目に違う長方形へ動かすときは WM_GETICON を送らず、最後のエラーも変えない。
+- メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの ShowWindow(SW_SHOWDEFAULT) は、メニューの行のあるウィンドウ (guest/showframed.golden) と同じ列から WM_UAHINITMENU を除いたもの。WM_NCACTIVATE の既定の処理が WM_GETICON を三つ送る (ウィンドウで最初の尋ね)。答えは 0、最後のエラーは 0。
+- 808 の IME の振る舞い (WM_IME_SETCONTEXT が WM_IME_NOTIFY を送らず、WM_SETFOCUS・WM_NCPAINT・WM_ERASEBKGND で最後のエラーが 2) は CI の Windows と違うので、golden は CI の振る舞い (他の golden と同じ) に合わせた。
+- MoveWindow(0x1234, ..) は 808 の他のプロセスのウィンドウを指したかもしれない (Windows は HWND の下の 16 ビットで引く) ので golden に入れていない。
+
+## クラスのメニュー (guest/classmenu.golden は CI の Windows、guest/popmenu.golden、guest/classnomenu.golden は 808、2026-12-20)
+
+- RegisterClassExA・RegisterClassA の lpszMenuName (資源の番号か名前) を覚え、メニューを渡さない CreateWindowExA は、クラスのモジュールのその資源のメニューを持つ (重なるウィンドウもポップアップも)。
+- モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
+- メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
+
+## クラスの様式の読み書き (guest/classstyle.golden、808、2026-12-21、体験版 0b71)
+
+- GetClassLongA(GCL_STYLE) は登録した様式。SetClassLongA(GCL_STYLE) は前の様式を返し、同じクラスの他のウィンドウと GetClassInfoA にすぐ見える。どちらも最後のエラーを変えない。CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の組だけを測った。
+
+## スクリーンセーバーの設定 (guest/spisaver.golden、808、2026-12-21、体験版 b502)
+
+- SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE) は fWinIni 0 から 3 のどれでも TRUE で 0 を書く。最後のエラーは、プロセスで最初の呼び出しだけ 0、後は前のまま。受け手が NULL なら FALSE と ERROR_NOACCESS。
+- SPI_SETSCREENSAVEACTIVE (uiParam 0・1、fWinIni 0・SPIF_SENDCHANGE) は TRUE で最後のエラーを変えず、読む値は 0 のまま (1 を渡しても変わらない)。このスレッドの隠れたトップレベルのウィンドウには何も届かない。
+
+## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
+
+- プロセスで最初のダイアログを作ると、GetSystemMetrics の初めての準備 (最後のエラーを 0 にする) と SM_CXSIZE の準備の両方が済む。後の GetSystemMetrics(0) と SM_CXSIZE は最後のエラーを変えない。
+- DialogBoxParamA は毎回 WM_SETFONT の前に最後のエラーを 0 にする。子を作るときは msctls_progress32 (comctl32) だけが ERROR_INVALID_HANDLE (6) を残すので、WM_INITDIALOG は 6 で入る。他の子は変えない。
+- 壊すときは 0x90 の前に最後のエラーを 0 にし、DialogBoxParamA から戻ったときの最後のエラーは 0。
+- SS_BITMAP の Static への STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返し、最後のエラーを変えない。左上を動かさずにウィンドウとクライアントをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。STM_GETIMAGE は今の像、二度目の STM_SETIMAGE は一度目の像を返す。
+
+## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
+
+- GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
 
 ## モーダルのダイアログとシステムのコントロール (guest/dialog.golden、CI の Windows、code page 1252)
 
@@ -34,42 +86,32 @@
 - GetDlgItem の無い番号は ERROR_CONTROL_ID_NOT_FOUND (0x58D)。SetDlgItemTextA は子があれば最後のエラーを 0 にする。
 - EndDialog は呼ぶたびに WM_WINDOWPOSCHANGING (旗 0x97、後ろ 0) を送って TRUE、最後のエラーは変えない。
 
-## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
-
-- プロセスで最初のダイアログを作ると、GetSystemMetrics の初めての準備 (最後のエラーを 0 にする) と SM_CXSIZE の準備の両方が済む。後の GetSystemMetrics(0) と SM_CXSIZE は最後のエラーを変えない。
-- DialogBoxParamA は毎回 WM_SETFONT の前に最後のエラーを 0 にする。子を作るときは msctls_progress32 (comctl32) だけが ERROR_INVALID_HANDLE (6) を残すので、WM_INITDIALOG は 6 で入る。他の子は変えない。
-- 壊すときは 0x90 の前に最後のエラーを 0 にし、DialogBoxParamA から戻ったときの最後のエラーは 0。
-- SS_BITMAP の Static への STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返し、最後のエラーを変えない。左上を動かさずにウィンドウとクライアントをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。STM_GETIMAGE は今の像、二度目の STM_SETIMAGE は一度目の像を返す。
-
-## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
-
-- ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
-- 子の GetMenu は子の番号 (ダイアログの項目の番号、見える子 0x67・隠れた子 0x6a) を返す。
-
-## クラスのメニュー (guest/classmenu.golden は CI の Windows、guest/popmenu.golden、guest/classnomenu.golden は 808、2026-12-20)
-
-- RegisterClassExA・RegisterClassA の lpszMenuName (資源の番号か名前) を覚え、メニューを渡さない CreateWindowExA は、クラスのモジュールのその資源のメニューを持つ (重なるウィンドウもポップアップも)。
-- モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
-- メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
-
 ## 一度だけの準備の前置きと枠を変えない拡張の様式 (808、2026-12-20)
 
 - SetCursor・CharUpperA・SwapMouseButton は、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncesetcursor・oncecharupper・swapbutton.golden: 後の最初の AdjustWindowRect(Ex) が最後のエラーを 0 にする)。三つとも最後のエラーを変えない。
 - SwapMouseButton(FALSE) は入れ替えていない機械で 0 を返す (TRUE はシステムの設定を変えるので測っていない)。
 - WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は AdjustWindowRectEx の長方形を変えず、重なるウィンドウの長方形も拡張の様式 0 と同じ。GetWindowLongA(GWL_EXSTYLE) は渡した値に WS_EX_WINDOWEDGE を足したもの (guest/exbits.golden)。
 
-## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
+## 区切りとメニューの項目の印 (guest/menusep.golden)
 
-- riched32.dll を読み込む前の GetClassInfoExA(NULL, "RichEdit") は ERROR_CLASS_DOES_NOT_EXIST で 0。読み込んだ後は RICHEDIT と RichEdit20A が在り (名前は大文字と小文字を区別しない)、様式 0x4088・追加のバイト 4・背景 6 (COLOR_WINDOW + 1)・アイコンとカーソルと小さなアイコンは 0、照会した名前のポインタをそのまま返す。RICHEDIT50W は無い (msftedit は読み込まれない)。
-- 見えないダイアログの WM_INITDIALOG の中で CreateWindowExA("RichEdit", "", 0x50a10844, ...) は作れるが、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を一つ送る。様式は WS_VSCROLL を外した 0x50810844、拡張の様式は WS_EX_CLIENTEDGE、長方形はダイアログの縁の分だけ内に入る。WM_GETFONT は 0、EM_GETLIMITTEXT は 0x7FFF。
-- RICHEDIT への WM_SETFONT は 1 を返して最後のエラーを ERROR_INVALID_HANDLE にし、後の WM_GETFONT は 0 のまま。EM_EXLIMITTEXT(0, 0x400000) は 0 を返し、上限を替える。
-- 見えないダイアログの中の WS_VISIBLE のコントロールの ShowWindow(SW_HIDE) は 0x18、SetWindowPos(..., SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER) で同じ親の子の次へ移すのは TRUE、テンプレートから作った Edit の DestroyWindow は TRUE。どれも最後のエラーを変えず、ダイアログには何も送らない。
+- 資源の名前の空の項目は灰色で選べない項目 (MF_GRAYED | MF_DISABLED) になり、サブメニューでなければ区切り (MF_SEPARATOR) に
+  なる。区切りは資源の番号を持ち (0 でも 11 でも)、GetMenuItemID はその番号、GetMenuStringA は 0 (最後のエラーは変えない)。
+  名前の空のサブメニューはサブメニューのまま灰色で選べない。
+- GetMenuState は MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・MF_SEPARATOR (0x800) の和に、サブメニューなら
+  (項目の数 << 8) | MF_POPUP を足す (印のあるサブメニュー 0x21B も)。
+- MF_BYCOMMAND は区切りも番号で見つけ、位置の順にサブメニューの中を先に探す (番号 0 の DeleteMenu は入れ子の区切りを消す)。
+- CheckMenuItem は区切りとサブメニューの項目にも印をつけ、前の印 (8 か 0) を返す。MF_GRAYED は見ない。無い項目は -1 (エラーは
+  変えない)、メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。
+- EnableMenuItem は灰色と選べないを旗のとおりにし (MF_ENABLED は両方外す)、前の二つの和を返す。MF_CHECKED は見ない。
+- AppendMenuA: MF_STRING と MF_GRAYED | MF_CHECKED は名前の項目、MF_SEPARATOR は灰色で選べない区切り (番号を持つ)、MF_POPUP は
+  サブメニュー。どれも TRUE で最後のエラーを変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
 
-## ComboBox の中の Edit と FindWindowExA (guest/comboedit.golden、808、2026-12-20)
+## 大きさのある題名つきのポップアップの ShowWindow(SW_SHOW) (guest/showpoparea.golden、808、2026-12-21)
 
-- FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
-- 中の Edit は番号 0x3E9、クラス Edit、様式 0x50000380、拡張の様式 0、題は空、ComboBox の中の (3, 3) から右に SM_CXVSCROLL と 3、下に 3 を残す。
-- ダイアログを開くと msctf.dll と uxtheme.dll が読み込まれる (開く前は読み込まれていない)。
+- 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。
+- WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
+- 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
+- CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
 
 ## 太い枠の重なるウィンドウのシステムメニューと枠を変える SetWindowPos (guest/sysmenuthick.golden、808、2026-12-20)
 
@@ -80,24 +122,10 @@
 - ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
 - ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
 
-## 題名の欄のアイコンを尋ねる一度 (guest/dragaccept.golden、808、2026-12-20)
+## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
 
-- 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
-- 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
-- DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
-
-## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
-
-- GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
-
-## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)
-
-- ShowCursor の表示の数は 808 では -1 から始まる (最初の ShowCursor(FALSE) は -2)。CI の Windows は 0 から (マウスの有無で変わる)。ゲストは最初の数からの差だけを比べる。bShow で 1 ずつ増減し、新しい数を返す。最後のエラーは変えない。
-- 題名の欄のある親の無いウィンドウは、隠れたままでも CreateWindowExA の直後に WM_DWMNCRENDERINGCHANGED (wParam 1) を取り出せる (見せたときや動かしたときではない)。
-- 隠れた重なるウィンドウ (0x02CA0000) の MoveWindow(TRUE): WM_WINDOWPOSCHANGING (旗 0x14、後ろの窓 NULL) の既定の処理が WM_GETMINMAXINFO を送る。長方形が今と同じなら、それで終えて TRUE (最後のエラーは変えない)。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C、後ろの窓 NULL)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE をこの順に送る) を送る。最初の MoveWindow はその後で WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送り、プロセスで最初ならその前に最後のエラーを 0 にする。2 度目に違う長方形へ動かすときは WM_GETICON を送らず、最後のエラーも変えない。
-- メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの ShowWindow(SW_SHOWDEFAULT) は、メニューの行のあるウィンドウ (guest/showframed.golden) と同じ列から WM_UAHINITMENU を除いたもの。WM_NCACTIVATE の既定の処理が WM_GETICON を三つ送る (ウィンドウで最初の尋ね)。答えは 0、最後のエラーは 0。
-- 808 の IME の振る舞い (WM_IME_SETCONTEXT が WM_IME_NOTIFY を送らず、WM_SETFOCUS・WM_NCPAINT・WM_ERASEBKGND で最後のエラーが 2) は CI の Windows と違うので、golden は CI の振る舞い (他の golden と同じ) に合わせた。
-- MoveWindow(0x1234, ..) は 808 の他のプロセスのウィンドウを指したかもしれない (Windows は HWND の下の 16 ビットで引く) ので golden に入れていない。
+- ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
+- 子の GetMenu は子の番号 (ダイアログの項目の番号、見える子 0x67・隠れた子 0x6a) を返す。
 
 ## 様式 0 の重なるウィンドウ・親の無い STATIC・CallWindowProcA・CharPrevA (guest/ovlzero・ovlstatic・oncecharprev.golden、808、2026-12-21)
 
@@ -114,11 +142,6 @@
 - WM_PAINT を取り出した後に同じ引数でもう一度 (pos2・pos3。今の長方形と同じ) 呼ぶと WM_WINDOWPOSCHANGING (同じ値、旗 4) だけを送って TRUE。最後のエラーは呼ぶ前の値のまま (0 にしない)。
 - 808 では WM_SETFOCUS の入口のエラーが 2 (IME の違い)。golden は CI の形 (6) に置き換えた。
 
-## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
-
-- SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
-- 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
-
 ## 道具のポップアップと有効にせずに見せる SetWindowPos (guest/toolpopup.golden、808、2026-12-21、体験版 b502)
 
 - 隠れた大きさ 0 のポップアップ (様式 0x80000000、拡張 WS_EX_TOOLWINDOW) は枠が無く、作る間に届くのは WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE。読み返す様式は 0x84000000 (WS_CLIPSIBLINGS が付く)、拡張は 0x80 のまま。
@@ -126,38 +149,15 @@
 - 見えているウィンドウにもう一度呼ぶと WM_WINDOWPOSCHANGING だけで、最後のエラーは前のまま。
 - 見えるポップアップを壊すと WM_UAHDESTROYWINDOW、WM_WINDOWPOSCHANGING (0x97)、WM_WINDOWPOSCHANGED (0x20001897)、WM_DESTROY、WM_NCDESTROY。活性のウィンドウを壊した後の GetActiveWindow は NULL。
 
-## スクリーンセーバーの設定 (guest/spisaver.golden、808、2026-12-21、体験版 b502)
-
-- SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE) は fWinIni 0 から 3 のどれでも TRUE で 0 を書く。最後のエラーは、プロセスで最初の呼び出しだけ 0、後は前のまま。受け手が NULL なら FALSE と ERROR_NOACCESS。
-- SPI_SETSCREENSAVEACTIVE (uiParam 0・1、fWinIni 0・SPIF_SENDCHANGE) は TRUE で最後のエラーを変えず、読む値は 0 のまま (1 を渡しても変わらない)。このスレッドの隠れたトップレベルのウィンドウには何も届かない。
-
 ## 隠れたフォームの RedrawWindow・WM_SETFONT・大きさと位置の変更 (guest/flatsb.golden、808、2026-12-21、体験版 b502)
 
 - 隠れたウィンドウへの RedrawWindow (0x485、RDW_UPDATENOW 付き) は何も送らず TRUE、最後のエラーは変えない。
 - DefWindowProcA の WM_SETFONT と WM_GETFONT は 0 (書体を覚えない)。
 - 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
 - GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。
-## BeginPaint を呼ばない EndPaint と、描き直しを済ませない WM_PAINT (guest/endstray・enddisp.golden、808、2026-12-21、体験版 0b71)
 
-- EndPaint の PAINTSTRUCT の hdc が NULL なら TRUE で、最後のエラーは ERROR_DC_NOT_FOUND (1425)。更新の領域は残り、次の UpdateWindow がまた WM_PAINT を送る。
-- もう返した DC の EndPaint は TRUE で最後のエラーを変えない。GetDC の DC を渡しても TRUE で、その DC を返す (後の ReleaseDC は最後のエラーを変えずに 0)。
-- WM_PAINT の手続きが BeginPaint も DefWindowProcA も呼ばずに戻ると、DispatchMessageA と UpdateWindow は、消去を求められていれば続けて WM_ERASEBKGND を一度送る。更新の領域は残って次の WM_PAINT が来るが、消去はもう来ない。WM_ERASEBKGND が 0 を返したら、後の BeginPaint の fErase が 1。DispatchMessageA の答えは WM_PAINT の手続きの結果のまま。
+## 題名の欄のアイコンを尋ねる一度 (guest/dragaccept.golden、808、2026-12-20)
 
-## InvalidateRect の hWnd が NULL (guest/invalall.golden、808、2026-12-21、体験版 0b71)
-
-- TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
-
-## クラスの様式の読み書き (guest/classstyle.golden、808、2026-12-21、体験版 0b71)
-
-- GetClassLongA(GCL_STYLE) は登録した様式。SetClassLongA(GCL_STYLE) は前の様式を返し、同じクラスの他のウィンドウと GetClassInfoA にすぐ見える。どちらも最後のエラーを変えない。CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の組だけを測った。
-
-## wvsprintfA (guest/wvsprintf.golden、808、2026-12-21、体験版 0b71)
-
-- 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
-
-## 大きさのある題名つきのポップアップの ShowWindow(SW_SHOW) (guest/showpoparea.golden、808、2026-12-21)
-
-- 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。
-- WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
-- 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
-- CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
+- 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
+- 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
+- DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
