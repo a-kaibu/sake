@@ -20,6 +20,8 @@ IMPORT BOOL WINAPI DeleteFileA(const char *name);
 
 #define MARK 1234u
 #define FRAMES 2000
+/* 途中で止める音の長さ (1 秒)。遅い機械でも、止める命令が終わりより先に届く。 */
+#define LONG_FRAMES 8000
 
 static WORD heard;
 static DWORD notices;
@@ -141,7 +143,7 @@ static void send_wide(const char *command, UINT size) {
 }
 
 static void write_wave(const char *name, WORD channels, DWORD rate, WORD bits, DWORD frames) {
-    static BYTE file[44 + FRAMES * 4];
+    static BYTE file[44 + LONG_FRAMES * 4];
     DWORD *words = (DWORD *)(void *)file;
     WORD *halves = (WORD *)(void *)file;
     WORD align = (WORD)(channels * bits / 8);
@@ -245,6 +247,7 @@ void entry(void) {
     window = CreateWindowExA(0, "mciwave", "", 0, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
     write_wave("mciwave1.wav", 1, 8000, 8, FRAMES);
     write_wave("mciwave2.wav", 2, 22050, 16, FRAMES);
+    write_wave("mciwave3.wav", 1, 8000, 8, LONG_FRAMES);
     send("open mciwave1.wav type waveaudio alias se", NULL);
     send("open mciwave1.wav type waveaudio alias se", NULL);
     statuses();
@@ -276,34 +279,36 @@ void entry(void) {
     send("play se from 0 to 1000 wait", NULL);
     send("play se from 0 notify", window);
     pump(200);
-    send("play se from 0 notify", window);
-    send("play se from 0 notify", window);
+    send("open mciwave3.wav type waveaudio alias long", NULL);
+    send("play long from 0 notify", window);
+    send("play long from 0 notify", window);
     pump(200);
     pump(200);
-    send("play se from 0 notify", window);
-    send("stop se", NULL);
+    send("play long from 0 notify", window);
+    send("stop long", NULL);
     pump(200);
-    send("status se mode", NULL);
-    send("play se from 0", NULL);
-    send("pause se", NULL);
-    send("status se mode", NULL);
-    send("pause se", NULL);
-    send("resume se", NULL);
-    send("status se mode", NULL);
-    send("stop se", NULL);
-    send("resume se", NULL);
-    send("stop se notify", window);
+    send("status long mode", NULL);
+    send("play long from 0", NULL);
+    send("pause long", NULL);
+    send("status long mode", NULL);
+    send("pause long", NULL);
+    send("resume long", NULL);
+    send("status long mode", NULL);
+    send("stop long", NULL);
+    send("resume long", NULL);
+    send("stop long notify", window);
     pump(200);
-    send("pause se", NULL);
-    send("status se mode", NULL);
+    send("pause long", NULL);
+    send("status long mode", NULL);
     send("play se from 0 notify", window);
     send("play se from 0 to 1000", NULL);
     pump(200);
-    send("play se from 0 notify", window);
-    send("seek se to 10", NULL);
+    send("play long from 0 notify", window);
+    send("seek long to 10", NULL);
     pump(200);
-    send("status se mode", NULL);
-    send("status se position", NULL);
+    send("status long mode", NULL);
+    send("status long position", NULL);
+    send("close long", NULL);
     send("play se from 0 notify", window);
     send("seek se to 1000", NULL);
     pump(200);
@@ -460,13 +465,16 @@ void entry(void) {
     params[0] = (DWORD)window;
     command("play.notify", device, 0x806, 1, params, 0, 0);
     pump(200);
+    command("close.short", device, 0x804, 0, NULL, 0, 0);
+    command("close.closed", device, 0x804, 0, NULL, 0, 0);
+    send("open mciwave3.wav type waveaudio alias long", NULL);
+    device = mciGetDeviceIDA("long");
     params[0] = (DWORD)window;
     params[1] = 0;
     params[2] = 0;
     command("play.closed", device, 0x806, 5, params, 0, 0);
     command("close.wide", device, 0x804, 0, NULL, 0, 1);
     pump(200);
-    command("close.closed", device, 0x804, 0, NULL, 0, 0);
     params[0] = 0;
     params[1] = 0;
     params[2] = 522;

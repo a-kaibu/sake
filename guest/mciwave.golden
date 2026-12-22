@@ -37,34 +37,36 @@ mciwave: start
 [play se from 0 to 1000 wait] result=0x0000011a error=0x00000000 answer=
 [play se from 0 notify] result=0x00000000 error=0x00000000 answer=
  notify=0x00000001 device=0x00000001
-[play se from 0 notify] result=0x00000000 error=0x00000000 answer=
-[play se from 0 notify] result=0x00000000 error=0x00000000 answer=
- notify=0x00000004 device=0x00000001
- notify=0x00000001 device=0x00000001
-[play se from 0 notify] result=0x00000000 error=0x00000000 answer=
-[stop se] result=0x00000000 error=0x00000000 answer=
- notify=0x00000004 device=0x00000001
-[status se mode] result=0x00000000 error=0x00000000 answer=stopped
-[play se from 0] result=0x00000000 error=0x00000000 answer=
-[pause se] result=0x00000000 error=0x00000000 answer=
-[status se mode] result=0x00000000 error=0x00000000 answer=paused
-[pause se] result=0x00000000 error=0x00000000 answer=
-[resume se] result=0x00000000 error=0x00000000 answer=
-[status se mode] result=0x00000000 error=0x00000000 answer=playing
-[stop se] result=0x00000000 error=0x00000000 answer=
-[resume se] result=0x0000012e error=0x00000000 answer=
-[stop se notify] result=0x00000000 error=0x00000000 answer=
- notify=0x00000001 device=0x00000001
-[pause se] result=0x0000012e error=0x00000000 answer=
-[status se mode] result=0x00000000 error=0x00000000 answer=stopped
+[open mciwave3.wav type waveaudio alias long] result=0x00000000 error=0x00000000 answer=2
+[play long from 0 notify] result=0x00000000 error=0x00000000 answer=
+[play long from 0 notify] result=0x00000000 error=0x00000000 answer=
+ notify=0x00000004 device=0x00000002
+ notify=0x00000001 device=0x00000002
+[play long from 0 notify] result=0x00000000 error=0x00000000 answer=
+[stop long] result=0x00000000 error=0x00000000 answer=
+ notify=0x00000004 device=0x00000002
+[status long mode] result=0x00000000 error=0x00000000 answer=stopped
+[play long from 0] result=0x00000000 error=0x00000000 answer=
+[pause long] result=0x00000000 error=0x00000000 answer=
+[status long mode] result=0x00000000 error=0x00000000 answer=paused
+[pause long] result=0x00000000 error=0x00000000 answer=
+[resume long] result=0x00000000 error=0x00000000 answer=
+[status long mode] result=0x00000000 error=0x00000000 answer=playing
+[stop long] result=0x00000000 error=0x00000000 answer=
+[resume long] result=0x0000012e error=0x00000000 answer=
+[stop long notify] result=0x00000000 error=0x00000000 answer=
+ notify=0x00000001 device=0x00000002
+[pause long] result=0x0000012e error=0x00000000 answer=
+[status long mode] result=0x00000000 error=0x00000000 answer=stopped
 [play se from 0 notify] result=0x00000000 error=0x00000000 answer=
 [play se from 0 to 1000] result=0x0000011a error=0x00000000 answer=
  notify=0x00000001 device=0x00000001
-[play se from 0 notify] result=0x00000000 error=0x00000000 answer=
-[seek se to 10] result=0x00000000 error=0x00000000 answer=
- notify=0x00000004 device=0x00000001
-[status se mode] result=0x00000000 error=0x00000000 answer=stopped
-[status se position] result=0x00000000 error=0x00000000 answer=10
+[play long from 0 notify] result=0x00000000 error=0x00000000 answer=
+[seek long to 10] result=0x00000000 error=0x00000000 answer=
+ notify=0x00000004 device=0x00000002
+[status long mode] result=0x00000000 error=0x00000000 answer=stopped
+[status long position] result=0x00000000 error=0x00000000 answer=10
+[close long] result=0x00000000 error=0x00000000 answer=
 [play se from 0 notify] result=0x00000000 error=0x00000000 answer=
 [seek se to 1000] result=0x0000011a error=0x00000000 answer=
  notify=0x00000001 device=0x00000001
@@ -287,10 +289,12 @@ bogus=0x00000105 error=0x00000000
 no.device=0x00000101 error=0x000004d2
 play.notify=0x00000000 error=0x00000000
  notify=0x00000001 device=0x00000001
+close.short=0x00000000 error=0x00000000
+close.closed=0x00000101 error=0x000004d2
+[open mciwave3.wav type waveaudio alias long] result=0x00000000 error=0x00000000 answer=1
 play.closed=0x00000000 error=0x00000000
 close.wide=0x00000000 error=0x00000000
  notify=0x00000004 device=0x00000001
-close.closed=0x00000101 error=0x000004d2
 open.typeid=0x00000000 error=0x00000000 params=0x00000000,0x00000001
 close=0x00000000 error=0x00000000
 open.typename=0x00000000 error=0x00000000 params=0x00000000,0x00000001

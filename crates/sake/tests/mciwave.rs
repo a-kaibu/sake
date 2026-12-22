@@ -15,7 +15,7 @@ mod mciwave {
         "[status se position] result=0x00000107 error=0x000004d2 answer=",
         "[set se time format frames] result=0x00000107 error=0x000004d2 answer=",
         "[play se from 0 notify] result=0x0000012c error=0x000004d2 answer=",
-        "[stop se notify] result=0x0000012c error=0x000004d2 answer=",
+        "[stop long notify] result=0x0000012c error=0x000004d2 answer=",
         "[play se repeat] result=0x00000107 error=0x000004d2 answer=",
         "[play] result=0x00000124 error=0x000004d2 answer=",
         "W[open mciwave2.wav type waveaudio alias second] result=0x00000146 error=0x00000000 answer= ends=0...................",
