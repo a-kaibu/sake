@@ -79,7 +79,7 @@ clipboard_places_in_order	4	任意の違う二つの形式と任意の問い
 clipboard_replaces_the_same_format	3	任意の形式と二つの手
 clipboard_sources_are_placed	1	文字の形式の有無の全ての組と作る形式
 clipboard_text_formats_round_trip	1	任意の番号
-clipboard_text_is_terminated	7	5 バイトまでの任意の中身と形式
+clipboard_text_is_terminated	7	任意の 4 バイトと形式
 clipboard_viewer_is_the_last_set	1	任意の窓 (NULL を含む)
 clipboard_wide_names_are_ascii	4	任意の 2 語の名前
 close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ
@@ -209,7 +209,33 @@ d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
 d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
-d3dx_blob_answers	1	任意の番地と長さ
+d3dcompiler_bindings	29	割り当ての記録の任意の 8 語
+d3dcompiler_blob_contents	2	任意の番地の一つの ID3DBlob と、引く番地
+d3dcompiler_blob_interfaces	17	任意の IID
+d3dcompiler_blob_refusals	1	任意の大きさと出力先
+d3dcompiler_body_entries	7	表の任意の先頭と u16 の全ての番号
+d3dcompiler_body_words	13	12 バイトの任意の中身と、任意の位置
+d3dcompiler_chunk_ends	1	任意の位置と大きさ
+d3dcompiler_error_results	1	任意の Win32 のエラー
+d3dcompiler_global_flags	1	任意の宣言の語
+d3dcompiler_heads	5	任意の頭の 8 語と大きさ
+d3dcompiler_interface_slots	1	任意の始まり・大きさ・番号
+d3dcompiler_levels	1	任意の版の語・9 の代の語・機能の旗
+d3dcompiler_looks	6	任意の旗
+d3dcompiler_nibbles	1	任意の語
+d3dcompiler_part_numbers	5	任意の番号
+d3dcompiler_pixel_names	21	SV_Target の全ての大文字と小文字の組
+d3dcompiler_preprocess_scan	8	4 バイトまでの任意の中身
+d3dcompiler_preprocess_sealed	6	任意の 4 バイト
+d3dcompiler_preprocess_values	8	3 桁の任意の数字と、任意の二つの 32 ビットの値と 6 個の演算子
+d3dcompiler_programs	21	20 バイトまでの全ての本体
+d3dcompiler_reflection_interfaces	17	任意の IID
+d3dcompiler_reflection_names	4	任意の 2 バイトの名前三つ
+d3dcompiler_signature_sizes	4	任意の数と大きさ
+d3dcompiler_statistics_order	38	統計の区画の任意の 37 語
+d3dcompiler_strip_flags	5	任意の旗と印
+d3dcompiler_type_relations	5	三つの型の任意の記録の位置
+d3dcompiler_words	5	3 語の任意の並びと任意の長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
 d3dx_lanes	17	任意の 16 語の行列
@@ -342,6 +368,8 @@ dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
 dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
+dxbc_parts_stand_where_the_header_says	17	4 バイトと 3 バイトの二つの部分の、任意の名前と中身
+dxbc_words_keep_the_bytes	17	任意の 7 バイト
 dxgi_chain_descriptions	1	説明の 12 語の全ての値
 dxgi_chain_formats	1	全ての 32 ビットの形の番号
 dxgi_every_object_is_an_unknown	1	オブジェクトの全ての形と、名前のある全ての IID
@@ -423,7 +451,7 @@ folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 font_list_shows	1	一覧の選び方の二つと、面が有るかの両方
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
-full_path_parts	6	upper の全ての単位と、inner_len・last_len の長さ 4 までの全ての列。
+full_path_parts	6	任意の単位と、4 単位までの任意の部分
 gdi_batch_step	1	GdiSetBatchLimit: 1 から 20 の任意の今の数と、任意の 32 ビットの引数
 gdi_bitmap_dimension	9	任意の大きさと、覚えていないとき
 gdi_bitmap_format	1	CreateBitmap の形式: 任意の 32 ビットの planes とビット数

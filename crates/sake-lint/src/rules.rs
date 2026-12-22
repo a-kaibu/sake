@@ -382,6 +382,7 @@ pub const RULES: &[Rule] = &[
     names::RULE,
     crate::geom_types::RULE,
     crate::oracle_tests::RULE,
+    crate::one_blob::RULE,
     crate::path_grid::RULE,
     crate::ported::RULE,
     crate::rounding::RULE,

@@ -140,6 +140,8 @@ mod guards;
 mod joins;
 mod loops;
 mod lending;
+mod picks;
+mod slices;
 mod lines;
 mod opaque;
 mod twice;
@@ -365,6 +367,8 @@ fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     joins::check(path, text, report);
     opaque::check(path, text, report);
     carried::check(path, text, report);
+    picks::check(path, text, report);
+    slices::check(path, text, report);
 }
 
 /// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。

@@ -1,0 +1,588 @@
+length 0 8876086c kept
+length 1 8876086c kept
+length 2 8876086c kept
+length 3 8876086c kept
+length 4 8876086c kept
+length 5 8876086c kept
+length 6 8876086c kept
+length 7 8876086c kept
+length 8 8876086c kept
+length 9 8876086c kept
+length a 8876086c kept
+length b 8876086c kept
+length c 8876086c kept
+length d 8876086c kept
+length e 8876086c kept
+length f 8876086c kept
+length 10 8876086c kept
+length 11 8876086c kept
+length 12 8876086c kept
+length 13 8876086c kept
+length 14 8876086c kept
+length 15 8876086c kept
+length 16 8876086c kept
+length 17 8876086c kept
+length 18 8876086c kept
+length 19 8876086c kept
+length 1a 8876086c kept
+length 1b 8876086c kept
+length 1c 8876086c kept
+length 1d 8876086c kept
+length 1e 8876086c kept
+length 1f 8876086c kept
+length 20 8876086c kept
+length 21 8876086c kept
+length 22 8876086c kept
+length 23 8876086c kept
+length 24 8876086c kept
+length 25 8876086c kept
+length 26 8876086c kept
+length 27 8876086c kept
+length 28 8876086c kept
+length 29 8876086c kept
+length 2a 8876086c kept
+length 2b 8876086c kept
+length 2c 8876086c kept
+length 2d 8876086c kept
+length 2e 8876086c kept
+length 2f 8876086c kept
+length 30 8876086c kept
+length 31 8876086c kept
+length 32 8876086c kept
+length 33 8876086c kept
+length 34 8876086c kept
+length 35 8876086c kept
+length 36 8876086c kept
+length 37 8876086c kept
+length 38 8876086c kept
+length 39 8876086c kept
+length 3a 8876086c kept
+length 3b 8876086c kept
+length 3c 8876086c kept
+length 3d 8876086c kept
+length 3e 8876086c kept
+length 3f 8876086c kept
+length 40 8876086c kept
+length 41 8876086c kept
+length 42 8876086c kept
+length 43 8876086c kept
+length 44 8876086c kept
+length 45 8876086c kept
+length 46 8876086c kept
+length 47 8876086c kept
+length 48 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 SHDR@38+8:22
+length 49 8876086c kept
+length 4a 8876086c kept
+length 4b 8876086c kept
+length 4c 8876086c kept
+word 0 get 8876086c kept
+word 0 strip 8876086c kept
+word 0 set 8876086c kept
+word 1 get 80004005 kept
+word 1 strip 80004005 kept
+word 1 set 80004005 kept
+word 2 get 80004005 kept
+word 2 strip 80004005 kept
+word 2 set 80004005 kept
+word 3 get 80004005 kept
+word 3 strip 80004005 kept
+word 3 set 80004005 kept
+word 4 get 80004005 kept
+word 4 strip 80004005 kept
+word 4 set 80004005 kept
+word 5 get 8876086c kept
+word 5 strip 8876086c kept
+word 5 set 8876086c kept
+word 6 get 8876086c kept
+word 6 strip 8876086c kept
+word 6 set 8876086c kept
+word 7 get 8876086c kept
+word 7 strip 8876086c kept
+word 7 set 8876086c kept
+word 8 get 8876086c kept
+word 8 strip 8876086c kept
+word 8 set 8876086c kept
+word 9 get 8876086c kept
+word 9 strip 8876086c kept
+word 9 set 8876086c kept
+word a get 80004005 kept
+word a strip 80004005 kept
+word a set 80004005 kept
+word b get 8876086c kept
+word b strip 8876086c kept
+word b set 8876086c kept
+word c get 80004005 kept
+word c strip 80004005 kept
+word c set 80004005 kept
+word d get 80004005 kept
+word d strip 80004005 kept
+word d set 80004005 kept
+word e get 80004005 kept
+word e strip 80004005 kept
+word e set 80004005 kept
+word f get 80004005 kept
+word f strip 80004005 kept
+word f set 80004005 kept
+word 10 get 80004005 kept
+word 10 strip 80004005 kept
+word 10 set 80004005 kept
+word 11 get 80004005 kept
+word 11 strip 80004005 kept
+word 11 set 80004005 kept
+count 0 get 80004005 kept
+count 0 strip 0 size=20 box v=1 total=20 sum=1
+count 0 set 0 size=30 box v=1 total=30 sum=1 PRIV@24+4:61
+count 1 get 8876086c kept
+count 1 strip 8876086c kept
+count 1 set 8876086c kept
+count 3 get 8876086c kept
+count 3 strip 8876086c kept
+count 3 set 8876086c kept
+count 3ff00000 get 8876086c kept
+count 3ff00000 strip 8876086c kept
+count 3ff00000 set 8876086c kept
+count 40000000 get 8876086c kept
+count 40000000 strip 8876086c kept
+count 40000000 set 8876086c kept
+count ffffffff get 8876086c kept
+count ffffffff strip 8876086c kept
+count ffffffff set 8876086c kept
+chunks 0 total 1c 8876086c kept
+chunks 0 total 1d 8876086c kept
+chunks 0 total 1e 8876086c kept
+chunks 0 total 1f 8876086c kept
+chunks 0 total 20 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 21 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 22 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 23 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 24 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 25 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 26 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 27 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 28 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 29 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2a 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2b 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2c 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2d 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2e 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 2f 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 30 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 31 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 32 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 33 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 34 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 35 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 36 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 37 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 38 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 39 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 3a 0 size=20 box v=1 total=20 sum=1
+chunks 0 total 3b 0 size=20 box v=1 total=20 sum=1
+chunks 1 total 1c 8876086c kept
+chunks 1 total 1d 8876086c kept
+chunks 1 total 1e 8876086c kept
+chunks 1 total 1f 8876086c kept
+chunks 1 total 20 8876086c kept
+chunks 1 total 21 8876086c kept
+chunks 1 total 22 8876086c kept
+chunks 1 total 23 8876086c kept
+chunks 1 total 24 8876086c kept
+chunks 1 total 25 8876086c kept
+chunks 1 total 26 8876086c kept
+chunks 1 total 27 8876086c kept
+chunks 1 total 28 8876086c kept
+chunks 1 total 29 8876086c kept
+chunks 1 total 2a 8876086c kept
+chunks 1 total 2b 8876086c kept
+chunks 1 total 2c 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 2d 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 2e 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 2f 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 30 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 31 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 32 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 33 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 34 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 35 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 36 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 37 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 38 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 39 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 3a 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 1 total 3b 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+chunks 2 total 1c 8876086c kept
+chunks 2 total 1d 8876086c kept
+chunks 2 total 1e 8876086c kept
+chunks 2 total 1f 8876086c kept
+chunks 2 total 20 8876086c kept
+chunks 2 total 21 8876086c kept
+chunks 2 total 22 8876086c kept
+chunks 2 total 23 8876086c kept
+chunks 2 total 24 8876086c kept
+chunks 2 total 25 8876086c kept
+chunks 2 total 26 8876086c kept
+chunks 2 total 27 8876086c kept
+chunks 2 total 28 8876086c kept
+chunks 2 total 29 8876086c kept
+chunks 2 total 2a 8876086c kept
+chunks 2 total 2b 8876086c kept
+chunks 2 total 2c 8876086c kept
+chunks 2 total 2d 8876086c kept
+chunks 2 total 2e 8876086c kept
+chunks 2 total 2f 8876086c kept
+chunks 2 total 30 8876086c kept
+chunks 2 total 31 8876086c kept
+chunks 2 total 32 8876086c kept
+chunks 2 total 33 8876086c kept
+chunks 2 total 34 8876086c kept
+chunks 2 total 35 8876086c kept
+chunks 2 total 36 8876086c kept
+chunks 2 total 37 8876086c kept
+chunks 2 total 38 0 size=38 box v=1 total=38 sum=1 ISGN@28+0 SHDR@30+0
+chunks 2 total 39 0 size=38 box v=1 total=38 sum=1 ISGN@28+0 SHDR@30+0
+chunks 2 total 3a 0 size=38 box v=1 total=38 sum=1 ISGN@28+0 SHDR@30+0
+chunks 2 total 3b 0 size=38 box v=1 total=38 sum=1 ISGN@28+0 SHDR@30+0
+first 4 last 6 0 size=42 box v=1 total=42 sum=1 ISGN@28+4:11 SHDR@34+6:22
+first 4 last 7 0 size=43 box v=1 total=43 sum=1 ISGN@28+4:11 SHDR@34+7:22
+first 4 last 8 0 size=44 box v=1 total=44 sum=1 ISGN@28+4:11 SHDR@34+8:22
+first 4 last 9 0 size=45 box v=1 total=45 sum=1 ISGN@28+4:11 SHDR@34+9:22
+first 4 last a 8876086c kept
+first 4 last b 8876086c kept
+first 4 last c 8876086c kept
+first 4 last d 8876086c kept
+first 1 last 6 0 size=3f box v=1 total=3f sum=1 ISGN@28+1:11 SHDR@31+6:22
+first 1 last 7 0 size=40 box v=1 total=40 sum=1 ISGN@28+1:11 SHDR@31+7:22
+first 1 last 8 0 size=41 box v=1 total=41 sum=1 ISGN@28+1:11 SHDR@31+8:22
+first 1 last 9 0 size=42 box v=1 total=42 sum=1 ISGN@28+1:11 SHDR@31+9:22
+first 1 last a 8876086c kept
+first 1 last b 8876086c kept
+first 1 last c 8876086c kept
+first 1 last d 8876086c kept
+first 2 last 6 0 size=40 box v=1 total=40 sum=1 ISGN@28+2:11 SHDR@32+6:22
+first 2 last 7 0 size=41 box v=1 total=41 sum=1 ISGN@28+2:11 SHDR@32+7:22
+first 2 last 8 0 size=42 box v=1 total=42 sum=1 ISGN@28+2:11 SHDR@32+8:22
+first 2 last 9 0 size=43 box v=1 total=43 sum=1 ISGN@28+2:11 SHDR@32+9:22
+first 2 last a 8876086c kept
+first 2 last b 8876086c kept
+first 2 last c 8876086c kept
+first 2 last d 8876086c kept
+first 3 last 6 0 size=41 box v=1 total=41 sum=1 ISGN@28+3:11 SHDR@33+6:22
+first 3 last 7 0 size=42 box v=1 total=42 sum=1 ISGN@28+3:11 SHDR@33+7:22
+first 3 last 8 0 size=43 box v=1 total=43 sum=1 ISGN@28+3:11 SHDR@33+8:22
+first 3 last 9 0 size=44 box v=1 total=44 sum=1 ISGN@28+3:11 SHDR@33+9:22
+first 3 last a 8876086c kept
+first 3 last b 8876086c kept
+first 3 last c 8876086c kept
+first 3 last d 8876086c kept
+first 0 second at 2f 8876086c kept
+first 0 second at 30 0 size=3c box v=1 total=3c sum=1 ISGN@28+0 SHDR@30+4:19
+first 0 second at 31 8876086c kept
+first 0 second at 32 8876086c kept
+first 0 second at 33 8876086c kept
+first 0 second at 34 8876086c kept
+first 0 second at 35 8876086c kept
+first 0 second at 36 8876086c kept
+first 0 second at 37 8876086c kept
+first 1 second at 2f 8876086c kept
+first 1 second at 30 8876086c kept
+first 1 second at 31 0 size=3d box v=1 total=3d sum=1 ISGN@28+1:11 SHDR@31+4:1a
+first 1 second at 32 8876086c kept
+first 1 second at 33 8876086c kept
+first 1 second at 34 8876086c kept
+first 1 second at 35 8876086c kept
+first 1 second at 36 8876086c kept
+first 1 second at 37 8876086c kept
+first 2 second at 2f 8876086c kept
+first 2 second at 30 8876086c kept
+first 2 second at 31 8876086c kept
+first 2 second at 32 0 size=3e box v=1 total=3e sum=1 ISGN@28+2:11 SHDR@32+4:1b
+first 2 second at 33 8876086c kept
+first 2 second at 34 8876086c kept
+first 2 second at 35 8876086c kept
+first 2 second at 36 8876086c kept
+first 2 second at 37 8876086c kept
+first 3 second at 2f 8876086c kept
+first 3 second at 30 8876086c kept
+first 3 second at 31 8876086c kept
+first 3 second at 32 8876086c kept
+first 3 second at 33 0 size=3f box v=1 total=3f sum=1 ISGN@28+3:11 SHDR@33+4:1c
+first 3 second at 34 8876086c kept
+first 3 second at 35 8876086c kept
+first 3 second at 36 8876086c kept
+first 3 second at 37 8876086c kept
+first 4 second at 2f 8876086c kept
+first 4 second at 30 8876086c kept
+first 4 second at 31 8876086c kept
+first 4 second at 32 8876086c kept
+first 4 second at 33 8876086c kept
+first 4 second at 34 0 size=40 box v=1 total=40 sum=1 ISGN@28+4:11 SHDR@34+4:1d
+first 4 second at 35 8876086c kept
+first 4 second at 36 8876086c kept
+first 4 second at 37 8876086c kept
+first 5 second at 2f 8876086c kept
+first 5 second at 30 8876086c kept
+first 5 second at 31 8876086c kept
+first 5 second at 32 8876086c kept
+first 5 second at 33 8876086c kept
+first 5 second at 34 8876086c kept
+first 5 second at 35 0 size=41 box v=1 total=41 sum=1 ISGN@28+5:11 SHDR@35+4:1e
+first 5 second at 36 8876086c kept
+first 5 second at 37 8876086c kept
+only at 20 8876086c kept
+only at 21 8876086c kept
+only at 22 8876086c kept
+only at 23 8876086c kept
+only at 24 0 size=3c box v=1 total=3c sum=1 ISGN@24+10:11
+only at 25 8876086c kept
+only at 26 8876086c kept
+only at 27 8876086c kept
+only at 28 8876086c kept
+only at 29 8876086c kept
+only at 2a 8876086c kept
+only at 2b 8876086c kept
+last 7ffffff0 8876086c kept
+first 7ffffff0 8876086c kept
+last 80000000 8876086c kept
+first 80000000 8876086c kept
+last ffffff00 8876086c kept
+first ffffff00 8876086c kept
+last fffffff0 8876086c kept
+first fffffff0 8876086c kept
+last fffffff6 8876086c kept
+first fffffff6 8876086c kept
+last fffffff7 8876086c kept
+first fffffff7 8876086c kept
+last fffffff8 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+first fffffff8 8876086c kept
+last fffffff9 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+first fffffff9 8876086c kept
+last ffffffff 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+first ffffffff 8876086c kept
+replace the wrapped 0 size=44 box v=1 total=44 sum=1 ISGN@28+8:11 PRIV@38+4:61
+strip the wrapped 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+back to 20 8876086c kept
+sum 1 get 80004005 kept
+sum 1 strip 80004005 kept
+sum 1 set 80004005 kept
+sum 1 in 80004005 kept
+sum 1 out 80004005 kept
+sum 1 in_out 80004005 kept
+sum 1 debug 80004005 kept
+sum 2 get 80004005 kept
+sum 2 strip 80004005 kept
+sum 2 set 80004005 kept
+sum 2 in 80004005 kept
+sum 2 out 80004005 kept
+sum 2 in_out 80004005 kept
+sum 2 debug 80004005 kept
+sum 3 get 80004005 kept
+sum 3 strip 80004005 kept
+sum 3 set 80004005 kept
+sum 3 in 80004005 kept
+sum 3 out 80004005 kept
+sum 3 in_out 80004005 kept
+sum 3 debug 80004005 kept
+sum 4 get 80004005 kept
+sum 4 strip 80004005 kept
+sum 4 set 80004005 kept
+sum 4 in 80004005 kept
+sum 4 out 80004005 kept
+sum 4 in_out 80004005 kept
+sum 4 debug 80004005 kept
+sum, part 0 flags 0 get 80004005 kept
+sum, part 0 flags 0 set 8876086c kept
+sum, part 0 flags 1 get 8876086c kept
+sum, part 0 flags 1 set 8876086c kept
+sum, part 1 flags 0 get 80004005 kept
+sum, part 1 flags 0 set 8876086c kept
+sum, part 1 flags 1 get 8876086c kept
+sum, part 1 flags 1 set 8876086c kept
+sum, part a flags 0 get 80004005 kept
+sum, part a flags 0 set 80004005 kept
+sum, part a flags 1 get 8876086c kept
+sum, part a flags 1 set 8876086c kept
+sum, part 7fff flags 0 get 80004005 kept
+sum, part 7fff flags 0 set 8876086c kept
+sum, part 7fff flags 1 get 8876086c kept
+sum, part 7fff flags 1 set 8876086c kept
+sum, no content 8876086c kept
+sum, bad content 80004005 kept
+get good, out 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+get good, null out 8876086c kept
+get good, bad out raised=c0000005 write=1
+get missing, out 80004005 kept
+get missing, null out 8876086c kept
+get missing, bad out 80004005 kept
+get broken, out 8876086c kept
+get broken, null out 8876086c kept
+get broken, bad out 8876086c kept
+get null, out 8876086c kept
+get null, null out 8876086c kept
+get null, bad out 8876086c kept
+get bad, out raised=c0000005 write=0
+get bad, null out 8876086c kept
+get bad, bad out raised=c0000005 write=0
+get bad, short, out 8876086c kept
+get bad, short, null out 8876086c kept
+get bad, short, bad out 8876086c kept
+strip good, out 0 size=70 box v=1 total=70 sum=1 ISGN@30+8:11 SHDR@40+8:22 SDBG@50+8:33 OSGN@60+8:44
+strip good, null out 80004005 kept
+strip good, bad out raised=c0000005 write=1
+strip missing, out 0 size=34 box v=1 total=34 sum=1 SHDR@24+8:11
+strip missing, null out 80004005 kept
+strip missing, bad out raised=c0000005 write=1
+strip broken, out 8876086c kept
+strip broken, null out 80004005 kept
+strip broken, bad out 8876086c kept
+strip null, out 8876086c kept
+strip null, null out 80004005 kept
+strip null, bad out 8876086c kept
+strip bad, out raised=c0000005 write=0
+strip bad, null out 80004005 kept
+strip bad, bad out raised=c0000005 write=0
+strip bad, short, out 8876086c kept
+strip bad, short, null out 80004005 kept
+strip bad, short, bad out 8876086c kept
+set good, out 0 size=80 box v=1 total=80 sum=1 ISGN@34+8:11 SHDR@44+8:22 SDBG@54+8:33 OSGN@64+8:44 PRIV@74+4:61
+set good, null out 8876086c kept
+set good, bad out raised=c0000005 write=1
+set missing, out 0 size=44 box v=1 total=44 sum=1 SHDR@28+8:11 PRIV@38+4:61
+set missing, null out 8876086c kept
+set missing, bad out raised=c0000005 write=1
+set broken, out 8876086c kept
+set broken, null out 8876086c kept
+set broken, bad out 8876086c kept
+set null, out 8876086c kept
+set null, null out 8876086c kept
+set null, bad out 8876086c kept
+set bad, out raised=c0000005 write=0
+set bad, null out 8876086c kept
+set bad, bad out raised=c0000005 write=0
+set bad, short, out 8876086c kept
+set bad, short, null out 8876086c kept
+set bad, short, bad out 8876086c kept
+in good, out 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+in good, null out 8876086c kept
+in good, bad out raised=c0000005 write=1
+in missing, out 80004005 kept
+in missing, null out 8876086c kept
+in missing, bad out 80004005 kept
+in broken, out 8876086c kept
+in broken, null out 8876086c kept
+in broken, bad out 8876086c kept
+in null, out 8876086c kept
+in null, null out 8876086c kept
+in null, bad out 8876086c kept
+in bad, out raised=c0000005 write=0
+in bad, null out 8876086c kept
+in bad, bad out raised=c0000005 write=0
+in bad, short, out 8876086c kept
+in bad, short, null out 8876086c kept
+in bad, short, bad out 8876086c kept
+out good, out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:44
+out good, null out 8876086c kept
+out good, bad out raised=c0000005 write=1
+out missing, out 80004005 kept
+out missing, null out 8876086c kept
+out missing, bad out 80004005 kept
+out broken, out 8876086c kept
+out broken, null out 8876086c kept
+out broken, bad out 8876086c kept
+out null, out 8876086c kept
+out null, null out 8876086c kept
+out null, bad out 8876086c kept
+out bad, out raised=c0000005 write=0
+out bad, null out 8876086c kept
+out bad, bad out raised=c0000005 write=0
+out bad, short, out 8876086c kept
+out bad, short, null out 8876086c kept
+out bad, short, bad out 8876086c kept
+in_out good, out 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 OSGN@38+8:44
+in_out good, null out 8876086c kept
+in_out good, bad out raised=c0000005 write=1
+in_out missing, out 80004005 kept
+in_out missing, null out 8876086c kept
+in_out missing, bad out 80004005 kept
+in_out broken, out 8876086c kept
+in_out broken, null out 8876086c kept
+in_out broken, bad out 8876086c kept
+in_out null, out 8876086c kept
+in_out null, null out 8876086c kept
+in_out null, bad out 8876086c kept
+in_out bad, out raised=c0000005 write=0
+in_out bad, null out 8876086c kept
+in_out bad, bad out raised=c0000005 write=0
+in_out bad, short, out 8876086c kept
+in_out bad, short, null out 8876086c kept
+in_out bad, short, bad out 8876086c kept
+debug good, out 0 size=8 raw 33.34.35.36 37.38.39.3a
+debug good, null out 8876086c kept
+debug good, bad out raised=c0000005 write=1
+debug missing, out 80004005 kept
+debug missing, null out 8876086c kept
+debug missing, bad out 80004005 kept
+debug broken, out 8876086c kept
+debug broken, null out 8876086c kept
+debug broken, bad out 8876086c kept
+debug null, out 8876086c kept
+debug null, null out 8876086c kept
+debug null, bad out 8876086c kept
+debug bad, out raised=c0000005 write=0
+debug bad, null out 8876086c kept
+debug bad, bad out raised=c0000005 write=0
+debug bad, short, out 8876086c kept
+debug bad, short, null out 8876086c kept
+debug bad, short, bad out 8876086c kept
+content 0 size 0 8876086c kept
+content 0 size 4 0 size=58 box v=1 total=58 sum=1 ISGN@2c+8:11 SHDR@3c+8:22 PRIV@4c+4:61
+content 1 size 0 8876086c kept
+content 1 size 4 8876086c kept
+content 2 size 0 8876086c kept
+content 2 size 4 raised=c0000005 write=0
+edge 48 at 0 value 0 get 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+edge 48 at 0 value 0 strip 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 SHDR@38+8:22
+edge 48 at 3c value 9 get 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+edge 48 at 3c value 9 strip raised=c0000005 write=0
+edge 20 at 0 value 0 get raised=c0000005 write=0
+edge 20 at 0 value 0 strip raised=c0000005 write=0
+edge 20 at 1c value 1000 get 8876086c kept
+edge 20 at 1c value 1000 strip 8876086c kept
+edge 20 at 1c value 40000001 get raised=c0000005 write=0
+edge 20 at 1c value 40000001 strip raised=c0000005 write=0
+edge 24 at 20 value 26 get raised=c0000005 write=0
+edge 24 at 20 value 26 strip raised=c0000005 write=0
+edge 28 at 0 value 0 get raised=c0000005 write=0
+edge 28 at 0 value 0 strip raised=c0000005 write=0
+edge 28 at 20 value 24 get raised=c0000005 write=0
+edge 28 at 20 value 24 strip raised=c0000005 write=0
+edge 2c at 20 value 26 get raised=c0000005 write=0
+edge 2c at 20 value 26 strip raised=c0000005 write=0
+edge 30 at 20 value 26 get 8876086c kept
+edge 30 at 20 value 26 strip 8876086c kept
+edge 30 at 2c value 100 get 8876086c kept
+edge 30 at 2c value 100 strip 8876086c kept
+edge 30 at 24 value 40 get raised=c0000005 write=0
+edge 30 at 24 value 40 strip raised=c0000005 write=0
+edge 40 at 0 value 0 get raised=c0000005 write=0
+edge 40 at 0 value 0 strip raised=c0000005 write=0
+edge 42 at 24 value 39 get 8876086c kept
+edge 42 at 24 value 39 strip 8876086c kept
+edge 40 at 3c value 100 get 8876086c kept
+edge 40 at 3c value 100 strip 8876086c kept
+edge 40 at 24 value 41 get 8876086c kept
+edge 40 at 24 value 41 strip 8876086c kept
+edge 44 at 4 value 0 get raised=c0000005 write=0
+edge 44 at 4 value 0 strip raised=c0000005 write=0
+offset 0 get 0 size=31 box v=1 total=31 sum=1 ISGN@24+5:11
+offset 0 strip 0 size=45 box v=1 total=45 sum=1 ISGN@28+5:11 SHDR@35+8:22
+offset 0 set 0 size=55 box v=1 total=55 sum=1 ISGN@2c+5:11 SHDR@39+8:22 PRIV@49+4:61
+offset 1 get 0 size=31 box v=1 total=31 sum=1 ISGN@24+5:11
+offset 1 strip 0 size=45 box v=1 total=45 sum=1 ISGN@28+5:11 SHDR@35+8:22
+offset 1 set 0 size=55 box v=1 total=55 sum=1 ISGN@2c+5:11 SHDR@39+8:22 PRIV@49+4:61
+offset 2 get 0 size=31 box v=1 total=31 sum=1 ISGN@24+5:11
+offset 2 strip 0 size=45 box v=1 total=45 sum=1 ISGN@28+5:11 SHDR@35+8:22
+offset 2 set 0 size=55 box v=1 total=55 sum=1 ISGN@2c+5:11 SHDR@39+8:22 PRIV@49+4:61
+offset 3 get 0 size=31 box v=1 total=31 sum=1 ISGN@24+5:11
+offset 3 strip 0 size=45 box v=1 total=45 sum=1 ISGN@28+5:11 SHDR@35+8:22
+offset 3 set 0 size=55 box v=1 total=55 sum=1 ISGN@2c+5:11 SHDR@39+8:22 PRIV@49+4:61
