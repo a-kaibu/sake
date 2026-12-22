@@ -16,6 +16,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - shell: pwsh
+        run: scripts/ci/d3dx9.ps1
       - run: |
           for name in $(cat probe/run.txt); do
             SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out

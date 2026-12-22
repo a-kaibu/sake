@@ -92,10 +92,12 @@ static void query_null(const char *name, const DWORD *iid, void **to) {
     Registration frame;
     asked_iid = iid;
     asked_out = to;
+    made = KEPT;
     text(name);
     if (attempt(&frame, on_raise, ask) == 0) {
         field(" ", now.result);
     }
+    text(made == KEPT ? " kept" : made == NULL ? " null" : " found");
     end_row();
 }
 
