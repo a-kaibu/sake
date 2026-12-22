@@ -3095,6 +3095,11 @@ about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所
 golden = true
 
 [[guest]]
+name = "d3d8placed"
+about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
 golden = true

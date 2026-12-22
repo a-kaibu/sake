@@ -285,6 +285,7 @@ fixed3d_bytes_return	5	任意の 8 ビットの段と 1 から 8 の桁数と、
 fixed3d_depths	1	任意の 32 ビットのビット列
 fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
 fixed3d_layouts	10	任意の 32 ビットの頂点の形
+fixed3d_pairs	1	全ての画素の番号と、描く先の始まりの組
 fixed3d_pieces	74	五つの番号の並びと、全ての形
 fixed3d_products	1	任意の 8 ビットの値と割合
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
