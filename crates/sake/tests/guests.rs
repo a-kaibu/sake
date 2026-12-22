@@ -136,6 +136,12 @@ fn fontsubst_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontsubst"), Ok(()));
 }
 
+/// `guest/shelldlg.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn shelldlg_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("shelldlg"), Ok(()));
+}
+
 /// `guest/fontw.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn fontw_matches_japanese_windows() {

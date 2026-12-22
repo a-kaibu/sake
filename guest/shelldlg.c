@@ -1,12 +1,11 @@
 /*
  * 日本語版 Windows (932) の DS_SHELLFONT のダイアログの書体 MS Shell Dlg 2 の行の寸法と、ダイアログの大きさ (体験版 4907 の起動メニューは
- * DIALOGEX の FONT 8, "MS Shell Dlg", 400, 0, 1 の 275x108)。日本語の字は MS UI Gothic から来るので、同じ大きさの MS UI Gothic で何画素
- * ずらして描いたものと同じかを調べる (shift)。ダイアログは見せず、WM_INITDIALOG の中で終える。
+ * DIALOGEX の FONT 8, "MS Shell Dlg", 400, 0, 1 の 275x108)。日本語の字を引く MS UI Gothic の大きさは guest/shelllink.c が調べる。
+ * ダイアログは見せず、WM_INITDIALOG の中で終える。
  */
 #include "out.h"
 #include "gdi.h"
 #include "user.h"
-#include "canvas.h"
 
 typedef struct {
     LONG height, ascent, descent, internal, external, ave, max, weight, overhang, aspect_x, aspect_y;
@@ -16,21 +15,17 @@ typedef struct {
 IMPORT HGDIOBJ WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
 IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, TEXTMETRICA *metrics);
 IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, void *size);
-IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, const char *s, int len);
-IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
-IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 IMPORT LRESULT WINAPI DialogBoxParamA(HINSTANCE instance, const char *name, HWND owner, LRESULT(WINAPI *proc)(HWND, UINT, WPARAM, LPARAM), LPARAM value);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI EndDialog(HWND dialog, LRESULT value);
 IMPORT BOOL WINAPI MapDialogRect(HWND dialog, RECT *rect);
 
-#define TRANSPARENT 1
 #define WM_INITDIALOG 0x0110
 
 /* 起動メニュー */
 static const char MENU[] = "\x8b\x4e\x93\xae\x83\x81\x83\x6a\x83\x85\x81\x5b";
 
-static CANVAS paper;
+static HDC paper;
 
 static void field(const char *name, DWORD value) {
     put(" ");
@@ -39,25 +34,35 @@ static void field(const char *name, DWORD value) {
     put_hex(value);
 }
 
-/* 選んだフォントで MENU を高さ y に描いた画素の要約。 */
-static DWORD drawn(int y) {
-    wash(&paper, 0);
-    TextOutA(paper.dc, 5, y, MENU, sizeof MENU - 1);
-    return digest(&paper);
+/* 選んだフォントの、文字 first から last までの一字ずつの幅を、一字 2 桁の 16 進で書く。 */
+static void widths(const char *name, int first, int last) {
+    static const char DIGITS[] = "0123456789abcdef";
+    char digits[3] = {0, 0, 0};
+    int code;
+    put(" ");
+    put(name);
+    put("=");
+    for (code = first; code <= last; code++) {
+        char text = (char)code;
+        LONG size[2] = {0, 0};
+        GetTextExtentPoint32A(paper, &text, 1, size);
+        digits[0] = DIGITS[size[0] >> 4 & 15];
+        digits[1] = DIGITS[size[0] & 15];
+        put(digits);
+    }
 }
 
-/* 高さ height・太さ weight の MS Shell Dlg 2 の寸法と、MENU の幅・高さ、MS UI Gothic とのずれ。 */
+/* 高さ height (lfHeight)・太さ weight の MS Shell Dlg 2 の寸法と、英字の幅、MENU の幅と高さ。 */
 static void row(int height, int weight) {
+    static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     HGDIOBJ font = CreateFontA(height, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
-    HGDIOBJ gothic = CreateFontA(height, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS UI Gothic");
-    HGDIOBJ old = SelectObject(paper.dc, font);
+    HGDIOBJ old = SelectObject(paper, font);
     TEXTMETRICA metrics;
-    LONG size[2] = {0, 0};
-    DWORD picture;
-    int shift;
-    GetTextMetricsA(paper.dc, &metrics);
-    GetTextExtentPoint32A(paper.dc, MENU, sizeof MENU - 1, size);
-    picture = drawn(10);
+    LONG letters[2] = {0, 0};
+    LONG menu[2] = {0, 0};
+    GetTextMetricsA(paper, &metrics);
+    GetTextExtentPoint32A(paper, LETTERS, sizeof LETTERS - 1, letters);
+    GetTextExtentPoint32A(paper, MENU, sizeof MENU - 1, menu);
     put("row");
     field("asked", (DWORD)height);
     field("weight", (DWORD)metrics.weight);
@@ -65,16 +70,19 @@ static void row(int height, int weight) {
     field("ascent", (DWORD)metrics.ascent);
     field("internal", (DWORD)metrics.internal);
     field("external", (DWORD)metrics.external);
-    field("cx", (DWORD)size[0]);
-    field("cy", (DWORD)size[1]);
-    SelectObject(paper.dc, gothic);
-    for (shift = -8; shift <= 8 && drawn(10 + shift) != picture; shift++) {
-    }
-    field("shift", (DWORD)shift);
-    put("\r\n");
-    SelectObject(paper.dc, old);
+    field("ave", (DWORD)metrics.ave);
+    field("max", (DWORD)metrics.max);
+    field("chars", (DWORD)metrics.first << 24 | (DWORD)metrics.last << 16 | (DWORD)metrics.def << 8 | metrics.brk);
+    field("pitch", metrics.pitch);
+    field("charset", metrics.charset);
+    field("letters", (DWORD)letters[0]);
+    field("cx", (DWORD)menu[0]);
+    field("cy", (DWORD)menu[1]);
+    widths("ascii", 0x20, 0x7E);
+    widths("kana", 0xA1, 0xDF);
+    SelectObject(paper, old);
     DeleteObject(font);
-    DeleteObject(gothic);
+    put("\r\n");
 }
 
 static LRESULT WINAPI proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -104,15 +112,12 @@ void entry(void) {
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shelldlg: start\r\n");
-    paper = canvas(400, 80, 32);
-    if (paper.bits == NULL) {
-        ExitProcess(1);
-    }
-    SetTextColor(paper.dc, RGB(255, 255, 255));
-    SetBkMode(paper.dc, TRANSPARENT);
-    for (i = 8; i <= 32; i++) {
-        row(-i, 400);
-        row(-i, 700);
+    paper = CreateCompatibleDC(NULL);
+    for (i = -32; i <= 39; i++) {
+        if (i <= -8 || i >= 10) {
+            row(i, 400);
+            row(i, 700);
+        }
     }
     for (i = 0; i < (int)(sizeof DIALOGS / sizeof DIALOGS[0]); i++) {
         DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[i], NULL, proc, (LPARAM)DIALOGS[i]);

@@ -47,6 +47,8 @@ mod trials_store;
 mod rewrites;
 mod deadlines;
 mod quiet;
+mod font_substitutes;
+mod frame_era;
 mod teb_offsets;
 mod listed;
 mod outputs;

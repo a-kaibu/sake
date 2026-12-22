@@ -327,7 +327,7 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         let code_page = ctx.core().code_page;
         let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
-        let chars = system::wide_chars(m.char_range, m.charset, code_page).ok_or_else(unmeasured)?;
+        let chars = system::wide_chars(m.char_range.ok_or_else(unmeasured)?, m.charset, code_page).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [0, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(ctx, API, out, &bytes);
     }

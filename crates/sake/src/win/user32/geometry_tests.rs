@@ -208,6 +208,12 @@ fn exhaustive_adjust_window_styles_before_six() {
 }
 
 /// `era` での全ての様式の枠を、WS_CAPTION だけの枠の幅を `captioned` として確かめる。
+///
+/// # 契約
+/// - 後: 全ての様式の枠が Windows 実機で測った幅
+///
+/// 篩型で絞らない: 幅はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(frame::FrameEra, i64))]
 fn adjust_window_styles(era: frame::FrameEra, captioned: i64) {
     let frames: [(u32, i64); 8] = [(0, 0), (0x40, 3), (0x80, 1), (0xc0, captioned), (4, 7), (0x44, 8), (0x84, 8), (0xc4, 8)];
     let rects = [

@@ -4017,6 +4017,11 @@ kani = "clipboard_listeners_are_a_set"
 domain = "任意の二つの窓"
 
 [[check]]
+apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx", "user32!CreateWindowExA", "user32!DefWindowProcA", "user32!DialogBoxParamA"]
+clauses = []
+kani = "user_frame_era_versions"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
@@ -4525,6 +4530,11 @@ apis = ["user32!GetSystemMetrics", "user32!EnumDisplaySettingsA"]
 clauses = []
 kani = "user_screen_metrics_follow_the_screen"
 domain = "画面の大きさと、画面に付いて動く番号。全ての番号。測った表を除く"
+
+[[check]]
+apis = ["user32!GetSystemMetrics", "user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_frame_era_metrics"
 
 [[check]]
 apis = ["user32!GetSystemMetrics"]

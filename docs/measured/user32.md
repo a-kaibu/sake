@@ -476,6 +476,14 @@
 - `&` は次の文字の下線の印で幅が無い (`&A` は 8、`A&B` は `AB` と同じ 15、終わりの `&` と `&` だけの名前は 0)。`&&` は `&` を一つ描く (幅 10)。`A&&&B` は A・&・B の 25、`A& B` は空白だけを足した 18。
 - タブには幅が無い (`A` タブ `B` は 15)。
 
+## 枠の太さと実行ファイルの版 (guest/framever・framever400・spi400・delphiapp400・movewin400.golden、CI と 808、2026-12-22、体験版 0e23・2037)
+
+- 枠の太さは、プロセスの実行ファイルのサブシステムの版で決まる (ウィンドウのクラスの hInstance の版は使わない)。4.0・4.10・5.0・5.01・5.02・
+  5.10 は互いに同じ、6.0・6.1・6.2 も互いに同じ。コンソールと GUI の違いは無い。3.10 はどちらとも違うので断る。
+- 6.0 より古い版: 太い枠の無い題名つきの枠は 3 (上は 26)、SM_CXFRAME・SM_CYFRAME は 8、SM_CXPADDEDBORDER は 0、NONCLIENTMETRICS の
+  iBorderWidth は 5 で iPaddedBorderWidth は 0、WM_GETMINMAXINFO の枠は 3。
+- 6.0 から: 同じ枠は 8 (上は 31)、SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER は 4。
+
 ## 様式 0 の重なるウィンドウ・親の無い STATIC・CallWindowProcA・CharPrevA (guest/ovlzero・ovlstatic・oncecharprev.golden、808、2026-12-21)
 
 - CreateWindowExA の様式 0 (WS_OVERLAPPED) の重なるウィンドウは WS_CAPTION | WS_CLIPSIBLINGS (0x04C00000)、拡張の様式 WS_EX_WINDOWEDGE になる。大きさ 0 は WM_GETMINMAXINFO の ptMinTrackSize (136x39) に広がり、WM_NCCALCSIZE の既定の処理のクライアントは高さ 0 (8, 31)-(128, 31)。WM_GETMINMAXINFO の最大の大きさは画面に依るので、golden は既定のホストの画面 (1024x768) の値に替えた。

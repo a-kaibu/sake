@@ -1672,8 +1672,15 @@ exit = 42
 
 [[guest]]
 name = "shelldlg"
-about = "DS_SHELLFONT のダイアログの書体 MS Shell Dlg 2 の行の寸法とダイアログの大きさを日本語版 Windows (932) と比べるゲスト (`guest/shelldlg.c`、資源は `guest/shelldlg.rc`)。"
+about = "DS_SHELLFONT のダイアログの書体 MS Shell Dlg 2 の行の寸法と一字ずつの幅とダイアログの大きさを日本語版 Windows (932) と比べるゲスト (`guest/shelldlg.c`、資源は `guest/shelldlg.rc`)。"
 exit = 42
+
+[[guest]]
+name = "shelllink"
+about = "MS Shell Dlg 2 が日本語の字を引く MS UI Gothic の大きさを実機で測るゲスト (`guest/shelllink.c`)。"
+golden = true
+own = true
+measured_only = true
 
 [[guest]]
 name = "fontw"

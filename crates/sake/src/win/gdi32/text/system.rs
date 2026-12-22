@@ -5,6 +5,7 @@
 //! 太字の合成の寸法と画素は CI の Windows (guest/textsys.golden) で測った。斜体の合成と、測っていない形の面は `SystemError` で断る。
 
 use super::bytecode::Ppem;
+use self::shell::ShellFont;
 use super::cleartype::{self, Image};
 use super::font::Font;
 use super::strike::{Dots, StrikeError};
@@ -35,6 +36,8 @@ pub enum Choice {
     Named,
     /// 頼んだ名前がレジストリの FontSubstitutes の別名。
     Substituted,
+    /// 頼んだ名前が、寸法は Tahoma で日本語の字をこの面につなぐ別名 MS Shell Dlg 2 ([`shell::ShellFont`])。
+    Shell,
     /// 頼んだ名前の面が無く、文字集合で選んだ。
     Mapped,
 }
@@ -79,8 +82,8 @@ pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, E
 /// 日本語版の機械のレジストリの FontSubstitutes: 別名 (大文字) と、それが指す面の名前 (大文字)。
 ///
 /// MS Shell Dlg は日本語版 Windows 実機の値 (guest/fontsubst.ja-golden)。MS Shell Dlg 2 は、実機の値の Tahoma が sake の機械のフォントに
-/// 無いので、実機が Tahoma に無い日本語の字を引く先 (FontLink の SystemLink の初め) の MS UI Gothic を指す。
-const SUBSTITUTES_JAPANESE: [(&str, &str); 2] = [("MS SHELL DLG", "MS UI GOTHIC"), ("MS SHELL DLG 2", "MS UI GOTHIC")];
+/// 無いので、実機が Tahoma に無い日本語の字を引く先 (FontLink の SystemLink の初め) の MS UI Gothic を指し、寸法は [`shell::ShellFont`] が決める。
+const SUBSTITUTES_JAPANESE: [(&str, &str, Choice); 2] = [("MS SHELL DLG", "MS UI GOTHIC", Choice::Substituted), ("MS SHELL DLG 2", "MS UI GOTHIC", Choice::Shell)];
 
 /// 名前の無いときに面を選ぶ、論理フォントの欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,8 +131,8 @@ pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: Cod
     match code_page {
         CodePage::Western => named(files, &want).map(|at| of(at, Choice::Named)),
         CodePage::Japanese => {
-            if let Some((_, to)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())) {
-                return target(to).map(|at| of(at, Choice::Substituted));
+            if let Some((_, to, choice)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _, _)| want.iter().copied().eq(alias.encode_utf16())) {
+                return target(to).map(|at| of(at, *choice));
             }
             if let Some(at) = named(files, &want) {
                 return Some(of(at, Choice::Named));
@@ -183,8 +186,8 @@ pub struct Metrics {
     pub pitch_and_family: u8,
     /// tmCharSet ([`charset`])。
     pub charset: u8,
-    /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
-    pub char_range: CharRange,
+    /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。TEXTMETRICW を測っていない MS Shell Dlg 2 は `None`。
+    pub char_range: Option<CharRange>,
 }
 
 /// FW_BOLD: 太字を合成したフォントの tmWeight。
@@ -362,12 +365,14 @@ pub(super) struct Sized<'a> {
     pub(super) size: Ppem,
     /// 太字を合成するか。
     pub(super) bold: bool,
+    /// 行と英字の寸法がこの面のものでない書体の、その寸法。
+    pub(super) shell: Option<&'static ShellFont>,
 }
 
 /// 論理フォント `logical` の面と大きさ。
 ///
 /// # 契約
-/// - 拒む: 面が無い (`NoFace`)、斜体 (`Styled`)、[`bold`] の拒む太さか太さ 400 でない面の太字か、傾きか、[`across`] の拒む幅 (`Unmeasured`)、[`ppem`] の拒む高さ (`Unsized`)
+/// - 拒む: 面が無い (`NoFace`)、斜体 (`Styled`)、[`bold`] の拒む太さか太さ 400 でない面の太字か、傾きか、[`across`] の拒む幅か、幅を頼んだ MS Shell Dlg 2 か、[`ShellFont::of`] の拒む高さ (`Unmeasured`)、[`ppem`] の拒む高さ (`Unsized`)
 /// - 後: 面と、em の画素の数と、太字を合成するか @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
@@ -382,9 +387,18 @@ pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -
     if logical.is_turned() {
         return Err(SystemError::Unmeasured);
     }
-    let tall = ppem(logical.effective_height(), face.line_is_em()).ok_or(SystemError::Unsized)?;
+    let height = logical.effective_height();
+    let (tall, shell) = match at.choice {
+        // 幅を頼んだものは測っていない。
+        Choice::Shell if logical.width() != 0 => return Err(SystemError::Unmeasured),
+        Choice::Shell => {
+            let shell = ShellFont::of(height, bold)?;
+            (shell.linked, Some(shell))
+        }
+        Choice::Named | Choice::Substituted | Choice::Mapped => (ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?, None),
+    };
     let wide = across(logical.width(), tall, face.average_width, face.upm).ok_or(SystemError::Unmeasured)?;
-    Ok(Sized { file, face, code_page: at.code_page, size: Ppem { wide, tall }, bold })
+    Ok(Sized { file, face, code_page: at.code_page, size: Ppem { wide, tall }, bold, shell })
 }
 
 /// 横の em の画素の数: 論理フォントの幅 `width` が 0 なら縦 `y` と同じ、正なら平均の幅が `width` 画素になる大きさ。
@@ -409,12 +423,15 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 面の対応 (cmap) に無ければ `MissingGlyph`、[`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、LTSH の無い可変の幅の面は `Unmeasured`
-    /// - 後: cmap のグリフの番号と、その送り幅。可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests glyphdense_matches_japanese_windows)
+    /// - 後: cmap のグリフの番号と、その送り幅。MS Shell Dlg 2 の英字は [`ShellFont::letter`]。可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests glyphdense_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<(u16, i32), SystemError>)]
     pub(super) fn placed(&self, code: u32) -> Result<(u16, i32), SystemError> {
         let glyph = self.glyph(code)?;
+        if let Some(width) = self.shell.and_then(|shell| shell.letter(code)) {
+            return Ok((glyph, width));
+        }
         if self.instructed(glyph)? {
             return Ok((glyph, self.designed(glyph)?));
         }
@@ -518,11 +535,14 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `Unsized`
-    /// - 後: usWinAscent と usWinDescent の [`scaled`] @test(sake::guests textsys::the_default_host_matches_windows)
+    /// - 後: usWinAscent と usWinDescent の [`scaled`]、MS Shell Dlg 2 は [`ShellFont`] の値 @test(sake::guests textsys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 寸法はどの値でも (溢れは断る)
     #[flux_rs::spec(fn(&Self) -> Result<(i32, i32), SystemError>)]
     fn rows(&self) -> Result<(i32, i32), SystemError> {
+        if let Some(shell) = self.shell {
+            return Ok((shell.ascent, shell.descent));
+        }
         let above = u32::from(self.face.win_ascent);
         let below = self.face.win_line.checked_sub(above).ok_or(SystemError::Unsized)?;
         let rows = |units: u32| scaled(units, self.size.tall, self.face.upm).ok_or(SystemError::Unsized);
@@ -820,6 +840,21 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
     let ppem = i32::try_from(sized.size.tall).map_err(|_| SystemError::Unsized)?;
     let (ascent, descent) = sized.rows()?;
     let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
+    if let Some(shell) = sized.shell {
+        return Ok(Metrics {
+            height,
+            ascent,
+            descent,
+            internal: shell.internal,
+            average: shell.average,
+            maximum: shell.maximum,
+            weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
+            chars: ShellFont::CHARS,
+            pitch_and_family: ShellFont::PITCH,
+            charset,
+            char_range: None,
+        });
+    }
     let average = sized.widened(units(i32::from(found.average_width))?, None)?;
     let maximum = sized.widened(units(found.box_width)?, None)?;
     Ok(Metrics {
@@ -833,7 +868,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         chars: chars(found.char_range, face.code_page).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, face.code_page).ok_or(SystemError::Unmeasured)?,
         charset,
-        char_range: found.char_range,
+        char_range: Some(found.char_range),
     })
 }
 
@@ -851,7 +886,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
 pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Vec<u8>, SystemError> {
     let found = face_of(files, face)?;
     let family = match (face.choice, face.code_page) {
-        (Choice::Substituted, _) => return Ok(logical.name().to_vec()),
+        (Choice::Substituted | Choice::Shell, _) => return Ok(logical.name().to_vec()),
         (Choice::Named | Choice::Mapped, CodePage::Japanese) => &found.japanese,
         (Choice::Named | Choice::Mapped, CodePage::Western) => &found.english,
     };
@@ -873,11 +908,12 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: boo
     match (choice, code_page, fixed) {
         (Choice::Named, CodePage::Japanese, true) => None,
         (Choice::Named, CodePage::Japanese, false) => Some(0x32),
-        (Choice::Substituted | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
+        (Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
     }
 }
 
 pub(super) mod bilevel;
+mod shell;
 
 #[cfg(test)]
 pub(super) mod tests;
