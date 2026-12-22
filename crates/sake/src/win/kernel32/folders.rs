@@ -13,7 +13,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, full_name, resolve, resolve_ending, resolve_wide, terminated};
-use crate::win::{Env, Reply, access_violation, state};
+use crate::win::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
@@ -53,19 +53,21 @@ const TEMP: &str = "Temp";
 /// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
 /// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
 const SYSTEM: &str = "system32";
+/// [`SYSTEM`] の、記憶域に置かれた綴り (guest/searchpath.golden の long [c:\windows\SYSTEM32])。
+const SYSTEM_STORED: &str = "System32";
 /// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
 const SYSTEM_WOW64: &str = "SysWOW64";
 
 /// 起動のときに C: にあるディレクトリ (記憶域の根からの部分。上のディレクトリも一緒に作る): Windows のディレクトリと、その下の一時の
 /// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
 /// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
-const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDOWS, SYSTEM_WOW64]];
+const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM_STORED], &[WINDOWS, SYSTEM_WOW64]];
 
 /// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
 ///
 /// # 契約
 /// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\system32` と `C:\\Windows\\SysWOW64` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\System32` と `C:\\Windows\\SysWOW64` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
@@ -519,6 +521,22 @@ pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, 
     }
 }
 
+/// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
+const IN_WINDOWS: &str = "twain_32.dll";
+
+/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`Windows::absent_dll`] の一覧) か。
+///
+/// # 契約
+/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
+pub(super) fn is_system_dll(path: &HostPath) -> bool {
+    let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
+    match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
+        ["windows", file] => *file == IN_WINDOWS,
+        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && Windows::absent_dll(file).is_none(),
+        _ => false,
+    }
+}
+
 /// # 契約
 /// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
 /// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*)。空の名前は 0 で ERROR_INVALID_NAME @test(sake::guests mmiowide::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
@@ -566,11 +584,11 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
 
 /// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
 /// 入れ物が先。名前のある欄で取り違えを防ぐ)。
-struct Out {
+pub(super) struct Out {
     /// 入れ物の番地。
-    buffer: u32,
+    pub(super) buffer: u32,
     /// 入れ物の大きさ (名前の文字の形の単位)。
-    size: u32,
+    pub(super) size: u32,
 }
 
 /// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
@@ -597,7 +615,7 @@ fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
-fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
+pub(super) fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
         return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }
@@ -825,4 +843,22 @@ fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End
     }
     ctx.dll_mut().current_dir = path;
     Ok(Reply::Return(TRUE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_system_dll;
+    use crate::host::HostPath;
+    use crate::text::Wtf8;
+
+    #[test]
+    fn system_dlls_live_in_their_directories() {
+        let path = |parts: &[&str]| HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+        for found in [&["Windows", "SYSTEM32", "Kernel32.DLL"][..], &["windows", "syswow64", "user32.dll"], &["Windows", "TWAIN_32.dll"]] {
+            assert!(is_system_dll(&path(found)), "{found:?}");
+        }
+        for absent in [&["Windows", "kernel32.dll"][..], &["Windows", "System32", "twain_32.dll"], &["Windows", "System32", "kernel32"], &["System32", "kernel32.dll"], &[]] {
+            assert!(!is_system_dll(&path(absent)), "{absent:?}");
+        }
+    }
 }

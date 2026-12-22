@@ -6971,6 +6971,20 @@ verified = ["volinfo.golden: drives.same_as_strings, drives.error, drives.has_c"
 
 [[api]]
 module = "kernel32"
+name = "GetLongPathNameA"
+contract = "在るファイルかディレクトリの、8.3 の形の部分を記憶域の綴りに直した名前を書いて長さを返す。入れ物が足りなければ何も書かずに終わりの 0 を含む長さ。最後のエラーは変えない。NULL の名前は 0 と ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND・ERROR_PATH_NOT_FOUND、使えない名前は ERROR_INVALID_NAME、区切りで終わるファイルは ERROR_DIRECTORY。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace"]
+verified = ["searchpath.golden: long"]
+
+[[api]]
+module = "kernel32"
+name = "GetLongPathNameW"
+contract = "在るファイルかディレクトリの、8.3 の形の部分を記憶域の綴りに直した名前を書いて長さを返す。入れ物が足りなければ何も書かずに終わりの 0 を含む長さ。最後のエラーは変えない。NULL の名前は 0 と ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND・ERROR_PATH_NOT_FOUND、使えない名前は ERROR_INVALID_NAME、区切りで終わるファイルは ERROR_DIRECTORY。"
+unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::UncOrDeviceNamespace"]
+verified = ["searchpath.golden: long"]
+
+[[api]]
+module = "kernel32"
 name = "GetModuleFileNameA"
 contract = "NULL と実行ファイルの基底は C:\\<名前> (既定の ANSI コードページのバイト)、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
 unsupported = ["Kernel32Case::ImportedTablePathUnmeasured"]
@@ -7140,6 +7154,20 @@ verified = ["procthr.golden: boost"]
 
 [[api]]
 module = "kernel32"
+name = "GetShortPathNameA"
+contract = "在るファイルかディレクトリの、書いたままの (8.3 の別名を作らないディスク)名前を書いて長さを返す。入れ物が足りなければ何も書かずに終わりの 0 を含む長さ。最後のエラーは変えない。NULL の名前は 0 と ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND・ERROR_PATH_NOT_FOUND、使えない名前は ERROR_INVALID_NAME、区切りで終わるファイルは ERROR_DIRECTORY。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace"]
+verified = ["searchpath.golden: short"]
+
+[[api]]
+module = "kernel32"
+name = "GetShortPathNameW"
+contract = "在るファイルかディレクトリの、書いたままの (8.3 の別名を作らないディスク)名前を書いて長さを返す。入れ物が足りなければ何も書かずに終わりの 0 を含む長さ。最後のエラーは変えない。NULL の名前は 0 と ERROR_INVALID_PARAMETER、無い名前は ERROR_FILE_NOT_FOUND・ERROR_PATH_NOT_FOUND、使えない名前は ERROR_INVALID_NAME、区切りで終わるファイルは ERROR_DIRECTORY。"
+unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::UncOrDeviceNamespace"]
+verified = ["searchpath.golden: short"]
+
+[[api]]
+module = "kernel32"
 name = "GetStartupInfoA"
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
@@ -7263,6 +7291,13 @@ name = "GetTempFileNameA"
 contract = "名前はディレクトリ (区切りで終わらなければ \\ を足す)・接頭辞の先頭の 3 文字・番号の 16 進の大文字 (0 を詰めない)・.tmp。0 でない番号は下位 16 ビットの名前を書いてその番号を返し、ファイルは作らず最後のエラーは変えない。番号 0 は GetTickCount の下位 16 ビットから、ファイルの無い最初の番号でファイルを作って閉じ、名前を書いてその番号を返し最後のエラーは 0 (0 は失敗の答えなので番号に使わない)。無いディレクトリは 0 と ERROR_DIRECTORY で名前を書かない。"
 unsupported = ["Kernel32Case::NonAsciiTempPrefix", "Kernel32Case::UnmeasuredTempDirectoryName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::EveryTempNameTaken", "Kernel32Case::TempNumberLowZero", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, prefix3.name, prefix_upper.name, missing_dir.ret, missing_dir.name, fresh.ret_in_ticks, fresh.name_hex, fresh2.next, fresh_missing.ret_in_ticks, windows.ret_in_ticks, windows.file"]
+
+[[api]]
+module = "kernel32"
+name = "GetTempFileNameW"
+contract = "GetTempFileNameA と同じ名前を UTF-16 で書く。無いディレクトリは 0 と ERROR_DIRECTORY で、渡したディレクトリの名前を書く。"
+unsupported = ["Kernel32Case::EveryTempNameTaken", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::TempNumberLowZero", "Kernel32Case::UnmeasuredTempDirectoryName"]
+verified = ["searchpath.golden: temporary"]
 
 [[api]]
 module = "kernel32"
@@ -7898,6 +7933,20 @@ verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.lo
 
 [[api]]
 module = "kernel32"
+name = "NeedCurrentDirectoryForExePathA"
+contract = "環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE、あれば名前が \\ を含むか。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::NullName", "Kernel32Case::SurrogateIn932Table"]
+verified = ["searchpath.golden: need"]
+
+[[api]]
+module = "kernel32"
+name = "NeedCurrentDirectoryForExePathW"
+contract = "環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE、あれば名前が \\ を含むか。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::NullName"]
+verified = ["searchpath.golden: need"]
+
+[[api]]
+module = "kernel32"
 name = "OpenEventA"
 contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND (OpenSemaphoreA と同じ)。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
@@ -8050,6 +8099,20 @@ name = "RtlUnwind"
 contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。連なりに無い行き先 (最初の登録より下) は、どのハンドラも巻き戻しで呼ばずに続けられない STATUS_INVALID_UNWIND_TARGET を上げる。渡された記録のフラグへ巻き戻しの印を書き足すので、読めない記録は読み込み、読めて書けない記録は書き込みの access violation (引数 1 と記録 + 4) を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
 unsupported = []
 verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame", "sehunwindro.golden: code, params, access, offset, unwinding", "sehbadtarget.golden: handler.code, handler.flags, handled", "sehframe.golden: unwound, saved.inside"]
+
+[[api]]
+module = "kernel32"
+name = "SearchPathA"
+contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。失敗と不足ではどの出力にも触らない。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::InvalidName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SearchTextTooLong", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+verified = ["searchpath.golden: search"]
+
+[[api]]
+module = "kernel32"
+name = "SearchPathW"
+contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。W 版は失敗と不足で名前の部分の番地を NULL にし、不足 (大きさ 0 を除く) と既定の並びでの失敗では空の名前を書く。"
+unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::SearchTextTooLong", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+verified = ["searchpath.golden: search"]
 
 [[api]]
 module = "kernel32"

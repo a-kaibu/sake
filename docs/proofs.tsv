@@ -390,6 +390,7 @@ report_values	1	任意の転送量と、結果の伝え方の全て
 resource_spans_stay_in_the_file	1	全てのファイルの長さ・区画の番号・数・幅
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
+searched_name_shapes	6	placed・undotted・trimmed: 4 単位までの全ての並び
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
@@ -408,6 +409,7 @@ shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身か
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
+short_name_shapes	15	short_shaped: 13 単位までの全ての並び
 sid_places	1	全ての部分の数と番号
 sid_text_bytes	3	全ての版・権限・二つの部分
 sid_text_digits	1	全ての単位

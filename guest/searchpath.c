@@ -29,6 +29,7 @@ IMPORT BOOL WINAPI NeedCurrentDirectoryForExePathW(const WCHAR *name);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *out);
 IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
+IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 
 #define MARK 1234u
 #define ROOM 600u
@@ -322,6 +323,9 @@ static void searches(void) {
     search("missing", "Long Directory\\inner file", ".text", 599);
     search("missing", "Long.x\\inner file", ".text", 599);
     search("NUL", "ab.tmp", NULL, 599);
+    search(".", "...", NULL, 599);
+    search(".", "ab.tmp. .", NULL, 599);
+    search("Long Directory\\...", "ab.tmp", NULL, 599);
     search(".", "NUL", NULL, 599);
     search(".", "nul", ".txt", 599);
     for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
@@ -351,7 +355,11 @@ static void temporary(LPCSTR directory, LPCSTR prefix, UINT unique) {
         put_value(" exists", GetFileAttributesA(text_a) != 0xFFFFFFFFu);
         DeleteFileA(text_a);
     } else {
-        show(result, error);
+        /* 答えは番号なので、名前の長さとして引かない。 */
+        put_value(" number", result);
+        put_value(" error", error);
+        put(" text=");
+        put_path(text_a[0] == '~' ? "~" : text_a);
     }
     put("\r\n");
 }
@@ -399,6 +407,12 @@ void entry(void) {
     temporary(".\\\\", "a|b", 9);
     temporary(".", "a.b", 0xFFFF0000u);
     executables();
+    /* 現在のディレクトリを探さないと決めた環境 (値は問わないかも見る)。 */
+    SetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", "1");
+    executables();
+    SetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", "0");
+    executables();
+    SetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL);
     DeleteFileA("Long Directory\\inner file.text");
     RemoveDirectoryA("Long Directory");
     DeleteFileA("Mixed Case Name.text");

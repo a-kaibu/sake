@@ -116,9 +116,11 @@ sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
+sake win::kernel32::folders::tests::system_dlls_live_in_their_directories
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::lookup::tests::extensions_join_undotted_names
 sake win::kernel32::lookup::tests::placed_names_are_not_searched
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden

@@ -1535,6 +1535,12 @@ kani = "drive_masks"
 domain = "任意の英大文字のドライブ"
 
 [[check]]
+apis = ["kernel32!GetLongPathNameA", "kernel32!GetLongPathNameW", "kernel32!GetShortPathNameA", "kernel32!GetShortPathNameW"]
+clauses = []
+kani = "short_name_shapes"
+domain = "8.3 の形の見分け方 (13 単位までの全ての名前)。短い形と綴りを直す所は guest/searchpath.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!GetModuleFileNameA", "kernel32!GetModuleHandleA", "kernel32!GetModuleHandleW"]
 clauses = []
 kani = "module_lookup_decisions"
@@ -1646,7 +1652,7 @@ kani = "processor_level_revision"
 domain = "GetSystemInfo の wProcessorLevel・wProcessorRevision の組み立て (全 u32 の署名)。構造体の他の欄と書き込みは guest/sysmisc.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetTempFileNameA"]
+apis = ["kernel32!GetTempFileNameA", "kernel32!GetTempFileNameW"]
 clauses = []
 kani = "temp_name_shape"
 domain = "GetTempFileNameA の名前の形"
@@ -1951,6 +1957,12 @@ apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
 domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!SearchPathA", "kernel32!SearchPathW", "kernel32!NeedCurrentDirectoryForExePathA", "kernel32!NeedCurrentDirectoryForExePathW"]
+clauses = []
+kani = "searched_name_shapes"
+domain = "探す名前の形 (4 単位までの全ての名前)。環境変数での答えは guest/searchpath.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]

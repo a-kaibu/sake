@@ -83,8 +83,8 @@ impl Settings {
     /// - 後: [`Habits::START`] の、優先度の上げ方だけをプロセスのものにした設定 @kani(thread_settings)
     ///
     /// 篩型で絞らない: 整数を受け取らず、設定を写すだけ
-    #[flux_rs::spec(fn(&Self) -> Habits)]
-    pub(in crate::win) const fn habits(&self) -> Habits {
+    #[flux_rs::spec(fn(Self) -> Habits)]
+    pub(in crate::win) const fn habits(self) -> Habits {
         Habits { boost_disabled: self.boost_disabled, ..Habits::START }
     }
 }
