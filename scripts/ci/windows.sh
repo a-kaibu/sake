@@ -58,12 +58,12 @@ run_native_timed() {
     done
 }
 
-# 一覧で gui より後のゲストの記録は、IME の状態の窓を出さない設定で測った。前のゲストの全てを動かさなくても同じ状態になるように、
+# 一覧で spi400 より後のゲストの記録は、IME の状態の窓を出さない設定で測った (spi と spi400 の記録は、まだ出す設定の 1)。前のゲストの全てを動かさなくても同じ状態になるように、
 # その初めの一つの前に切る (scripts/ci/ime_status.py)。
-after_gui=" $(sed -n '1,/^name = "gui"$/!s/^name = "\(.*\)"$/\1/p' guest/guests.toml | tr '\n' ' ')"
+after_spi=" $(sed -n '1,/^name = "spi400"$/!s/^name = "\(.*\)"$/\1/p' guest/guests.toml | tr '\n' ' ')"
 ime=shown
 settle_ime() {
-    if [ "$ime" = shown ] && [[ "$after_gui" == *" $1 "* ]]; then
+    if [ "$ime" = shown ] && [[ "$after_spi" == *" $1 "* ]]; then
         python -B scripts/ci/ime_status.py
         ime=hidden
     fi
