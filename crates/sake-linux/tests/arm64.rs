@@ -26,7 +26,7 @@ mod arm64 {
     /// 環境。
     const ENVIRONMENT: [(&str, &str); 2] = [("LANG", "C"), ("LONG", "とても長い値 0123456789 0123456789 0123456789")];
     /// これより長い出力は、長さと FNV-1a の値だけを比べる。
-    const SHOWN: usize = 4000;
+    const SHOWN: usize = 20_000;
 
     /// 一つの実行。
     struct Case {

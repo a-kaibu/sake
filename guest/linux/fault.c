@@ -32,8 +32,9 @@ int start(word *stack) {
     if (same(name, "crooked-code")) __asm__ volatile("adr x0, 1f\n add x0, x0, #2\n br x0\n1:" : : : "x0");
     if (same(name, "crooked-stack")) __asm__ volatile("mov x1, sp\n add x0, x1, #8\n mov sp, x0\n ldr x0, [sp]\n mov sp, x1" : : : "x0", "x1", "memory");
     if (same(name, "crooked-exclusive")) {
-        static u32 words[4];
-        __asm__ volatile("ldaxr w0, [%0]" : : "r"((word)words + 1) : "w0", "memory");
+        // 16 バイトの境をまたぐ (またがなければ、揃っていなくても読める CPU がある: FEAT_LSE2)。
+        static u32 words[8] __attribute__((aligned(16)));
+        __asm__ volatile("ldaxr w0, [%0]" : : "r"((word)words + 14) : "w0", "memory");
     }
     if (same(name, "tagged")) return *(volatile const u32 *)((word)&constant | 0x5aull << 56) != constant;
     if (same(name, "high")) return *(volatile int *)0xffff000000000000;
