@@ -7,9 +7,20 @@ use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{LazyKind, LazyOp};
 use sake_ssa::lazy::{A, B, materialize};
 use sake_ssa::lift::lift;
+use sake_ssa::isa::LazyFlags;
 use sake_ssa::simplify::simplify;
 
 use super::harness::case;
+
+/// 番号の順の全ての演算。番号は 1 から続き、演算と一対一。
+fn every_code<O: LazyFlags>() -> Vec<O> {
+    let known: Vec<O> = (0..=u32::from(u8::MAX)).filter_map(O::from_code).collect();
+    for (op, code) in known.iter().zip(1u32..) {
+        assert_eq!(op.code(), code, "{op:?}");
+    }
+    assert_eq!(O::from_code(u32::MAX), None);
+    known
+}
 
 #[test]
 fn lazy_codes_round_trip() {
@@ -23,6 +34,10 @@ fn lazy_codes_round_trip() {
     assert_eq!(LazyOp::from_code(19), None);
     let distinct: std::collections::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
     assert_eq!(distinct.len(), LazyOp::ALL.len());
+    // 翻訳器が CPU の種類によらずに使う番号も一対一で、32 ビットでは上の番号と同じ。
+    let known = every_code::<LazyOp>();
+    assert_eq!(known, LazyOp::ALL.to_vec());
+    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 24);
 }
 
 /// 遅延したフラグを作るブロックの値は、参照実行器の alu (inc・dec・neg・add・sub・logic) と同じ。

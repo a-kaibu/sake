@@ -14,6 +14,38 @@ fn ddraw_fast_key() {
     assert_eq!(super::surface::fast_key(flags, key), expected);
 }
 
+/// 最初の表示の装置の説明は、どのコードページでも終わりにだけ 0 を持つ空でない文字列で、1252 では ASCII。全てのコードページ。
+#[kani::proof]
+#[kani::unwind(48)]
+fn ddraw_primary_description() {
+    let western: bool = kani::any();
+    let page = if western { crate::run::CodePage::Western } else { crate::run::CodePage::Japanese };
+    let text = super::api::primary_description(page);
+    let at: usize = kani::any();
+    kani::assume(at < text.len());
+    assert!(text.len() > 1);
+    assert_eq!(text[at] == 0, at + 1 == text.len());
+    assert!(!western || text[at].is_ascii());
+}
+
+/// 次のモードは、大きさの合う番号のうち `from` 以上で最も小さい (guest/ddvideo.golden の絞り込み)。全ての大きさと番号。
+#[kani::proof]
+#[kani::unwind(28)]
+fn ddraw_next_mode() {
+    let size: Option<(u32, u32)> = if kani::any() { Some((kani::any(), kani::any())) } else { None };
+    let from: usize = kani::any();
+    let other: usize = kani::any();
+    let refresh = super::modes::Refresh::Unasked;
+    let fits = |at: usize| super::modes::MODES.get(at).is_some_and(|(width, height, _)| size.is_none_or(|size| size == (*width, *height)));
+    match super::modes::next_mode(refresh, size, from) {
+        Some((at, _)) => {
+            assert!(at >= from && fits(at));
+            assert!(other < from || other >= at || !fits(other));
+        }
+        None => assert!(other < from || !fits(other)),
+    }
+}
+
 /// 主面への転送が DDERR_INVALIDRECT で拒む矩形は、画素を一つも含まない矩形だけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -137,7 +169,7 @@ fn ddraw_hardware_transform() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_mode_flags() {
-    use super::query::Refresh;
+    use super::modes::Refresh;
     let flags: u32 = kani::any();
     match Refresh::of_flags(flags) {
         Some(Refresh::Each) => assert!(flags < 4 && flags & 1 == 1),

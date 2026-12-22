@@ -109,10 +109,10 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 次に呼ぶ番号。
+        /// 次に調べる番号。
         next: usize,
         /// 渡し方。
-        listing: crate::win::ddraw::query::Listing,
+        listing: crate::win::ddraw::modes::Listing,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {
@@ -175,6 +175,13 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
+    },
+    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {
