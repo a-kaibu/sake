@@ -2541,6 +2541,98 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sidtext"
+about = "SID の文字の縁と、決まった SID の当てはめのゲスト (`guest/sidtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "atomsw"
+about = "プロセスのアトムとグローバルのアトムの A 版と W 版のゲスト (`guest/atomsw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "badptr"
+about = "番地に触れるかを問う IsBad 系のゲスト (`guest/badptr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "aclforms"
+about = "アクセス制御の一覧の項目の種類と、誤りの重なりのゲスト (`guest/aclforms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rawptr"
+about = "触れない番地を渡した advapi32 の関数の縦断シナリオのゲスト (`guest/rawptr.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "procthr"
+about = "プロセスとスレッドの番号・優先度・時間・誤りの扱いの縦断シナリオのゲスト (`guest/procthr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "searchpath"
+about = "長い名前・短い名前と名前を探す縦断シナリオのゲスト (`guest/searchpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "datefmt"
+about = "日付と時刻を文字にする縦断シナリオのゲスト (`guest/datefmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "eradate"
+about = "日付と時刻の書式の暦・印・省き方の縦断シナリオのゲスト (`guest/eradate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zones"
+about = "時差の決まりを渡した時刻の変換の縦断シナリオのゲスト (`guest/zones.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localeids"
+about = "地域の番号と名前・番号の比べ方・8.3 の名前の縦断シナリオのゲスト (`guest/localeids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "othermem"
+about = "プロセスのハンドルを渡すメモリの関数の縦断シナリオのゲスト (`guest/othermem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rawptrk"
+about = "触れない番地を渡した kernel32 の関数の縦断シナリオのゲスト (`guest/rawptrk.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "localetab"
+about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cputime"
+about = "計算したスレッドの CPU の時間が増え、割り込みの間隔の倍数で数えられることを確かめるゲスト (`guest/cputime.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/cputime.rs`)。"
+golden = true
+own = true
+
+[[guest]]
 name = "shutblock"
 about = "ShutdownBlockReasonCreate・ShutdownBlockReasonDestroy の戻り値と最後のエラーを書くゲスト (`guest/shutblock.c`、体験版 c02c の Inno Setup の子の終わり際)。"
 golden = true
@@ -3557,95 +3649,3 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
-
-[[guest]]
-name = "sidtext"
-about = "SID の文字の縁と、決まった SID の当てはめのゲスト (`guest/sidtext.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "atomsw"
-about = "プロセスのアトムとグローバルのアトムの A 版と W 版のゲスト (`guest/atomsw.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "badptr"
-about = "番地に触れるかを問う IsBad 系のゲスト (`guest/badptr.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "aclforms"
-about = "アクセス制御の一覧の項目の種類と、誤りの重なりのゲスト (`guest/aclforms.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "rawptr"
-about = "触れない番地を渡した advapi32 の関数の縦断シナリオのゲスト (`guest/rawptr.c`)。"
-golden = true
-safeseh = false
-codepage = 1252
-
-[[guest]]
-name = "procthr"
-about = "プロセスとスレッドの番号・優先度・時間・誤りの扱いの縦断シナリオのゲスト (`guest/procthr.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "searchpath"
-about = "長い名前・短い名前と名前を探す縦断シナリオのゲスト (`guest/searchpath.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "datefmt"
-about = "日付と時刻を文字にする縦断シナリオのゲスト (`guest/datefmt.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "eradate"
-about = "日付と時刻の書式の暦・印・省き方の縦断シナリオのゲスト (`guest/eradate.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "zones"
-about = "時差の決まりを渡した時刻の変換の縦断シナリオのゲスト (`guest/zones.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "localeids"
-about = "地域の番号と名前・番号の比べ方・8.3 の名前の縦断シナリオのゲスト (`guest/localeids.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "othermem"
-about = "プロセスのハンドルを渡すメモリの関数の縦断シナリオのゲスト (`guest/othermem.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "rawptrk"
-about = "触れない番地を渡した kernel32 の関数の縦断シナリオのゲスト (`guest/rawptrk.c`)。"
-golden = true
-safeseh = false
-codepage = 1252
-
-[[guest]]
-name = "localetab"
-about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "cputime"
-about = "計算したスレッドの CPU の時間が増え、割り込みの間隔の倍数で数えられることを確かめるゲスト (`guest/cputime.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/cputime.rs`)。"
-golden = true
-own = true
