@@ -1,0 +1,3 @@
+LIBRARY OPENGL32.dll
+EXPORTS
+wglGetCurrentDC@0

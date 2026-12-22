@@ -1,0 +1,3 @@
+LIBRARY VERSION.dll
+EXPORTS
+GetFileVersionInfoSizeA@8

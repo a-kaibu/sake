@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4
+GetModuleFileNameA@12
+GetModuleHandleA@4
+LoadLibraryA@4
+GetCurrentProcess@0
+K32EnumProcessModules@16
+GetCommandLineA@0
+CreateProcessA@40
+WaitForSingleObject@8
+CloseHandle@4
+GetLastError@0
+SetLastError@4
