@@ -342,7 +342,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, WRAPPED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
