@@ -316,6 +316,7 @@ sake win::user32::update::tests::an_update_is_new_once_until_it_empties
 sake win::user32::wintext::tests::titles_copy_a_prefix_and_a_terminator
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
+sake win::win64::apis::tests::every_row_is_whole
 sake win::winmm::mci::tests::wave_names_are_known_by_extension
 sake win::winmm::mcimovie::tests::a_motion_follows_the_clock
 sake win::winmm::mcistring::tests::answers_are_words
@@ -714,6 +715,8 @@ sake-linux::native files::touching_matches_linux
 sake-linux::native files::transfers_end_within_the_positions_as_linux
 sake-linux::native files::writing_from_nowhere_matches_linux
 sake-linux::native files::writing_without_a_reader_matches_linux
+sake-linux::native lists::listing_into_little_room_matches_linux
+sake-linux::native lists::listing_matches_linux
 sake-linux::native memory_calls_match_linux
 sake-linux::native polling_matches_linux
 sake-linux::native programs_run_under_the_same_limits_on_every_machine
@@ -1195,6 +1198,12 @@ sake-win16 selector::tests::a_full_table_refuses
 sake-win16 selector::tests::blocks_take_the_first_run_that_fits
 sake-win16 selector::tests::releasing_frees_one_block
 sake-win16 selector::tests::replacing_keeps_the_first_selector
+sake-win64::call tests::answers_are_widened
+sake-win64::call tests::copies_come_back
+sake-win64::call tests::copies_follow_the_count
+sake-win64::call tests::structures_come_back
+sake-win64::call tests::values_are_pushed_by_size
+sake-win64::call tests::what_cannot_be_lowered_is_named
 sake-win64::types tests::a_missing_name_is_not_found
 sake-win64::types tests::a_window_class_changes_width
 sake-win64::types tests::every_row_is_read
@@ -1363,6 +1372,8 @@ sake::guests acmadpcm::any_working_host_matches_windows
 sake::guests acmadpcm::the_default_host_matches_windows
 sake::guests acmedge::any_working_host_matches_windows
 sake::guests acmedge::the_default_host_matches_windows
+sake::guests acmforeign::any_working_host_matches_windows
+sake::guests acmforeign::the_default_host_matches_windows
 sake::guests acmleft::any_working_host_matches_windows
 sake::guests acmleft::the_default_host_matches_windows
 sake::guests acmmode::any_working_host_matches_windows
@@ -3409,6 +3420,8 @@ sake::guests x3dplace::any_working_host_matches_windows
 sake::guests x3dplace::the_default_host_matches_windows
 sake::guests x3dscene::any_working_host_matches_windows
 sake::guests x3dscene::the_default_host_matches_windows
+sake::guests x64call::any_working_host_matches_windows
+sake::guests x64call::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows
@@ -3756,6 +3769,12 @@ sake::win16gui messages_travel_through_the_queue
 sake::win16gui resources_are_found_by_name
 sake::win16gui small_answers_fit_in_words
 sake::win16gui text_reaches_the_flat_function
+sake::win64 a_handler_inside_a_function_and_the_return_of_the_entry
+sake::win64 an_exception_in_x64_code_is_named
+sake::win64 an_unknown_instruction_is_named
+sake::win64 every_listed_function_is_called
+sake::win64 what_does_not_fit_is_named
+sake::win64 what_is_not_listed_is_named
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run

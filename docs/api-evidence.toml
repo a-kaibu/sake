@@ -5365,6 +5365,12 @@ domain = "続けて聞いた駆動部が書く欄の重なり"
 [[check]]
 apis = ["msacm32!acmFormatSuggest"]
 clauses = []
+kani = "acm_foreign_source"
+domain = "どの駆動部も扱わない元への答え"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
 kani = "acm_law_shapes"
 domain = "G.711 と GSM 6.10 の勧める形式"
 
