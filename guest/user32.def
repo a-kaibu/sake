@@ -45,8 +45,10 @@ CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
+CreateWindowExW@48
 DefDlgProcA@16
 DefWindowProcA@16
+DefWindowProcW@16
 DeleteMenu@12
 DestroyAcceleratorTable@4
 DestroyCaret@0
@@ -83,6 +85,7 @@ GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
 GetClassNameA@12
+GetClassNameW@12
 GetClientRect@8
 GetClipboardData@4
 GetClipboardFormatNameA@12
@@ -128,6 +131,7 @@ GetMessageExtraInfo@0
 GetMessagePos@0
 GetMessageTime@0
 GetMonitorInfoA@8
+GetMonitorInfoW@8
 GetOpenClipboardWindow@0
 GetParent@4
 GetPriorityClipboardFormat@8
@@ -143,9 +147,11 @@ GetUpdateRgn@12
 GetWindow@8
 GetWindowInfo@8
 GetWindowLongA@8
+GetWindowLongW@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
+GetWindowTextW@12
 GetWindowThreadProcessId@8
 GetWindowWord@8
 InSendMessage@0
@@ -173,6 +179,7 @@ IsMenu@4
 IsRectEmpty@4
 IsWindow@4
 IsWindowEnabled@4
+IsWindowUnicode@4
 IsWindowVisible@4
 IsZoomed@4
 KillTimer@8
@@ -181,7 +188,9 @@ LoadAcceleratorsW@8
 LoadBitmapA@8
 LoadCursorA@8
 LoadCursorFromFileA@4
+LoadCursorW@8
 LoadIconA@8
+LoadIconW@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
 LoadMenuA@8
@@ -255,8 +264,10 @@ SetRect@20
 SetRectEmpty@4
 SetTimer@16
 SetWindowLongA@12
+SetWindowLongW@12
 SetWindowPos@28
 SetWindowTextA@8
+SetWindowTextW@8
 SetWindowWord@12
 ShowCursor@4
 ShowWindow@8
@@ -284,5 +295,7 @@ VkKeyScanExW@8
 VkKeyScanW@4
 WINNLSEnableIME@8
 WaitMessage@0
+WindowFromDC@4
 wsprintfA
+wsprintfW
 wvsprintfA@12

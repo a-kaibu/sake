@@ -35,6 +35,7 @@ use kome::ThreadId;
 use self::activation::Activation;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
+pub(super) use self::steps::{Focused, Place, activated_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
 use super::{Hwnd, Message, Point, TickCount};

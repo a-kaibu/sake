@@ -19,7 +19,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::codepage::{Length, read_units};
 use crate::win::Reply;
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, overlaps};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -194,19 +194,6 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
         count if count > 0 => Ok(Length::Counted(value)),
         _ => Err(unsupported(api, Kernel32Case::InputLengthBelowMinus2)),
     }
-}
-
-/// 二つの範囲 `[a, a + a_len)` と `[b, b + b_len)` (バイト) が重なるか。
-///
-/// # 契約
-/// - 後: 共に 0 でない長さで、重なる所があれば真
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, usize, u32, usize) -> bool)]
-fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
-    let (a, b) = (u64::from(a), u64::from(b));
-    let (a_end, b_end) = (a.saturating_add(u64::try_from(a_len).unwrap_or(u64::MAX)), b.saturating_add(u64::try_from(b_len).unwrap_or(u64::MAX)));
-    a_len != 0 && b_len != 0 && a < b_end && b < a_end
 }
 
 /// 単位の列をゲストへ書く (little endian)。書けなければ `false`。

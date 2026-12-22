@@ -10,6 +10,31 @@ pub(crate) const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 /// 証明の検証条件と範囲の表。
 pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 
+/// 規則 golden-on-windows と、それが検出しなければならない壊し方。
+pub(crate) const GOLDEN_RULE: Rule = Rule {
+    id: "golden-on-windows", kind: crate::Kind::Ledger,
+    about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから、SetForegroundWindow を呼ぶか前面のスレッドを GetGUIThreadInfo で問う",
+    check: golden_on_windows,
+    breaks: &[
+        |repo| repo.append("guest/other.golden", "x"),
+        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("golden = true\n", "", 1)),
+        |repo| repo.append(crate::guests::GUESTS_TOML, "[[guest]]\nname = \"dllbase\"\nabout = \"x\"\ngolden = true"),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("--bin sake-guest -- --list \"${names[@]}\"", "--bin sake-guest -- --list ALL")),
+        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 932\n")),
+        |repo| repo.edit(crate::rules::CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("then run_native_timed", "then run_native")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
+        |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
+        |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
+        |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex(take_last_input());\n", "")),
+        |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex((DWORD)SetForegroundWindow(tree[LONE]));\n", "")),
+    ],
+};
+
 /// 証明の範囲と照合の自己試験。
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",

@@ -26,7 +26,7 @@ use crate::win::{Reply, state};
 use super::control::WS_EX_STATICEDGE;
 use super::dialog::WS_EX_DLGMODALFRAME;
 use super::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_THICKFRAME};
-use super::{desktop, ClassEncoding, Family, Hwnd, Rect};
+use super::{desktop, Encoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
 pub static APIS: [Api; 3] = [
@@ -145,7 +145,7 @@ fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
         Err(reply) => return Ok(Err(reply)),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-    if class.encoding == ClassEncoding::Wide {
+    if class.encoding == Encoding::Wide {
         return Err(unsupported(api, User32Case::WideClassName));
     }
     Ok(Ok(class.name.clone()))

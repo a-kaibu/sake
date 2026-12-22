@@ -133,6 +133,7 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
         Err(reply) => return Ok(reply),
     };
     let owner = window.thread;
+    super::wintext::same_encoding(ctx, API, super::Encoding::Ansi, Hwnd(hwnd), message)?;
     if owner != at.thread {
         return super::sent::send_to_other_thread(ctx, API, owner, Hwnd(hwnd), message, wparam, lparam);
     }
@@ -157,6 +158,7 @@ pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message,
     }
     // 無いウィンドウへの知らせは測っていない。
     let owner = ctx.dll().window(hwnd).map(|window| window.thread).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    super::wintext::same_encoding(ctx, API, super::Encoding::Ansi, Hwnd(hwnd), message)?;
     if owner != ctx.at().thread {
         return super::sent::notify_other_thread(ctx, API, owner, Hwnd(hwnd), message, wparam, lparam);
     }
@@ -191,29 +193,9 @@ pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, Use
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CallWindowProcA";
-    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::ClassEncoding::Wide));
+    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, super::Encoding::Wide));
     let target = window_proc_target(proc, wide).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)], then: Then::Result }))
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウの [`super::sent::send_to_other_thread`] の拒むもの
-/// - 後: WM_SETTEXT (0、文字列) を (別のスレッドのウィンドウなら持ち主へ、答えまで待って) 送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetWindowTextA";
-    let owner = match window_or_fail(ctx, hwnd, FALSE)? {
-        Ok(window) => window.thread,
-        Err(reply) => return Ok(reply),
-    };
-    if owner != ctx.thread() {
-        return super::sent::send_to_other_thread(ctx, API, owner, Hwnd(hwnd), super::defproc::WM_SETTEXT, 0, text);
-    }
-    send(ctx, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
 }
 
 /// # 契約

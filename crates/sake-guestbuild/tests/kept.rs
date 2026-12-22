@@ -32,7 +32,8 @@ fn an_object_is_made_again_only_when_a_file_it_takes_in_changes() {
     fs::write(source.join("part.c"), "#define PART 1\n").unwrap();
     fs::write(source.join("other.h"), "#define OTHER 1\n").unwrap();
     let first = made(&source, &out).unwrap();
-    assert_eq!(first.1.get(4..8), Some([0; 4].as_slice()), "オブジェクトに作った時刻がある (秒をまたぐと中身が変わる)");
+    // COFF のヘッダの時刻の欄。時刻が入ると、秒をまたいで作り直した同じ材料のオブジェクトの中身が変わる。
+    assert_eq!(first.1.get(4..8), Some([0u8; 4].as_slice()), "オブジェクトに作った時刻がある");
     fs::write(source.join("other.h"), "#define OTHER 2\n").unwrap();
     assert_eq!(made(&source, &out).unwrap(), first, "材料でないファイルの変更で作り直した");
 

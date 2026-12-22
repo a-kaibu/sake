@@ -4,6 +4,22 @@
 
 use crate::{Repo, Report};
 
+/// A 版と W 版が共にする関数の名前の規則。
+pub const SHARED_NAMES: crate::Rule = crate::Rule {
+    id: "shared-api-names", kind: crate::Kind::Structure,
+    about: "A 版と W 版が共にする user32 の関数は、関数の名前を文字種から選ぶ",
+    check: shared_names,
+    breaks: &[one_sided_name],
+};
+
+/// ウィンドウの DC の描ける範囲の規則。
+pub const LIVE_WINDOW_DCS: crate::Rule = crate::Rule {
+    id: "window-dc-live", kind: crate::Kind::Structure,
+    about: "ウィンドウの DC の描ける範囲に、作ったときのクライアントの長方形を写さない",
+    check: live_window_dcs,
+    breaks: &[snapshot_dc],
+};
+
 /// DefWindowProcA。
 const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 /// sake が手続きへメッセージを送る所。
@@ -26,7 +42,7 @@ fn handles(body: &str, name: &str) -> bool {
 
 /// DefWindowProcA の本体。
 fn default_body(text: &str) -> &str {
-    let Some(start) = text.find("fn def_window_proc_a(") else { return "" };
+    let Some(start) = text.find("fn def_window_proc(") else { return "" };
     let rest = text.get(start..).unwrap_or("");
     let end = rest.get(1..).and_then(|tail| tail.find("\nfn ")).map_or(rest.len(), |end| end.saturating_add(1));
     rest.get(..end).unwrap_or(rest)
@@ -44,7 +60,7 @@ fn patterns(body: &str) -> impl Iterator<Item = &str> {
 pub fn default_handles_sent(repo: &Repo, report: &mut Report) {
     let body = default_body(repo.text(DEFPROC_RS));
     if body.is_empty() {
-        report.add(DEFPROC_RS, 1, "DefWindowProcA (fn def_window_proc_a) が無い");
+        report.add(DEFPROC_RS, 1, "DefWindowProcA・DefWindowProcW (fn def_window_proc) が無い");
     }
     for (path, text) in repo.under(USER_DIR, ".rs") {
         for (name, line) in sent(text) {
@@ -207,4 +223,62 @@ pub fn no_bulk_copies(repo: &Repo, report: &mut Report) {
     if !repo.text(DRAW_RS).contains("layout.span(") {
         report.add(DRAW_RS, 1, "一行の矩形でも行の全体を読み書きしている (Layout::span を使う)");
     }
+}
+
+/// 文字種 (`Encoding`) を引数に取る関数の本体に書いた、片方の文字種の関数の名前 (`"SetWindowTextA"` など) と行。
+/// `pick("…A", "…W")` で両方から選ぶ行は数えない。
+fn one_sided_names(text: &str) -> Vec<(String, usize)> {
+    let mut found = Vec::new();
+    let mut shared = false;
+    for (at, line) in text.lines().enumerate() {
+        if !line.starts_with(' ') && line.contains("fn ") && line.ends_with('{') {
+            shared = line.contains("encoding: Encoding");
+        } else if line == "}" {
+            shared = false;
+        }
+        let code = line.trim_start();
+        if !shared || code.starts_with("//") || code.contains(".pick(") {
+            continue;
+        }
+        for name in line.split('"').skip(1).step_by(2) {
+            let api = name.len() > 4 && name.starts_with(|c: char| c.is_ascii_uppercase()) && name.chars().all(|c| c.is_ascii_alphanumeric());
+            let ends = name.strip_suffix(['A', 'W']).is_some_and(|stem| stem.ends_with(|c: char| c.is_ascii_lowercase()));
+            if api && ends {
+                found.push((name.to_owned(), at.saturating_add(1)));
+            }
+        }
+    }
+    found
+}
+
+/// A 版と W 版が共にする関数は、止めるときの関数の名前を文字種から選ぶ: 片方の名前を書くと、W 版の呼び出しが A 版の名前で止まる。
+fn shared_names(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(USER_DIR, ".rs") {
+        for (name, line) in one_sided_names(text) {
+            report.add(path, line, format!("A 版と W 版が共にする関数に片方の名前 {name} を書いている (引数の名前か Encoding::pick を使う)"));
+        }
+    }
+}
+
+/// 自己試験: 共にする関数が A 版の名前で止める。
+fn one_sided_name(repo: &mut Repo) {
+    repo.edit(DEFPROC_RS, |text| text.replacen("    let api = encoding.def_proc();\n", "    let api = \"DefWindowProcA\";\n", 1));
+}
+
+/// GetDC の類のウィンドウの DC の描ける範囲に、その時のクライアントの長方形を写さない: 大きさを変えたり見せたりした後も
+/// 使い続ける DC (guest/widewin.golden の clip_shown) が、古い範囲のままになる。全体なら `None` を渡す。
+fn live_window_dcs(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(USER_DIR, ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            let makes = ["window_dc(", "aim_dc(", "kept_dc("].iter().any(|call| line.contains(call));
+            if makes && line.contains("Region::rect(") {
+                report.add(path, at.saturating_add(1), "ウィンドウの DC の描ける範囲に今の長方形を写している (クライアントの全体なら None を渡す)");
+            }
+        }
+    }
+}
+
+/// 自己試験: GetDC がその時の長方形を写す。
+fn snapshot_dc(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, Hwnd(hwnd), None)?", "kept_dc(ctx, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
 }

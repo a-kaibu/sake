@@ -47,7 +47,6 @@ use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Region;
 use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
@@ -131,7 +130,7 @@ pub struct Menus {
     kept: BTreeMap<u32, Menu>,
     next: u32,
     /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
-    first_system: Option<system::SystemMenu>,
+    first_system: Option<system::MadeSystemMenu>,
 }
 
 /// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
@@ -684,10 +683,9 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
     let height_before = MenuFont::of(ctx.core().code_page).height_before();
-    let bounds = seq::window_bounds(ctx, hwnd)?;
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
-    let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
+    let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
     if menu.items.iter().any(|item| item.kind.has(KINDS & !MFT_RADIOCHECK) || item.bitmap != 0) {

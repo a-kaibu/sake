@@ -15,7 +15,7 @@ use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::seq::{Done, Effect, Send, Step};
-use super::{ClassEncoding, Hwnd};
+use super::{Encoding, Hwnd};
 
 /// ウィンドウの家族の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,10 +54,11 @@ pub enum Role {
 const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
 /// 家族の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(User32, "GetWindow", get_window),
     api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
     api!(User32, "GetClassNameA", get_class_name_a),
+    api!(User32, "GetClassNameW", get_class_name_w),
     api!(User32, "MapWindowPoints", map_window_points),
     api!(User32, "IsWindowEnabled", is_window_enabled),
     api!(User32, "EnableWindow", enable_window),
@@ -338,7 +339,7 @@ pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
-pub(super) fn shown(user: &User, hwnd: Hwnd) -> bool {
+pub(in crate::win) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
         match shown_step(user.windows.get(&at).map(|window| (window.visible, window.family))) {
@@ -438,27 +439,55 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
 }
 
 /// # 契約
-/// - 拒む: 大きさが 0 か、W で登録したクラスなら `End`
-/// - 後: クラスの名前 (登録した綴り) を大きさ -1 までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: [`get_class_name`] の拒むもの、W で登録したクラス (A 版の名前への変換を測っていない) なら `End`
+/// - 後: [`get_class_name`] の A 版 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    get_class_name(ctx, "GetClassNameA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`get_class_name`] の拒むもの、A で登録したクラス (W 版の名前への変換を測っていない) なら `End`
+/// - 後: [`get_class_name`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    get_class_name(ctx, "GetClassNameW", Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: 大きさが 0 か、関数と文字種の違うクラスなら `End`
+/// - 後: クラスの名前 (登録した綴り) を大きさ -1 単位 (A 版はバイト、W 版は UTF-16 の単位) までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetClassNameA";
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
     let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     let atom = window.atom;
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-    if class.encoding == ClassEncoding::Wide {
-        return Err(unsupported(API, User32Case::WideClassName));
+    if class.encoding != encoding {
+        return Err(unsupported(api, User32Case::WideClassName));
     }
-    let room = size.checked_sub(1).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
-    let bytes = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
-    let count = u32::try_from(bytes.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
+    let room = size.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
+    let name = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
+    let count = u32::try_from(name.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
+    let bytes = match encoding {
+        Encoding::Ansi => name,
+        // W のクラスの名前は ASCII だけを登録するので、バイトがそのまま単位の値になる。
+        Encoding::Wide => name.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
+    };
     if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
         return Ok(reply);
     }

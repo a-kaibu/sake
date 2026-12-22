@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 use crate::win::state;
 use crate::win::user32::User;
 
-use super::api::{GWL_STYLE, GWL_USERDATA};
+use super::longs::{GWL_STYLE, GWL_USERDATA};
 use super::{desktop, Hwnd, Role};
 
 #[cfg(kani)]

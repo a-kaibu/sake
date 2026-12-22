@@ -510,8 +510,7 @@ pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作る途中で止まる
 fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
-    let bounds = window_bounds(ctx, hwnd)?;
-    super::needs::window_dc(ctx, hwnd, Region::rect(bounds))
+    super::needs::window_dc(ctx, hwnd, None)
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
@@ -603,7 +602,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
-                let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
+                let system = if update.is_empty() { None } else { Some(update) };
                 let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)

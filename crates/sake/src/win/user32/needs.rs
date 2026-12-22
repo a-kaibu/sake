@@ -15,25 +15,27 @@ use crate::win::kernel32::global;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま (`None` なら
+/// そのときどきのクライアントの全体)。
 ///
 /// # 契約
+/// - 拒む: なし (`None` は狭めない答え)
 /// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
-fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+fn drawable(user: &User, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
     match user.child_area(hwnd) {
-        Some(area) => system.intersect(area),
+        Some(area) => Some(system.map_or_else(|| Region::rect(area), |system| system.intersect(area))),
         None => system,
     }
 }
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` ([`drawable`] で子の見える所に狭める)。
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
     let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
@@ -119,6 +121,14 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
 }
 
+/// `dc` がメモリの DC (CreateCompatibleDC) か。
+///
+/// # 契約
+/// - 後: gdi32 のビットマップへ描く DC なら真 @test(sake::guests widewin::the_default_host_matches_windows)
+pub(super) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
+    ctx.view().gdi32.dc_ref(dc).is_some_and(|dc| dc.bitmap().is_some())
+}
+
 /// gdi32 のビットマップ `bitmap` の幅と高さ ([`crate::win::gdi32::Bitmap::size`])。
 ///
 /// # 契約
@@ -171,18 +181,17 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     win.gdi32.remove(dc);
 }
 
-/// ウィンドウ `hwnd` の DC の描ける範囲を `system` にする ([`drawable`] で子の見える所に狭める)。
+/// ウィンドウの DC の描く先を `hwnd` に、描ける範囲を `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める) にする。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
-/// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: DC の描く先が `hwnd`、描ける範囲が `system`。選んだものと属性は変えない @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
     let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
-    win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
-    Ok(())
+    win.gdi32.aim(dc, hwnd, system).ok_or(crate::win::state("ウィンドウの DC が無い"))
 }
 
 /// 大域のアトムの表 (kernel32) に名前を足す。

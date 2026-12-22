@@ -180,7 +180,7 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
     if text == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNull));
     }
-    let leads = page_leads(word(page), ctx.core().code_page);
+    let leads = page_leads(crate::guest::low_half(page), ctx.core().code_page);
     let first = byte_at(ctx, api, text)?;
     let lead = is_lead(leads.unwrap_or(&[]), first);
     // 次のバイトは先頭のバイトのときだけ読む (終わりの 0 の後ろは読まない)。
@@ -207,7 +207,7 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
         return Ok(Reply::Return(current));
     }
     let before = current.wrapping_sub(start).wrapping_sub(1);
-    let found = page_leads(word(page), ctx.core().code_page);
+    let found = page_leads(crate::guest::low_half(page), ctx.core().code_page);
     let leads = found.unwrap_or(&[]);
     let mut run = 0u32;
     if !leads.is_empty() {
@@ -217,18 +217,6 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
     }
     let previous = current.wrapping_sub(prev_width(run));
     if found.is_none() && before != 0 { ctx.fail(WinError::INVALID_PARAMETER, previous) } else { Ok(Reply::Return(previous)) }
-}
-
-/// 引数の下位の語 (WORD の引数。上位の語は呼ぶ側の残り)。
-///
-/// # 契約
-/// - 後: 下位の 16 ビット
-///
-/// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
-#[flux_rs::spec(fn(u32) -> u16)]
-const fn word(value: u32) -> u16 {
-    let [low, high, ..] = value.to_le_bytes();
-    u16::from_le_bytes([low, high])
 }
 
 /// # 契約

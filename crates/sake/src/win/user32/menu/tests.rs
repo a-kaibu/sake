@@ -1,5 +1,5 @@
 use super::edit::{Ending, ending_of};
-use super::system::SystemMenu;
+use super::system::MadeSystemMenu;
 use super::item::{Fields, Kind, Label, Marks};
 use super::marks::radio_items;
 use super::{Bar, Item, Menu, Menus, WindowMenu};
@@ -56,7 +56,7 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.windows.insert(Hwnd(2), Window { system_menu: std::num::NonZeroU32::new(system).map(|menu| SystemMenu { menu, bar: 0 }), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.windows.insert(Hwnd(2), Window { system_menu: std::num::NonZeroU32::new(system).map(|menu| MadeSystemMenu { menu, bar: 0 }), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
