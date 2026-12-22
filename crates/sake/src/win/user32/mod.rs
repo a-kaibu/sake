@@ -229,6 +229,9 @@ pub struct Window {
     pub role: Role,
 }
 
+// ウィンドウの表は節 (11 個分) ごとに確保される。
+const _: () = assert!(size_of::<Window>() <= 336);
+
 impl Window {
     /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
     ///

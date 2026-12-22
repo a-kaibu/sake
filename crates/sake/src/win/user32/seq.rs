@@ -152,6 +152,9 @@ pub enum Param {
     },
 }
 
+// 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
+const _: () = assert!(size_of::<Param>() <= 32);
+
 /// 結果の確かめ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {

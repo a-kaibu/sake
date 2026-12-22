@@ -60,10 +60,9 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let handle = Hwnd(hwnd);
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus.hwnd();
-    let line = crate::win::user32::family::lineage(ctx.dll(), handle);
-    let top = line.last().copied().unwrap_or(handle);
+    let (top, disabled) = crate::win::user32::family::ascend(ctx.dll(), handle, |_, window| window.style & crate::win::user32::family::WS_DISABLED != 0);
     let way = way(current, ctx.dll().desktop.activation.active(), handle, top);
-    if way != Way::Kept && line.iter().any(|entry| ctx.dll().window(entry.0).is_some_and(|window| window.style & crate::win::user32::family::WS_DISABLED != 0)) {
+    if way != Way::Kept && disabled {
         return Err(unsupported(API, User32Case::FocusDisabled));
     }
     match way {

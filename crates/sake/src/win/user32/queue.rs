@@ -35,6 +35,9 @@ pub struct Queue {
     pub click: Option<input::Click>,
 }
 
+// スレッドの列はまとめて確保される (空きの分も)。一部のスレッドだけが持つものは User の表に置く。
+const _: () = assert!(size_of::<Queue>() <= 456);
+
 impl Queue {
     /// 空の列。
     ///
