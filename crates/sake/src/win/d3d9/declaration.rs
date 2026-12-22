@@ -1,12 +1,12 @@
 //! 頂点の宣言 (IDirect3DVertexDeclaration9) と頂点の形 (SetFVF・GetFVF)。
 //!
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
-//! SetFVF は、宣言を据えていれば何も変えず、形だけなら要素の無い宣言に据え替える (guest/d3d9own.golden)。NULL の SetVertexDeclaration は宣言も形も無くす。
+//! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
 use super::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child, new_object, pin, retain};
-use super::state::{Key, set_value};
+use super::state::{Key, Layout, set_value};
 use super::{D3D_OK, D3d9};
 use crate::end::End;
 use crate::win::Reply;
@@ -104,7 +104,7 @@ pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (
 pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetVertexDeclaration";
     let form = if declaration == 0 { 0 } else { form_of(&ctx.dll().declaration(API, declaration)?.elements) };
-    set_value(ctx, API, this, Key::Layout, [declaration, form].as_slice().into())?;
+    set_value(ctx, API, this, Key::Layout, Layout::Declared { declaration, form }.words().as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -142,9 +142,9 @@ fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) 
 pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetVertexDeclaration";
     let shown = match ctx.dll().device(API, this)?.state.layout()? {
-        (Some(declaration), _) => declaration,
-        (None, 0) => 0,
-        (None, fvf) => implied(ctx, API, this, fvf)?,
+        Layout::Unset => 0,
+        Layout::Declared { declaration, .. } => declaration,
+        Layout::Form(form) => implied(ctx, API, this, form)?,
     };
     if shown != 0 {
         retain(ctx.dll_mut(), API, shown)?;
@@ -156,8 +156,8 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// IDirect3DDevice9::SetFVF。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、尽きた資源なら `End`
-/// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、宣言を据えていればそのまま、無ければ要素の無い宣言。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 拒む: 装置でなければ `End`
+/// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、最後に据えたのが宣言 (NULL も) ならそのまま、他は要素の無い宣言。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
 ///
@@ -165,13 +165,9 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetFVF";
-    let (declared, _) = ctx.dll().device(API, this)?.state.layout()?;
-    let layout = match (declared, fvf) {
-        (Some(_), 0) => return Ok(Reply::Return(D3D_OK)),
-        (None, 0) => [implied(ctx, API, this, 0)?, 0],
-        (_, form) => [0, form],
-    };
-    set_value(ctx, API, this, Key::Layout, layout.as_slice().into())?;
+    if fvf != 0 || !matches!(ctx.dll().device(API, this)?.state.layout()?, Layout::Declared { .. }) {
+        set_value(ctx, API, this, Key::Layout, Layout::Form(fvf).words().as_slice().into())?;
+    }
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -187,7 +183,7 @@ pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> R
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetFVF";
-    let (_, fvf) = ctx.dll().device(API, this)?.state.layout()?;
-    put_words(ctx, API, out, &[fvf])?;
+    let form = ctx.dll().device(API, this)?.state.layout()?.form();
+    put_words(ctx, API, out, &[form])?;
     Ok(Reply::Return(D3D_OK))
 }

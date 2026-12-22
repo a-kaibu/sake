@@ -3,7 +3,7 @@
 //! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (sake-lint の com-vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::bind::{get_indices, get_stream_source, get_stream_source_freq, get_texture, set_indices, set_stream_source, set_stream_source_freq, set_texture};
+use super::bind::{get_indices, get_pixel_shader, get_stream_source, get_stream_source_freq, get_texture, get_vertex_shader, set_indices, set_pixel_shader, set_stream_source, set_stream_source_freq, set_texture, set_vertex_shader};
 use super::block::{apply, begin_state_block, capture, create_state_block, end_state_block};
 use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
 use super::clear::clear;
@@ -154,8 +154,8 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetFVF", set_fvf)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetFVF", get_fvf)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateVertexShader", create_vertex_shader)),
-        Slot::Missing("IDirect3DDevice9::SetVertexShader"),
-        Slot::Missing("IDirect3DDevice9::GetVertexShader"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::SetVertexShader", set_vertex_shader)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::GetVertexShader", get_vertex_shader)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetVertexShaderConstantF", set_vertex_shader_constant_f)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetVertexShaderConstantF", get_vertex_shader_constant_f)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetVertexShaderConstantI", set_vertex_shader_constant_i)),
@@ -169,8 +169,8 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetIndices", set_indices)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetIndices", get_indices)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreatePixelShader", create_pixel_shader)),
-        Slot::Missing("IDirect3DDevice9::SetPixelShader"),
-        Slot::Missing("IDirect3DDevice9::GetPixelShader"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::SetPixelShader", set_pixel_shader)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::GetPixelShader", get_pixel_shader)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetPixelShaderConstantF", set_pixel_shader_constant_f)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetPixelShaderConstantF", get_pixel_shader_constant_f)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetPixelShaderConstantI", set_pixel_shader_constant_i)),

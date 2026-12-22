@@ -155,7 +155,9 @@ impl Pipeline {
         let last = state.word(Key::Stage(1, 1)) == Some(1);
         // 流れの割合と面の分け方は、頂点の選び方を変える。
         let even = (0..STREAMS).all(|stream| state.word(Key::Frequency(stream)) == Some(1)) && state.word(Key::Patch) == Some(0);
-        if !(fixed && plain && flat && last && even) {
+        // 据えたシェーダーは、段と形の代わりに色と位置を決める。
+        let unshaded = state.bound(Key::VertexShader).is_none() && state.bound(Key::PixelShader).is_none();
+        if !(fixed && plain && flat && last && even && unshaded) {
             return None;
         }
         let back = match render(22)? {
@@ -460,8 +462,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let device = ctx.dll().device(api, this)?;
     let pipeline = Pipeline::of(&device.state, device.depth.is_some()).ok_or(unsupported(api, D3d9Case::DrawState))?;
     let (target, bound, viewport) = (device.target, device.state.bound(Key::Texture(0)), Viewport::of(&device.state)?);
-    let (_, form) = device.state.layout()?;
-    let vertex = Vertex::from_fvf(form).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
+    let vertex = Vertex::from_fvf(device.state.layout()?.form()).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let corners: Option<Vec<Corner>> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect();
     let corners = corners.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let triangles = triangles(kind, &corners);

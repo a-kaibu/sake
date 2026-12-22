@@ -11,7 +11,7 @@ use super::device::{Present, dialog_answer};
 use super::draw::Primitive;
 use super::factory::known_version;
 use super::image::Shape;
-use super::state::Key;
+use super::state::{Key, Layout};
 use crate::win::d3d::is_transform;
 use crate::win::geom::Rect;
 
@@ -248,4 +248,24 @@ fn d3d9_block_sources() {
     for key in [Key::VertexInt(register), Key::VertexBool(register), Key::PixelInt(register), Key::PixelBool(register), Key::Render(register), Key::Texture(register), Key::Stream(register), Key::Layout] {
         assert_eq!(key.first_source(), key);
     }
+}
+
+/// 頂点の並びの三語は、並びと互いに行き来し、他の語は受けない。
+#[kani::proof]
+#[kani::unwind(4)]
+fn d3d9_layout_round_trip() {
+    let words: [u32; 3] = kani::any();
+    let [declaration, form, _] = words;
+    if let Some(layout) = Layout::from_words(words) {
+        let [first, second, third] = layout.words();
+        let [a, b, c] = words;
+        assert!(first == a && second == b && third == c);
+        assert!(layout.form() == form);
+    }
+    let layout = match kani::any::<u8>() % 3 {
+        0 => Layout::Unset,
+        1 => Layout::Form(form),
+        _ => Layout::Declared { declaration, form },
+    };
+    assert!(Layout::from_words(layout.words()) == Some(layout));
 }

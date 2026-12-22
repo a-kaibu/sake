@@ -66,8 +66,12 @@ pub(super) enum Key {
     Frequency(u32),
     /// インデックスのバッファ (オブジェクト)。
     Indices,
-    /// 頂点の宣言 (FVF から決まるものなら 0) と、それと同じ FVF (無ければ 0)。
+    /// 頂点の並び ([`Layout`] の語)。
     Layout,
+    /// 頂点シェーダー (オブジェクト)。
+    VertexShader,
+    /// 画素シェーダー (オブジェクト)。
+    PixelShader,
     /// 頂点シェーダーの浮動小数点の定数。
     VertexFloat(u32),
     /// 頂点シェーダーの整数の定数。
@@ -82,6 +86,72 @@ pub(super) enum Key {
     PixelBool(u32),
     /// 今のパレットの番号。
     Palette,
+}
+
+/// 据えた頂点の並び。
+///
+/// 実機 (guest/d3d9own.golden): SetFVF(0) は、最後に据えたのが宣言 (NULL も) なら何も変えず、形か、まだ何も据えていなければ要素の無い宣言を据える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Layout {
+    /// まだ何も据えていない。
+    Unset,
+    /// SetFVF の形。
+    Form(u32),
+    /// SetVertexDeclaration の宣言。
+    Declared {
+        /// 宣言のオブジェクト (NULL なら 0)。
+        declaration: u32,
+        /// 宣言と同じ並びの形 (無ければ 0)。
+        form: u32,
+    },
+}
+
+impl Layout {
+    /// [`Key::Layout`] の三語 (宣言のオブジェクト・形・どれか)。
+    ///
+    /// # 契約
+    /// - 後: [`Layout::from_words`] の逆 @kani(d3d9_layout_round_trip)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
+    pub(super) const fn words(self) -> [u32; 3] {
+        match self {
+            Layout::Unset => [0; 3],
+            Layout::Form(form) => [0, form, 1],
+            Layout::Declared { declaration, form } => [declaration, form, 2],
+        }
+    }
+
+    /// 三語から。
+    ///
+    /// # 契約
+    /// - 拒む: [`Layout::words`] の作らない語なら `None`
+    /// - 後: [`Layout::words`] の逆 @kani(d3d9_layout_round_trip)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (作らない語は拒む)
+    #[flux_rs::spec(fn([u32; 3]) -> Option<Self>)]
+    pub(super) const fn from_words(words: [u32; 3]) -> Option<Self> {
+        match words {
+            [0, 0, 0] => Some(Layout::Unset),
+            [0, form, 1] => Some(Layout::Form(form)),
+            [declaration, form, 2] => Some(Layout::Declared { declaration, form }),
+            _ => None,
+        }
+    }
+
+    /// GetFVF の答え。
+    ///
+    /// # 契約
+    /// - 後: 据えた形か、宣言と同じ並びの形。無ければ 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 形はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub(super) const fn form(self) -> u32 {
+        match self {
+            Layout::Unset => 0,
+            Layout::Form(form) | Layout::Declared { form, .. } => form,
+        }
+    }
 }
 
 /// D3DRS_ZENABLE。
@@ -168,7 +238,7 @@ impl Key {
             Key::VertexFloat(register) => register < 256,
             Key::PixelFloat(register) => register < 224,
             Key::VertexInt(register) | Key::VertexBool(register) | Key::PixelInt(register) | Key::PixelBool(register) => register < 16,
-            Key::Material | Key::Light(_) | Key::LightOn(_) | Key::Viewport | Key::Scissor | Key::Patch | Key::Indices | Key::Layout | Key::Palette => true,
+            Key::Material | Key::Light(_) | Key::LightOn(_) | Key::Viewport | Key::Scissor | Key::Patch | Key::Indices | Key::Layout | Key::VertexShader | Key::PixelShader | Key::Palette => true,
         }
     }
 
@@ -200,9 +270,8 @@ impl Key {
             Key::Material => Some(&ZEROS),
             Key::Light(_) | Key::LightOn(_) | Key::Viewport | Key::Scissor => None,
             Key::Plane(_) | Key::VertexFloat(_) | Key::VertexInt(_) | Key::PixelFloat(_) | Key::PixelInt(_) => ZEROS.get(..4),
-            Key::Stream(_) => ZEROS.get(..3),
-            Key::Layout => ZEROS.get(..2),
-            Key::Texture(_) | Key::Patch | Key::Indices | Key::VertexBool(_) | Key::PixelBool(_) => ZEROS.get(..1),
+            Key::Stream(_) | Key::Layout => ZEROS.get(..3),
+            Key::Texture(_) | Key::Patch | Key::Indices | Key::VertexShader | Key::PixelShader | Key::VertexBool(_) | Key::PixelBool(_) => ZEROS.get(..1),
             Key::Frequency(_) => Some(&EVERY_VERTEX),
             Key::Palette => Some(&NO_PALETTE),
         }
@@ -211,7 +280,7 @@ impl Key {
     /// 種類 `kind` (D3DSTATEBLOCKTYPE) のブロックが覚えて戻す状態か。
     ///
     /// # 契約
-    /// - 後: 全て (1) は実機の触れる全ての状態、画素 (2) は画素の描画の状態・段の状態・標本の取り方・画素シェーダーの定数、頂点 (3) は頂点の描画の状態・段の状態・標本の取り方・光・面の分け方・流れの割合・宣言・頂点シェーダーの定数。他の種類は何も覚えない @test(sake::guests d3d9block::the_default_host_matches_windows)
+    /// - 後: 全て (1) は実機の触れる全ての状態、画素 (2) は画素の描画の状態・段の状態・標本の取り方・画素シェーダーとその定数、頂点 (3) は頂点の描画の状態・段の状態・標本の取り方・光・面の分け方・流れの割合・宣言・頂点シェーダーとその定数。他の種類は何も覚えない @test(sake::guests d3d9block::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Self, u32) -> bool)]
@@ -220,8 +289,8 @@ impl Key {
             Key::Render(state) => listed(&RENDER_BLOCKS, kind, state),
             Key::Stage(_, state) => listed(&STAGE_BLOCKS, kind, state),
             Key::Sampler(_, state) => listed(&SAMPLER_BLOCKS, kind, state),
-            Key::Light(_) | Key::LightOn(_) | Key::Patch | Key::Frequency(_) | Key::Layout | Key::VertexFloat(_) | Key::VertexInt(_) | Key::VertexBool(_) => matches!(kind, 1 | 3),
-            Key::PixelFloat(_) | Key::PixelInt(_) | Key::PixelBool(_) => matches!(kind, 1 | 2),
+            Key::Light(_) | Key::LightOn(_) | Key::Patch | Key::Frequency(_) | Key::Layout | Key::VertexShader | Key::VertexFloat(_) | Key::VertexInt(_) | Key::VertexBool(_) => matches!(kind, 1 | 3),
+            Key::PixelShader | Key::PixelFloat(_) | Key::PixelInt(_) | Key::PixelBool(_) => matches!(kind, 1 | 2),
             Key::Texture(_) | Key::Transform(_) | Key::Material | Key::Plane(_) | Key::Viewport | Key::Scissor | Key::Stream(_) | Key::Indices | Key::Palette => kind == 1,
         }
     }
@@ -239,7 +308,7 @@ impl Key {
         match self {
             Key::VertexFloat(register @ FIRST_FLOATS..) => Key::VertexFloat(register.saturating_sub(FIRST_FLOATS)),
             Key::PixelFloat(register @ FIRST_FLOATS..) => Key::PixelFloat(register.saturating_sub(FIRST_FLOATS)),
-            Key::Render(_) | Key::Stage(..) | Key::Sampler(..) | Key::Texture(_) | Key::Transform(_) | Key::Material | Key::Light(_) | Key::LightOn(_) | Key::Plane(_) | Key::Viewport | Key::Scissor | Key::Patch | Key::Stream(_) | Key::Frequency(_) | Key::Indices | Key::Layout | Key::VertexFloat(_) | Key::VertexInt(_) | Key::VertexBool(_) | Key::PixelFloat(_) | Key::PixelInt(_) | Key::PixelBool(_) | Key::Palette => self,
+            Key::Render(_) | Key::Stage(..) | Key::Sampler(..) | Key::Texture(_) | Key::Transform(_) | Key::Material | Key::Light(_) | Key::LightOn(_) | Key::Plane(_) | Key::Viewport | Key::Scissor | Key::Patch | Key::Stream(_) | Key::Frequency(_) | Key::Indices | Key::Layout | Key::VertexShader | Key::PixelShader | Key::VertexFloat(_) | Key::VertexInt(_) | Key::VertexBool(_) | Key::PixelFloat(_) | Key::PixelInt(_) | Key::PixelBool(_) | Key::Palette => self,
         }
     }
 
@@ -253,7 +322,7 @@ impl Key {
     #[flux_rs::spec(fn(Self, &Words) -> Option<u32>)]
     fn held(self, words: &Words) -> Option<u32> {
         match self {
-            Key::Texture(_) | Key::Stream(_) | Key::Indices | Key::Layout => words.all().first().copied().filter(|object| *object != 0),
+            Key::Texture(_) | Key::Stream(_) | Key::Indices | Key::Layout | Key::VertexShader | Key::PixelShader => words.all().first().copied().filter(|object| *object != 0),
             Key::Render(_) | Key::Stage(..) | Key::Sampler(..) | Key::Transform(_) | Key::Material | Key::Light(_) | Key::LightOn(_) | Key::Plane(_) | Key::Viewport | Key::Scissor | Key::Patch | Key::Frequency(_)
             | Key::VertexFloat(_) | Key::VertexInt(_) | Key::VertexBool(_) | Key::PixelFloat(_) | Key::PixelInt(_) | Key::PixelBool(_) | Key::Palette => None,
         }
@@ -372,18 +441,15 @@ impl State {
         self.values.get(&key).and_then(|words| key.held(words))
     }
 
-    /// 頂点の宣言 (無ければ `None`) と、それと同じ FVF (無ければ 0)。
+    /// 据えた頂点の並び。
     ///
     /// # 契約
-    /// - 拒む: 二語でない値なら `End`
+    /// - 拒む: [`Layout::words`] の作らない語なら `End`
     /// - 後: 最後に据えた宣言か形 @test(sake::guests d3d9own::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(Option<u32>, u32), End>)]
-    pub(super) fn layout(&self) -> Result<(Option<u32>, u32), End> {
-        let [declaration, fvf] = self.words(Key::Layout).ok_or(crate::win::state("二語でない頂点の宣言"))?;
-        Ok(((declaration != 0).then_some(declaration), fvf))
+    #[flux_rs::spec(fn(&Self) -> Result<Layout, End>)]
+    pub(super) fn layout(&self) -> Result<Layout, End> {
+        self.words(Key::Layout).and_then(Layout::from_words).ok_or(crate::win::state("頂点の並びでない語"))
     }
 
     /// 装置の状態と記録の持つ全てのオブジェクト (同じものが二度現れることがある)。

@@ -1,7 +1,8 @@
-//! 装置に据える資源: 標本のテクスチャ・頂点の流れ・インデックスのバッファと、流れの割合。
+//! 装置に据えるオブジェクト: 標本のテクスチャ・頂点の流れ・インデックスのバッファ・シェーダーと、流れの割合。
 //!
-//! 実機 (guest/d3d9state.golden・guest/d3d9param.golden): 据えても見せる参照は増えず、読むと一つ増える。
+//! 実機 (guest/d3d9state.golden・guest/d3d9param.golden・guest/d3d9run.golden): 据えても見せる参照は増えず、読むと一つ増える。
 
+use super::code::Stage;
 use super::image::put_words;
 use super::object::retain;
 use super::state::{Key, set_value};
@@ -213,5 +214,84 @@ pub(super) fn set_indices(ctx: &mut Ctx<'_, '_, D3d9>, (this, buffer): (u32, u32
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_indices(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
     lend(ctx, "IDirect3DDevice9::GetIndices", this, Key::Indices, out)?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// 装置 `this` に種類 `stage` のシェーダー `shader` を据える。
+///
+/// # 契約
+/// - 拒む: 装置でないか、NULL でもその種類のシェーダーでもないものなら `api` の `End`
+/// - 後: `shader` が据わる (NULL なら何も)。前に据えていた参照の無いシェーダーは消える @test(sake::guests d3d9run::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据え替えた後で前のシェーダーを消す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Stage, u32, u32) -> Result<Reply, End>)]
+fn set_shader(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, this: u32, shader: u32) -> Result<Reply, End> {
+    if shader != 0 && ctx.dll().shader(api, shader)?.stage != stage {
+        return Err(unsupported(api, D3d9Case::NotShader));
+    }
+    set_value(ctx, api, this, match stage {
+        Stage::Vertex => Key::VertexShader,
+        Stage::Pixel => Key::PixelShader,
+    }, shader.into())?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::SetVertexShader。
+///
+/// # 契約
+/// - 拒む: 装置でないか、NULL でも頂点シェーダーでもないものなら `End`
+/// - 後: 頂点シェーダー `shader` が据わる (NULL なら固定の計算に戻る)。見せる参照は変わらない @test(sake::guests d3d9run::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据え替えた後で前のシェーダーを消す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, shader): (u32, u32)) -> Result<Reply, End> {
+    set_shader(ctx, "IDirect3DDevice9::SetVertexShader", Stage::Vertex, this, shader)
+}
+
+/// IDirect3DDevice9::GetVertexShader。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 据えた頂点シェーダー (無ければ NULL) を書き、その参照が一つ増える @test(sake::guests d3d9run::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    lend(ctx, "IDirect3DDevice9::GetVertexShader", this, Key::VertexShader, out)?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::SetPixelShader。
+///
+/// # 契約
+/// - 拒む: 装置でないか、NULL でも画素シェーダーでもないものなら `End`
+/// - 後: 画素シェーダー `shader` が据わる (NULL なら固定の計算に戻る)。見せる参照は変わらない @test(sake::guests d3d9run::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据え替えた後で前のシェーダーを消す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, shader): (u32, u32)) -> Result<Reply, End> {
+    set_shader(ctx, "IDirect3DDevice9::SetPixelShader", Stage::Pixel, this, shader)
+}
+
+/// IDirect3DDevice9::GetPixelShader。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 据えた画素シェーダー (無ければ NULL) を書き、その参照が一つ増える @test(sake::guests d3d9run::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    lend(ctx, "IDirect3DDevice9::GetPixelShader", this, Key::PixelShader, out)?;
     Ok(Reply::Return(D3D_OK))
 }
