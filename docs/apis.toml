@@ -10536,15 +10536,15 @@ verified = ["envw.golden: free, free.again"]
 [[api]]
 module = "kernel32"
 name = "FreeLibrary"
-contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。起動のときに読み込んだゲストの DLL と実行ファイルは読み込んだまま TRUE。実行中に読み込んだゲストの DLL は数を一つ減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を並びの順に深さ優先で辿る順で DLL_PROCESS_DETACH を知らせて外す (最後のエラーは DllMain の残したもの)。他のスレッドの DllMain の途中なら終わるまで待つ。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのは測っていないので止める。最後の数を放すと、ksproxy.ax は最後のエラーを ERROR_INVALID_HANDLE、msdmo は 0 にする。"
-unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::ImportCycle"]
+contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。起動のときに読み込んだゲストの DLL と実行ファイルは読み込んだまま TRUE。実行中に読み込んだゲストの DLL は数を一つ減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を並びの順に深さ優先で辿る順で DLL_PROCESS_DETACH を知らせて外す (最後のエラーは DllMain の残したもの)。他のスレッドの DllMain の途中なら終わるまで待つ。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのと、他の DLL が一緒に読み込んだだけの DLL (dwrite の rpcrt4) を放すのは、測っていないので止める。最後の数を放すと、ksproxy.ax は最後のエラーを ERROR_INVALID_HANDLE、msdmo は 0 にする。"
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::CompanionRelease", "Kernel32Case::ImportCycle"]
 verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.again, kernel32.free, msvcrt.free, missing.free", "loadplug.golden: free.top1, free.top4, free.stale, free.base, both.free, held.free_base, held.free_top, then.free_top, four.free", "loaddmo.golden: Msdmo.dll.free.first, Msdmo.dll.free.third, Ksproxy.ax.free.second"]
 
 [[api]]
 module = "kernel32"
 name = "FreeLibraryAndExitThread"
 contract = "FreeLibrary と同じにモジュールの読み込んだ数を一つ減らし (読み込んでいないハンドルと NULL は無視する)、ExitThread と同じに呼んだスレッドを code で終える。呼び出し元へは戻らない。"
-unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::CompanionRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
 verified = ["crtthread.golden: leave.exe, leave.null, leave.ddraw, leave.ddraw.kept, leave.ddraw_last, leave.ddraw_last.kept"]
 
 [[api]]
