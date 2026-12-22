@@ -4785,6 +4785,11 @@ about = "DirectSoundCreate・DirectSoundCreate8 で物を作った後に読み�
 golden = true
 
 [[guest]]
+name = "deedmods"
+about = "ImageList_Read・InitCommonControls・OleInitialize・CreateStreamOnHGlobal・DragAcceptFiles を呼んだ後に読み込まれている DLL のゲスト (`guest/deedmods.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "loadd2d"
 about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd2d.c`)。"
 golden = true
