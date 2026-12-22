@@ -5506,6 +5506,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwfirstpick"
+about = "DirectWrite の、最も合う一つの書体が、合う順の並びの先頭と違うところのゲスト (`guest/dwfirstpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcollect"
 about = "DirectWrite の書体の集まりの使い回しと、形式の持つ集まりと、参照の数のゲスト (`guest/dwcollect.c`)。"
 golden = true

@@ -12,6 +12,7 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 途中結果からリンクし直すだけで、一つ 1 秒もかからない。依存や build.rs が変わる前に作った古い写し (sake だけで一つ 600 MB) も消す。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
 """
 
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -77,6 +78,10 @@ REMADE = ("rustc", "deps", "local")
 COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|bench|build-script)-(.+)")
 
 
+# 他のコンパイルが使うもの: ライブラリと、build.rs とその結果。
+LIBRARY = re.compile(r"lib-|build-script-|run-build-script-")
+
+
 def changed_at(path):
     return path.stat().st_mtime_ns
 
@@ -90,34 +95,66 @@ def builds(root):
     return [folder for pattern in ("*/build", "*/*/build") for folder in (root / "target").glob(pattern)]
 
 
-def superseded(root):
-    """同じ crate の同じ作り方の途中結果のうち、最も新しいもの以外を消し、消した大きさを返す。
+def fingerprint(record):
+    """指紋の値を、依存の側が覚える形 (数) で。"""
+    text = record.with_suffix("").read_text(encoding="ascii")
+    return int.from_bytes(bytes.fromhex(text), "little")
 
-    依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。rustc の増分の途中結果の置き場の名前からは、どの
-    コンパイルのものか分からないが、rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
+
+def superseded(root):
+    """ワークスペースの crate の、同じ作り方の途中結果のうち、最も新しいものと、残すライブラリが使うもの以外を消し、消した大きさを返す。
+
+    依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。同じ crate でも、使う側によって依存の feature が
+    違えば、どちらも今のものなので、残すライブラリの指紋が挙げるものは残す。外の crate の写しは小さく、毎朝の run が一から作るので消さない
+    (消すと、それに依存する全てを run ごとに作り直していた)。rustc の増分の途中結果の置き場の名前からは、どのコンパイルのものか分からないが、
+    rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
     """
+    ours = {path.name for path in (root / "crates").iterdir()}
     old = []
     for folder in builds(root):
         sessions = {}
         for session in sorted(folder.parent.glob("incremental/*"), key=changed_at):
             sessions.setdefault(session.name.rpartition("-")[0], []).append(session)
-        kept, used = set(), set()
-        for record in sorted(folder.glob("*/*/fingerprint/*.json"), key=changed_at, reverse=True):
-            unit = record.parents[1]
-            about = json.loads(record.read_text(encoding="utf-8"))
-            key = (unit.parent.name, record.stem, json.dumps({name: value for name, value in about.items() if name not in REMADE}, sort_keys=True))
-            if key in kept:
-                old.append(unit)
-                continue
-            kept.add(key)
+        records = sorted(folder.glob("*/*/fingerprint/*.json"), key=changed_at, reverse=True)
+        about = {record: json.loads(record.read_text(encoding="utf-8")) for record in records}
+        named = {fingerprint(record): record for record in records}
+        newest, live = set(), []
+        for record in records:
+            key = (record.parents[2].name, record.stem, json.dumps({name: value for name, value in about[record].items() if name not in REMADE}, sort_keys=True))
+            if key not in newest or key[0] not in ours:
+                live.append(record)
+            newest.add(key)
+        # 試験と実行ファイルは誰も使わず、前の依存で作ったままの古いものもあるので、その依存は残す理由にしない。
+        waiting = [record for record in live if LIBRARY.match(record.stem)]
+        live = set(live)
+        while waiting:
+            for *_, wanted in about[waiting.pop()]["deps"]:
+                if (used := named.get(wanted)) and used not in live:
+                    live.add(used)
+                    waiting.append(used)
+        kept = set()
+        for record in live:
             if made := COMPILED.fullmatch(record.stem):
                 closed = [session for session in sessions.get(made[1].replace("-", "_"), []) if changed_at(session) <= changed_at(record)]
-                used.update(closed[-1:])
-        old += [session for made in sessions.values() for session in made if session not in used]
+                kept.update(closed[-1:])
+        old += [record.parents[1] for record in records if record not in live]
+        old += [session for made in sessions.values() for session in made if session not in kept]
     freed = sum(map(size, old))
     for folder in old:
         shutil.rmtree(folder)
     return freed
+
+
+def heaviest(root, count=12):
+    """target/ の中で大きいもの: (大きさ, 置き場と crate)。"""
+    sizes = Counter()
+    for path in (root / "target").rglob("*"):
+        if path.is_file():
+            parts = path.relative_to(root / "target").parts
+            at = next((at for at, part in enumerate(parts) if part in ("build", "incremental")), None)
+            name = parts[:at + 2] if at is not None else parts[:-1] or parts
+            sizes["/".join((*name[:-1], name[-1].rpartition("-")[0] if "incremental" in name else name[-1]))] += path.stat().st_size
+    return sizes.most_common(count)
 
 
 def trim(root):
@@ -142,6 +179,8 @@ def main(argv):
                 out.writelines(f"{name}={value}\n" for name, value in settings(root, shipped="shipped" in argv).items())
         case ["trim"]:
             print(f"残さない古い写しと試験の実行ファイル {trim(root) // 1_000_000} MB")
+            for used, name in ((used, name) for name, used in heaviest(root)):
+                print(f"{used // 1_000_000:6} MB  {name}")
         case _:
             sys.exit("使い方: build_cache.py fresh [shipped] | trim")
 

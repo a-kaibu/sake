@@ -31,6 +31,17 @@ pub fn table(doc: &str, head: &str, ty: &str, items: &[String]) -> String {
     format!("/// {doc}\n{head}: [{ty}; {}] = [{}];\n", items.len(), items.join(", "))
 }
 
+/// 要素 `items` を一つずつの項目 `head_番号: ty` にした Rust。引き合う要素の多い表に使う: 一つの大きな配列にすると、要素を引く所ごとに
+/// 配列の全体を検査し、Flux のメモリが要素の数の二乗で増える。
+#[must_use]
+pub fn each(doc: &str, head: &str, ty: &str, items: &[String]) -> String {
+    let mut out = String::new();
+    for (number, item) in items.iter().enumerate() {
+        out.item(doc, format_args!("{head}_{number}: {ty} = {item};"));
+    }
+    out
+}
+
 /// doc `doc` の付いた表 `head: [ty; N]` の Rust。要素は `items` を Debug で書く。
 #[must_use]
 pub fn debug_table<T: std::fmt::Debug>(doc: &str, head: &str, ty: &str, items: &[T]) -> String {

@@ -393,6 +393,7 @@ pub const RULES: &[Rule] = &[
     crate::last_input::RULE,
     crate::printf_letters::RULE,
     crate::masked_oracles::RULE,
+    crate::private_oracles::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

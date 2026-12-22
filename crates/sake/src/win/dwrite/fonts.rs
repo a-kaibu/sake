@@ -1,5 +1,6 @@
 //! DirectWrite のシステムの書体の集まり: 家族と書体の表と、名前からの家族の引き方。表は Windows 実機の出力からビルドで作る
-//! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts.golden・dwfresh.golden・dwtypo.golden・dwtypofresh.golden。
+//! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts・dwfresh・dwtypo・dwtypofresh の .golden、932 の設定は日本語版
+//! Windows 11 実機 (808 の PC) の .ja-golden。
 
 use super::matching::Shape;
 use super::naming::simulated;
@@ -49,6 +50,19 @@ pub(super) struct FamilyRow {
     pub(super) fonts: &'static [&'static FontRow],
     /// 模倣していない書体の、もとの書体の集まりの中の順 (形の合う順に並べる前の並び。規則は build/dwfonts.rs の `stored`)。
     pub(super) real: &'static [&'static FontRow],
+}
+
+/// 一つの機械のシステムの書体の集まり。
+#[derive(Debug)]
+pub(super) struct Collections {
+    /// 太さ・幅・傾きの方式の、初めの家族の並び。
+    pub(super) shapes: &'static [FamilyRow],
+    /// 太さ・幅・傾きの方式の、更新を確かめた後の家族の並び。
+    pub(super) shapes_renewed: &'static [FamilyRow],
+    /// 活字の家族の方式の、初めの家族の並び。
+    pub(super) typographic: &'static [FamilyRow],
+    /// 活字の家族の方式の、更新を確かめた後の家族の並び。
+    pub(super) typographic_renewed: &'static [FamilyRow],
 }
 
 include!(concat!(env!("OUT_DIR"), "/dwfonts_table.rs"));
