@@ -23,17 +23,17 @@ use super::{Control, Kind, TEXT_LIMIT, WM_SETTEXT};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 
 /// CB_ADDSTRING。
-pub(super) const CB_ADDSTRING: u32 = 0x0143;
+pub(in crate::win::user32) const CB_ADDSTRING: u32 = 0x0143;
 /// CB_GETCOUNT。
-pub(super) const CB_GETCOUNT: u32 = 0x0146;
+pub(in crate::win::user32) const CB_GETCOUNT: u32 = 0x0146;
 /// CB_GETCURSEL。
-pub(super) const CB_GETCURSEL: u32 = 0x0147;
+pub(in crate::win::user32) const CB_GETCURSEL: u32 = 0x0147;
 /// CB_GETLBTEXT。
 pub(super) const CB_GETLBTEXT: u32 = 0x0148;
 /// CB_GETLBTEXTLEN。
 pub(super) const CB_GETLBTEXTLEN: u32 = 0x0149;
 /// CB_SETCURSEL。
-pub(super) const CB_SETCURSEL: u32 = 0x014E;
+pub(in crate::win::user32) const CB_SETCURSEL: u32 = 0x014E;
 /// CB_ERR。
 const CB_ERR: u32 = u32::MAX;
 

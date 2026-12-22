@@ -44,6 +44,15 @@ covered_by = [
 
 [[exception]]
 rule = "function-size"
+location = "crates/sake-cpu/src/segmented/exec/shaped.rs#execute"
+reason = "SegOp の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
+covered_by = [
+    "checks/sst/tests/sst.rs#real_mode_records_match_the_80386",
+    "crates/sake-cpu/tests/segmented/main.rs#refused_accesses_change_nothing",
+]
+
+[[exception]]
+rule = "function-size"
 location = "crates/sake-cpu/src/decode/one_byte.rs#one_byte"
 reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
 covered_by = [
@@ -120,6 +129,14 @@ covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
 
 [[exception]]
 rule = "file-size"
+location = "crates/sake/src/win/user32/cases.rs"
+reason = "扱わない使い方の一つの列挙の名前と文の表で、処理を持たない。列挙は一つの型なので、ファイルを分けると型も分かれ、台帳 docs/apis.toml の名前の照合が跨る"
+covered_by = [
+    "sake::guests widewin::the_default_host_matches_windows",
+]
+
+[[exception]]
+rule = "file-size"
 location = "crates/sake/src/win/kernel32/vm.rs"
 reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
 covered_by = [
@@ -141,3 +158,42 @@ rule = "flux-scope"
 location = "crates/sake-cpu/src/lib.rs"
 reason = "Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限 (u8 は 256 未満) も篩型に入らない。この自明な変換 3 つだけを信頼済みとし、本体は `From` そのもの"
 covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input_range"]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/user32/cases.rs"
+reason = "user32 の扱わない使い方の一つの列挙で、処理を持たない一行ずつの表。台帳 docs/apis.toml と照合する名前の並びなので、分けると一つの型にならない"
+covered_by = ["sake::translateaccel translateaccel::unmeasured_cases_stop"]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/exec/execute.rs#execute"
+reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
+covered_by = [
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+    "crates/sake-x64/tests/exec.rs#a_refused_instruction_changes_nothing",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/decode/one_byte.rs#one_byte"
+reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
+covered_by = [
+    "crates/sake-x64/tests/iced.rs#every_two_byte_start_agrees_with_iced",
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/decode/two_byte.rs#two_byte"
+reason = "0F の後の命令の番号 256 通りに対する網羅的な match (命令の表)"
+covered_by = [
+    "crates/sake-x64/tests/iced.rs#every_two_byte_opcode_and_modrm_agrees_with_iced",
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake-arm64/src/proofs/spec.rs"
+reason = "checks/arm64-oracle/isla.sh が公式の Arm のモデルから書き出す式の一覧で、命令の語ごとの小さな関数が並ぶだけ。手で直さず、製品には入らない"
+covered_by = ["crates/sake-arm64/src/proofs.rs#sums_agree_with_the_model_of_arm"]

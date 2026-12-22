@@ -33,3 +33,16 @@ fn user_title_icons() {
     let kind: u32 = kani::any();
     assert_eq!(icons.answer(kind).is_some(), kind <= 2);
 }
+
+/// 見えるウィンドウで通るのは、小さいアイコンの無いウィンドウの大きいアイコンを NULL でないものへ替えるときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_title_icon_shown() {
+    use crate::win::cases::User32Case;
+    use crate::win::user32::title_icons::{Slot, TitleIcons, shown_case};
+    let (big, small, icon): (u32, u32, u32) = kani::any();
+    let icons = TitleIcons::default().replaced(Slot::Big, big).1.replaced(Slot::Small, small).1;
+    let slot = if kani::any() { Slot::Big } else { Slot::Small };
+    let expected = if slot == Slot::Big && small == 0 && icon != 0 { Ok(()) } else { Err(User32Case::SetIconOtherState) };
+    assert_eq!(shown_case(icons, slot, icon), expected);
+}

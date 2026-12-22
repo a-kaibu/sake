@@ -1,7 +1,6 @@
 //! 子が親の面に描く場所と、子を連れて動くウィンドウと、Z 順の前後。
 
 use super::{Shared, run};
-use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::frame::WS_EX_TOPMOST;
 use crate::win::user32::input::mouse_target;
@@ -13,19 +12,18 @@ pub(in crate::win::user32) const fn rect(left: i32, top: i32, width: i32, height
 }
 
 /// 試すウィンドウを作ったスレッド。
-fn thread() -> ThreadId {
-    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
-    kernel.create_thread(process, Start::Ready).unwrap().0
+fn thread() -> kome::ThreadId {
+    let [thread] = crate::win::threads::some_threads();
+    thread
 }
 
 /// 長方形 `window` の、枠の無い隠れたウィンドウ。
 pub(in crate::win::user32) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
-        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
+        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: crate::text::Wide::default(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, title_icons: crate::win::user32::title_icons::TitleIcons::default(), system_menu: None,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, title_icons: crate::win::user32::title_icons::TitleIcons::default(), system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -146,4 +144,18 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
+}
+
+/// 見せた後で場所か大きさの変わった面は、描いてあれば同じ画素をもう一度渡し、描いていなければ渡さない。
+#[test]
+fn a_moved_form_is_shown_again() {
+    let mut user = User::new(crate::run::Screen::Xga);
+    user.windows.insert(Hwnd(2), window(rect(0, 0, 1, 1), 0, Family::Top, Vec::new()));
+    user.redraw_same(Hwnd(2));
+    user.redraw_same(Hwnd(4));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(2), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
+    user.redraw_same(Hwnd(2));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
 }

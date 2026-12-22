@@ -1,11 +1,12 @@
 //! IDirect3DTexture9: 作ること、段の形、段の面、Lock。
 //!
-//! 実機 (guest/d3d9init.golden): 大きさ 0・16384 より大きい一辺・段の多すぎる数・使えない形式・MANAGED の動的なテクスチャは
-//! D3DERR_INVALIDCALL で出力先に NULL を書く。段の数 0 は 1x1 までの全ての段。画素は 0 で始まる。
+//! 実機 (guest/d3d9init.golden): 大きさ 0・16384 より大きい一辺・段の多すぎる数・使えない形式・MANAGED の動的なテクスチャ・DEFAULT で
+//! ないか動的な描く先のテクスチャは D3DERR_INVALIDCALL で出力先に NULL を書く。段の数 0 は 1x1 までの全ての段。画素は 0 で始まる。
 
 use super::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
+use super::device::USAGE_RENDERTARGET;
 use super::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_words, unlock_image};
-use super::object::{Kind, Surface, new_child, new_object, retain};
+use super::object::{Kind, Surface, give_child, new_object, retain};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::Va;
@@ -13,12 +14,16 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::Dirty;
+use crate::win::geom::Rect;
 use crate::win::state;
 
 /// D3DUSAGE_DYNAMIC。
 const USAGE_DYNAMIC: u32 = 0x200;
+/// D3DUSAGE_DYNAMIC と D3DUSAGE_RENDERTARGET の組。
+const DYNAMIC_TARGET: u32 = USAGE_DYNAMIC | USAGE_RENDERTARGET;
 /// テクスチャの一辺の最大 (D3DCAPS9 の MaxTextureWidth)。
-const LARGEST: u32 = 0x4000;
+pub(super) const LARGEST: u32 = 0x4000;
 /// D3DRTYPE_TEXTURE。
 const TYPE_TEXTURE: u32 = 3;
 
@@ -40,6 +45,8 @@ pub(super) struct Texture {
     pub(super) memory: Option<Va>,
     /// 段 (0 が最も大きい)。
     levels: Vec<Level>,
+    /// 一番大きい段の、最後の UpdateTexture から書き換えた所。
+    pub(super) dirty: Dirty<Rect<u32>>,
 }
 
 impl Texture {
@@ -66,6 +73,34 @@ impl Texture {
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<&mut Image>)]
     pub(super) fn image_mut(&mut self, level: usize) -> Option<&mut Image> {
         self.levels.get_mut(level).map(|level| &mut level.image)
+    }
+
+    /// 全ての段の中身。
+    ///
+    /// # 契約
+    /// - 後: 大きい順の段の中身
+    pub(super) fn images(&self) -> Vec<&Image> {
+        self.levels.iter().map(|level| &level.image).collect()
+    }
+
+    /// GetDC で DC を貸している段が在るか。
+    ///
+    /// # 契約
+    /// - 後: どれかの段が DC を貸していれば真 @test(sake::guests d3d9tex::the_default_host_matches_windows)
+    pub(super) fn drawn_on(&self) -> bool {
+        self.levels.iter().any(|level| level.image.drawn_on())
+    }
+
+    /// ただ一つの段の中身。
+    ///
+    /// # 契約
+    /// - 拒む: 段が一つでなければ `None`
+    /// - 後: その段の中身
+    pub(super) const fn only_level(&self) -> Option<&Image> {
+        match self.levels.as_slice() {
+            [level] => Some(&level.image),
+            _ => None,
+        }
     }
 
     /// 作った段の面のオブジェクト。
@@ -102,10 +137,11 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
     let shape = request.shape;
     let chain = full_chain(shape.width, shape.height);
     let sized = shape.width != 0 && shape.height != 0 && shape.width <= LARGEST && shape.height <= LARGEST;
-    if !sized || request.levels > chain || (shape.usage, shape.pool) == (USAGE_DYNAMIC, POOL_MANAGED) {
+    let refused = matches!((shape.usage, shape.pool), (USAGE_DYNAMIC, POOL_MANAGED) | (USAGE_RENDERTARGET, POOL_MANAGED | POOL_SYSTEMMEM) | (DYNAMIC_TARGET, POOL_DEFAULT));
+    if !sized || request.levels > chain || refused {
         return Ok(None);
     }
-    if !matches!((shape.usage, shape.pool), (0, POOL_DEFAULT | POOL_MANAGED | POOL_SYSTEMMEM) | (USAGE_DYNAMIC, POOL_DEFAULT)) {
+    if !matches!((shape.usage, shape.pool), (0, POOL_DEFAULT | POOL_MANAGED | POOL_SYSTEMMEM) | (USAGE_DYNAMIC | USAGE_RENDERTARGET, POOL_DEFAULT)) {
         return Err(unsupported(api, D3d9Case::TextureUsage));
     }
     match super::adapter::texture_format(shape.format) {
@@ -131,7 +167,7 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
 /// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &[Shape]) -> Result<(Option<Va>, Vec<Level>), End>)]
 fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option<Va>, Vec<Level>), End> {
-    let hidden = shapes.iter().any(|shape| (shape.usage, shape.pool) == (0, POOL_DEFAULT));
+    let hidden = shapes.iter().any(|shape| matches!((shape.usage, shape.pool), (0 | USAGE_RENDERTARGET, POOL_DEFAULT)));
     if hidden {
         let levels = shapes.iter().map(|shape| Ok(Level { image: Image::hosted(*shape)?, surface: None })).collect::<Result<Vec<_>, End>>()?;
         return Ok((None, levels));
@@ -142,7 +178,7 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option
         starts.push(total);
         total = total.checked_add(shape.bytes()?).ok_or(state("テクスチャの全ての段のバイト数"))?;
     }
-    let base = super::needs::allocate_resource(ctx, total)?;
+    let base = ctx.surface_memory(total)?;
     let mut levels = Vec::with_capacity(shapes.len());
     for (shape, start) in shapes.iter().zip(starts) {
         let at = base.get().checked_add(start).ok_or(state("テクスチャの段の番地"))?;
@@ -167,14 +203,13 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, 
     if shared != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    let Some(shapes) = planned(API, Request { shape: Shape { format, usage, pool, width, height }, levels })? else {
+    let shape = Shape { format, usage, pool, width, height };
+    let Some(shapes) = planned(API, Request { shape, levels })? else {
         put_words(ctx, API, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
     let (memory, levels) = build_levels(ctx, &shapes)?;
-    let made = new_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels }))?;
-    put_words(ctx, API, out, &[made])?;
-    Ok(Reply::Return(D3D_OK))
+    give_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels, dirty: Dirty::all(shape.bounds()) }), out)
 }
 
 /// IDirect3DTexture9::GetType — D3DRTYPE_TEXTURE。

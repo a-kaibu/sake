@@ -12,6 +12,7 @@ use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::Op;
 use crate::win::gdi32::surface::Area;
 use crate::win::state;
+use crate::win::cases::User32Case;
 use crate::win::user32::{Filter, Hwnd, Message, TickCount, User};
 
 use super::{Kind, look, paint};
@@ -201,7 +202,8 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     }
     let Kind::Edit { selection, .. } = control.kind else { return Err(state("キャレットを持つ Edit でない")) };
     let end = crate::guest::host_len(selection.ends().1);
-    let before = window.text.get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?.to_vec();
+    let before = window.text.units().get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?;
+    let before = crate::win::kernel32::codepage::ansi(before, ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
     let font = Hgdi(control.font);
     let left = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
     let dc = paint::control_dc(ctx, edit, false)?;

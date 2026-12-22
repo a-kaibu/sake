@@ -1,5 +1,9 @@
 LIBRARY kernel32.dll
 EXPORTS
+AcquireSRWLockExclusive@4
+AcquireSRWLockShared@4
+AddVectoredContinueHandler@8
+AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelWaitableTimer@4
 CloseHandle@4
@@ -11,6 +15,7 @@ CreateDirectoryW@8
 CreateEventA@16
 CreateFileA@28
 CreateFileMappingA@24
+CreateFileMappingW@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
@@ -50,6 +55,7 @@ FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
 FlsSetValue@8
+FlushFileBuffers@4
 FlushInstructionCache@12
 FlushViewOfFile@8
 FormatMessageA@28
@@ -147,11 +153,16 @@ HeapFree@12
 HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
+InitOnceBeginInitialize@16
+InitOnceComplete@12
+InitOnceExecuteOnce@16
+InitOnceInitialize@4
 InitializeConditionVariable@4
 InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
 InitializeCriticalSectionEx@12
 InitializeSListHead@4
+InitializeSRWLock@4
 InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
@@ -181,6 +192,7 @@ LocalLock@4
 LocalReAlloc@12
 LocalSize@4
 LocalUnlock@4
+LockFile@20
 LockResource@4
 MapViewOfFile@20
 MapViewOfFileEx@24
@@ -194,6 +206,7 @@ OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
+OutputDebugStringW@4
 Process32First@8
 Process32Next@8
 QueryPerformanceCounter@4
@@ -201,9 +214,13 @@ QueryPerformanceFrequency@4
 RaiseException@16
 ReadFile@20
 ReleaseMutex@4
+ReleaseSRWLockExclusive@4
+ReleaseSRWLockShared@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
+RemoveVectoredContinueHandler@4
+RemoveVectoredExceptionHandler@4
 ResetEvent@4
 ResumeThread@4
 RtlUnwind@16
@@ -227,13 +244,18 @@ SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
 Sleep@4
+SleepConditionVariableCS@12
+SleepConditionVariableSRW@16
 SystemTimeToFileTime@8
 TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+TryAcquireSRWLockExclusive@4
+TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
+UnlockFile@20
 UnmapViewOfFile@4
 VerSetConditionMask@16
 VerifyVersionInfoW@16
@@ -250,8 +272,11 @@ WideCharToMultiByte@32
 WriteFile@20
 lstrcatA@8
 lstrcmpA@8
+lstrcmpW@8
 lstrcmpiA@8
+lstrcmpiW@8
 lstrcpyA@8
 lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
+lstrlenW@4

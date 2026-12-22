@@ -24,8 +24,11 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 /// 環境。
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
+/// 既定の IME のウィンドウ。
+const IME: &str = "crates/sake/src/win/user32/imewnd.rs";
+
 /// 持ち主の表。
-const OWNERS: [Owner; 7] = [
+const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -40,6 +43,13 @@ const OWNERS: [Owner; 7] = [
         homes: &["crates/sake/src/mem/privatize.rs"],
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
+    },
+    // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
+        homes: &[],
+        names: &["Effect::Activate(", "Place::Front"],
+        why: "SetWindowPos で前面を取っている (Windows の SetWindowPos は活性にするだけで、前面は他のアプリのまま。input::activated_steps に Place::Behind を渡す)",
     },
     // 区切りの型は実行統括の側 (run/slice.rs) にあり、session が run を使う一方向 (構造レビュー 86fb192 の段階 3)。
     Owner {
@@ -61,6 +71,30 @@ const OWNERS: [Owner; 7] = [
         homes: &[],
         names: &["fetch_decode(", "step("],
         why: "命令を読み直している (decode_at で一度だけ解読し、その結果を step_decoded へ渡す)",
+    },
+    // 表に無いハンドルには、既定の IME のウィンドウのようにゲストが作っていない生きたウィンドウもある。答えを作る所を一つにして、
+    // それを無いウィンドウと取り違える前に止める (user32/imewnd.rs の absent)。
+    Owner {
+        scopes: &["crates/sake/src/win/"],
+        homes: &["crates/sake/src/win/error.rs", IME],
+        names: &["WinError::INVALID_WINDOW_HANDLE", "code::<1400>"],
+        why: "無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE) を直に作っている: user32/imewnd.rs の missing か absent を通し、既定の IME のウィンドウを無いウィンドウと取り違えない",
+    },
+    // 今の制御語の精度と覚えた入口から x87 の値の形を選ぶのは Translator::build だけ。直に持ち上げると、64 ビットの精度のプログラムの
+    // ブロックが倍精度の形になり、計算のたびに参照実行器へ抜ける (吉里吉里2 の体験版で 3,200 万命令に 400 万回)。
+    Owner {
+        scopes: &["crates/sake-wasm/src/dispatch.rs", "crates/sake-wasm/src/dispatch/"],
+        homes: &["crates/sake-wasm/src/dispatch/split.rs"],
+        names: &["lift(", ".compiler("],
+        why: "最適化の段のブロックを Translator::build を通さずに作っている (x87 の値の形を今の精度から選ばないので、計算のたびに参照実行器へ抜ける)",
+    },
+    // 隠していない下位桁あふれは、正確で小さすぎる結果でも起きる。丸めた結果の例外の欄だけを見ると、参照実行器が指数をずらした値を書いて
+    // 例外を待たせる所で、普通の値を返して走り続ける。
+    Owner {
+        scopes: &["crates/sake-wasm/src/"],
+        homes: &[],
+        names: &["rounded.raised,", "rounded.raised)", "rounded.raised.", "rounded.raised;"],
+        why: "丸めた結果の例外を制御語なしで読んでいる (Rounded::raised_under(制御語) を使う: 隠していない下位桁あふれは正確な小さすぎる結果でも起きる)",
     },
     // OS のホストは sake-host-native、試験の偽のホストは sake-host-fake。実行時は境界を定めるだけ (構造レビュー 86fb192 の段階 3-3)。
     Owner {
@@ -86,6 +120,20 @@ const OWNERS: [Owner; 7] = [
         names: &["0x81..=0x9F | 0xE0..=0xFC"],
         why: "932 の先頭のバイトの範囲を書き直している (実機の表と照らした kernel32::codepage::cp932::is_lead を使う)",
     },
+    // CPU ごとの crate が自分のメモリの境界を定めると、メモリを貸す側が CPU の数だけ実装を持つ。番地の幅は型の引数で選ぶ。
+    Owner {
+        scopes: &["crates/"],
+        homes: &["crates/sake-isa/src/lib.rs", "crates/sake-lint/src/owners.rs"],
+        names: &["enum Cause ", "struct MemFault", "trait Bus", "struct Gate"],
+        why: "CPU に依らない語彙 (Cause・MemFault・Bus・Gate) を定め直している (sake-isa の型を番地の型の引数つきで使う)",
+    },
+    // Arm64 の番地の上の 8 ビットは札で、メモリの経路へは渡さない。
+    Owner {
+        scopes: &["crates/sake-arm64/src/"],
+        homes: &["crates/sake-arm64/src/exec.rs", "crates/sake-arm64/src/exec/tests.rs"],
+        names: &["bus.load(", "bus.store("],
+        why: "番地の札を除かずにメモリに触れている (exec.rs の load_data・store_data を通す)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -95,7 +143,7 @@ fn names(code: &str, name: &str) -> bool {
 
 /// 表の名前は持ち主のファイルだけが書く。
 fn owners(repo: &Repo, report: &mut Report) {
-    for owner in &OWNERS {
+    for owner in OWNERS {
         for scope in owner.scopes {
             for (path, line, code) in repo.code_lines(scope, owner.homes) {
                 if owner.names.iter().any(|name| names(code, name)) {
@@ -115,7 +163,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装・932 の先頭のバイトの範囲) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -131,10 +179,19 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("let reach = decoded.inst().map_or(", "let reach = sake_cpu::exec::fetch_decode(bus, cpu.eip).map_or(", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch/load.rs", |text| text.replacen("self.build(bus, next, gate, shape, meter)", "super::stages::lift(bus, next, gate, &crate::compiler::Compiler::default(), &mut self.stats, meter)", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("match self.build(bus, eip, gate, remembered, meter) {", "match lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
+        |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
+        // SetWindowPos の列で前面を取る。
+        |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
+        |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
+        |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
+        |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

@@ -1,35 +1,37 @@
 //! Direct3D 9 のオブジェクトの種類の関数の表と、参照の数え方の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
 
-use super::{Kind, Lowered, Object, Surface, VertexBuffer};
+use super::{Kind, Lowered, Object, Surface, ComKind, VertexBuffer};
 use crate::guest::Va;
-use crate::win::d3d9::vtables;
 
 /// 段の面か、中身の要らない種類の一つ。
 fn any_kind() -> Kind {
-    match kani::any::<u8>() % 5 {
+    match kani::any::<u8>() % 6 {
         0 => Kind::Factory,
         1 => Kind::VertexBuffer(VertexBuffer { device: kani::any(), length: kani::any(), usage: kani::any(), fvf: kani::any(), pool: kani::any(), base: Va::new(kani::any()) }),
         2 => Kind::Declaration { device: kani::any() },
+        4 => Kind::PixelShader { device: kani::any() },
         3 => Kind::Surface(Surface::Level { texture: kani::any(), level: kani::any() }),
         _ => Kind::StateBlock { device: kani::any() },
     }
 }
 
-/// 関数の表が IDirect3D9 のものなのは工場だけで、どの種類も自分の表を得る。
+/// インターフェイスが IDirect3D9 のものなのは工場だけで、どの種類も自分のものを得る。関数の表の実体は、表の先の全ての関数を Kani が
+/// 読むので触れない (規則 proofs-vtables)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_kind_interfaces() {
     let kind = any_kind();
     let own = match &kind {
-        Kind::Factory => &vtables::IDIRECT3D9,
-        Kind::VertexBuffer(_) => &vtables::IDIRECT3DVERTEXBUFFER9,
-        Kind::Declaration { .. } => &vtables::IDIRECT3DVERTEXDECLARATION9,
-        Kind::Surface(_) => &vtables::IDIRECT3DSURFACE9,
-        _ => &vtables::IDIRECT3DSTATEBLOCK9,
+        Kind::Factory => ComKind::Factory,
+        Kind::VertexBuffer(_) => ComKind::VertexBuffer,
+        Kind::Declaration { .. } => ComKind::Declaration,
+        Kind::PixelShader { .. } => ComKind::PixelShader,
+        Kind::Surface(_) => ComKind::Surface,
+        _ => ComKind::StateBlock,
     };
-    let made = kind.interface();
-    assert!(std::ptr::eq(made, own));
-    assert_eq!(std::ptr::eq(made, &vtables::IDIRECT3D9), matches!(kind, Kind::Factory));
+    let made = kind.com_kind();
+    assert_eq!(made, own);
+    assert_eq!(made == ComKind::Factory, matches!(kind, Kind::Factory));
     std::mem::forget(kind);
 }
 

@@ -10,12 +10,14 @@ pub mod api;
 pub(crate) mod faces;
 mod iid;
 mod memory;
+pub(crate) mod modes;
 mod needs;
 pub mod d3d;
 pub mod blit;
 mod desc;
 pub(crate) mod query;
 mod legacy;
+mod life;
 #[cfg(kani)]
 mod proofs;
 mod raster;
@@ -30,33 +32,19 @@ use self::blit::{Format, Plane, Rect};
 
 use super::user32::Hwnd;
 
-/// 一つのオブジェクト。
-#[derive(Debug)]
-pub(crate) struct Object {
-    /// 参照の数。
-    pub(crate) refs: u32,
-    /// 種類と状態。
-    pub(crate) kind: Kind,
-    /// プロセスで作った順の番号 (同じ番地に後から作ったオブジェクトと見分ける。[`query::Listed`])。
-    pub(crate) serial: u64,
-}
+pub(crate) use self::life::Object;
 
 /// オブジェクトの種類。
 #[derive(Debug)]
 pub(crate) enum Kind {
     /// IDirectDraw7。
     Device(Device),
-    /// 同じ DirectDraw の古い IDirectDraw。参照の数は別に数える。
-    Legacy {
-        /// IDirectDraw7 のオブジェクト。
-        device: u32,
-    },
-    /// 同じ DirectDraw の IDirectDraw2・IDirectDraw4。参照の数は別に数え、本体とは結ばない (実機: 個別に解放できる — ddver.golden)。
+    /// 同じ DirectDraw の古い版のインターフェイス。参照の数は別に数える (実機: 個別に解放できる — ddver.golden)。
     LegacyVersioned {
         /// IDirectDraw7 のオブジェクト。
         device: u32,
-        /// インターフェイスの版 — 2 か 4。
-        version: u8,
+        /// インターフェイスの版。
+        version: life::Version,
     },
     /// IDirectDrawSurface7。
     Surface(Surface),
@@ -95,8 +83,6 @@ pub(crate) enum Rasterizer {
 pub(crate) struct Device7 {
     /// 描く仕組み (装置を作った GUID)。
     pub(crate) rasterizer: Rasterizer,
-    /// DirectDraw 本体 (子に数える)。
-    pub(crate) device: u32,
     /// この装置を作った IDirect3D7 のオブジェクト (GetDirect3D が返す)。
     pub(crate) d3d: u32,
     /// 描画先の面 (参照を一つ持つ)。
@@ -140,8 +126,6 @@ pub(crate) struct Device7 {
 /// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。
 #[derive(Debug)]
 pub(crate) struct VertexBuffer7 {
-    /// DirectDraw 本体 (子に数える)。
-    pub(crate) device: u32,
     /// 頂点の形 (FVF)。実機は 0 でも作れる (d3d7vb.golden の cvb-fvf0)。
     pub(crate) fvf: u32,
     /// 頂点の数。
@@ -153,11 +137,12 @@ pub(crate) struct VertexBuffer7 {
 /// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が
 /// MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、
 /// COLORARG1 (2) は TEXTURE (2)、COLORARG2 (3) は CURRENT (1)、ALPHAARG1 (5)・ALPHAARG2 (6) も
-/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。
+/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。0 は 0xffffffff、
+/// MAXANISOTROPY (21) は 1 (実機: d3d7halcopy.golden の tss)。
 ///
 /// # 契約
 /// - 拒む: 失敗しない
-/// - 後: 段とステートの既定の値
+/// - 後: 段とステートの既定の値 @kani(ddraw_stage_defaults)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -171,8 +156,9 @@ pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
                 1
             }
         }
+        0 => 0xffff_ffff,
         2 | 5 => 2,
-        3 | 6 | 12..=14 | 16..=18 => 1,
+        3 | 6 | 12..=14 | 16..=18 | 21 => 1,
         _ => 0,
     }
 }
@@ -186,12 +172,12 @@ pub(crate) struct Device {
     pub(crate) exclusive: bool,
     /// 主面。
     pub(crate) primary: Option<u32>,
-    /// 古い IDirectDraw のオブジェクト。
-    pub(crate) legacy: Option<u32>,
-    /// IDirect3D7 のオブジェクト。
+    /// 7 より古い版のインターフェイス。
+    pub(crate) older: life::Older,
+    /// IDirect3D7 のオブジェクト (本体と一緒に壊れる)。
     pub(crate) d3d: Option<u32>,
-    /// このオブジェクトから作った、生きている面・色表・クリッパの数。
-    pub(crate) children: u32,
+    /// 本体の参照を持たない、生きている面・色表・クリッパの数 ([`life::Hold::Loose`])。
+    pub(crate) loose: u32,
     /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
     pub(crate) mode: (u32, u32, u32),
 }
@@ -199,7 +185,7 @@ pub(crate) struct Device {
 impl Default for Device {
     /// 実機の既定 — 参照機の表示 2560×1440・32 ビット (ddcaps.golden)。
     fn default() -> Self {
-        Self { level: None, exclusive: false, primary: None, legacy: None, d3d: None, children: 0, mode: (2560, 1440, 32) }
+        Self { level: None, exclusive: false, primary: None, older: life::Older::default(), d3d: None, loose: 0, mode: (2560, 1440, 32) }
     }
 }
 
@@ -248,7 +234,7 @@ pub(crate) enum Chain {
 }
 
 /// 面の状態。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) device: u32,
@@ -271,7 +257,7 @@ pub(crate) struct Surface {
     /// Flip の連鎖の中の位置。
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
-    pub(crate) dc: Option<u32>,
+    pub(crate) dc: Option<crate::win::gdi32::Lent>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
     /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
@@ -285,6 +271,31 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    /// 同じ画素の番地を見る写し (DuplicateSurface)。画素の確保と、元の面が貸した DC は持たない。
+    ///
+    /// # 契約
+    /// - 後: 画素の確保と貸した DC の他は同じ面 @test(sake::guests ddrest::the_default_host_matches_windows)
+    pub(crate) fn duplicate(&self) -> Self {
+        Surface {
+            device: self.device,
+            uniqueness: self.uniqueness,
+            private_data: self.private_data.clone(),
+            role: self.role,
+            plane: self.plane,
+            locks: self.locks.clone(),
+            key: self.key,
+            palette: self.palette,
+            clipper: self.clipper,
+            chain: self.chain,
+            dc: None,
+            d3d: self.d3d,
+            faces: self.faces,
+            zbuffer: self.zbuffer,
+            zbuf: self.zbuf,
+            owns_backing: false,
+        }
+    }
+
     /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
     ///
     /// # 契約
@@ -368,8 +379,6 @@ impl Surface {
 /// 色表の状態。
 #[derive(Debug)]
 pub(crate) struct Palette {
-    /// 作った DirectDraw。
-    pub(crate) device: u32,
     /// 作ったときの DDPCAPS_* (GetCaps はこれを返す)。
     pub(crate) caps: u32,
     /// 深さに応じた色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の PALETTEENTRY (赤・緑・青・フラグ)。
@@ -394,8 +403,6 @@ impl Palette {
 /// クリッパの状態。
 #[derive(Debug)]
 pub(crate) struct Clipper {
-    /// 作った DirectDraw。DirectDrawCreateClipper で作ったものはどの本体の子でもない (`None`)。
-    pub(crate) device: Option<u32>,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
     /// SetClipList の矩形 (決めていなければ `None`)。

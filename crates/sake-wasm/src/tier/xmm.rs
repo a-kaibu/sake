@@ -11,6 +11,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Block, Effect, EffectId, Float, Node, Span, Unit, Value};
+use sake_ssa::isa::Statepoint;
 
 /// 半分の下位にある、入力の番人を通ることが分かったスカラー値。確かな欄の型は `size` に限る。
 #[derive(Clone, Copy, Debug)]
@@ -109,31 +110,31 @@ fn both(xmm: u8) -> u16 {
 /// 作用 `effect` が書く半分のビット。
 ///
 /// # 契約
-/// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+/// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD と量を読むシフトは書く XMM の二つの半分。他 (整数への変換を含む) は 0
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(Effect) -> u16)]
 fn writes(effect: Effect) -> u16 {
     match effect {
         Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
-        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ } | Float::FromInts { dst, values: _ }) => both(dst),
-        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ } | Float::Resize { dst, .. }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) => both(dst),
+        Effect::Float(Float::ToInt { .. } | Float::CompareFlags { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
     }
 }
 
 /// 作用 `effect` が読む半分のビット。
 ///
 /// # 契約
-/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD と量を読むシフトは書く XMM の二つの半分。他 (整数への変換を含む) は 0
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(Effect) -> u16)]
 fn reads(effect: Effect) -> u16 {
     match effect {
         Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
-        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ } | Float::FromInts { dst, values: _ }) => both(dst),
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ } | Float::Resize { dst, .. } | Float::CompareFlags { a: dst, .. }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) => both(dst),
         Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
     }
 }
@@ -149,7 +150,7 @@ fn reads(effect: Effect) -> u16 {
 fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     let Some(Node::Load(k)) = block.node(value) else { return None };
     let k = k.index();
-    match block.effects.get(k).copied()? {
+    match block.effect(k)? {
         Effect::XmmLoad { xmm, lane } => Some((k, half(xmm, lane), lane & 3)),
         Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => None,
     }
@@ -175,7 +176,7 @@ fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<V
         if load.index() != at {
             return None;
         }
-        match block.effects.get(at).copied()? {
+        match block.effect(at)? {
             // 条件は腕の中で判定する (同じ種類を条件の有無で二度分けると Flux が内部の誤りで止まる、docs/flux.md)。
             Effect::XmmLoad { xmm: reg, lane: read } => {
                 if read != lane || (xmm.is_some() && xmm != Some(reg)) {
@@ -196,7 +197,7 @@ fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<V
         (Some(reg), None) => Some(Vector::Xmm(reg)),
         (None, Some(of)) => {
             let of_at = of.index();
-            let whole = matches!(block.effects.get(of_at).copied(), Some(Effect::LoadWide { span: read, addr: _ }) if read == span);
+            let whole = matches!(block.effect(of_at), Some(Effect::LoadWide { span: read, addr: _ }) if read == span);
             (whole && of_at.checked_add(1) == Some(first)).then_some(Vector::Scratch)
         }
         (Some(_), Some(_)) | (None, None) => None,
@@ -235,7 +236,7 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 #[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<(usize, Value, Value)>)]
 fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
     let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
-    let value = |at: usize| match block.effects.get(at).copied() {
+    let value = |at: usize| match block.effect(at) {
         Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
         Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
     };
@@ -307,7 +308,7 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
 /// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
 #[flux_rs::spec(fn(&Block, usize) -> Option<[usize; 2]>)]
 fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
-    let Some(Effect::StoreWide { chunk, addr: _ }) = block.effects.get(k).copied() else { return None };
+    let Some(Effect::StoreWide { chunk, addr: _ }) = block.effect(k) else { return None };
     let mut halves = [0usize; 2];
     let mut first = k;
     let lanes = chunk.lanes();
@@ -370,23 +371,25 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ }) => direct_half(block, k, size, low, high),
-            Effect::Float(Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ } | Float::Resize { from: size, low, high, dst: _ } | Float::CompareFlags { size, low, high, signaling: _, a: _ }) => direct_half(block, k, size, low, high),
+            // シフトの量は 64 ビット。
+            Effect::Float(Float::Shift { count: [low, high], op: _, lane: _, dst: _ }) => direct_half(block, k, Size::Double, low, high),
+            Effect::Float(Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. } | Float::Vector { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
         })
         .collect();
     let vector: Vec<Option<Vector>> = effects
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, &src, Span::Sixteen),
+            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ } | Float::Vector { src, op: _, dst: _ }) => direct_vector(block, k, &src, Span::Sixteen),
             Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) => direct_vector(block, k, &step.src, Span::Eight),
-            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. } | Float::Resize { .. } | Float::CompareFlags { .. } | Float::Shift { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
         })
         .collect();
-    // v128 の写し: パックの計算が書く XMM と、直に読む XMM。
+    // v128 の写し: パックの計算と量を読むシフトが書く XMM と、パックの計算が直に読む XMM。
     let mut packed = 0u8;
     for (effect, source) in effects.iter().zip(&vector) {
-        if let Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) = *effect {
+        if let Effect::Float(Float::Packed { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) = *effect {
             packed |= 1u8 << (dst & 7);
             if let Some(Vector::Xmm(reg)) = source {
                 packed |= 1u8 << (reg & 7);
@@ -443,8 +446,8 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         }
     }
     for step in &block.steps {
-        step.after.values().for_each(&mut count_use);
-        step.lazy.iter().flat_map(|lazy| lazy.values()).for_each(&mut count_use);
+        step.after().values().for_each(&mut count_use);
+        step.lazy().iter().flat_map(|lazy| lazy.values()).for_each(&mut count_use);
     }
     let silent = effects
         .iter()
@@ -531,7 +534,7 @@ impl super::Tier<'_> {
     }
 
     /// 作用 `k` (パックの計算でない) が読むか書く半分のビット: XMM の欄の読み書き・スカラーの計算の書く半分と直に読む
-    /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0。
+    /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0、量を読むシフトは量の半分だけ。
     ///
     /// # 契約
     /// - 後: 作用 `k` の本体が局所変数を読むか書く半分のビット
@@ -543,8 +546,10 @@ impl super::Tier<'_> {
         let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
         let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
         match effect {
-            Effect::Float(Float::Packed { .. }) => 0,
-            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => {
+            Effect::Float(Float::Packed { .. } | Float::Vector { .. }) => 0,
+            // シフトの書く XMM は写しを使い、量は直に読む半分から読む。
+            Effect::Float(Float::Shift { .. }) => listed(&self.xmm.direct),
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. } | Float::Resize { .. } | Float::CompareFlags { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => {
                 reads(effect) | writes(effect) | listed(&self.xmm.direct) | listed(&self.xmm.copy) | stored
             }
         }
@@ -631,7 +636,7 @@ impl super::Tier<'_> {
         let paired = |at: usize| self.xmm.paired.get(at).copied().unwrap_or(false);
         let half = half(xmm, lane);
         // 組の二つ目なら一つ目の値 (下位の欄)。
-        let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effects.get(before).copied() {
+        let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effect(before) {
             Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
             Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
         });

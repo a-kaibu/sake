@@ -1,6 +1,9 @@
 //! 活性のまま隠れているウィンドウを見せる列。
 
-use super::api::{OTHER_APP_WINDOW, SWP_SHOW, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
+#[cfg(kani)]
+mod proofs;
+
+use super::api::{OTHER_APP_WINDOW, SWP_SHOW, SWP_SHOWN, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
 use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use crate::end::End;
 use crate::win::api::unsupported;
@@ -13,20 +16,38 @@ use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, Wind
 use crate::win::user32::{Hwnd, Point, User};
 use crate::win::{Reply, state};
 
-/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden。Z 順は変わらない)。
-const SWP_SHOWN_ACTIVE: u32 = 0x1000_1847;
-/// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
+/// Z 順がもう変わらないウィンドウなら [`SWP_SHOWN`] に足す旗 SWP_NOZORDER (Windows 実機 guest/swpmenu.golden・bootdlg.golden)。
+const SWP_NOZORDER: u32 = 0x0004;
+/// 前面のウィンドウなら更に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
 const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の旗。活性にしたときに Z 順の先頭へ動いて (`raised`) いれば
+/// (SetFocus、旗 0 の SetWindowPos) Z 順はもう変わらず、SWP_NOZORDER の SetWindowPos が活性にしたなら見せるときに動く。
+///
+/// # 契約
+/// - 拒む: Z 順の先頭へ動いていないまま前面 (`behind` が偽) なら測っていないので、その場合 @kani(user_shown_flags)
+/// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 真偽の組だけ
+#[flux_rs::spec(fn(bool, bool) -> Result<u32, User32Case>)]
+const fn shown_flags(raised: bool, behind: bool) -> Result<u32, User32Case> {
+    match (raised, behind) {
+        (true, true) => Ok(SWP_SHOWN | SWP_NOZORDER),
+        (true, false) => Ok(SWP_SHOWN | SWP_NOZORDER | SWP_SHOWN_FOREGROUND),
+        (false, true) => Ok(SWP_SHOWN),
+        (false, false) => Err(User32Case::ShowActiveOtherForm),
+    }
+}
+
 /// もう活性の、隠れた枠つきのウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
-/// 活性にした)。Windows 実機 (guest/swpmenu.golden・guest/bootdlg.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
+/// 活性にした)。Windows 実機 (guest/swpmenu.golden・bootdlg.golden・widewin.golden・showsized.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
 /// WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、メニューの行があれば
 /// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE。活性化は済んでいるので送らず、前面も変えない。
 ///
 /// # 契約
 /// - 前: `handle` は呼んだスレッドの、隠れた活性の枠つきのウィンドウ @caller
-/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、メニューの行が無くて送った後のウィンドウなら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、メニューの行が無くて送った後のウィンドウ、[`shown_flags`] の拒む組なら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -49,7 +70,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         }
         (true, true) | (false, false) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
-    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
+    let desktop = &ctx.dll().desktop;
+    let shown = shown_flags(desktop.zorder.contains(&handle), desktop.activation.behind()).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
@@ -66,8 +88,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 /// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子があれば `End`。[`reveal_family`] の拒むもの
-/// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
+/// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -76,6 +98,11 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     if super::super::family::has_shown_guest_child(user, hwnd) {
         return Err(unsupported("ShowWindow", User32Case::ShowWithShownChild));
+    }
+    let window = user.windows.get(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+    let clipped = window.style & super::super::frame::WS_CLIPCHILDREN != 0;
+    if clipped && window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible)) {
+        return Err(unsupported("ShowWindow", User32Case::ClippedChildren));
     }
     reveal_family(user, hwnd)
 }
@@ -96,5 +123,21 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.style |= super::super::api::WS_VISIBLE;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
+    Ok(())
+}
+
+/// 最上位のウィンドウ `hwnd` を見えないものにする (メッセージは送らない)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にし、Z 順から外す @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
+pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    super::apply::conceal(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
+    user.desktop.zorder.retain(|entry| *entry != hwnd);
     Ok(())
 }

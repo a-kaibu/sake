@@ -240,7 +240,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in &queue.incoming {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::AskIcons(_) | Step::LoadIcons | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {
@@ -319,17 +319,4 @@ fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Resul
     let thread = ctx.thread();
     let innermost = ctx.dll().queues.get(&thread).and_then(|queue| queue.replying.innermost()).map(Sender::kind);
     in_send_ex(innermost).map(Reply::Return).ok_or(unsupported(API, User32Case::InSendMessageExSend))
-}
-
-/// 手続きの戻りの扱い `check` が答える、別のスレッドの送り手。
-///
-/// # 契約
-/// - 拒む: 別のスレッドから送られたメッセージでなければ `None`
-/// - 後: SendMessageA で送られたものは答えを待つスレッド、SendNotifyMessageA で送られたものは `Notify` @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests notify::the_default_host_matches_windows)
-pub(super) const fn sender(check: &Check) -> Option<Sender> {
-    match check {
-        Check::Reply(sender) => Some(Sender::Waiting(*sender)),
-        Check::Notify => Some(Sender::Notify),
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Track(_) | Check::CalcSize(_) | Check::Equals(_) | Check::MenuInit(_) | Check::SamePlace { .. } | Check::Control { .. } | Check::Fill { .. } => None,
-    }
 }

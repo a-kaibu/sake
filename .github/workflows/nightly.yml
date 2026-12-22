@@ -1,12 +1,18 @@
 name: nightly
 
-# 夜間の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 前回成功した夜間の run から main に
-# 入った差分の行の変異を当てる (PR は 10 件までしか当てない、ci.yml の mutants)。一晩の上限を超えれば日ごとに違う組を当てる。成功した run の commit を
-# 次の起点にするので、失敗した夜は直るまで同じ差分を当て続ける。失敗は Issue にする。
+# 毎朝の全件の検査 (こた 2026-12-22「朝のほうが良いわ 6時とか」)。PR と main の push は変えた所に関わる検査だけを走らせ
+# (scripts/ci/affected.py)、main の全ての検査はここで走らせる。
+#
+# - checks: ci.yml の全てのジョブを、変更によらず全件で。次の PR が引き継ぐビルドの途中結果も残す。
+# - map・maps: どの試験と証明がどの関数を通るかの表を作り直す (PR が走らせる試験と証明を選ぶ)。
+# - plan・mutants_diff: 前回成功した run から main に入った差分の行の変異。一日の上限を超えれば日ごとに違う組を当てる。
+# - records: 80386 の実モードの記録の全て (PR では標本だけ) と sake-cpu のセグメントのある実行の比較。
+# - sail: 任意の 64 ビットの命令の実行を、x86 の形式意味論 (sail-x86) の模型と比べる。
+# - report: 落ちたら Issue にし、直ったら閉じる。
 on:
   schedule:
-    # 毎日 18:00 UTC (03:00 JST)。週次 (日曜 18:00 UTC) と重ならないよう日曜は除く。
-    - cron: "0 18 * * 1-6"
+    # 5:43 JST (日曜は同じ時刻に weekly.yml)。GitHub の予定の実行は毎時 0 分に混み合い、何時間も遅れることがあるので外す。
+    - cron: "43 20 * * 0-5"
   workflow_dispatch:
 
 permissions:
@@ -22,6 +28,80 @@ env:
   SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+      packages: read
+
+  map:
+    # 試験ごとに通った関数を記録する (計測を入れた試験は遅いので分ける)。
+    name: map ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 道具
+        run: |
+          rustup component add llvm-tools
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+          scripts/ci/nextest.sh
+          scripts/ci/z3.sh
+          scripts/ci/fonts.sh
+      - name: 試験ごとに通った関数
+        env:
+          PART: ${{ matrix.part }}
+        run: python3 -B scripts/ci/test_map.py run "$PART" target/reached && tar -czf reached.tar.gz -C target reached
+      - id: name
+        env:
+          PART: ${{ matrix.part }}
+        run: echo "part=${PART%/*}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reached-${{ steps.name.outputs.part }}
+          path: reached.tar.gz
+          retention-days: 1
+
+  maps:
+    name: maps
+    needs: map
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # ci.yml の kani と同じキャッシュ (Kani の道具)。
+          shared-key: kani
+          cache-on-failure: true
+          save-if: false
+          cache-directories: ~/.kani
+      - name: Kani を入れる
+        run: scripts/ci/kani-install.sh
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: reached-*
+          path: reached
+      - name: 試験の表
+        run: |
+          for packed in reached/*/reached.tar.gz; do tar -xzf "$packed" -C "$(dirname "$packed")"; done
+          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached
+      - name: 証明の表
+        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target/maps
+          key: maps-${{ github.run_id }}
+
   plan:
     name: mutants plan
     runs-on: ubuntu-24.04
@@ -60,12 +140,15 @@ jobs:
     # 差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
     # (scripts/ci/mutants.py diff)。shard の数は plan が変異の数から決める。
     name: mutants diff ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
-    needs: plan
-    if: needs.plan.outputs.count != '0'
+    # 表と全件の検査の後に、枠の半分より少ない数ずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
+    # 表を待たせる。
+    needs: [plan, checks, maps]
+    if: "!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'"
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -79,7 +162,7 @@ jobs:
           cache-on-failure: true
       - name: 変異試験の道具
         run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
@@ -89,23 +172,59 @@ jobs:
           COUNT: ${{ needs.plan.outputs.count }}
         run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
 
+  records:
+    # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
+    # PR では標本だけを比べる (ci.yml の oracle)。
+    name: 80386 records
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 全ての記録
+        run: sh checks/sst/build.sh full
+      - name: 比較
+        env:
+          SST_RECORDS: ${{ github.workspace }}/target/sst/full
+        run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+
+  sail:
+    # sake-x64 を x86 の形式意味論 sail-x86 の模型と比べる (scripts/ci/sail-x86.sh)。模型を作るのに約 10 分かかるので残しておく。
+    name: sail x86
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: sail
+          workspaces: checks/x86-oracle
+          cache-on-failure: true
+      - name: GMP
+        run: scripts/ci/apt.sh /usr/include/x86_64-linux-gnu/gmp.h libgmp-dev
+      - name: 形式意味論の模型
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: checks/sail-x86/target
+          key: sail-x86-${{ hashFiles('scripts/ci/sail-x86.sh', 'checks/sail-x86/**') }}
+      - name: 模型との比較
+        run: scripts/ci/sail-x86.sh
+
   report:
     name: report
-    needs: [plan, mutants_diff]
-    if: failure()
+    needs: [checks, map, maps, plan, mutants_diff, records, sail]
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
       issues: write
     steps:
-      - name: Issue にする
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 落ちたら Issue にし、直ったら閉じる
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ needs.plan.outputs.base }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="夜間の変異試験が失敗 ($(date -u +%Y-%m-%d))"
-          body="${BASE:-?}..${GITHUB_SHA} の差分の変異試験 (${RUN_URL}) が失敗した。各 shard のログの「生き残り」と「台帳にあるのに捕まった」の行を直す (試験を足すか、docs/mutants-missed.txt から消す)。成功するまで次の夜も同じ差分を当てる。"
-          gh label create nightly --repo "$GITHUB_REPOSITORY" --color 5319e7 --description "夜間の検査の結果" --force
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label nightly
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+        run: scripts/ci/nightly-report.sh

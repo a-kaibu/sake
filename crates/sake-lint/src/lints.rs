@@ -23,8 +23,13 @@ const REQUIRED: [&str; 16] = [
     "let_underscore_must_use = \"deny\"",
 ];
 
+/// 実 CPU との突き合わせの表 (ここだけが `ORACLE_ALLOWS` を足せる)。
+const X86_ORACLE_MANIFEST: &str = "checks/x86-oracle/Cargo.toml";
+/// 自己テストが壊す、ワークスペースの外の表。
+pub(crate) const TESTFLOAT_MANIFEST: &str = "checks/testfloat/Cargo.toml";
+
 /// ワークスペースの外で clippy にかける Rust (CI の lint の job が同じ一覧を回す)。
-pub(crate) const OUTSIDE_MANIFESTS: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+const OUTSIDE_MANIFESTS: [&str; 5] = ["checks/arm64-oracle/Cargo.toml", X86_ORACLE_MANIFEST, TESTFLOAT_MANIFEST, "checks/sst/Cargo.toml", "fuzz/Cargo.toml"];
 
 /// ワークスペースの外でも誤りにする clippy の組。
 const OUTSIDE_REQUIRED: [&str; 3] = [
@@ -44,7 +49,7 @@ fn allowed(text: &str) -> Vec<&str> {
 /// どの表も、ワークスペースの表が理由を書いて許した lint の他は許さない。
 fn allows_within(path: &str, text: &str, root: &[&str], report: &mut Report) {
     for name in allowed(text) {
-        let oracle = path == OUTSIDE_MANIFESTS[0] && ORACLE_ALLOWS.contains(&name);
+        let oracle = path == X86_ORACLE_MANIFEST && ORACLE_ALLOWS.contains(&name);
         if !root.contains(&name) && !oracle {
             report.add(path, 1, format!("`{name} = \"allow\"` はワークスペースの表に無い許し。コードを直すか、ワークスペースの表に理由と一緒に書く"));
         }

@@ -1,13 +1,12 @@
 //! 見えるウィンドウの MoveWindow。
 
-use super::{HWND_TOP, Presence, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, WS_CHILD, positioning, sending, spanned};
+use super::{HWND_TOP, MOVE_FLAGS, Presence, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, WS_CHILD, positioning, sending, spanned};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::input::WM_WINDOWPOSCHANGED;
-use crate::win::user32::moving::MOVE_FLAGS;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Step};
 use crate::win::user32::{Hwnd, Rect, User};
 

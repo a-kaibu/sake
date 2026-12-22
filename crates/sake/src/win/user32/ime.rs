@@ -17,11 +17,11 @@ use kome::ThreadId;
 use crate::end::End;
 use crate::win::Reply;
 use crate::run::CodePage;
-use crate::win::api::{Api, FALSE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT};
+use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Send, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT};
 use crate::win::user32::{Hwnd, User};
 
 /// IME の入り切りの関数。
@@ -103,4 +103,24 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
         Switch::Untouched => return Ok(Reply::Return(u32::from(was))),
     };
     seq::run(ctx, thread, steps, Done::Value(u32::from(was)))
+}
+
+/// 呼び出したスレッドのウィンドウ `focus` へ WM_IME_NOTIFY の `codes` を順に送り、最後のエラーを 0 にして TRUE を返す (imm32 の状態の変更)。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けないか、送る列を始められなければ `End`
+/// - 後: 送る度に、その前で最後のエラーを 0 にする。`focus` が無ければ何も送らない @test(sake::guests imestatus_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: ハンドルと番号はどの値でも (そのまま送るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Option<Hwnd>, Vec<u32>) -> Result<Reply, End>)]
+pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, focus: Option<Hwnd>, codes: Vec<u32>) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let mut steps = match focus {
+        Some(focus) => codes.into_iter().flat_map(|code| [Step::Succeed, Step::Send(Send::values(focus, WM_IME_NOTIFY, code, 0))]).collect(),
+        None => Vec::new(),
+    };
+    steps.push(Step::Succeed);
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
 }

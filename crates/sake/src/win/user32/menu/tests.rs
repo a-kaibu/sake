@@ -1,3 +1,4 @@
+use core::num::NonZeroU32;
 use super::edit::{Ending, ending_of};
 use super::{Bar, Item, Menu, Menus, Target, WindowMenu};
 use crate::win::cases::User32Case;
@@ -32,7 +33,7 @@ fn a_menu_reaches_itself_and_its_submenus() {
     let popup = |sub| Menu { items: vec![item(Target::Popup(sub))], ..Menu::default() };
     let handles = [Some(Menu::default()), None, None].into_iter().fold(Vec::new(), |mut made: Vec<u32>, menu: Option<Menu>| {
         let menu = menu.unwrap_or_else(|| popup(made.last().copied().unwrap_or(0)));
-        made.extend(menus.insert(menu));
+        made.extend(menus.insert(menu).map(NonZeroU32::get));
         made
     });
     let [low, middle, top] = handles[..] else { panic!("{handles:?}") };
@@ -45,10 +46,10 @@ fn a_menu_reaches_itself_and_its_submenus() {
 #[test]
 fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut user = User::new(crate::run::Screen::default());
-    let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
+    let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (popup, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![item(Target::Popup(popup)), item(Target::Linked { id: 7, sub: linked, separator: false })]);
-    user.windows.insert(Hwnd(2), Window { system_menu: Some(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.windows.insert(Hwnd(2), Window { system_menu: NonZeroU32::new(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
     assert!([popup, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([popup, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
@@ -63,9 +64,9 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
 #[test]
 fn a_destroyed_bar_keeps_its_row_until_released() {
     let mut menus = Menus::default();
-    let popup = menus.insert(Menu { items: vec![item(Target::Command(3))], ..Menu::default() }).unwrap_or(0);
+    let popup = menus.insert(Menu { items: vec![item(Target::Command(3))], ..Menu::default() }).map_or(0, NonZeroU32::get);
     let row = Menu { items: vec![item(Target::Popup(popup)), item(Target::Command(5))], ..Menu::default() };
-    let bar = menus.insert(row.clone()).unwrap_or(0);
+    let bar = menus.insert(row.clone()).map_or(0, NonZeroU32::get);
     assert_eq!((menus.get(bar), menus.bar(bar)), (Some(&row), Some(&row)));
     menus.release(bar);
     assert_eq!(menus.get(bar), Some(&row));
@@ -82,7 +83,7 @@ fn a_destroyed_bar_keeps_its_row_until_released() {
 #[test]
 fn a_submenu_never_holds_itself() {
     let mut menus = Menus::default();
-    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
+    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let low = insert(vec![item(Target::Command(1))]);
     let top = insert(vec![item(Target::Popup(low))]);
     let free = insert(Vec::new());

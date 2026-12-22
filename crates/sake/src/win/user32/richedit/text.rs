@@ -13,12 +13,15 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
+use crate::text::Wide;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::kernel32::codepage::ansi;
+use crate::win::user32::wintext::title;
 use crate::win::gdi32::look::{Op, Smoothing};
 use crate::win::gdi32::surface::Area;
 use crate::win::user32::control::{Control, Kind, paint};
@@ -179,18 +182,20 @@ fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
 /// RICHEDIT `hwnd` の文字と、空の文字の全体を選んでいるか。
 ///
 /// # 契約
-/// - 拒む: RICHEDIT でなければ内部の不変条件の違反
-/// - 後: 文字のバイトと、EM_SETSEL (0, -1) の後か
+/// - 拒む: RICHEDIT でなければ内部の不変条件の違反、既定の ANSI コードページにできない文字なら `UnmeasuredRichEditMessage`
+/// - 後: 既定の ANSI コードページの文字のバイトと、EM_SETSEL (0, -1) の後か
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<(&[u8], bool), End>)]
-fn content(user: &User, hwnd: Hwnd) -> Result<(&[u8], bool), End> {
-    let window = user.window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
-    match &window.role {
-        Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. }) => Ok((&window.text, *whole)),
-        Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen => Err(state("RICHEDIT でない")),
-    }
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Vec<u8>, bool), End>)]
+fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
+    let whole = match &window.role {
+        Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. }) => *whole,
+        Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen => return Err(state("RICHEDIT でない")),
+    };
+    let text = ansi(window.text.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))?;
+    Ok((text, whole))
 }
 
 /// 選択が文字の終わりにある RICHEDIT `hwnd` の文字。
@@ -201,10 +206,10 @@ fn content(user: &User, hwnd: Hwnd) -> Result<(&[u8], bool), End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<Vec<u8>, End>)]
-fn tail(user: &User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
-    let (text, whole) = content(user, hwnd)?;
-    if whole { Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)) } else { Ok(text.to_vec()) }
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Vec<u8>, End>)]
+fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
+    let (text, whole) = content(ctx, hwnd)?;
+    if whole { Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)) } else { Ok(text) }
 }
 
 /// RICHEDIT `hwnd` に EM_SETSEL (0, -1) の印を付けるか外す。
@@ -234,8 +239,8 @@ fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32, to: u32) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
-    let (text, _) = content(ctx.dll(), hwnd)?;
-    let (units, _) = characters(text, code_page, 0);
+    let (text, _) = content(ctx, hwnd)?;
+    let (units, _) = characters(&text, code_page, 0);
     let whole = text.is_empty() && from == 0 && to == u32::MAX;
     if !whole && (from != to || to < units || to > i32::MAX.cast_unsigned()) {
         return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
@@ -270,7 +275,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
         Ok(added) => added,
         Err(reply) => return Ok(reply),
     };
-    let (text, whole) = content(ctx.dll(), hwnd)?;
+    let (text, whole) = content(ctx, hwnd)?;
     let Kind::RichEdit { limit, .. } = paint::control(ctx.dll(), hwnd)?.1.kind else { return Err(state("RICHEDIT でない")) };
     let long = text.len().saturating_add(added.len()) > crate::guest::host_len(limit);
     let torn = lines(&added).iter().any(|line| line.text.iter().any(|byte| BREAK.contains(byte)));
@@ -278,7 +283,9 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
         return Err(unmeasured());
     }
     choose_whole(ctx.dll_mut(), hwnd, false)?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("RICHEDIT が無い"))?.text.extend_from_slice(&added);
+    let wide = title(ctx, &added)?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("RICHEDIT が無い"))?;
+    window.text = Wide::new([window.text.units(), wide.units()].concat());
     let shown = super::super::family::shown(ctx.dll(), hwnd);
     let steps = if shown && !added.is_empty() { vec![Step::Effect(Effect::Invalidate(hwnd))] } else { Vec::new() };
     ctx.set_last_error(WinError::INVALID_HANDLE)?;
@@ -297,7 +304,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32)) -> Result<Reply, End> {
-    let end = u16::try_from(tail(ctx.dll(), hwnd)?.len()).map(u32::from).map_err(|_| unsupported(API, User32Case::UnmeasuredRichEditMessage))?;
+    let end = u16::try_from(tail(ctx, hwnd)?.len()).map(u32::from).map_err(|_| unsupported(API, User32Case::UnmeasuredRichEditMessage))?;
     for addr in [out.0, out.1] {
         if addr != 0 && let Err(reply) = ctx.write_or_raise(Va::new(addr), &end.to_le_bytes())? {
             return Ok(reply);
@@ -318,7 +325,7 @@ pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32))
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredRichEditMessage);
-    tail(ctx.dll(), hwnd)?;
+    tail(ctx, hwnd)?;
     let at = ctx.at();
     let [size] = match abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(out)).or_raise(at)? {
         Ok(size) => size,
@@ -345,7 +352,7 @@ pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Resul
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, addr: u32) -> Result<Reply, End> {
-    tail(ctx.dll(), hwnd)?;
+    tail(ctx, hwnd)?;
     let at = ctx.at();
     let [size, mask, effects] = match abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? {
         Ok(words) => words,
@@ -398,7 +405,7 @@ struct Page {
 /// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests sfxrich_matches_japanese_windows)
 /// - 失敗: 何も変えない
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
-    let text = tail(ctx.dll(), hwnd)?;
+    let text = tail(ctx, hwnd)?;
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client.size();
     let charset = *logfont(ctx, hwnd)?.get(CHARSET_AT).ok_or(state("LOGFONTA の文字の組"))?;
     let rows = rows(charset, needs::text_size(ctx, dc, b"")?.height);
@@ -488,7 +495,7 @@ pub(super) fn first_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 pub(super) fn position(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32, index: u32) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
     let index = crate::guest::host_len(index);
-    if index > content(ctx.dll(), hwnd)?.0.len() {
+    if index > content(ctx, hwnd)?.0.len() {
         return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
     }
     let (x, y) = with_page(ctx, hwnd, |ctx, dc, page| {

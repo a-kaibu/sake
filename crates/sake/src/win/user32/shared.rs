@@ -193,20 +193,6 @@ impl User {
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
     }
 
-    /// 見えるウィンドウだけを Z 順の先頭に置く (隠れたウィンドウは見せるときに置く。SetWindowPos は隠れたウィンドウも活性にする)。
-    ///
-    /// # 契約
-    /// - 後: 見えるウィンドウなら Z 順の先頭、隠れたか無いウィンドウなら何も変えない @test(sake::guests swpmenu::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut User, Hwnd))]
-    pub(super) fn raise_shown(&mut self, hwnd: Hwnd) {
-        if self.window(hwnd.0).is_some_and(|window| window.visible) {
-            self.raise(hwnd);
-        }
-    }
-
     /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。
     ///
     /// # 契約

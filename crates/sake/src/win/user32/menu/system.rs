@@ -4,8 +4,8 @@
 //!
 //! Windows 実機 (guest/delphiapp.golden、題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ) で測った規則:
 //! - GetSystemMenu(FALSE) は何度呼んでも同じハンドルを返し、項目は SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・
-//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。WS_OVERLAPPEDWINDOW の重なるウィンドウも同じ
-//!   (guest/sysmenuthick.golden)。GetMenuState は区切りが 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・
+//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。題名の欄と WS_SYSMENU のある重なるウィンドウも、枠とボタンに
+//!   よらず同じで、WS_SYSMENU の無いウィンドウは NULL (guest/sysmenuthick.golden・sysmenusingle.golden)。GetMenuState は区切りが 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・
 //!   SC_CLOSE が 0x20000000、SC_MOVE・SC_SIZE が 0 (隠れた、最大化していないウィンドウでも SC_RESTORE は灰色にならない)。
 //! - DeleteMenu(MF_BYCOMMAND) は ID の項目を消して TRUE、無ければ FALSE。どちらも最後のエラーは変えない。
 //! - DeleteMenu(MF_BYPOSITION) (guest/killmenu.golden、NScripter の体験版のメニュー) は位置の項目を消して TRUE。ポップアップの
@@ -23,7 +23,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
-use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
+use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -39,28 +39,32 @@ pub static APIS: [Api; 5] = [
     api!(User32, "GetClassLongA", get_class_long_a),
 ];
 
-/// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
-const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
+/// ウィンドウのシステムメニュー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemMenu {
+    /// 無い (GetSystemMenu は NULL)。
+    Absent,
+    /// 7 つの項目 (様式のボタンや枠で変わらない)。
+    Standard,
+}
 
-/// 大きさを変える枠の無い、題名の欄とシステムメニューの重なるウィンドウ (Delphi のフォーム) と、最小化のボタン、最小化と最大化のボタンのあるもの。
-const FORM_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS;
-const FORM_WINDOW_MINIMIZE: u32 = FORM_WINDOW | WS_MINIMIZEBOX;
-const FORM_WINDOW_BOXES: u32 = FORM_WINDOW_MINIMIZE | WS_MAXIMIZEBOX;
-
-/// システムメニューを Windows 実機で測った様式か。
-///
-/// 題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で作った見えるもの guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の
-/// 重なるウィンドウ (guest/sysmenuthick.golden)、題名の欄とシステムメニューの、大きさを変える枠の無い重なるウィンドウ (最小化のボタンか、
-/// 最小化と最大化のボタンはあってもなくても。guest/formsys.golden)。WS_CLIPCHILDREN はあってもなくてもよい。どれも項目は同じ 7 つ。
+/// 様式 `style` のウィンドウのシステムメニュー (Windows 実機 guest/sysmenustyle.golden、WS_VISIBLE で作った見えるポップアップは
+/// guest/sysmenuvis.golden。WS_OVERLAPPEDWINDOW は guest/sysmenuthick.golden、Delphi のフォームは guest/formsys.golden)。
 ///
 /// # 契約
-/// - 後: WS_VISIBLE を除いて [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、WS_VISIBLE を除いて [`is_captioned_popup`] でもなければ `None` (Windows で測っていない)
+/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
+#[flux_rs::spec(fn(u32) -> Option<SystemMenu>)]
 #[must_use]
-pub const fn has_measured_system_menu(style: u32) -> bool {
-    is_captioned_popup(style & !WS_VISIBLE) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES)
+pub const fn system_menu(style: u32) -> Option<SystemMenu> {
+    const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    let hidden = style & WS_CAPTION == WS_CAPTION && style & !(WS_CAPTION | BOXES | WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == 0;
+    if !hidden && !is_captioned_popup(style & !WS_VISIBLE) {
+        return None;
+    }
+    Some(if style & WS_SYSMENU == 0 { SystemMenu::Absent } else { SystemMenu::Standard })
 }
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
@@ -91,10 +95,10 @@ pub(in crate::win::user32) fn system_item(id: u16) -> Item {
 }
 
 /// # 契約
-/// - 拒む: GetSystemMenu(TRUE)、無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: GetSystemMenu(TRUE)、NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
@@ -103,21 +107,25 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     if revert != FALSE {
         return Err(unsupported(API, User32Case::RevertSystemMenu));
     }
+    if hwnd == 0 {
+        return super::super::imewnd::missing(ctx, hwnd, 0);
+    }
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
-    if !has_measured_system_menu(window.style) {
-        return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
+    match system_menu(window.style).ok_or(unsupported(API, User32Case::SystemMenuUnmeasuredStyle))? {
+        SystemMenu::Absent => return Ok(Reply::Return(0)),
+        SystemMenu::Standard => {}
     }
     if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu));
+        return Ok(Reply::Return(menu.get()));
     }
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
     }
-    Ok(Reply::Return(menu))
+    Ok(Reply::Return(menu.get()))
 }
 
 /// # 契約

@@ -13,13 +13,10 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::Reply;
 
-use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
+use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON, WM_STYLECHANGED, WM_STYLECHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, User};
 
-/// WM_STYLECHANGING・WM_STYLECHANGED。
-const WM_STYLECHANGING: u32 = 0x007C;
-const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 /// GWL_STYLE (WM_STYLECHANGED の wParam)。
@@ -39,13 +36,23 @@ pub(super) const fn shows_icon(style: u32) -> bool {
     super::frame::captioned(style) && style & super::frame::WS_SYSMENU != 0
 }
 
-/// ウィンドウ `handle` の題名の欄を用意する段を作り、印を付ける: 題名の欄のあるウィンドウがプロセスで最初なら最後のエラーを
-/// 0 にし、アイコンの場所 ([`shows_icon`]) があってまだ尋ねていないウィンドウなら WM_GETICON を ICON_SMALL2・ICON_SMALL・
-/// ICON_BIG の順に送る。どちらでもなければ空。
+/// 題名の欄が画面に出ているか。
+///
+/// # 契約
+/// - 後: 見えていて題名の枠 (WS_CAPTION の両方のビット) があれば真 @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests iconvis::the_default_host_matches_windows)
+#[must_use]
+pub(super) const fn shown(window: &super::Window) -> bool {
+    window.visible && super::frame::captioned(window.style)
+}
+
+/// ウィンドウ `handle` の題名の欄を用意する段 ([`Step::AskIcons`] の中身) を作り、印を付ける: 題名の欄のあるウィンドウがプロセスで
+/// 最初なら最後のエラーを 0 にし、アイコンの場所 ([`shows_icon`]) があってまだ尋ねていないウィンドウなら WM_GETICON を ICON_SMALL2・
+/// ICON_SMALL・ICON_BIG の順に、アイコンを答えるまで送る。どちらでもなければ空。段に着いた時に決めるので、列の途中の手続きが先に
+/// 尋ねさせていれば尋ねない (Windows 実機 guest/qlieform.golden: SetMenu の送る WM_SIZE の中の SetScrollInfo)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 上の段 @test(sake::guests oncecapmove::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows)
+/// - 後: 上の段 @test(sake::guests oncecapmove::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
@@ -58,6 +65,18 @@ pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
         steps.extend(icon_steps(handle));
     }
     steps
+}
+
+/// プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねる段 ([`Step::LoadIcons`] の中身): 最後のエラーを 0 にする。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: プロセスで最初なら最後のエラーを 0 にする段で、印を付ける。他は空 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&mut User) -> Vec<Step>)]
+pub(super) fn load_icons(user: &mut User) -> Vec<Step> {
+    if core::mem::replace(&mut user.local.caption_icons_loaded, true) { Vec::new() } else { vec![Step::Succeed] }
 }
 
 /// 題名の欄の用意が初めてか。
@@ -85,15 +104,18 @@ pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
     IconsAsked { first_in_process: !core::mem::replace(&mut user.local.caption_icons_loaded, true), first_in_window }
 }
 
-/// 題名の欄のアイコンを尋ねる WM_GETICON の段。
+/// 題名の欄のアイコンを探す段: WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送り、ICON_SMALL2 に 0 でない答えが返れば
+/// 後の二つを送らない。
 ///
 /// # 契約
-/// - 後: `handle` への WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る段 @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 拒む: なし。ICON_SMALL にだけ 0 でない答えの返る手続きは、送った後で列が断る (Windows で測っていない)
+/// - 後: 上の順の三つの段 @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd) -> [Step; 3])]
 pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
-    [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
+    let ask = |kind, check| Step::Send(Send { hwnd: handle, message: WM_GETICON, wparam: Param::Value(kind), lparam: Param::Value(0), check });
+    [ask(ICON_SMALL2, Check::IconFound), ask(ICON_SMALL, Check::Equals(0)), ask(ICON_BIG, Check::Nothing)]
 }
 
 /// WM_STYLECHANGED の既定の処理が送るもの。
@@ -144,8 +166,8 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
+pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
     let styles = match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam))? {
         Ok(styles) => styles,
@@ -155,9 +177,9 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
         return Ok(Reply::Return(0));
     };
     let captioned = super::frame::captioned(style);
-    let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported("DefWindowProcA", case))? {
+    let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported(api, case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
-        StyleAnswer::AskIcons => ask_icons(ctx.dll_mut(), handle),
+        StyleAnswer::AskIcons => vec![Step::AskIcons(handle)],
         StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],
     };
     seq::run(ctx, at.thread, steps, Done::Value(0))

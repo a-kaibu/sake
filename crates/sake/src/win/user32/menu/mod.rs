@@ -16,6 +16,7 @@
 
 pub(crate) mod bar;
 pub(crate) mod font;
+mod handle;
 pub(crate) mod init;
 pub(crate) mod system;
 pub(crate) mod state;
@@ -31,8 +32,10 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
+use core::num::NonZeroU32;
 
 pub use self::bar::Bar;
+use self::handle::minted;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
 use self::resource::load_menu_a;
@@ -45,7 +48,6 @@ use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Region;
 use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
@@ -78,10 +80,6 @@ const ODS_INACTIVE: u32 = 0x0080;
 const ODS_NOACCEL: u32 = 0x0100;
 /// メニューの行を描く処理の名前 (WM_NCACTIVATE と WM_NCPAINT の既定の処理)。
 const DRAW: &str = "DefWindowProcA";
-/// 最初のハンドル (ウィンドウ・アイコン・カーソル・アクセラレータの並びと重ならない奇数)。
-const FIRST_MENU: u32 = 0x0007_0001;
-/// ハンドルの間隔。
-const STEP: u32 = 2;
 /// 行の右の端から、項目の右が入ってはいけない幅 (guest/menu.golden の wrap.cx の行と chars の行)。
 pub const WRAP_ROOM: i32 = 7;
 /// メニューの行の全体の、行の高さの和に足す高さ (guest/menu.golden の上の枠の幅)。
@@ -164,22 +162,6 @@ pub struct Menus {
     next: u32,
 }
 
-/// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
-///
-/// # 契約
-/// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
-/// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
-///
-/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
-const fn minted(next: u32) -> Option<(u32, u32)> {
-    let handle = if next == 0 { FIRST_MENU } else { next };
-    match handle.checked_add(STEP) {
-        Some(next) => Some((handle, next)),
-        None => None,
-    }
-}
-
 impl Menus {
     /// メニューを新しいハンドルで覚える。
     ///
@@ -189,11 +171,11 @@ impl Menus {
     /// - 変える: self.menus, self.next
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
-    pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
+    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<NonZeroU32>)]
+    pub(super) fn insert(&mut self, menu: Menu) -> Option<NonZeroU32> {
         let (handle, next) = minted(self.next)?;
         self.next = next;
-        self.menus.insert(handle, menu);
+        self.menus.insert(handle.get(), menu);
         Some(handle)
     }
 
@@ -748,10 +730,9 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
     let height_before = MenuFont::of(ctx.core().code_page).height_before();
-    let bounds = seq::window_bounds(ctx, hwnd)?;
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
-    let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
+    let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 計った後で灰色にした項目は、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled)。
     if menu.items.iter().any(|item| (item.grayed || item.disabled) && !item.measured || matches!(item.target, Target::Separator(_))) {

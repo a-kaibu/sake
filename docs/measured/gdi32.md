@@ -11,12 +11,23 @@
 - ReleaseDC の前の DeleteDC は TRUE。消した後も GetObjectType は 3 を返し、ReleaseDC(NULL, ..) は 0 と
   ERROR_DC_NOT_FOUND (1425)。
 
+## CreateDIBitmap と GetDIBits (guest/ddbbits・dibpad.golden、808、2026-12-21、体験版 b502)
+
+- CreateDIBitmap は、元の深さと行の向きによらず画面と同じ 32 ビットの装置のビットマップを作る。GetObjectA の大きさは 0x18 で画素の番地は無い。最後のエラーは変えない。
+- 読み返しは下から上へ並ぶ 32 ビット。24 ビットなどから作った画素の上の 8 ビットは 0、32 ビットの DIB から作れば渡した値のまま。
+- GetDIBits は行の末尾の余白と最後のバイトの使わないビットを 0 にする。
+
 ## CreateFontIndirectW と日本語の名前の機械のフォント (guest/fontw.ja-golden、808 の日本語版 Windows、2026-12-21)
 
 - LOGFONTW の名前は最初の NUL までを既定の ANSI コードページ (932) のバイトにして覚える。GetObjectA は 32 バイトを超える部分を切り、32 バイトちょうどなら NUL 無しで返す (ascii32、全角 16 文字の wide16)。ASCII 31 文字は NUL つき。
 - NULL は NULL で、最後のエラーは変えない。
 - 名前の前の 28 バイト (高さ -19、太さ 400、文字集合 0x80、出力の精度 7、ピッチ 1) はそのまま。
 - 日本語の名前 ＭＳ ゴシック で選ぶと GetTextFaceA はその 932 のバイト 13 バイトを返す (英語の名前で選べば英語の名前、guest/sysfont.golden)。GetTextMetricsA は 19 画素の MS Gothic (高さ 0x13・上がり 0x10・平均の幅 0x0a・文字集合 0x80)。
+
+## CreateICA (guest/createic.golden、808、2026-12-21、体験版 b502)
+
+- "DISPLAY" の能力と GetObjectType は CreateDCA の DC と同じ。DeleteDC は TRUE、二度目は FALSE で最後のエラーは変えない。
+- ReleaseDC(NULL, その DC) は消す前から 0 で ERROR_DC_NOT_FOUND (CreateDCA の DC と違う)。
 
 ## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
 
@@ -138,6 +149,11 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
 - 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake/src/win/gdi32/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
 
+## 上の 8 ビットに印のある COLORREF (guest/palrgb.golden、808、2026-12-21、体験版 b502)
+
+- PALETTERGB (0x02) は下の 24 ビットの色。PALETTEINDEX (0x01) は標準のパレットの項目の色で、項目の外なら黒。DIBINDEX (0x10FF) は描く先の色表の色で、色表の無い形式なら黒。
+- GetObjectA と SetTextColor・SetBkColor の返す前の値は、印を付けて渡した値のまま。SetPixel の返す値と画素は求めた色。
+
 ## 中空のブラシで塗る (guest/hollowfill.golden、808、2026-12-21、体験版 9ecf)
 
 - FillRect は 1、PatBlt と BitBlt は、パターンを使う ROP なら何も描かずに TRUE。最後のエラーは変えない。パターンを使わない ROP は普段どおり描く。
@@ -217,6 +233,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   - yPels より小さい大きさ (MS PGothic のかなの一部) は、ビットマップの像の送り幅 (horiAdvance)。像の無い 23 画素からは、字の命令を実行した送り幅。
 - 行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
 - CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
+
+## 機械のフォントの送り幅の決まり方 (guest/widedbcs.golden、808、2026-12-22、体験版 b502)
+
+- msgothic.ttc の LTSH の値がその大きさより大きいグリフは、埋め込みビットマップか、ヒントの付いた輪郭の送り幅。他は hmtx を線形に縮めた幅。
+- MS Gothic の全角は、奇数の大きさでは半角の幅の 2 倍 (0x815B から 0x88FC までが大きさより 1 広い)。
+- 線形の幅は 1/64 画素で半分を切り上げてから、画素で半分を切り上げる (端数が 126/256 と 127/256 の幅も切り上がる)。
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 

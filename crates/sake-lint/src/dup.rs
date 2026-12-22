@@ -15,6 +15,9 @@
 //!   一つにまとめてから比べるので、別の表どうしは同じ形にならない。他の種類が同じ場所を報告していれば
 //!   報告しない。
 //!
+//! 道具が書き出すファイル ([`GENERATED`]) は読まない。並ぶ形は元のデータの形で、手で共通にするものではない。
+//! 書き出す道具があることと、ファイルの頭がその道具を名指しすることを代わりに確かめる。
+//!
 //! 意図した写し (独立に書いた参照実装など) は docs/dup-known.tsv に、種類・場所・理由を書く。
 //! 表に無い重複も、もう重複していない表の行も違反にする。
 
@@ -40,6 +43,9 @@ pub const TABLE_ELEMENTS: usize = 8;
 pub const SHAPED_TOKENS: usize = 60;
 /// 読むコードの場所。
 const ROOTS: [&str; 3] = ["crates/", "checks/", "fuzz/"];
+
+/// 道具が書き出すファイルと、その道具。
+const GENERATED: [(&str, &str); 1] = [("crates/sake-arm64/src/proofs/spec.rs", "checks/arm64-oracle/isla.sh")];
 
 /// 重複の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -326,8 +332,17 @@ type Group = (Kind, Sites);
 /// リポジトリの重複の組。
 fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
     let mut units = Vec::new();
+    for (path, tool) in GENERATED {
+        let named = repo.text(path).lines().take_while(|line| line.starts_with("//!")).any(|line| line.contains(tool));
+        if !named || repo.text(tool).is_empty() {
+            report.add(path, 1, format!("書き出す道具 {tool} が無いか、ファイルの頭がそれを名指ししていない"));
+        }
+    }
     for root in ROOTS {
         for (path, text) in repo.under(root, ".rs") {
+            if GENERATED.iter().any(|(generated, _)| *generated == path) {
+                continue;
+            }
             match report.parsed(text) {
                 Ok(file) => {
                     let mut collect = Collect { path, owner: Vec::new(), units: Vec::new() };
@@ -433,6 +448,12 @@ pub(crate) fn renamed_function(repo: &mut Repo) {
     let source = repo.text(crate::evidence::GATE_RS).to_owned();
     let body = function_text(&source, "fn lifecycles()").replace("fn lifecycles()", "fn other_lifecycles()").replace("calls", "list").replace("handle", "made");
     repo.append("crates/sake/tests/renamed.rs", &body);
+}
+
+/// 自己試験: 道具が書き出すファイルを、手で書いたファイルに置き換える。
+pub(crate) fn generated_by_hand(repo: &mut Repo) {
+    let [(path, tool)] = GENERATED;
+    repo.edit(path, |text| text.replace(tool, "手"));
 }
 
 /// 自己試験: 表を写す。

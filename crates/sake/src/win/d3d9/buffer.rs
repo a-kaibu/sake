@@ -4,7 +4,7 @@
 //! 長さ 0 (終わりまで) も終わりを越える範囲も D3D_OK。Unlock は Lock していなくても D3D_OK。
 
 use super::image::{POOL_DEFAULT, POOL_MANAGED, put_words};
-use super::object::{Kind, VertexBuffer, new_child};
+use super::object::{Kind, VertexBuffer, give_child};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
@@ -47,11 +47,9 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, u
     if length < fvf_stride(fvf) {
         return Err(unsupported(API, D3d9Case::VertexSize));
     }
-    let base = super::needs::allocate_resource(ctx, length)?;
+    let base = ctx.surface_memory(length)?;
     let buffer = VertexBuffer { device: this, length, usage, fvf, pool, base };
-    let made = new_child(ctx, API, this, Kind::VertexBuffer(buffer))?;
-    put_words(ctx, API, out, &[made])?;
-    Ok(Reply::Return(D3D_OK))
+    give_child(ctx, API, this, Kind::VertexBuffer(buffer), out)
 }
 
 /// IDirect3DVertexBuffer9::GetType — D3DRTYPE_VERTEXBUFFER。

@@ -30,6 +30,8 @@ pub static APIS: [Api; 1] = [
 pub const DESKTOP: u32 = 0x0001_000C;
 /// デスクトップの様式 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN)。
 const DESKTOP_STYLE: u32 = 0x9600_0000;
+/// 最初のウィンドウのハンドル。
+const FIRST_HWND: u32 = 0x0001_0002;
 /// GWL_STYLE。
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// GWL_EXSTYLE。
@@ -77,6 +79,30 @@ const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
     Ok(Reply::Return(DESKTOP))
 }
 
+/// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
+///
+/// # 契約
+/// - 拒む: 32 ビットを超えれば `None`
+/// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
+///
+/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
+#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
+pub(super) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
+    let hwnd = if next == 0 { FIRST_HWND } else { next };
+    let hwnd = if hwnd == DESKTOP {
+        match hwnd.checked_add(2) {
+            Some(skipped) => skipped,
+            None => return None,
+        }
+    } else {
+        hwnd
+    };
+    match hwnd.checked_add(2) {
+        Some(after) => Some((hwnd, after)),
+        None => None,
+    }
+}
+
 impl User {
     /// 画面 `screen` の、クラスもウィンドウも無い状態。
     ///
@@ -90,6 +116,7 @@ impl User {
         User {
             local: super::Local::default(),
             messages: BTreeMap::new(),
+            clipboard: super::clipboard::board::Board::default(),
             windows: BTreeMap::new(),
             queues: super::Queues::default(),
             msgwaits: BTreeMap::new(),
@@ -102,6 +129,8 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            exposed: BTreeMap::new(),
+            derived: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
@@ -109,6 +138,7 @@ impl User {
             blinks: BTreeMap::new(),
             pages: super::page::Pages::default(),
             ime: super::ime::Switches::default(),
+            ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
             carets: super::caret::Carets::default(),
             next_atom: 0,

@@ -4,6 +4,7 @@
 
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
+use sake_isa::MemFault;
 
 pub mod mmx;
 pub mod sse;
@@ -135,7 +136,7 @@ impl Alu {
     /// 命令の中の 3 ビットの番号から決める。
     ///
     /// # 契約
-    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
+    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[must_use]
     #[flux_rs::spec(fn(bits: u8[@b]) -> Alu[
         if b % 8 == 0 { Alu::Add } else if b % 8 == 1 { Alu::Or } else if b % 8 == 2 { Alu::Adc } else if b % 8 == 3 { Alu::Sbb }
@@ -249,6 +250,26 @@ pub enum LoopKind {
     Jecxz,
 }
 
+impl LoopKind {
+    /// 命令の前の数 `counter` (番地の幅の CX か ECX) と ZF から、命令の後の数と、分岐するかを決める。
+    ///
+    /// # 契約
+    /// - 後: JCXZ・JECXZ は数を変えず、0 なら分岐。他は 1 減らし (番地の幅で回る)、0 でなく ZF の条件も成り立てば分岐 @test(the_reference_interpreter_matches_the_real_cpu)
+    ///
+    /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
+    #[must_use]
+    #[flux_rs::spec(fn(Self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool))]
+    pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
+        let left = counter.wrapping_sub(1) & addr.mask();
+        match self {
+            LoopKind::Jecxz => (counter, counter == 0),
+            LoopKind::Loop => (left, left != 0),
+            LoopKind::Loope => (left, left != 0 && zero),
+            LoopKind::Loopne => (left, left != 0 && !zero),
+        }
+    }
+}
+
 /// 文字列命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StrOp {
@@ -306,6 +327,16 @@ impl StrOp {
 }
 
 impl Op {
+    /// この命令の実行で起きたメモリアクセスの失敗 `fault` を報せる形。読んで書き戻す命令の読み出しの失敗は、実機と
+    /// 同じく書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
+    ///
+    /// # 契約
+    /// - 後: 読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub fn reported(self, fault: MemFault) -> MemFault {
+        if self.writes_back_memory() { fault.of_update() } else { fault }
+    }
+
     /// メモリのオペランドを読んで同じ場所へ書き戻す命令 (読み・変え・書く) か。実機はこの命令の読み出しの
     /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
     ///
@@ -336,8 +367,8 @@ impl Op {
             | Op::Cmov { .. }
             | Op::Push { .. }
             | Op::Pop { .. }
-            | Op::Pushad
-            | Op::Popad
+            | Op::Pushad { .. }
+            | Op::Popad { .. }
             | Op::Pushf { .. }
             | Op::Popf { .. }
             | Op::Lahf
@@ -589,10 +620,16 @@ pub enum Op {
         /// 宛先。
         dst: Place,
     },
-    /// 8 つのレジスタを積む。
-    Pushad,
-    /// 8 つのレジスタを下ろす (ESP は捨てる)。
-    Popad,
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を積む。
+    Pushad {
+        /// 0x66 の接頭辞で 16 ビットになる (PUSHA)。
+        narrow: bool,
+    },
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を下ろす (ESP は捨てる)。
+    Popad {
+        /// 0x66 の接頭辞で 16 ビットになる (POPA)。
+        narrow: bool,
+    },
     /// EFLAGS (`narrow` なら下の 16 ビットの FLAGS) を積む。
     Pushf {
         /// 0x66 の接頭辞で 16 ビットになる (PUSHFW)。

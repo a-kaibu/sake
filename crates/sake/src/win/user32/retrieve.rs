@@ -23,6 +23,7 @@ use crate::guest::Va;
 use crate::host::{Button, Vk};
 use crate::win::api::{TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
+use crate::win::error::WinError;
 use crate::win::{Pending, Reply, access_violation, state};
 
 /// WM_PAINT。
@@ -131,11 +132,24 @@ impl Retrieve {
     }
 }
 
+/// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden): 四つの関数のどれも、WM_CHAR を
+/// 取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない (ウィンドウの文字種は関わらない)。
+///
+/// # 契約
+/// - 後: 取り除いた WM_CHAR なら真 @kani(user_removed_char) @test(sake::guests charmsg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, bool) -> bool)]
+pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
+    message == super::input::api::WM_CHAR && removed
+}
+
 /// 取り出したメッセージを書いて返す。書けなければ例外。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。([`clears_error`] なら最後のエラーは 0) 書けなければ access violation @test(sake::guests charmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
@@ -149,6 +163,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
         How::Peek { .. } => TRUE,
     };
     match abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
+        Ok(()) if clears_error(message.message, retrieve.removes()) => ctx.fail(WinError::SUCCESS, value),
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }

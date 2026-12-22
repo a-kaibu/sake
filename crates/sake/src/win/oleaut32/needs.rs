@@ -4,7 +4,7 @@
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
-use crate::win::kernel32::global;
+use crate::win::kernel32::{global, heap};
 
 use super::Oleaut32;
 
@@ -82,4 +82,67 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), api, dc, origin, bitmap)
+}
+
+/// プロセスのヒープから `size` バイトのブロックを取る (BSTR の置き場所)。
+///
+/// # 契約
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// プロセスのヒープの使っているブロックの先頭か。
+///
+/// # 契約
+/// - 後: 使っているブロックの先頭なら真 @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープの表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> bool)]
+pub(super) fn heap_holds(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::size_of(&Ctx::new(win, env, at), start).is_some()
+}
+
+/// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する。
+///
+/// # 契約
+/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
+/// - 拒む: 確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す) @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::resize_bytes(&mut Ctx::new(win, env, at), start, size, false, true)
+}
+
+/// プロセスのヒープの使っているブロック `start` を解放する。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを解放して `true` @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープに頼むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> bool)]
+pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }

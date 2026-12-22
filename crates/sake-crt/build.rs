@@ -14,7 +14,8 @@ const RUNTIMES: [(&str, &str, &[&str], DllEntry); 3] = [
 ];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
+    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "sake.def"])?;
     let crt = guest.join("crt");
     // sake は互換層だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。
     for module in ["kernel32", "user32", "sake"] {

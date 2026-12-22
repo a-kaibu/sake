@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cargo-mutants 27.1.0 を入れる。PR と夜間と週次の変異試験が使う。
+# cargo-mutants 27.1.0 を入れる。毎朝と週次の変異試験が使う。
 set -euo pipefail
 source "$(dirname "$0")/prebuilt.sh"
 install_prebuilt cargo-mutants \

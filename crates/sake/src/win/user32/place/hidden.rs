@@ -8,13 +8,14 @@
 #[cfg(kani)]
 mod proofs;
 
+use super::super::family::WS_CHILD;
 use super::super::frame::{WS_CAPTION, WS_POPUP};
 use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::input::WM_WINDOWPOSCHANGED;
 use super::super::menu::WM_UAHINITMENU;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step};
 use super::super::{Hwnd, Rect, User};
-use super::{SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, WS_CHILD};
+use super::{SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
@@ -136,7 +137,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
         Step::Effect(Effect::Slide(handle))
     });
     if activates {
-        steps.extend(super::activation_behind(handle));
+        steps.extend(super::super::input::activated_steps(handle, super::super::input::Place::Behind, super::super::input::Focused::Settled));
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));
     steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::MenuInit(handle)));

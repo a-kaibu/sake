@@ -80,6 +80,17 @@
 - 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
 - T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
+## Direct3D 7 — HAL の装置の写し (guest/d3d7halcopy.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 画面座標の頂点とテクスチャの座標一組 (FVF 0x104) の四つのストリップで、頂点を画素の境の半画素手前に置き、テクスチャと一対一に当てた四角は、
+  線形の標本化でも最近傍の標本化でもテクセルの色そのものになる。描画先の使わない上の 8 ビットは 0 になる (テクスチャの上の 8 ビットは写らない)。
+  四角の外と、描画先からはみ出した部分には何も書かない。シーンの外でも描く。
+- カリング (22) が 2 なら何も描かず、1 と 3 なら描く。
+- DrawPrimitive の旗は 0・1・2・4・8・0x10・0x80000000 のどれでも DD_OK で、描いたものも同じ (HAL も RGB Emulation も)。
+- RGB Emulation は、縦か横が 2 のべきでないテクスチャでは 0x887602d1 を返して何も描かない。
+- レンダーステートの既定は、HAL では 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ。テクスチャのステージのステートは両方の装置で同じで、
+  0 は 0xffffffff、21 (MAXANISOTROPY) は 1。
+
 ## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
 
 - 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
@@ -235,6 +246,30 @@
 - **ddraw.h の IID の第二フィールドは 0xA733** (0x87f3 は別系列で誤り) — IID_IDirectDraw/Palette/Clipper/Surface 全部
 - プローブの教訓: stdcall は callee が引数を掃除 — 型より多く積むと呼び出し後にスタックが壊れて後続がクラッシュする
 
+## DirectDraw の本体の寿命 (guest/ddhold.golden・guest/d3d7twice.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 一つの本体に、IDirectDraw7・IDirectDraw・IDirectDraw2・IDirectDraw4 は一つずつで、同じ版を問い合わせるたびに同じポインタの参照が一つ増える。
+  参照の数は版ごとに別に数える。
+- IDirect3D7 も本体に一つだけで、参照の数は IDirectDraw7 と分け合う (どちらの AddRef・Release も同じ数を動かす)。初めて問い合わせたときだけ
+  最後のエラーが 0 になる。
+- IDirectDraw7 か IDirectDraw4 で作った面・クリッパ・色表は、作ったインターフェイスの参照を一つずつ持つ。IDirectDraw と IDirectDraw2 で作ったもの、
+  DuplicateSurface の写しは持たない。
+- IDirect3DDevice7 は、RGB Emulation なら 6、HAL と T&L HAL なら 7 の参照を持つ。頂点バッファは 1。
+- 主面に付けたクリッパは、自らの参照を手放しても主面が持つので 1 が残り、主面と一緒に消える。
+- 面や装置が残るうちに IDirectDraw7 を手放しても本体は残り、最後の面を手放すと消える。
+
+## DirectDrawEnumerateA (guest/ddenuma.golden・ddenuma.ja-golden、808 (932) と CI の Windows (1252)、2026-12-21、体験版 b502)
+
+- 主の表示装置を一度だけ知らせる: GUID は NULL、名前は `display`、説明は利用者の言語 (英語は `Primary Display Driver`、日本語は `プライマリ ディスプレイ ドライバー` の 932)。渡した文脈をそのまま渡す。
+- 手続きが続ける (1) と答えても止める (0) と答えても DD_OK で、呼ばれるのは一度。最後のエラーは手続きが残した値のまま。
+- 手続きが NULL なら呼ばずに DDERR_INVALIDPARAMS (0x80070057)、最後のエラーは変えない。
+
+## EnumDisplayModes の呼び返しの下のスタック (guest/ddstack.golden、808 実機、2026-12-22、体験版 4025)
+
+- 呼び返しの入口の ESP の下、0x30 から 0xD4 までの語は 0 になっている (ddraw がモードを読む構造を消してから呼び返す)。体験版 4025 の
+  呼び返しは、そこに置いた DEVMODEA の dmSize を書かずに ChangeDisplaySettingsA へ渡すので、この 0 が成功の条件になる。
+- 同じ実行ファイルの二度目からは -0x90 の語が 0x20 になることがあるが、dmSize として成り立つ大きさ (0x26 以下) のまま。
+
 ## スポット光 (d3d7light の sl- 系列) — 実装済みの規則
 
 - 型は type 2。位置・減衰・range は点光と同じで、cone の係数が掛かる
@@ -297,6 +332,11 @@
 - カリングは変換後の画面空間で効く (ndc-rev は消える)。z は clip 空間で 0<=z<=w に切る — 境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る (znear/zfar/zpersp/zline)
 - 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
 
+## 旗の求めない DDBLTFX と、枠のあるウィンドウのクリッパ (guest/ddbltfx・ddframe.golden、808、2026-12-22、体験版 b502)
+
+- 旗が DDBLTFX を求めない Blt は、dwSize だけを確かめて残りを使わない。大きさが違えば E_INVALIDARG で何も描かない。
+- クリッパの範囲は枠を含まないクライアント。主面への Blt は、転送先の矩形がクライアントからはみ出した所だけを描かず、伸縮の写し方は切る前の矩形で決まる。全てが外でも DD_OK。
+
 ## 点光 (d3d7light の pl- 系列) — 実装済みの規則
 
 - 点光 (type 1) は頂点へのベクトルを正規化し、方向光と同じく max(0, n・-d) —
@@ -324,3 +364,8 @@
   変換を丸めにすると今度は sl-in・spa-k50-p4-s8 が外れる — 補間の重みの量子化との相互作用の
   深井戸として掃引から外した。測定の教訓: 緑チャンネルは 6 ビットで細かいが、隣り合う c8 が
   同じ 565 に潰れることが多い — 材料を 2 の冪で割増しする増幅で分解能を稼げる
+
+## 面のメモリと表示モードの絞り込み (guest/ddvideo.golden、808、2026-12-21、体験版 b502)
+
+- オフスクリーン面は、メモリを名指ししなくても DDSCAPS_VIDEOMEMORY を名指ししても同じ (caps 0x10004040)。DDSCAPS_SYSTEMMEMORY だけなら 0x840。両方は DDERR_INVALIDCAPS (0x88760064)。
+- EnumDisplayModes の絞り込みの記述は、NULL か旗が 0 なら全てのモード (旗の無い幅と高さの欄は見ない)。DDSD_WIDTH と DDSD_HEIGHT なら同じ大きさのモードだけで、無ければ一度も呼ばずに DD_OK。大きさの欄が違えば E_INVALIDARG。

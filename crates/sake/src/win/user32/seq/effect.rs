@@ -10,6 +10,8 @@ pub enum Effect {
     Show(Hwnd),
     /// WM_INITDIALOG の後のダイアログを見える状態にする ([`Effect::Show`] と違い、WS_VISIBLE のゲストのクラスの子があってよい)。
     ShowDialog(Hwnd),
+    /// 見えるようにし、Z 順の先頭に置くが、描き直しを求めない (SWP_NOREDRAW と、様式の書き換え。Windows 実機 guest/bgiwin.golden)。
+    Reveal(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
     /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
@@ -58,6 +60,8 @@ pub enum Effect {
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
     ActivateBehind(Hwnd),
+    /// 隠れたまま活性のウィンドウにし、前面にも Z 順の先頭にもしない (SetWindowPos で置いた。Windows 実機 guest/widewin.golden)。
+    ActivateHidden(Hwnd),
     /// 前面でなかった活性のウィンドウを前面にする。
     Foreground,
     /// 活性のウィンドウを無くす (他のアプリへ移った)。

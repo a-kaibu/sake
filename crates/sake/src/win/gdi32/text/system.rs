@@ -81,8 +81,15 @@ pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, E
 /// MS Shell Dlg は日本語版 Windows 実機の値 (guest/fontsubst.ja-golden)。MS Shell Dlg 2 は、実機の値の Tahoma が sake の機械のフォントに
 /// 無いので、実機が Tahoma に無い日本語の字を引く先 (FontLink の SystemLink の初め) の MS UI Gothic を指す。
 const SUBSTITUTES_JAPANESE: [(&str, &str); 2] = [("MS SHELL DLG", "MS UI GOTHIC"), ("MS SHELL DLG 2", "MS UI GOTHIC")];
-/// 日本語版 Windows が、無い名前の、日本語の文字集合を頼んだ論理フォントに選ぶ面 (大文字。guest/fontsubst.ja-golden の SakeMissing)。
-const MAPPED_JAPANESE: &str = "MS PGOTHIC";
+
+/// 名前の無いときに面を選ぶ、論理フォントの欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Asked {
+    /// lfCharSet。
+    pub(super) charset: u8,
+    /// lfPitchAndFamily。
+    pub(super) pitch_and_family: u8,
+}
 
 /// 大文字の UTF-16 の名前 `want` と名前 1 の綴り (全ての言語) のどれかが LCMAP_UPPERCASE の写しで一致する、最初の面の添字 (ファイルと面)。
 ///
@@ -103,19 +110,18 @@ fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     None
 }
 
-/// 名前 `face` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) と頼んだ文字集合 `asked` の機械のフォントの面。
+/// 名前 `face` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) の機械のフォントの面。無い名前は頼んだ欄 `asked` で選ぶ。
 ///
 /// # 契約
-/// - 拒む: 空の名前、コードページで読めない名前、どの面とも一致しない名前 ([`SUBSTITUTES_JAPANESE`] の別名と、932 で [`charset`] が SHIFTJIS_CHARSET の名前を除く) なら `None`
-/// - 後: 一致すれば [`named`] の面、932 の別名は指す面、932 で日本語の文字集合を頼んだ無い名前は [`MAPPED_JAPANESE`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 拒む: コードページで読めない名前、どの面とも一致しない名前 ([`SUBSTITUTES_JAPANESE`] の別名と、932 で日本語の文字集合と測った
+///   lfPitchAndFamily を頼んだ、機械に無い名前 ([`super::substitute::installed`]) を除く) なら `None`
+/// - 後: 一致すれば [`named`] の面、932 の別名は指す面、932 で日本語の文字集合 ([`charset`]) を頼んだ機械に無い名前 (空の名前も) は
+///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests facefall_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], &[u8], u8, CodePage) -> Option<SystemFace>)]
-pub(super) fn find(files: &[FontFile], face: &[u8], asked: u8, code_page: CodePage) -> Option<SystemFace> {
+#[flux_rs::spec(fn(&[FontFile], &[u8], Asked, CodePage) -> Option<SystemFace>)]
+pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
-    if name.is_empty() {
-        return None;
-    }
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
     let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
     let target = |name: &str| named(files, &name.encode_utf16().collect::<Vec<u16>>());
@@ -128,10 +134,10 @@ pub(super) fn find(files: &[FontFile], face: &[u8], asked: u8, code_page: CodePa
             if let Some(at) = named(files, &want) {
                 return Some(of(at, Choice::Named));
             }
-            if charset(asked, code_page) != Some(SHIFTJIS_CHARSET) {
+            if charset(asked.charset, code_page) != Some(SHIFTJIS_CHARSET) || super::substitute::installed(&want) {
                 return None;
             }
-            target(MAPPED_JAPANESE).map(|at| of(at, Choice::Mapped))
+            target(super::substitute::stand_in(asked.pitch_and_family)?.name()).map(|at| of(at, Choice::Mapped))
         }
     }
 }
@@ -419,24 +425,22 @@ impl Sized<'_> {
     /// 大きさに比例しないグリフ `glyph` の送り幅: 埋め込みビットマップの像の送り幅、像が無ければ字の命令 (TrueType の hinting) の決める送り幅。
     ///
     /// Windows 実機 (guest/kanawidth.ja-golden の MS PGothic): 10 から 22 画素は像の送り幅、像の無い 23 画素からは命令の送り幅。
-    /// 太字の合成は 1 画素広い (guest/glyphforms.golden の 24 画素の太さ 700)。
+    /// 太字の合成は像のある大きさでも 1 画素広い (guest/glyphforms.golden の 24 画素の太さ 700、guest/widedbcs.golden)。
     ///
     /// # 契約
-    /// - 拒む: 像のある大きさの太字の合成は測っていないので `Unmeasured`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`
-    /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows)
+    /// - 拒む: 読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`
+    /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
-        match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
-            Ok(_) if self.bold => Err(SystemError::Unmeasured),
-            Ok(dots) => Ok(i32::from(dots.advance)),
-            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => {
-                self.file.hinted(self.face, glyph, self.size).and_then(|hinted| hinted.advance.checked_add(i32::from(self.bold))).ok_or(SystemError::Undrawable)
-            }
-            Err(error @ StrikeError::Unreadable) => Err(SystemError::Strike(error)),
-        }
+        let advance = match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
+            Ok(dots) => i32::from(dots.advance),
+            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => self.file.hinted(self.face, glyph, self.size).ok_or(SystemError::Undrawable)?.advance,
+            Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
+        };
+        advance.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
     }
 
     /// 文字 `code` (Unicode の符号位置) のグリフの番号。

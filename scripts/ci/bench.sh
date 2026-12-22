@@ -9,7 +9,6 @@ cd "$(dirname "$0")/../.."
 
 node node/bench.mjs --test-ab
 
-cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 guests=target/bench/guest
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$guests"
 wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
@@ -21,28 +20,11 @@ git worktree remove --force "$before" 2>/dev/null || rm -rf "$before"
 git worktree prune
 git worktree add --detach "$before" "$base"
 
-# 変更前の sake_node.wasm と sake は、main の bench が自分のコミットの成果物として残したもの (CI のキャッシュ
-# sake-bench-built-<sha>) があれば使い、無ければ作業木で作る (作ると 2 分ほどかかる)。このコミットの成果物は、後の PR
-# の変更前として同じ置き場へ残す (CI は main への push のときだけ保存する)。置き場には一つのコミットの分だけを置く。
-built="${SAKE_BENCH_BUILT:-$HOME/.cache/sake-bench-built}"
-before_wasm="$before/target/wasm32-unknown-unknown/release/sake_node.wasm"
-before_sake="$before/target/release/sake"
-if [ -f "$built/$base/sake_node.wasm" ] && [ -x "$built/$base/sake" ]; then
-    echo "変更前 ($base) の成果物をキャッシュから使う"
-    mkdir -p "$(dirname "$before_wasm")" "$(dirname "$before_sake")"
-    cp "$built/$base/sake_node.wasm" "$before_wasm"
-    cp "$built/$base/sake" "$before_sake"
-else
-    echo "変更前 ($base) の成果物がキャッシュに無いので作る"
-    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
-    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
-fi
-cargo build --release --locked -p sake-cli
-head="$(git rev-parse HEAD)"
-rm -rf "$built"
-mkdir -p "$built/$head"
-cp "$wasm" "$built/$head/sake_node.wasm"
-cp target/release/sake "$built/$head/sake"
+# 変更前と変更後を同じ作り方で作る (作り方が違うと、前後の比較が設定の差を測る)。
+for tree in "$before" .; do
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
+done
 
 node node/bench.mjs "$wasm" "$guests" --against "$before"
 

@@ -46,7 +46,7 @@ impl<E: Engine> Executor for Jit<E> {
     type Region = E::Region;
 
     fn begin(&mut self) -> E::Region {
-        self.0.forget::<Memory<'_>>();
+        self.0.forget();
         self.0.engine_mut().region()
     }
 
@@ -59,9 +59,9 @@ impl<E: Engine> Executor for Jit<E> {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut R) -> Result<Ran, &str>)]
-    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
-        self.0.run_metered(cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
+        self.0.run_metered(cpu, memory, gate, budget, meter).map_err(|broken| match broken {
             Broken::Engine(_) => "Wasm の実行器が失敗した",
             Broken::Code(_) => "生成したコードが知らない理由で返った",
             Broken::Trap(_, _) => "生成したコードが知らないトラップを返した",

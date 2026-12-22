@@ -799,3 +799,99 @@ module = "sakeweb"
 name = "CreateWebBrowser"
 contract = "WebBrowser の部品を一つ作り、頼まれたインターフェイスを返す (ole32 の CoCreateInstance が CLSID の Shell.Explorer で呼ぶ)。サイトの呼び出しの順・部品のウィンドウ・答えは Windows の部品と同じで、文書は互換層の PageOpen・PageLoad・PageClose へ渡す。サイトがインターフェイスを持つと答える道は止まる。"
 verified = ["webhost.golden: create, set.site, verb.inplace, verb.uiactivate, navigate, document.load", "webleft.golden: create, moved"]
+
+[[function]]
+module = "kernelbase"
+name = "InitializeSRWLock"
+contract = "錠の 4 バイトを 0 (空き) にする。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.init"]
+
+[[function]]
+module = "kernelbase"
+name = "AcquireSRWLockExclusive"
+contract = "錠を排他で取る (空きの語 0 を 1 にする)。他のスレッドか自分が持っていれば、手放されるまで並んで待つ。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.exclusive, srw.held.exclusive.blocked, srw.held.exclusive, srw.line"]
+
+[[function]]
+module = "kernelbase"
+name = "AcquireSRWLockShared"
+contract = "錠を共有で取る (語は持つスレッドの数の 16 倍に 1 を足した値)。排他で持たれているか、共有で持たれた錠を待つスレッドがあれば並んで待つ。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.shared, srw.shared.twice, srw.shared.shared, srw.queued.shared.blocked, srw.queued.shared"]
+
+[[function]]
+module = "kernelbase"
+name = "TryAcquireSRWLockExclusive"
+contract = "錠が空きなら排他で取って TRUE、他は待たずに FALSE。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.exclusive.try_exclusive, srw.shared.try_exclusive, srw.free.try_exclusive, srw.held.try_exclusive, srw.queued.try_exclusive"]
+
+[[function]]
+module = "kernelbase"
+name = "TryAcquireSRWLockShared"
+contract = "錠が空きか、待つスレッドの無い共有なら共有で取って TRUE、他は待たずに FALSE。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.exclusive.try_shared, srw.shared.try_shared, srw.free.try_shared, srw.held.try_shared, srw.queued.try_shared"]
+
+[[function]]
+module = "kernelbase"
+name = "ReleaseSRWLockExclusive"
+contract = "持ち方を確かめずに語から 1 を引き (空きの錠は 0xFFFFFFFF、共有の錠は共有の数だけが残る)、待つスレッドがあれば先頭を起こす。例外は上げず、最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.exclusive.released, srw.held.after, srw.line.after, srw.free.release_exclusive, srw.shared.release_exclusive, srw.shared.twice.release_exclusive"]
+
+[[function]]
+module = "kernelbase"
+name = "ReleaseSRWLockShared"
+contract = "共有で取った錠の数を一つ減らし、最後の一つなら空きにして待つスレッドの先頭を起こす。排他で持たれ待つスレッドの無い錠の語からも 16 を引く (0xFFFFFFF1)。誰も持っていない錠は STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外。最後のエラーは変えない。"
+verified = ["srwlock.golden: srw.shared.released1, srw.shared.released2, srw.shared.released3, srw.queued.after, srw.free.release_shared, srw.exclusive.release_shared"]
+
+[[function]]
+module = "kernelbase"
+name = "InitializeConditionVariable"
+contract = "変数の 4 バイトを 0 (CONDITION_VARIABLE_INIT) にする (前後は変えない)。4 の倍数でない番地も同じ。最後のエラーは変えない。"
+verified = ["sysmisc.golden: condvar.aligned, condvar.off1"]
+
+[[function]]
+module = "kernelbase"
+name = "WakeConditionVariable"
+contract = "変数で最も長く眠っているスレッドを一つ起こす。眠るスレッドが無ければ何もしない。最後のエラーは変えない。"
+verified = ["srwlock.golden: cv.wake.first, cv.after", "sysmisc.golden: condvar.wake"]
+
+[[function]]
+module = "kernelbase"
+name = "WakeAllConditionVariable"
+contract = "変数で眠っている全てのスレッドを起こす。眠るスレッドが無ければ何もしない。最後のエラーは変えない。"
+verified = ["srwlock.golden: cv.rest, cv.a, cv.b, cv.c, cv.after", "sysmisc.golden: condvar.wake_all"]
+
+[[function]]
+module = "kernelbase"
+name = "SleepConditionVariableCS"
+contract = "セクションを一度抜けて変数で眠り、起きればセクションに入り直して TRUE で最後のエラーは 0。milliseconds の間に起こされなければ、入り直して FALSE と ERROR_TIMEOUT。二度入っているなら一度だけ抜けて眠る。"
+verified = ["srwlock.golden: cv.cs.timeout0, cv.cs.timeout30, cv.cs.lock_count, cv.cs.recursion, cv.cs.recursive.timeout30, cv.cs.recursive.recursion, cv.section.free, cv.asleep, cv.error"]
+
+[[function]]
+module = "kernelbase"
+name = "SleepConditionVariableSRW"
+contract = "錠を手放して変数で眠り、起きれば同じ取り方 (CONDITION_VARIABLE_LOCKMODE_SHARED の旗なら共有) で取り直して TRUE で最後のエラーは 0。milliseconds の間に起こされなければ、取り直して FALSE と ERROR_TIMEOUT。他の旗は錠に触れずに FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["srwlock.golden: cv.srw.timeout0, cv.srw.timeout0.lock, cv.srw.timeout30, cv.srw.timeout30.lock, cv.srw.flags2, cv.srw.flags2.lock, cv.srw.flags3, cv.srw.shared.timeout30, cv.srw.shared.lock, cv.lock.word, cv.error"]
+
+[[function]]
+module = "kernelbase"
+name = "InitOnceInitialize"
+contract = "INIT_ONCE の 4 バイトを 0 にする。最後のエラーは変えない。"
+verified = ["srwlock.golden: once.init"]
+
+[[function]]
+module = "kernelbase"
+name = "InitOnceExecuteOnce"
+contract = "まだ終えていなければ関数を一度だけ呼び、関数が 0 でない値を返せば文脈を覚えて TRUE、0 なら始めていない所へ戻して FALSE。終えていれば関数を呼ばずに覚えた文脈を渡して TRUE。他のスレッドが初期化している間は待ち、それが失敗すれば自分がやり直す。文脈の置き場が NULL なら関数にも NULL を渡し、文脈は 0。文脈の下の 2 ビットが立つ (STATUS_INVALID_PARAMETER_3)、非同期で始まった語 (STATUS_INVALID_PARAMETER_2)、関数が語を途中でなくした (STATUS_UNSUCCESSFUL) ときは、ベクタ化された例外のハンドラだけに見せてプロセスをその番号で終える (ハンドラが続けると答えれば FALSE を返す)。"
+verified = ["srwlock.golden: once.execute, once.execute.failed, once.execute.again, once.execute.again.null, once.execute.null, once.execute.result2, once.threads:, once.threads.failed:", "oncefatal.golden: scenario, vectored, parameter, previous, exit, returned"]
+
+[[function]]
+module = "kernelbase"
+name = "InitOnceBeginInitialize"
+contract = "旗 0 は初期化を始めて pending を TRUE にする (他のスレッドの途中なら終わりを待つ)。INIT_ONCE_ASYNC はどのスレッドも始めてよい初期化。終えていれば pending を FALSE にして文脈を渡す。INIT_ONCE_CHECK_ONLY で終えていなければ FALSE と ERROR_GEN_FAILURE。他の旗と、同期と非同期の混在は FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["srwlock.golden: once.begin.fresh, once.begin.done, once.sync.begin, once.sync.check, once.sync.async, once.sync.after, once.async.begin, once.async.begin.second, once.async.check, once.async.sync, once.async.after"]
+
+[[function]]
+module = "kernelbase"
+name = "InitOnceComplete"
+contract = "始めた初期化を終え、文脈を覚えて (INIT_ONCE_INIT_FAILED なら始めていない所へ戻して) 待つスレッドを起こし TRUE。途中でなければ FALSE と ERROR_GEN_FAILURE。下の 2 ビットの立つ文脈、知らない旗、文脈か INIT_ONCE_ASYNC と INIT_ONCE_INIT_FAILED の組、始めたときと違う種類は FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["srwlock.golden: once.sync.complete, once.sync.complete.again, once.sync.failed.context, once.sync.failed, once.sync.complete.async, once.sync.complete.context1, once.sync.complete.flags1, once.sync.complete.flags6, once.sync.complete.flags8, once.fresh.complete, once.fresh.complete.async, once.fresh.failed, once.async.complete.sync, once.async.failed, once.async.complete, once.async.complete.second"]

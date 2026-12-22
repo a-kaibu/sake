@@ -5,7 +5,7 @@
 //! 一ページを置いて、その先頭をモジュールのハンドルにする。import に書かれたか、`LoadLibraryA` で
 //! 読み込まれて `FreeLibrary` で全て放されていない表の DLL は読み込んだものとし、`GetModuleHandleA`
 //! もそのハンドルを返す。全て放された表の DLL は読み込んでいない (NULL と ERROR_MOD_NOT_FOUND)。
-//! 表の DLL の `GetProcAddress` は、Windows の DLL が export する名前 (guest/exports.golden) なら表の関数か
+//! 表の DLL の `GetProcAddress` は、Windows の DLL が export する名前 (guest/exports*.golden) なら表の関数か
 //! 呼ばれたら止まる入口を返し、export しない名前は NULL と ERROR_PROC_NOT_FOUND。ゲストの DLL (実行ファイルと同じ所の DLL と sake の C のランタイム)
 //! は読み込んだものだけを扱い、export の表を引く (guest/dynamic.golden)。
 //! `LoadLibraryExA` の LOAD_LIBRARY_AS_DATAFILE は、無いファイル (Delphi・C++Builder の実行時が探す
@@ -18,12 +18,12 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::error::WinError;
-use crate::win::kernel32::library::{compared, module_stem, read_wide_name, served};
+use crate::win::kernel32::library::{compared, module_file, module_stem, read_wide_name, served};
 use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
@@ -120,6 +120,9 @@ impl Windows {
             }
             other.imported = true;
         }
+        if brings_user32(&stem) {
+            keep_user32(&mut self.kernel32.table_modules);
+        }
         self.kernel32.table_modules.entry(stem).or_default().imported = true;
     }
 
@@ -204,7 +207,7 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
 }
 
 /// 表の DLL `stem` を読み込んだ数を一つ増やす。読み込んでいなかったなら、Windows が覚えるパスを `path` にし、[`KEPT`] の DLL
-/// なら放さないものにして一緒に読み込む DLL も読み込み、[`CLASS_DLLS`] の DLL ならどの組でも読み込まれる DLL と、合う測った組でその後に読み込まれていた DLL の数も
+/// なら放さないものにして一緒に読み込む DLL も読み込み、[`brings_user32`] の DLL なら user32 と gdi32 を放さないものにし、[`CLASS_DLLS`] の DLL ならどの組でも読み込まれる DLL と、合う測った組でその後に読み込まれていた DLL の数も
 /// 一つずつ増やす (そのパスは測っていない)。
 ///
 /// # 契約
@@ -250,6 +253,9 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
         }
         other.imported = true;
     }
+    if brings_user32(stem) {
+        keep_user32(&mut kernel32.table_modules);
+    }
     Ok(true)
 }
 
@@ -279,7 +285,7 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前 (`C:\Windows\system32\` の下の表に無い DLL を除く)、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを [`Dll::error_after_load`] にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを [`after_load`] のとおりにする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -377,7 +383,7 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
             }
             return Ok(Reply::Return(base));
         }
-        let path = if route.name == route.target { Some(named_path(&text)) } else { APISET_PATHS.iter().find(|(host, _)| *host == route.target).map(|(_, path)| (*path).to_owned()) };
+        let path = if route.name == route.target { Some(named_path(&stem, &text)) } else { APISET_PATHS.iter().find(|(host, _)| *host == route.target).map(|(_, path)| (*path).to_owned()) };
         count_load(ctx.dll_mut(), API, route.target, path)?;
         let handle = needs::table_handle(ctx, route.target)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
         if let After::Set(error) = route.after(system32) {
@@ -461,7 +467,7 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先 (combase) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら、最後のエラーを [`Dll::error_after_load`] にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら、最後のエラーを [`after_load`] のとおりにする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -504,10 +510,10 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
     if !served(&stem) && !loaded_companion(&ctx.dll().table_modules, &stem) {
         return absent::unserved_or_missing(ctx, api, &wanted);
     }
-    let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
+    let user32 = !load_state(&ctx.dll().table_modules, "user32").0;
+    let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&stem, &text)))?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
-    if fresh && let Some(error) = Dll::named(&stem).map_or(Some(WinError::SUCCESS), Dll::error_after_load) {
-        // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。
+    if fresh && let Some(error) = after_load(&stem).error(user32) {
         ctx.set_last_error(error)?;
     }
     Ok(Reply::Return(handle))
@@ -517,7 +523,7 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 ///
 /// # 契約
 /// - 拒む: [`release_table`] と [`plug::free`] の拒むもの
-/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL は [`plug::free`]、実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになり、名前だけの DLL は最後のエラーを [`paths::NamedDll::released`] にする)。ゲストの DLL は [`plug::free`]、実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -567,8 +573,8 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// 関数のアドレスを返す。
 ///
 /// # 契約
-/// - 拒む: 表の DLL の序数は `Unsupported`
-/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
+/// - 拒む: 序数を測っていない表の DLL の、互換層に無い序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前と序数は `Unsupported`
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -614,21 +620,18 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     if let Some(addr) = needs::guest_entry(ctx, &stem, &symbol)? {
         return Ok(Reply::Return(addr));
     }
-    let text = match symbol {
-        Symbol::Name(text) => text,
-        ordinal @ Symbol::Ordinal(_) => match crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &ordinal)) {
-            Some(spec) => {
-                let addr = needs::gate_address(ctx, GateTarget::Api(spec)).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
-                return Ok(Reply::Return(addr));
-            }
-            None => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
-        },
+    let symbol = named_ordinal(&stem, symbol);
+    let (found, text, unmeasured) = match &symbol {
+        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
-    let target = match table_symbol(&stem, &text) {
+    let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
-        Lookup::Missing => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
-        Lookup::Absent => return ctx.fail(PROC_NOT_FOUND, 0),
-        Lookup::Unmeasured => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Lookup::Missing => GateTarget::Missing { module: module_file(&stem), symbol: text },
+        // コモンコントロール版 6 は 5.82 に無い関数 (TaskDialogIndirect など) も export する。その表は測っていない。
+        Lookup::Absent if stem == "comctl32" && needs::common_controls_6(ctx)? => return Err(unmeasured),
+        Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
+        Lookup::Unmeasured => return Err(unmeasured),
     };
     let first = ctx.dll_mut().table_modules.get_mut(&stem).is_some_and(|module| !core::mem::replace(&mut module.resolved, true));
     if first && FORWARDING.iter().any(|&(dll, needed)| dll == stem && !loaded_table(ctx, needed)) {
@@ -645,7 +648,7 @@ enum Lookup<S> {
     Api(S),
     /// Windows の DLL が export するが、互換層が持たない関数 (呼ばれたら止まる入口)。
     Missing,
-    /// Windows の DLL が export しない名前 (NULL と ERROR_PROC_NOT_FOUND)。
+    /// Windows の DLL が export しない名前か序数 (NULL と [`not_found`])。
     Absent,
     /// export の名前を Windows で測っていない DLL。
     Unmeasured,
@@ -756,16 +759,20 @@ pub(super) use self::counts::{count_found, release};
 use self::counts::release_table;
 mod leave;
 mod lock;
+mod ordinal;
 mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
 pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
-use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll};
+use self::paths::{APISET_PATHS, KEPT, RESIDENT, after_load, brings_user32, keep_user32, named_path};
+#[cfg(test)]
+pub(in crate::win) use self::paths::NAMED_DLLS;
+pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll, named_dll};
 use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;
 mod routes;
+use self::ordinal::{named_ordinal, nameless_symbol};
 use self::routes::{After, route_of, search_system32};
 mod fullname;
 

@@ -24,6 +24,3 @@ pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.d
 ///
 /// build.rs がビルドする DLL の一覧から作るので、足した DLL が識別から漏れることは無い。
 pub const EMBEDDED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
-
-/// 組み込み DLL と共有できる export 名。実際に PE の export にある名前だけをローダが借りる。
-pub const STATIC_EXPORT_NAMES: [(&str, &[&str]); 1] = [("msvcrt.dll", &["_read"])];

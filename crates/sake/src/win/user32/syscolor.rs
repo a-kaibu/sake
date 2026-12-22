@@ -13,16 +13,17 @@ use crate::win::gdi32::surface::Rgb;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
-/// システムの色の番号 `index` の色 (COLORREF)。
+/// システムの色の番号 `index` の色。
 ///
 /// # 契約
-/// - 後: 表の中の番号は GetSysColor の答え、外は 0 @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 後: 表の中の番号は GetSysColor の答えの赤・緑・青、外は黒 @test(sake::guests dcstate::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 番号はどの値でも (表の外は 0)
+/// 篩型で絞らない: 番号はどの値でも (表の外は黒)
 #[must_use]
-#[flux_rs::spec(fn(u8) -> u32)]
-pub(in crate::win) fn system_color(index: u8) -> u32 {
-    SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0)
+#[flux_rs::spec(fn(u8) -> Rgb)]
+pub(in crate::win) fn system_color(index: u8) -> Rgb {
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0).to_le_bytes();
+    Rgb { red, green, blue }
 }
 
 /// システムの色の関数。
@@ -120,6 +121,6 @@ pub fn rgb(color: Color) -> Rgb {
 #[flux_rs::spec(fn(u32) -> crate::win::gdi32::ClassBrush)]
 pub(super) fn class_brush(background: u32) -> crate::win::gdi32::ClassBrush {
     use crate::win::gdi32::ClassBrush;
-    let color = background.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| SYSTEM_COLORS.get(index));
-    color.map_or(ClassBrush::Handle(background), |&color| ClassBrush::Color(color))
+    let index = background.checked_sub(1).and_then(|index| u8::try_from(index).ok()).filter(|index| usize::from(*index) < SYSTEM_COLORS.len());
+    index.map_or(ClassBrush::Handle(background), |index| ClassBrush::Color(system_color(index)))
 }

@@ -18,9 +18,7 @@ use crate::win::{Env, state};
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::ShowChild(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?;
-            window.visible = true;
-            window.style |= WS_VISIBLE;
+            mark_shown(user, hwnd)?;
             if family::shown(user, hwnd) {
                 exposure::appeared(user, hwnd)?;
             }
@@ -47,10 +45,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
         Effect::ShowDialog(hwnd) => show::reveal_family(user, hwnd)?,
-        Effect::Hide(hwnd) => {
-            conceal(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
-            user.desktop.zorder.retain(|entry| *entry != hwnd);
+        Effect::Reveal(hwnd) => {
+            mark_shown(user, hwnd)?;
+            user.raise(hwnd);
         }
+        Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;
@@ -77,12 +76,13 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 return Ok(());
             }
             user.desktop.activation.activate(hwnd);
-            user.raise_shown(hwnd);
+            user.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.activation.activate_behind(hwnd);
-            user.raise_shown(hwnd);
+            user.raise(hwnd);
         }
+        Effect::ActivateHidden(hwnd) => user.desktop.activation.activate_behind(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
@@ -135,12 +135,26 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
     Ok(())
 }
 
+/// ウィンドウ `hwnd` を見える印にする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 見える印と WS_VISIBLE が立つ (描き直しの求めは変えない) @test(the_gui_scenario_matches_windows)
+/// - 変える: user.windows
+/// - 失敗: 何も変えない
+fn mark_shown(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+    window.visible = true;
+    window.style |= WS_VISIBLE;
+    Ok(())
+}
+
 /// ウィンドウ `window` を隠す。
 ///
 /// # 契約
 /// - 後: 見える印と WS_VISIBLE を下ろし、描き直しと消去と枠の求めを忘れる @test(the_gui_scenario_matches_windows)
 /// - 変える: window
-fn conceal(window: &mut Window) {
+pub(super) fn conceal(window: &mut Window) {
     window.visible = false;
     window.update = Region::default();
     window.erase = false;

@@ -9,3 +9,8 @@ ControlProc@16
 PageOpen@4
 PageLoad@8
 PageClose@4
+ParkEnter@16
+ParkWait@12
+ParkWake@12
+RaiseStatus@4
+ReportFailure@8

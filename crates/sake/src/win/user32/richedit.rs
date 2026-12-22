@@ -27,7 +27,7 @@ use crate::win::{Reply, state};
 use super::child::WM_PARENTNOTIFY;
 use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
-use super::{Hwnd, Role, class_key};
+use super::{Encoding, Hwnd, Role, class_key};
 
 /// RichEdit のクラスの様式 (CS_GLOBALCLASS | CS_PARENTDC | CS_DBLCLKS、guest/richedit.golden の style)。
 pub(super) const CLASS_STYLE: u32 = 0x4000 | 0x0080 | 0x0008;
@@ -84,7 +84,7 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> Option<SystemClass>)]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
-    [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name()) == key)
+    [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name().to_vec()) == key)
 }
 
 /// 名前 `key` の RichEdit のクラスが今在るか (riched32 を読み込んだか)。
@@ -118,7 +118,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         return Err(unsupported(API, User32Case::ModuleClassInfoEx));
     }
     let key = match super::api::name(ctx, API, class_name)? {
-        Ok(Ok(text)) => class_key(&text),
+        Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
@@ -221,7 +221,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let prepares = kind.prepares(style);
     let style = style & !WS_VSCROLL;
     let shape = super::dialog::Shape {
-        class, style, ex_style, window, client, text: Vec::new(),
+        class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
@@ -252,7 +252,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     };
     let limit = *limit;
     match message {
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, hwnd))),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
             if super::family::shown(ctx.dll(), hwnd) {
@@ -280,7 +280,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         EM_LINEINDEX => text::line_index(ctx, hwnd, wparam),
         EM_GETFIRSTVISIBLELINE => text::first_line(ctx, hwnd),
         EM_POSFROMCHAR => text::position(ctx, hwnd, wparam, lparam),
-        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, hwnd, wparam, lparam),
+        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, hwnd, wparam, lparam),
         // 知らせの印は初めから 0、WM_PRINTCLIENT は何も描かない (guest/sfxrich.ja-golden の events・one)。
         control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY | EM_GETEVENTMASK | WM_PRINTCLIENT | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS => control::focus::edit(ctx, hwnd, message),
