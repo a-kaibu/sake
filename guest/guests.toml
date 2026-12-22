@@ -4529,3 +4529,38 @@ safeseh = false
 name = "fiberproc"
 about = "ウィンドウの手続きの中でのファイバーの切り替えの縦断シナリオのゲスト (`guest/fiberproc.c`): 手続きの途中で別のファイバーへ移って同じウィンドウへ送り、入れ子の順と入れ子でない順で戻る。"
 golden = true
+
+[[guest]]
+name = "crtexcept"
+about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "cxx"
+about = "C++ の例外の縦断シナリオのゲスト (`guest/cxx.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+
+[[guest]]
+name = "cxxasync"
+about = "CPU の例外も catch (...) で受ける C++ の縦断シナリオのゲスト (`guest/cxxasync.c`)。"
+golden = true
+safeseh = false
+language = "c++-asynchronous"
+
+[[guest]]
+name = "cxxescape"
+about = "後始末から漏れた C++ の例外が terminate で終わる縦断シナリオのゲスト (`guest/cxxescape.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+exit = 3
+stderr = true
+
+[[guest]]
+name = "purecall"
+about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
+golden = true
+safeseh = false

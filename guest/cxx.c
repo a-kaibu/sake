@@ -16,6 +16,9 @@ extern "C" {
 }
 #include "cxxlink.h"
 
+extern "C" __declspec(dllimport) void __thiscall type_info_destroy(void *self) __asm__("??1type_info@@UAE@XZ");
+typedef void *(__thiscall *TypeInfoDelete)(void *self, unsigned int flags);
+
 /* 浮動小数点数を使うオブジェクトが参照する印。 */
 extern "C" int _fltused = 0;
 
@@ -307,6 +310,23 @@ static void faults(void) {
     }
 }
 
+/* 型の名札を片付ける関数と、仮想関数の表を通した解放。 */
+static void type_names(void) {
+    void **name = static_cast<void **>(malloc(32));
+    void *before;
+    name[0] = name;
+    name[1] = NULL;
+    name[2] = NULL;
+    type_info_destroy(name);
+    say("typeinfo.vftable", name[0] != name && name[0] != NULL);
+    say("typeinfo.name", name[1] == NULL);
+    before = name[0];
+    name[0] = name;
+    say("typeinfo.returned", (*static_cast<TypeInfoDelete *>(before))(name, 0) == name);
+    say("typeinfo.restored", name[0] == before);
+    say("typeinfo.deleted", (*static_cast<TypeInfoDelete *>(before))(name, 1) == name);
+}
+
 static int cxx_code(DWORD code, void *pointers) {
     const DWORD *record = *static_cast<const DWORD *const *>(pointers);
     say("filter.code", code == 0xE06D7363u);
@@ -340,6 +360,7 @@ extern "C" __declspec(noreturn) void entry(void) {
     say("leaves.return", leaves(2));
     faults();
     filtered();
+    type_names();
     say("end", 0);
     fflush(stdout);
     ExitProcess(42);

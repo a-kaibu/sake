@@ -195,8 +195,8 @@ pub(crate) fn static_registration(repo: &mut Repo) {
     repo.edit("guest/dwrite.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
 }
 
-/// SEH のハンドラを積む呼び出し (guest/seh.h)。
-const ATTEMPT: &str = "attempt(&";
+/// SEH のハンドラを積む書き方: guest/seh.h の呼び出し、clang の `__try`、C++ の例外 (guest/cxxlink.h)。
+const REGISTERS: [&str; 3] = ["attempt(&", "__try {", "#include \"cxxlink.h\""];
 /// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
 const OWN_TABLE: &str = ".safeseh ";
 const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
@@ -209,7 +209,7 @@ fn seh_images(repo: &Repo, report: &mut Report) {
         report.add(GUESTS_TOML, 1, "safeseh = false のゲストが無い");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        if !text.contains(ATTEMPT) {
+        if !REGISTERS.into_iter().any(|how| text.contains(how)) {
             continue;
         }
         let name = path.trim_start_matches(GUEST_DIR).trim_end_matches(".c");
@@ -225,6 +225,16 @@ fn seh_images(repo: &Repo, report: &mut Report) {
 /// 自己試験: 続けられない例外のゲストを既定の /SAFESEH で作る。
 pub(crate) fn default_safeseh(repo: &mut Repo) {
     repo.edit(GUESTS_TOML, |text| text.replace("(`guest/sehrefuse.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/sehrefuse.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: C++ の例外のゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_cxx(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/cxx.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/cxx.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: `__try` を使うゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_try(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/purecall.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/purecall.c`)。\"\ngolden = true\n"));
 }
 
 /// RtlUnwind の宣言 (guest/seh.h)。
