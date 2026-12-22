@@ -364,6 +364,12 @@ def record(repository, out, only):
 def setup():
     import winreg
 
+    # 1280x720 のゲームが縮まないよう、それより大きい画面にする (DEVMODEW: 220 バイト、大きさは 68、欄の印は 72、幅と高さは 172)。
+    mode = ctypes.create_string_buffer(220)
+    struct.pack_into("<H", mode, 68, 220)
+    struct.pack_into("<I", mode, 72, 0x80000 | 0x100000)
+    struct.pack_into("<II", mode, 172, 1920, 1080)
+    print("画面の大きさを変えた答え", user32.ChangeDisplaySettingsW(mode, 0))
     size = [user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)]
     subprocess.run(["tzutil", "/s", "Tokyo Standard Time"], check=True)
     with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide", 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as key:
