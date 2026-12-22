@@ -226,6 +226,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    matched_field,
     ranged_filter,
     reassigned,
     rest_arm,
@@ -314,6 +315,13 @@ fn variant_write(repo: &mut Repo) {
             &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
             1,
         )
+    });
+}
+
+/// 自己試験: ModRM の基底がスタックのレジスタかを、直に欄へ書く (PR #254 の flux の失敗)。
+fn matched_field(repo: &mut Repo) {
+    repo.edit("crates/sake-cpu/src/decode.rs", |text| {
+        text.replacen("cur.stack_based = on_the_stack(base);", &["cur.stack_based = ", "matches!(base, Some(Reg::Esp | Reg::Ebp));"].concat(), 1)
     });
 }
 

@@ -251,8 +251,16 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(RegBits, Rm), Dec
         1 => cur.i8()?,
         _ => cur.u32()?,
     };
-    cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));
+    cur.stack_based = on_the_stack(base);
     Ok((reg, Rm::Mem(MemRef { seg, base, index, disp, addr: AddrSize::A32 })))
+}
+
+/// 基底がスタックのレジスタ (BP・SP) か。SP は 32 ビットの番地だけが基底にする。
+///
+/// # 契約
+/// - 後: `base` が ESP か EBP なら `true` @test(any_bytes_agree_with_iced)
+const fn on_the_stack(base: Option<Reg>) -> bool {
+    matches!(base, Some(Reg::Esp | Reg::Ebp))
 }
 
 /// 16 ビットの番地の ModRM のメモリの形 (SIB は無い): r/m 0 から 7 は BX+SI・BX+DI・BP+SI・BP+DI・SI・DI・
@@ -285,7 +293,7 @@ fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: RegBits) -> Result<MemR
         1 => cur.i8()?,
         _ => u32::from(cur.u16()?),
     };
-    cur.stack_based = matches!(base, Some(Reg::Ebp));
+    cur.stack_based = on_the_stack(base);
     Ok(MemRef { seg, base, index: index.map(|reg| (reg, 0)), disp, addr: AddrSize::A16 })
 }
 
