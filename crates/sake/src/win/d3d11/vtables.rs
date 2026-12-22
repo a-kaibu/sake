@@ -3,7 +3,7 @@
 //! 並びは SDK の d3d11.h から d3d11_3.h までの宣言の順で、guest/d3d11.h と同じ (sake-lint の com-vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::bind::{clear_state, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_set_shader_resources, om_get_render_targets, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
+use super::bind::{clear_state, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_render_targets, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
 use super::clear::{clear_depth_stencil_view, clear_render_target_view};
 use super::context::{get_context_flags, get_device, get_type};
 use super::copy::{copy_resource, copy_subresource_region, update_subresource};
@@ -209,11 +209,11 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Missing("ID3D11DeviceContext2::RSGetState"),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetViewports", rs_get_viewports)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSGetScissorRects", rs_get_scissor_rects)),
-        Slot::Missing("ID3D11DeviceContext2::HSGetShaderResources"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSGetShaderResources", hs_get_shader_resources)),
         Slot::Missing("ID3D11DeviceContext2::HSGetShader"),
         Slot::Missing("ID3D11DeviceContext2::HSGetSamplers"),
         Slot::Missing("ID3D11DeviceContext2::HSGetConstantBuffers"),
-        Slot::Missing("ID3D11DeviceContext2::DSGetShaderResources"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSGetShaderResources", ds_get_shader_resources)),
         Slot::Missing("ID3D11DeviceContext2::DSGetShader"),
         Slot::Missing("ID3D11DeviceContext2::DSGetSamplers"),
         Slot::Missing("ID3D11DeviceContext2::DSGetConstantBuffers"),

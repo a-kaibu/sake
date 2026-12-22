@@ -3,13 +3,14 @@
 //! 実機 (guest/dxgifirst.golden、CI の Windows): 0 番は画面の出力を持つ表示のアダプタ、1 番は出力の無い
 //! 「Microsoft Basic Render Driver」。どちらも Direct3D 11 の装置はソフトウェアの描画器が受け持つ。
 
-use super::object::{Kind, make, put};
+use super::object::{Id, Kind, make, put};
 use super::{Dxgi, INVALID_CALL, NOT_FOUND};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::memstatus::PHYSICAL_LIMIT;
 use crate::win::ole32::com::S_OK;
+use crate::win::state;
 use crate::win::user32::monitors::{self, PRIMARY};
 
 /// 一つのアダプタ (DXGI_ADAPTER_DESC の欄のうち、アダプタで違うもの)。
@@ -85,6 +86,19 @@ fn description(index: usize) -> Option<Vec<u8>> {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     Some(bytes)
+}
+
+/// 番号 `id` のアダプタに画面の出力があるか。
+///
+/// # 契約
+/// - 拒む: アダプタでなければ内部の不変条件の違反
+/// - 後: 出力のあるアダプタなら真 @test(sake::guests dxgifirst::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn shows(dxgi: &Dxgi, id: Id) -> Result<bool, End> {
+    let Kind::Adapter { index } = dxgi.object(id)?.kind else {
+        return Err(state("装置の持ち主がアダプタでない"));
+    };
+    Ok(ADAPTERS.get(index).is_some_and(|adapter| adapter.output))
 }
 
 /// IDXGIFactory::EnumAdapters と IDXGIFactory1::EnumAdapters1 (仮想関数の表はどちらも同じ面を返す)。

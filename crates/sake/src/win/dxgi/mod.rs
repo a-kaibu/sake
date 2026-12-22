@@ -12,6 +12,7 @@ pub(in crate::win) mod object;
 pub(in crate::win) mod private;
 #[cfg(kani)]
 mod proofs;
+mod swap;
 pub mod vtables;
 
 /// dxgi.dll と d3d11.dll の状態 (プロセスの [`crate::win::Windows`] の一部)。

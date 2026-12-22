@@ -1,7 +1,7 @@
-//! COM の仮想関数の表 (crates/sake/src/win/ddraw/vtables.rs) の約束:
+//! COM の仮想関数の表 (crates/sake/src/win/{ddraw,dxgi,d3d11}/vtables.rs) の約束:
 //!
-//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h、表の後の注記がインター
-//!   フェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
+//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/dxgi.h・guest/d3d11.h の番号の
+//!   列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
 //! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
 //! - 表はどれも crates/sake/src/win/ole32/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
 
@@ -13,6 +13,22 @@ pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 pub(crate) const COM_RS: &str = "crates/sake/src/win/ole32/com.rs";
 /// ゲストのヘッダ。
 pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
+/// DXGI の仮想関数の表。
+const DXGI_VTABLES_RS: &str = "crates/sake/src/win/dxgi/vtables.rs";
+/// DXGI のゲストのヘッダ。
+const DXGI_H: &str = "guest/dxgi.h";
+/// Direct3D 11 の仮想関数の表。
+const D3D11_VTABLES_RS: &str = "crates/sake/src/win/d3d11/vtables.rs";
+/// Direct3D 11 のゲストのヘッダ。
+const D3D11_H: &str = "guest/d3d11.h";
+/// 表とヘッダの組: (表、一覧での表の道、ヘッダ)。
+const PAIRS: [(&str, &str, &str); 3] = [
+    (VTABLES_RS, "&crate::win::ddraw::vtables::", DDRAW_H),
+    (DXGI_VTABLES_RS, "&crate::win::dxgi::vtables::", DXGI_H),
+    (D3D11_VTABLES_RS, "&crate::win::d3d11::vtables::", D3D11_H),
+];
+/// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
+const FIRST: &str = "QUERY_INTERFACE,";
 
 /// 比べるための名前 (小文字、下線なし)。
 fn normal(name: &str) -> String {
@@ -50,13 +66,24 @@ fn tables(text: &str) -> Vec<Table> {
     found
 }
 
-/// ヘッダの表: インターフェイスの名前から、方法の名前の列へ。
+/// ヘッダの表: インターフェイスの名前から、方法の名前の列へ。関数の表 (`METHOD(..)`) と、番号の列挙 (最初の名前の頭を
+/// 全ての名前から取る) を読む。
 fn header(text: &str) -> Vec<(String, Vec<String>)> {
     let mut found = Vec::new();
     let mut current: Vec<String> = Vec::new();
+    let mut head = "";
     for line in text.lines().map(str::trim) {
-        if line == "typedef struct {" {
+        if line == "typedef struct {" || line == "enum {" {
             current.clear();
+            head = "";
+        } else if let Some(first) = line.strip_suffix(FIRST) {
+            head = first;
+            current.push("queryinterface".to_owned());
+        } else if !head.is_empty()
+            && let Some(method) = line.strip_suffix(',')
+        {
+            // 頭の違う名前はそのまま残し、表と違う名前として見つける。
+            current.push(normal(method.strip_prefix(head).unwrap_or(method)));
         } else if line.starts_with("UNKNOWN(") {
             current.extend(["queryinterface", "addref", "release"].map(str::to_owned));
         } else if let Some(rest) = line.strip_prefix("METHOD(") {
@@ -72,37 +99,44 @@ fn header(text: &str) -> Vec<(String, Vec<String>)> {
 
 /// 仮想関数の表はゲストのヘッダと同じ並びで、名前の前半は表のインターフェイスで、全て一覧にある。
 pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
-    let tables = tables(repo.text(VTABLES_RS));
+    for (vtables, path, header) in PAIRS {
+        pair(repo, report, vtables, path, header);
+    }
+}
+
+/// 一つの表とヘッダの組を確かめる。
+fn pair(repo: &Repo, report: &mut Report, vtables: &str, path: &str, header_h: &str) {
+    let tables = tables(repo.text(vtables));
     if tables.is_empty() {
-        report.add(VTABLES_RS, 1, "仮想関数の表を読めない");
+        report.add(vtables, 1, "仮想関数の表を読めない");
     }
     let listed = repo.text(COM_RS);
     for table in &tables {
-        if !listed.contains(&format!("&crate::win::ddraw::vtables::{},", table.item)) {
+        if !listed.contains(&format!("{path}{},", table.item)) {
             report.add(COM_RS, 1, format!("{} が INTERFACES に無い", table.item));
         }
         for (line, full) in &table.slots {
             if full.split_once("::").is_none_or(|(interface, _)| interface != table.name) {
-                report.add(VTABLES_RS, *line, format!("{full} は {} の表にある", table.name));
+                report.add(vtables, *line, format!("{full} は {} の表にある", table.name));
             }
         }
     }
-    let declared = header(repo.text(DDRAW_H));
+    let declared = header(repo.text(header_h));
     if declared.is_empty() {
-        report.add(DDRAW_H, 1, "仮想関数の表 (注記つき) を読めない");
+        report.add(header_h, 1, "仮想関数の表 (注記つき) を読めない");
     }
     for (interface, methods) in declared {
         let Some(table) = tables.iter().find(|table| table.name == interface) else {
-            report.add(DDRAW_H, 1, format!("{interface} の表が {VTABLES_RS} に無い"));
+            report.add(header_h, 1, format!("{interface} の表が {vtables} に無い"));
             continue;
         };
         if methods.len() > table.slots.len() {
-            report.add(VTABLES_RS, table.line, format!("{interface} の表がヘッダの {} 個より短い", methods.len()));
+            report.add(vtables, table.line, format!("{interface} の表がヘッダの {} 個より短い", methods.len()));
         }
         for (at, (method, (line, full))) in methods.iter().zip(&table.slots).enumerate() {
             let ours = normal(full.split_once("::").map_or(full.as_str(), |(_, method)| method));
             if ours != *method {
-                report.add(VTABLES_RS, *line, format!("{interface} の {at} 番目はヘッダでは {method}、表では {full}"));
+                report.add(vtables, *line, format!("{interface} の {at} 番目はヘッダでは {method}、表では {full}"));
             }
         }
     }
@@ -153,7 +187,7 @@ pub(crate) fn offset_reader(repo: &mut Repo) {
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/dxgi.h・guest/d3d11.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -161,5 +195,13 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
+        |repo| repo.edit(DXGI_VTABLES_RS, |text| {
+            text.replacen("        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n", "        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n", 1)
+        }),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,\n", "", 1)),
+        |repo| repo.edit(DXGI_H, |text| text.replacen("    SWAP_CHAIN3_GET_BUFFER,\n", "", 1)),
+        |repo| repo.edit(D3D11_VTABLES_RS, |text| text.replacen("        Slot::Missing(\"ID3D11DeviceContext2::Draw\"),\n", "", 1)),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d11::vtables::ID3D11QUERY,\n", "", 1)),
+        |repo| repo.edit(D3D11_H, |text| text.replacen("    CONTEXT2_DRAW,\n", "", 1)),
     ],
 };

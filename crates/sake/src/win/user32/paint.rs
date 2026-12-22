@@ -157,6 +157,25 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     }
 }
 
+/// ウィンドウ `hwnd` の面を `draw` で書き換え、描いた印を付けてホストへ見せる。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: user, env
+/// - 失敗: 変えうる user — `draw` が書く途中で止まる
+/// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
+///
+/// 篩型で絞らない: 画素はどの値でも (書くだけ)
+#[flux_rs::spec(fn<F>(&mut User, &mut Env, Hwnd, F) -> Result<(), End>)]
+pub(in crate::win) fn draw_on<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("描く先のウィンドウが無い"))?;
+    draw(&mut window.surface)?;
+    window.drawn = true;
+    present(user, env, hwnd);
+    Ok(())
+}
+
 /// ウィンドウの面の画面。大きさが無ければ `None`。
 ///
 /// # 契約

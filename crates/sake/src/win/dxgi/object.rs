@@ -13,6 +13,7 @@ use kome::Resource;
 
 use super::iid::Iid;
 use super::private::Private;
+use super::swap::Chain;
 use super::vtables;
 use super::{Dxgi, E_NOINTERFACE};
 use crate::end::End;
@@ -27,6 +28,7 @@ use crate::win::d3d11::states::Class;
 use crate::win::d3d11::store::Memory;
 use crate::win::d3d11::view::Role;
 use crate::win::d3d11::{Kind as Child, device::Device};
+use crate::win::error::WinError;
 use crate::win::ole32::com::{Interface, S_OK};
 use crate::win::state;
 
@@ -68,6 +70,8 @@ pub(in crate::win) enum Kind {
     },
     /// IDXGIOutput。
     Output,
+    /// IDXGISwapChain3。
+    SwapChain(Box<Chain>),
     /// ID3D11Device3。
     Device(Box<Device>),
     /// ID3D11DeviceChild。
@@ -86,6 +90,8 @@ pub(in crate::win) enum Shape {
     Adapter,
     /// 出力。
     Output,
+    /// 画面へ出す鎖。
+    SwapChain,
     /// 装置。
     Device,
     /// 直ちの文脈。
@@ -125,9 +131,13 @@ impl Shape {
             | (Shape::Factory1, Iid::DxgiFactory1)
             | (Shape::Adapter, Iid::Unknown | Iid::DxgiObject | Iid::DxgiAdapter | Iid::DxgiAdapter1 | Iid::DxgiAdapter2)
             | (Shape::Output, Iid::Unknown | Iid::DxgiObject | Iid::DxgiOutput)
+            | (
+                Shape::SwapChain,
+                Iid::Unknown | Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSwapChain | Iid::DxgiSwapChain1 | Iid::DxgiSwapChain2 | Iid::DxgiSwapChain3,
+            )
             | (Shape::Device, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
             | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild) => Some(Face::Main),
-            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output, _) => None,
+            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain, _) => None,
             (_, Iid::Unknown) => Some(Face::Unknown),
             (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
@@ -190,6 +200,7 @@ impl Kind {
             Kind::Factory { first: true } => Shape::Factory1,
             Kind::Adapter { .. } => Shape::Adapter,
             Kind::Output => Shape::Output,
+            Kind::SwapChain(_) => Shape::SwapChain,
             Kind::Device(_) => Shape::Device,
             Kind::Child(child) => child.shape(),
         }
@@ -211,6 +222,7 @@ impl Kind {
                 Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
                 Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
                 Kind::Output => &vtables::IDXGIOUTPUT,
+                Kind::SwapChain(_) => &vtables::IDXGISWAPCHAIN3,
                 Kind::Device(_) => &d3d11::ID3D11DEVICE3,
                 Kind::Child(child) => child.interface(),
             },
@@ -235,6 +247,16 @@ pub(in crate::win) struct Object {
     pub(super) private: Private,
     /// 種類と状態。
     pub(in crate::win) kind: Kind,
+}
+
+impl Object {
+    /// ゲストが参照を持っているか。
+    ///
+    /// # 契約
+    /// - 後: 見せる参照が 0 でなければ真 @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    pub(super) const fn visible(&self) -> bool {
+        self.refs != 0
+    }
 }
 
 /// オブジェクトの表。
@@ -384,6 +406,33 @@ impl Dxgi {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn parent(&self, id: Id) -> Result<Id, End> {
         self.object(id)?.parents.first().copied().ok_or(state("DXGI のオブジェクトの持ち主が無い"))
+    }
+
+    /// オブジェクト `id` の装置 (持ち主をたどる)。
+    ///
+    /// # 契約
+    /// - 拒む: 装置に着かなければ内部の不変条件の違反
+    /// - 後: 装置の子と鎖は作った装置、鎖の裏の面は鎖の装置 @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn device_of(&self, id: Id) -> Result<Id, End> {
+        let mut owner = id;
+        while !matches!(self.object(owner)?.kind, Kind::Device(_)) {
+            owner = self.parent(owner)?;
+        }
+        Ok(owner)
+    }
+
+    /// 鎖 `id` が内に持つ裏の面を `new` に替える (前の面の内の参照は呼び出し側が手放す)。
+    ///
+    /// # 契約
+    /// - 拒む: どちらかのオブジェクトが無いか、数があふれれば `End`
+    /// - 後: 内に持つ物は `new` だけ。`new` の内の参照が一つ増える @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — `new` の内の参照を増やした後で止まる
+    pub(super) fn exchange(&mut self, id: Id, new: Id) -> Result<(), End> {
+        self.hold(new)?;
+        self.object_mut(id)?.held = vec![new];
+        Ok(())
     }
 
     /// 見せる参照の無いオブジェクトを表に置く。
@@ -547,8 +596,10 @@ fn destroy(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
     for addr in object.faces.into_values() {
         ctx.free_com_object(addr)?;
     }
-    let Kind::Child(child) = object.kind else {
-        return object.held.into_iter().try_for_each(|other| let_go(ctx, other));
+    let child = match object.kind {
+        Kind::Child(child) => child,
+        Kind::SwapChain(_) => return dismantle(ctx, object.held),
+        Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => return object.held.into_iter().try_for_each(|other| let_go(ctx, other)),
     };
     for other in object.held.into_iter().chain(child.holding()) {
         let_go(ctx, other)?;
@@ -560,6 +611,23 @@ fn destroy(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
         },
         Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout => Ok(()),
     }
+}
+
+/// 消えた鎖の裏の面 `buffers` を手放す。
+///
+/// # 契約
+/// - 拒む: 裏の面を見る見え方が文脈に残るか、面を返せなければ `End`
+/// - 後: 裏の面も無い。最後のエラーは ERROR_FILE_NOT_FOUND @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 裏の面を手放した後で止まる
+fn dismantle(ctx: &mut Ctx<'_, '_, Dxgi>, buffers: Vec<Id>) -> Result<(), End> {
+    for buffer in buffers {
+        let_go(ctx, buffer)?;
+        if ctx.dll().objects.all.contains_key(&buffer) {
+            return Err(unsupported("IDXGISwapChain::Release", DxgiCase::ChainBufferBound));
+        }
+    }
+    ctx.set_last_error(WinError::FILE_NOT_FOUND)
 }
 
 /// ゲストの IID を名前にする。
@@ -670,8 +738,8 @@ pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,
 /// DXGI のオブジェクトの GetParent — 持ち主の、`iid` に答える面を書く。
 ///
 /// # 契約
-/// - 拒む: 面でない、持ち主の無いオブジェクト (工場)、測っていない IID、書けない出力先なら `End`
-/// - 後: アダプタは工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL @test(sake::guests dxgifirst::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 拒む: 面でない、持ち主の無いオブジェクト (工場)、鎖の裏の面、測っていない IID、書けない出力先なら `End`
+/// - 後: アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL @test(sake::guests dxgifirst::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
@@ -680,8 +748,32 @@ pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,
 pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDXGIObject::GetParent";
     let id = ctx.dll().id(API, this)?;
-    let Some(parent) = ctx.dll().object(id)?.parents.first().copied() else {
-        return Err(unsupported(API, DxgiCase::FactoryParent));
+    let object = ctx.dll().object(id)?;
+    let parent = match (&object.kind, object.parents.as_slice()) {
+        // 鎖は装置と工場の参照を持つ。
+        (Kind::SwapChain(_), [_, factory, ..]) => *factory,
+        (_, [parent, ..]) => *parent,
+        (_, []) => return Err(unsupported(API, DxgiCase::FactoryParent)),
     };
+    if matches!(ctx.dll().object(parent)?.kind, Kind::SwapChain(_)) {
+        return Err(unsupported(API, DxgiCase::BufferParent));
+    }
     hand_out(ctx, API, parent, (iid, out))
+}
+
+/// IDXGIDeviceSubObject::GetDevice — 鎖・資源・見え方の装置の、`iid` に答える面を書く。
+///
+/// # 契約
+/// - 拒む: 面でない、装置の子でも鎖でもない、測っていない IID、書けない出力先なら `End`
+/// - 後: 装置の面で S_OK。答えない IID は E_NOINTERFACE で NULL @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDXGIDeviceSubObject::GetDevice";
+    let id = ctx.dll().id(API, this)?;
+    let device = ctx.dll().device_of(id)?;
+    hand_out(ctx, API, device, (iid, out))
 }

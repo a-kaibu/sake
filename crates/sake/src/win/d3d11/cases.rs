@@ -4,7 +4,6 @@ cases! {
     /// d3d11 の、扱わない使い方。
     D3d11Case, D3d11 {
         BadPointer = "読み書きできない番地",
-        BorderColor = "縁を使わない標本の取り方の、0 でない縁の色",
         BufferFlags = "測っていないバッファの旗",
         BufferView = "バッファの見え方",
         ClassLinkage = "シェーダのクラスの結び付き",

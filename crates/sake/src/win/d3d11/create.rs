@@ -5,7 +5,7 @@
 use super::Kind as Child;
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, Resource, Shape, Usage};
 use super::store::{Memory, layout};
-use super::unit::{Unit, serves, unit};
+use super::unit::{Block, Unit, serves, unit};
 use super::formats::{of, quality, support};
 use crate::end::End;
 use crate::guest::Va;
@@ -63,7 +63,7 @@ impl Refused {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, &str) -> Result<u32, End>)]
-    pub(super) fn code(self, api: &'static str) -> Result<u32, End> {
+    pub(in crate::win) fn code(self, api: &'static str) -> Result<u32, End> {
         match self {
             Refused::Answer(code) => Ok(code),
             Refused::Unmeasured(case) => Err(unsupported(api, case)),
@@ -127,7 +127,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
         return Err(BAD);
     }
     let stride = if structured { stride } else { 0 };
-    let unit = Unit { bytes: 1, side: 1 };
+    let unit = Unit { bytes: 1, block: Block::Texel };
     let level = super::store::Level { offset: 0, row: size, slice: size, size: [size, 1, 1] };
     Ok(Resource {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, array: 1, samples: 1,
@@ -203,14 +203,15 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
     let Access { bind, cpu, .. } = access;
     let count = mips(size, asked).ok_or(BAD)?;
     let [width, height, _] = size;
+    let [wide, high] = unit.block.edges();
     let known = BIND_SHADER | BIND_TARGET | BIND_DEPTH | BIND_UNORDERED;
     let odd = size.contains(&0)
         || array == 0
         || bind & (BIND_VERTEX | BIND_INDEX | BIND_CONSTANT | BIND_STREAM) != 0
         || (bind & BIND_DEPTH != 0 && bind & (BIND_TARGET | BIND_UNORDERED) != 0)
         || !bound(format, bind)
-        || !width.is_multiple_of(unit.side)
-        || !height.is_multiple_of(unit.side)
+        || !width.is_multiple_of(wide)
+        || !height.is_multiple_of(high)
         || (usage == Usage::Dynamic && (count != 1 || array != 1))
         || (samples > 1 && (count != 1 || usage != Usage::Default || cpu != 0));
     if odd {
@@ -248,6 +249,21 @@ fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
     let made = texture(Shape::Plane, texels, TEXTURE_2D)?;
     let count = u32::try_from(made.levels.len()).unwrap_or(asked);
     Ok(Resource { desc: vec![width, height, count, array, format, samples, grade, usage, bind, cpu, misc], ..made })
+}
+
+/// 画面へ出す鎖の裏の面 (2D のテクスチャ) の、中身が 0 の資源。
+///
+/// # 契約
+/// - 拒む: 測っていない寸法か形は `Unmeasured`、大きさが尽きれば E_OUTOFMEMORY
+/// - 後: 1 段・1 枚・標本 1 つの、描く先とシェーダの資源になる DEFAULT のテクスチャ @test(sake::guests d3d11swap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 寸法と番号はどの値でも ([`plane`] が確かめる)
+#[flux_rs::spec(fn([u32; _], u32) -> Result<Resource, Refused>)]
+pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Result<Resource, Refused> {
+    let resource = plane([width, height, 1, 1, format, 1, 0, 0, BIND_SHADER | BIND_TARGET, 0, 0])?;
+    let len = total(&resource).filter(|len| *len <= i32::MAX.unsigned_abs()).and_then(|len| usize::try_from(len).ok());
+    let len = len.ok_or(Refused::Answer(E_OUTOFMEMORY))?;
+    Ok(Resource { memory: Memory::Host(vec![0; len]), ..resource })
 }
 
 /// D3D11_TEXTURE3D_DESC から資源を組む。

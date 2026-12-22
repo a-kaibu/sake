@@ -164,8 +164,8 @@ const fn filter(value: u32) -> bool {
 /// 標本の取り方の説明の 13 語を直す。
 ///
 /// # 契約
-/// - 拒む: 使う欄の誤った番号は E_INVALIDARG、縁を使わない縁の色は `Unmeasured`
-/// - 後: 非等方でなければ非等方の度は 0、比べなければ比べ方は 1 @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 拒む: 使う欄の誤った番号は E_INVALIDARG
+/// - 後: 非等方でなければ非等方の度は 0、比べなければ比べ方は 1、縁を使わなければ縁の色は 0 @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 #[flux_rs::spec(fn([u32; _]) -> Result<Vec<u32>, Refused>)]
@@ -177,9 +177,7 @@ fn sampler(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     if !filter(kind) || !addresses.iter().all(|address| matches!(address, 1..=5)) || (anisotropic && !matches!(anisotropy, 1..=16)) || (compares && !comparison(func)) {
         return Err(BAD);
     }
-    if !addresses.contains(&4) && [r, g, b, a] != [0; 4] {
-        return Err(Refused::Unmeasured(D3d11Case::BorderColor));
-    }
+    let [r, g, b, a] = if addresses.contains(&4) { [r, g, b, a] } else { [0; 4] };
     let anisotropy = if anisotropic { anisotropy } else { 0 };
     Ok(vec![kind, u, v, w, bias, anisotropy, if compares { func } else { 1 }, r, g, b, a, least, most])
 }

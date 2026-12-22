@@ -118,6 +118,21 @@ impl Dxgi {
     }
 }
 
+/// 資源 `resource` を見る見え方を、装置の直ちの文脈の全ての口から外す。
+///
+/// # 契約
+/// - 拒む: 資源の装置か文脈が無いか、見え方を消せなければ `End`
+/// - 後: どの口にもその資源を見る見え方が無い @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 見え方を手放す途中で止まる
+pub(in crate::win) fn unbind(ctx: &mut Ctx<'_, '_, Dxgi>, resource: Id) -> Result<(), End> {
+    let dxgi = ctx.dll();
+    let context = dxgi.kept(dxgi.device_of(resource)?)?;
+    let bound = dxgi.pipeline(context)?.bound.iter();
+    let slots: Vec<Slot> = bound.filter(|(_, id)| dxgi.view_of(**id).is_some_and(|view| view.resource == resource)).map(|(slot, _)| *slot).collect();
+    slots.into_iter().try_for_each(|slot| attach(ctx, context, slot, None))
+}
+
 /// 口 `slot` の物を `new` に替える。
 ///
 /// # 契約
@@ -447,6 +462,34 @@ pub(super) fn ps_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn vs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::VSGetShaderResources", Stage::Vertex, args)
+}
+
+/// ID3D11DeviceContext::HSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 外殻シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn hs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::HSGetShaderResources", Stage::Hull, args)
+}
+
+/// ID3D11DeviceContext::DSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 領域シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn ds_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::DSGetShaderResources", Stage::Domain, args)
 }
 
 /// ID3D11DeviceContext::GSGetShaderResources。

@@ -72,8 +72,8 @@ pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) 
     for level in 0..mips {
         let edges = shrunk(size, level);
         let [width, height, depth] = edges;
-        let row = round(unit.covering(width).checked_mul(unit.bytes)?, 4)?;
-        let plane = row.checked_mul(unit.covering(height))?;
+        let row = round(unit.across(width).checked_mul(unit.bytes)?, 4)?;
+        let plane = row.checked_mul(unit.down(height))?;
         let slice = if array > 1 { round(plane, 16)? } else { plane };
         levels.push(Level { offset, row, slice, size: edges });
         let planes = depth.checked_mul(array)?;

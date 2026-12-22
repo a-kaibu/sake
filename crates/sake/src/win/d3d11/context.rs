@@ -71,7 +71,7 @@ pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) ->
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceChild::GetDevice";
     let id = ctx.dll().id(API, this)?;
-    let device = ctx.dll().parent(id)?;
+    let device = ctx.dll().device_of(id)?;
     ctx.dll_mut().retain(device)?;
     let addr = face(ctx, device, Face::Main)?;
     put(ctx, API, out, &addr.to_le_bytes())?;

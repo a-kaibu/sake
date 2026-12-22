@@ -8,7 +8,6 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
 use crate::win::kernel32::vm::Origin;
-use crate::win::state;
 use crate::win::user32::{Hwnd, Window};
 
 use super::Ddraw;
@@ -64,11 +63,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
-    draw(&mut window.surface)?;
-    window.drawn = true;
-    crate::win::user32::paint::present(&mut win.user32, env, hwnd);
-    Ok(())
+    crate::win::user32::paint::draw_on(&mut win.user32, env, hwnd, draw)
 }
 
 /// 面の画素 `dib` を描く先にするメモリ DC を作る (gdi32 のオブジェクトの表)。

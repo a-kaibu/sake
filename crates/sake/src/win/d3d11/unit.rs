@@ -4,50 +4,98 @@
 
 use super::formats::support;
 
-/// 画素 (か、圧縮した形の 4x4 の区画) の単位。
+/// 単位の覆う画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub(in crate::win) enum Block {
+    /// 1 画素。
+    Texel,
+    /// 横に並ぶ 2 画素 (緑だけを画素ごとに持つ形)。
+    Pair,
+    /// 4x4 画素 (圧縮した形)。
+    Square,
+}
+
+impl Block {
+    /// 幅と高さ (画素)。
+    ///
+    /// # 契約
+    /// - 後: 1 以上の幅と高さ @kani(d3d11_units_cover)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; _])]
+    pub(in crate::win) const fn edges(self) -> [u32; 2] {
+        match self {
+            Block::Texel => [1, 1],
+            Block::Pair => [2, 1],
+            Block::Square => [4, 4],
+        }
+    }
+}
+
+/// 画素の並びの単位。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) struct Unit {
     /// 単位のバイト数。
     pub(in crate::win) bytes: u32,
-    /// 単位の一辺の画素の数 (1 か 4)。
-    pub(in crate::win) side: u32,
+    /// 単位の覆う画素。
+    pub(in crate::win) block: Block,
 }
 
 impl Unit {
-    /// `texels` 画素を覆う単位の数。
+    /// 横の `texels` 画素を覆う単位の数。
     ///
     /// # 契約
-    /// - 後: 切り上げた数 (一辺が 0 の単位は無いので、割る数は 1 以上) @kani(d3d11_units_cover)
+    /// - 後: 切り上げた数 @kani(d3d11_units_cover)
     ///
     /// 篩型で絞らない: 画素の数はどの値でも (割るだけ)
     #[flux_rs::spec(fn(Self, u32) -> u32)]
-    pub(in crate::win) const fn covering(self, texels: u32) -> u32 {
-        if self.side == 4 { texels.div_ceil(4) } else { texels }
+    pub(in crate::win) const fn across(self, texels: u32) -> u32 {
+        match self.block {
+            Block::Texel => texels,
+            Block::Pair => texels.div_ceil(2),
+            Block::Square => texels.div_ceil(4),
+        }
+    }
+
+    /// 縦の `texels` 画素を覆う単位の数。
+    ///
+    /// # 契約
+    /// - 後: 切り上げた数 @kani(d3d11_units_cover)
+    ///
+    /// 篩型で絞らない: 画素の数はどの値でも (割るだけ)
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    pub(in crate::win) const fn down(self, texels: u32) -> u32 {
+        match self.block {
+            Block::Texel | Block::Pair => texels,
+            Block::Square => texels.div_ceil(4),
+        }
     }
 }
 
 /// 形 `format` の単位。
 ///
 /// # 契約
-/// - 拒む: 画素の単位の無い形 (0・1 ビットの形・画素を分け合う形・動画の形) は `None`
-/// - 後: 単位のバイト数と一辺 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_family_units)
+/// - 拒む: 画素の単位の無い形 (0・1 ビットの形・動画の形) は `None`
+/// - 後: 単位のバイト数と覆う画素 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_family_units)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Option<Unit>)]
 pub(in crate::win) const fn unit(format: u32) -> Option<Unit> {
-    let (bytes, side) = match format {
-        1..=4 => (16, 1),
-        5..=8 => (12, 1),
-        9..=22 => (8, 1),
-        23..=47 | 67 | 87..=93 => (4, 1),
-        48..=59 | 85 | 86 | 115 => (2, 1),
-        60..=65 => (1, 1),
-        70..=72 | 79..=81 => (8, 4),
-        73..=78 | 82..=84 | 94..=99 => (16, 4),
+    let (bytes, block) = match format {
+        1..=4 => (16, Block::Texel),
+        5..=8 => (12, Block::Texel),
+        9..=22 => (8, Block::Texel),
+        23..=47 | 67 | 87..=93 => (4, Block::Texel),
+        48..=59 | 85 | 86 | 115 => (2, Block::Texel),
+        60..=65 => (1, Block::Texel),
+        68 | 69 => (4, Block::Pair),
+        70..=72 | 79..=81 => (8, Block::Square),
+        73..=78 | 82..=84 | 94..=99 => (16, Block::Square),
         _ => return None,
     };
-    Some(Unit { bytes, side })
+    Some(Unit { bytes, block })
 }
 
 /// 形 `format` の仲間の、型の無い形の番号。仲間の無い形は自分の番号。

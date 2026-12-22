@@ -4,16 +4,16 @@
 //! 参照の数を一つの表で数える)。
 
 pub mod cases;
-mod bind;
+pub(in crate::win) mod bind;
 mod clear;
 mod context;
 mod copy;
-mod create;
+pub(in crate::win) mod create;
 pub(in crate::win) mod device;
 pub(in crate::win) mod dxbc;
 mod encode;
 mod features;
-mod formats;
+pub(in crate::win) mod formats;
 mod map;
 #[cfg(kani)]
 mod proofs;

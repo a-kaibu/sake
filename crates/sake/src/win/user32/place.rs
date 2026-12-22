@@ -16,8 +16,11 @@
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
+mod fit;
 #[cfg(kani)]
 mod proofs;
+
+pub(in crate::win) use fit::fit_client;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;

@@ -431,16 +431,16 @@ enum { MISC_MIPS = 1, MISC_SHARED = 2, MISC_CUBE = 4 };
 
 static void *device, *context;
 
-/* 装置を作る。作れなければ終わる。 */
+/* ソフトウェアの描画器のアダプタ (DXGI_ADAPTER_FLAG_SOFTWARE) の装置を作る。作れなければ終わる。 */
 static inline void open_device(void) {
     static const DWORD levels[] = {0xB100, 0xB000, 0xA100, 0xA000};
     void *factory = NULL, *adapter = NULL;
     DWORD i, level = 0, answer;
     CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory);
-    for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS)(factory, i, &adapter) == 0; i++) {
+    for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
         static DWORD desc[80];
-        SLOT(GET, adapter, ADAPTER2_GET_DESC)(adapter, desc);
-        if (desc[64] == 0x1414) {
+        SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
+        if (desc[73] & 2) {
             break;
         }
         SLOT(COUNT, adapter, RELEASE)(adapter);

@@ -5,7 +5,7 @@
 
 use super::resource::{Part, Resource, Usage};
 use super::store;
-use super::unit::{Unit, family};
+use super::unit::{Block, Unit, family};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -43,12 +43,13 @@ pub(super) const fn region(corners: [u32; 6]) -> Option<Region> {
 /// - 後: どの辺も寸法を超えず、先頭が単位の倍数で、終わりが単位の倍数か寸法の端なら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法はどの値でも (あふれは偽)
-#[flux_rs::spec(fn(Region, [u32; _], u32) -> bool)]
-fn inside((from, extent): Region, size: [u32; 3], side: u32) -> bool {
+#[flux_rs::spec(fn(Region, [u32; _], Block) -> bool)]
+fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
     let [_, _, deep] = size;
-    let steps = [side, side, 1];
+    let [wide, high] = block.edges();
+    let steps = [wide, high, 1];
     let fits = from.iter().zip(extent).zip(size.iter().zip(steps)).all(|((from, extent), (size, step))| {
-        // 圧縮した形の、4 画素より小さい段は 4 画素の区画で数える。
+        // 単位より小さい段は単位の区画で数える。
         let whole = size.next_multiple_of(step);
         from.checked_add(extent).is_some_and(|end| end <= whole && (end.is_multiple_of(step) || end == *size)) && from.is_multiple_of(step)
     });
@@ -64,7 +65,7 @@ fn inside((from, extent): Region, size: [u32; 3], side: u32) -> bool {
 /// 篩型で絞らない: 寸法はどの値でも (あふれは拒む)
 #[flux_rs::spec(fn(Unit, [u32; _]) -> Option<(u32, u32, u32)>)]
 fn rows(unit: Unit, [width, height, depth]: [u32; 3]) -> Option<(u32, u32, u32)> {
-    Some((unit.covering(width).checked_mul(unit.bytes)?, unit.covering(height), depth))
+    Some((unit.across(width).checked_mul(unit.bytes)?, unit.down(height), depth))
 }
 
 /// ゲストの `memory` から、行の歩幅 `row`・面の歩幅 `slice` で寸法 `size` の画素を、詰めた行の並びに読む。
@@ -104,7 +105,7 @@ fn lines(unit: Unit, part: Part, (from, extent): Region) -> Result<(Vec<u32>, u3
     let outside = || state("資源の範囲の位置");
     let [x, y, z] = from;
     let (len, high, deep) = rows(unit, extent).ok_or_else(outside)?;
-    let (first, top) = (unit.covering(x).checked_mul(unit.bytes).ok_or_else(outside)?, unit.covering(y));
+    let (first, top) = (unit.across(x).checked_mul(unit.bytes).ok_or_else(outside)?, unit.down(y));
     let mut starts = Vec::new();
     for plane in 0..deep {
         for line in 0..high {
@@ -200,7 +201,7 @@ pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, s
     let Some(region) = read_box(ctx, API, corners, part.level.size)? else {
         return Ok(Reply::Return(0));
     };
-    if !inside(region, part.level.size, unit.side) {
+    if !inside(region, part.level.size, unit.block) {
         return Err(unsupported(API, D3d11Case::OutsideResource));
     }
     let bytes = gather(ctx, API, unit, region.1, (data, row, slice))?;
@@ -234,7 +235,7 @@ pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to
     if target.usage == Usage::Immutable || target.samples != 1 || source.samples != 1 {
         return Err(unsupported(API, D3d11Case::CopyTarget));
     }
-    let side = target.unit.side;
+    let block = target.unit.block;
     let parts = target.part(to_sub).zip(source.part(from_sub)).filter(|_| alike(target, source));
     let Some((into, part)) = parts else {
         return Ok(Reply::Return(0));
@@ -243,7 +244,7 @@ pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to
         return Ok(Reply::Return(0));
     };
     let place = ([x, y, z], region.1);
-    if !inside(region, part.level.size, side) || !inside(place, into.level.size, side) {
+    if !inside(region, part.level.size, block) || !inside(place, into.level.size, block) {
         return Err(unsupported(API, D3d11Case::OutsideResource));
     }
     let bytes = extract(ctx, from, part, region)?;

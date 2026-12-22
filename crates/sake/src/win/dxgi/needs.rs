@@ -5,11 +5,13 @@ use kome::Resource;
 
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up};
+use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
+use crate::win::user32::{Hwnd, paint, place};
 
 use super::Dxgi;
 
@@ -77,4 +79,60 @@ pub(in crate::win) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset
 pub(in crate::win) fn write_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let addr = base.get().checked_add(offset).ok_or(state("資源の中身の位置"))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported("ID3D11DeviceContext", D3d11Case::BadPointer)
+}
+
+/// ウィンドウが見えるかと、中の幅と高さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WindowFace {
+    /// 隠れている。
+    Hidden([u32; 2]),
+    /// 見える。
+    Shown([u32; 2]),
+}
+
+/// ウィンドウ `hwnd` の見え方 (user32 のウィンドウの表)。
+///
+/// # 契約
+/// - 拒む: 今あるウィンドウでなければ `None`
+/// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
+    let window = ctx.view().user32.window(hwnd.0)?;
+    let (width, height) = window.client.size();
+    Some(if window.visible { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
+}
+
+/// ウィンドウ `hwnd` の中を画素 `pixels` (青・緑・赤・0) にしてホストへ見せる (user32 の描画)。
+///
+/// # 契約
+/// - 前: `pixels` はウィンドウの中の画素の数だけある @caller
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: ウィンドウの面が `pixels` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
+pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    paint::draw_on(&mut win.user32, env, hwnd, |surface| {
+        *surface = pixels;
+        Ok(())
+    })
+}
+
+/// ウィンドウ `hwnd` の中を `size` (幅と高さ) にする (user32 の SetWindowPos の列)。
+///
+/// # 契約
+/// - 拒む: 呼んだスレッドのウィンドウでないか、測っていない形なら `End`
+/// - 後: 列を送り終えて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 寸法はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
+pub(super) fn resize_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    place::fit_client(&mut Ctx::new(win, env, at), api, hwnd, size)
 }
