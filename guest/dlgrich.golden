@@ -1,0 +1,10 @@
+dlgrich: start
+font.added=0x00000001
+riched32=0x00000001
+first:
+  rich=0x00000001
+  screen=0x000004d2
+  size=0x000004d2
+  uistate.entered=0x000004d2
+  after=0x00000000
+dlgrich: end

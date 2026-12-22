@@ -41,7 +41,7 @@ fn user_family_points_moved() {
     assert_eq!(got_y, y.wrapping_add(dy));
 }
 
-/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。列挙に現れるのは親の無いウィンドウだけ。
+/// 親と番号の語: 子は親の番号と子の番号、持ち主のあるウィンドウは持ち主の番号と 0、他は 0 と 0。列挙に現れるのは親の無いウィンドウだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_family_long_words() {
@@ -55,6 +55,10 @@ fn user_family_long_words() {
     assert_eq!(super::parent_word(top), 0);
     assert_eq!(super::id_word(top), 0);
     assert!(super::listed(top));
+    let owned = super::super::Family::Owned { owner: parent };
+    assert_eq!(super::parent_word(owned), parent.0);
+    assert_eq!(super::id_word(owned), 0);
+    assert!(super::listed(owned));
 }
 
 /// WS_DISABLED: 止めると足し、動かすと外し、他のビットは変えない。IsWindowEnabled はその逆。
@@ -92,8 +96,12 @@ fn user_family_shown_step() {
     use super::{Shown, shown_step};
     use super::super::Family;
     let parent = Hwnd(kani::any());
-    let family = if kani::any() { Family::Top } else { Family::Child { parent, id: kani::any() } };
+    let family = match kani::any::<u8>() {
+        0 => Family::Top,
+        1 => Family::Owned { owner: parent },
+        _ => Family::Child { parent, id: kani::any() },
+    };
     assert_eq!(shown_step(None), Shown::No);
     assert_eq!(shown_step(Some((false, family))), Shown::No);
-    assert_eq!(shown_step(Some((true, family))), if family == Family::Top { Shown::Yes } else { Shown::Up(parent) });
+    assert_eq!(shown_step(Some((true, family))), if super::listed(family) { Shown::Yes } else { Shown::Up(parent) });
 }
