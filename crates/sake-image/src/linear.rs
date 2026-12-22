@@ -77,7 +77,7 @@ fn knot(at: usize) -> f32 {
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 #[flux_rs::spec(fn(f64) -> f32)]
-const fn narrow(value: f64) -> f32 {
+pub(crate) const fn narrow(value: f64) -> f32 {
     let bits = value.to_bits();
     if bits == 0 {
         return 0.0;
@@ -98,7 +98,7 @@ const fn narrow(value: f64) -> f32 {
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 #[flux_rs::spec(fn(f64) -> u32)]
-fn whole(value: f64) -> u32 {
+pub(crate) fn whole(value: f64) -> u32 {
     // 2^52 を足すと、整数が仮数の下のビットに現れる。
     let [b0, b1, b2, b3, ..] = (value.floor() + 4_503_599_627_370_496.0).to_bits().to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])

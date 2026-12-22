@@ -11,8 +11,12 @@ mod format;
 mod linear;
 mod palette;
 mod place;
+#[cfg(test)]
+mod samples;
+mod scale;
 
 pub use self::convert::{Conversion, Refused};
 pub use self::format::{Depth, Format};
 pub use self::palette::{Palette, Predefined};
 pub use self::place::{Rect, Size, Turn, copy_row, last_mask, paste_row};
+pub use self::scale::{Interpolation, Part, ScaleRefused, Scaler};

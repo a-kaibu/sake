@@ -1,0 +1,188 @@
+//! 大きさの変換の試験: kikizake の wicscale の Windows の記録の画素と比べる。
+
+use super::taps::{Side, cubic, high_quality, linear};
+use super::{Interpolation, Scaler, ScaleRefused};
+use crate::convert::Refused;
+use crate::samples::{noise, palette};
+use crate::{Depth, Format, Rect, Size, copy_row};
+
+const MODES: [Interpolation; 5] = [Interpolation::Nearest, Interpolation::Linear, Interpolation::Cubic, Interpolation::Fant, Interpolation::HighQualityCubic];
+
+/// 答えが単精度の小数になる組か。
+fn floats(mode: Interpolation, format: Format) -> bool {
+    mode == Interpolation::Fant && matches!(format, Format::Gray16 | Format::Rgba64)
+}
+
+const fn size(width: u32, height: u32) -> Size {
+    Size { width, height }
+}
+
+/// 詰めた絵のバイト数。
+fn bytes(format: Format, size: Size) -> usize {
+    usize::try_from(format.row_bytes(size.width)).unwrap().checked_mul(usize::try_from(size.height).unwrap()).unwrap()
+}
+
+/// 詰めた絵 `source` の矩形を、変換が読む所だけ渡して作る。
+fn part(scaler: &Scaler, format: Format, from: Size, source: &[u8], shown: Rect) -> Vec<u8> {
+    let part = scaler.part(shown).unwrap();
+    let reads = part.reads();
+    assert!(from.holds(reads) && reads.size.width > 0 && reads.size.height > 0);
+    let bytes = |width| usize::try_from(format.row_bytes(width)).unwrap();
+    let mut rows = Vec::new();
+    for row in source.chunks(bytes(from.width)).skip(usize::try_from(reads.y).unwrap()).take(usize::try_from(reads.size.height).unwrap()) {
+        let mut line = vec![0; bytes(reads.size.width)];
+        copy_row(format, row, reads.x, reads.size.width, &mut line).unwrap();
+        rows.extend(line);
+    }
+    part.pixels(&rows)
+}
+
+/// 種 `seed` の絵を変えた画素を、FNV-1a へ足す。
+fn hashed(hash: u64, mode: Interpolation, format: Format, seed: u32, from: Size, to: Size) -> u64 {
+    let source = noise(seed, bytes(format, from));
+    let scaler = Scaler::new(mode, format, Some(&palette()), from, to).unwrap();
+    assert_eq!(scaler.size(), to);
+    part(&scaler, format, from, &source, to.full()).iter().fold(hash, |hash, &byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// 記録の rgrid ケース (九つの形式の六つの大きさ) と fmt ケース (十四の形式) の、補間ごとに全ての画素をつないだ FNV-1a。
+const RECORDS: [[u64; 2]; 5] = [
+    [0x512b_70e3_436e_145a, 0x42a1_0676_119e_26ff],
+    [0x8027_8002_1490_94da, 0xbd87_7dd4_033a_246b],
+    [0xf934_1684_89cc_f7cf, 0x4f29_3517_fab0_44a5],
+    [0x737a_099c_437a_3ba3, 0x01a0_84f7_32db_b87d],
+    [0x8461_95ef_7118_f593, 0x84e3_b606_10d1_1bcc],
+];
+
+#[test]
+fn pictures_match_the_measured_rules() {
+    let grid = [
+        Format::Gray8,
+        Format::Bgr24,
+        Format::Bgra32,
+        Format::Pbgra32,
+        Format::Gray16,
+        Format::Rgb48,
+        Format::Rgba64,
+        Format::Rgba32,
+        Format::Alpha8,
+    ];
+    let sizes = [((3, 4), (7, 5)), ((5, 3), (2, 8)), ((4, 4), (9, 9)), ((8, 6), (3, 13)), ((6, 2), (6, 7)), ((7, 7), (3, 3))];
+    // 記録の並び。12 番目 (CMYK) は変えられない形式。
+    let kinds = [
+        Format::BlackWhite,
+        Format::Gray4,
+        Format::Gray8,
+        Format::Gray16,
+        Format::Bgr565,
+        Format::Bgr24,
+        Format::Bgra32,
+        Format::Pbgra32,
+        Format::Rgba32,
+        Format::Rgb48,
+        Format::Rgba64,
+        Format::Cmyk32,
+        Format::Index(Depth::Four),
+        Format::Index(Depth::Eight),
+        Format::Alpha8,
+    ];
+    for ((mode, order), records) in MODES.into_iter().zip(0_u32..).zip(RECORDS) {
+        let mut hashes = [0xcbf2_9ce4_8422_2325; 2];
+        for format in grid.into_iter().filter(|&format| !floats(mode, format)) {
+            for ((from, to), seed) in sizes.into_iter().zip(70_000 + 100 * order..) {
+                hashes[0] = hashed(hashes[0], mode, format, seed, size(from.0, from.1), size(to.0, to.1));
+            }
+        }
+        for (format, seed) in kinds.into_iter().zip((100 + order..).step_by(5)).filter(|&(format, _)| format != Format::Cmyk32 && !floats(mode, format)) {
+            hashes[1] = hashed(hashes[1], mode, format, seed, size(7, 5), size(11, 3));
+        }
+        assert_eq!(hashes, records, "{mode:?}");
+    }
+}
+
+/// 出力の一部は、源の要る所だけを読んで作っても、全体のその部分と同じ。
+#[test]
+fn parts_are_parts_of_the_whole() {
+    for mode in MODES {
+        for (from, to) in [(size(9, 7), size(23, 5)), (size(31, 12), size(4, 29)), (size(1, 6), size(5, 6))] {
+            for format in [Format::Bgr24, Format::Rgba32, Format::Index(Depth::Four), Format::BlackWhite] {
+                let source = noise(from.width, bytes(format, from));
+                let scaler = Scaler::new(mode, format, Some(&palette()), from, to).unwrap();
+                let whole = part(&scaler, format, from, &source, to.full());
+                let stride = usize::try_from(scaler.format().row_bytes(to.width)).unwrap();
+                for shown in [
+                    Rect { x: to.width - 1, y: 0, size: size(1, to.height) },
+                    Rect { x: 1, y: to.height - 2, size: size(2, 1) },
+                    Rect { x: 0, y: 1, size: size(to.width - 1, 2) },
+                ] {
+                    let mut expected = Vec::new();
+                    for row in whole.chunks(stride).skip(usize::try_from(shown.y).unwrap()).take(usize::try_from(shown.size.height).unwrap()) {
+                        let mut line = vec![0; usize::try_from(scaler.format().row_bytes(shown.size.width)).unwrap()];
+                        copy_row(scaler.format(), row, shown.x, shown.size.width, &mut line).unwrap();
+                        expected.extend(line);
+                    }
+                    assert_eq!(part(&scaler, format, from, &source, shown), expected, "{mode:?} {format:?} {shown:?}");
+                }
+                assert!(scaler.part(Rect { x: 1, y: 0, size: to }).is_none());
+                assert!(scaler.part(Rect { x: 0, y: 0, size: size(1, 0) }).is_none());
+            }
+        }
+    }
+}
+
+#[test]
+fn formats_match_the_measured_ones() {
+    let made = |mode, format| Scaler::new(mode, format, Some(&palette()), size(1, 1), size(1, 1)).map(|scaler| scaler.format());
+    for mode in MODES {
+        let own = mode == Interpolation::HighQualityCubic;
+        for format in Format::ALL {
+            let expected = match format {
+                Format::Cmyk32 => Err(ScaleRefused::Conversion(Refused::Cmyk)),
+                _ if floats(mode, format) => Err(ScaleRefused::FloatAnswer),
+                Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgba32 if own => Ok(format),
+                Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 => Ok(Format::Gray8),
+                Format::Bgr24 => Ok(Format::Bgr24),
+                Format::Bgra32 | Format::Rgba32 | Format::Alpha8 => Ok(Format::Bgra32),
+                Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 | Format::Rgb32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Index(_) => Ok(Format::Pbgra32),
+            };
+            assert_eq!(made(mode, format), expected, "{mode:?} {format:?}");
+        }
+    }
+}
+
+#[test]
+fn refusals_name_their_reason() {
+    let made = |from, to| Scaler::new(Interpolation::Linear, Format::Index(Depth::Eight), None, from, to).err();
+    assert_eq!(made(size(1, 1), size(1, 1)), Some(ScaleRefused::Conversion(Refused::SourcePalette)));
+    for wrong in [size(0, 1), size(1, 0), size((1 << 24) + 1, 1), size(1, u32::MAX)] {
+        assert_eq!(made(wrong, size(1, 1)), Some(ScaleRefused::Extent));
+        assert_eq!(made(size(1, 1), wrong), Some(ScaleRefused::Extent));
+    }
+}
+
+/// 三次の重さは、倍精度で正確に求めた曲線を丸めた値で、和は 65536。
+#[test]
+fn cubic_weights_are_the_curve() {
+    // 64 倍の拡大なら、中心の端数が 64 等分の全てを通る。
+    for taps in cubic(Side { from: 9, to: 9 * 128, start: 0, count: 9 * 128 }) {
+        assert_eq!(taps.iter().map(|tap| tap.weight).sum::<i32>(), 0x1_0000);
+    }
+    let weights = cubic(Side { from: 4, to: 4, start: 1, count: 1 });
+    assert_eq!(weights.concat().iter().map(|tap| (tap.at, tap.weight)).collect::<Vec<_>>(), [(0, 0), (1, 0x1_0000), (2, 0), (3, 0)]);
+    let halves = cubic(Side { from: 4, to: 2, start: 0, count: 1 });
+    assert_eq!(halves.concat().iter().map(|tap| (tap.at, tap.weight)).collect::<Vec<_>>(), [(0, -0x1000), (0, 0x9000), (1, 0x9000), (2, -0x1000)]);
+    let line = linear(Side { from: 4, to: 2, start: 1, count: 1 });
+    assert_eq!(line.concat().iter().map(|tap| (tap.at, tap.weight)).take(2).collect::<Vec<_>>(), [(2, 128), (3, 128)]);
+}
+
+/// 高品質の三次の窓は、源の中に収まり、和が 1 に近い。
+#[test]
+fn high_quality_windows_stay_inside() {
+    for (from, to) in [(1, 1), (1, 9), (5, 5), (40, 3), (3, 40), (1000, 7)] {
+        for taps in high_quality(Side { from, to, start: 0, count: to }) {
+            assert!(taps.iter().all(|tap| tap.at < from) && taps.windows(2).all(|pair| pair[0].at + 1 == pair[1].at));
+            let sum: f32 = taps.iter().map(|tap| tap.weight).sum();
+            assert!((sum - 1.0).abs() < 1.0e-5, "{from} {to} {sum}");
+        }
+    }
+}
