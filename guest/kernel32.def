@@ -38,7 +38,9 @@ FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
 FindFirstFileA@8
+FindFirstFileW@8
 FindNextFileA@8
+FindNextFileW@8
 FindResourceA@12
 FindResourceW@12
 FlsAlloc@4

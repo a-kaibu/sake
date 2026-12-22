@@ -705,7 +705,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
-    super::needs::discard_dc(ctx, placing.dc);
+    super::needs::discard_lent(ctx, placing.dc);
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {

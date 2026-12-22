@@ -28,6 +28,9 @@
 //!   終わり、もう片方の残りがこの (06, w) だけなら、残りより先に後の欄 (区別・大文字と小文字・余り) の違いで決まる
 //!   (guest/stringtail.ja-golden。"A" は "a-" より後、"a" は "A-" より前)。
 //!
+//! - 932 の一つだけのバイト 0x80 から 0xFF の列 (guest/lonebyte.ja-golden): キーは測った表の通り。後ろのバイトの無い先頭の
+//!   バイトは UTF-16 の U+30FB になり、主の重み 0A 0E と幅の重み 03 で並ぶ (列の終わりでも同じ)。
+//!
 //! 0x00、英語 (米国) の地域の 0x80 以上のバイトは測っていない (扱わない使い方として止める)。
 
 use std::cmp::Ordering;
@@ -94,6 +97,30 @@ pub(super) enum Script {
 
 include!(concat!(env!("OUT_DIR"), "/sortkey_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/sortkey_japanese_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/sortkey_lone_table.rs"));
+
+/// 列の終わりの、後ろのバイトの無い先頭のバイトの主の重み (U+30FB、guest/lonebyte.ja-golden の pair の行)。幅の重み 03 も持つ。
+const LONE_LEAD: [u8; 2] = [0x0A, 0x0E];
+
+/// guest/lonebyte.ja-golden の順から決まる 2 バイトの文字の重み (コードの順): 全角の中点 (どの旗でも後ろの無い先頭のバイトと等しい、
+/// 0x81 の行)、あ・ア・ン (主の重みは半角のｱ・ﾝと等しく、かなの種類の重みだけが違う、0xB1 と 0xDD の行)。
+const ORDERED_CHARS: [(u16, Weight); 4] = [
+    (0x8145, Weight::Wide(LONE_LEAD)),
+    (0x82A0, full_kana([0x22, 0x02], Script::Hiragana)),
+    (0x8341, full_kana([0x22, 0x02], Script::Katakana)),
+    (0x8393, full_kana([0x22, 0x80], Script::Katakana)),
+];
+
+/// 普通の大きさの清音のかなの重み。
+///
+/// # 契約
+/// - 後: 主の重み `primary` と種類 `script` の、濁点の無い普通の大きさのかな @test(sake::guests lonebyte_matches_japanese_windows)
+///
+/// 篩型で絞らない: 重みは u8 の全ての値をとる
+#[flux_rs::sig(fn([u8; 2], Script) -> Weight)]
+const fn full_kana(primary: [u8; 2], script: Script) -> Weight {
+    Weight::Kana(Kana { primary, voicing: Voicing::Plain, size: KanaSize::Normal, script })
+}
 
 /// 日本語 (日本) の地域で英語 (米国) と違う重み (808 の日本語の環境の sortkey の測定)。
 const JAPANESE_WEIGHTS: [(u8, Weight); 1] = [(b'\\', Weight::Primary([0x07, 0x9A]))];
@@ -168,26 +195,29 @@ fn weight(byte: u8, rules: Rules) -> Weight {
 /// 日本語 (日本) の地域の 2 バイトの文字 `code` (先頭のバイトが上) の重み。
 ///
 /// # 契約
-/// - 後: guest/sortkeyja.ja-golden で測った文字はその重み、他は `Unmeasured` @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 後: guest/sortkeyja.ja-golden で測った文字と [`ORDERED_CHARS`] の文字はその重み、他は `Unmeasured` @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字のコードは u16 の全ての値をとる (表の外は測っていない)
 #[flux_rs::sig(fn(u16) -> Weight)]
 fn japanese_char(code: u16) -> Weight {
+    if let Some((_, weight)) = ORDERED_CHARS.iter().find(|(ordered, _)| *ordered == code) {
+        return *weight;
+    }
     JAPANESE_CHARS.binary_search_by_key(&code, |(measured, _)| *measured).ok().and_then(|at| JAPANESE_CHARS.get(at)).map_or(Weight::Unmeasured, |(_, weight)| *weight)
 }
 
 /// 列の `at` から始まる文字の重みとバイトの数 (日本語の地域では 2 バイトの文字を一つにまとめる)。
 ///
 /// # 契約
-/// - 拒む: 列の終わり、測っていない文字、後ろのバイトの無い先頭のバイトは `None`
-/// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
+/// - 拒む: 列の終わり、測っていない文字は `None`
+/// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2)。列の終わりの先頭のバイトは [`LONE_LEAD`] @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&[u8], usize, Rules) -> Option<(Weight, usize)>)]
 fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> {
     let byte = *text.get(at)?;
     let (found, len) = match rules.code_page {
-        CodePage::Japanese if cp932::is_lead(byte) => (japanese_char(u16::from_be_bytes([byte, *text.get(at.checked_add(1)?)?])), 2),
+        CodePage::Japanese if cp932::is_lead(byte) => text.get(at.checked_add(1)?).map_or((Weight::Wide(LONE_LEAD), 1), |trail| (japanese_char(u16::from_be_bytes([byte, *trail])), 2)),
         CodePage::Japanese | CodePage::Western => (weight(byte, rules), 1),
     };
     if found == Weight::Unmeasured { None } else { Some((found, len)) }
@@ -343,7 +373,7 @@ fn part(weight: Weight, ignore_case: bool) -> Part {
 /// バイトの列の並べ方のキー。
 ///
 /// # 契約
-/// - 拒む: 0x00、表に無い文字、0x80 以上の 1 バイトの文字、後ろのバイトの無い先頭のバイトを含めば `None`
+/// - 拒む: 0x00、表に無い文字、二文字以上の列の中の 0x80 以上の 1 バイトの文字を含めば `None`
 /// - 後: 主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終えたキー (NORM_IGNORECASE なら大文字の印を 02 に、SORT_STRINGSORT なら特別の重みを主の重みにする) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (測っていない値は None)
@@ -359,12 +389,15 @@ pub(super) fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: 重みが未測定なら None
-/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える
+/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests lonebyte_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 全ての u8 が入力になり、未測定の値は None で返す
 #[flux_rs::sig(fn(u8, Rules) -> Option<Vec<u8>>)]
 fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
     const S: u8 = SEPARATOR;
+    if let (CodePage::Japanese, Some(at)) = (rules.code_page, byte.checked_sub(0x80)) {
+        return LONE_KEYS.get(usize::from(at)).map(|key| key.to_vec());
+    }
     match weight(byte, rules) {
         Weight::Unmeasured => None,
         Weight::Primary([a, b]) => Some(vec![a, b, S, S, S, S, 0]),

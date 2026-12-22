@@ -81,6 +81,8 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
+    /// 送る間だけの領域のハンドル (クライアントの一部だけを描き直す WM_NCPAINT。[`super::exposure::frame_region`] が作る)。
+    Region(Hgdi),
     /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
     MinMax(Hwnd),
     /// WM_NCCALCSIZE (wParam 1) の NCCALCSIZE_PARAMS: 移す先の長方形 ([`super::User::placing`])、
@@ -279,6 +281,17 @@ pub enum Effect {
     },
     /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
     Expose(Hwnd),
+    /// 見える親の中で見せた子の所を、親と、子とその見える子孫の描き直しの要るものにする ([`super::exposure::covered`])。
+    Covered(Hwnd),
+    /// 見える親の中で隠した子の所を、親の描き直しの要るものにする ([`super::exposure::uncovered`])。
+    Uncovered(Hwnd),
+    /// 見える親の中で、左上を変えずに大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`super::exposure::resized`])。
+    Resized {
+        /// 子。
+        hwnd: Hwnd,
+        /// 前の長方形 (画面の座標)。
+        old: super::Rect,
+    },
     /// 描いたウィンドウの面をホストへ見せる ([`super::paint::present`])。
     Present(Hwnd),
     /// マウスの捕まえを替える (ボタンのコントロール。外した先へは何も送らない)。
@@ -369,7 +382,8 @@ struct Sent {
     check: Check,
     /// 手続きが変えてはいけない中身と、その種類。
     fixed: Option<(Vec<u8>, Fixed)>,
-    dc: Option<Hgdi>,
+    /// 送る間だけの DC か領域。戻れば消す。
+    lent: Option<Hgdi>,
 }
 
 /// 手続きが変えてはいけない中身の種類。
@@ -464,14 +478,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::Paint { control, part } => {
-            let dc = sent.dc.ok_or(state("コントロールを描く DC が無い"))?;
+            let dc = sent.lent.ok_or(state("コントロールを描く DC が無い"))?;
             super::control::repaint::paint(ctx, control, part, dc, Hgdi(result))?;
         }
         Check::Fill { hwnd, dc } => super::control::repaint::fill(ctx, hwnd, Hgdi(dc), Hgdi(result))?,
     }
     // 描く確かめが使い終わってから消す。
-    if let Some(dc) = sent.dc {
-        super::needs::discard_dc(ctx, dc);
+    if let Some(dc) = sent.lent {
+        super::needs::discard_lent(ctx, dc);
     }
     if let Some((bytes, fixed)) = sent.fixed
         && first.is_none_or(|got| got != bytes.as_slice())
@@ -593,7 +607,7 @@ fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
 fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
     let Some(window) = ctx.dll().window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
-    let mut dc = None;
+    let mut lent = None;
     let mut fixed = None;
     let mut arg = |param: Param, ctx: &mut Ctx<'_, '_, User>| -> Result<Arg, End> {
         Ok(match param {
@@ -629,22 +643,22 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
                 let flags = ctx.dll().menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
-                dc = Some(handle);
+                lent = Some(handle);
                 Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
             }
             Param::MenuDraw(hwnd) => {
                 let handle = send_dc(ctx, hwnd)?;
-                dc = Some(handle);
+                lent = Some(handle);
                 Arg::Block(super::menu::draw_menu_bytes(ctx, hwnd, handle)?)
             }
             Param::Canvas(control) => {
                 let handle = super::control::repaint::canvas(ctx, control)?;
-                dc = Some(handle);
+                lent = Some(handle);
                 Arg::Value(handle.0)
             }
             Param::MenuItem { hwnd, position } => {
                 let handle = send_dc(ctx, hwnd)?;
-                dc = Some(handle);
+                lent = Some(handle);
                 Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
             Param::Measure(measure) => {
@@ -659,15 +673,19 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
                 let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
                 let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
-                dc = Some(handle);
+                lent = Some(handle);
                 Arg::Value(handle.0)
+            }
+            Param::Region(region) => {
+                lent = Some(region);
+                Arg::Value(region.0)
             }
         })
     };
     let wparam = arg(send.wparam, ctx)?;
     let lparam = arg(send.lparam, ctx)?;
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-    sequence.sent = Some(Sent { check: send.check, fixed, dc });
+    sequence.sent = Some(Sent { check: send.check, fixed, lent });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
 }

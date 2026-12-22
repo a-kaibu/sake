@@ -118,7 +118,10 @@ fn dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, mask: Rgb) -> R
 /// - 拒む: 色にできない画素の面、画素を読み書きできなければ `End`
 /// - 後: `chosen` の選ぶ画素の色だけが `mask` との排他的論理和になり、他は変わらない @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: 画素の選び方と色はどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Rgb, C) -> Result<(), End>)]
 fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, mask: Rgb, chosen: C) -> Result<(), End> {
     let refuse = || unsupported(API, Gdi32Case::DibEmptyColorTable);
     let depth = target.pixels.layout().depth();

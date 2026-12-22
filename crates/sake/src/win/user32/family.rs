@@ -328,6 +328,24 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     found
 }
 
+/// `hwnd` の子孫のうち、`hwnd` が見えれば見えるもの (親が先)。
+///
+/// # 契約
+/// - 後: `hwnd` までの全ての親と自分が見える子孫を、[`descendants`] の順に並べたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut seen: Vec<Hwnd> = Vec::new();
+    for child in descendants(user, hwnd) {
+        let above = user.parent_of(child).is_some_and(|parent| parent == hwnd || seen.contains(&parent));
+        if above && user.window(child.0).is_some_and(|window| window.visible) {
+            seen.push(child);
+        }
+    }
+    seen
+}
+
 /// 子の並び `children` を後ろから `pending` に積む (積んだ山から取り出すと前の子から出る)。
 ///
 /// # 契約

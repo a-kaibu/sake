@@ -353,8 +353,11 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
-            if ctx.dll_mut().windows.get_mut(&handle).is_some_and(|window| core::mem::take(&mut window.unframed)) {
-                steps.push(Step::Send(Send::values(handle, WM_NCPAINT, 1, 0)));
+            let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("描くウィンドウが無い"))?;
+            if core::mem::take(&mut window.unframed) {
+                let update = window.update.clone();
+                let region = super::exposure::frame_region(ctx, handle, &update)?;
+                steps.push(super::exposure::frame_step(handle, region));
             }
             if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));

@@ -8,6 +8,7 @@
  * 説明の欄を壊して RichEdit を見せ、末尾に一行足し、進み具合を変える。体験版と同じく、間でメッセージを一つずつ取り出す。
  */
 #include "startdlg.h"
+#include "richlog.h"
 
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT UINT WINAPI GetDlgItemTextA(HWND hwnd, int id, char *text, int most);
@@ -15,31 +16,7 @@ IMPORT HINSTANCE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 
-#define EM_REPLACESEL 0x00C2u
-#define EM_SETSEL 0x00B1u
-#define EM_EXLIMITTEXT 0x0435u
-#define EM_GETCHARFORMAT 0x043Au
-#define EM_SETCHARFORMAT 0x0444u
-#define EM_GETLINECOUNT 0x00BAu
-#define CFM_BOLD 1u
-#define SCF_SELECTION 1u
-#define TAIL 100000000u
-
-/* CHARFORMATA。 */
-typedef struct {
-    DWORD size;
-    DWORD mask;
-    DWORD effects;
-    LONG height;
-    LONG offset;
-    DWORD color;
-    BYTE charset;
-    BYTE pitch;
-    char face[32];
-} FORMAT;
-
 static int stage;
-static HWND rich;
 static HWND view;
 
 static LRESULT CALLBACK view_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -47,72 +24,10 @@ static LRESULT CALLBACK view_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static DWORD send(const char *name, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    DWORD answer;
-    put(name);
-    put(".call\r\n");
-    answer = (DWORD)SendMessageA(hwnd, msg, wparam, lparam);
-    line(name, answer);
-    return answer;
-}
-
-/* 体験版の、メッセージを一つだけ取り出す関数 (0x402A7C)。取り出したか。 */
-static int pump_one(void) {
-    MSG msg;
-    if (!PeekMessageA(&msg, NULL, 0, 0, 0) || !GetMessageA(&msg, NULL, 0, 0)) {
-        return 0;
-    }
-    if (!quiet(msg.message)) {
-        put("got ");
-        word((DWORD)msg.hwnd);
-        put(" ");
-        put_hex(msg.message);
-        put("\r\n");
-    }
-    TranslateMessage(&msg);
-    DispatchMessageA(&msg);
-    return 1;
-}
-
-static void pump(void) {
-    int i;
-    for (i = 0; i < 60 && pump_one(); i++) {
-    }
-    line("pumped", i < 60);
-}
-
 static void enable(const char *name, int id) {
     put(name);
     put(".call\r\n");
     line(name, (DWORD)EnableWindow(GetDlgItem(dialog, id), 0));
-}
-
-static void add_line(const char *text) {
-    FORMAT format;
-    unsigned char *raw = (unsigned char *)&format;
-    DWORD i;
-    for (i = 0; i < sizeof format; i++) {
-        raw[i] = 0xCC;
-    }
-    send("tail", rich, EM_SETSEL, TAIL, TAIL);
-    format.size = sizeof format;
-    send("format.get", rich, EM_GETCHARFORMAT, 0, (LPARAM)&format);
-    line("format.mask", format.mask);
-    line("format.effects", format.effects);
-    line("format.height", (DWORD)format.height);
-    line("format.offset", (DWORD)format.offset);
-    line("format.color", format.color);
-    line("format.charset", format.charset);
-    line("format.pitch", format.pitch);
-    put("format.face=");
-    put(format.face);
-    put("\r\n");
-    format.charset = 0;
-    format.mask = CFM_BOLD;
-    send("format.set", rich, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&format);
-    send("append", rich, EM_REPLACESEL, 0, (LPARAM)text);
-    send("tail", rich, EM_SETSEL, TAIL, TAIL);
-    send("break", rich, EM_REPLACESEL, 0, (LPARAM)"\r\n");
 }
 
 static void look(const char *name) {

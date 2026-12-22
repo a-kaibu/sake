@@ -50,7 +50,7 @@ pub(in crate::win::user32) const fn after(now: Instant) -> Instant {
 /// - 失敗: 何も変えない
 pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
-    ctx.dll_mut().queues.get_mut(&thread).ok_or(state("キャレットを置く列が無い"))?.caret = Some(Caret { hwnd: edit, lit: None, due });
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit: None, due });
     Ok(())
 }
 
@@ -67,22 +67,23 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End
     if let Some(area) = caret.lit {
         invert(ctx, edit, area)?;
     }
-    if let Some(queue) = ctx.dll_mut().queues.get_mut(&thread) {
-        queue.caret = None;
-    }
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = None;
     Ok(())
 }
 
 /// Edit `edit` の背景を塗り直したので、点いたキャレットの反転は残っていない。
 ///
 /// # 契約
-/// - 後: `edit` のキャレットは点いていない @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 拒む: `edit` のスレッドの列が無ければ内部の不変条件の違反
+/// - 後: `edit` のキャレットは点いていない (ウィンドウが無ければ何もしない) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: user.queues
-pub(super) fn covered(user: &mut User, edit: Hwnd) {
-    let Some(thread) = user.window(edit.0).map(|window| window.thread) else { return };
-    if let Some(caret) = user.queues.get_mut(&thread).and_then(|queue| queue.caret.as_mut()).filter(|caret| caret.hwnd == edit) {
+/// - 失敗: 何も変えない
+pub(super) fn covered(user: &mut User, edit: Hwnd) -> Result<(), End> {
+    let Some(thread) = user.window(edit.0).map(|window| window.thread) else { return Ok(()) };
+    if let Some(caret) = crate::win::user32::msg::queue(user, thread)?.caret.as_mut().filter(|caret| caret.hwnd == edit) {
         caret.lit = None;
     }
+    Ok(())
 }
 
 /// 描き直した Edit `edit` が持つキャレットを点け、点滅を初めから数える (持たないか点いていれば何もしない)。
@@ -101,7 +102,7 @@ pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
     let area = area(ctx, edit)?;
     invert(ctx, edit, area)?;
     let due = after(ctx.now());
-    ctx.dll_mut().queues.get_mut(&thread).ok_or(state("キャレットの列が無い"))?.caret = Some(Caret { hwnd: edit, lit: Some(area), due });
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit: Some(area), due });
     Ok(())
 }
 
@@ -138,7 +139,7 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
         None => None,
     };
     let due = after(ctx.now());
-    ctx.dll_mut().queues.get_mut(&thread).ok_or(state("キャレットの列が無い"))?.caret = Some(Caret { hwnd: edit, lit, due });
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit, due });
     let root = ctx.dll().root_of(edit);
     let (user, _, env) = ctx.parts();
     crate::win::user32::paint::present(user, env, root);
@@ -161,7 +162,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let left = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
     let dc = repaint::canvas(ctx, edit)?;
     let size = crate::win::user32::needs::text_size(ctx, dc, &before)?;
-    crate::win::user32::needs::discard_dc(ctx, dc);
+    crate::win::user32::needs::discard_lent(ctx, dc);
     Ok(look::caret_area(size, i64::from(left), size.width))
 }
 
@@ -175,6 +176,6 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
 fn invert(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, area: Area) -> Result<(), End> {
     let dc = repaint::canvas(ctx, edit)?;
     crate::win::user32::needs::draw_look(ctx, dc, &[Op::Invert(area)])?;
-    crate::win::user32::needs::discard_dc(ctx, dc);
+    crate::win::user32::needs::discard_lent(ctx, dc);
     Ok(())
 }

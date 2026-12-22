@@ -35,7 +35,7 @@ pub(super) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr:
 /// - 拒む: 進み具合の棒でなければ内部の不変条件の違反、見える棒を描けなければ `End`
 /// - 後: PBM_SETPOS は範囲に収めた位置に替え、見えればすぐに描き直して前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 位置を替えた後の描き直しの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
@@ -44,11 +44,11 @@ pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
         return Err(state("進み具合の棒が無い"));
     };
     let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
+    // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
+    let steps = if message == PBM_SETPOS { super::repaint::redraw_steps(ctx.dll(), hwnd)? } else { Vec::new() };
     if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
         *pos = new;
     }
-    // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
-    let steps = if message == PBM_SETPOS { super::repaint::redraw_steps(ctx.dll(), hwnd)? } else { Vec::new() };
     let thread = ctx.at().thread;
     super::super::seq::run(ctx, thread, steps, super::super::seq::Done::Value(old.cast_unsigned()))
 }

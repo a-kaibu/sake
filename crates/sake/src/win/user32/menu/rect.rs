@@ -83,7 +83,7 @@ pub struct Relaying {
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(in crate::win::user32) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, End> {
     if let Some(dc) = relaying.dc {
-        super::super::needs::discard_dc(ctx, dc);
+        super::super::needs::discard_lent(ctx, dc);
     }
     let window = ctx.dll().window(relaying.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let width = window.window.right.saturating_sub(window.window.left);

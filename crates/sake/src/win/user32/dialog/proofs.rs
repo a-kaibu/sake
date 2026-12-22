@@ -116,3 +116,11 @@ fn user_shell_face() {
     assert_eq!(shell_face(style, named, page), want);
     assert_eq!(shell_face(style, b"MS UI Gothic", page), b"MS UI Gothic");
 }
+
+/// 見せるダイアログの WM_WINDOWPOSCHANGED の旗は、記録の無い 0x40000000 だけが前面か否かで違う。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_dialog_shown_flags() {
+    assert_eq!(super::show::shown_flags(true), 0x1000_1857);
+    assert_eq!(super::show::shown_flags(false), super::show::shown_flags(true) | 0x4000_0000);
+}

@@ -5604,10 +5604,24 @@ verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_di
 
 [[api]]
 module = "kernel32"
+name = "FindFirstFileW"
+contract = "UTF-16 の名前の FindFirstFileA: 同じ型紙と順と誤りで、WIN32_FIND_DATAW (名前は置かれた綴りの UTF-16、dwReserved0・dwReserved1 には触れない) を書く。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: exact, case, empty, long, japanese, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry"]
+
+[[api]]
+module = "kernel32"
 name = "FindNextFileA"
 contract = "残りがあれば次を書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
 unsupported = ["Kernel32Case::NotOpenFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
 verified = ["findfile.golden: all.end, list.again, list.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "FindNextFileW"
+contract = "FindFirstFileW か FindFirstFileA の検索の残りがあれば次を UTF-16 の名前で書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
+unsupported = ["Kernel32Case::NotOpenFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: all.entry, all.end, list.again, list.again.error"]
 
 [[api]]
 module = "kernel32"
@@ -6538,7 +6552,7 @@ verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, l
 module = "kernel32"
 name = "LoadLibraryA"
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::UnloadedApisetHost"]
 verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32"]
 
 [[api]]
@@ -6954,6 +6968,22 @@ unsupported = [
     "Kernel32Case::PathWithoutName",
 ]
 verified = ["fileattr.golden: attr.created, attr.readonly, attr.normal, attr.zero, attr.hidden_system, attr.archive, attr.temporary, attr.normal_with_others, attr.directory_bit, attr.compressed_bit, attr.not_indexed, attr.offline, attr.unknown_bit, attr.missing, attr.missing_dir, attr.dir_readonly, attr.dir_normal, attr.dir_hidden, attr.dir_zero, bit.b00, bit.b01, bit.b02, bit.b03, bit.b04, bit.b05, bit.b06, bit.b07, bit.b08, bit.b09, bit.b10, bit.b11, bit.b12, bit.b13, bit.b14, bit.b15, bit.b16, bit.b17, bit.b18, bit.b19, bit.b20, bit.b21, bit.b22, bit.b23, bit.b24, bit.b25, bit.b26, bit.b27, bit.b28, bit.b29, bit.b30, bit.b31, open.exclusive.readonly, name.trailing_slash, name.empty, name.dot_dir, combo.dir_temporary_readonly, combo.dir_temporary_normal, combo.file_normal_hidden"]
+
+[[api]]
+module = "kernel32"
+name = "SetFileAttributesW"
+contract = "UTF-16 の名前の SetFileAttributesA。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::PathWithoutName",
+]
+verified = ["sfxfile.golden: missing.0x00000000 set, nowhere.0x00000000 set, file.0x00000001 set, directory.0x00000100 set, inside.0x00000000 set"]
 
 [[api]]
 module = "kernel32"
@@ -8267,6 +8297,7 @@ verified = ["dialog.golden: defid, font.present, font.object, font.height, font.
 module = "user32"
 name = "DefWindowProcA"
 contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON は大きい (ICON_BIG) か小さい (ICON_SMALL) アイコンを替えて前のアイコンを返す (無ければ 0)。小さいアイコンが無くて大きいアイコンがある間は、大きいアイコンから作った別のハンドルの小さいアイコンを持ち、元が変わったときに作り直して、元が資源のアイコンなら最後のエラーを 0、システムのアイコンなら ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に小さいアイコン、ICON_SMALL2 に小さいアイコンか作ったアイコン (どれも無ければ 0)。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い、題名の欄とシステムメニューのあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。"
+unsupported = []
 verified = ["movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "dxclick.golden: msg"]
 
 [[api]]

@@ -25,7 +25,7 @@ cases! {
         CaretInGuestLoop = "フォーカスのある Edit のキャレットの点滅を、ゲストのメッセージの輪で取り出す",
         ChildClassMenu = "メニューの名前のあるクラスの子のウィンドウ",
         ChildClassSystem = "ダイアログのテンプレートの他で作るシステムのクラスの子のウィンドウ",
-        ChildInShownParent = "見える親の子のウィンドウを見せる・見せたまま作る・並べ替える・壊す",
+        ChildInShownParent = "見える子の並べ替えと、見える WS_CLIPCHILDREN の親の中で子を隠すか子孫ごと見せる・フォーカスのある見える子を隠す",
         ChildOfChild = "子のコントロールの子の作成",
         ChildOwner = "子のウィンドウを持ち主にする",
         ChildPlacement = "負か CW_USEDEFAULT の大きさか、CW_USEDEFAULT の位置の子のウィンドウ",

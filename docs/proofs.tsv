@@ -320,6 +320,7 @@ user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成�
 user_button_inside	1	任意の 16 ビットの座標と 32 ビットの大きさ
 user_button_state_bits	1	三つの状態の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
+user_caret_blinks_later	1	任意の時刻 (ナノ秒)。取り出しの待ち方と描画は別
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
 user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
@@ -328,6 +329,7 @@ user_child_notify	1	任意の知らせと番号
 user_child_rect	1	任意の左上・位置・大きさ
 user_child_reorder_edge	1	任意の後ろの窓と旗
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
+user_class_brush_numbers	1	任意の 32 ビットのクラスのブラシ
 user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
 user_class_usage	1	任意の数
@@ -350,6 +352,7 @@ user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続き�
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_dialog_font_case	1	基準の単位を決められない全ての理由 (機械のフォントの理由も全て)。結びつかない・機械のフォントの寸法・他の扱わない使い方。ダイアログを作る流れを除く
 user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い、任意の親と番号の子) と任意の親と番号。並びの順で最初の当たる子。ウィンドウの表から並びを作る所を除く
+user_dialog_shown_flags	1	前面か他のアプリの後ろかの二つ
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
@@ -378,6 +381,7 @@ user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI の
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_look_middle	1	任意の 32 ビットの大きさ
 user_look_nested	5	任意の 32 ビットの座標と 16 ビットの幅
+user_look_offset	1	任意の i32 の矩形と原点
 user_measured_system_menu_style	1	u32 の全ての様式
 user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
 user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
@@ -400,6 +404,7 @@ user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
+user_progress_length	1	8 ビットの範囲・位置と幅の進み具合の棒の長さ。描画と 32 ビットの全域は別
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く

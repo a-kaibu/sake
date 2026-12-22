@@ -201,3 +201,56 @@ fn user_edit_selection() {
         assert_eq!((first, last), (from.min(to).min(len), from.max(to).min(len)));
     }
 }
+
+/// 進み具合の棒の長さは 0 以上 `room` 以下で、正確な長さとの差は半画素以下 (空の範囲は 0)。8 ビットの範囲と幅。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_progress_length() {
+    let (room, low, high, pos): (u8, i8, i8, i8) = kani::any();
+    let length = super::look::progress_length(u32::from(room), i32::from(low), i32::from(high), i32::from(pos));
+    assert!((0..=i64::from(room)).contains(&length));
+    let whole = i64::from(high) - i64::from(low);
+    if whole <= 0 {
+        assert_eq!(length, 0);
+    } else {
+        let done = i64::from(pos.clamp(low, high)) - i64::from(low);
+        let twice = 2 * (length * whole - i64::from(room) * done);
+        assert!(-whole < twice && twice <= whole);
+    }
+}
+
+/// 画面の座標の矩形をクライアントの座標にすると、四辺が原点の左上の分だけずれる。任意の i32。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_look_offset() {
+    use crate::win::user32::Rect;
+    let [left, top, right, bottom, x, y, far, low]: [i32; 8] = kani::any();
+    let area = super::repaint::offset(Rect { left, top, right, bottom }, Rect { left: x, top: y, right: far, bottom: low });
+    let (x, y) = (i64::from(x), i64::from(y));
+    assert_eq!([area.left + x, area.top + y, area.right + x, area.bottom + y], [left, top, right, bottom].map(i64::from));
+}
+
+/// 次の点滅は、時刻が端に届かなければちょうど 530 ミリ秒の後で、どの時刻でも戻らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_caret_blinks_later() {
+    let now: u64 = kani::any();
+    let next = super::caret::after(kome::Instant::from_nanos(now)).nanos();
+    assert!(next >= now);
+    assert_eq!(next, if now > u64::MAX - 530_000_000 { u64::MAX } else { now + 530_000_000 });
+}
+
+/// クラスのブラシは、表の番号 + 1 だけが番号と GetSysColor の表の色になり、0 と他の値はブラシのハンドル。任意の u32。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_class_brush_numbers() {
+    use crate::win::user32::syscolor::{SYSTEM_COLORS, numbered};
+    let brush: u32 = kani::any();
+    match numbered(brush) {
+        Some((index, color)) => {
+            assert_eq!(u32::from(index) + 1, brush);
+            assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[usize::from(index)] & 0x00FF_FFFF);
+        }
+        None => assert!(brush == 0 || brush as usize > SYSTEM_COLORS.len()),
+    }
+}

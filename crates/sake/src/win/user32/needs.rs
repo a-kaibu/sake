@@ -82,14 +82,26 @@ pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     win.gdi32.remove(dc).is_some()
 }
 
-/// 手続きに渡した DC を gdi32 から消す。ゲストが手続きの中で DC を消していれば何もしない (どちらでも DC は無くなる)。
+/// 手続きに渡した DC か領域を gdi32 から消す。ゲストが手続きの中で消していれば何もしない (どちらでも無くなる)。
 ///
 /// # 契約
-/// - 後: DC が無い @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: 渡したものが無い @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
-pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
+pub(super) fn discard_lent(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     let (win, _) = ctx.whole();
     win.gdi32.remove(dc);
+}
+
+/// 手続きに渡す領域を gdi32 に作る。
+///
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きれば `Limit(Objects)`
+/// - 後: 画面の座標の領域 `region` の新しいハンドル (戻れば [`discard_lent`] が消す) @test(sake::guests childseen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+pub(super) fn lent_region(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// ウィンドウの DC の描ける範囲を `system` にする。

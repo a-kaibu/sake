@@ -733,6 +733,8 @@ sake::guests childnest::any_working_host_matches_windows
 sake::guests childnest::the_default_host_matches_windows
 sake::guests childproc::any_working_host_matches_windows
 sake::guests childproc::the_default_host_matches_windows
+sake::guests childseen::any_working_host_matches_windows
+sake::guests childseen::the_default_host_matches_windows
 sake::guests childsnap::any_working_host_matches_windows
 sake::guests childsnap::the_default_host_matches_windows
 sake::guests childwin::any_working_host_matches_windows
@@ -1025,6 +1027,8 @@ sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
+sake::guests findfilew::any_working_host_matches_windows
+sake::guests findfilew::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
 sake::guests findresw::any_working_host_matches_windows
@@ -1216,6 +1220,7 @@ sake::guests localesex::any_working_host_matches_windows
 sake::guests localesex::the_default_host_matches_windows
 sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
+sake::guests lonebyte_matches_japanese_windows
 sake::guests lonename::any_working_host_matches_windows
 sake::guests lonename::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows
@@ -1471,6 +1476,11 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
+sake::guests sfxfile::any_working_host_matches_windows
+sake::guests sfxfile::the_default_host_matches_windows
+sake::guests sfxpress::any_working_host_matches_windows
+sake::guests sfxpress::the_default_host_matches_windows
+sake::guests sfxrich_matches_japanese_windows
 sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shmalloc::any_working_host_matches_windows

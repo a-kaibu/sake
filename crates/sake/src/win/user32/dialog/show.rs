@@ -32,24 +32,9 @@ const SWP_SHOWING: u32 = 0x0057;
 ///
 /// # 契約
 /// - 後: 他のアプリが前面 (`behind`) なら 0x10001857 (guest/dxmenu.golden)、前面なら 0x50001857 (guest/dlgstart.golden) @kani(user_dialog_shown_flags)
-#[flux_rs::sig(fn(bool) -> u32)]
+#[flux_rs::sig(fn(bool[@behind]) -> u32[if behind { 0x10001857 } else { 0x50001857 }])]
 pub(super) const fn shown_flags(behind: bool) -> u32 {
     if behind { 0x1000_1857 } else { 0x5000_1857 }
-}
-
-/// ダイアログ `hwnd` の子孫のうち、ダイアログが見えれば見えるもの (親が先)。
-///
-/// # 契約
-/// - 後: `hwnd` までの全ての親と自分が見える子孫を、[`family::descendants`] の順に並べたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
-fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
-    let mut seen: Vec<Hwnd> = Vec::new();
-    for child in family::descendants(user, hwnd) {
-        let above = user.parent_of(child).is_some_and(|parent| parent == hwnd || seen.contains(&parent));
-        if above && user.window(child.0).is_some_and(|window| window.visible) {
-            seen.push(child);
-        }
-    }
-    seen
 }
 
 /// ダイアログ `hwnd` を見せて、メッセージの輪に入る。
@@ -82,7 +67,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         }
         (Some(_) | None, Some(_) | None) => return Err(unsupported(API, User32Case::DialogFocusElsewhere)),
     };
-    let children = visible_descendants(user, hwnd);
+    let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps: Vec<Step> = refocus.into_iter().collect();
     steps.extend([

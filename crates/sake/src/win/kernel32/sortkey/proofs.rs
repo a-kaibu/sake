@@ -48,7 +48,7 @@ fn lower(byte: u8) -> u8 {
     if byte.is_ascii_uppercase() { byte | 0x20 } else { byte }
 }
 
-/// 一バイトの文字は 0x01 から 0x7F だけが測った文字 (両方の地域。日本語の地域の先頭のバイトだけの列も測っていない)。
+/// 一バイトの文字は 0x01 から 0x7F だけが測った文字 (両方の地域) と、日本語の地域の列の終わりの先頭のバイト (U+30FB の全角の重み)。
 /// NORM_IGNORECASE では大文字は小文字と同じものをキーに足し、区別の重みと大文字と小文字の重みは 02・05・12・03 のどれか。
 #[kani::proof]
 #[kani::unwind(3)]
@@ -56,7 +56,12 @@ fn sort_key_shape_and_case() {
     let byte: u8 = kani::any();
     let rules = any_rules();
     let found = char_weight(&[byte], 0, rules);
-    assert_eq!(found.is_some(), byte != 0 && byte < 0x80);
+    let lone = rules.code_page == CodePage::Japanese && matches!(byte, 0x81..=0x9F | 0xE0..=0xFC);
+    assert_eq!(found.is_some(), lone || (byte != 0 && byte < 0x80));
+    if lone {
+        assert_eq!(found, Some((Weight::Wide([0x0A, 0x0E]), 1)));
+        return;
+    }
     let Some((weight, len)) = found else { return };
     assert_eq!(len, 1);
     let Some((folded, _)) = char_weight(&[lower(byte)], 0, rules) else { panic!("小文字が測っていない") };

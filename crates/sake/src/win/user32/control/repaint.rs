@@ -149,12 +149,12 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
     let seen = visible_region(ctx, parent)?;
     let dc = crate::win::user32::needs::control_dc(ctx, parent, seen, 0)?;
     crate::win::user32::needs::draw_look(ctx, dc, &look::static_edge(offset(rect, origin)))?;
-    crate::win::user32::needs::discard_dc(ctx, dc);
+    crate::win::user32::needs::discard_lent(ctx, dc);
     let Some((low, high, pos)) = bar else { return Ok(()) };
     let dc = canvas(ctx, hwnd)?;
     let room = size.0.saturating_sub(2);
     crate::win::user32::needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
-    crate::win::user32::needs::discard_dc(ctx, dc);
+    crate::win::user32::needs::discard_lent(ctx, dc);
     Ok(())
 }
 
@@ -162,7 +162,7 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
 ///
 /// # 契約
 /// - 後: 四辺から `origin` の左上を引いた矩形 @kani(user_look_offset)
-fn offset(rect: Rect, origin: Rect) -> Area {
+pub(super) fn offset(rect: Rect, origin: Rect) -> Area {
     let from = |value: i32, start: i32| i64::from(value).saturating_sub(i64::from(start));
     Area { left: from(rect.left, origin.left), top: from(rect.top, origin.top), right: from(rect.right, origin.left), bottom: from(rect.bottom, origin.top) }
 }
@@ -361,7 +361,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     crate::win::user32::needs::draw_look(ctx, dc, &look::ops(look, size, &label, paints))?;
     match part {
         // 背景を塗り直すとキャレットも消えている。
-        Part::Back => super::caret::covered(ctx.dll_mut(), hwnd),
+        Part::Back => super::caret::covered(ctx.dll_mut(), hwnd)?,
         Part::Text => super::caret::light(ctx, hwnd)?,
         Part::Whole | Part::Line => {}
     }

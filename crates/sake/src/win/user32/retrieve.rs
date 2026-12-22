@@ -231,12 +231,23 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
 ///
+/// 二つ以上あれば、親を子より先に、兄弟を Z 順の上から見て最初のもの (Windows 実機 guest/childseen.golden・sfxpress.golden: 番号の
+/// 順ではなく、後から作って上に置いた RichEdit がコンボボックスより先)。
+///
 /// # 契約
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
-/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
+/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && super::family::shown(ctx.dll(), **hwnd) && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
-    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
+    let user = ctx.dll();
+    let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
+        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT) && super::family::shown(user, hwnd)
+    });
+    let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
+    let first = waiting.next()?;
+    let hwnd = if waiting.next().is_none() { first } else {
+        user.desktop.zorder.iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
+    };
+    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。

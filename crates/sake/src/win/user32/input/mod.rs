@@ -740,6 +740,9 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             invalidate_all(window);
             window.unframed = window.role == super::Role::Guest;
         }
+        Effect::Covered(hwnd) => super::exposure::covered(user, hwnd)?,
+        Effect::Uncovered(hwnd) => super::exposure::uncovered(user, hwnd)?,
+        Effect::Resized { hwnd, old } => super::exposure::resized(user, hwnd, old)?,
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.update = Region::default();

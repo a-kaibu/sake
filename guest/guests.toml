@@ -2690,8 +2690,18 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "findfilew"
+about = "UTF-16 の名前のファイルの検索 (FindFirstFileW・FindNextFileW) を確かめるゲスト (`guest/findfilew.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "sfxpress"
 about = "見えるダイアログのボタンを押した後に、部品を止め、子を壊し、RichEdit を見せて一行足すときの順と絵のゲスト (`guest/sfxpress.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "richja"
+about = "見えるダイアログの RichEdit 1.0 が日本語の書体で一行の記録を描く所・行の高さ・キャレットのゲスト (`guest/richja.c`、体験版 2061)。"
 golden = true
 
 [[guest]]

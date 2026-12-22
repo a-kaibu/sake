@@ -112,8 +112,8 @@ pub(super) struct Primaries {
 ///
 /// # 契約
 /// - 前: `rules` は 932 の設定 @caller
-/// - 拒む: 0x00、後のバイトの無いか範囲の外の先頭のバイトを含むか、SORT_STRINGSORT で主の重みの無い ASCII でない文字 (並ぶ所を測っていない) を含めば `None`
-/// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ、`CONTEXT_932` の文字で切る @test(the_measured_pairs_order_like_windows)
+/// - 拒む: 0x00、範囲の外の後のバイトを含むか、SORT_STRINGSORT で主の重みの無い ASCII でない文字 (並ぶ所を測っていない) を含めば `None`
+/// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る @test(the_measured_pairs_order_like_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&[u8], Rules) -> Option<Primaries>)]
@@ -130,7 +130,10 @@ pub(super) fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
             at = at.wrapping_add(1);
             continue;
         } else if lead(byte) {
-            let trail = *text.get(at.wrapping_add(1))?;
+            let Some(&trail) = text.get(at.wrapping_add(1)) else {
+                known.extend_from_slice(&super::LONE_LEAD);
+                break;
+            };
             at = at.wrapping_add(2);
             u16::from_be_bytes([byte, trail])
         } else {

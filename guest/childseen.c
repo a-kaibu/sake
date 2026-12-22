@@ -91,7 +91,9 @@ void entry(void) {
     view = child(2, "view", "SakeSeenView", 0x56010000u, 0, 0, 100, 80, panel);
     drain();
     destroy("panel.destroy", panel);
-    destroy("parent.destroy", parent);
+    /* 前面かどうかで変わる親の破棄は書かない (guest/showframed.c と childnest.c が書く)。 */
+    logging = 0;
+    DestroyWindow(parent);
     put("childseen: end\r\n");
     ExitProcess(42);
 }

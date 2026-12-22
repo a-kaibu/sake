@@ -232,7 +232,7 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) ->
     }
     let desktop = hwnd == super::desktop::DESKTOP;
     if screen_window(hwnd) && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
-        super::needs::discard_dc(ctx, Hgdi(dc));
+        super::needs::discard_lent(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));
     }
     if desktop && super::needs::display_dc(ctx, Hgdi(dc)).is_some() {
@@ -327,6 +327,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
+    let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
     let dc = if let Some(own) = own_dc(ctx, handle, update.clone())? { own } else {
         let dc = super::needs::window_dc(ctx, handle, update)?;
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
@@ -334,8 +335,8 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
-    if unframed {
-        steps.push(Step::Send(Send::values(handle, super::defproc::WM_NCPAINT, 1, 0)));
+    if let Some(region) = frame {
+        steps.push(super::exposure::frame_step(handle, region));
     }
     if erase {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
