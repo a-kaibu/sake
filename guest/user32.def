@@ -151,6 +151,7 @@ GetSysColorBrush@4
 GetSystemMenu@8
 GetSystemMetrics@4
 GetTopWindow@4
+GetUpdateRect@12
 GetUpdateRgn@12
 GetWindow@8
 GetWindowInfo@8

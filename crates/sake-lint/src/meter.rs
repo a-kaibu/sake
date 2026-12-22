@@ -101,7 +101,7 @@ fn guarded(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 翻訳の枠を閉じ忘れる。
 fn unclosed(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("    let block = translate(bus, eip, gate, profile, head);\n    meter.leave(open);\n", "    let block = translate(bus, eip, gate, profile, head);\n", 1));
+    repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("    meter.leave(open);\n    block\n", "    block\n", 1));
 }
 
 /// 自己試験: 計らない段を足す。

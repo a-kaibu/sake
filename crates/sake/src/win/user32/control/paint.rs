@@ -18,15 +18,14 @@ use crate::win::gdi32::look::TextSize;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
-use super::super::defproc::{WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
+use super::super::defproc::{WM_ERASEBKGND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
 use super::super::dialog::own_class::color_of;
 use super::super::family::{self, Family};
 use super::super::needs;
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
-use super::button::Shown;
-use super::look::{self, Align, Label, Look, Paints};
+use super::look::{self, Align, Label, Look, Paints, Shown};
 use super::{Control, Kind, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK};
 
 /// 絵を描く処理の名前 (止めたときの文)。
@@ -84,7 +83,7 @@ const fn asks(kind: &Kind, style: u32) -> Result<(u32, &'static [Part]), User32C
 /// - 拒む: [`asks`] の拒むもの、トップレベルのウィンドウなら `End`
 /// - 後: 問いごとの、親への WM_CTLCOLOR* (戻ったら [`draw`]) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> {
+pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> {
     let (window, state) = control(user, hwnd)?;
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(API, User32Case::TopLevelControlPaint));
@@ -102,12 +101,16 @@ fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> 
 ///
 /// # 契約
 /// - 拒む: [`color_steps`] の拒むもの
-/// - 後: 色を問うて描く段、更新の領域を空にする段、最後のエラーを 0 にする段の列を始めて 0 @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: 消去の求めの残るボタンなら自分への WM_ERASEBKGND の段 (guest/dlgspy.golden)、色を問うて描く段、更新の領域を空にする段、最後のエラーを 0 にする段の列を始めて 0 @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let mut steps = color_steps(ctx.dll(), hwnd, true)?;
+    let (window, state) = control(ctx.dll(), hwnd)?;
+    let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
+    let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
+    let mut steps = if erases { vec![Step::Send(erase)] } else { Vec::new() };
+    steps.extend(color_steps(ctx.dll(), hwnd, true)?);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(0))

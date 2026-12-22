@@ -1,0 +1,203 @@
+//! スレッドが自分について持つもの: 使う人、名前、やり直せる区間 (rseq) の届け。
+
+use std::ffi::CStr;
+
+use crate::errno::Errno;
+use crate::stack::Identity;
+
+/// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
+pub(crate) const NAME: usize = 16;
+/// 届ける並びの元の長さで、番地の境 (ORIG_RSEQ_SIZE)。
+const RECORD: u32 = 32;
+/// 識別に使えない値 (-1)。
+const NOBODY: u32 = u32::MAX;
+
+/// やり直せる区間の届け。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Restartable {
+    at: u32,
+    len: u32,
+    signature: u32,
+}
+
+/// スレッドが自分について持つもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Thread {
+    identity: Identity,
+    name: [u8; NAME],
+    restartable: Option<Restartable>,
+}
+
+/// `text` を名前の欄に収める。
+///
+/// # 契約
+/// - 後: 先頭の 15 バイトまでと、残りの 0 @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ写す)
+#[flux_rs::spec(fn(&[u8]) -> [u8; _])]
+fn field(text: &[u8]) -> [u8; NAME] {
+    let mut name = [0; NAME];
+    for (to, from) in name.iter_mut().take(NAME.saturating_sub(1)).zip(text) {
+        *to = *from;
+    }
+    name
+}
+
+/// 使う人の番号を替えるときの、新しい番号。
+///
+/// # 契約
+/// - 拒む: 番号が -1 なら EINVAL、特権 (ユーザー 0) が無く、今と違う番号なら EPERM
+/// - 後: `wanted` @test(sake-linux thread::tests::only_the_superuser_changes_identity)
+///
+/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u32, u32, bool) -> Result<u32, Errno>)]
+const fn changed(now: u32, wanted: u32, privileged: bool) -> Result<u32, Errno> {
+    if wanted == NOBODY {
+        Err(Errno::Invalid)
+    } else if privileged || now == wanted {
+        Ok(wanted)
+    } else {
+        Err(Errno::NotPermitted)
+    }
+}
+
+impl Thread {
+    /// 実行ファイル `path` を始めたばかりのスレッド。
+    ///
+    /// # 契約
+    /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
+    pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
+        let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        Thread { identity, name: field(last), restartable: None }
+    }
+
+    /// # 契約
+    /// - 後: 使う人
+    pub(crate) const fn identity(&self) -> Identity {
+        self.identity
+    }
+
+    /// # 契約
+    /// - 後: 名前と、残りの 0
+    #[flux_rs::spec(fn(&Self) -> [u8; _])]
+    pub(crate) const fn name(&self) -> [u8; NAME] {
+        self.name
+    }
+
+    /// # 契約
+    /// - 後: 名前は `text` の先頭の 15 バイトまで @test(runtime_calls_match_linux)
+    /// - 変える: self.name
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ写す)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
+    pub(crate) fn rename(&mut self, text: &[u8]) {
+        self.name = field(text);
+    }
+
+    /// setuid(2)。実・実効・保存のユーザーはいつも同じ。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
+    /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
+    /// - 変える: self.identity
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Errno>)]
+    pub(crate) fn set_user(&mut self, user: u32) -> Result<u32, Errno> {
+        self.identity.user = changed(self.identity.user, user, self.identity.user == 0)?;
+        Ok(0)
+    }
+
+    /// setgid(2)。実・実効・保存のグループはいつも同じ。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
+    /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
+    /// - 変える: self.identity
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Errno>)]
+    pub(crate) fn set_group(&mut self, group: u32) -> Result<u32, Errno> {
+        self.identity.group = changed(self.identity.group, group, self.identity.user == 0)?;
+        Ok(0)
+    }
+
+    /// やり直せる区間を届ける。
+    ///
+    /// # 契約
+    /// - 拒む: 旗があるか、並びの長さか境が正しくないか、違う並びを届けていれば EINVAL、印が違えば EPERM、同じものを届けていれば EBUSY
+    /// - 後: `at` の `len` バイトを届けてある @test(runtime_calls_match_linux)
+    /// - 変える: self.restartable
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, u32) -> Result<(), Errno>)]
+    pub(crate) fn register(&mut self, at: u32, len: u32, flags: u32, signature: u32) -> Result<(), Errno> {
+        if flags != 0 {
+            return Err(Errno::Invalid);
+        }
+        if self.restartable.is_some() {
+            self.registered(at, len, signature)?;
+            return Err(Errno::Busy);
+        }
+        if len < RECORD || !at.is_multiple_of(RECORD) {
+            return Err(Errno::Invalid);
+        }
+        self.restartable = Some(Restartable { at, len, signature });
+        Ok(())
+    }
+
+    /// 届けてある並びが、この並びであることを確かめる。
+    ///
+    /// # 契約
+    /// - 拒む: 届けていないか、違う並びなら EINVAL、印が違えば EPERM
+    /// - 後: 届けてあるのは `at` の `len` バイトで、印は `signature` @test(runtime_calls_match_linux)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Result<(), Errno>)]
+    pub(crate) const fn registered(&self, at: u32, len: u32, signature: u32) -> Result<(), Errno> {
+        match self.restartable {
+            Some(now) if at != 0 && now.at == at && now.len == len => if now.signature == signature { Ok(()) } else { Err(Errno::NotPermitted) },
+            Some(_) | None => Err(Errno::Invalid),
+        }
+    }
+
+    /// 届けを取り消す。
+    ///
+    /// # 契約
+    /// - 後: 何も届けていない @test(runtime_calls_match_linux)
+    /// - 変える: self.restartable
+    pub(crate) const fn unregister(&mut self) {
+        self.restartable = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn someone(user: u32) -> Identity {
+        Identity { user, group: 7, process: 3, parent: 2 }
+    }
+
+    #[test]
+    fn names_come_from_the_last_part_of_the_path() {
+        let named = |path| Thread::new(path, someone(1)).name();
+        assert_eq!(&named(c"/usr/bin/busybox"), b"busybox\0\0\0\0\0\0\0\0\0");
+        assert_eq!(&named(c"x"), b"x\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0");
+        assert_eq!(&named(c"./0123456789abcdefgh"), b"0123456789abcde\0");
+    }
+
+    #[test]
+    fn only_the_superuser_changes_identity() {
+        let mut thread = Thread::new(c"x", someone(5));
+        assert_eq!([thread.set_user(5), thread.set_user(0), thread.set_user(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
+        assert_eq!([thread.set_group(7), thread.set_group(0), thread.set_group(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
+        assert_eq!(thread.identity(), someone(5));
+        let mut thread = Thread::new(c"x", someone(0));
+        assert_eq!([thread.set_group(9), thread.set_user(8), thread.set_user(0), thread.set_group(7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
+        assert_eq!(thread.identity(), Identity { user: 8, group: 9, process: 3, parent: 2 });
+    }
+}

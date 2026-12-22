@@ -80,17 +80,17 @@ fn user_wait_message_answer() {
     assert_eq!(Caller::MsgWait.input(count), count);
 }
 
-/// 任意の印と任意の待つ種類: 解けるのは、同じ種類のビットがあるか、送られたメッセージ (0x40) があるときだけ。
+/// 任意の印と任意の待つ種類: 解けるのは、同じ種類のビットがあるときだけ (送られたメッセージの 0x40 も同じ)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_msgwait_masks() {
     let (fresh, mask, bit): (u32, u32, u32) = kani::any();
     kani::assume(bit < 32);
     let wakes = crate::win::user32::msgwait::wakes(fresh, mask);
-    if fresh >> bit & 1 == 1 && (mask >> bit & 1 == 1 || bit == 6) {
+    if fresh >> bit & 1 == 1 && mask >> bit & 1 == 1 {
         assert!(wakes);
     }
-    if fresh == 1 << bit && mask >> bit & 1 == 0 && bit != 6 {
+    if fresh == 1 << bit && mask >> bit & 1 == 0 {
         assert!(!wakes);
     }
     assert!(!crate::win::user32::msgwait::wakes(0, mask));

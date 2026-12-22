@@ -11,7 +11,7 @@
 //!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
 //! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
 //!   消されて PR が一から作り直した (2026-12-22、78 秒)。
-//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作る。
+//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作り、crate sake の型の検査は 4 本のスレッドで進める。
 //! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
 //!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
@@ -28,6 +28,7 @@
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
 
+use crate::scope::FLUX_SH;
 use crate::{Repo, Report, Rule};
 
 const CI: &str = ".github/workflows/ci.yml";
@@ -56,12 +57,17 @@ const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n  
 /// 残す前に、試験の実行ファイルを消す。
 const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
 /// 選んだ試験のある crate だけを作る。
-const PICKED: [(&str, &str); 2] = [
-    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", f\"--test={name}\" if name else \"--lib\"}\n"),
+const PICKED: [(&str, &str); 3] = [
+    (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
+    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", target}\n"),
     ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/packages\"\n"),
 ];
 /// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
 const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
+/// crate sake の型の検査を並べて進める台本を、途中結果を引き継ぐビルドに渡す。
+const PARALLEL: &str = "SETTINGS | ({\"RUSTC_WRAPPER\": str(root / PARALLEL)} if posix else {})";
+const PARALLEL_SH: &str = "scripts/ci/rustc-parallel.sh";
+const THREADS: &str = "    *\" --crate-name sake \"*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 ;;\n";
 const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
 /// ファイルごとに持ち運ぶ時刻。
 const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] for path in ";
@@ -74,6 +80,9 @@ const TABLES: &str = "    tables = [\"target/**\"] if any(GENERATOR.match(path) 
 const TRUSTED_SOURCES: &str = "    trusted = [*rest(change.root / \"crates\")]\n";
 /// Flux の道具のキャッシュの鍵。
 const TOOL_KEY: &str = "          key: ${{ steps.tool.outputs.key }}\n";
+/// `cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
+const TOOL_PATH: &str = "scripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
+const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
 /// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
 const HOSTED: &str = "    if [ -z \"$hosted\" ] && [ \"${GITHUB_REF:-}\" != refs/heads/main ]; then return 0; fi\n    export CARGO_PROFILE_RELEASE_LTO=off\n";
 const WINDOWS_SH: &str = "scripts/ci/windows.sh";
@@ -167,6 +176,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if !repo.text(BUILD_CACHE).contains(NO_LTO) {
         report.add(BUILD_CACHE, 1, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)");
     }
+    if !repo.text(BUILD_CACHE).contains(PARALLEL) || !repo.text(PARALLEL_SH).contains(THREADS) {
+        report.add(PARALLEL_SH, 1, "crate sake の型の検査を一つのスレッドで進める (sake の作り直しが三割長くなる)");
+    }
     for (path, line) in PICKED {
         if !repo.text(path).contains(line) {
             report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
@@ -188,6 +200,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     if !in_order(job(ci, "flux"), &["uses: actions/cache/restore@", TOOL_KEY, "run: scripts/ci/flux.sh\n"]) {
         report.add(CI, 1, "flux が、flux-tool の残した Flux を戻していない (毎回ソースから作る)");
+    }
+    if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
+        report.add(FLUX_SH, 1, "cargo flux を、flux-tool の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
     }
     if !repo.text(WINDOWS_SH).contains(HOSTED) {
         report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
@@ -241,6 +256,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(AFFECTED, |text| text.replace(TRUSTED_SOURCES, "    trusted = [*rest(change.root / \"crates\"), \"target/**\"]\n")),
         |repo| repo.edit(AFFECTED, |text| text.replace(TABLES, "    tables = [\"target/**\"]\n")),
         |repo| in_job(repo, "flux-tool", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
         |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
         |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
@@ -254,8 +270,11 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "SETTINGS")),
+        |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
         |repo| repo.edit(AFFECTED, |text| text.replace("{f\"--package={binary.partition('::')[0]}\", ", "{\"--workspace\", ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else ", "")),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("mapfile -t packages < ", "mapfile -t -O 1 packages < ")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),

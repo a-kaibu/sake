@@ -91,9 +91,9 @@ fn gdi_system_charset() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let page = any_code_page();
-    let got = super::chars(range, page);
+    let got = super::chars::chars(range, page);
     if range.first == 0 && range.last >= 0xFF {
         assert_eq!(got, Some([0, 0xFF, if matches!(page, CodePage::Japanese) { 0xA5 } else { 1 }, 2]));
     } else {
@@ -105,7 +105,7 @@ fn gdi_system_chars() {
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
     let code_page = code_page(kani::any());
     let got = super::wide_chars(range, charset, code_page);
@@ -232,7 +232,7 @@ fn gdi_chars_of_a_measured_face() {
     let (measured, charset): ([u8; 4], u8) = kani::any();
     assert!(super::Chars::Measured(measured).ansi(code_page) == Some(measured));
     assert!(super::Chars::Measured(measured).wide(charset, code_page).is_none());
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
-    assert!(super::Chars::Range(range).ansi(code_page) == super::chars(range, code_page));
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    assert!(super::Chars::Range(range).ansi(code_page) == super::chars::chars(range, code_page));
     assert!(super::Chars::Range(range).wide(charset, code_page) == super::wide_chars(range, charset, code_page));
 }

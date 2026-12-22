@@ -538,7 +538,6 @@ fn user_class_fields() {
 }
 
 use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, monitors, rects};
-use crate::run::Screen;
 
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
