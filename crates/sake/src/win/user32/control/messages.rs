@@ -102,3 +102,23 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     }
     Ok(Reply::Return(old))
 }
+
+/// コントロールのフォントを覚える。
+///
+/// # 契約
+/// - 拒む: コントロールでなければ内部の不変条件の違反
+/// - 後: コントロールのフォントが `font`
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: フォントのハンドルはどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
+pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
+    if !ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
+        return Err(state("フォントを覚えるコントロールが無い"));
+    }
+    if let Some(Role::Control(control)) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+        control.font = font;
+    }
+    Ok(())
+}

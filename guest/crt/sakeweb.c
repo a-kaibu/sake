@@ -9,6 +9,8 @@
  *
  * 文書を持った部品は、実機と同じく自分の内側の参照を閉じた後も持ち続けるので、サイトが放しても消えない。
  *
+ * 証明 (guest/crt/proofs/sakeweb.c、CBMC) はこのファイルを SAKE_PROOF を定義して取り込み、他の DLL と互換層の口を自分で置く。
+ *
  * 部品と文書は一つのブロックに置き、口ごとの面 (Face) は先頭の語が仮想関数の表、次の語が持ち主を指す。
  */
 
@@ -24,7 +26,11 @@ typedef void *HANDLE;
 typedef const char *LPCSTR;
 
 #define WINAPI __stdcall
+#ifdef SAKE_PROOF
+#define IMPORT
+#else
 #define IMPORT __declspec(dllimport)
+#endif
 #define NULL ((void *)0)
 #define TRUE 1
 #define FALSE 0
@@ -289,12 +295,12 @@ static void modeless(const Browser *browser, BOOL enable) {
 }
 
 /* 活性の部品の名前 (webhost の標準エラー)。 */
-static const WCHAR ITEM[] = L"item";
+static const WCHAR ITEM[] = u"item";
 /* 日本語の機械の状態の文 (webhost の標準エラー)。 */
-static const WCHAR EMPTY[] = L"";
-static const WCHAR STARTING[] = L"\x30B5\x30A4\x30C8 about:blank \x304B\x3089\x306E\x30C0\x30A6\x30F3\x30ED\x30FC\x30C9\x3092\x958B\x59CB\x3057\x307E\x3059";
-static const WCHAR LOADING[] = L"\x30B5\x30A4\x30C8 about:blank \x304B\x3089\x30C0\x30A6\x30F3\x30ED\x30FC\x30C9\x3057\x3066\x3044\x307E\x3059";
-static const WCHAR DONE[] = L"\x5B8C\x4E86";
+static const WCHAR EMPTY[] = u"";
+static const WCHAR STARTING[] = u"\x30B5\x30A4\x30C8 about:blank \x304B\x3089\x306E\x30C0\x30A6\x30F3\x30ED\x30FC\x30C9\x3092\x958B\x59CB\x3057\x307E\x3059";
+static const WCHAR LOADING[] = u"\x30B5\x30A4\x30C8 about:blank \x304B\x3089\x30C0\x30A6\x30F3\x30ED\x30FC\x30C9\x3057\x3066\x3044\x307E\x3059";
+static const WCHAR DONE[] = u"\x5B8C\x4E86";
 
 /* ウィンドウ。 */
 

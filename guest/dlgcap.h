@@ -36,7 +36,6 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 static void prepare(void) {
     DWORD fonts = 0;
     WNDCLASSA wc;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.style = 0;
     wc.proc = DefWindowProcA;
     wc.class_extra = 0;

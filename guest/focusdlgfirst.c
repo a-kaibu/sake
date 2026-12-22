@@ -12,6 +12,7 @@ static void focus(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     focus();
     dialog();

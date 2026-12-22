@@ -180,13 +180,14 @@ fn user_control_preparations() {
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
     assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: super::edit::Selection::default() }.prepares(style), scrolled);
     assert_eq!(Kind::RichEdit { limit: kani::any() }.prepares(style), scrolled);
-    assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::PushButton { default: kani::any(), pressed: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
 }
 
 /// EM_SETSEL の後の選択は、どの引数でも始め ≦ 終わり ≦ 長さで、-1 の始めは前の終わりに揃う。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_edit_selection() {
     let len: u32 = kani::any();
     let before = super::edit::Selection::default().chosen(kani::any(), kani::any(), len);

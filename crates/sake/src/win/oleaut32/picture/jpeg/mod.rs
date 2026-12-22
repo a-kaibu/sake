@@ -43,6 +43,8 @@ const EDGE: usize = 8;
 mod bits;
 mod color;
 mod idct;
+#[cfg(kani)]
+mod proofs;
 
 use crate::win::cases::Oleaut32Case;
 use Refusal::{Invariant, Unsupported};

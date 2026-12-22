@@ -2,6 +2,7 @@
 #include "dlgcap.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     dialog();
     caption();

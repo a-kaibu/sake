@@ -9,6 +9,7 @@
 
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
+pub(in crate::win::user32) mod focus;
 pub mod keys;
 pub(crate) mod buttons;
 pub(crate) mod capture;
@@ -728,10 +729,8 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Foreground => user.desktop.behind = false,
         Effect::Deactivate(hwnd) => {
             if super::family::holds_focus(user, hwnd) {
-                let thread = user.window(hwnd.0).map(|window| window.thread);
-                if let Some(queue) = thread.and_then(|thread| user.queues.get_mut(&thread)) {
-                    queue.focus = None;
-                }
+                let thread = user.window(hwnd.0).map(|window| window.thread).ok_or(state("フォーカスを外すウィンドウが無い"))?;
+                super::msg::queue(user, thread)?.focus = None;
             }
             user.desktop.active = None;
             user.desktop.behind = false;
@@ -765,7 +764,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             mouse_move(user, process, env)?;
         }
         Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
-        Effect::Move(hwnd) => user.place_tree(hwnd)?,
+        Effect::Move(hwnd) => super::moving::slide(user, hwnd)?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.style = super::family::disabled_style(window.style, disabled);

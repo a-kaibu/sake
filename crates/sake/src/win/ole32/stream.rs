@@ -7,6 +7,9 @@
 //!   エラーを 0 にする。
 //! - 流れの中身は oleaut32 の OleLoadPicture が読む ([`hglobal`])。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::Ole32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -60,6 +63,22 @@ pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
     ole32.streams.counted_value(stream)
 }
 
+/// CreateStreamOnHGlobal の引数のうち、測っていない形。
+///
+/// # 契約
+/// - 拒む: NULL の HGLOBAL は `NullHglobal`、fDeleteOnRelease が FALSE なら `KeepOnRelease`
+/// - 後: 他は `None` @kani(ole32_stream_request)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<Ole32Case>)]
+const fn refused(memory: u32, delete: u32) -> Option<Ole32Case> {
+    match (memory, delete) {
+        (0, _) => Some(Ole32Case::NullHglobal),
+        (_, 0) => Some(Ole32Case::KeepOnRelease),
+        (_, _) => None,
+    }
+}
+
 /// # 契約
 /// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、GlobalAlloc のブロックでない手 (Windows で測っていない)、
 ///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
@@ -71,11 +90,8 @@ pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateStreamOnHGlobal";
-    if memory == 0 {
-        return Err(unsupported(API, Ole32Case::NullHglobal));
-    }
-    if delete == 0 {
-        return Err(unsupported(API, Ole32Case::KeepOnRelease));
+    if let Some(case) = refused(memory, delete) {
+        return Err(unsupported(API, case));
     }
     super::needs::block_contents(ctx, API, memory)?;
     let stream = ctx.com_object(&ISTREAM)?;

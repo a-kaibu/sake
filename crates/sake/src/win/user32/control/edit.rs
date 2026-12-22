@@ -63,7 +63,10 @@ impl Selection {
     ///
     /// # 契約
     /// - 後: 始めと終わり @kani(user_edit_selection)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     pub const fn ends(self) -> (u32, u32) {
         (self.from, self.to)
     }
@@ -75,15 +78,13 @@ impl Selection {
 /// - 拒む: Edit でなければ内部の不変条件の違反
 /// - 後: 選択が `new` @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 変える: user.windows
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
-    match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
-        Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) => {
-            *selection = new;
-            Ok(())
-        }
-        Some(Role::Guest | Role::Dialog(_) | Role::Control(_)) | None => Err(state("選択を持つ Edit が無い")),
-    }
+    let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+        return Err(state("選択を持つ Edit が無い"));
+    };
+    *selection = new;
+    Ok(())
 }
 
 /// Edit `edit` の WM_SETTEXT で文字を `text` に替える。`in_combo` はコンボボックスの中の Edit か。
@@ -159,5 +160,29 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
         }
         EM_GETPASSWORDCHAR if window.style & ES_PASSWORD == 0 => Ok(Reply::Return(0)),
         _ => Err(unmeasured()),
+    }
+}
+
+/// ウィンドウの役 `role` が文字を自分で持つ Edit の仲間 (Edit・ComboBox・RICHEDIT) か。
+///
+/// # 契約
+/// - 拒む: 他の役なら偽
+/// - 後: Edit・ComboBox・RICHEDIT のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
+#[must_use]
+pub(in crate::win::user32) const fn edits_text(role: &Role) -> bool {
+    matches!(role, Role::Control(Control { kind: Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. }, .. }))
+}
+
+impl User {
+    /// ウィンドウ `hwnd` がスレッド `thread` の作った生きた Edit のコントロール (ComboBox の中の Edit を含む) か。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、作成か破棄の途中のウィンドウ、Edit でないウィンドウは偽
+    /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
+        self.windows.get(&hwnd).is_some_and(|window| {
+            window.thread == thread && window.life == crate::win::user32::Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
+        })
     }
 }

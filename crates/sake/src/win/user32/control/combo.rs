@@ -179,6 +179,9 @@ fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
 /// - 後: 中の Edit への WM_SETTEXT で渡す文字 @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<u8>, End>)]
 pub(in crate::win::user32) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let list = list(user, hwnd)?;
     let mut text = list.selected.and_then(|index| list.items.get(index)).cloned().unwrap_or_default();

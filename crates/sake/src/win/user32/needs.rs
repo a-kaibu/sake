@@ -301,7 +301,8 @@ pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: CreateStreamOnHGlobal の流れでなければ `None`。中身の無いブロックは `End`
 /// - 後: 流れのブロックの中身の場所と頼まれた大きさ @test(sake::webpage the_page_follows_its_window)
-/// - 変える: なし
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を引くために書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<(u32, u32)>, End>)]

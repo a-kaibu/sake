@@ -161,7 +161,7 @@ impl Bits<'_> {
 /// DC・AC の差の値を符号付きにする (jdhuff.c の HUFF_EXTEND)。
 ///
 /// # 契約
-/// - 後: `size` ビットの値 `value` の上位のビットが 0 なら負の値 (value - 2^size + 1)、そうでなければ value @test(extend_matches_the_jpeg_rule)
+/// - 後: `size` ビットの値 `value` の上位のビットが 0 なら負の値 (value - 2^size + 1)、そうでなければ value @test(extend_matches_the_jpeg_rule) @kani(ole_picture_coefficients)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i32, u8) -> i32)]

@@ -4,6 +4,9 @@
 //! 枠の変化 (DrawMenuBar)・WM_NCACTIVATE の既定の処理・WM_STYLECHANGED の既定の処理のうち最初のものが送り、後のものは
 //! 送らない。最後のエラーを 0 にするのはプロセスで最初の一度だけ。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::cases::User32Case;

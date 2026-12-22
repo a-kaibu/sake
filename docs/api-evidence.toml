@@ -1279,6 +1279,12 @@ kani = "ole32_task_free"
 domain = "解放を受ける番地 (全ての番地と、ブロックとして解放できたか)"
 
 [[check]]
+apis = ["ole32!CreateStreamOnHGlobal", "ole32!IStream::Release"]
+clauses = []
+kani = "ole32_stream_request"
+domain = "受ける引数の組と、参照を一つ減らした答え"
+
+[[check]]
 apis = ["ole32!IMalloc::DidAlloc"]
 clauses = []
 kani = "ole32_malloc_answers"
@@ -1302,6 +1308,18 @@ kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
 
 [[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "ole_picture_coefficients"
+domain = "JPEG の差の符号の戻し方。復号の全体は guest/olepicture.c の縦断試験"
+
+[[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "ole_picture_samples"
+domain = "逆 DCT の後の標本の切り詰め。復号の全体は guest/olepicture.c の縦断試験"
+
+[[check]]
 apis = ["sake!ControlProc", "user32!SendDlgItemMessageA"]
 clauses = []
 kani = "user_progress_clamp_in_range"
@@ -1317,6 +1335,18 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
+apis = ["sake!PageOpen", "sake!PageLoad", "sake!PageClose"]
+clauses = []
+kani = "user_page_lifetime"
+domain = "部品が開いているかの答えと、閉じるのが一度だけなこと。文書のバイト列は試験 sake::webpage"
+
+[[check]]
+apis = ["sake!PageOpen"]
+clauses = []
+kani = "user_page_place"
+domain = "部品の場所の計算。知らせる順と内容は試験 sake::webpage"
+
+[[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
 clauses = []
 kani = "section_wait_and_wake"
@@ -1325,6 +1355,12 @@ kani = "section_wait_and_wake"
 apis = ["sake!TlsExpand"]
 clauses = []
 kani = "tls_expansion_cells"
+
+[[check]]
+apis = ["sakeweb!CreateWebBrowser"]
+clauses = []
+kani = "sakeweb_create"
+domain = "作った部品の口と参照の数、最後の Release。サイトとのやり取りは guest/webhost.c・guest/webclose.c の縦断試験"
 
 [[check]]
 apis = ["shell32!DragAcceptFiles"]
@@ -1961,6 +1997,12 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SetFocus"]
+clauses = []
+kani = "user_focus_way"
+domain = "フォーカスを移す道の選び。送るメッセージの列は guest/hidfocus.c・guest/dlgheld.c の縦断試験"
 
 [[check]]
 apis = ["user32!SetKeyboardState"]

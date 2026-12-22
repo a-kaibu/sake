@@ -1,0 +1,5 @@
+--- guest/dlgheld.golden
++++ windows-2025/dlgheld
+@@ -9 +9 @@
+-o 0x00000086 0x00000001 0 enabled=0x00000001 error=0x00000000
++o 0x00000086 0 0 enabled=0x00000001 error=0x00000000

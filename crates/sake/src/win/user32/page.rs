@@ -3,6 +3,9 @@
 //! 部品が開いている間、部品のウィンドウの画面の場所と見えるかを覚え、互換層がゲストへ答える度に、変わっていれば知らせる。
 //! 開いた部品が無ければ何もしない。
 
+#[cfg(kani)]
+mod proofs;
+
 use std::collections::BTreeMap;
 
 use kome::ProcessId;
@@ -15,20 +18,63 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
-use crate::win::user32::{Hwnd, User};
+use crate::win::user32::{Hwnd, Rect, User};
 use crate::win::{Reply, Windows, state};
 
-/// 開いている部品 (そのウィンドウから)。
-#[derive(Debug, Default)]
-pub(in crate::win) struct Pages(BTreeMap<Hwnd, Opened>);
+/// 開いている部品 (そのウィンドウから、覚えたことへ)。
+#[derive(Debug)]
+pub(in crate::win) struct Pages<T = Opened>(BTreeMap<Hwnd, T>);
+
+impl<T> Default for Pages<T> {
+    fn default() -> Self {
+        Self(BTreeMap::new())
+    }
+}
 
 /// 開いている部品一つ。
-#[derive(Clone, Copy, Debug)]
-struct Opened {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Opened {
     /// 部品を開いたプロセス。
     process: ProcessId,
     /// 最後に知らせた場所。
     told: PagePlace,
+}
+
+impl<T> Pages<T> {
+    /// 部品 `view` を開いたと、`opened` と共に覚える。
+    ///
+    /// # 契約
+    /// - 後: `view` が開いている @kani(user_page_lifetime)
+    /// - 変える: self
+    fn open(&mut self, view: Hwnd, opened: T) {
+        self.0.insert(view, opened);
+    }
+
+    /// 部品 `view` が開いているか。
+    ///
+    /// # 契約
+    /// - 後: 開いて閉じていなければ真 @kani(user_page_lifetime)
+    fn is_open(&self, view: Hwnd) -> bool {
+        self.0.contains_key(&view)
+    }
+
+    /// 部品 `view` を閉じる。開いていたか。
+    ///
+    /// # 契約
+    /// - 後: `view` は開いていない。答えは開いていたか @kani(user_page_lifetime)
+    /// - 変える: self
+    fn close(&mut self, view: Hwnd) -> bool {
+        self.0.remove(&view).is_some()
+    }
+}
+
+/// クライアントの長方形 `client` の部品の場所。
+///
+/// # 契約
+/// - 後: 長方形の左上と大きさ (逆転した軸は 0) @kani(user_page_place)
+fn place_of(client: Rect, shown: bool) -> PagePlace {
+    let (width, height) = client.size();
+    PagePlace { left: client.left, top: client.top, width, height, shown }
 }
 
 /// 部品のウィンドウ `hwnd` の今の場所。
@@ -40,9 +86,7 @@ struct Opened {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<PagePlace>)]
 fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
-    let client = user.window(hwnd.0)?.client;
-    let (width, height) = client.size();
-    Some(PagePlace { left: client.left, top: client.top, width, height, shown: super::family::shown(user, hwnd) })
+    Some(place_of(user.window(hwnd.0)?.client, super::family::shown(user, hwnd)))
 }
 
 /// `PageOpen(hwnd)`: 部品のウィンドウ `hwnd` の部品を開く。
@@ -59,7 +103,7 @@ fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
 pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let place = placed(ctx.dll(), Hwnd(hwnd)).ok_or(state("開く部品のウィンドウが無い"))?;
     let process = ctx.process();
-    ctx.dll_mut().pages.0.insert(Hwnd(hwnd), Opened { process, told: place });
+    ctx.dll_mut().pages.open(Hwnd(hwnd), Opened { process, told: place });
     ctx.env().outputs.push(Output::Page(Page::Open { view: PageView(hwnd), place }));
     Ok(Reply::Return(TRUE))
 }
@@ -76,7 +120,7 @@ pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) ->
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u32, u32)) -> Result<Reply, End> {
-    if !ctx.dll().pages.0.contains_key(&Hwnd(hwnd)) {
+    if !ctx.dll().pages.is_open(Hwnd(hwnd)) {
         return Err(state("開いていない部品の文書"));
     }
     let Some((at, len)) = super::needs::stream_contents(ctx, "Shell.Explorer", stream)? else {
@@ -92,6 +136,7 @@ pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u3
 /// `PageClose(hwnd)`: 部品を閉じる。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 開いている部品なら閉じたと知らせて忘れ TRUE。他は何もせずに FALSE @test(sake::webpage the_page_follows_its_window)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -99,7 +144,7 @@ pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u3
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll_mut().pages.0.remove(&Hwnd(hwnd)).is_none() {
+    if !ctx.dll_mut().pages.close(Hwnd(hwnd)) {
         return Ok(Reply::Return(FALSE));
     }
     ctx.env().outputs.push(Output::Page(Page::Close { view: PageView(hwnd) }));
@@ -134,10 +179,12 @@ impl Windows {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn pages_closed(&mut self, env: &mut Env<'_>) {
         let process = self.core.process;
-        let closed: Vec<Hwnd> = self.user32.pages.0.iter().filter(|(_, opened)| opened.process == process).map(|(hwnd, _)| *hwnd).collect();
-        for hwnd in closed {
-            self.user32.pages.0.remove(&hwnd);
-            env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));
-        }
+        self.user32.pages.0.retain(|hwnd, opened| {
+            let kept = opened.process != process;
+            if !kept {
+                env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));
+            }
+            kept
+        });
     }
 }

@@ -317,22 +317,6 @@ fn user_frame_request() {
     }
 }
 
-/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_captioned_style() {
-    let style: u32 = kani::any();
-    assert_eq!(super::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
-}
-
-/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_iconic_style() {
-    let style: u32 = kani::any();
-    assert_eq!(super::place::iconic_answer(style), (style >> 29) & 1);
-}
-
 /// SetKeyboardState: 任意の番号の任意のバイトは、押した印と切り替えの印だけが残る。
 #[kani::proof]
 #[kani::unwind(258)]
@@ -422,81 +406,6 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、題名の欄があってメニューの無いウィンドウだけが、まだ尋ねていなければ尋ね、他のウィンドウは
-/// 様式が変わらなければ尋ねない。任意の番号・様式・ウィンドウの形。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_style_change_asks() {
-    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
-    let known = index == crate::win::user32::caption::GWL_EXSTYLE || index == crate::win::user32::caption::GWL_STYLE;
-    let extended = index == crate::win::user32::caption::GWL_EXSTYLE;
-    match answer {
-        Ok(true) => assert!(known && captioned && !menu && !asked),
-        Ok(false) => assert!((old == new && (!known || !captioned || asked)) || (known && !menu && (asked || !captioned) && (captioned || extended))),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !known),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(known && ((menu && (old != new || (captioned && !asked))) || (!menu && !captioned && !extended && old != new))),
-        Err(_) => panic!("他の拒む形は無い"),
-    }
-}
-
-/// SetWindowLongA で書いた拡張の様式: 受けるなら WS_EX_ACCEPTFILES の他は前のまま、WS_EX_ACCEPTFILES は渡した通り。前と同じ値は
-/// いつでも受けて変えない。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_ex_style_written() {
-    let (old, value): (u32, u32) = (kani::any(), kani::any());
-    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
-    match crate::win::user32::place::ex_style_written(old, value) {
-        Some(stored) => assert!(stored & !bit == old & !bit && stored & bit == value & bit),
-        None => assert!(old != value),
-    }
-    assert_eq!(crate::win::user32::place::ex_style_written(old, old), Some(old));
-}
-
-/// 題名の欄のアイコンの場所は、WS_CAPTION の二つのビットと WS_SYSMENU の全てがあるときだけ。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_shows_icon() {
-    let style: u32 = kani::any();
-    assert_eq!(crate::win::user32::caption::shows_icon(style), style & 0x00C8_0000 == 0x00C8_0000);
-}
-
-/// 題名の欄のアイコンを二度任意に替えた後: ICON_SMALL は小さいアイコン、ICON_BIG は大きいアイコン、ICON_SMALL2 は小さいアイコンか、
-/// 無ければ大きいアイコンから作ったもの (大きいものも無ければ 0)。同じ大きいアイコンに替えても作り直さない。
-#[kani::proof]
-#[kani::unwind(3)]
-fn user_title_icons() {
-    use crate::win::user32::title_icons::{Slot, TitleIcons};
-    let mut icons = TitleIcons::default();
-    let mut slots = [0, 0];
-    for _ in 0..2 {
-        let (big, icon, made): (bool, u32, u32) = (kani::any(), kani::any(), kani::any());
-        kani::assume(made != 0);
-        let index = usize::from(!big);
-        let before = icons;
-        let (old, next, anew) = icons.replaced(if big { Slot::Big } else { Slot::Small }, icon);
-        assert_eq!(old, slots[index]);
-        slots[index] = icon;
-        icons = if anew { next.with_made(made) } else { next };
-        assert_eq!(anew, slots[1] == 0 && slots[0] != 0 && (!big || old != icon));
-        assert_eq!((icons.answer(1), icons.answer(0)), (Some(slots[0]), Some(slots[1])));
-        let small = icons.answer(2);
-        if slots[1] != 0 {
-            assert_eq!(small, Some(slots[1]));
-        } else if slots[0] == 0 {
-            assert_eq!(small, Some(0));
-        } else if anew {
-            assert_eq!(small, Some(made));
-        } else {
-            assert!(small == before.answer(2) && small != Some(0));
-        }
-    }
-    let kind: u32 = kani::any();
-    assert_eq!(icons.answer(kind).is_some(), kind <= 2);
-}
-
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -574,43 +483,6 @@ fn user_nc_destroy_target() {
         Some(leaf) => assert!(target == leaf && step == crate::win::callback::DestroyStep::ChildNcDestroy && !clears),
         None => assert!(target == hwnd && step == crate::win::callback::DestroyStep::NcDestroy && clears),
     }
-}
-
-/// SetWindowPos の SWP_NOZORDER の測った形: 見えて活性の、題名の欄がありメニューの無いポップアップで、長方形を変えるなら
-/// クライアントの大きさが 0、同じ長方形ならクライアントの大きさが 0 でない形だけを通す。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_shown_move_case() {
-    use crate::win::cases::User32Case;
-    let style: u32 = kani::any();
-    let visible: bool = kani::any();
-    let menu: bool = kani::any();
-    let empty: bool = kani::any();
-    let active: bool = kani::any();
-    let unchanged: bool = kani::any();
-    let presence = match (visible, active) {
-        (false, _) => crate::win::user32::place::Presence::Hidden,
-        (true, false) => crate::win::user32::place::Presence::Inactive,
-        (true, true) => crate::win::user32::place::Presence::Active,
-    };
-    let got = crate::win::user32::place::shown_move_case(presence, style, menu, empty, unchanged);
-    let popup = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000 && !menu;
-    let expected = if !visible {
-        Err(User32Case::PosMoveHidden)
-    } else if !popup {
-        Err(User32Case::PosMoveOtherStyle)
-    } else if !unchanged && !empty {
-        Err(User32Case::PosMoveDrawnClient)
-    } else if unchanged && empty {
-        Err(User32Case::PosSameEmptyClient)
-    } else if !active {
-        Err(User32Case::PosMoveInactive)
-    } else if unchanged {
-        Ok(crate::win::user32::place::ShownMove::Same)
-    } else {
-        Ok(crate::win::user32::place::ShownMove::Placed)
-    };
-    assert_eq!(got, expected);
 }
 
 /// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは

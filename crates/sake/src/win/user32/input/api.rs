@@ -78,7 +78,7 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
-fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
+pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -390,8 +390,8 @@ fn show_popup_in_front(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Repl
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
-/// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
+/// - 拒む: 呼んだスレッドのウィンドウでない、前面でない隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
+/// - 後: もう前面なら (隠れていても) TRUE @test(sake::guests dlgstart::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
 /// - 順序: 前の活性を外してから活性化の列を送る
@@ -402,18 +402,19 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     let at = ctx.at();
     const API: &str = "SetForegroundWindow";
     let window = own_window(ctx, API, hwnd)?;
-    if !window.visible {
+    let handle = Hwnd(hwnd);
+    let front = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
+    if !window.visible && !front {
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
     if !ctx.dll().desktop.focused {
         return Err(unsupported(API, User32Case::ForegroundElsewhere));
     }
-    let handle = Hwnd(hwnd);
     match ctx.dll().desktop.active {
         Some(active) if active == handle && ctx.dll().desktop.behind => {
             return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE));
         }
-        Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
+        Some(_) if front => return Ok(Reply::Return(TRUE)),
         Some(_) => {}
         None => return Err(unsupported(API, User32Case::NoActiveWindow)),
     }
@@ -463,113 +464,6 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
         (true, None) => Ok(Reply::Return(OTHER_APP_WINDOW)),
         (false, _) => Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground)),
     }
-}
-
-/// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "SetFocus";
-    if hwnd == 0 {
-        return Err(unsupported(API, User32Case::NullFocus));
-    }
-    own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
-    crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
-    let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
-    match current {
-        Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) | None => {
-            let line = crate::win::user32::family::lineage(ctx.dll(), handle);
-            if line.iter().any(|entry| ctx.dll().window(entry.0).is_some_and(|window| window.style & crate::win::user32::family::WS_DISABLED != 0)) {
-                return Err(unsupported(API, User32Case::FocusDisabled));
-            }
-            let top = line.last().copied().unwrap_or(handle);
-            if ctx.dll().desktop.active == Some(top) {
-                return seq::refocus(ctx, at.thread, handle);
-            }
-            activate_hidden(ctx, top, handle)
-        }
-    }
-}
-
-/// 隠れた活性でないウィンドウ `top` を活性にしてから、その中の `focus` へフォーカスを移す (SetFocus)。
-///
-/// Windows 実機 (808) の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
-/// WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE の後で `focus` へ移す。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
-/// (`top` から `focus` へ移る) が、DefDlgProcA は当てない (フォーカスの無いところから移る。guest/dlgheld.golden)。`top` は
-/// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
-///
-/// # 契約
-/// - 拒む: `top` か他のウィンドウが見えるか、他のアプリが前面か、[`take_activation`] の拒むものなら `End`
-/// - 後: 上の列を始め、`focus` へ移す前のフォーカスを返す @test(sake::guests hidfocus::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
-fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Result<Reply, End> {
-    const API: &str = "SetFocus";
-    if ctx.dll().windows.values().any(|window| crate::win::user32::family::listed(window.family) && window.visible) {
-        return Err(unsupported(API, User32Case::InactiveAmongShown));
-    }
-    if !ctx.dll().desktop.focused {
-        return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
-    }
-    let previous = take_activation(ctx, API, top)?;
-    let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
-    let steps = vec![
-        Step::Succeed,
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
-        Step::Effect(Effect::Activate(top)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
-        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-    ];
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Refocus(focus))
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
-/// - 変える: なし
-pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let at = ctx.at();
-    let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
-    Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
-}
-
-/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
-///
-/// # 契約
-/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_active_word)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
-pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
-    match active {
-        Some(hwnd) if own => hwnd.0,
-        Some(_) | None => 0,
-    }
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let active = ctx.dll().desktop.active;
-    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
-    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約

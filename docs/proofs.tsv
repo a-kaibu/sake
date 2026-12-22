@@ -173,9 +173,12 @@ object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の�
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
+ole32_stream_request	1	全ての HGLOBAL と fDeleteOnRelease と、全ての参照の数
 ole32_task_free	1	全ての番地と解放できたか
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_picture_coefficients	1	0 から 15 ビットの全ての差の値
+ole_picture_samples	1	逆 DCT の後の -512 から 511 の全ての値
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 packed_header_rules	1	52 バイトの全ての見出し
@@ -223,6 +226,7 @@ registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
+sakeweb_create	3	全ての 128 ビットの IID と、ブロックを取れる・取れない場合。サイトの無い部品
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
@@ -235,7 +239,10 @@ signed_division_never_panics	1	全ての幅、全ての被除数と除数
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
+sort_rules_of_flags	1	全ての 32 ビットの旗と二つのコードページ
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
+string_sort_tails	8	長さ 0 から 2 の、重みの列の尾の任意の組
+string_sort_weights	3	ASCII の全ての文字、大文字小文字の無視、二つのコードページ
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無
@@ -296,12 +303,15 @@ user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い�
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
+user_edit_selection	1	全ての 32 ビットの長さと、二度の EM_SETSEL の全ての引数
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
+user_ex_style_written	1	全ての 32 ビットの前の様式と値
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
+user_focus_way	1	任意のフォーカス・活性・目当て・親を辿った先の番号
 user_frame_request	1	u32 の全ての後ろの窓と旗
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
@@ -328,6 +338,8 @@ user_move_window_case	1	全ての家族の位置・u32 の全ての様式と真�
 user_nc_destroy_target	1	任意の番号
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
 user_overlapped_style	1	u32 の全ての様式
+user_page_lifetime	3	任意の二つの番号で、開く前・開いた間・閉じた後
+user_page_place	1	任意のクライアントの長方形
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
 user_popup_default_placement	5	全ての位置と大きさの 4 語
@@ -341,11 +353,13 @@ user_screen_window	1	u32 の全てのハンドル
 user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
 user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
+user_shows_icon	1	全ての 32 ビットの様式と拡張様式
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
 user_system_menu_items	5	u16 の全ての番号
 user_timer_reply	1	user32 のタイマ
+user_title_icons	3	三つのアイコンの全ての有無と、全ての種類と新しいアイコン
 user_tool_window	1	任意の様式と拡張の様式
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
 user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。

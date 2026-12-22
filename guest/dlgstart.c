@@ -1,6 +1,7 @@
 /*
  * WM_INITDIALOG の中で孫のウィンドウがフォーカスを得た (隠れたまま活性になった) 後で見せるモーダルのダイアログの、メッセージの順と絵
  * (user32 の DialogBoxParamA)。体験版 206195984562 (WinRAR の自己解凍書庫) の STARTDLG は、説明の HTML の部品がフォーカスを持ったまま見える。
+ * 見せる前に前面にしておく。
  *
  * メッセージの列が空になる度 (WM_TIMER) に次の一つを行う: 描いた画素を読む、進み具合を変えて読む、文字を替えて読む、ボタン 1 を押して離す。
  */
@@ -126,7 +127,15 @@ static void prepare(void) {
     SetWindowTextA(GetDlgItem(dialog, 101), "C:\\");
     host = window("SakeHost", 0x50000000u, 130, 15, dialog);
     shell = window("SakeShell", 0x56010000u, 0, 0, host);
+    /*
+     * 隠れたまま活性になるときのメッセージは guest/hidfocus.c と guest/dlgheld.c が確かめる。前面を取れるかは前のプロセスで変わる
+     * (CI の実機は取れない) ので、書かずに前面にしておく (このプロセスが最後の入力を受けている)。
+     */
+    logging = 0;
+    line("input", take_last_input());
     SetFocus(shell);
+    line("front", (DWORD)SetForegroundWindow(dialog));
+    logging = 1;
 }
 
 static void state(const char *name) {
@@ -229,7 +238,6 @@ void entry(void) {
     line("shell", (DWORD)(register_class("SakeShell", shell_proc, NULL) != 0));
     line("font", (DWORD)(AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts) != NULL));
     SetCursorPos(5, 5);
-    line("input", take_last_input());
     logging = 1;
     line("result", (DWORD)DialogBoxParamA(GetModuleHandleA(NULL), "STARTDLG", NULL, dialog_proc, 0));
     put("dlgstart: end\r\n");

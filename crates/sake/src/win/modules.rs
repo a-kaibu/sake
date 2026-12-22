@@ -249,6 +249,9 @@ impl Windows {
     /// - 後: 部品の DLL を読み込んだ状態にして、その CreateWebBrowser の番地 @test(sake::guests webhost::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (置いた先の表の値)
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<u32, End>)]
     pub(super) fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
         if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
             let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(sake_crt::WEB_BROWSER) };

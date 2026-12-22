@@ -35,11 +35,11 @@ const fn descale(x: i32, n: u32) -> i32 {
 /// 切った位置で引く)。
 ///
 /// # 契約
-/// - 後: x & 1023 が 128 未満なら +128、512 未満なら 255、896 未満なら 0、他は -896 した値 @test(range_limit_wraps_like_libjpeg)
+/// - 後: x & 1023 が 128 未満なら +128、512 未満なら 255、896 未満なら 0、他は -896 した値 @test(range_limit_wraps_like_libjpeg) @kani(ole_picture_samples)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i32) -> u8)]
-fn range_limit(x: i32) -> u8 {
+pub(super) fn range_limit(x: i32) -> u8 {
     let x = x & 1023;
     let value = if x < 128 {
         x.wrapping_add(128)

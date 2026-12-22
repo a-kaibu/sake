@@ -28,6 +28,8 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define WM_WINDOWPOSCHANGING 0x0046u
 #define WM_INITDIALOG 0x0110u
 #define WM_UPDATEUISTATE 0x0128u
+#define WM_WINDOWPOSCHANGED 0x0047u
+#define WM_GETICON 0x007Fu
 #define WM_IME_NOTIFY 0x0282u
 #define MARK 1234u
 
@@ -61,9 +63,9 @@ static void word(DWORD value) {
     put_hex(value);
 }
 
-/* 外から送られるものと、最後の入力や前面だったアプリで変わるものは書かない。 */
+/* 外から送られるものと、最後の入力や前面だったアプリ、他のプロセスのウィンドウとの重なりで変わるもの (WM_WINDOWPOSCHANGED と、その間に届く WM_GETICON) は書かない。 */
 static void heard(int who, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (!logging || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == WM_UPDATEUISTATE || msg >= 0xC000u) {
+    if (!logging || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == WM_UPDATEUISTATE || msg == WM_WINDOWPOSCHANGED || msg == WM_GETICON || msg >= 0xC000u) {
         return;
     }
     put("  ");

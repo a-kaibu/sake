@@ -434,7 +434,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.core, self.user32, self.winmm, self.dsound
+    /// - 変える: env, self
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         self.pages_closed(env);

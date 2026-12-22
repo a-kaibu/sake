@@ -8,7 +8,8 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, r
 use super::richedit::get_class_info_ex_a;
 use super::create::create_window_ex_a;
 use super::defproc::def_window_proc_a;
-use super::input::api::{get_async_key_state, get_cursor_pos, get_active_window, get_focus, get_foreground_window, get_key_state, send_input, clip_cursor, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
+use super::input::focus::{get_active_window, get_focus, set_focus};
+use super::input::api::{get_async_key_state, get_cursor_pos, get_foreground_window, get_key_state, send_input, clip_cursor, set_cursor_pos, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Window, class_key};

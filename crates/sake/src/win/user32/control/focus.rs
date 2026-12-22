@@ -88,6 +88,7 @@ pub(super) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Res
 /// Edit `edit` の WM_IME_SETCONTEXT: 入力文脈を得るとき、自分に伏せ字の文字を問う。
 ///
 /// # 契約
+/// - 拒む: 送れなければ `End`
 /// - 後: `active` なら自分へ EM_GETPASSWORDCHAR を送って 0、他は 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る途中で止まる

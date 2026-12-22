@@ -37,9 +37,9 @@ fn user_framed_call() {
 #[kani::unwind(1)]
 fn user_active_word() {
     let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = super::active_word(Some(crate::win::user32::Hwnd(hwnd)), own);
+    let word = crate::win::user32::input::focus::active_word(Some(crate::win::user32::Hwnd(hwnd)), own);
     assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(super::active_word(None, own), 0);
+    assert_eq!(crate::win::user32::input::focus::active_word(None, own), 0);
 }
 
 /// ClipCursor は囲いを解く NULL だけに TRUE を答え、どの矩形の番地も受けない。

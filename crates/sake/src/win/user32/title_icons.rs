@@ -11,6 +11,9 @@
 //!   アイコンからなら ERROR_INVALID_HANDLE。作らなければ変えない。
 //! - 題名の欄の無いウィンドウや、システムメニューの無いウィンドウでも同じ。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
