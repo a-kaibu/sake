@@ -114,6 +114,11 @@ about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddra
 golden = true
 
 [[guest]]
+name = "ddresidue"
+about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -970,6 +975,12 @@ golden = true
 own = true
 
 [[guest]]
+name = "clockspin"
+about = "API を呼ばずに timeGetTime と GetTickCount だけを読んで回すスレッドの時刻が進み、番を渡し合うスレッドの間で戻らないことを確かめるゲスト (`guest/clockspin.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/clockspin.rs`)。"
+golden = true
+own = true
+
+[[guest]]
 name = "postsys"
 about = "WM_USER より下の全ての番号のメッセージを PostMessageA で投函した答えと、取り出した中身を確かめるゲスト (`guest/postsys.c`)。"
 golden = true
@@ -1556,6 +1567,11 @@ about = "ファイルのフォントの登録 (AddFontResourceExW・RemoveFontRe
 exit = 42
 
 [[guest]]
+name = "fontsubst"
+about = "シェルのダイアログの書体 MS Shell Dlg の結びつきとダイアログのテンプレートの文字集合を日本語版 Windows (932) と比べるゲスト (`guest/fontsubst.c`、資源は `guest/fontsubst.rc`)。"
+exit = 42
+
+[[guest]]
 name = "fontw"
 about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
 exit = 42
@@ -2105,6 +2121,13 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
+name = "textstrike"
+about = "埋め込みのビットマップを使う大きさのシステムのフォントの文字の幅と画素を測るゲスト (`guest/textstrike.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "showcursor"
 about = "カーソルの表示回数 (ShowCursor) をスレッドごとに確かめるゲスト (`guest/showcursor.c`)。"
 golden = true
@@ -2305,6 +2328,11 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "widefont"
+about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -2330,6 +2358,30 @@ exit = 42
 [[guest]]
 name = "winnls"
 about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formmenu"
+about = "メニューの項目の全ての欄 (種類・状態・番号・サブメニュー) を InsertMenuItemA で足し、RemoveMenu・DestroyMenu で外して壊すゲスト (`guest/formmenu.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formbar"
+about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直すゲスト (`guest/formbar.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vclform"
+about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューを差し替える VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "caret"
+about = "文字の挿入点を作り、動かし、壊すゲスト (`guest/caret.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -2613,6 +2665,75 @@ about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFi
 golden = true
 
 [[guest]]
+name = "loadusp"
+about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dsdesc"
+about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxutwin"
+about = "Direct3D 9 の枠組み (DXUT) が窓を作って様式を戻し、置き直して見せるまでの呼び出しと通知のゲスト (`guest/dxutwin.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9caps"
+about = "Direct3DCreate9 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d9caps.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9init"
+about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9pure"
+about = "Direct3D 9 の pure な装置と深度の形式ごとの装置を作り、面・行列・Clear を使うゲスト (`guest/d3d9pure.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxfont"
+about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenu"
+about = "見えるモーダルのダイアログの作り方・コンボボックスと印のボタン・描画・押下のゲスト (`guest/dxmenu.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenuja"
+about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxclick"
+about = "前面でない見えるモーダルのダイアログのボタンを本物の入力 (SendInput) で押すゲスト (`guest/dxclick.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxsound"
+about = "音の圧縮の駆動部の列挙 (msacm32) と、ウィンドウへ知らせるミキサー (mixerOpen の CALLBACK_WINDOW) のゲスト (`guest/dxsound.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "spikeys"
+about = "補助の鍵の設定 (SPI_GETSTICKYKEYS・SPI_GETTOGGLEKEYS・SPI_GETFILTERKEYS とその SET) を読んで変えるゲスト (`guest/spikeys.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
 name = "savebits"
 about = "クラスの様式 CS_SAVEBITS が、作る間と壊す間のメッセージと長方形を変えないかを問うゲスト (`guest/savebits.c`、体験版 206195984562)。"
 golden = true
@@ -2729,6 +2850,42 @@ name = "childsnap"
 about = "子のプロセスのいるときのプロセスの一覧の写しを確かめるゲスト (`guest/childsnap.c`): 子の待つ間・終わった後・ハンドルを閉じた後の子の項目と、子から見た自分と親の項目。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "secmany"
+about = "1 万 2 千個のクリティカルセクションと、回る回数を固定したセクション・記録を付けないセクションの待ち (`guest/secmany.c`)。体験版 47d8 の手順。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "modex"
+about = "GetModuleHandleExW の旗ごとの答えと読み込んだ数 (`guest/modex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtthread"
+about = "静的に組み込んだ UCRT のスレッドの始まりと終わりが見る物 (PEB の ProcessParameters・AppPolicy・FreeLibraryAndExitThread) を確かめるゲスト (`guest/crtthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "valloctop"
+about = "上から取る確保 (VirtualAlloc の MEM_TOP_DOWN) を確かめるゲスト (`guest/valloctop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor8"
+about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipstart"
+about = "GDI+ の起動と終わり (GdiplusStartup・GdiplusShutdown) を確かめるゲスト (`guest/gdipstart.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "ctypea"
@@ -3045,6 +3202,11 @@ about = "CreateWindowExA が WM_CREATE の後で最後のエラーを 0 にす�
 golden = true
 
 [[guest]]
+name = "kanawidth"
+about = "機械のフォントの文字ごとの送り幅を、8 から 32 画素の大きさで日本語版 Windows (932) と比べるゲスト (`guest/kanawidth.c`)。"
+exit = 42
+
+[[guest]]
 name = "strikes"
 about = "機械のフォントの埋め込みビットマップの字を、10 から 22 画素の大きさで CP932 の文字の全てについて確かめるゲスト (`guest/strikes.c`)。"
 golden = true
@@ -3095,6 +3257,36 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "comgraph"
+about = "CoCreateInstance で作る DirectShow のフィルタグラフ (IID・文脈・参照の数・ポインタの同じか・最後のエラー) のゲスト (`guest/comgraph.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputwheel"
+about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput5"
+about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fullwin"
+about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screenhd"
+about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "wideenv"

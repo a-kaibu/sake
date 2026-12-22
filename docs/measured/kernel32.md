@@ -154,6 +154,10 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
   ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
 
+## InterlockedCompareExchange (guest/krkrboot.golden、CI の Windows)
+
+- 前の値が比べる値と同じなら新しい値を書き、いつも前の値を返す。4 の倍数でない番地も同じ。最後のエラーは変えない
+
 ## InterlockedExchangeAdd・InterlockedCompareExchange (guest/intercmp.golden、808、2026-12-22、3 回同じ、体験版 35b2)
 
 - 前の値を返し、足し算は 32 ビットで回る。比べる値が違えば書き込みは前の値のまま。最後のエラーは変えない。境をまたぐ番地も通る。
@@ -388,6 +392,21 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   FreeLibrary は待たない。
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
+## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
+
+- クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
+  印のセクションは DebugInfo が -1 のままで記録が付かない。LockSemaphore はどちらも -1 になる。
+- GetModuleHandleExW: 旗 0・1・2 は名前 (NULL は実行ファイル)、4・5・6 はアドレス。3・7・8 と、4・5・6 で NULL のアドレスは 87。無ければ 126
+  (空の名前も)。失敗は出力先に NULL を書く。旗 0 は読み込んだ数を増やし (FreeLibrary が二度要る)、旗 2 は増やさない。成功は最後のエラーを
+  変えない。
+- PEB の ProcessParameters は NULL でなく、Flags は NORMALIZED (1) が立ち一番上のビットは立たない。Length は 0 でなく MaximumLength 以下、
+  StandardOutput は GetStdHandle(STD_OUTPUT_HANDLE) と同じ。sake は構造の長さ・印・標準のハンドルを書き、他の欄は 0。
+- kernel.appcore の AppPolicyGetThreadInitializationType と AppPolicyGetProcessTerminationMethod は -4 と -6 で 0 を書いて 0、-5 で 0 を書いて
+  0xD000007C、NULL は書かずに 87。最後のエラーは変えない。
+- FreeLibraryAndExitThread は NULL でもスレッドを code で終える。読み込んだ数は一つ減る。
+- MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
+  番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
 
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 

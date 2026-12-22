@@ -7,14 +7,15 @@
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::modules::{file_name, runtime};
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::{Env, Reply, Windows, access_violation, USER_LAST};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::dynamic::count_found;
 use crate::win::kernel32::needs;
 
 /// モジュールのハンドルの関数。
@@ -272,44 +273,119 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     needs::module_reply(ctx, found)
 }
 
-/// アドレスによるモジュールの検索 (参照数は変えない) の、書き出す値と最後のエラー。
-///
-/// # 契約
-/// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
-/// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(u32, u32, Option<u32>) -> Option<(u32, Option<WinError>)>)]
-const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
-    if flags != 6 || address == 0 {
-        return None;
-    }
-    Some(match base {
-        Some(base) => (base, None),
-        None => (0, Some(WinError::MOD_NOT_FOUND)),
-    })
+/// GetModuleHandleExW の旗。
+const PIN: u32 = 1;
+const UNCHANGED_REFCOUNT: u32 = 2;
+const FROM_ADDRESS: u32 = 4;
+/// 測った最大の旗。
+const LAST_MEASURED_FLAGS: u32 = 8;
+
+/// 見つけたモジュールの読み込んだ数の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Counting {
+    /// 一つ増やす (旗 0)。
+    Added,
+    /// プロセスの終わりまで放さない (GET_MODULE_HANDLE_EX_FLAG_PIN)。
+    Pinned,
+    /// 変えない (GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT)。
+    Unchanged,
 }
 
-/// アドレスを含む、置いたゲスト PE のモジュールのハンドルを返す。
+/// GetModuleHandleExW が引く物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sought {
+    /// 実行ファイル (名前が NULL)。
+    Exe,
+    /// 名前のモジュール。
+    Name,
+    /// アドレスを含むモジュール。
+    Address,
+}
+
+/// GetModuleHandleExW の旗と名前の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ExRequest {
+    /// NULL を書いて FALSE と ERROR_INVALID_PARAMETER。
+    Invalid,
+    /// この物を引き、見つけたらこのとおり数える。
+    Find(Sought, Counting),
+    /// 測っていない旗。
+    Unmeasured,
+}
+
+/// 旗 `flags` と名前 (かアドレス) `name` の GetModuleHandleExW の答え。
 ///
 /// # 契約
-/// - 拒む: 旗が 0x6 でないかアドレスが 0 なら End。書けない出力先は sake のメモリ例外
-/// - 後: 像の中ならモジュールの基底を書き 1、最後のエラーは変えない。像の外なら NULL を書き 0 と ERROR_MOD_NOT_FOUND。参照数は変えない @test(sake::moduleowner measured_owner_results_match_windows)
+/// - 後: 8 より大きい旗は `Unmeasured`。8、PIN と UNCHANGED_REFCOUNT の組、FROM_ADDRESS で NULL のアドレスは `Invalid`。他は FROM_ADDRESS ならアドレス、名前が NULL なら実行ファイル、そうでなければ名前を、旗の数え方で引く (guest/modex.golden の flags.*) @kani(module_ex_request_rules) @test(sake::guests modex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗と名前はゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(u32, u32) -> ExRequest)]
+const fn ex_request(flags: u32, name: u32) -> ExRequest {
+    if flags > LAST_MEASURED_FLAGS {
+        return ExRequest::Unmeasured;
+    }
+    let by_address = flags & FROM_ADDRESS != 0;
+    if flags == LAST_MEASURED_FLAGS || by_address && name == 0 {
+        return ExRequest::Invalid;
+    }
+    let counting = match (flags & PIN != 0, flags & UNCHANGED_REFCOUNT != 0) {
+        (true, true) => return ExRequest::Invalid,
+        (true, false) => Counting::Pinned,
+        (false, true) => Counting::Unchanged,
+        (false, false) => Counting::Added,
+    };
+    let sought = match (by_address, name == 0) {
+        (true, _) => Sought::Address,
+        (false, true) => Sought::Exe,
+        (false, false) => Sought::Name,
+    };
+    ExRequest::Find(sought, counting)
+}
+
+/// 名前かアドレスのモジュールの基底を書き、旗のとおりに読み込んだ数を変える。
+///
+/// # 契約
+/// - 拒む: 測っていない旗、互換層の DLL か境界の入口の中のアドレス、GetModuleHandleW が拒む名前、[`count_found`] の拒むものは `Unsupported`。読めない名前と書けない出力先はメモリ例外
+/// - 後: 引く物は [`ex_request`]。見つかれば基底を書いて 1 で、最後のエラーは変えない。無ければ NULL を書いて 0 と ERROR_MOD_NOT_FOUND、誤った旗と名前は NULL を書いて 0 と ERROR_INVALID_PARAMETER @test(sake::guests modex::the_default_host_matches_windows) @test(sake::moduleowner measured_owner_results_match_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先を全部確かめてから書く。最後のエラーを書けないときは出力先を書いた後で止まる
+/// - 失敗: 変えうる ctx — 表の DLL のページを置くか、数えるか、出力先を書いた後で止まる
+/// - 順序: 出力先を書いてから数え、最後のエラーを書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, address, output): (u32, u32, u32)) -> Result<Reply, End> {
+fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleExW";
-    let base = ctx.core().guest_image_at(address).map(|(base, _, _)| base);
-    let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, Kernel32Case::FlagsNot6OrZeroAddress))?;
+    let found = match ex_request(flags, name) {
+        ExRequest::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredModuleFlags)),
+        ExRequest::Invalid => Err(WinError::INVALID_PARAMETER),
+        ExRequest::Find(sought, counting) => {
+            let base = match sought {
+                Sought::Exe => Some(ctx.core().image_base),
+                Sought::Name => {
+                    let text = match read_wide_name(ctx, API, Va::new(name))? {
+                        Ok(text) => text,
+                        Err(reply) => return Ok(reply),
+                    };
+                    needs::module_named(ctx, API, &text)?
+                }
+                Sought::Address => {
+                    let image = ctx.core().guest_image_at(name).map(|(base, _, _)| base);
+                    if image.is_none() && name > USER_LAST {
+                        return Err(unsupported(API, Kernel32Case::AddressInBuiltinDll));
+                    }
+                    image
+                }
+            };
+            base.map(|base| (base, counting)).ok_or(WinError::MOD_NOT_FOUND)
+        }
+    };
+    let value = found.map_or(0, |(base, _)| base);
     if let Err(reply) = ctx.write_or_raise(Va::new(output), &value.to_le_bytes())? {
         return Ok(reply);
     }
-    match error {
-        Some(error) => ctx.fail(error, 0),
-        None => Ok(Reply::Return(1)),
+    match found {
+        Ok((base, counting)) => Ok(count_found(ctx, API, base, counting)?.unwrap_or(Reply::Return(TRUE))),
+        Err(error) => ctx.fail(error, FALSE),
     }
 }
 
@@ -318,8 +394,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{address_module_reply, settled_path, with_extension};
-    use crate::win::error::WinError;
+    use super::{Counting, ExRequest, Sought, ex_request, settled_path, with_extension};
 
     #[test]
     fn settled_paths_name_one_file() {
@@ -335,14 +410,17 @@ mod tests {
     }
 
     #[test]
-    fn address_reply_only_claims_the_observed_contract() {
-        let base = 0x0040_0000;
+    fn flags_choose_what_to_find_and_how_to_count() {
         let address = 0x0040_1000;
-        assert_eq!(address_module_reply(6, address, Some(base)), Some((base, None)));
-        assert_eq!(address_module_reply(6, 0x0001_1000, None), Some((0, Some(WinError::MOD_NOT_FOUND))));
-        assert_eq!(address_module_reply(6, 0, Some(base)), None);
-        for flags in [0, 1, 2, 4, 7, u32::MAX] {
-            assert_eq!(address_module_reply(flags, address, Some(base)), None);
+        assert_eq!(ex_request(6, address), ExRequest::Find(Sought::Address, Counting::Unchanged));
+        assert_eq!(ex_request(5, address), ExRequest::Find(Sought::Address, Counting::Pinned));
+        assert_eq!(ex_request(0, address), ExRequest::Find(Sought::Name, Counting::Added));
+        assert_eq!(ex_request(2, 0), ExRequest::Find(Sought::Exe, Counting::Unchanged));
+        for (flags, name) in [(6, 0), (3, address), (7, address), (8, address)] {
+            assert_eq!(ex_request(flags, name), ExRequest::Invalid);
+        }
+        for flags in [9, u32::MAX] {
+            assert_eq!(ex_request(flags, address), ExRequest::Unmeasured);
         }
     }
 }

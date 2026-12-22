@@ -1,6 +1,6 @@
 //! 表の DLL を名前で読み込んだ直後の、読み込んだスレッドの最後のエラー。
 //!
-//! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、27 個の DLL の全ての二つの組を、新しい
+//! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。
 
 use crate::end::End;
@@ -21,6 +21,8 @@ enum Left {
     Without(Witness, WinError, Option<WinError>),
     /// shell32 の三通り: advapi32 が先に無ければ ERROR_MOD_NOT_FOUND、有って user32 が無ければ user32 の初期化の値、どちらも有れば変えない。
     Shell,
+    /// gdiplus の三通り: user32 が先に無ければ user32 の初期化の値、有って combase も DirectInput も無ければ combase の初期化の値、他は変えない。
+    Gdiplus,
     /// 測っていない。
     Unmeasured,
 }
@@ -33,6 +35,10 @@ enum Witness {
     Advapi32,
     /// COM の土台。
     Combase,
+    /// 古い DirectInput。
+    Dinput,
+    /// DirectInput 8。
+    Dinput8,
     /// 画面のアダプタ。
     Dxgi,
     /// OLE の自動化。
@@ -54,6 +60,8 @@ impl Witness {
         match self {
             Witness::Advapi32 => "advapi32",
             Witness::Combase => "combase",
+            Witness::Dinput => "dinput",
+            Witness::Dinput8 => "dinput8",
             Witness::Dxgi => "dxgi",
             Witness::Oleaut32 => "oleaut32",
             Witness::Ucrtbase => "ucrtbase",
@@ -69,10 +77,10 @@ impl Witness {
 /// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32 | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Version => Left::Kept,
-        Dll::Combase => Left::Always(WinError::FILE_NOT_FOUND),
+        Dll::Advapi32 | Dll::Appcore | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version => Left::Kept,
+        Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D3d11 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Uxtheme | Dll::Winmm => Left::Always(WinError::SUCCESS),
+        Dll::D3d11 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm => Left::Always(WinError::SUCCESS),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
         Dll::Gdi32 | Dll::Imm32 | Dll::User32 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
@@ -80,6 +88,7 @@ const fn rule(dll: Dll) -> Left {
         Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),
         Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
+        Dll::Gdiplus => Left::Gdiplus,
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         // d3dx9_35 は Windows に付かない DLL で、808 に無い。sake の表は互換層だけの関数。
         Dll::D3dx9 | Dll::Sake => Left::Unmeasured,
@@ -100,6 +109,11 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
         Left::Shell => Ok(match (known(Witness::Advapi32)?, known(Witness::User32)?) {
             (false, _) => Some(WinError::MOD_NOT_FOUND),
             (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
+            (true, true) => None,
+        }),
+        Left::Gdiplus => Ok(match (known(Witness::User32)?, known(Witness::Combase)? || known(Witness::Dinput)? || known(Witness::Dinput8)?) {
+            (false, _) => Some(WinError::SXS_KEY_NOT_FOUND),
+            (true, false) => Some(WinError::FILE_NOT_FOUND),
             (true, true) => None,
         }),
         Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),

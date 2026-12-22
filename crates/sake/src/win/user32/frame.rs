@@ -9,7 +9,6 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
-use super::input::SCREEN;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
@@ -90,7 +89,10 @@ const MENU: i32 = SM_CYMENU;
 const EDGE: i32 = SM_CXEDGE;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
 pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK。
+/// SM_CXMAXTRACK・SM_CYMAXTRACK の番号。
+const SM_CXMAXTRACK_INDEX: i32 = 59;
+const SM_CYMAXTRACK_INDEX: i32 = 60;
+/// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
@@ -178,31 +180,6 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> {
     insets(api, window.style, window.ex_style, false)
-}
-
-/// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
-///
-/// # 契約
-/// - 後: ptReserved は 0、ptMaxSize は画面を枠の幅だけ四方に広げた大きさ、ptMaxPosition は枠の幅の負、ptMinTrackSize・ptMaxTrackSize は SM_CXMINTRACK・SM_CXMAXTRACK の組 @test(the_frame_scenario_translated_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Insets) -> Vec<u8>)]
-pub fn min_max(insets: Insets) -> Vec<u8> {
-    let border = insets.border;
-    let words = [
-        0,
-        0,
-        SCREEN.x.saturating_add(border.saturating_mul(2)),
-        SCREEN.y.saturating_add(border.saturating_mul(2)),
-        border.saturating_neg(),
-        border.saturating_neg(),
-        MIN_TRACK.0,
-        MIN_TRACK.1,
-        MAX_TRACK.0,
-        MAX_TRACK.1,
-    ];
-    crate::guest::le_bytes(&words)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -298,7 +275,7 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
         let at = ctx.at();
-        return write_rect(ctx, at, rect, desktop::desktop_rect(), TRUE);
+        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen), TRUE);
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
@@ -580,6 +557,9 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 mod once;
+mod screen;
+pub use self::screen::min_max;
+pub(super) use self::screen::on_screen;
 mod tool;
 pub use self::tool::tool_window;
 mod styles;

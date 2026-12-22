@@ -77,7 +77,7 @@ pub(in crate::win) fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     let (cx, cy) = (cx.cast_signed(), cy.cast_signed());
     let old = window.window;
     let target = Rect { left: old.left, top: old.top, right: old.left.wrapping_add(cx), bottom: old.top.wrapping_add(cy) };
-    let tracked = track(target, &min_max(insets)).ok_or(unsupported(api, User32Case::MoveTracked))?;
+    let tracked = track(target, &min_max(ctx.dll().desktop.screen, insets)).ok_or(unsupported(api, User32Case::MoveTracked))?;
     let shape = fit(old.size(), tracked.size()).ok_or(unsupported(api, User32Case::FitGrown))?;
     let active = if ctx.dll().desktop.activation.active() == Some(hwnd) { Presence::Active } else { Presence::Inactive };
     if shape == Fit::Shrunk && (active != Presence::Active || size.contains(&0)) {

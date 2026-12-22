@@ -246,7 +246,9 @@ impl Backing for Remap {
         None
     }
 
-    fn missed(&mut self, _: u32, _: bool) {}
+    fn missed(&mut self, _: u32, _: bool) -> sake_guestmem::backing::Filled {
+        sake_guestmem::backing::Filled::Any
+    }
 
     fn protect_code(&mut self, page: Page) -> bool {
         self.ram.protect_code(page)

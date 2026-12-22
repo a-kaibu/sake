@@ -38,6 +38,7 @@ mod packed_simd;
 mod nodeguests;
 mod top_family;
 mod trials;
+mod trial_installs;
 mod trials_store;
 mod rewrites;
 mod deadlines;
@@ -56,6 +57,7 @@ mod reclaim;
 mod x87;
 mod flux_ice;
 mod api_shadow;
+mod machine_ids;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
@@ -64,6 +66,7 @@ mod codepage;
 mod guest_text;
 mod option_size;
 mod names;
+mod gdi_rows;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;
@@ -71,6 +74,7 @@ mod rounding;
 mod absent_dll;
 mod block_limit;
 mod apc_free;
+mod last_input;
 mod lent_objects;
 mod miss_links;
 mod mmx_tier;
@@ -162,6 +166,9 @@ impl Repo {
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
+            } else if leftovers::packaged(&path) {
+                // 中身は文字でないので読まず、置いてあることだけを規則に見せる。
+                self.files.insert(path, "".into());
             }
         }
         Ok(())

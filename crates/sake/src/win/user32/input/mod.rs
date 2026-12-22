@@ -9,10 +9,14 @@
 
 pub mod activation;
 pub(in crate::win::user32) mod api;
+mod apply;
 pub(crate) mod keyboard;
 pub mod keys;
+/// カーソルの位置と囲い。
+pub(in crate::win::user32) mod cursor;
 #[cfg(kani)]
 mod proofs;
+pub mod pointer;
 pub mod scans;
 pub(in crate::win::user32) mod send;
 pub(crate) mod buttons;
@@ -25,24 +29,23 @@ mod steps;
 pub(crate) mod track;
 mod under;
 
+use crate::run::Screen;
 use crate::win::cases::User32Case;
 use kome::ThreadId;
 
 use self::activation::Activation;
 use self::raw::{Origin, Raw};
+pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
-use super::seq::{Effect, Step};
+use super::seq::Step;
 use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
-use crate::win::gdi32::surface::Region;
 use crate::win::{Env, state};
 use super::User;
 
-/// 画面の大きさ (Windows 実機の CI の画面と同じ 1024×768)。カーソルは中央から始まる。
-pub const SCREEN: Point = Point { x: 1024, y: 768 };
 /// WM_ACTIVATEAPP に渡す、他のアプリのスレッドの番号。このプロセスのどのスレッドの番号とも
 /// 重ならない (スレッドの番号は 0x1004 から 4 ずつ)。
 pub const OTHER_APP_THREAD: u32 = 0x0FFC;
@@ -51,6 +54,8 @@ pub const OTHER_APP_THREAD: u32 = 0x0FFC;
 pub const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_LBUTTONDOWN。
 pub const WM_LBUTTONDOWN: u32 = 0x0201;
+/// WM_LBUTTONUP。
+pub const WM_LBUTTONUP: u32 = 0x0202;
 /// WM_MOUSEWHEEL。
 pub const WM_MOUSEWHEEL: u32 = 0x020A;
 /// WM_KEYDOWN。
@@ -143,12 +148,18 @@ pub struct Click {
 /// 画面とポインタとキーボードと活性化。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Desktop {
+    /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
+    pub screen: Screen,
+    /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
+    pub home: Screen,
     /// カーソルの位置 (画面の座標)。
     pub cursor: Point,
     /// 非同期のキーの状態。
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
     pub scans: scans::Scans,
+    /// マウスの動きの合計とボタンの最後の出来事 (DirectInput が読む)。
+    pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
     /// 他のアプリへ移る前に活性だったウィンドウ。
@@ -169,12 +180,43 @@ pub struct Desktop {
     serial: u64,
 }
 
-impl Default for Desktop {
-    fn default() -> Desktop {
+/// 画面 `screen` の中央の点。
+///
+/// # 契約
+/// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
+#[flux_rs::spec(fn(Screen) -> Point)]
+const fn centre(screen: Screen) -> Point {
+    let (width, height) = screen.size();
+    Point { x: width / 2, y: height / 2 }
+}
+
+impl Desktop {
+    /// 画面を `screen` に替える。Windows はカーソルを新しい画面の中央へ置く (Windows 実機 guest/screenhd.golden の
+    /// wide.cursor・back.cursor)。
+    ///
+    /// # 契約
+    /// - 後: 画面は `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn switch(&mut self, screen: Screen) {
+        self.screen = screen;
+        self.cursor = centre(screen);
+    }
+
+    /// 画面 `screen` の、ウィンドウの無いデスクトップ。
+    ///
+    /// # 契約
+    /// - 後: カーソルは画面の中央にあり、押したキーも活性のウィンドウも無い @test(the_input_scenario_matches_windows)
+    #[must_use]
+    pub fn new(screen: Screen) -> Desktop {
         Desktop {
-            cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
+            screen,
+            home: screen,
+            cursor: centre(screen),
             keys: Keys::default(),
             scans: scans::Scans::default(),
+            pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
@@ -188,6 +230,17 @@ impl Default for Desktop {
 }
 
 impl Desktop {
+    /// 活性のウィンドウが `hwnd` なら、活性のウィンドウが無い状態にする (知らせは送らない)。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` が活性なら活性を無しにし、前面でない印も下ろす。違えば何も変えない @test(the_gui_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+    /// - 変える: self.activation
+    pub fn lose_active(&mut self, hwnd: Hwnd) {
+        if self.activation.active() == Some(hwnd) {
+            self.activation.deactivate();
+        }
+    }
+
     /// ウィンドウを忘れる。
     ///
     /// # 契約
@@ -204,9 +257,7 @@ impl Desktop {
         if self.capture == Some(hwnd) {
             self.capture = None;
         }
-        if self.activation.active() == Some(hwnd) {
-            self.activation.deactivate();
-        }
+        self.lose_active(hwnd);
         self.activation.withdraw(hwnd);
         if self.last_active == Some(hwnd) {
             self.last_active = None;
@@ -345,7 +396,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
     track::moved_out(user, env)?;
     let pt = user.desktop.cursor;
-    let Some((hwnd, captured)) = mouse_target(user, pt, false)? else { return Ok(()) };
+    let Some((hwnd, captured)) = mouse_target(user, pt, false) else { return Ok(()) };
     track::deliver_leaving(user, env)?;
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
@@ -360,41 +411,10 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 /// 押していなければ、他のアプリの上の動きは捕まえたウィンドウへ届かない (guest/capture.golden)。
 ///
 /// # 契約
-/// - 拒む: 捕まえておらず、点が見える子の上なら `End`。宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_has_no_parent_target)
-/// - 失敗: 何も変えない
-pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
-    let (capture, under) = (user.desktop.capture, user.window_at(pt));
-    let child = capture.is_none() && under.is_some_and(|hwnd| over_child(user, hwnd, pt));
-    aim(capture, under, button || user.desktop.mk() & BUTTONS != 0, child).map_err(|case| unsupported(INPUT, case))
-}
-
-/// マウスのメッセージの宛先を、捕まえたウィンドウ `capture`、点の下のウィンドウ `under`、ボタンの出来事か押している間か (`held`)、
-/// 点が `under` の見える子の上か (`child`) から決める。
-///
-/// # 契約
-/// - 拒む: 捕まえておらず `child` なら MouseOverChild
-/// - 後: 捕まえていて、`under` があるか `held` なら捕まえたウィンドウと `true`。捕まえていなければ `under` と `false`。他は `None` @kani(user_mouse_aim)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>, Option<Hwnd>, bool, bool) -> Result<Option<(Hwnd, bool)>, User32Case>)]
-pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwnd>, held: bool, child: bool) -> Result<Option<(Hwnd, bool)>, User32Case> {
-    match (capture, under) {
-        (Some(hwnd), Some(_)) => Ok(Some((hwnd, true))),
-        (Some(hwnd), None) if held => Ok(Some((hwnd, true))),
-        (Some(_) | None, None) => Ok(None),
-        (None, Some(_)) if child => Err(User32Case::MouseOverChild),
-        (None, Some(hwnd)) => Ok(Some((hwnd, false))),
-    }
-}
-
-/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (ゲストのクラスの子は [`super::User::window_at`] が先に降りるので、残るのはコントロール)。
-///
-/// # 契約
-/// - 拒む: 見える子のどれの上でもなければ偽
-/// - 後: 点を含む長方形の見える子があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
-fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
-    user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y))))
+/// - 拒む: 宛先が無ければ `None`
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
+pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
+    under::aim(user.desktop.capture, user.window_at(pt), button || user.desktop.mk() & BUTTONS != 0)
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -439,7 +459,7 @@ const fn button_vk(button: Button) -> Vk {
 fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
     let moved = Raw::Mouse { origin, buttons: 0, dx: x.wrapping_sub(from.x), dy: y.wrapping_sub(from.y) };
-    let pt = on_screen(x, y);
+    let pt = on_screen(user.desktop.screen, x, y);
     if moved == (Raw::Mouse { origin, buttons: 0, dx: 0, dy: 0 }) {
         return Ok(());
     }
@@ -454,12 +474,13 @@ fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origi
 /// 画面の内へ収めた点。
 ///
 /// # 契約
-/// - 後: 画面 ([`SCREEN`]) の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
+/// - 後: 画面 `screen` の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
 ///
 /// 篩型で絞らない: 座標はどの値でも (収めるだけ)
-#[flux_rs::spec(fn(i32, i32) -> Point)]
-fn on_screen(x: i32, y: i32) -> Point {
-    Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) }
+#[flux_rs::spec(fn(Screen, i32, i32) -> Point)]
+fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
+    let (width, height) = screen.size();
+    Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) }
 }
 
 /// SetCursorPos の動き: カーソルを置いて、位置が変わらなくても下のウィンドウへ WM_MOUSEMOVE を積む (guest/rawmsg.golden の
@@ -474,7 +495,7 @@ fn on_screen(x: i32, y: i32) -> Point {
 /// 篩型で絞らない: 座標はどの値でも (収めて写すだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
 pub(super) fn place_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    user.desktop.cursor = on_screen(x, y);
+    user.desktop.cursor = on_screen(user.desktop.screen, x, y);
     mouse_move(user, env, 0)
 }
 
@@ -500,17 +521,29 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
     match event {
-        InputEvent::Move { x, y } => move_cursor(user, env, x, y, origin),
+        InputEvent::Move { x, y } => {
+            user.desktop.pointer.host_moved(Point { x, y });
+            move_cursor(user, env, x, y, origin)
+        }
         InputEvent::Button { button, down } => {
+            user.desktop.pointer.press(button, down);
             user.desktop.keys.press_async(button_vk(button), None, down);
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
                 return Ok(());
             }
             let pt = user.desktop.cursor;
-            let Some((hwnd, captured)) = mouse_target(user, pt, true)? else { return Ok(()) };
+            let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
             track::deliver_leaving(user, env)?;
-            if down && (!user.desktop.activation.focused() || user.desktop.activation.active() != Some(hwnd)) {
-                return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+            if down {
+                let root = user.root(hwnd).ok_or(state("押したウィンドウの一番上の親が無い"))?;
+                if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
+                    return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+                }
+                // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
+                if user.desktop.activation.behind() {
+                    let steps = foreground::foreground_steps(user, root);
+                    deliver(user, env, root, steps)?;
+                }
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
@@ -520,6 +553,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::wheel_flags(delta), dx: 0, dy: 0 })? {
                 return Ok(());
             }
+            user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -552,6 +586,22 @@ struct KeyEvent {
     packet: Option<u16>,
     /// 普通のメッセージを積むか (生の入力の登録が断らなければ真)。
     legacy: bool,
+}
+
+/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_MOVE)。動きは今のカーソルの位置からの差。
+///
+/// # 契約
+/// - 拒む: [`move_cursor`] の拒むもの
+/// - 後: 動きの合計に足し、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
+#[flux_rs::spec(fn(&mut User, &mut Env, Point, Origin) -> Result<(), End>)]
+pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Origin) -> Result<(), End> {
+    let from = user.desktop.cursor;
+    user.desktop.pointer.carried(from, to);
+    move_cursor(user, env, to.x, to.y, origin)
 }
 
 /// # 契約
@@ -625,127 +675,6 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     queue.incoming.extend(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
-}
-
-/// 状態を変える段を処理する。
-///
-/// # 契約
-/// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、大きさを変えずに移す先へ動かす、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
-pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
-    match effect {
-        Effect::ShowChild(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?;
-            window.visible = true;
-            window.style |= super::api::WS_VISIBLE;
-            if super::family::shown(user, hwnd) {
-                user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
-                user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.unframed = true;
-            }
-        }
-        Effect::HideChild(hwnd) => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.visible = false;
-                window.update = Region::default();
-                window.erase = false;
-                window.unframed = false;
-                window.style &= !super::api::WS_VISIBLE;
-            }
-        }
-        Effect::Uncover { hwnd, rect } => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.uncover(rect);
-            }
-        }
-        Effect::Framed(hwnd) => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.unframed = false;
-            }
-        }
-        Effect::Partner(partner) => user.desktop.partner = partner,
-        Effect::Point { thread, cursor } => {
-            user.cursors.select(thread, Some(cursor));
-        }
-        Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
-        Effect::Show(hwnd) => show::reveal(user, hwnd)?,
-        Effect::Hide(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-            window.visible = false;
-            window.update = Region::default();
-            window.erase = false;
-            window.style &= !super::api::WS_VISIBLE;
-            user.desktop.zorder.retain(|entry| *entry != hwnd);
-        }
-        Effect::Press { hwnd, pressed } => {
-            if let Some(control) = user.control_mut(hwnd) {
-                control.pressed = pressed;
-            }
-        }
-        Effect::Toggle(hwnd) => {
-            if let Some(super::control::Kind::CheckBox { checked, .. }) = user.control_mut(hwnd).map(|control| &mut control.kind) {
-                *checked = !*checked;
-            }
-        }
-        Effect::Capture(hwnd) => user.desktop.capture = Some(hwnd),
-        Effect::Release(hwnd) => {
-            if user.desktop.capture == Some(hwnd) {
-                user.desktop.capture = None;
-            }
-        }
-        Effect::Activate(hwnd) => {
-            // 前面へ来る途中で壊されたウィンドウは活性にならない。
-            if !user.windows.contains_key(&hwnd) {
-                return Ok(());
-            }
-            user.desktop.activation.activate(hwnd);
-            user.raise_shown(hwnd);
-        }
-        Effect::ActivateBehind(hwnd) => {
-            user.desktop.activation.activate_behind(hwnd);
-            user.raise_shown(hwnd);
-        }
-        Effect::Foreground => user.desktop.activation.bring_front(),
-        Effect::Deactivate => user.desktop.activation.deactivate(),
-        Effect::Arranged => mouse_move(user, env, 0)?,
-        Effect::Invalidate(hwnd) => {
-            user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
-        }
-        Effect::Validate(hwnd) => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.update = Region::default();
-            }
-        }
-        Effect::BarDrawn { menu, inactive } => {
-            if let Some(entry) = user.menus.get_mut(menu) {
-                entry.bar.inactive = inactive;
-            }
-        }
-        Effect::Shift(hwnd) => {
-            let target = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-            let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
-            let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
-            window.window = target;
-            let client = window.client;
-            let [left, top, right, bottom] = super::rects::offset([client.left, client.top, client.right, client.bottom], dx, dy);
-            window.client = super::Rect { left, top, right, bottom };
-        }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
-        Effect::ExStyle { hwnd, value } => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.ex_style = value;
-            }
-        }
-        Effect::Disabled { hwnd, disabled } => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.style = super::family::disabled_style(window.style, disabled);
-            }
-        }
-    }
-    Ok(())
 }
 
 /// スレッド `thread` の Windows のスレッドの番号が `id` か。

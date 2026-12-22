@@ -70,7 +70,7 @@
 
 ## GetOutlineTextMetricsA と EnumFontsA (guest/outlinetm.ja-golden・guest/enumfonts.ja-golden、808、2026-12-21、体験版 9ecf)
 
-- OUTLINETEXTMETRICA は 212 バイトで、後ろに族・面・様式・全体の名前の NUL で終わる ANSI の文字列が並ぶ (既定のコードページの言語の名前)。寸法は表の値を最も近い画素 (半分は上) にする。太さ 700 は合成で、fsSelection は BOLD。
+- OUTLINETEXTMETRICA は 212 バイトで、後ろに族・面・様式・全体の名前の NUL で終わる ANSI の文字列が並ぶ (既定のコードページの言語の名前)。寸法は表の値を最も近い画素 (半分は 0 から遠い方) にする。太さ 700 は合成で、fsSelection は BOLD。
 - 出力先が小さいとき: 3 バイト以下は OUTLINETEXTMETRICW の大きさの下のバイトを書いてその大きさ、212 バイトまでは文字列の位置を 0 にした初めの部分を書いてその大きさ (otmSize も)、文字列だけが入らなければ otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE (1003)。出力先 NULL は全体の大きさ。NULL の DC は 0 と ERROR_INVALID_HANDLE。
 - EnumFontsA は EnumFontFamiliesA と同じ書体・順・答え。
 
@@ -84,6 +84,23 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 高さが負の DIB を全部の走査線で渡すと、像は上下が逆になる。
 - CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
 - SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。
+
+## W 版の書体と文字の関数 (guest/widefont.ja-golden、808、2026-12-21、体験版 47d8)
+
+高さ 64・幅 32・太さ 100・文字集合 DEFAULT_CHARSET・出力の精度 4・品質 PROOF の「ＭＳ ゴシック」を、色の表が白から黒へ並ぶ 8 ビットの DIB に選んで測った。
+
+- EnumFontFamiliesExW: 文字集合 0x80・0x88・0x86・0 は呼び戻しが一回ずつ。OS/2 に無い 0x86・0x88 も頼んだ文字集合のまま来て、文字集合の名前が CHINESE_GB2312・CHINESE_BIG5 になる。DEFAULT_CHARSET は 0x80・0・0xA1・0xA2・0xBA・0xEE・0xCC の七回。空の名前の答えは測っていない。無い名前は呼ばずに 1。最後のエラーは変えない。
+- GetOutlineTextMetricsW: 構造は 216 バイトで、名前 (ファミリ・全体の名前・形・識別の名前の日本語) が 0xD8 から続く。どの寸法も em の単位の値を拡大した近い整数 (半分は 0 から遠い方)。大文字の高さは em の 1/2、小文字の高さは em の 1/4。212 バイトの出力先には前の 212 バイトを書いて 212 を返し、頭の大きさの語は全体の大きさのまま。最後のエラーは変えない。
+- TextOutW: ClearType を使う設定でも、8 ビットの DIB の画素は文字の色と背景の色の二つだけ。輪郭はフォントの命令 (fpgm・prep・字形の命令) で升目へ合わせてから、画素の真ん中で灯す。背景は送り幅と高さの矩形ちょうどで、最後のエラーは 0。
+- GetCharABCWidthsFloatW: 値は全て整数。字の左端は命令で合わせた輪郭の左端から 1/2 画素を引いて切り上げ、右端は 1/2 画素を足して切り捨て (半分は輪郭の外の側)。灯した画素の端とも、合わせる前の輪郭の端とも一致しない文字がある。最後のエラーは変えない。
+- GetTextExtentPoint32W: 半角は 32、全角は 64、高さは 64。最後のエラーは 0。
+- 921 文字 (ASCII、半角の片仮名、JIS の記号・仮名・ギリシャ・キリル・罫線、第一・第二水準から等間隔の漢字) の画素の要約と幅が全て sake と一致する。
+
+## ダイアログの書体の名前 (guest/fontsubst.golden・textsys.golden・textstrike.golden、808、2026-12-21、体験版 4907)
+
+- MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
+  Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
 
 ## テキスト計測 (gditext.golden で確定)
 
@@ -191,7 +208,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 ## 機械のフォントの埋め込みビットマップの字 (guest/strikes.golden、CI の Windows、2026-12-21、体験版 2037)
 
 - msgothic.ttc の三つの面 (MS Gothic・MS UI Gothic・MS PGothic) は、縦横 7 から 22 画素の同じ埋め込みビットマップ (EBLC・EBDT) を分け合う。その大きさの SHIFTJIS_CHARSET のフォントの TextOutA は、像の点を文字の色でそのまま置く (濃淡は付かない)。
-- 送り幅は hmtx を大きさに合わせて丸めた値、行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
+- 品質 (guest/textstrike.golden の quality、808、2026-12-22、MS UI Gothic・MS Gothic の 10 から 22 画素、体験版 2037 の設定の窓): 0 から 3・5・6 は全て同じビットマップの点。ANTIALIASED (4) は 20 画素まで同じで、21 と 22 画素では違う画素になる (面の gasp が灰色 GASP_DOGRAY を許すのは 21 画素から)。
+- 送り幅 (guest/kanawidth.ja-golden、808、2026-12-22、三つの面の 8 から 32 画素の記号・かな・ギリシャ文字・キリル文字・漢字):
+  - 等幅の面 (MS Gothic) の奇数の大きさでは、全角の送り幅が半角の幅の画素の数の 2 倍 (11 画素で 12。ビットマップの無い 23 画素からも、太字も同じ。guest/textstrike.golden の text と doubles)。他は hmtx を大きさに合わせて丸めた値。
+  - 可変の幅の面は、LTSH の yPels から上の大きさでは hmtx を大きさに合わせて丸めた値 (MS UI Gothic は全ての字の yPels が 1 なので、全ての大きさ)。
+  - yPels より小さい大きさ (MS PGothic のかなの一部) は、ビットマップの像の送り幅 (horiAdvance)。像の無い 23 画素からは、字の命令を実行した送り幅。
+- 行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
 - CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)

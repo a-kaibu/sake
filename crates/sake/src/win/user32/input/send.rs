@@ -9,7 +9,10 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::input::raw::Origin;
+use crate::run::Screen;
+use crate::win::user32::Point;
+use crate::win::user32::input::pointer::{absolute_pixel, unaccelerated};
+use crate::win::user32::input::raw::{Origin, PAGE_GENERIC, USAGE_MOUSE};
 
 /// INPUT の大きさ。
 const INPUT_LEN: u32 = 28;
@@ -24,6 +27,8 @@ const KEYEVENTF_KEYUP: u32 = 0x0002;
 const KEYEVENTF_UNICODE: u32 = 0x0004;
 /// 相対の動き (MOUSEEVENTF_MOVE)。
 const MOUSEEVENTF_MOVE: u32 = 0x0001;
+/// MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE (画面を 65536 に分けた位置への動き)。
+const MOUSEEVENTF_MOVE_TO: u32 = 0x8001;
 /// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
 const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
     (0x0002, Some((Button::Left, true))),
@@ -63,6 +68,8 @@ enum SentInput {
 enum Sent {
     /// 機器と同じ出来事。
     Event(InputEvent),
+    /// 画面の画素への動き (MOUSEEVENTF_ABSOLUTE)。
+    MoveTo(Point),
     /// 注入するときのカーソルからの動き (MOUSEEVENTF_MOVE)。
     MoveBy {
         /// 横。
@@ -93,16 +100,16 @@ const fn sent_input(words: [u32; 7]) -> SentInput {
     }
 }
 
-/// INPUT 一つを出来事にする。
+/// 画面 `screen` の、INPUT 一つを出来事にする。
 ///
 /// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールか 0 でない相対の動きの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
+/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、位置への動きかボタンかホイールか、ポインタの加速を受けない 0 でない相対の動きの一つ以外の MOUSEEVENTF、0 から 65535 でない位置、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
 /// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール、動き)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> Result<Sent, End>)]
-fn input_event(words: [u32; 7]) -> Result<Sent, End> {
+#[flux_rs::spec(fn([u32; 7], Screen) -> Result<Sent, End>)]
+fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     const API: &str = "SendInput";
     match sent_input(words) {
         SentInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
@@ -127,7 +134,14 @@ fn input_event(words: [u32; 7]) -> Result<Sent, End> {
             if time != 0 {
                 return Err(unsupported(API, User32Case::TimedInput));
             }
-            if flags == MOUSEEVENTF_MOVE && (dx, dy) != (0, 0) {
+            if flags == MOUSEEVENTF_MOVE_TO {
+                let (width, height) = screen.size();
+                return match (absolute_pixel(dx, width), absolute_pixel(dy, height)) {
+                    (Some(x), Some(y)) => Ok(Sent::MoveTo(Point { x, y })),
+                    (_, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
+                };
+            }
+            if flags == MOUSEEVENTF_MOVE && (dx, dy) != (0, 0) && (unaccelerated(dx), unaccelerated(dy)) == (dx, dy) {
                 return Ok(Sent::MoveBy { dx, dy });
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
@@ -169,18 +183,22 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         // dwExtraInfo は KEYBDINPUT では 5 語目、MOUSEINPUT では 7 語目にある。
         let [kind, _, _, _, key_extra, _, mouse_extra] = words;
         let extra = if kind == INPUT_KEYBOARD { key_extra } else { mouse_extra };
-        events.push((input_event(words)?, Origin::Sent(extra)));
+        events.push((input_event(words, ctx.dll().desktop.screen)?, Origin::Sent(extra)));
     }
     for (event, origin) in events {
         let (user, _, env) = ctx.parts();
-        let event = match event {
-            Sent::Event(event) => event,
+        match event {
+            Sent::Event(event) => super::inject_event(user, env, event, origin)?,
+            // 位置への動きが届ける生の入力 (MOUSE_MOVE_ABSOLUTE) は Windows で測っていない。
+            Sent::MoveTo(_) if user.raw_inputs.values().any(|devices| devices.0.contains_key(&(PAGE_GENERIC, USAGE_MOUSE))) => {
+                return Err(unsupported(API, User32Case::OtherMouseEvent));
+            }
+            Sent::MoveTo(to) => super::move_to(user, env, to, origin)?,
             Sent::MoveBy { dx, dy } => {
                 let from = user.desktop.cursor;
-                InputEvent::Move { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }
+                super::move_to(user, env, Point { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }, origin)?;
             }
-        };
-        super::inject_event(user, env, event, origin)?;
+        }
     }
     Ok(Reply::Return(count))
 }

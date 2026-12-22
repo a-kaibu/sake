@@ -11,12 +11,14 @@
 #[cfg(kani)]
 mod proofs;
 
+use std::collections::BTreeMap;
+
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::user32::input::SCREEN;
+use crate::run::Screen;
 use crate::win::user32::Rect;
 
 /// 関数の表。
@@ -33,16 +35,17 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// GWL_EXSTYLE。
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 
-/// デスクトップの長方形 (画面の全体、ウィンドウとクライアントで同じ)。
+/// 画面 `screen` のデスクトップの長方形 (画面の全体、ウィンドウとクライアントで同じ)。
 ///
 /// # 契約
 /// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 引数を持たない
-#[flux_rs::sig(fn() -> Rect)]
+/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
+#[flux_rs::sig(fn(Screen) -> Rect)]
 #[must_use]
-pub const fn desktop_rect() -> Rect {
-    Rect { left: 0, top: 0, right: SCREEN.x, bottom: SCREEN.y }
+pub const fn desktop_rect(screen: Screen) -> Rect {
+    let (right, bottom) = screen.size();
+    Rect { left: 0, top: 0, right, bottom }
 }
 
 /// デスクトップの GetWindowLongA の番号 `index` の値。
@@ -72,4 +75,47 @@ pub const fn desktop_long(index: u32) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(DESKTOP))
+}
+
+impl User {
+    /// 画面 `screen` の、クラスもウィンドウも無い状態。
+    ///
+    /// # 契約
+    /// - 後: 画面の大きさのほかは空の状態 @test(the_gui_scenario_matches_windows)
+    ///
+    /// 篩型で絞らない: 画面の種類はどれでも (持つだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(crate::run::Screen) -> User)]
+    pub fn new(screen: crate::run::Screen) -> User {
+        User {
+            local: super::Local::default(),
+            messages: BTreeMap::new(),
+            windows: BTreeMap::new(),
+            raw_inputs: BTreeMap::new(),
+            queues: super::Queues::default(),
+            msgwaits: BTreeMap::new(),
+            sending: BTreeMap::new(),
+            timers: Vec::new(),
+            creating: BTreeMap::new(),
+            dialogs: BTreeMap::new(),
+            openings: BTreeMap::new(),
+            desktop: super::input::Desktop::new(screen),
+            sequences: BTreeMap::new(),
+            dcs: super::paint::Dcs::default(),
+            placing: BTreeMap::new(),
+            cursors: super::cursor::Cursors::default(),
+            accels: super::accel::Accels::default(),
+            menus: super::menu::Menus::default(),
+            enumerations: BTreeMap::new(),
+            ime: super::ime::Switches::default(),
+            quiet: super::peek::Quiet::default(),
+            carets: super::caret::Carets::default(),
+            next_atom: 0,
+            next_hwnd: 0,
+            next_thread_timer: 0,
+            next_order: 0,
+            access: super::accesskeys::AccessKeys::default(),
+            station: super::station::Handed::default(),
+        }
+    }
 }

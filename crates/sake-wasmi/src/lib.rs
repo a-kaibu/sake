@@ -26,7 +26,7 @@ use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::dispatch::{Called, Chain, Engine};
-use sake_guestmem::backing::Backing;
+use sake_guestmem::backing::{Backing, Fast, Filled};
 use sake_wasm::helpers::{self, BadCall};
 use sake_guestmem::region::{BlockRegion, Region, RegionFull, RegionSource};
 /// 読み込んだブロック: module の `run` (呼び出しのたびに名前で引かない)。
@@ -128,6 +128,16 @@ enum Copied {
     Table { space: sake_guestmem::backing::Space, addr: usize, epoch: u64 },
 }
 
+/// `bus` の速い経路の表 (写せるものだけ) と、その全てを写した後の覚え。
+///
+/// # 契約
+/// - 後: `bus` の表が項目の数と領域の先頭の合うものならそれと、その今の内容の覚え。違えば `None` と、何も載っていない表の覚え
+fn shown<B: Backing>(bus: &B) -> (Option<Fast<'_>>, Copied) {
+    let ours = bus.fast().filter(|fast| fast.table.slots() == sake_guestmem::tlb::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
+    let copied = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
+    (ours, copied)
+}
+
 /// wasmi の Store と、その中のゲストのメモリの領域の記憶。
 struct Shared {
     store: Store<()>,
@@ -142,6 +152,9 @@ const WASM_PAGE: u64 = 1 << 16;
 /// 表の写しのバイト数 (`env.guest` の先頭から)。
 const TABLE_BYTES: usize = sake_guestmem::tlb::TLB_WORDS * 4;
 const _: () = assert!(TABLE_BYTES <= 1 << 16, "表の写しは領域の前に収める (REGION_AT)");
+/// 表の一項目のバイト数。
+const ENTRY_BYTES: usize = 12;
+const _: () = assert!(sake_guestmem::tlb::TLB_ENTRY_BYTES == 12, "ENTRY_BYTES は表の一項目と同じ長さ");
 /// 受け渡しの領域のバイト数 ([`abi::SCRATCH_BYTES`])。メモリの import の一度のアクセスはこれを超えない。
 const SCRATCH_LEN: usize = 32;
 const _: () = assert!(abi::SCRATCH_BYTES == 32, "SCRATCH_LEN は受け渡しの領域と同じ長さ");
@@ -485,8 +498,7 @@ impl Wasmi {
     /// - 変える: self.copied, self.shared
     /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
     fn copy_table<B: Backing>(&mut self, bus: &B) -> Result<(), Failure> {
-        let ours = bus.fast().filter(|fast| fast.table.slots() == sake_guestmem::tlb::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
-        let wanted = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
+        let (ours, wanted) = shown(bus);
         if wanted == self.copied {
             return Ok(());
         }
@@ -497,7 +509,7 @@ impl Wasmi {
         if ours.is_some_and(|fast| fast.table.copy_to(out)) {
             self.copied = wanted;
         } else {
-            for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(abi::NEVER_TABLE) {
+            for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(&abi::NEVER_TABLE) {
                 *chunk = word.to_le_bytes();
             }
             self.copied = Copied::Never;
@@ -573,7 +585,7 @@ impl Wasmi {
     ///
     /// # 契約
     /// - 拒む: 表の写しを書けなければ失敗
-    /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを書き直す
+    /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを表と同じにする。写しが載せる前の表と同じで、一つの項目しか変わっていなければ、その項目だけを写す @test(sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same)
     /// - 変える: bus, self.copied, self.shared
     /// - 失敗: 変えうる bus, self.copied — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ (覚えは消えているので、次に写し直す)
     /// - 順序: 表に載せてから写す
@@ -581,8 +593,19 @@ impl Wasmi {
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut B, u32, bool) -> Result<(), Failure>)]
     fn missed<B: Backing>(&mut self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
-        bus.missed(addr, write);
-        self.copy_table(bus)
+        let current = shown(bus).1 == self.copied;
+        let Filled::Only(slot) = bus.missed(addr, write) else { return self.copy_table(bus) };
+        let (Some(fast), wanted) = shown(bus) else { return self.copy_table(bus) };
+        let mut entry = [0; ENTRY_BYTES];
+        if !current || !fast.table.copy_entry(slot, &mut entry) {
+            return self.copy_table(bus);
+        }
+        let at = usize::try_from(slot).ok().and_then(|slot| slot.checked_mul(ENTRY_BYTES)).ok_or(Failure::State)?;
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let Shared { store, guest } = &mut *shared;
+        guest.data_mut(&mut *store).get_mut(at..).and_then(<[u8]>::first_chunk_mut).map(|out| *out = entry).ok_or(Failure::State)?;
+        self.copied = wanted;
+        Ok(())
     }
 
     /// つなぎの表の置いた欄を全て空にする。

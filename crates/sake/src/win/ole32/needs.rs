@@ -7,6 +7,7 @@ use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
 use crate::win::oleaut32::bstr;
 use crate::win::winmm::wasapi;
+use crate::win::quartz::graph;
 
 use super::Ole32;
 
@@ -153,4 +154,20 @@ pub(super) fn find_sound_endpoints(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static s
     let at = ctx.at();
     let (win, env) = ctx.whole();
     wasapi::activate(&mut Ctx::new(win, env, at), api, iid)
+}
+
+/// フィルタグラフを作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+///
+/// # 契約
+/// - 拒む: フィルタグラフが答えない IID なら `None` (何も作らない)。測っていない IID と、作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しいフィルタグラフの `iid` のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(super) fn make_filter_graph(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    graph::activate(&mut Ctx::new(win, env, at), api, iid)
 }

@@ -249,3 +249,35 @@ fn gdi_region_remove() {
     let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(x, y)));
     assert_eq!(above + below + left + right, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
 }
+
+/// システムの色のブラシのハンドルは、番号ごとに違い、標準のオブジェクトの範囲の中にある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_brush_handles() {
+    use super::{FIRST_HANDLE, STOCK_BASE, SYSTEM_BRUSH_BASE, system_brush_handle};
+    let (left, right): (u8, u8) = (kani::any(), kani::any());
+    let handle = system_brush_handle(left).0;
+    assert!(handle >= SYSTEM_BRUSH_BASE && handle < FIRST_HANDLE && SYSTEM_BRUSH_BASE > STOCK_BASE);
+    assert_eq!(handle == system_brush_handle(right).0, left == right);
+}
+
+/// 枠の四つの辺は、幅と高さが 2 以上の矩形で、枠の点をちょうど一度ずつ持つ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_look_edges_do_not_overlap() {
+    let (left, top, width, height): (i32, i32, i32, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    kani::assume(width >= 2 && height >= 2);
+    let (left, top, x, y) = (i64::from(left), i64::from(top), i64::from(x), i64::from(y));
+    let (right, bottom) = (left + i64::from(width), top + i64::from(height));
+    let edges = super::look::edges(super::surface::Area { left, top, right, bottom });
+    let mut holding = 0;
+    for edge in edges {
+        if x >= edge.left && x < edge.right && y >= edge.top && y < edge.bottom {
+            holding += 1;
+        }
+    }
+    let inside = x >= left && x < right && y >= top && y < bottom;
+    let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
+    assert_eq!(holding, u32::from(border));
+}

@@ -1,6 +1,6 @@
 //! 壁時計と時刻の変換 (kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・
 //! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`) と、起動からの時計
-//! (`GetTickCount`・`GetTickCount64`・`QueryPerformanceFrequency`・`QueryPerformanceCounter`)。
+//! (`GetTickCount64`・`QueryPerformanceFrequency`・`QueryPerformanceCounter`)。
 //!
 //! 壁時計はホストが読む ([`crate::host::Clock::wall`])。地方時はホストが渡す UTC からのずれ一つで決め、
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
@@ -18,7 +18,7 @@ use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
 /// 時計の関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 11] = [
     api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
     api!(Kernel32, "GetSystemTime", get_system_time),
     api!(Kernel32, "GetLocalTime", get_local_time),
@@ -27,7 +27,6 @@ pub static APIS: [Api; 12] = [
     api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
     api!(Kernel32, "LocalFileTimeToFileTime", local_file_time_to_file_time),
     api!(Kernel32, "CompareFileTime", compare_file_time),
-    api!(Kernel32, "GetTickCount", get_tick_count),
     api!(Kernel32, "GetTickCount64", get_tick_count64),
     api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
     api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
@@ -344,21 +343,7 @@ fn calendar(ticks: u64) -> [u8; 16] {
     bytes
 }
 
-/// 起動からのミリ秒を、時計の割り込みの格子で数える。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::guests tickcount::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-const fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    let (low, _) = crate::win::calls::return_words_64(tick_count_millis(ctx.now()));
-    Ok(Reply::Return(low))
-}
-
-/// 同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
+/// GetTickCount (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
 ///
 /// # 契約
 /// - 拒む: なし

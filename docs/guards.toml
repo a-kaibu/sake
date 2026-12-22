@@ -95,7 +95,7 @@ tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
 ]
 functions = [
-    "crates/sake-host-native/src/lib.rs storage_root",
+    "crates/sake-host-native/src/program.rs storage_root",
 ]
 
 [[guard]]
@@ -255,10 +255,11 @@ tests = [
     "sake::guests tickcount::any_working_host_matches_windows",
     "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
+    "sake::clockspin every_thread_reads_the_clock_of_its_own_slice",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/clock.rs get_tick_count",
+    "crates/sake/src/win/userland.rs show_clock",
     "crates/sake/src/win/kernel32/clock.rs get_tick_count64",
 ]
 
@@ -968,12 +969,39 @@ functions = [
 ]
 
 [[guard]]
+replaces = "fast-path-entry"
+keeps = "速い経路で外れた頁を表に載せたとき、実行器は写しの変わった項目だけを書き直す (体験版 a3fd は外れるたびに表の全てを写し、6 億命令に 59 秒かかっていた)。表が別の所も変えたときは全てを写す"
+tests = [
+    "sake-wasm::differential fast::a_missed_page_rewrites_only_its_entry",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy",
+]
+functions = [
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+    "crates/sake/src/mem/table.rs Table::fill",
+]
+
+[[guard]]
+replaces = "repeated-moves-at-once"
+keeps = "REP MOVS・REP STOS は、頁の中の続く回を memory.copy・memory.fill で一度に進め、メモリ・レジスタ・命令の数は一回ずつの参照実行器と同じ (体験版 113f は命令の 1 割を超える)"
+tests = [
+    "sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once",
+    "sake-wasm::differential fast::repeated_moves_and_stores_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs bulk",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs copy",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs each",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs fill",
+]
+
+[[guard]]
 replaces = "insert-menu"
-keeps = "InsertMenuItemA は cch を見ず (名前は最初の NUL まで)、無い番号は渡したメニューの最後に足し、メニューの行そのものへは差し込まずに止まる (並べ方を測っていない)。GetMenuStringA は無い項目でも NUL を書く (guest/insertmenu.golden)"
+keeps = "InsertMenuItemA は cch を見ず (名前は最初の NUL まで)、無い番号は渡したメニューの最後に足し、メニューの行そのものへは並べ直さずに足す (guest/formbar.golden)。GetMenuStringA は無い項目でも NUL を書く (guest/insertmenu.golden)"
 tests = [
     "sake::guests insertmenu::any_working_host_matches_windows",
     "sake::guests insertmenu::the_default_host_matches_windows",
-    "sake::insertmenu inserting_into_the_menu_bar_itself_stops",
+    "sake::insertmenu inserting_into_the_menu_bar_itself_succeeds",
 ]
 functions = [
     "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
@@ -1244,15 +1272,18 @@ functions = [
 
 [[guard]]
 replaces = "cold-entries"
-keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、翻訳と同じ区切り (制御を移す命令) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
+keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、持ち上げと同じ区切り (sake-ssa の Extent を両方が使う) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
 tests = [
     "sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated",
     "sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero",
+    "sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start",
+    "sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction",
     "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
     "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
     "sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference",
 ]
 functions = [
+    "crates/sake-ssa/src/lift.rs Extent::take",
     "crates/sake-wasm/src/dispatch.rs Translator::cold",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
     "crates/sake-wasm/src/dispatch.rs Translator::place",

@@ -3,6 +3,7 @@
 //! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
 use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended_spin, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
+use crate::win::cases::Kernel32Case;
 use kome::WaitOutcome;
 
 /// 待つスレッドの数は LockCount の上位 30 ビットの 1 の補数で、下の 2 ビット (持ち主・起こしたスレッドの印) に

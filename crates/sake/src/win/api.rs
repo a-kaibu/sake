@@ -45,6 +45,8 @@ pub enum Dll {
     Advapi32,
     /// Windows Runtime の初期化。
     Combase,
+    /// アプリのモデル (kernel.appcore)。
+    Appcore,
     /// コモンコントロール。
     Comctl32,
     /// Direct3D 11。
@@ -53,6 +55,8 @@ pub enum Dll {
     Ddraw,
     /// D3DX 9 の 35 版。
     D3dx9,
+    /// DirectInput の 7 までの版。
+    Dinput,
     /// DirectInput 8。
     Dinput8,
     /// DirectSound。
@@ -63,6 +67,8 @@ pub enum Dll {
     Gdi32,
     /// 人が触る装置。
     Hid,
+    /// GDI+。
+    Gdiplus,
     /// プロセス・スレッド・メモリ・ファイル。
     Kernel32,
     /// ネットワークの資源。
@@ -73,6 +79,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// DirectShow のフィルタグラフ。
+    Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
     Sake,
     /// 画面の DPI。
@@ -95,6 +103,12 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 文字の種類とグリフ (Uniscribe)。
+    Usp10,
+    /// Direct3D 9。
+    D3d9,
+    /// 音の圧縮の管理。
+    Msacm32,
     /// 端末のセッション。
     Wtsapi32,
     /// 視覚のテーマ。
@@ -103,7 +117,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 36] = [Dll::Advapi32, Dll::Appcore, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -114,21 +128,25 @@ impl Dll {
         match self {
             Dll::Advapi32 => "advapi32",
             Dll::Combase => "combase",
+            Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
             Dll::D3d11 => "d3d11",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
+            Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Dxgi => "dxgi",
             Dll::Gdi32 => "gdi32",
             Dll::Hid => "hid",
+            Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
             Dll::Psapi => "psapi",
+            Dll::Quartz => "quartz",
             Dll::Sake => "sake",
             Dll::Shcore => "shcore",
             Dll::Shell32 => "shell32",
@@ -139,6 +157,9 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Usp10 => "usp10",
+            Dll::D3d9 => "d3d9",
+            Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
         }
@@ -156,21 +177,25 @@ impl Dll {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
             Dll::Combase => &super::combase::TABLES,
+            Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::D3d11 => &super::d3d11::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
+            Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Dxgi => &super::dxgi::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
             Dll::Hid => &super::hid::TABLES,
+            Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
             Dll::Psapi => &super::psapi::TABLES,
+            Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
             Dll::Shcore => &super::shcore::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
@@ -181,6 +206,9 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Usp10 => &super::usp10::TABLES,
+            Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
         }
@@ -498,7 +526,8 @@ mod tests {
             for spelled in [name.to_owned(), name.to_ascii_uppercase(), format!("{name}.dll"), format!("{}.DLL", name.to_ascii_uppercase())] {
                 assert_eq!(Dll::named(&spelled), Some(dll), "{spelled}");
             }
-            assert!(!module(dll).is_empty(), "{name} の関数が表に無い");
+            let interfaces = crate::win::ole32::com::INTERFACES.iter().any(|interface| interface.module == dll);
+            assert!(!module(dll).is_empty() || interfaces, "{name} の関数もインターフェイスも表に無い");
         }
         for other in ["", ".dll", "msvcrt", "kernel32.ocx", "kernel32.dl", "kernel32.dll.dll"] {
             assert_eq!(Dll::named(other), None, "{other}");

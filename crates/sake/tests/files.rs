@@ -453,5 +453,21 @@ mod files {
             files.end(key, by, None, &mut storage);
             prop_assert_eq!(files.get(key).map(sake::svc::files::OpenFile::position), Some(start.saturating_add(by)));
         }
+
+        /// ファイルの時刻は、初めの一度だけ壁時計を読み、その後は実行の時刻の進みを 100 ナノ秒の単位で足す。
+        #[test]
+        fn the_file_clock_reads_the_wall_once(wall in 0..1u64 << 62, times in prop::collection::vec(0..1u64 << 60, 1..8)) {
+            let mut files = Files::default();
+            let mut reads = 0u32;
+            let first = times[0] / 100;
+            for time in &times {
+                let shown = files.stamps().clock(Instant::from_nanos(*time), || {
+                    reads = reads.saturating_add(1);
+                    wall
+                });
+                prop_assert_eq!(shown, wall.wrapping_sub(first).wrapping_add(time / 100));
+            }
+            prop_assert_eq!(reads, 1);
+        }
     }
 }

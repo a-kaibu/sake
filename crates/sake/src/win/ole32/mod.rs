@@ -7,6 +7,7 @@ pub(super) mod coinit;
 pub mod com;
 pub(in crate::win) mod malloc;
 mod propvariant;
+pub(in crate::win) mod shared;
 pub(super) mod stream;
 mod needs;
 pub mod wmi;

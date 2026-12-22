@@ -16,7 +16,7 @@ use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_down, align_up};
+use crate::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up};
 use crate::win::USER_FIRST;
 use crate::win::USER_LAST;
 use crate::win::error::WinError;
@@ -361,6 +361,15 @@ pub enum AllocKind {
     ReserveCommit,
 }
 
+/// 場所を任された確保を、利用者の範囲のどちらの端に近い空きへ置くか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// 最も低い空き。
+    Low,
+    /// 最も高い空き (MEM_TOP_DOWN)。
+    High,
+}
+
 /// 利用者の範囲の確保の出どころ。`VirtualQuery` が Windows と同じ形で答えられるか、`VirtualFree` が
 /// 外してよいかを決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -385,6 +394,8 @@ pub enum Origin {
     DibBits,
     /// DirectDraw の面の画素。
     Surface,
+    /// usp10 の文字の種類の表と SCRIPT_CACHE。
+    ScriptTables,
     /// DirectSound が所有する二次バッファの PCM。
     SoundBuffer,
     /// 写像の見え方 (MapViewOfFile)。
@@ -412,6 +423,7 @@ impl Origin {
             Origin::Image => Shape::Same(MEM_IMAGE),
             Origin::View(_) => Shape::Same(MEM_MAPPED),
             Origin::Surface => Shape::Unsupported(Kernel32Case::AddressInSurfacePixels),
+            Origin::ScriptTables => Shape::Unsupported(Kernel32Case::AddressInScriptTables),
         }
     }
 }
@@ -480,8 +492,8 @@ impl BasicInfo {
 /// 確保の種類の解釈。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// 扱える指定。
-    Valid(AllocKind),
+    /// 扱える指定と、場所を任されたときの探し方。
+    Valid(AllocKind, Side),
     /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
     Invalid,
     /// 対応範囲に無い指定。
@@ -491,21 +503,40 @@ pub enum Kind {
 /// `MEM_*` の値を解釈する。
 ///
 /// # 契約
-/// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱う、特別な指定は扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
+/// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱い、MEM_TOP_DOWN が付けば上から探す。他の特別な指定は扱わない、他は無効) @kani(alloc_kinds_keep_every_bit) @test(sake::guests valloctop::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u32) -> Kind)]
 pub const fn alloc_kind(value: u32) -> Kind {
-    let special = MEM_RESET | MEM_RESET_UNDO | MEM_TOP_DOWN | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
-    if value & special != 0 && value & !(special | MEM_COMMIT | MEM_RESERVE) == 0 {
+    let special = MEM_RESET | MEM_RESET_UNDO | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
+    if value & special != 0 && value & !(special | MEM_TOP_DOWN | MEM_COMMIT | MEM_RESERVE) == 0 {
         return Kind::Unsupported(Kernel32Case::OtherAllocationType);
     }
-    match value {
-        MEM_RESERVE => Kind::Valid(AllocKind::Reserve),
-        MEM_COMMIT => Kind::Valid(AllocKind::Commit),
-        0x3000 => Kind::Valid(AllocKind::ReserveCommit),
+    let side = if value & MEM_TOP_DOWN == 0 { Side::Low } else { Side::High };
+    match value & !MEM_TOP_DOWN {
+        MEM_RESERVE => Kind::Valid(AllocKind::Reserve, side),
+        MEM_COMMIT => Kind::Valid(AllocKind::Commit, side),
+        0x3000 => Kind::Valid(AllocKind::ReserveCommit, side),
         _ => Kind::Invalid,
+    }
+}
+
+/// 空き `[start, end)` の中で、`len` バイトが入る最も高い、確保の粒度に揃った先頭。入らなければ `None`。
+///
+/// # 契約
+/// - 拒む: `先頭 + len <= end` を満たす `start` 以上の 64 KiB の倍数が無ければ `None`
+/// - 後: それを満たす最も大きい先頭 @kani(top_of_gap_is_the_highest_fit)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
+const fn top_of_gap(start: u32, end: u32, len: u32) -> Option<u32> {
+    match end.checked_sub(len) {
+        Some(room) => {
+            let base = align_down(room, GRANULE);
+            if base < start { None } else { Some(base) }
+        }
+        None => None,
     }
 }
 
@@ -588,7 +619,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer | Origin::View(_), .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -607,7 +638,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual | Origin::Image })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer | Origin::View(_), .. })) => {
+            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -629,19 +660,43 @@ impl Windows {
         found.map(|addr| Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))).transpose()
     }
 
-
-    /// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+    /// 利用者の領域のうち、`len` バイトが入る最も高い空きを探す (MEM_TOP_DOWN)。手数はマッピングの数に比例する。
     ///
     /// # 契約
-    /// - 前: `len` はページの倍数 @caller
+    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
+    /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も高い空き。無ければ `None` @test(sake::guests valloctop::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Option<Va>, End>)]
+    fn find_user_top(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
+        const USER_END: u32 = USER_FIRST.wrapping_add(USER_SPAN);
+        let narrow = |addr: kome::GuestAddr| u32::try_from(addr.get()).map_err(|_| state("32 ビットに収まらないマッピング"));
+        let mut highest = None;
+        let mut at = USER_FIRST;
+        while at < USER_END {
+            let (gap_end, next) = match env.kernel.next_mapping(self.core.process, Va::new(at).kome())? {
+                Some(mapping) => (narrow(mapping.range().start())?, narrow(mapping.range().last())?.saturating_add(1)),
+                None => (USER_END, USER_END),
+            };
+            highest = top_of_gap(at, gap_end.min(USER_END), len).or(highest);
+            at = next;
+        }
+        Ok(highest.map(Va::new))
+    }
+
+    /// 利用者の範囲に `len` の読み書きできる確保を取り、`origin` として記録する。
+    ///
+    /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        let len = len.get();
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));
@@ -1025,7 +1080,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
-    /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
+    /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭 (場所を任され MEM_TOP_DOWN なら最も高い空き)。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     ///
@@ -1040,8 +1095,8 @@ impl Windows {
         protect_value: u32,
     ) -> Result<Result<u32, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_ALLOC, case: case.into() });
-        let kind = match alloc_kind(kind) {
-            Kind::Valid(kind) => kind,
+        let (kind, side) = match alloc_kind(kind) {
+            Kind::Valid(kind, side) => (kind, side),
             Kind::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
             Kind::Unsupported(case) => return Err(unsupported(case)),
         };
@@ -1058,7 +1113,7 @@ impl Windows {
         }
         match (kind, addr) {
             (AllocKind::Commit, 0) | (AllocKind::Reserve | AllocKind::ReserveCommit, _) => {
-                self.reserve_region(env, addr, size, page_protect, kind != AllocKind::Reserve)
+                self.reserve_region(env, addr, size, page_protect, kind != AllocKind::Reserve, side)
             }
             (AllocKind::Commit, _) => {
                 let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
@@ -1146,16 +1201,20 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 利用者の範囲の外のアドレス、または予約や確定を戻せなければ `End`
-    /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
+    /// - 後: アドレスが 0 なら `side` の端に最も近い空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Protection, bool) -> Result<Result<u32, WinError>, End>)]
-    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: Protection, commit: bool) -> Result<Result<u32, WinError>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Protection, bool, Side) -> Result<Result<u32, WinError>, End>)]
+    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: Protection, commit: bool, side: Side) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
-            match self.find_user(env, len)? {
+            let found = match side {
+                Side::Low => self.find_user(env, len)?,
+                Side::High => self.find_user_top(env, len)?,
+            };
+            match found {
                 Some(base) => (base.get(), len),
                 None => return Ok(Err(WinError::NOT_ENOUGH_MEMORY)),
             }
@@ -1212,7 +1271,7 @@ impl Windows {
                         Ok(Ok(()))
                     }
                     Some(&Allocation { origin: Origin::View(view), .. }) => Ok(Err(self.free_view(addr, view, addr, true)?)),
-                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }
@@ -1295,12 +1354,14 @@ mod tests {
 
     #[test]
     fn alloc_kinds_accept_only_reserve_and_commit() {
-        assert_eq!(alloc_kind(MEM_RESERVE), Kind::Valid(AllocKind::Reserve));
-        assert_eq!(alloc_kind(MEM_COMMIT), Kind::Valid(AllocKind::Commit));
-        assert_eq!(alloc_kind(MEM_COMMIT | MEM_RESERVE), Kind::Valid(AllocKind::ReserveCommit));
+        assert_eq!(alloc_kind(MEM_RESERVE), Kind::Valid(AllocKind::Reserve, Side::Low));
+        assert_eq!(alloc_kind(MEM_COMMIT), Kind::Valid(AllocKind::Commit, Side::Low));
+        assert_eq!(alloc_kind(MEM_COMMIT | MEM_RESERVE), Kind::Valid(AllocKind::ReserveCommit, Side::Low));
         assert_eq!(alloc_kind(0), Kind::Invalid);
         assert_eq!(alloc_kind(MEM_RELEASE), Kind::Invalid);
-        assert!(matches!(alloc_kind(MEM_RESERVE | MEM_TOP_DOWN), Kind::Unsupported(_)));
+        assert_eq!(alloc_kind(MEM_COMMIT | MEM_TOP_DOWN), Kind::Valid(AllocKind::Commit, Side::High));
+        assert_eq!(alloc_kind(MEM_TOP_DOWN), Kind::Invalid);
+        assert!(matches!(alloc_kind(MEM_RESERVE | MEM_WRITE_WATCH), Kind::Unsupported(_)));
     }
 
     /// 入口の範囲は両端を含み、隣の番地は含まない。

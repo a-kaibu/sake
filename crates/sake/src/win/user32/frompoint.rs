@@ -59,7 +59,7 @@ fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<User>, Point, Option<Hwnd>) -> Result<Reply, End>)]
 fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
-    if !super::monitors::screen().contains(pt.x, pt.y) {
+    if !super::desktop::desktop_rect(ctx.dll().desktop.screen).contains(pt.x, pt.y) {
         return Ok(Reply::Return(0));
     }
     let user = ctx.dll();

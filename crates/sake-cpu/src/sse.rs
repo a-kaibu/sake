@@ -313,6 +313,18 @@ impl Sse {
         self.settle_low(size, dst, result)
     }
 
+    /// CVTDQ2PD: XMM `dst` の二つの倍精度の欄を、符号付きの 32 ビットの整数 `values` (下位から) の値にする。32 ビットの整数は
+    /// 倍精度で常に正確なので、例外は起きず MXCSR は変わらない。
+    ///
+    /// # 契約
+    /// - 後: XMM `dst` の欄 i を `values[i]` と等しい倍精度の値にした @test(sake-ssa::ssa lift::sse_blocks_match_the_reference)
+    /// - 変える: self.xmm
+    #[flux_rs::spec(fn(&mut Self, dst: RegBits, [u32; 2]))]
+    pub fn from_ints(&mut self, dst: RegBits, values: [u32; 2]) {
+        let [low, high] = values.map(|value| u128::from(f64::from(i32::from_ne_bytes(value.to_ne_bytes())).to_bits()));
+        self.set_xmm(dst, low | (high << 64));
+    }
+
     /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 欄 `bits` (大きさ `size`) を符号付きの 32 ビットの整数にする。
     ///
     /// # 契約

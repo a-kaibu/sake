@@ -8,6 +8,7 @@ use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
+use super::msg::Dispatcher;
 use super::retrieve::WM_PAINT;
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect, Window};
@@ -347,7 +348,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
-    let unframed = core::mem::take(&mut window.unframed);
+    let unframed = window.border.painted();
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -498,10 +499,10 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
     let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    let child = !super::family::listed(window.family);
     if !shown {
-        // 見えない子は更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
-        return if child { Ok(Reply::Return(TRUE)) } else { Err(unsupported(API, User32Case::HiddenWindow)) };
+        // 見えないウィンドウは、子も親の無いものも更新の領域を持たない (Windows 実機 guest/ownedtool.golden・vclform.golden の invalidate: TRUE を
+        // 返し、WM_PAINT は来ない)。
+        return Ok(Reply::Return(TRUE));
     }
     if children_shown {
         return Err(unsupported(API, User32Case::InvalidateParentOfChildren));
@@ -543,17 +544,17 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
         return seq::run(ctx, ctx.at().thread, steps, Done::Value(TRUE));
     }
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let then = Then::Painted { hwnd: Hwnd(hwnd), answer: PaintAnswer::Updated };
+    let then = Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Update };
     super::api::send(ctx, Hwnd(hwnd), WM_PAINT, Arg::Value(0), Arg::Value(0), then)
 }
 
-/// WM_PAINT を送った関数の答え。
+/// WM_PAINT を送った者。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PaintAnswer {
-    /// UpdateWindow: TRUE。
-    Updated,
-    /// DispatchMessageA: 手続きの結果。
-    Dispatched,
+pub enum PaintSender {
+    /// UpdateWindow。答えは TRUE。
+    Update,
+    /// 取り出したメッセージを配った者。
+    Dispatch(Dispatcher),
 }
 
 /// WM_PAINT の手続きが戻ったウィンドウに、Windows が消去を送るか。
@@ -571,20 +572,20 @@ pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool 
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `End`
-/// - 後: 見えていて更新の領域と消去が残っていれば WM_ERASEBKGND を送り、消去の答えを覚える。そうでなければ何も送らない。答えは UpdateWindow なら TRUE、DispatchMessageA なら手続きの結果 @test(sake::guests enddisp::the_default_host_matches_windows) @test(sake::guests endstray::the_default_host_matches_windows)
+/// - 後: 見えていて更新の領域と消去が残っていれば WM_ERASEBKGND を送り、消去の答えを覚える。そうでなければ何も送らない。答えは UpdateWindow なら TRUE、DispatchMessageA なら手続きの結果で、ダイアログの輪は次のメッセージへ進む @test(sake::guests enddisp::the_default_host_matches_windows) @test(sake::guests endstray::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 消去の列を積んだ後で止まる
 ///
 /// 篩型で絞らない: 手続きの結果はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, PaintAnswer, u32) -> Result<Reply, End>)]
-pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, answer: PaintAnswer, result: u32) -> Result<Reply, End> {
-    let value = match answer {
-        PaintAnswer::Updated => TRUE,
-        PaintAnswer::Dispatched => result,
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, PaintSender, u32) -> Result<Reply, End>)]
+pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSender, result: u32) -> Result<Reply, End> {
+    let done = match sender {
+        PaintSender::Update => Done::Value(TRUE),
+        PaintSender::Dispatch(Dispatcher::Guest) => Done::Value(result),
+        PaintSender::Dispatch(Dispatcher::Dialog(dialog)) => Done::Modal(dialog),
     };
-    let Some(step) = erase_step(ctx.dll(), hwnd) else { return Ok(Reply::Return(value)) };
     let thread = ctx.at().thread;
-    seq::run(ctx, thread, vec![step], Done::Value(value))
+    seq::run(ctx, thread, erase_step(ctx.dll(), hwnd).into_iter().collect(), done)
 }
 
 /// WM_PAINT の手続きが戻ったウィンドウ `hwnd` に残った消去 ([`erase_left`]) を送る段。

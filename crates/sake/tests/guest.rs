@@ -6,7 +6,7 @@
 mod guest {
     use kome::GuestAddr;
     use proptest::prelude::*;
-    use sake::guest::{Va, align_down, align_up, host_len, le_bytes, len32, len64};
+    use sake::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up, host_len, le_bytes, len32, len64};
 
     proptest! {
         #[test]
@@ -39,6 +39,14 @@ mod guest {
             let down = align_down(value, align);
             prop_assert_eq!(down & align.wrapping_sub(1), 0);
             prop_assert!(down <= value && value.wrapping_sub(down) < align);
+        }
+
+        #[test]
+        fn page_lengths_are_whole_pages(bytes in any::<u32>()) {
+            for (len, unit) in [(PageLen::covering(bytes), PAGE), (PageLen::granules(bytes), GRANULE)] {
+                prop_assert_eq!(len.map(PageLen::get), align_up(bytes.max(1), unit));
+                prop_assert!(len.is_none_or(|len| len.get() != 0 && len.get().is_multiple_of(PAGE)));
+            }
         }
 
         #[test]

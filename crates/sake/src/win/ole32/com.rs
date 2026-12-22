@@ -14,7 +14,7 @@ use kome::Resource;
 use crate::win::api::Api;
 use crate::win::{Env, GateTarget, Windows, state};
 use crate::end::End;
-use crate::guest::{GRANULE, Va};
+use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 68] = [
+pub static INTERFACES: [&Interface; 85] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -117,12 +117,29 @@ pub static INTERFACES: [&Interface; 68] = [
     &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
     &crate::win::winmm::wasapi::vtables::IUNKNOWN,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::d3d9::vtables::IDIRECT3D9,
+    &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
+    &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
+    &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
+    &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
+    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+    &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
     &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8A,
     &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8W,
     &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
+    &crate::win::dinput::vtables::IDIRECTINPUTA,
+    &crate::win::dinput::vtables::IDIRECTINPUTW,
+    &crate::win::dinput::vtables::IDIRECTINPUT_UNKNOWN,
+    &crate::win::dinput::vtables::IDIRECTINPUTDEVICEA,
+    &crate::win::dinput::vtables::IDIRECTINPUTDEVICEW,
+    &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
+    &crate::win::quartz::graph::IGRAPHBUILDER,
+    &crate::win::quartz::graph::IMEDIACONTROL,
+    &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
     &crate::win::d3dx9::vtables::ID3DXBUFFER,
 ];
 
@@ -203,7 +220,7 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let base = match self.allocate(env, GRANULE, crate::win::kernel32::vm::Origin::Com)? {
+        let base = match self.allocate(env, PageLen::GRANULE, crate::win::kernel32::vm::Origin::Com)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };

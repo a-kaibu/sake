@@ -1,6 +1,6 @@
 /*
  * 吉里吉里2 の起動の初めに呼ぶ kernel32 の小さな関数の縦断シナリオ (GlobalMemoryStatus・InterlockedIncrement・
- * InterlockedDecrement・InterlockedExchange・IsDBCSLeadByte・GetLocalTime・GetSystemTime・CompareStringA)。
+ * InterlockedDecrement・InterlockedExchange・InterlockedCompareExchange・IsDBCSLeadByte・GetLocalTime・GetSystemTime・CompareStringA)。
  *
  * - GlobalMemoryStatus: 書く長さ (渡した dwLength に関わらず)、仮想の空間の大きさ、物理と頁ファイルの値、使用率の範囲、
  *   空きが全体を超えないこと。
@@ -30,6 +30,7 @@ IMPORT void WINAPI GlobalMemoryStatus(MEMORY_STATUS *status);
 IMPORT LONG WINAPI InterlockedIncrement(volatile LONG *value);
 IMPORT LONG WINAPI InterlockedDecrement(volatile LONG *value);
 IMPORT LONG WINAPI InterlockedExchange(volatile LONG *target, LONG value);
+IMPORT LONG WINAPI InterlockedCompareExchange(volatile LONG *target, LONG value, LONG comparand);
 IMPORT BOOL WINAPI IsDBCSLeadByte(unsigned char byte);
 IMPORT BOOL WINAPI IsDBCSLeadByteEx(DWORD code_page, unsigned char byte);
 IMPORT void WINAPI GetLocalTime(SYSTEMTIME *time);
@@ -173,6 +174,16 @@ void entry(void) {
     SetLastError(MARK);
     answer = InterlockedExchange(odd, -3);
     interlocked("exchange.odd", answer, *odd);
+    value = 5;
+    SetLastError(MARK);
+    answer = InterlockedCompareExchange(&value, 8, 5);
+    interlocked("compare", answer, value);
+    SetLastError(MARK);
+    answer = InterlockedCompareExchange(&value, 1, 5);
+    interlocked("compare.differs", answer, value);
+    SetLastError(MARK);
+    answer = InterlockedCompareExchange(odd, 7, -3);
+    interlocked("compare.odd", answer, *odd);
 
     SetLastError(MARK);
     for (byte = 0; byte < 256; byte++) {

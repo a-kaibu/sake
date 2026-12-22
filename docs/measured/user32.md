@@ -1,3 +1,8 @@
+## 256 色のカーソルの資源 (guest/cursor8.golden、808、2026-12-21)
+
+- 32x32・8 ビット (256 色の表) の一つだけの組の LoadCursorA は白黒の像と同じ: 最後のエラーを 0 にして共有のハンドルを返し、二度目も同じ。
+  SetCursor と DestroyCursor は最後のエラーを変えず、DestroyCursor の後も同じハンドルが返る。
+
 ## BeginPaint を呼ばない EndPaint と、描き直しを済ませない WM_PAINT (guest/endstray・enddisp.golden、808、2026-12-21、体験版 0b71)
 
 - EndPaint の PAINTSTRUCT の hdc が NULL なら TRUE で、最後のエラーは ERROR_DC_NOT_FOUND (1425)。更新の領域は残り、次の UpdateWindow がまた WM_PAINT を送る。
@@ -33,7 +38,8 @@
 - dmSize が 0x26 までなら成功、0x27 から 0x7B までは縦横の試しが失敗、0x7C から 0xF000 までは同じ答え。0xFFC0 からは
   呼び出しの中でヒープを壊して落ちる (808 と CI の両方)。dmDriverExtra は 0xF000 まで答えを変えない。
 - 体験版 4025 は DEVMODEA をスタックに置いて dmSize を書かずに呼ぶ。DirectDraw の EnumDisplayModes の呼び返しで同じ位置のスタックに残る語は、
-  808 では 0 か 0x20 (dmFields に届かない dmSize) で、どのモードの試しも成功になる。
+  808 では 0 か 0x20 (dmFields に届かない dmSize) で、どのモードの試しも成功になる。呼び返しは EnumDisplayModes の入口より
+  0x280 バイト低い所で呼ばれるので (docs/measured/ddraw.md)、読むのは起動のウィンドウの手続きの残りより下の語になる。
 
 ## ChangeWindowMessageFilter (guest/msgfilter.golden、808、2026-12-21、体験版 c02c)
 
@@ -257,6 +263,15 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 0x1E と 0x34 は両方の準備を済ませる。0x5A と 0x2000 は何も済ませず、最後のエラーも変えない。
 - -1・0x57・0x61 は自分のエラーのまま一般の準備を済ませる。
 
+## メニューの全ての欄と、行の作り直し (guest/formmenu.golden・formbar.golden・vclform.golden、808 で測った手順から位置を動かす呼び出しを除いたもの、2026-12-21、体験版 9ecf)
+
+- InsertMenuItemA の fMask 0x3F は fState の印を付ける。MFT_RADIOCHECK の項目の GetMenuState には 0x200 が足され、サブメニューのある項目には足されない。区切りは渡した番号を残し、名前を捨て、状態は 0x803。
+- 番号のあるサブメニューの項目も GetMenuItemID は -1。番号で探すと、中の項目が先で、後の普通の項目、最後の番号のサブメニューの項目の順に見つかる。
+- RemoveMenu (MF_BYPOSITION) はサブメニューを壊さない。範囲の外と -1 は FALSE で最後のエラーを変えない。NULL は ERROR_INVALID_MENU_HANDLE。
+- 項目の無いメニューは行を作らない。SetMenu で付けるとクライアントは題名の欄のすぐ下から始まり、WM_UAHINITMENU も来ない。
+- ウィンドウのメニューを DestroyMenu で壊すと、GetMenu は壊れたハンドルを返し、行はそのまま残る。DrawMenuBar の WM_UAHINITMENU の答えは 0 になり、最後のエラーが 0 になる。別のメニューに替えると行が消える。
+- WM_NCCREATE の中で SetMenu を呼ぶと、題名の欄の枠の用意が初めに最後のエラーを 0 にする。題名の欄にアイコンの無い WS_EX_TOOLWINDOW のウィンドウには WM_GETICON が来ない。
+
 ## メニューの行のある隠れたポップアップを動かす SetWindowPos(HWND_NOTOPMOST, 旗 0) と、活性の隠れたウィンドウの SW_SHOW (guest/swpmenu.golden、CI、2026-12-21、体験版 4025)
 
 - 初めに最後のエラーが 0 になり、WM_WINDOWPOSCHANGING (旗 0、後ろの窓は他のアプリ)、大きさが変われば WM_NCCALCSIZE (1)、活性でなければ Z 順の WM_WINDOWPOSCHANGING (3) と活性化、長方形が変われば WM_WINDOWPOSCHANGED と WM_UAHINITMENU の順。TRUE、最後のエラーは 0。
@@ -298,6 +313,18 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   進み具合の棒 0。DM_GETDEFID は 0x534B0001 (DC_HASDEFID と番号)。
 - GetDlgItem の無い番号は ERROR_CONTROL_ID_NOT_FOUND (0x58D)。SetDlgItemTextA は子があれば最後のエラーを 0 にする。
 - EndDialog は呼ぶたびに WM_WINDOWPOSCHANGING (旗 0x97、後ろ 0) を送って TRUE、最後のエラーは変えない。
+
+## モーダルのダイアログの表示・クリック・隠れた窓の置き直し (guest/dxmenu.golden・dxclick.golden・dxutwin.golden、808 と CI の Windows、体験版 4907)
+
+- WM_INITDIALOG の後も終わっていないダイアログは、メッセージの列が空になったときに見せる: DM_GETDEFID、WM_CHANGEUISTATE、
+  WM_SHOWWINDOW、WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED の順
+- EndDialog で終わったダイアログを壊すときは、活性でも非活性化もフォーカスを外す知らせも送らない (0x0090・WM_DESTROY・WM_NCDESTROY
+  だけ)。前面 (dxclick) でも前面でなくても (dxmenu) 同じで、SetWindowPos で隠した活性のウィンドウ (swphide) とは違う
+- ボタンの上の左の押しは、ボタンが捕まえて押した見かけになる。中で離すと捕まえを放してから WM_COMMAND (BN_CLICKED) を親へ送る
+- クライアントの大きさを変える旗 0 の SetWindowPos は、隠れた重なるウィンドウへ WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・前面にしない
+  活性化・WM_WINDOWPOSCHANGED (旗 0x100A: 位置は同じ) の中の WM_SIZE の順に送る。大きさが同じなら WM_NCCALCSIZE と
+  WM_WINDOWPOSCHANGED は無い
+- 矢印のカーソルのクラスの窓の WM_SETCURSOR の既定の処理は、クライアント領域でも枠・題名の欄でも矢印を据えて FALSE を返す
 
 ## 一度だけの準備の前置きと枠を変えない拡張の様式 (808、2026-12-20)
 
@@ -389,6 +416,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と壊したウィンドウで 0 と ERROR_INVALID_WINDOW_HANDLE。
 - 名前が空の文字列のクラスの登録は 0 と ERROR_INVALID_NAME (0x7b)。
 
+## 文字の挿入点 (guest/caret.golden、808、2026-12-21、体験版 9ecf)
+
+- 挿入点はスレッドに一つで、位置は壊しても、別のウィンドウへ替えても、大きさが 0 か負でも残る。無いときの SetCaretPos と DestroyCaret は ERROR_ACCESS_DENIED。
+- CreateCaret の NULL のウィンドウは ERROR_INVALID_WINDOW_HANDLE で、前の挿入点は残る。持つウィンドウを壊すと挿入点も無くなり、位置は残る。
+
 ## 日本語版 Windows のメニューの行の文字の幅 (guest/menuchars.ja-golden・menu.ja-golden、808、2026-12-21、体験版 4025・2199)
 
 - 808 のメニューの書体は Yu Gothic UI の 12 ピクセル (SPI_GETNONCLIENTMETRICS の lfMenuFont -12、太さ 400、96 dpi)。CI の Windows の書体と幅が違う文字がある (C・T・m・x・仮名など)。
@@ -419,6 +451,28 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   ある問い合わせでは大きさに 8 (64 ビットの見出しとの差) を足す。足りない大きさは ERROR_INSUFFICIENT_BUFFER で、要る大きさに
   8 を足した値を書く。
 
+## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
+
+- メニューのあるウィンドウを初めて見せる SW_SHOWDEFAULT: 題名の欄のアイコンは WM_NCACTIVATE の既定の処理が、初めの WM_UAHINITMENU の後に尋ねる (見せるところでも。後の様式の変化では尋ねない)。
+- ImmAssociateContext で入力文脈を外したウィンドウは、WM_SETFOCUS で 6 になった最後のエラーが WM_NCPAINT の初めの WM_UAHDRAWMENUITEM まで残る。
+- SetForegroundWindow の答えは前面を奪えるかで変わる (808 は 1、CI は 0。どちらもメッセージは送らない) ので golden に入れない。
+
+- 見える、題名の欄とメニューのあるウィンドウの SetWindowLongA(GWL_STYLE) で WS_POPUP を足す・外す: WM_STYLECHANGING と WM_STYLECHANGED だけを送り、WM_STYLECHANGED の既定の処理が WM_UAHINITMENU を送る。最後のエラーは変えない。
+- SetWindowLongA(GWL_EXSTYLE) で WS_EX_TOPMOST を足しても拡張様式は変わらない。WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値。
+- ChangeDisplaySettingsA (今と同じ大きさ、CDS_FULLSCREEN) は WM_DISPLAYCHANGE (wParam 32) を送って 0、最後のエラーは 0。ChangeDisplaySettingsA(NULL, 0) は何も送らずに 0、最後のエラーは変えない。
+- 見えるウィンドウの MoveWindow で広げると WM_WINDOWPOSCHANGING (0x14)・WM_NCCALCSIZE・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x14)・WM_UAHINITMENU。前のクライアントの画素は残る。同じ長方形なら WM_WINDOWPOSCHANGING だけ。
+- 枠が画面の外にあるウィンドウの DrawMenuBar は WM_NCPAINT も WM_ERASEBKGND も送らず、WM_WINDOWPOSCHANGED の旗は 0x1837。
+
+## 画面の大きさを 1280x720 に替える (guest/screenhd.golden、CI の Windows、2026-12-21)
+
+- ウィンドウの無いプロセスの ChangeDisplaySettingsA は最後のエラーを変えない。一覧に無い大きさは -2。大きさが変わるとカーソルは新しい画面の中央へ動く。
+- GetSystemMetrics・GetDeviceCaps・SPI_GETWORKAREA・画面の長方形は大きさの差だけ動く。他の番号は 1024x768 と同じ。
+
+## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
+
+- ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
+- 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
+
 ## 自分のクラスのダイアログの上のコントロール (guest/bootdlg.golden・ctlpaint.golden、CI の Windows、2026-12-21、体験版 2037)
 
 - 作成: STATIC と BUTTON の子は渡した様式のまま (拡張の様式 0)。プロセスでそのクラスの最初のウィンドウなら最後のエラーが 0 になり、他は変わらない。できた後で親へ WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号)。壊すときも忘れる前に WM_PARENTNOTIFY (WM_DESTROY)。
@@ -426,7 +480,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - DefDlgProcA はダイアログでなくても DLGWINDOWEXTRA (30) の欄のあるクラスで使える。WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY・WM_ACTIVATE は 0。WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送って答えのブラシで塗る。
 - WM_CTLCOLOR* の既定は最後のエラーを変えず、文字 COLOR_WINDOWTEXT、背景は Edit と ListBox (0x133・0x134) が COLOR_WINDOW、他が COLOR_3DFACE で、その色のシステムのブラシ (DeleteObject は TRUE だが消えない)。WM_CTLCOLORSCROLLBAR (0x137) だけは文字 COLOR_3DFACE・背景 COLOR_BTNHIGHLIGHT で点の模様のブラシ (画素は測っていない)。
 - 描く前の DC: STATIC は WM_SETFONT のフォントを選び済み、BUTTON はシステムのフォントのまま、どちらも文字 0・背景 0xFFFFFF・OPAQUE。
-- 絵の寸法は crates/sake/src/win/user32/control/face.rs の説明の通り。チェックボックスの文字の左端は字の幅 6 のフォントで 18、8 のフォントで 19。
+- 絵の寸法は crates/sake/src/win/user32/control/look.rs の説明の通り。チェックボックスの文字の左端は字の幅 6 のフォントで 18、8 のフォントで 19。
 - 最後のエラー: 押しボタンの描き直しの後は 0、チェックボックスは変えない。フォーカスを失うボタンは描き直した上で更新の領域に入る。
 - SetFocus を WM_CREATE の中で隠れた窓の子に置くと、窓は前面にならないまま活性になる (WM_WINDOWPOSCHANGING (旗 3)・WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE)。戻った後の最後のエラーは 6。
 - IsDialogMessageA は宛先が NULL のメッセージ (WM_QUIT) には、窓を壊した後でも 0 で最後のエラーを変えない。
@@ -443,7 +497,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 答えに依らず、まず dmSize を 124、dmDriverExtra を 0 にする (渡した 156 と 4 が、番号の無いときも装置の無いときも変わる)。
 - 装置名は NULL と `\\.\DISPLAY1` (大文字と小文字は区別しない) だけが通る。空・`DISPLAY1`・後ろに空白・モニターの名前・無い番号は FALSE。
-- ENUM_REGISTRY_SETTINGS は今の設定と同じ。0xFFFFFFFD は名前・版・ビット数が無く、大きさと 64 Hz だけの設定 (dmFields 0x580000)。
+- ENUM_REGISTRY_SETTINGS は (画面を切り替えていなければ) 今の設定と同じ。0xFFFFFFFD は名前・版・ビット数が無く、大きさと 64 Hz だけの設定 (dmFields 0x580000)。
 - dmDeviceName は今の設定が CDD、番号の順の設定が cdd で、終端の後ろは書かない。dmSpecVersion と dmDriverVersion は 0x0401。dmPosition から dmFormName の
   先頭の一バイトまでは 0。dmLogPixels は書かない。
 

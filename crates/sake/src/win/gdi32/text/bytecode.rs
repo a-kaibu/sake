@@ -152,7 +152,7 @@ pub(super) struct Machine<'a> {
     scan_type: i64,
     /// グリフの命令を実行しないか (INSTCTRL の選択 1)。
     silent: bool,
-    /// 点と、輪郭ごとの終わりの次の点の番号。
+    /// 点 (輪郭の点、続いて送り幅の始まりと終わりの点) と、輪郭ごとの終わりの次の点の番号。
     knots: Vec<Knot>,
     ends: Vec<usize>,
     /// 残りの命令の数。
@@ -341,7 +341,9 @@ impl<'a> Machine<'a> {
         }
     }
 
-    /// 輪郭 `contours` (em の単位) に大きさを掛け、グリフの命令 `code` を実行した輪郭。
+    /// 輪郭 `contours` と送り幅の両端 `sides` (em の単位の横の座標) に大きさを掛け、グリフの命令 `code` を実行した輪郭。
+    ///
+    /// 送り幅の両端は、輪郭の点の次の二つの点 (OpenType の仕様の phantom points) として命令が動かせる。命令を実行する前に画素の境に丸める。
     ///
     /// # 契約
     /// - 拒む: 知らない命令か、値の足りない命令か、無い点・輪郭・CVT・関数の番号か、溢れがあれば `None`
@@ -349,8 +351,8 @@ impl<'a> Machine<'a> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
-    #[flux_rs::spec(fn(&mut Self, &[Vec<OutlinePoint>], &[u8]) -> Option<Vec<Vec<Point>>>)]
-    pub(super) fn fit(&mut self, contours: &[Vec<OutlinePoint>], code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
+    #[flux_rs::spec(fn(&mut Self, &[Vec<OutlinePoint>], [i64; 2], &[u8]) -> Option<Vec<Vec<Point>>>)]
+    pub(super) fn fit(&mut self, contours: &[Vec<OutlinePoint>], sides: [i64; 2], code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
         let per_pixel = Pair { wide: self.ppem.wide.checked_mul(PIXEL)?, tall: self.ppem.tall.checked_mul(PIXEL)? };
         self.knots.clear();
         self.ends.clear();
@@ -361,6 +363,12 @@ impl<'a> Machine<'a> {
                 self.knots.push(Knot { units, first, now: first, touched: Pair::default(), on: point.on });
             }
             self.ends.push(self.knots.len());
+        }
+        for units in sides {
+            let first = scaled(units, per_pixel.wide, self.upm)?;
+            let now = scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?;
+            let along = |wide: i64| Pair { wide, tall: 0 };
+            self.knots.push(Knot { units: along(units), first: along(first), now: along(now), touched: Pair::default(), on: true });
         }
         if !self.silent {
             let controls = self.controls.clone();
@@ -376,6 +384,19 @@ impl<'a> Machine<'a> {
             from = end;
         }
         Some(fitted)
+    }
+
+    /// 最後に [`Machine::fit`] したグリフの送り幅の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: まだ [`Machine::fit`] していないか、溢れれば `None`
+    /// - 後: 送り幅の両端の今の間隔に最も近い画素の数 @test(the_advance_ends_move_with_the_instructions)
+    ///
+    /// 篩型で絞らない: 引数が無い (点を引くだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<i32>)]
+    pub(super) fn advance(&self) -> Option<i32> {
+        let [.., start, end] = self.knots.as_slice() else { return None };
+        i32::try_from(scaled(end.now.wide.checked_sub(start.now.wide)?, 1, PIXEL)?).ok()
     }
 
     /// 命令の列を終わりまで実行する。

@@ -12,6 +12,8 @@
 
 use std::collections::BTreeMap;
 
+use kome::Instant;
+
 use crate::host::FoldedPath;
 
 /// 一つの名前の時刻 (FILETIME) と番号。
@@ -82,9 +84,30 @@ pub struct Stamps {
     left: BTreeMap<FoldedPath, Left>,
     /// 最後に渡した番号。
     last: u64,
+    /// 実行を始めた時の壁時計 (FILETIME)。初めて時刻が要るときに、壁時計を一度だけ読んで決める。
+    epoch: Option<u64>,
 }
 
+/// FILETIME の単位 (100 ナノ秒) のナノ秒。
+const UNIT_NANOS: u64 = 100;
+
 impl Stamps {
+    /// 実行の時刻 `now` のファイルの時刻 (FILETIME)。
+    ///
+    /// 書くたびにホストの壁時計を読むと、読み書きの多いゲームでホストとの行き来が増える。壁時計は初めの一度だけ読み、その後は実行の
+    /// 時刻の進みを足す。壁時計の読みの揺れで、同じ時刻のものが違う時刻に見えることも無い。
+    ///
+    /// # 契約
+    /// - 後: 初めてなら `wall` を一度だけ呼び、始めた時の壁時計を覚える。答えは、それに `now` の 100 ナノ秒の数を足したもの @test(the_file_clock_reads_the_wall_once)
+    /// - 変える: self.epoch
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
+    #[flux_rs::spec(fn<F>(&mut Self, Instant, F) -> u64)]
+    pub fn clock<F: FnOnce() -> u64>(&mut self, now: Instant, wall: F) -> u64 {
+        let elapsed = now.nanos() / UNIT_NANOS;
+        self.epoch.get_or_insert_with(|| wall().wrapping_sub(elapsed)).wrapping_add(elapsed)
+    }
+
     /// 道筋 `path` の時刻と番号。覚えていなければ `now` に作ったものとして覚える。
     ///
     /// # 契約

@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 61] = [
+static CLOSURES: [(&str, &[&str]); 63] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -47,6 +47,9 @@ static CLOSURES: [(&str, &[&str]); 61] = [
         "crypt32", "dciman32", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase",
         "umpdc", "user32", "win32u",
     ]),
+    ("dinput", &[
+        "advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u", "winmm",
+    ]),
     ("dinput8", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("dnsapi", &["dsparse", "iphlpapi", "msvcrt", "nsi", "rpcrt4", "sechost", "ucrtbase"]),
     ("dsound", &[
@@ -60,6 +63,7 @@ static CLOSURES: [(&str, &[&str]); 61] = [
     ("hid", &["msvcrt"]),
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("iphlpapi", &["ucrtbase"]),
+    ("kernel.appcore", &["msvcrt"]),
     ("mfplat", &["bcryptprimitives", "combase", "msvcp_win", "rpcrt4", "rtworkq", "shcore", "ucrtbase"]),
     ("mpr", &[]),
     ("msacm32", &["ucrtbase"]),

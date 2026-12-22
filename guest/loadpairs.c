@@ -29,9 +29,10 @@ IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
 #define MISSING 0x20000000u
 
 static const char *const NAMES[] = {
-    "advapi32.dll", "combase.dll", "comctl32.dll", "d3d11.dll", "ddraw.dll", "dinput8.dll", "dsound.dll", "dxgi.dll", "gdi32.dll", "hid.dll",
-    "imm32.dll", "kernel32.dll", "mpr.dll", "msvfw32.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll",
-    "user32.dll", "uxtheme.dll", "version.dll", "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
+    "advapi32.dll", "avrt.dll", "combase.dll", "comctl32.dll", "d3d11.dll", "d3d9.dll", "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll",
+    "dxgi.dll", "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll", "kernel.appcore.dll", "kernel32.dll", "mpr.dll", "msacm32.dll", "msvfw32.dll",
+    "ole32.dll", "oleaut32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll", "uxtheme.dll",
+    "version.dll", "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
 };
 
 static void child(char first, char second) {

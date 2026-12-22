@@ -26,8 +26,7 @@ use super::needs::{self, Service};
 use super::Winmm;
 
 /// マルチメディアの時計の関数。
-pub static APIS: [Api; 6] = [
-    api!(Winmm, "timeGetTime", time_get_time),
+pub static APIS: [Api; 5] = [
     api!(Winmm, "timeBeginPeriod", time_begin_period),
     api!(Winmm, "timeEndPeriod", time_end_period),
     api!(Winmm, "timeSetEvent", time_set_event, loads Unmeasured),
@@ -134,15 +133,18 @@ pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 
     due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
-/// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
+/// 実行を始めてからのミリ秒 (winmm の timeGetTime の値)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
+/// - 後: 時刻のミリ秒 (32 ビットで回る) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
-const fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    let [b0, b1, b2, b3, ..] = (ctx.now().nanos() / 1_000_000).to_le_bytes();
-    Ok(Reply::Return(u32::from_le_bytes([b0, b1, b2, b3])))
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
+#[flux_rs::spec(fn(Instant) -> u32)]
+pub(in crate::win) const fn time_millis(now: Instant) -> u32 {
+    let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は

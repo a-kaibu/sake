@@ -3,7 +3,7 @@
 //! sake が作れるクラスは [`Class::of`] の表に並び、作り手は [`super::needs`] が持ち主の DLL から借りる。Windows に
 //! どのクラスが登録されているかは機械ごとに違うので、表に無いクラスは「登録が無い」と答えずに止まる。
 //!
-//! 全て Windows 実機 (guest/comdsound.golden) で測った。
+//! 全て Windows 実機 (guest/comdsound.golden・guest/comgraph.golden) で測った。
 //! - COM を初期化していないスレッドは、クラスに関わらず CO_E_NOTINITIALIZED で出力先を NULL にする。プロセスで最初の
 //!   CoCreateInstance のときだけ最後のエラーを 0 にし、他は変えない。
 //! - 出力先の NULL は E_INVALIDARG で、最後のエラーは変えない。
@@ -55,6 +55,8 @@ pub(in crate::win) enum Class {
     WbemLocator,
     /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
     MMDeviceEnumerator,
+    /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
+    FilterGraph,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -65,6 +67,8 @@ const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4,
 const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
 /// CLSID_MMDeviceEnumerator の 16 バイト。
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
+/// CLSID_FilterGraph の 16 バイト。
+const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
 
 impl Class {
     /// CLSID のクラス。
@@ -81,6 +85,7 @@ impl Class {
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
             CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
+            CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
             _ => None,
         }
     }
@@ -92,9 +97,31 @@ impl Class {
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
-            Class::DirectSound | Class::DirectSound8 => Deed::Unmeasured,
+            Class::DirectSound | Class::DirectSound8 | Class::FilterGraph => Deed::Unmeasured,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
+        }
+    }
+
+    /// 作り手を呼んだ後の最後のエラー。
+    ///
+    /// # 契約
+    /// - 後: フィルタグラフは 0。他は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn error_after(self) -> WinError {
+        match self {
+            Class::DirectSound | Class::DirectSound8 | Class::WbemLocator | Class::MMDeviceEnumerator => WinError::SXS_KEY_NOT_FOUND,
+            Class::FilterGraph => WinError::SUCCESS,
+        }
+    }
+
+    /// 進程内のサーバの集約を断るクラスか。
+    ///
+    /// # 契約
+    /// - 後: DirectSound は真。他は集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn refuses_aggregation(self) -> bool {
+        match self {
+            Class::DirectSound | Class::DirectSound8 => true,
+            Class::FilterGraph | Class::WbemLocator | Class::MMDeviceEnumerator => false,
         }
     }
 }
@@ -217,9 +244,18 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
         Some(refused @ (Refusal::NotRegistered(_) | Refusal::NoAggregation)) => {
+            let error = match refused {
+                Refusal::NotRegistered(error) => error,
+                _ => {
+                    let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+                    if !class.refuses_aggregation() {
+                        return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
+                    }
+                    WinError::SXS_KEY_NOT_FOUND
+                }
+            };
             // クラスを探すまでに載せる DLL は測っていない。
             ctx.parts().1.deeds.mark(Deed::Unmeasured);
-            let error = if let Refusal::NotRegistered(error) = refused { error } else { WinError::SXS_KEY_NOT_FOUND };
             (refused.answer(), 0, Some(error))
         }
         None => {
@@ -230,11 +266,12 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
                 Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
                 Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
+                Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
             };
             ctx.parts().1.deeds.mark(Deed::ClassSearch);
             ctx.parts().1.deeds.mark(class.deed());
             ctx.dll_mut().co_init.loaded_server();
-            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
+            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
         }
     };
     com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;

@@ -9,7 +9,7 @@ use sake_mpeg1::Frame;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, TickCount};
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
@@ -203,7 +203,7 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
 /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Va, End>)]
 pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Va, End> {
-    let reserved = align_up(len, PAGE).ok_or(state("音の区画の大きさ"))?;
+    let reserved = PageLen::covering(len).ok_or(state("音の区画の大きさ"))?;
     let (win, env) = ctx.whole();
     win.allocate(env, reserved, Origin::SoundBuffer)?.map_err(End::Limit)
 }

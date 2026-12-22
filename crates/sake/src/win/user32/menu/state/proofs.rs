@@ -10,7 +10,7 @@ use crate::win::user32::menu::{Item, Target};
 #[kani::proof]
 #[kani::unwind(4)]
 fn menu_item_state_bits() {
-    let (grayed, disabled, checked, picture): (bool, bool, bool, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (grayed, disabled, checked, picture, radio): (bool, bool, bool, bool, bool) = (kani::any(), kani::any(), kani::any(), kani::any(), kani::any());
     let kind: u8 = kani::any();
     let id: u16 = kani::any();
     let target = match kind % 4 {
@@ -21,11 +21,11 @@ fn menu_item_state_bits() {
     };
     let count: usize = kani::any();
     kani::assume(count <= 0x1FF);
-    let entry = Item { checked, grayed, disabled, target, text: Vec::new(), picture, data: 0, measured: false };
+    let entry = Item { checked, grayed, disabled, target, text: Vec::new(), picture, data: 0, radio, measured: false };
     let marks = u32::from(grayed) | u32::from(disabled) << 1 | u32::from(checked) << 3 | u32::from(picture) << 29;
     let got = item_state(&entry, target.submenu().map(|_| count));
     match target {
-        Target::Command(_) => assert_eq!(got, Some(marks)),
+        Target::Command(_) => assert_eq!(got, Some(marks | u32::from(radio) << 9)),
         Target::Separator(_) => assert_eq!(got, Some(marks | 0x800)),
         Target::Popup(_) | Target::Linked { .. } if count <= 0xFF => assert_eq!(got, u32::try_from(count).ok().map(|count| marks | count << 8 | 0x10)),
         Target::Popup(_) | Target::Linked { .. } => assert_eq!(got, None),

@@ -1,6 +1,10 @@
 //! user32 の座標計算。入力の端と、96 DPI の Windows で測った枠の大きさを確かめる。
 
-use super::{Point, Rect, frame, monitors, rects};
+use super::{Point, Rect, desktop, frame, monitors, rects};
+use crate::run::Screen;
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
 const COORDS: [i32; 5] = [i32::MIN, -1, 0, 1, i32::MAX];
 
@@ -115,14 +119,14 @@ fn exhaustive_monitor_edges() {
     };
     for a in corners() {
         let inside = (0..1024).contains(&a.x) && (0..768).contains(&a.y);
-        assert_eq!(monitors::screen().contains(a.x, a.y), inside);
+        assert_eq!(SCREEN.contains(a.x, a.y), inside);
         for b in corners() {
             let rect = Rect { left: a.x, top: a.y, right: b.x, bottom: b.y };
             let overlap = pixels(a.x, b.x, 1024).zip(pixels(a.y, b.y, 768));
             let expected = overlap.map(|((left, right), (top, bottom))| Rect { left, top, right, bottom });
-            assert_eq!(monitors::clipped(rect), expected, "{rect:?}");
+            assert_eq!(monitors::clipped(SCREEN, rect), expected, "{rect:?}");
             let found = if a.x < b.x && a.y < b.y { expected.is_some() } else { inside };
-            assert_eq!(monitors::on_screen(rect), found, "{rect:?}");
+            assert_eq!(monitors::on_screen(SCREEN, rect), found, "{rect:?}");
         }
     }
 }

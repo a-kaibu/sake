@@ -70,6 +70,7 @@ use crate::host::{FoldedPath, HostPath, ListedKind, StorageError};
 use crate::svc::stamps::Stamp;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::stat::file_time;
 
 /// ファイルの検索の関数。
 pub static APIS: [Api; 7] = [
@@ -253,7 +254,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, na
     let dots = [".", ".."].map(|dot| (Wtf8::from(dot), ListedKind::Directory));
     // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
     // のどれも、C:\Windows\*.* と違って一つも返さない)。
-    let now = ctx.env().host.wall().utc;
+    let now = file_time(ctx);
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
     all.extend(dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty())));

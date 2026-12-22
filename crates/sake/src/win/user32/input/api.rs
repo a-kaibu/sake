@@ -14,7 +14,7 @@ use crate::win::user32::User;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
-use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
+use crate::win::user32::menu::WM_UAHINITMENU;
 use crate::win::user32::input::show::show_active;
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
 use crate::win::user32::msg::{post, read_msg};
@@ -34,13 +34,13 @@ const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
-pub(super) const WM_NCPAINT: u32 = 0x0085;
+pub(in crate::win::user32) const WM_SHOWWINDOW: u32 = 0x0018;
+pub(in crate::win::user32) const WM_NCPAINT: u32 = 0x0085;
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
-pub(super) const SWP_SHOW: u32 = 0x0043;
+pub(in crate::win::user32) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
-const SWP_SHOWN: u32 = 0x1000_1843;
+pub(in crate::win::user32) const SWP_SHOWN: u32 = 0x1000_1843;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -158,8 +158,8 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+        Step::FocusBeforePaint(handle),
+        Step::Send(Send { hwnd: handle, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(handle) }),
         Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
@@ -285,7 +285,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     };
     // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
     // (guest/showplain.golden)。
-    let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::Equals(INIT_RESULT) };
+    let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::MenuInit(handle) };
     steps.extend(menu_bar.then_some(Step::Send(menu)));
     // ポップアップの WM_SIZE と WM_MOVE は作ったときに送ってある。重なるウィンドウは、隠れている間に動かして送っていても、
     // 初めて見せるときにもう一度送る (guest/showmoved.golden)。
@@ -331,6 +331,10 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         Place::Behind => (Effect::ActivateBehind(handle), 0),
         Place::Front => (Effect::Activate(handle), 1),
     };
+    let focus = match painted {
+        Painted::Frame => Step::FocusBeforePaint(handle),
+        Painted::Nothing => Step::FocusIfNone(handle),
+    };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
@@ -341,11 +345,11 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
         send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
+        focus,
     ];
     match painted {
         Painted::Frame => steps.extend([
-            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),
             send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         ]),
         Painted::Nothing => {}
@@ -405,34 +409,6 @@ pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, ():
     let active = ctx.dll().desktop.activation.active();
     let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
     Ok(Reply::Return(active_word(active, own)))
-}
-
-/// # 契約
-/// - 拒む: [`input::place_cursor`] の拒むもの
-/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) WM_MOUSEMOVE を積んで TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
-    let (x, y) = (x.cast_signed(), y.cast_signed());
-    let (user, _, env) = ctx.parts();
-    input::place_cursor(user, env, x, y)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
-    let cursor = ctx.dll().desktop.cursor;
-    crate::win::user32::frame::write_point(ctx, point, [cursor.x, cursor.y])
 }
 
 /// # 契約
@@ -501,3 +477,4 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     }
     Ok(Reply::Return(TRUE))
 }
+

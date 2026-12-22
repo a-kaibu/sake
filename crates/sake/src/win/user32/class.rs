@@ -6,11 +6,20 @@ use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
 use super::usage::Usage;
-use super::{Class, ClassEncoding, User};
+use super::{Class, User};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::error::WinError;
+
+/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClassEncoding {
+    /// WNDCLASSA。
+    Ansi,
+    /// WNDCLASSEXW。
+    Wide,
+}
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。
 ///
@@ -372,7 +381,7 @@ mod tests {
 
     #[test]
     fn wide_registration_keeps_one_owner_procedure_and_encoding() {
-        let mut user = User::default();
+        let mut user = User::new(crate::run::Screen::Xga);
         let owner = 0x0040_0000;
         let proc = 0x0040_1040;
         let fields = [48, 0, proc, 0, 0, owner, 0, 0, 0, 0, 0x0040_3020, 0];

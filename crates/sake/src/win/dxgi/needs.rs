@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use crate::end::End;
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::cases::D3d11Case;
@@ -26,7 +26,7 @@ use super::Dxgi;
 /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, u32) -> Result<Option<Va>, End>)]
 pub(in crate::win) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<Option<Va>, End> {
-    let Some(reserved) = align_up(len, PAGE) else {
+    let Some(reserved) = PageLen::covering(len) else {
         return Ok(None);
     };
     let (win, env) = ctx.whole();

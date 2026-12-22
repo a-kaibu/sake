@@ -267,12 +267,12 @@ impl Windows {
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Message { msg, filter } => {
+            Pending::Message { out, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
                 }
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, msg, filter)?;
+                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
@@ -386,10 +386,11 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                let written = self.core.files.resize(key, len, env.host.wall().utc);
+                let now = self.core.file_time(env);
+                let written = self.core.files.resize(key, len, now);
                 super::kernel32::notify::written(&mut self.core, env, written)?;
             }
-            let wrote = matches!(direction, Direction::Write).then(|| env.host.wall().utc);
+            let wrote = matches!(direction, Direction::Write).then(|| self.core.file_time(env));
             self.core.files.end(key, u64::from(done), wrote, env.host);
         }
         Ok(())

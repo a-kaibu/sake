@@ -20,6 +20,7 @@ use sake_wasm::dispatch::Limits;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::Fast;
 use sake_guestmem::backing::FastTable;
+use sake_guestmem::backing::Filled;
 use sake_guestmem::backing::Generation;
 use sake_guestmem::PAGE_BITS;
 use sake_guestmem::backing::Space;
@@ -32,8 +33,8 @@ use super::harness::{CODE, Case, DATA, Jit, Ram, case, eager};
 const END: u32 = sake_harness::END;
 
 /// 試験の表: 項目ごとに読み出しの頁・書き込みの頁・位置の差と、変更の番号 (項目を書き換えられる形で
-/// 貸すたびに進む)。
-struct Table(Vec<[u32; 3]>, u64);
+/// 貸すたびに進む) と、全ての項目を写した回数。
+struct Table(Vec<[u32; 3]>, u64, std::cell::Cell<u32>);
 
 impl Table {
     fn entries_mut(&mut self) -> &mut Vec<[u32; 3]> {
@@ -56,11 +57,20 @@ impl FastTable for Table {
     }
 
     fn copy_to(&self, out: &mut [u8]) -> bool {
+        self.2.set(self.2.get().checked_add(1).unwrap());
         let words: Vec<u8> = self.0.iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
         if words.len() != out.len() {
             return false;
         }
         out.copy_from_slice(&words);
+        true
+    }
+
+    fn copy_entry(&self, slot: u32, out: &mut [u8; 12]) -> bool {
+        let Some(entry) = self.0.get(usize::try_from(slot).unwrap()) else { return false };
+        for (word, chunk) in entry.iter().zip(out.as_chunks_mut::<4>().0) {
+            *chunk = word.to_le_bytes();
+        }
         true
     }
 }
@@ -85,7 +95,7 @@ struct Kept {
 
 impl Kept {
     fn new() -> Kept {
-        Kept { table: Table(vec![[TLB_NEVER; 3]; usize::try_from(TLB_SLOTS).unwrap()], 0), protected: BTreeSet::new() }
+        Kept { table: Table(vec![[TLB_NEVER; 3]; usize::try_from(TLB_SLOTS).unwrap()], 0, std::cell::Cell::new(0)), protected: BTreeSet::new() }
     }
 }
 
@@ -203,14 +213,15 @@ impl Backing for FastRam {
         Some(Fast { table: &self.kept.table, region: self.region.base() })
     }
 
-    fn missed(&mut self, addr: u32, write: bool) {
+    fn missed(&mut self, addr: u32, write: bool) -> Filled {
         let page = addr >> PAGE_BITS;
         let physical = self.physical(page);
-        let Some(at) = Self::position(physical) else { return };
+        let slot = page & (TLB_SLOTS - 1);
+        let Some(at) = Self::position(physical) else { return Filled::Only(slot) };
         let tag = page << PAGE_BITS;
         let addend = u32::try_from(at).unwrap().wrapping_sub(tag);
         let writable = (page >= DATA >> PAGE_BITS || self.ram.code_writable) && !self.kept.protected.contains(&physical);
-        let entry = &mut self.kept.table.entries_mut()[usize::try_from(page & (TLB_SLOTS - 1)).unwrap()];
+        let entry = &mut self.kept.table.entries_mut()[usize::try_from(slot).unwrap()];
         if write {
             if writable {
                 *entry = [tag, tag, addend];
@@ -218,6 +229,7 @@ impl Backing for FastRam {
         } else if entry[0] != tag {
             *entry = [tag, TLB_NEVER, addend];
         }
+        Filled::Only(slot)
     }
 
     fn protect_code(&mut self, page: sake_guestmem::Page) -> bool {
@@ -391,6 +403,43 @@ const SUM: [u8; 24] = [
     0xF4, // hlt
 ];
 
+/// 頁の先頭を読んで書く周 (3 頁)。
+const PAGES: [u8; 23] = [
+    0xBE, 0x00, 0x30, 0x00, 0x00, // mov esi, DATA
+    0xB9, 0x03, 0x00, 0x00, 0x00, // mov ecx, 3
+    0x8B, 0x06, // mov eax, [esi]
+    0x89, 0x06, // mov [esi], eax
+    0x03, 0xF5, // add esi, ebp
+    0x49, // dec ecx
+    0x75, 0xF7, // jnz (mov eax, [esi])
+    0xF4, 0x90, 0x90, 0x90, // hlt
+];
+
+/// 外れた頁を表に載せるたびに実行器の写しを全て書き直さない (体験版 a3fd は外れるたびに 12 KiB を写していた): 3 頁の
+/// 読み出しと書き込みで 6 回外れても、全ての項目を写すのはブロックを呼ぶ前の一度だけ。
+#[test]
+fn a_missed_page_rewrites_only_its_entry() {
+    let (ram, mut cpu) = super::harness::program(&PAGES);
+    cpu.set_reg(sake_cpu::Reg::Ebp, 0x1000);
+    let first = sake_cpu::decode::decode(&PAGES, CODE).unwrap().op;
+    let mut translator = eager();
+    let mut kept = None;
+    for round in 0..2 {
+        // 二度目は、ブロックが翻訳済みで、表は空から始める。
+        if let Some(kept) = &mut kept {
+            let Kept { table, .. } = kept;
+            table.entries_mut().fill([TLB_NEVER; 3]);
+            table.2.set(0);
+        }
+        let case = Case { ram: ram.clone(), cpu, gate: None, budget: 100, first };
+        let counts = compare_counts(0, case, 1, &mut translator, &mut kept).unwrap();
+        assert_eq!((counts.reference, counts.slow), (6, 6));
+        if round == 1 {
+            assert_eq!(kept.as_ref().unwrap().table.2.get(), 1);
+        }
+    }
+}
+
 /// 頁の境を跨いで 2 バイトと 1 バイトを読み書きする周 (32 周、0x3FF0 から 1 バイトずつ進む):
 /// 頁を跨ぐ 2 バイトのアクセス (0x3FFF) は遅い経路を通り、それ以外は当たる。
 const STRADDLE: [u8; 23] = [
@@ -476,6 +525,108 @@ proptest! {
         for _ in 0..2 {
             let compared = compare(seed, case(seed, count, true), seed | 1, &mut translator, &mut kept);
             prop_assert!(compared.is_ok(), "{:?}", compared);
+        }
+    }
+}
+
+/// `code` を CODE に置いて基本の段で訳した最初のブロックの、一度に写す命令と埋める命令の数。
+fn bulk_operators(code: &[u8]) -> (usize, usize) {
+    let (mut ram, _) = super::harness::program(code);
+    let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
+    let block = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE, &head).unwrap();
+    let (mut copies, mut fills) = (0usize, 0usize);
+    for payload in wasmparser::Parser::new(0).parse_all(&block.wasm) {
+        let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        for op in body.get_operators_reader().unwrap() {
+            let op = op.unwrap();
+            copies = copies.checked_add(usize::from(matches!(op, wasmparser::Operator::MemoryCopy { .. }))).unwrap();
+            fills = fills.checked_add(usize::from(matches!(op, wasmparser::Operator::MemoryFill { .. }))).unwrap();
+        }
+    }
+    (copies, fills)
+}
+
+/// REP MOVS・REP STOS はどの幅でも頁の中の続く回を一度に写し (埋め)、繰り返さない形と 16 ビットの番地の形はしない。
+#[test]
+fn repeated_moves_and_stores_are_done_at_once() {
+    for (code, expected) in [
+        (&[0xF3u8, 0xA4][..], (1, 0)),
+        (&[0xF3, 0xA5], (1, 0)),
+        (&[0x66, 0xF3, 0xA5], (1, 0)),
+        (&[0xF3, 0xAA], (0, 1)),
+        (&[0xF3, 0xAB], (0, 1)),
+        (&[0x66, 0xF3, 0xAB], (0, 1)),
+        (&[0xA5], (0, 0)),
+        (&[0xAB], (0, 0)),
+        (&[0x67, 0xF3, 0xA5], (0, 0)),
+        (&[0xF3, 0xAD], (0, 0)),
+    ] {
+        let code = [code, &[0xF4]].concat();
+        assert_eq!(bulk_operators(&code), expected, "{code:x?}");
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 1500, ..ProptestConfig::default() })]
+
+    /// REP MOVS・REP STOS は、まとめて進める経路 (emit/ops/string/bulk.rs) でも一回ずつの参照実行器と等しい: 幅・向き・
+    /// 揃い・頁の境・重なり (別名の頁を通した重なりも)・コードの頁への書き込み・実行量の途中で切れる所を混ぜる。
+    #[test]
+    fn repeated_moves_and_stores_run_the_same(
+        stos in any::<bool>(),
+        width in 0usize..3,
+        down in prop::bool::weighted(0.1),
+        from in 0u32..0x3000,
+        gap in prop_oneof![(-40i32..40).boxed(), (-0x1800i32..0x1800).boxed()],
+        through_alias in any::<bool>(),
+        ecx in prop_oneof![(0u32..12).boxed(), (0u32..3000).boxed()],
+        eax in prop_oneof![any::<u8>().prop_map(|byte| u32::from_le_bytes([byte; 4])).boxed(), any::<u32>().boxed()],
+        budget in prop_oneof![(1u64..40).boxed(), (1u64..4000).boxed()],
+        fill in any::<u64>(),
+    ) {
+        let opcode: &[u8] = match (stos, width) {
+            (false, 0) => &[0xF3, 0xA4],
+            (false, 1) => &[0x66, 0xF3, 0xA5],
+            (false, _) => &[0xF3, 0xA5],
+            (true, 0) => &[0xF3, 0xAA],
+            (true, 1) => &[0x66, 0xF3, 0xAB],
+            (true, _) => &[0xF3, 0xAB],
+        };
+        let mut code = vec![if down { 0xFD } else { 0xFC }];
+        code.extend(opcode);
+        // 二度目は、一度目が表に載せた頁で走る。
+        code.extend([0xBE, 0x00, 0x30, 0x00, 0x00]); // mov esi, DATA
+        code.extend([0xB9, 0x40, 0x00, 0x00, 0x00]); // mov ecx, 64
+        code.extend(opcode);
+        code.push(0xF4);
+        let (mut ram, mut cpu) = super::harness::program(&code);
+        let mut rng = sake_harness::Rng::new(fill);
+        let start = usize::try_from(DATA.checked_sub(CODE).unwrap()).unwrap();
+        for byte in &mut ram.bytes[start..] {
+            *byte = rng.byte();
+        }
+        let source = DATA.wrapping_add(from);
+        cpu.set_reg(sake_cpu::Reg::Esi, source);
+        let target = source.wrapping_add_signed(gap);
+        // 別名の頁 ALIAS は、読む側の頁を写す。
+        let target = if through_alias {
+            ram.mem.alias = Some(sake_harness::Alias { page: super::harness::ALIAS, of: source & !0xFFF });
+            super::harness::ALIAS | (target & 0xFFF)
+        } else {
+            target
+        };
+        cpu.set_reg(sake_cpu::Reg::Edi, target);
+        cpu.set_reg(sake_cpu::Reg::Ecx, ecx);
+        cpu.set_reg(sake_cpu::Reg::Eax, eax);
+        let first = sake_cpu::decode::decode(&code, CODE).unwrap().op;
+        for (make, rounds) in TIERS {
+            let mut translator = make();
+            let mut kept = None;
+            for _ in 0..rounds {
+                let case = Case { ram: ram.clone(), cpu, gate: None, budget, first };
+                let compared = compare(fill, case, 1, &mut translator, &mut kept);
+                prop_assert!(compared.is_ok(), "{:?}", compared);
+            }
         }
     }
 }
