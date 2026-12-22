@@ -63,7 +63,7 @@ static void scene(const char *name, DWORD done) {
         gone("Notify connected", video.sink, &video.face[FILTER]);
         heard();
     }
-    if ((done & PREPARED) != 0) { res("Pause", CALL1(control, 8)); settle(); }
+    if ((done & PREPARED) != 0) { res("Pause", CALL1(control, 8)); settle(); heard(); }
     if ((done & PLAYED) != 0) {
         res("Run", CALL1(control, 7));
         settle();
@@ -92,6 +92,7 @@ void entry(void) {
     scene("---- connected", WITH_SOURCE | CONNECTED);
     scene("---- connected with a clock", WITH_SOURCE | WITH_CLOCK | CONNECTED);
     scene("---- prepared", WITH_SOURCE | CONNECTED | PREPARED);
+    scene("---- prepared, then the movie", WITH_SOURCE | CONNECTED | PREPARED | PLAYED);
     scene("---- after the movie", WITH_SOURCE | CONNECTED | PLAYED);
     scene("---- after the movie with a clock", WITH_SOURCE | WITH_CLOCK | CONNECTED | PLAYED);
     CoUninitialize();
