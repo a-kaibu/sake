@@ -221,3 +221,18 @@ fn fixed3d_depths() {
         assert_eq!((Grain::Sixteen.depth(z), Grain::TwentyFour.depth(z)), (0, 0));
     }
 }
+
+/// 形ごとの点・線・三角形の番号の並び。使わない形は空。
+#[kani::proof]
+#[kani::unwind(74)]
+fn fixed3d_pieces() {
+    let order = [0, 1, 2, 3, 4];
+    assert_eq!(Shape::Points.points(&order), order);
+    assert_eq!(Shape::Lines.edges(&order), [[0, 1], [2, 3]]);
+    assert_eq!(Shape::LineStrip.edges(&order), [[0, 1], [1, 2], [2, 3], [3, 4]]);
+    assert_eq!(Shape::Triangles.faces(&order), [[0, 1, 2]]);
+    assert_eq!(Shape::Strip.faces(&order), [[0, 1, 2], [1, 3, 2], [2, 3, 4]]);
+    assert_eq!(Shape::Fan.faces(&order), [[1, 2, 0], [2, 3, 0], [3, 4, 0]]);
+    assert!(Shape::Fan.faces(&[]).is_empty());
+    assert!(Shape::Fan.points(&order).is_empty() && Shape::Fan.edges(&order).is_empty() && Shape::LineStrip.faces(&order).is_empty());
+}

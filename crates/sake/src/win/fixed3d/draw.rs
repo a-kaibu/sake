@@ -63,6 +63,57 @@ impl Shape {
             Shape::Strip | Shape::Fan => count.saturating_add(2),
         }
     }
+
+    /// 番号の並び `order` の点。
+    ///
+    /// # 契約
+    /// - 後: 点の形なら並びの全て、他は空 @kani(fixed3d_pieces)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self, &[usize]) -> &[usize])]
+    pub(super) const fn points(self, order: &[usize]) -> &[usize] {
+        match self {
+            Shape::Points => order,
+            Shape::Lines | Shape::LineStrip | Shape::Triangles | Shape::Strip | Shape::Fan => &[],
+        }
+    }
+
+    /// 番号の並び `order` の線の両端。
+    ///
+    /// # 契約
+    /// - 後: 線の形なら二つずつか隣どうし、他は空 @kani(fixed3d_pieces)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self, &[usize]) -> Vec<[usize; _]>)]
+    pub(super) fn edges(self, order: &[usize]) -> Vec<[usize; 2]> {
+        match self {
+            Shape::Lines => order.as_chunks::<2>().0.to_vec(),
+            Shape::LineStrip => order.array_windows::<2>().copied().collect(),
+            Shape::Points | Shape::Triangles | Shape::Strip | Shape::Fan => Vec::new(),
+        }
+    }
+
+    /// 番号の並び `order` の三角形の頂点。
+    ///
+    /// # 契約
+    /// - 後: 帯は一つおきに後の二つを入れ替え、扇は初めの頂点を最後に置く。三角形の形でなければ空 @kani(fixed3d_pieces)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self, &[usize]) -> Vec<[usize; _]>)]
+    pub(super) fn faces(self, order: &[usize]) -> Vec<[usize; 3]> {
+        match self {
+            Shape::Triangles => order.as_chunks::<3>().0.to_vec(),
+            Shape::Strip => {
+                let turns = [false, true].into_iter().cycle();
+                order.array_windows::<3>().zip(turns).map(|([a, b, c], odd)| if odd { [*a, *c, *b] } else { [*a, *b, *c] }).collect()
+            }
+            Shape::Fan => {
+                let (hub, rim) = order.split_at(order.len().min(1));
+                hub.iter().flat_map(|hub| rim.array_windows::<2>().map(|[a, b]| [*a, *b, *hub])).collect()
+            }
+            Shape::Points | Shape::Lines | Shape::LineStrip => Vec::new(),
+        }
+    }
 }
 
 /// 描かない向き (D3DCULL)。
@@ -162,39 +213,14 @@ impl Pipeline<'_> {
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
         let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines()), base, window };
-        match shape {
-            Shape::Points => {
-                for vertex in order.iter().filter_map(|index| placed.get(*index)) {
-                    brush.point(target, vertex);
-                }
-            }
-            Shape::Lines => {
-                for ends in order.as_chunks::<2>().0 {
-                    brush.edge(target, &mut placed, *ends);
-                }
-            }
-            Shape::LineStrip => {
-                for ends in order.array_windows::<2>() {
-                    brush.edge(target, &mut placed, *ends);
-                }
-            }
-            Shape::Triangles => {
-                for corners in order.as_chunks::<3>().0 {
-                    brush.face(target, &mut placed, *corners);
-                }
-            }
-            Shape::Strip => {
-                for ([a, b, c], odd) in order.array_windows::<3>().zip([false, true].into_iter().cycle()) {
-                    brush.face(target, &mut placed, if odd { [*a, *c, *b] } else { [*a, *b, *c] });
-                }
-            }
-            Shape::Fan => {
-                if let Some((hub, rim)) = order.split_first() {
-                    for [a, b] in rim.array_windows::<2>() {
-                        brush.face(target, &mut placed, [*a, *b, *hub]);
-                    }
-                }
-            }
+        for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
+            brush.point(target, vertex);
+        }
+        for ends in shape.edges(order) {
+            brush.edge(target, &mut placed, ends);
+        }
+        for corners in shape.faces(order) {
+            brush.face(target, &mut placed, corners);
         }
         Some(())
     }
