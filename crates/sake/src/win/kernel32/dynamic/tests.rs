@@ -25,7 +25,7 @@ fn system32_names_split_like_the_trial() {
     }
 }
 
-/// riched32 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。riched32 を二つ
+/// riched32 と riched20 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。二つ
 /// 読み込んだ一つ目、読み込んでいない DLL、実行ファイルが import する DLL、他の DLL は放せる。
 #[test]
 fn class_dll_release_is_refused_only_where_unmeasured() {
@@ -49,6 +49,8 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
     assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
     modules.insert("riched32".to_owned(), module(0));
     assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
+    assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
+    modules.insert("riched20".to_owned(), module(2));
     assert!(!super::class_dll_release_unmeasured(&modules, "riched20"));
     assert!(!super::loaded_companion(&modules, "riched20"));
 }

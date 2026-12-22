@@ -52,7 +52,7 @@ pub(super) enum Arrangement {
 ///
 /// # 契約
 /// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL でそれに SWP_NOZORDER | SWP_SHOWWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
-/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_arrangement)
+/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_arrangement)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
@@ -108,7 +108,7 @@ fn move_to(siblings: &mut Vec<Hwnd>, hwnd: Hwnd, slot: Slot) {
 /// 親 `parent` の隠れた子 `hwnd` の SetWindowPos。`request` は後ろの窓・x・y・cx・cy・旗。
 ///
 /// # 契約
-/// - 拒む: コントロール、[`arrangement`] の拒む形、見える親の中、並びに無い兄弟の後ろ、見えると印のある子を見せること、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
+/// - 拒む: コントロール、[`arrangement`] の拒む形、見える子の並べ替え、見える親の中の他の形、並びに無い兄弟の後ろ、見えると印のある子を見せること、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
 /// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びを替えるか WS_VISIBLE を立てて、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::super::place::moved_steps`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
@@ -123,7 +123,9 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
     let Some(asked) = arrangement(after, flags).filter(|_| window.role.guest_class()) else { return Err(refused) };
-    if super::super::family::shown(user, parent) {
+    // 見える親の中でも、隠れた子の並びは親が隠れているときと同じに替わる (Windows 実機 guest/childlate.golden)。
+    let on_screen = if matches!(asked, Arrangement::Reorder(_)) { hwnd } else { parent };
+    if super::super::family::shown(user, on_screen) {
         return Err(unsupported(API, User32Case::ChildInShownParent));
     }
     let given = [x, y, cx, cy].map(u32::cast_signed);
