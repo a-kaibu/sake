@@ -250,6 +250,7 @@ cases! {
         NullInstanceSystemImage = "hinst が NULL の系の像",
         NullModuleSystemClass = "NULL のモジュール (システムのクラスを問う)",
         NullWindowProc = "NULL の手続きの CallWindowProcA",
+        CaretWithoutBitmap = "ビットマップでない像の挿入点",
         OtherAppWindowForeground = "他のアプリのウィンドウが前面のとき",
         OtherClassForm = "登録済みの通常の W クラスでない照会",
         OtherClassIndex = "GCL_HICON と GCL_STYLE の他の番号",

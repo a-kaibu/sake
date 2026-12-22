@@ -540,6 +540,7 @@ fn user_class_fields() {
     let field = class_field(index.cast_unsigned());
     assert_eq!(field == Some(ClassField::Icon), index == -14);
     assert_eq!(field == Some(ClassField::Style), index == -26);
+    assert_eq!(field == Some(ClassField::Atom), index == -32);
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }

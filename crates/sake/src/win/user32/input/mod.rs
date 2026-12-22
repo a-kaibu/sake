@@ -156,6 +156,8 @@ pub struct Desktop {
     pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
+    /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
+    pub popups: crate::win::user32::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
@@ -212,6 +214,7 @@ impl Desktop {
             scans: scans::Scans::default(),
             pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
+            popups: crate::win::user32::threadinfo::Popups::default(),
             last_active: None,
             zorder: Vec::new(),
             tracking: None,
@@ -239,7 +242,7 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
+    /// - 変える: self.activation, self.popups, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
         if self.tracking == Some(hwnd) {
@@ -253,6 +256,7 @@ impl Desktop {
         }
         self.lose_active(hwnd);
         self.activation.withdraw(hwnd);
+        self.popups.forget(hwnd);
         if self.last_active == Some(hwnd) {
             self.last_active = None;
         }
@@ -637,7 +641,7 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
-        user.desktop.activation.activate(hwnd);
+        user.activate(hwnd, false);
         let steps = activation_steps(user, hwnd, OTHER_APP_THREAD, Raise::Moved)?;
         deliver(user, env, hwnd, steps)
     } else {

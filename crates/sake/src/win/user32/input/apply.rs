@@ -84,11 +84,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             if !user.windows.contains_key(&hwnd) {
                 return Ok(());
             }
-            user.desktop.activation.activate(hwnd);
+            user.activate(hwnd, false);
             user.raise_shown(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
-            user.desktop.activation.activate_behind(hwnd);
+            user.activate(hwnd, true);
             user.raise_shown(hwnd);
         }
         Effect::Raise(hwnd) => user.raise(hwnd),

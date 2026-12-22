@@ -69,7 +69,7 @@ fn user_child_reorder_edge() {
     }
 }
 
-/// 作成と破棄の知らせは、子から親へ一段ずつ上がり、親の無いウィンドウと WS_EX_NOPARENTNOTIFY の子で止まる。任意の番号と拡張の様式。
+/// 作成と破棄の知らせは子の親だけに届き、親の無いウィンドウと WS_EX_NOPARENTNOTIFY の子は知らせない。任意の番号と拡張の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_child_tells() {

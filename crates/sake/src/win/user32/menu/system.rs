@@ -75,6 +75,8 @@ const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// GCL_STYLE。
 const GCL_STYLE: u32 = (-26i32).cast_unsigned();
+/// GCW_ATOM。
+const GCW_ATOM: u32 = (-32i32).cast_unsigned();
 /// 読み書きを測ったクラスの様式の印 (CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS)。
 const MEASURED_STYLES: u32 = 0x1 | 0x2 | 0x8;
 /// 番号 `id` のシステムメニューの項目 (0 は区切り)。
@@ -288,13 +290,15 @@ pub(in crate::win::user32) enum ClassField {
     Icon,
     /// 様式。
     Style,
+    /// アトム (GCW_ATOM)。
+    Atom,
 }
 
 /// 番号 `index` の指すクラスの欄。
 ///
 /// # 契約
-/// - 拒む: GCL_HICON と GCL_STYLE の他の番号 (Windows で測っていない) は `None`
-/// - 後: GCL_HICON は `Icon`、GCL_STYLE は `Style` @kani(user_class_fields)
+/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号 (Windows で測っていない) は `None`
+/// - 後: GCL_HICON は `Icon`、GCL_STYLE は `Style`、GCW_ATOM は `Atom` @kani(user_class_fields)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<ClassField>)]
@@ -302,6 +306,7 @@ pub(in crate::win::user32) const fn class_field(index: u32) -> Option<ClassField
     match index {
         GCL_HICON => Some(ClassField::Icon),
         GCL_STYLE => Some(ClassField::Style),
+        GCW_ATOM => Some(ClassField::Atom),
         _ => None,
     }
 }
@@ -345,12 +350,13 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
             }
             Ok(Reply::Return(core::mem::replace(&mut class.style, value)))
         }
+        ClassField::Atom => Err(unsupported(API, User32Case::OtherClassIndex)),
     }
 }
 
 /// # 契約
-/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、測っていない印のある様式、無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコンか様式。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
+/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、測っていない印のある様式、無いウィンドウは `Unsupported`
+/// - 後: クラスのアイコンか様式かアトム。最後のエラーは変えない @test(sake::guests infostyle::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -365,6 +371,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
         ClassField::Icon => Ok(Reply::Return(class.icon)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),
         ClassField::Style => Err(unsupported(API, User32Case::UnmeasuredClassStyle)),
+        ClassField::Atom => Ok(Reply::Return(u32::from(atom))),
     }
 }
 

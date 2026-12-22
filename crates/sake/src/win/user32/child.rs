@@ -114,24 +114,20 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
     id << 16 | event & 0xFFFF
 }
 
-/// 親から上への WM_PARENTNOTIFY の段。
+/// 親への WM_PARENTNOTIFY の段 (親の親へは送らない)。
 ///
 /// # 契約
-/// - 後: 子 `child` の親と、その親を [`told`] で辿ったウィンドウの全てに、下から順に、`child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childstyle::the_default_host_matches_windows)
+/// - 拒む: 知らせを受ける親が無ければ `None` ([`told`])
+/// - 後: 子 `child` の親に、`child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childstyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Vec<Step>)]
-fn tell_parents(user: &User, child: Hwnd, event: u32, id: u32) -> Vec<Step> {
-    let mut steps = Vec::new();
-    let mut at = child;
-    while let Some(parent) = user.windows.get(&at).and_then(|window| told(window.family, window.ex_style)) {
-        steps.push(Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0)));
-        at = parent;
-    }
-    steps
+#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Option<Step>)]
+fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
+    let parent = user.windows.get(&child).and_then(|window| told(window.family, window.ex_style))?;
+    Some(Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0)))
 }
 
-/// 家族の位置が `family`、拡張の様式が `ex_style` のウィンドウの WM_PARENTNOTIFY が次に届く親。
+/// 家族の位置が `family`、拡張の様式が `ex_style` のウィンドウの作成と破棄の WM_PARENTNOTIFY を受ける親。
 ///
 /// # 契約
 /// - 拒む: 子でないか、WS_EX_NOPARENTNOTIFY なら `None`
@@ -243,7 +239,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 ///
 /// # 契約
 /// - 拒む: 作成の引数が無ければ内部の不変条件の違反
-/// - 後: 子を生かして作成の引数を忘れ、親から上への WM_PARENTNOTIFY ([`tell_parents`]) と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 後: 子を生かして作成の引数を忘れ、親への WM_PARENTNOTIFY ([`tell_parent`]) と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
 ///
@@ -252,7 +248,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
     ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?.life = Life::Alive;
-    let mut steps = tell_parents(ctx.dll(), hwnd, WM_CREATE, id);
+    let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
         steps.extend(show_steps(ctx.dll(), hwnd, parent)?);
     }
@@ -414,14 +410,14 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 ///
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
-/// - 後: 親から上への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parents`]) と、画面に見えていれば [`conceal_steps`]、見えない親の中の WS_VISIBLE の子なら WM_SHOWWINDOW (0) を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、画面に見えていれば [`conceal_steps`]、見えない親の中の WS_VISIBLE の子なら WM_SHOWWINDOW (0) を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, (Hwnd, u32), u32) -> Result<Reply, End>)]
 pub(super) fn leave(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (parent, id): (Hwnd, u32), done: u32) -> Result<Reply, End> {
-    let mut steps = tell_parents(ctx.dll(), hwnd, WM_DESTROY, id);
+    let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_DESTROY, id));
     if super::family::shown(ctx.dll(), hwnd) {
         steps.extend(conceal_steps(hwnd, parent, spot(ctx.dll(), hwnd)?));
     } else if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {

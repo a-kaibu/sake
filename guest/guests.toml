@@ -3595,3 +3595,15 @@ name = "dlgpoint"
 about = "ダイアログの子の、点の下の子と本当のクラスの名前のゲスト (`guest/dlgpoint.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "threadinfo"
+about = "別のスレッドの GetGUIThreadInfo と、像のある挿入点の長方形のゲスト (`guest/threadinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "deskinfo"
+about = "GetDesktopWindow のウィンドウへの問い合わせのゲスト (`guest/deskinfo.c`)。"
+golden = true
+codepage = 1252

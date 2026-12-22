@@ -4,7 +4,8 @@
 //! - GetWindowInfo は cbSize の欄を書かずに残りの 56 バイトを全て書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを
 //!   ERROR_INVALID_PARAMETER にする。無いウィンドウは何も書かずに ERROR_INVALID_WINDOW_HANDLE で FALSE。
 //! - 枠の幅は様式と拡張の様式だけで決まる ([`borders`])。縁 (WS_EX_CLIENTEDGE) は含まない。
-//! - dwExStyle は、WS_VISIBLE のウィンドウなら GetWindowLongA の値に 0x800 を足したもの。
+//! - dwExStyle は、WS_VISIBLE のウィンドウなら GetWindowLongA の値に 0x800 を、子でなければさらに 0x20000000 を足したもの。
+//! - wCreatorVersion は、実行ファイルのサブシステムの版に関わらず 0x0500 (版 4.0 の実行ファイルでも同じ)。
 //! - RealGetWindowClass は終わりの 0 を含めて入れ物に収まるだけを写し、写した文字の数を返す。大きさが 0 と 1 なら
 //!   ERROR_INSUFFICIENT_BUFFER で 0 で、A 版は大きさが 1 なら終わりの 0 を書き、W 版は書かない。
 
@@ -24,7 +25,7 @@ use crate::win::{Reply, state};
 use super::control::WS_EX_STATICEDGE;
 use super::dialog::WS_EX_DLGMODALFRAME;
 use super::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_THICKFRAME};
-use super::{ClassEncoding, Hwnd, Rect};
+use super::{ClassEncoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
 pub static APIS: [Api; 3] = [
@@ -37,6 +38,8 @@ pub static APIS: [Api; 3] = [
 const INFO_SIZE: u32 = 60;
 /// WS_VISIBLE のウィンドウの dwExStyle に足す印。
 const SHOWN: u32 = 0x0800;
+/// 見える、子でないウィンドウ (デスクトップの合成が描くもの) の dwExStyle に足す印。
+const COMPOSED: u32 = 0x2000_0000;
 /// wCreatorVersion の欄 (上位の 16 ビット)。
 const CREATOR_VERSION: u32 = 0x0500_0000;
 /// WS_ACTIVECAPTION。
@@ -88,7 +91,11 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (u32, u32)) -> Res
     };
     let ([a, b, c, d], [e, f, g, h]) = (words(window.window), words(window.client));
     let border = borders(window.style, window.ex_style);
-    let shown = if window.visible { SHOWN } else { 0 };
+    let shown = match (window.visible, window.family) {
+        (false, _) => 0,
+        (true, Family::Child { .. }) => SHOWN,
+        (true, Family::Top | Family::Owned { .. }) => SHOWN | COMPOSED,
+    };
     let (style, ex_style, atom) = (window.style, window.ex_style | shown, u32::from(window.atom));
     let status = if ctx.dll().desktop.activation.active() == Some(Hwnd(hwnd)) { ACTIVE_CAPTION } else { 0 };
     let size = match ctx.read_or_raise::<u32>(Va::new(info))? {
