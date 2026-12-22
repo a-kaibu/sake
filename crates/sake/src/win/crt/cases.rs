@@ -12,6 +12,7 @@ cases! {
         DaylightSavingZone = "夏時間の規則のある時間帯",
         DeadComponentDocument = "消えた部品の文書",
         DocumentNotOnHglobal = "HGLOBAL の上の流れでない文書",
+        ExceptionSpecification = "例外の指定 (throw(型)) を持つ関数",
         InterfaceOfSite = "測ったサイトが持たないインターフェイスを持つサイト",
         JmpBufWithUnwind = "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
         LeaveByNonOwner = "持っていないスレッドが抜ける",

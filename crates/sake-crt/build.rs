@@ -1,7 +1,7 @@
 //! guest/crt/ の C のランタイムを、i686 の Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
+use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language};
 
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
 /// sakeweb は IE の WebBrowser の部品 (ole32 の CoCreateInstance が使う間だけ読み込む) で、kernel32 と user32 の関数で作る。
@@ -22,7 +22,7 @@ fn build() -> Result<(), String> {
         import_library(&guest.join(format!("{module}.def")), &out.join(format!("{module}.lib")))?;
     }
     for (name, base, sources, imports, entry) in RUNTIMES {
-        let objects = sources.iter().map(|source| compile(&crt, &out, source)).collect::<Result<Vec<_>, _>>()?;
+        let objects = sources.iter().map(|source| compile(&crt, &out, source, Language::C)).collect::<Result<Vec<_>, _>>()?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
         let libs: Vec<_> = imports.iter().chain(&["sake"]).map(|module| out.join(format!("{module}.lib"))).collect();

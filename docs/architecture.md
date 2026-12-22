@@ -46,7 +46,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
 | `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-ssa`、`sake-x64`、`wasm-encoder` |
 | `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-wasm`、`wasmi` |
-| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-jit`、`sake-mac`、`sake-meter`、`sake-ssa`、`sake-wasm` |
+| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-jit`、`sake-linux`、`sake-mac`、`sake-meter`、`sake-ssa`、`sake-wasm` |
 
 <!-- 生成ここまで -->
 

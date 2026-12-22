@@ -133,7 +133,7 @@ pub const RULES: &[Rule] = &[
         id: "guest-seh", kind: crate::Kind::Structure,
         about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼び、登録はスタックに置く",
         check: crate::guest::seh,
-        breaks: &[crate::guest::default_safeseh, crate::guest::direct_unwind, crate::guest::direct_handler, crate::guest::static_registration],
+        breaks: &[crate::guest::default_safeseh, crate::guest::default_try, crate::guest::default_cxx, crate::guest::direct_unwind, crate::guest::direct_handler, crate::guest::static_registration],
     },
     Rule {
         id: "user-queue-writes", kind: crate::Kind::Structure,
@@ -264,6 +264,7 @@ pub const RULES: &[Rule] = &[
     crate::nls_table::RULE,
     crate::crt::RULE,
     crate::crt::EXTENDED_RULE,
+    crate::crt_handlers::RULE,
     crate::meter::RULE,
     crate::cost::RULE,
     crate::hot::RULE,
