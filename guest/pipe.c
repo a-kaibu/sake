@@ -365,6 +365,38 @@ static void waits(void) {
     CloseHandle(r);
     CloseHandle(w);
 
+    /* 途中まで読んだ書き込みの、読んだ分の置き場がすぐ空くか。 */
+    make(&r, &w, 16);
+    do_write("part.write16", w, "0123456789abcdef", 16);
+    do_read("part.read4", r, 4);
+    thread = begin(w, FALSE, 4);
+    if (!finished("part.write4", thread)) {
+        do_peek("part.peek", r, 8);
+        do_read("part.read1", r, 1);
+        if (!finished("part.after1", thread)) {
+            do_read("part.read11", r, 11);
+            finished("part.after11", thread);
+        }
+    }
+    do_peek("part.rest", r, 8);
+    CloseHandle(r);
+    CloseHandle(w);
+
+    make(&r, &w, 16);
+    do_write("pair.write6", w, "012345", 6);
+    do_write("pair.write10", w, "6789abcdef", 10);
+    do_read("pair.read8", r, 8);
+    thread = begin(w, FALSE, 7);
+    if (!finished("pair.write7", thread)) {
+        do_read("pair.read1", r, 1);
+        if (!finished("pair.after1", thread)) {
+            do_read("pair.read7", r, 7);
+            finished("pair.after7", thread);
+        }
+    }
+    CloseHandle(r);
+    CloseHandle(w);
+
     make(&r, &w, 0);
     thread = begin(w, FALSE, 6000);
     if (!finished("big", thread)) {
