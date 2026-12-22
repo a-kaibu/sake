@@ -33,7 +33,7 @@ fn x64_modules_run_the_same_as_the_reference() {
 }
 
 /// 命令の列 `code` と、カウンタ RCX が `rounds` の場合。
-fn program(code: &[u8], rounds: u64) -> Case<Cpu> {
+pub(super) fn program(code: &[u8], rounds: u64) -> Case<Cpu> {
     let mut case = case::<X64>(0);
     case.ram.bytes[..0x100].fill(0xF4);
     case.ram.bytes[..code.len()].copy_from_slice(code);

@@ -10,6 +10,7 @@ use sake_isa::{Addr64, Bus, Gate};
 use sake_ssa::arm64::lift::{lift, reach};
 use sake_ssa::arm64::{self, Arm64, Block, Effect, INPUTS, Input, State, with_words};
 use sake_ssa::ir::Value;
+use sake_ssa::ir::vector::Packed;
 use sake_ssa::isa::{Entry, Isa};
 use sake_ssa::lift::Reach;
 
@@ -24,7 +25,8 @@ const _: () = assert!(abi::slot(Arm64::SLOTS) == 360, "STATE_LEN と同じにす
 
 impl Target for Arm64 {
     type Outs = FilterMap<Zip<<Input as Entry>::All, Repeat<State>>, fn((Input, State)) -> Option<(Input, Value)>>;
-    const SLOTS: u32 = u32::from_le_bytes([INPUTS, 0, 0, 0]);
+    const WORDS: u32 = u32::from_le_bytes([INPUTS, 0, 0, 0]);
+    const SLOTS: u32 = Self::WORDS;
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値
@@ -50,6 +52,10 @@ impl Target for Arm64 {
             }
             Effect::Leave { when } => Act::Leave { when },
         }
+    }
+
+    fn packed(op: Packed) -> Packed {
+        op
     }
 }
 

@@ -126,7 +126,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
     }
 
     /// `cpu` から実行量 `budget` で呼び、返った理由・命令の数・状態・メモリを返す。
-    fn call(&mut self, cpu: &I::Cpu, budget: u64) -> (Code, u64, I::Cpu, Flat) {
+    pub(super) fn call(&mut self, cpu: &I::Cpu, budget: u64) -> (Code, u64, I::Cpu, Flat) {
         self.state.write(&mut self.store, 0, I::encode(cpu, Bases { tlb: 0, region: REGION }).as_ref()).unwrap();
         let code = self.run.call(&mut self.store, budget.cast_signed()).unwrap();
         let code = Code::ALL.into_iter().find(|known| known.number() == code).expect("知っている理由");
