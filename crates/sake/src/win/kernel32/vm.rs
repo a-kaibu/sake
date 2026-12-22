@@ -16,7 +16,7 @@ use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_down, align_up};
+use crate::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up};
 use crate::win::USER_FIRST;
 use crate::win::USER_LAST;
 use crate::win::error::WinError;
@@ -653,18 +653,18 @@ impl Windows {
     }
 
 
-    /// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+    /// 利用者の範囲に `len` の読み書きできる確保を取り、`origin` として記録する。
     ///
     /// # 契約
-    /// - 前: `len` はページの倍数 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        let len = len.get();
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));

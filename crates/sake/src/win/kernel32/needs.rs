@@ -5,7 +5,7 @@
 use kome::{ObjectId, Resource, ThreadId};
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
@@ -133,18 +133,17 @@ pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) 
     ctx.whole().0.gate_address(target)
 }
 
-/// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+/// 利用者の範囲に `len` の読み書きできる確保を取り、`origin` として記録する。
 ///
 /// # 契約
-/// - 前: `len` はページの倍数 @caller
 /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
 /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確定の途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, origin)
 }

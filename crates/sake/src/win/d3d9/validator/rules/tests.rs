@@ -71,8 +71,8 @@ fn the_swizzle_picks_the_read_components() {
 
 #[test]
 fn the_address_word_names_one_component() {
-    assert_eq!([0xB000_0000, 0xB055_0000, 0xB0AA_0000, 0xB0FF_0000].map(address_component), [Some(1), Some(2), Some(4), Some(8)]);
-    assert_eq!([0xB0E4_0000, 0xB000_0001, 0xA000_0000, 0].map(address_component), [None; 4]);
+    assert_eq!([0xB000_0000, 0xB055_0000, 0xB0AA_0000, 0xB0FF_0000].map(address_component), [true; 4]);
+    assert_eq!([0xB0E4_0000, 0xB000_0001, 0xA000_0000, 0].map(address_component), [false; 4]);
 }
 
 /// 決まりに合う列の後の、合わない命令は、どれも `Valid` にならない。

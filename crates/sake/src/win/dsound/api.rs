@@ -11,7 +11,7 @@ use super::version::{Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, buffer8, desc
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
@@ -706,7 +706,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let memory = if primary {
         None
     } else {
-        let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
+        let reserved = PageLen::covering(bytes).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
         let base = super::needs::allocate_sound(ctx, reserved)?;
         Some((base.get(), bytes))
     };

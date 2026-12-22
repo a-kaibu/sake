@@ -378,7 +378,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape
             send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
             send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
             Step::FocusIfNone(handle),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_NOREDRAW | seq::SWP_NOCLIENTMOVE }, Check::Nothing),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_NOMOVE | SWP_NOREDRAW | seq::SWP_NOCLIENTMOVE }, Check::Nothing),
         ],
         HiddenPlace::Activated => vec![
             changing(rect, 0),

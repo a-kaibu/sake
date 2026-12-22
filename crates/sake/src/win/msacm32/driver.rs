@@ -14,6 +14,10 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Msacm32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::state;
+
+#[cfg(kani)]
+mod proofs;
 
 /// 駆動部の関数。
 pub static APIS: [Api; 6] = [
@@ -95,11 +99,26 @@ impl AcmDriver {
     }
 }
 
+/// `first` から [`STEP`] ずつ増える値の `at` 番目。
+///
+/// # 契約
+/// - 拒む: 32 ビットで表せなければ `None`
+/// - 後: [`ordinal`] が `at` を答える値 @kani(acm_handle_ordinals)
+///
+/// 篩型で絞らない: 番号はどの値でも (数えるだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
+const fn numbered(first: u32, at: u32) -> Option<u32> {
+    match at.checked_mul(STEP) {
+        Some(past) => first.checked_add(past),
+        None => None,
+    }
+}
+
 /// `first` から [`STEP`] ずつ増える値 `handle` の番号。
 ///
 /// # 契約
 /// - 拒む: その並びの値でなければ `None`
-/// - 後: 並びの中の番号 @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 後: 並びの中の番号 @kani(acm_handle_ordinals) @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (数えるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<usize>)]
@@ -142,7 +161,7 @@ fn plain(api: &'static str, flags: u32) -> Result<(), End> {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, ()) -> Result<Reply, End>)]
-fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End> {
+const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(VERSION))
 }
 
@@ -181,7 +200,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, next: u
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(NOERROR));
     };
-    let id = FIRST_ID.wrapping_add(place.wrapping_mul(STEP));
+    let id = numbered(FIRST_ID, place).ok_or(state("駆動部の番号"))?;
     let args = vec![Arg::Value(id), Arg::Value(instance), Arg::Value(driver.support())];
     Ok(Reply::Call(Callback { target, args, then: Then::AcmEnum { target, instance, next: next.wrapping_add(1) } }))
 }
@@ -253,7 +272,7 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, 
     let at = ordinal(FIRST_ID, id).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
     let driver = DRIVERS.get(at).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
     let made = ctx.dll().made;
-    let handle = made.checked_mul(STEP).and_then(|past| past.checked_add(FIRST_OPEN)).ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
+    let handle = numbered(FIRST_OPEN, made).ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &handle.to_le_bytes()).or_unsupported(API, Msacm32Case::UnwritableOut)?;
     let state = ctx.dll_mut();
     state.made = made.saturating_add(1);

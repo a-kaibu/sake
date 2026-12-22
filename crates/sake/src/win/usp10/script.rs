@@ -45,9 +45,9 @@ const CACHE_CELL: u32 = 16;
 /// 篩型で絞らない: 表の長さで決まる値 (範囲は usp10_layout_fits が確かめる)
 #[flux_rs::sig(fn() -> (u32, u32))]
 pub(super) const fn layout() -> (u32, u32) {
-    // 225 種類なので 32 ビットに収まる。
-    const COUNT: u32 = SCRIPTS.len() as u32;
-    (COUNT * 4, (COUNT * 12).next_multiple_of(CACHE_CELL))
+    const RECORDS: u32 = SCRIPT_COUNT * 4;
+    const CELLS: u32 = (SCRIPT_COUNT * 12).next_multiple_of(CACHE_CELL);
+    (RECORDS, CELLS)
 }
 
 /// 領域の先頭。最初に要ったときに確保し、文字の種類の表を書く。
@@ -129,7 +129,7 @@ fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (u32, u32))
         put(ctx, API, out, &[base])?;
     }
     if count != 0 {
-        put(ctx, API, count, &[u32::try_from(SCRIPTS.len()).map_err(|_| state("文字の種類の数"))?])?;
+        put(ctx, API, count, &[SCRIPT_COUNT])?;
     }
     Ok(Reply::Return(S_OK))
 }

@@ -72,6 +72,8 @@ pub struct Cursors {
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
     extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
+    /// [`Cursors::extracted`] のうち、題名の欄のあるウィンドウのクラスのアイコンに使ったもの。
+    captioned: BTreeSet<Hcursor>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -204,6 +206,15 @@ impl Cursors {
     #[must_use]
     pub fn is_extracted(&self, handle: Hcursor) -> bool {
         self.extracted.contains_key(&handle)
+    }
+
+    /// ExtractIconA が作ったアイコン `handle` を、題名の欄のあるウィンドウのクラスのアイコンに初めて使うか。使ったと覚える。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::extract_icon`] が振ったハンドルで、これまでこの関数が見ていなければ真。次からは偽 @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 変える: self.captioned
+    pub fn first_caption(&mut self, handle: Hcursor) -> bool {
+        self.extracted.contains_key(&handle) && self.captioned.insert(handle)
     }
 
     /// 次のハンドルを取る。

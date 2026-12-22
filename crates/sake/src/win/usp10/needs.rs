@@ -2,7 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
 use crate::end::End;
-use crate::guest::{GRANULE, Va};
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::text::measured::MeasuredFont;
 use crate::win::kernel32::vm::Origin;
@@ -21,7 +21,7 @@ use super::Usp10;
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<Va, End>)]
 pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
     let (win, env) = ctx.whole();
-    win.allocate(env, GRANULE, Origin::ScriptTables)?.map_err(End::Limit)
+    win.allocate(env, PageLen::GRANULE, Origin::ScriptTables)?.map_err(End::Limit)
 }
 
 /// DC `dc` に選んだ、寸法を全て測ったフォント (gdi32 の選んだ物)。

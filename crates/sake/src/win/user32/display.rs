@@ -2,7 +2,7 @@
 //!
 //! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
-//! 全ての設定を読む。
+//! 全ての設定を読む。装置の名は NULL か `\\.\DISPLAY1` で、レジストリの設定は今の設定と同じ。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -13,6 +13,9 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
+
+#[cfg(kani)]
+mod proofs;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 1] = [
@@ -74,9 +77,24 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     Some((*depth, *size))
 }
 
+/// 番号 `index` の画面の設定: dmFields とビット数と大きさ。
+///
 /// # 契約
-/// - 拒む: NULL 以外の装置名なら `End`
-/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
+/// - 拒む: 今の設定でもレジストリの設定でもなく、[`mode`] に無い番号なら `None`
+/// - 後: 今の設定とレジストリの設定は同じで、他は [`mode`] の設定 @kani(user_display_settings) @test(sake::guests screen::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<(u32, u32, (u32, u32))>)]
+fn settings(index: u32) -> Option<(u32, u32, (u32, u32))> {
+    if matches!(index, ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS) {
+        return Some((CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned())));
+    }
+    mode(index).map(|(bits, size)| (MODE_FIELDS, bits, size))
+}
+
+/// # 契約
+/// - 拒む: 読めないか、ただ一つの画面の名より長い装置名なら `End`
+/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号と、画面の名 (大文字と小文字は同じ) でない装置名は、dmSize と dmDriverExtra だけを書いて FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -85,25 +103,22 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
-    if device != 0 {
-        let name = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(device), DEVICE.len().saturating_add(1)).or_fault()?.map_err(|_| unsupported(API, User32Case::DeviceName))?;
-        if !name.is_some_and(|name| name.eq_ignore_ascii_case(DEVICE)) {
-            return Err(unsupported(API, User32Case::DeviceName));
-        }
-    }
-    let (fields, bits, (width, height)) = if matches!(index, ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS) {
-        (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
+    let named = if device == 0 {
+        true
     } else {
-        match mode(index) {
-            Some((bits, size)) => (MODE_FIELDS, bits, size),
-            None => return Ok(Reply::Return(FALSE)),
-        }
+        let name = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(device), DEVICE.len().saturating_add(1)).or_fault()?.map_err(|_| unsupported(API, User32Case::DeviceName))?;
+        name.ok_or(unsupported(API, User32Case::DeviceName))?.eq_ignore_ascii_case(DEVICE)
+    };
+    let base = Va::new(devmode);
+    let found = if named { settings(index) } else { None };
+    let Some((fields, bits, (width, height))) = found else {
+        let written = abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(DM_SIZE), &DEVMODE_SIZE.to_le_bytes());
+        return Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(FALSE)));
     };
     let bytes = |words: &[u32]| -> Vec<u8> { crate::guest::le_bytes(words) };
     let head = bytes(&[DEVMODE_SIZE, fields]);
     let union = bytes(&[0, 0, 0, 0]);
     let tail = bytes(&[bits, width, height, 0, FREQUENCY]);
-    let base = Va::new(devmode);
     let written = [(DM_SIZE, &head), (DM_POSITION, &union), (DM_BITS, &tail)]
         .into_iter()
         .try_for_each(|(offset, bytes)| abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(offset), bytes));

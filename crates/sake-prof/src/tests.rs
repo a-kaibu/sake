@@ -133,7 +133,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         parse(args("run game.exe --fonts f")),
         Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
     );
-    assert!(matches!(parse(args("run game.exe --input a.txt")), Ok(Command::Run { device: Device::Script(script), .. }) if script == PathBuf::from("a.txt")));
+    assert!(matches!(parse(args("run game.exe --input a.txt")), Ok(Command::Run { device: Device::Script(script), .. }) if script.as_path() == std::path::Path::new("a.txt")));
     assert!(parse(args("run game.exe --bench --input a.txt")).unwrap_err().contains("--input"));
     assert!(parse(args("top a --fonts f")).unwrap_err().contains("--fonts"));
     assert!(parse(args("run game.exe --fonts")).unwrap_err().contains("--fonts の値"));

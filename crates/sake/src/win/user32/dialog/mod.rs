@@ -751,10 +751,11 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             let ask = Send { hwnd, message: control::repaint::WM_CTLCOLORDLG, wparam: Param::Value(wparam), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc: wparam } };
             super::seq::run(ctx, thread, vec![Step::Send(ask)], Done::Value(TRUE))
         }
-        // sake が送る番号 (sake-lint own-procedures): DefWindowProcA の答えのまま。
-        WM_CHANGEUISTATE => super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
-        WM_NCDESTROY => {
-            super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
+        // どちらも sake が送る番号 (sake-lint own-procedures) で、答えは DefWindowProcA のもの。
+        WM_CHANGEUISTATE | WM_NCDESTROY => {
+            if message == WM_NCDESTROY {
+                super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
+            }
             super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))
         }
         _ => super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),

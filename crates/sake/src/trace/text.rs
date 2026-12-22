@@ -689,10 +689,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
 pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
     let mut pending = Pending::default();
     for (line, text) in (1..).zip(text.lines()).filter(|(_, text)| !text.is_empty() && !text.starts_with('#')) {
-        match event(text, line)? {
-            Event::Input { now, event: Some(event) } => pending.add(now, event),
-            _ => return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" }),
-        }
+        let Event::Input { now, event: Some(event) } = event(text, line)? else {
+            return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" });
+        };
+        pending.add(now, event);
     }
     Ok(pending)
 }

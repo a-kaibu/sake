@@ -159,3 +159,18 @@
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## モーダルのダイアログの表示・クリック・隠れた窓の置き直し (guest/dxmenu.golden・dxclick.golden・dxutwin.golden、808 と CI の Windows、体験版 4907)
+
+- WM_INITDIALOG の後も終わっていないダイアログは、メッセージの列が空になったときに見せる: DM_GETDEFID、WM_CHANGEUISTATE、
+  WM_SHOWWINDOW、WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED の順
+- ボタンの上の左の押しは、ボタンが捕まえて押した見かけになる。中で離すと捕まえを放してから WM_COMMAND (BN_CLICKED) を親へ送る
+- クライアントの大きさを変える旗 0 の SetWindowPos は、隠れた重なるウィンドウへ WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・前面にしない
+  活性化・WM_WINDOWPOSCHANGED (旗 0x100A: 位置は同じ) の中の WM_SIZE の順に送る。大きさが同じなら WM_NCCALCSIZE と
+  WM_WINDOWPOSCHANGED は無い
+- 矢印のカーソルのクラスの窓の WM_SETCURSOR の既定の処理は、クライアント領域でも枠・題名の欄でも矢印を据えて FALSE を返す
+
+## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
+
+- ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
+- 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く

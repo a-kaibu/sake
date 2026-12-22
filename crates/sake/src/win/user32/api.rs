@@ -424,8 +424,8 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
 }
 
 /// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
-/// iconadjust・oncepopup・onceadjust・oncemetrics.golden)。IDI_APPLICATION のアイコンのクラスの重なるウィンドウは
-/// ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。共有の資源の
+/// iconadjust・oncepopup・onceadjust・oncemetrics.golden)。IDI_APPLICATION のアイコンのクラスの重なるウィンドウと、
+/// ExtractIconA のアイコンを初めて使うクラスの重なるウィンドウ (guest/dxutwin.golden) は ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。共有の資源の
 /// アイコンとアイコンの無いクラスは準備の他に変えない。
 ///
 /// # 契約
@@ -443,10 +443,9 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, overla
     if !known {
         return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
     }
-    if ctx.dll_mut().metrics.first(api)? {
-        return Ok(Some(WinError::SUCCESS));
-    }
-    Ok((overlapped && (system.is_some() || extracted)).then_some(WinError::INVALID_HANDLE))
+    let prepared = ctx.dll_mut().metrics.first(api)?;
+    let captioned = overlapped && (system.is_some() || ctx.dll_mut().cursors.first_caption(super::cursor::Hcursor(icon)));
+    Ok(if prepared { Some(WinError::SUCCESS) } else { captioned.then_some(WinError::INVALID_HANDLE) })
 }
 
 /// IDI_APPLICATION。

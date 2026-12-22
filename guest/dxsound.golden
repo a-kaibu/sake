@@ -138,5 +138,7 @@ line.id=0xffff0000
 control=0x00000000 error=0x00000057
 control.id=0x00000002
 get=0x00000000 error=0x00000057
+get.handle=0x00000000 error=0x00000057
+get.handle.same=0x00000001
 close=0x00000000 error=0x00000057
 dxsound: end

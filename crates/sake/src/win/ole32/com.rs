@@ -14,7 +14,7 @@ use kome::Resource;
 use crate::win::api::Api;
 use crate::win::{Env, GateTarget, Windows, state};
 use crate::end::End;
-use crate::guest::{GRANULE, Va};
+use crate::guest::{GRANULE, PageLen, Va};
 
 /// 仮想関数の表の一つの位置。
 #[derive(Clone, Copy, Debug)]
@@ -147,7 +147,7 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let base = match self.allocate(env, GRANULE, crate::win::kernel32::vm::Origin::Com)? {
+        let base = match self.allocate(env, PageLen::GRANULE, crate::win::kernel32::vm::Origin::Com)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };

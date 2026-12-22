@@ -673,7 +673,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             }
             Ok(Reply::Return(0))
         }
-        WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
+        WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
@@ -689,7 +689,6 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         }
         super::seq::WM_SETFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_gained(ctx, handle),
         super::seq::WM_KILLFOCUS if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => repaint::focus_lost(ctx, handle),
-        super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す。活性化とカーソルの問いは親へ渡る (Windows 実機 guest/dxclick.golden)。
         super::retrieve::WM_NCHITTEST if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(super::retrieve::HTCLIENT)),
         super::retrieve::WM_NCHITTEST if matches!(kind, Kind::TextStatic | Kind::GroupBox) => Ok(Reply::Return(super::hit::HTTRANSPARENT)),

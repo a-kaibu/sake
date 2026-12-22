@@ -291,3 +291,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## InterlockedCompareExchange (guest/krkrboot.golden、CI の Windows)
+
+- 前の値が比べる値と同じなら新しい値を書き、いつも前の値を返す。4 の倍数でない番地も同じ。最後のエラーは変えない

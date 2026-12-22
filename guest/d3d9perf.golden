@@ -216,6 +216,27 @@ wide_vs20
  instruction=0x00000000
  instruction=0x00000000
  end=0x80004005
+indexed_vs20
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+unwritten_a0_vs20
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
 last_constant_vs
  begin=0x00000000
  instruction=0x00000000

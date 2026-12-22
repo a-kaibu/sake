@@ -232,7 +232,7 @@ impl Validator {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     let kind = Kind::Validator(Box::new(Validator { report: 0, context: 0, phase: Phase::Fresh }));
-    Ok(Reply::Return(new_object(ctx, &super::vtables::IDIRECT3DSHADERVALIDATOR9, 1, kind)?))
+    Ok(Reply::Return(new_object(ctx, 1, kind)?))
 }
 
 /// 検査の一段 `step` を行って答える。
@@ -283,7 +283,7 @@ pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, 
     let count = usize::try_from(count.min(MOST_WORDS)).map_err(|_| unsupported(API, D3d9Case::ShaderRule))?;
     let mut bytes = vec![0; count.saturating_mul(4)];
     abi::read_into(ctx.process(), ctx.env(), Va::new(from), &mut bytes).or_unsupported(API, D3d9Case::UnreadableArgs)?;
-    let words: Vec<u32> = bytes.chunks_exact(4).filter_map(|chunk| chunk.first_chunk()).map(|chunk| u32::from_le_bytes(*chunk)).collect();
+    let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
     step(ctx, API, this, |validator| validator.instruction((file, line), &words))
 }
 

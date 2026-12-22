@@ -4,7 +4,7 @@
 use core::ops::Range;
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::file::{Started, Unstarted};
@@ -25,8 +25,8 @@ use super::surface::Layout;
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Va, End>)]
-pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: u32) -> Result<Va, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, PageLen) -> Result<Va, End>)]
+pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: PageLen) -> Result<Va, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, Origin::DibBits)?.map_err(End::Limit)
 }

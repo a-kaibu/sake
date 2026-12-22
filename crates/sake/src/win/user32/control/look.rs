@@ -17,6 +17,7 @@ use crate::win::gdi32::surface::{Area, Rgb};
 use crate::win::user32::syscolor::{Color, rgb};
 
 use super::SM_CXVSCROLL;
+use super::button::Shown;
 
 /// 描くコントロールの種類と状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,12 +33,8 @@ pub enum Look {
     },
     /// チェック ボックス。
     Check {
-        /// 印があるか。
-        checked: bool,
-        /// 押されて見えるか。
-        pressed: bool,
-        /// フォーカスがあるか。
-        focused: bool,
+        /// 印・押された見かけ・フォーカス。
+        shown: Shown,
         /// 使えるか。
         enabled: bool,
         /// 文字の左端 ([`check_text`])。
@@ -233,7 +230,7 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
         edge(ops, body, Color::Hilight3d, Color::DarkShadow3d);
         edge(ops, nested(body, 1), Color::Light3d, Color::Shadow3d);
     }
-    let shift = if pressed { 1 } else { 0 };
+    let shift = i64::from(pressed);
     let at = (middle(whole.right, label.size.width).saturating_add(shift), middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)).saturating_add(shift));
     write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
     if focused {
@@ -248,8 +245,9 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
 /// - 変える: ops
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool, bool, i64))]
-fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, checked: bool, pressed: bool, focused: bool, enabled: bool, left: i64) {
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, Shown, bool, i64))]
+fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, shown: Shown, enabled: bool, left: i64) {
+    let Shown { checked, pressed, focused } = shown;
     ops.push(Op::Brush(whole, paints.brush));
     let top = middle(whole.bottom, BOX);
     let frame = Area { left: 0, top, right: BOX, bottom: top.saturating_add(BOX) };
@@ -257,7 +255,7 @@ fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, chec
     ops.push(Op::Fill(frame, rgb(inside)));
     edge(ops, frame, Color::Shadow3d, Color::Hilight3d);
     edge(ops, nested(frame, 1), Color::DarkShadow3d, Color::Light3d);
-    if checked {
+    if checked == Some(true) {
         let ink = if enabled { Color::WindowText } else { Color::Shadow3d };
         for (from, to, row) in MARK {
             let top = top.saturating_add(row);
@@ -345,7 +343,7 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
     let mut ops = Vec::new();
     match look {
         Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
-        Look::Check { checked, pressed, focused, enabled, left } => check_box(&mut ops, whole, label, paints, checked, pressed, focused, enabled, left),
+        Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text => {
             ops.push(Op::Brush(whole, paints.brush));

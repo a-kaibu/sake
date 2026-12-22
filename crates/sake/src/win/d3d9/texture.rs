@@ -172,7 +172,7 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, 
         return Ok(Reply::Return(INVALIDCALL));
     };
     let (memory, levels) = build_levels(ctx, &shapes)?;
-    let made = new_child(ctx, API, this, &super::vtables::IDIRECT3DTEXTURE9, Kind::Texture(Texture { device: this, memory, levels }))?;
+    let made = new_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels }))?;
     put_words(ctx, API, out, &[made])?;
     Ok(Reply::Return(D3D_OK))
 }
@@ -243,15 +243,14 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
         put_words(ctx, API, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let surface = match known {
-        Some(surface) => surface,
-        None => {
-            let made = new_object(ctx, &super::vtables::IDIRECT3DSURFACE9, 0, Kind::Surface(Surface::Level { texture: this, level }))?;
-            if let Some(level) = ctx.dll_mut().texture_mut(API, this)?.levels.get_mut(level) {
-                level.surface = Some(made);
-            }
-            made
+    let surface = if let Some(surface) = known {
+        surface
+    } else {
+        let made = new_object(ctx, 0, Kind::Surface(Surface::Level { texture: this, level }))?;
+        if let Some(level) = ctx.dll_mut().texture_mut(API, this)?.levels.get_mut(level) {
+            level.surface = Some(made);
         }
+        made
     };
     retain(ctx.dll_mut(), API, surface)?;
     put_words(ctx, API, out, &[surface])?;

@@ -12,6 +12,7 @@ use super::device::Device;
 use super::image::Image;
 use super::texture::Texture;
 use super::validator::Validator;
+use super::vtables;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -20,6 +21,9 @@ use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::Interface;
 use crate::win::state;
+
+#[cfg(kani)]
+mod proofs;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -98,6 +102,61 @@ pub(super) enum Kind {
         /// 装置のオブジェクト。
         device: u32,
     },
+}
+
+impl Kind {
+    /// この種類のオブジェクトの関数の表。作る所は表を選ばず、種類がただ一つに決める。
+    ///
+    /// # 契約
+    /// - 後: 種類のインターフェイスの表 @kani(d3d9_kind_interfaces) @test(sake::guests d3d9init::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> &Interface)]
+    pub(super) const fn interface(&self) -> &'static Interface {
+        match self {
+            Kind::Factory => &vtables::IDIRECT3D9,
+            Kind::Device(_) => &vtables::IDIRECT3DDEVICE9,
+            Kind::Surface(_) => &vtables::IDIRECT3DSURFACE9,
+            Kind::Texture(_) => &vtables::IDIRECT3DTEXTURE9,
+            Kind::VertexBuffer(_) => &vtables::IDIRECT3DVERTEXBUFFER9,
+            Kind::Declaration { .. } => &vtables::IDIRECT3DVERTEXDECLARATION9,
+            Kind::Validator(_) => &vtables::IDIRECT3DSHADERVALIDATOR9,
+            Kind::StateBlock { .. } => &vtables::IDIRECT3DSTATEBLOCK9,
+        }
+    }
+}
+
+impl Object {
+    /// 参照を一つ増やし、増やした後の数を返す。
+    ///
+    /// # 契約
+    /// - 拒む: 数があふれれば `None`
+    /// - 後: 一つ増えた数 @kani(d3d9_reference_counts)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 増やした後の数は 0 でないどの値もありうる
+    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
+    fn raise(&mut self) -> Option<u32> {
+        self.refs = self.refs.checked_add(1)?;
+        Some(self.refs)
+    }
+
+    /// 参照を一つ減らし、次にすることを返す。
+    ///
+    /// # 契約
+    /// - 後: 段の面は何も変えず、他は参照を一つ減らす (0 は 0 のまま) @kani(d3d9_reference_counts)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self) -> Lowered)]
+    const fn lower(&mut self) -> Lowered {
+        if let Kind::Surface(Surface::Level { texture, .. }) = &self.kind {
+            return Lowered::Shared { texture: *texture };
+        }
+        self.refs = self.refs.saturating_sub(1);
+        match (&self.kind, self.refs) {
+            (Kind::Surface(Surface::Implicit { device, .. }), 0) => Lowered::Hidden { device: *device },
+            (_, 0) => Lowered::Gone,
+            (_, refs) => Lowered::Left(refs),
+        }
+    }
 }
 
 impl D3d9 {
@@ -294,19 +353,19 @@ impl D3d9 {
     }
 }
 
-/// `interface` の新しいオブジェクトを、見せる参照 `refs` で作る。
+/// `kind` の新しいオブジェクトを、見せる参照 `refs` で作る。
 ///
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: `interface` の区画を作り、参照 `refs` の `kind` のオブジェクトとして覚えて、その番地
+/// - 後: [`Kind::interface`] の区画を作り、参照 `refs` の `kind` のオブジェクトとして覚えて、その番地
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
 /// - 順序: 区画を作ってからオブジェクトを覚える
 ///
 /// 篩型で絞らない: 参照の数はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &Interface, u32, Kind) -> Result<u32, End>)]
-pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, interface: &'static Interface, refs: u32, kind: Kind) -> Result<u32, End> {
-    let addr = ctx.com_object(interface)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Kind) -> Result<u32, End>)]
+pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> Result<u32, End> {
+    let addr = ctx.com_object(kind.interface())?;
     ctx.dll_mut().adopt(addr, refs, kind);
     Ok(addr)
 }
@@ -320,10 +379,10 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, interface: &'static Interf
 /// - 失敗: 変えうる ctx — 装置の参照を増やした後で区画を作る途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, &Interface, Kind) -> Result<u32, End>)]
-pub(super) fn new_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Kind) -> Result<u32, End>)]
+pub(super) fn new_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, kind: Kind) -> Result<u32, End> {
     retain(ctx.dll_mut(), api, device)?;
-    new_object(ctx, interface, 1, kind)
+    new_object(ctx, 1, kind)
 }
 
 /// `this` の参照を一つ増やし、増やした後の数を返す。
@@ -361,8 +420,26 @@ pub(super) fn retain(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<u32, End>)]
 fn raise(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
     let object = d3d.objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
-    object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    Ok(object.refs)
+    object.raise().ok_or(End::Limit(Resource::Objects))
+}
+
+/// 参照を一つ減らした後のオブジェクト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lowered {
+    /// 残る参照の数 (0 でない)。
+    Left(u32),
+    /// テクスチャの段の面。数えるのはテクスチャの参照。
+    Shared {
+        /// 面を持つテクスチャ。
+        texture: u32,
+    },
+    /// 見せる参照が 0 に戻った、装置と共に作った面。装置の参照を返す。
+    Hidden {
+        /// 面を持つ装置。
+        device: u32,
+    },
+    /// 参照が無くなった。
+    Gone,
 }
 
 /// `this` の参照を一つ手放し、手放した後の数を返す。0 になればオブジェクトを消し、持っていた参照を手放す。
@@ -377,23 +454,20 @@ fn raise(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<u32, End>)]
 pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
-    if let Kind::Surface(Surface::Level { texture, .. }) = &object.kind {
-        let texture = *texture;
-        return drop_reference(ctx, api, texture);
+    match object.lower() {
+        Lowered::Left(refs) => Ok(refs),
+        Lowered::Shared { texture } => drop_reference(ctx, api, texture),
+        Lowered::Hidden { device } => {
+            drop_reference(ctx, api, device)?;
+            Ok(0)
+        }
+        Lowered::Gone => {
+            if let Some(owner) = destroy(ctx, this)? {
+                drop_reference(ctx, api, owner)?;
+            }
+            Ok(0)
+        }
     }
-    object.refs = object.refs.saturating_sub(1);
-    if object.refs != 0 {
-        return Ok(object.refs);
-    }
-    if let Kind::Surface(Surface::Implicit { device, .. }) = &object.kind {
-        let device = *device;
-        drop_reference(ctx, api, device)?;
-        return Ok(0);
-    }
-    if let Some(owner) = destroy(ctx, this)? {
-        drop_reference(ctx, api, owner)?;
-    }
-    Ok(0)
 }
 
 /// オブジェクト `this` を外し、中身の領域と区画を返す。参照を手放すべき持ち主を返す。

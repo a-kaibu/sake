@@ -57,7 +57,7 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, elem
     if !ended {
         return Err(unsupported(API, D3d9Case::DeclarationElement));
     }
-    let made = new_child(ctx, API, this, &super::vtables::IDIRECT3DVERTEXDECLARATION9, Kind::Declaration { device: this })?;
+    let made = new_child(ctx, API, this, Kind::Declaration { device: this })?;
     put_words(ctx, API, out, &[made])?;
     Ok(Reply::Return(D3D_OK))
 }
@@ -78,7 +78,7 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out):
     if kind != BLOCK_ALL {
         return Err(unsupported(API, D3d9Case::BlockType));
     }
-    let made = new_child(ctx, API, this, &super::vtables::IDIRECT3DSTATEBLOCK9, Kind::StateBlock { device: this })?;
+    let made = new_child(ctx, API, this, Kind::StateBlock { device: this })?;
     put_words(ctx, API, out, &[made])?;
     Ok(Reply::Return(D3D_OK))
 }

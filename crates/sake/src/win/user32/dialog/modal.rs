@@ -99,24 +99,21 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     };
     let mut steps = Vec::new();
     let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Button { hwnd: button, change: Change::Default(value) }), Step::Effect(Effect::Invalidate(button))];
-    match default_of(target) {
-        Some(already) => {
-            for child in family::descendants(user, hwnd) {
-                if child != target && default_of(child) == Some(true) {
-                    steps.extend(become_default(child, false));
-                }
-            }
-            if !already {
-                steps.extend(become_default(target, true));
+    if let Some(already) = default_of(target) {
+        for child in family::descendants(user, hwnd) {
+            if child != target && default_of(child) == Some(true) {
+                steps.extend(become_default(child, false));
             }
         }
-        None => {
-            let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
-            if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
-                return Err(User32Case::PushButtonDefaultChange);
-            }
-            steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+        if !already {
+            steps.extend(become_default(target, true));
         }
+    } else {
+        let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
+        if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
+            return Err(User32Case::PushButtonDefaultChange);
+        }
+        steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
     }
     steps.push(Step::Send(Send::values(target, message.message, message.wparam, message.lparam)));
     Ok(steps)

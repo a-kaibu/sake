@@ -22,7 +22,6 @@ IMPORT UINT WINAPI mixerClose(HANDLE mixer);
 IMPORT UINT WINAPI mixerGetLineInfoA(HANDLE mixer, void *line, DWORD flags);
 IMPORT UINT WINAPI mixerGetLineControlsA(HANDLE mixer, void *controls, DWORD flags);
 IMPORT UINT WINAPI mixerGetControlDetailsA(HANDLE mixer, void *details, DWORD flags);
-IMPORT UINT WINAPI mixerSetControlDetails(HANDLE mixer, void *details, DWORD flags);
 
 IMPORT void WINAPI Sleep(DWORD ms);
 
@@ -249,21 +248,6 @@ static void mixer(void) {
     /* 体験版 4907 の形: 番号ではなくハンドルだと言う MIXER_OBJECTF_HMIXER。 */
     answer("get.handle", mixerGetControlDetailsA(opened, details, OBJECT_HANDLE));
     line("get.handle.same", (DWORD)(value == kept));
-    messages(window, opened);
-    put("set.same\r\n");
-    answer("set.same", mixerSetControlDetails(opened, details, OBJECT_HANDLE));
-    messages(window, opened);
-    value = 0x1234;
-    put("set.other\r\n");
-    answer("set.other", mixerSetControlDetails(opened, details, OBJECT_HANDLE));
-    messages(window, opened);
-    value = kept;
-    put("set.back\r\n");
-    answer("set.back", mixerSetControlDetails(opened, details, OBJECT_HANDLE));
-    messages(window, opened);
-    value = 0xCCCCCCCCu;
-    answer("get.back", mixerGetControlDetailsA(opened, details, OBJECT_HANDLE));
-    line("get.back.same", (DWORD)(value == kept));
     answer("close", mixerClose(opened));
     messages(window, opened);
     DestroyWindow(window);

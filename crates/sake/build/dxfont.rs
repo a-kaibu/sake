@@ -65,7 +65,9 @@ pub fn scripts(golden: &str) -> Result<String, String> {
         let (first, second) = line.strip_prefix(' ').and_then(|rest| rest.split_once(',')).ok_or_else(|| format!("二語でない行: {line}"))?;
         items.push(format!("[{:#x}, {:#x}]", hex(first)?, hex(second)?));
     }
-    Ok(table("文字の種類ごとの SCRIPT_PROPERTIES の二語。", "pub(super) static SCRIPTS", "[u32; 2]", &items))
+    let mut out = format!("/// 文字の種類の数。\npub(super) const SCRIPT_COUNT: u32 = {count};\n");
+    out.push_str(&table("文字の種類ごとの SCRIPT_PROPERTIES の二語。", "pub(super) static SCRIPTS", "[u32; 2]", &items));
+    Ok(out)
 }
 
 /// guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) からフォントの表 `WESTERN_FONTS` と `JAPANESE_FONTS`。

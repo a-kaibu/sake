@@ -49,7 +49,7 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, u
     }
     let base = super::needs::allocate_resource(ctx, length)?;
     let buffer = VertexBuffer { device: this, length, usage, fvf, pool, base };
-    let made = new_child(ctx, API, this, &super::vtables::IDIRECT3DVERTEXBUFFER9, Kind::VertexBuffer(buffer))?;
+    let made = new_child(ctx, API, this, Kind::VertexBuffer(buffer))?;
     put_words(ctx, API, out, &[made])?;
     Ok(Reply::Return(D3D_OK))
 }

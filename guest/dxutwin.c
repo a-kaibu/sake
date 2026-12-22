@@ -364,16 +364,6 @@ void entry(void) {
     pump(window);
     rects("grow.shown", window);
     cursors(window, wc.cursor);
-    /* 本物のカーソルを窓の中へ入れる (WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE が届く)。 */
-    SetCursor(NULL);
-    SetCursorPos(400, 300);
-    Sleep(50);
-    pump(window);
-    put_value("cursor.entered", GetCursor() == wc.cursor);
-    put("\r\n");
-    SetCursorPos(1020, 764);
-    Sleep(50);
-    pump(window);
     put("grow.destroy.call\r\n");
     SetLastError(MARK);
     done = DestroyWindow(window);

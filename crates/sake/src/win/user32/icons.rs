@@ -123,6 +123,15 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
 }
 
+/// 矢印 (LoadCursorA(NULL, IDC_ARROW)) の共有のハンドルか。
+///
+/// # 契約
+/// - 後: LoadCursorA(NULL, IDC_ARROW) の返すハンドルなら真 @test(sake::guests dxutwin::the_default_host_matches_windows)
+#[must_use]
+pub fn is_arrow(handle: Hcursor) -> bool {
+    handle_of(Kind::Cursor, 32512) == Some(handle)
+}
+
 /// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
 ///
 /// # 契約

@@ -56,7 +56,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};

@@ -18,6 +18,7 @@ use crate::win::user32::syscolor::{Color, rgb};
 use crate::win::user32::{Hwnd, Role, Window};
 use crate::win::{Reply, state};
 
+use super::button::Shown;
 use super::look::{self, Label, Look, Paints};
 use super::{Control, Kind, SS_NOPREFIX, SS_TYPEMASK, STATIC_FLAGS};
 
@@ -84,7 +85,7 @@ pub(super) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
 ///
 /// 篩型で絞らない: 様式はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(&Window, &Kind) -> Result<(u32, &[Part]), User32Case>)]
-fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), User32Case> {
+const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), User32Case> {
     let field = if window.style & crate::win::user32::family::WS_DISABLED != 0 { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
     match kind {
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
@@ -249,7 +250,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
         Kind::PushButton { default, pressed } => (Look::Push { default, pressed, focused }, label(ctx, dc, &words, true, wide)?),
         Kind::CheckBox { checked, pressed } => {
             let left = look::check_text(crate::win::user32::needs::text_size(ctx, dc, b"0")?.width);
-            (Look::Check { checked, pressed, focused, enabled, left }, label(ctx, dc, &words, true, wide.saturating_sub(left))?)
+            (Look::Check { shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, wide.saturating_sub(left))?)
         }
         Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, wide.saturating_sub(look::GROUP_TEXT))?),
         Kind::TextStatic => (Look::Text, label(ctx, dc, &words, prefix, wide)?),

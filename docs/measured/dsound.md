@@ -52,3 +52,9 @@
 - DirectSoundEnumerateA の渡した GUID はどれも DirectSoundCreate で作れる (IDirectSound8 の照会は E_NOINTERFACE のまま)。無い GUID は DSERR_NODRIVER (0x88780078) で出力先に触れない。
 - DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
 - 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。
+
+## ウィンドウへ知らせるミキサー (winmm、guest/dxsound.golden、CI の Windows、体験版 4907)
+
+- mixerOpen は CALLBACK_WINDOW のウィンドウを受け、線・制御・値を問うだけなら MM_MIXM_LINE_CHANGE・MM_MIXM_CONTROL_CHANGE は届かない。
+  音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
+- mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す

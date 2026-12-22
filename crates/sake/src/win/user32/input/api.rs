@@ -417,7 +417,7 @@ pub(in crate::win::user32) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<S
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
     ];
-    if !user.window(hwnd.0).is_some_and(|window| window.ex_style & crate::win::user32::place::WS_EX_TOPMOST != 0) {
+    if user.window(hwnd.0).is_none_or(|window| window.ex_style & crate::win::user32::place::WS_EX_TOPMOST == 0) {
         steps.extend([
             send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
             Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
@@ -733,6 +733,18 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     Ok(Reply::Return(TRUE))
 }
 
+/// カーソルの囲いを解く ClipCursor (NULL) の答え。
+///
+/// # 契約
+/// - 拒む: 矩形があれば `None`
+/// - 後: TRUE @kani(user_clip_release)
+///
+/// 篩型で絞らない: 番地はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+const fn unclipped(rect: u32) -> Option<u32> {
+    if rect == 0 { Some(TRUE) } else { None }
+}
+
 /// ClipCursor: カーソルの動ける範囲。範囲を狭める長方形は受けないので、いつも画面の全体。
 ///
 /// # 契約
@@ -744,8 +756,5 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    if rect != 0 {
-        return Err(unsupported("ClipCursor", User32Case::ClipCursorRect));
-    }
-    Ok(Reply::Return(TRUE))
+    Ok(Reply::Return(unclipped(rect).ok_or(unsupported("ClipCursor", User32Case::ClipCursorRect))?))
 }

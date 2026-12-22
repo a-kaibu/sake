@@ -21,12 +21,12 @@ fn d3d9_shader_versions() {
     }
 }
 
-/// 相対の番地の語は a0 の一つの成分を並べたものだけで、答えはその成分一つ。
+/// 相対の番地の語は a0 の一つの成分を並べたものだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_address_component() {
     let word: u32 = kani::any();
     let at = word >> 16 & 3;
     let named = word == 0xB000_0000 | (at * 0x55) << 16;
-    assert_eq!(address_component(word), if named { Some(1 << at) } else { None });
+    assert_eq!(address_component(word), named);
 }

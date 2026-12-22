@@ -54,7 +54,7 @@ fn direct3d_create9(ctx: &mut Ctx<'_, '_, D3d9>, (version,): (u32,)) -> Result<R
     if !known {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(new_object(ctx, &super::vtables::IDIRECT3D9, 1, Kind::Factory)?))
+    Ok(Reply::Return(new_object(ctx, 1, Kind::Factory)?))
 }
 
 /// 表の答えを返す。

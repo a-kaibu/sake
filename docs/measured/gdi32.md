@@ -159,3 +159,9 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットの BI_BITFIELDS は上の 8 ビット
 - 32 ビットの BI_RGB の上の 8 ビットは装置のビットマップに残り GetBitmapBits で読める
 - RLE は biSizeImage バイトの符号を読み、書かれない画素は黒
+
+## ダイアログの書体の名前 (guest/fontsubst.golden・textsys.golden・textstrike.golden、808、2026-12-21、体験版 4907)
+
+- MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
+  Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)

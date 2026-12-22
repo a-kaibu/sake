@@ -359,7 +359,8 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_SETCURSOR => {
             let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
-                if lparam & 0xFFFF != HTCLIENT {
+                // クライアント領域の外は、矢印のクラスのカーソルだけを測った (guest/dxutwin.golden の setcursor)。
+                if lparam & 0xFFFF != HTCLIENT && !super::icons::is_arrow(super::cursor::Hcursor(cursor)) {
                     return Err(unsupported(API, User32Case::ClassCursorSetCursor));
                 }
                 ctx.dll_mut().cursors.show_class(at.thread, super::cursor::Hcursor(cursor));

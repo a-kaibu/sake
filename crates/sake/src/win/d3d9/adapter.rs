@@ -230,7 +230,7 @@ pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
     for (at, text) in texts {
         bytes.get_mut(at..)?.get_mut(..text.len())?.copy_from_slice(text);
     }
-    for (slot, word) in bytes.get_mut(1056..)?.chunks_exact_mut(4).zip([DRIVER_BUILD].iter().chain(&found.words)) {
+    for (slot, word) in bytes.get_mut(1056..)?.as_chunks_mut::<4>().0.iter_mut().zip(std::iter::once(&DRIVER_BUILD).chain(&found.words)) {
         slot.copy_from_slice(&word.to_le_bytes());
     }
     Some(bytes)

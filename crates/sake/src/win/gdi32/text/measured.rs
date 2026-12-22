@@ -9,6 +9,9 @@ use crate::win::gdi32::Gdi;
 
 use super::font::Font;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 測ったフォント一つ: 論理フォントと、その答え。
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::win) struct MeasuredFont {
@@ -28,6 +31,19 @@ pub(in crate::win) struct MeasuredFont {
 
 include!(concat!(env!("OUT_DIR"), "/measured_fonts_table.rs"));
 
+impl MeasuredFont {
+    /// 頭の七語 `header` と名前 `face` の論理フォントを測ったものか。
+    ///
+    /// # 契約
+    /// - 後: 七語が全て同じで、名前が長さも大文字と小文字も同じなら真 @kani(gdi_measured_font_row)
+    ///
+    /// 篩型で絞らない: 論理フォントはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, &[u32; 7], &[u8]) -> bool)]
+    fn is(&self, header: &[u32; 7], face: &[u8]) -> bool {
+        self.header == *header && self.face == face
+    }
+}
+
 /// 論理フォント `font` の測った答え。
 ///
 /// # 契約
@@ -41,7 +57,7 @@ fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
         CodePage::Japanese => &JAPANESE_FONTS,
         CodePage::Western => &WESTERN_FONTS,
     };
-    rows.iter().find(|row| row.header == *font.header() && row.face == font.name())
+    rows.iter().find(|row| row.is(font.header(), font.name()))
 }
 
 impl Gdi {

@@ -187,7 +187,7 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
         return Err(unsupported(API, User32Case::Broadcast));
     }
     // 投函されたキーとボタンは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
-    let postable = matches!(message, WM_NULL | WM_CLOSE | WM_QUIT | WM_KEYDOWN | WM_KEYUP | WM_LBUTTONDOWN | WM_LBUTTONUP) || (WM_USER..0x1_0000).contains(&message);
+    let postable = false;
     if !postable {
         return Err(unsupported(API, User32Case::OtherSystemRangeMessage));
     }

@@ -160,7 +160,8 @@ fn components(word: u32, reads: Reads, mask: u32) -> u32 {
         Reads::Three => 7,
         Reads::Four => 15,
     };
-    (0..4u32).filter(|at| positions >> at & 1 != 0).fold(0, |found, at| found | 1 << (word >> (16 + 2 * at) & 3))
+    // 入れ替えは成分ごとに二ビットで、ビット 16 から並ぶ。
+    [(1, 16), (2, 18), (4, 20), (8, 22)].into_iter().filter(|(place, _)| positions & place != 0).fold(0, |found, (_, at)| found | 1 << (word >> at & 3))
 }
 
 /// 種類の番号: 一時レジスタ r。
@@ -185,22 +186,15 @@ const SAMPLER: u32 = 10;
 /// 相対の番地の語 a0.x。
 const ADDRESS_X: u32 = 0xB000_0000;
 
-/// 相対の番地の語 `word` の使う a0 の成分。
+/// 相対の番地の語 `word` は a0 の一つの成分を並べたものか。
 ///
 /// # 契約
-/// - 拒む: a0 の一つの成分を並べた語でなければ `None`
-/// - 後: 成分一つの集まり @test(the_address_word_names_one_component) @kani(d3d9_address_component)
+/// - 後: a0.x・a0.y・a0.z・a0.w の語なら真 @test(the_address_word_names_one_component) @kani(d3d9_address_component)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
-const fn address_component(word: u32) -> Option<u32> {
-    match word ^ ADDRESS_X {
-        0x0000_0000 => Some(1),
-        0x0055_0000 => Some(2),
-        0x00AA_0000 => Some(4),
-        0x00FF_0000 => Some(8),
-        _ => None,
-    }
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn address_component(word: u32) -> bool {
+    matches!(word ^ ADDRESS_X, 0 | 0x0055_0000 | 0x00AA_0000 | 0x00FF_0000)
 }
 
 /// 誤り: 番号の範囲の外のレジスタ。
@@ -226,8 +220,8 @@ pub(super) struct Program {
     usages: Vec<(u32, u32)>,
     /// 宣言した標本化の番号の集まり。
     samplers: u32,
-    /// a0 の、書いた成分。
-    address: u32,
+    /// a0 のどれかの成分を書いたか。
+    address: bool,
     /// 位置 (oPos) かピクセルの色 (oC0) を書いたか。
     output: bool,
     /// 使った命令の枠。
@@ -263,7 +257,7 @@ impl Program {
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
     #[flux_rs::spec(fn(Model) -> Self)]
     pub(super) const fn new(model: Model) -> Program {
-        Program { model, temps: [0; 12], inputs: [0; 16], usages: Vec::new(), samplers: 0, address: 0, output: false, slots: 0, body: false }
+        Program { model, temps: [0; 12], inputs: [0; 16], usages: Vec::new(), samplers: 0, address: false, output: false, slots: 0, body: false }
     }
 
     /// 版の語と終わりの語でない一つの命令 `words` を検査して覚える。
@@ -365,7 +359,7 @@ impl Program {
             rest = left;
             let read = components(source, operation.reads, mask);
             let (from, number) = (register_type(source), register_index(source));
-            let scalar = read.count_ones() == 1 && matches!(source >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF);
+            let scalar = read.is_power_of_two() && matches!(source >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF);
             if source & 0x8000_C000 != 0x8000_0000 || source >> 24 & 0xF > 1 || (operation.reads == Reads::Scalar && !scalar) {
                 return None;
             }
@@ -398,7 +392,8 @@ impl Program {
                         by
                     }
                 };
-                if self.address & address_component(by)? == 0 {
+                // 書いた成分と違う成分を使っても誤りにならない (guest/d3d9perf.golden の unwritten_a0_vs20)。
+                if !address_component(by) || !self.address {
                     return None;
                 }
             }
@@ -409,7 +404,7 @@ impl Program {
                 opcode != 0x2E
             }
             ADDRESS => {
-                self.address |= mask;
+                self.address = true;
                 index == 0 && if self.model == Model::Vertex11 { opcode == 0x01 && mask == 1 } else { opcode == 0x2E }
             }
             RASTER => {

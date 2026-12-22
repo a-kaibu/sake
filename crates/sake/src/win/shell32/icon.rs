@@ -15,6 +15,9 @@ use crate::win::Reply;
 
 use super::needs;
 
+#[cfg(kani)]
+mod proofs;
+
 /// アイコンを取り出す関数。
 pub static APIS: [Api; 1] = [
     api!(Shell32, "ExtractIconA", extract_icon_a),
@@ -22,6 +25,22 @@ pub static APIS: [Api; 1] = [
 
 /// MAX_PATH。
 const MAX_PATH: usize = 260;
+
+/// 番号 `index` で、実行ファイル自身 (`own`) か他のファイルを問う呼び出しに答えられるか。
+///
+/// # 契約
+/// - 拒む: 0 でない番号は `ExtractIconIndex`、他のファイルは `ExtractIconFile`
+/// - 後: 実行ファイル自身の番号 0 だけを受ける @kani(shell_extracts_own_first_icon)
+///
+/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(u32, bool) -> Result<(), Shell32Case>)]
+const fn extractable(index: u32, own: bool) -> Result<(), Shell32Case> {
+    match (index, own) {
+        (0, true) => Ok(()),
+        (0, false) => Err(Shell32Case::ExtractIconFile),
+        (_, _) => Err(Shell32Case::ExtractIconIndex),
+    }
+}
 
 /// ExtractIconA。`instance` は使わない。
 ///
@@ -35,14 +54,10 @@ const MAX_PATH: usize = 260;
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ExtractIconA";
-    if index != 0 {
-        return Err(unsupported(API, Shell32Case::ExtractIconIndex));
-    }
     let unreadable = unsupported(API, Shell32Case::UnreadableIconFile);
     let name = abi::read_name(ctx.process(), ctx.env(), Va::new(file), MAX_PATH, unreadable).or_fault()?.map_err(|_| unsupported(API, Shell32Case::UnreadableIconFile))?;
-    if !needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name)) {
-        return Err(unsupported(API, Shell32Case::ExtractIconFile));
-    }
+    let own = needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name));
+    extractable(index, own).map_err(|case| unsupported(API, case))?;
     let icon = needs::first_icon(ctx).map_err(|case| unsupported(API, case))?;
     ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon)
 }

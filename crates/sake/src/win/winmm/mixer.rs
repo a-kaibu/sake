@@ -26,6 +26,9 @@ use crate::win::{Env, Reply};
 use super::Winmm;
 use super::api::{read_words, write_word};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
     api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs),
@@ -327,6 +330,52 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
     Ok(Reply::Return(1))
 }
 
+/// mixerOpen の知らせる相手のウィンドウ (知らせないなら 0)。
+///
+/// # 契約
+/// - 拒む: 渡す値があるか、ウィンドウの他の相手か、知らせないのに相手があれば `None`
+/// - 後: 旗 0 は 0、CALLBACK_WINDOW は `callback` @kani(mixer_open_window)
+///
+/// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
+const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
+    match (flags, instance) {
+        (0, 0) if callback == 0 => Some(0),
+        (CALLBACK_WINDOW, 0) => Some(callback),
+        _ => None,
+    }
+}
+
+/// MIXERCONTROLDETAILS の頭の語 (cbStruct・cChannels・cMultipleItems・cbDetails) は、全ての声部を一つにした一語の値の形か。
+///
+/// # 契約
+/// - 後: 大きさ 24・声部 1・項目 0・値 4 バイトなら真 @kani(mixer_details_form)
+///
+/// 篩型で絞らない: ゲストの値はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([u32; 4]) -> bool)]
+const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool {
+    size == DETAILS_LEN && channels == 1 && multiple == 0 && value_size == VALUE_LEN
+}
+
+/// MIXERLINECONTROLSA の大きさの二語 (cbStruct・cbmxctrl) と旗の形。種類で一つを選ぶなら真、線の全てなら偽。
+///
+/// # 契約
+/// - 拒む: 大きさが 24 と 148 でなければ `UnmeasuredControlsSize`、他の旗は `ControlsOneById`
+/// - 後: MIXER_GETLINECONTROLSF_ONEBYTYPE なら真、MIXER_GETLINECONTROLSF_ALL なら偽 @kani(mixer_controls_form)
+///
+/// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
+#[flux_rs::spec(fn([u32; 2], u32) -> Result<bool, WinmmCase>)]
+const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, WinmmCase> {
+    if size != LIST_LEN || control_size != CONTROL_LEN {
+        return Err(WinmmCase::UnmeasuredControlsSize);
+    }
+    match flags {
+        ALL_CONTROLS => Ok(false),
+        BY_CONTROL_TYPE => Ok(true),
+        _ => Err(WinmmCase::ControlsOneById),
+    }
+}
+
 /// # 契約
 /// - 拒む: 音の装置の無い機械、CALLBACK_WINDOW でない通知や MIXER_OBJECTF の指定、NULL か書けない出力先は `Unsupported`
 /// - 後: 装置の番号が 0 でなければ MMSYSERR_BADDEVICEID (最後のエラーは変えない)。0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
@@ -339,11 +388,7 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
     const API: &str = "mixerOpen";
     let (winmm, core, env) = ctx.parts();
     speakers(winmm, API)?;
-    let window = match flags {
-        0 if callback == 0 && instance == 0 => 0,
-        CALLBACK_WINDOW if instance == 0 => callback,
-        _ => return Err(unsupported(API, WinmmCase::NotifyOrObjectFlags)),
-    };
+    let window = notified(callback, instance, flags).ok_or(unsupported(API, WinmmCase::NotifyOrObjectFlags))?;
     if id != 0 {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
@@ -457,17 +502,13 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     let (winmm, core, env) = ctx.parts();
     opened(winmm, API, mixer)?;
     let [size, id, wanted, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
-    if size != LIST_LEN || control_size != CONTROL_LEN {
-        return Err(unsupported(API, WinmmCase::UnmeasuredControlsSize));
-    }
+    let by_type = selection([size, control_size], flags).map_err(|case| unsupported(API, case))?;
     let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-    let found = match flags {
-        ALL_CONTROLS => line.controls,
-        BY_CONTROL_TYPE => {
-            let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-            line.controls.get(at..at.saturating_add(1)).unwrap_or(&[])
-        }
-        _ => return Err(unsupported(API, WinmmCase::ControlsOneById)),
+    let found = if by_type {
+        let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
+        line.controls.get(at..at.saturating_add(1)).unwrap_or(&[])
+    } else {
+        line.controls
     };
     if usize::try_from(count).ok() != Some(found.len()) {
         return Err(unsupported(API, WinmmCase::ControlCountMismatch));
@@ -497,7 +538,7 @@ fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static s
         return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
     }
     let [size, id, channels, multiple, value_size, values] = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;
-    if size != DETAILS_LEN || channels != 1 || multiple != 0 || value_size != VALUE_LEN {
+    if !single_value([size, channels, multiple, value_size]) {
         return Err(unsupported(api, WinmmCase::UnmeasuredControlDetailsForm));
     }
     Ok((id, values))

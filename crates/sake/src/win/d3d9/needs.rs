@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use crate::end::End;
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
@@ -22,7 +22,7 @@ use super::D3d9;
 /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32) -> Result<Va, End>)]
 pub(super) fn allocate_resource(ctx: &mut Ctx<'_, '_, D3d9>, len: u32) -> Result<Va, End> {
-    let reserved = align_up(len, PAGE).ok_or(End::Limit(Resource::BackingBytes))?;
+    let reserved = PageLen::covering(len).ok_or(End::Limit(Resource::BackingBytes))?;
     let (win, env) = ctx.whole();
     win.allocate(env, reserved, Origin::Surface)?.map_err(End::Limit)
 }
