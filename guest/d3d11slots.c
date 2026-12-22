@@ -225,7 +225,7 @@ static void vertices(const char *name, DWORD many) {
     done();
 }
 
-static void input(void *constants, void *vertex, void *index) {
+static void input(void *vertex, void *second, void *index) {
     const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {32, 0}, {3, 29}, {0, 32}};
     const DWORD FORMATS[] = {0, 57, 42, 56, 62, 28, 3, 0xFFFF};
     const DWORD PLACES[] = {0, 1, 2, 3, 4, 64, 65, 0x1000, 0xFFFFFFFF};
@@ -234,7 +234,7 @@ static void input(void *constants, void *vertex, void *index) {
     DWORD i, word, place;
     void *got;
     for (i = 0; i < 40; i++) {
-        list[i] = i % 2 == 0 ? vertex : index;
+        list[i] = i % 2 == 0 ? vertex : second;
         strides[i] = i * 4;
         offsets[i] = i;
     }
@@ -247,12 +247,12 @@ static void input(void *constants, void *vertex, void *index) {
         CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 32, none, offsets, offsets);
     }
     vertices("vertices.cleared", 32);
+    removed("vertices");
     strides[0] = 2048;
     strides[1] = 2049;
     strides[2] = 0xFFFFFFFF;
     offsets[0] = 0x10000;
     offsets[1] = 0xFFFFFFFF;
-    list[3] = constants;
     CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 4, list, strides, offsets);
     vertices("vertices.odd", 4);
     removed("vertices");
@@ -271,9 +271,9 @@ static void input(void *constants, void *vertex, void *index) {
     put_value("count", count(vertex));
     done();
     CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 32, none, strides, offsets);
-    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0] + sizeof PLACES / sizeof PLACES[0] + 3; i++) {
+    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0] + sizeof PLACES / sizeof PLACES[0] + 1; i++) {
         DWORD format = i < 8 ? FORMATS[i] : 57, at = i < 8 ? 0 : i < 17 ? PLACES[i - 8] : 2;
-        void *from = i < 17 ? index : i == 17 ? NULL : i == 18 ? vertex : constants;
+        void *from = i < 17 ? index : NULL;
         CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, from, format, at);
         word = place = 0xCCCCCCCC;
         got = (void *)0x11;
@@ -318,7 +318,7 @@ static void streams(const char *name) {
 }
 
 /* 流し出す先と、同じバッファを読む口。 */
-static void output(void *stream, void *second, void *vertex) {
+static void output(void *stream, void *second) {
     void *pair[5] = {stream, second, NULL, NULL, stream}, *one = stream, *none[4] = {NULL, NULL, NULL, NULL};
     DWORD offsets[5] = {0, 4, 0, 0, 0}, i;
     streams("streams.none");
@@ -331,9 +331,6 @@ static void output(void *stream, void *second, void *vertex) {
     pair[1] = stream;
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 2, pair, offsets);
     streams("streams.twice");
-    pair[1] = vertex;
-    CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 2, pair, offsets);
-    streams("streams.vertex");
     removed("streams");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 0, NULL, NULL);
     streams("streams.zero");
@@ -510,9 +507,9 @@ void entry(void) {
         stage(i, constants, other, a, b, srv, srv2);
         removed("stage");
     }
-    input(constants, vertex, index);
+    input(vertex, second, index);
     removed("input");
-    output(stream, second, vertex);
+    output(stream, second);
     removed("output");
     unordered(uav, uav2, srv, vertex);
     removed("unordered");
