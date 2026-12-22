@@ -90,6 +90,8 @@ sake win::gdi32::text::cleartype::scan::tests::the_upper_of_two_thin_strokes_is_
 sake win::gdi32::text::cleartype::scan::tests::the_worked_pieces_cross_the_measured_columns
 sake win::gdi32::text::cleartype::tests::the_coordinates_round_halves_up
 sake win::gdi32::text::cleartype::tests::the_letters_match_the_measured_pixels
+sake win::gdi32::text::fontlist::walk::tests::every_listed_face_is_found_by_its_name
+sake win::gdi32::text::fontlist::walk::tests::the_supplied_list_shows_only_faces_with_files
 sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
 sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader
@@ -535,6 +537,7 @@ sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
+sake-lint flux_ice::guards::tests::variants_parted_twice_inside_some_are_found
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
@@ -1393,6 +1396,8 @@ sake::guests d3d8init::any_working_host_matches_windows
 sake::guests d3d8init::the_default_host_matches_windows
 sake::guests d3d8lock::any_working_host_matches_windows
 sake::guests d3d8lock::the_default_host_matches_windows
+sake::guests d3d8placed::any_working_host_matches_windows
+sake::guests d3d8placed::the_default_host_matches_windows
 sake::guests d3d8reset::any_working_host_matches_windows
 sake::guests d3d8reset::the_default_host_matches_windows
 sake::guests d3d8rules::any_working_host_matches_windows

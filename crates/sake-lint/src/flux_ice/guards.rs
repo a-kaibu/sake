@@ -445,7 +445,7 @@ pub(super) fn guarded_twice_in_some(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_TWICE_IN_SOME, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -463,9 +463,6 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
-        assert_eq!(count(GUARDED_TWICE_IN_SOME), 1);
-        assert_eq!(count(&GUARDED_TWICE_IN_SOME.replace("Some(Object::Palette(_)) if in_use => 2,", "")), 0);
-        assert_eq!(count(&GUARDED_TWICE_IN_SOME.replace("Some(Object::Brush(_) | Object::Palette(_)) => 3,", "Some(Object::Pen(_)) => 3,")), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);
@@ -490,5 +487,18 @@ mod tests {
         assert_eq!(count("fn ok() { match e { E::A { x } => if x { 1 } else { 2 }, E::B { .. } => 3 } }"), 0);
         assert_eq!(count("fn ok() { match e { E::A { x } if x => 1, E::A { .. } | E::B => 2 } }"), 0);
         assert_eq!(count("fn ok() { match e { E::A { x: 0 } => 1, E::A { x } if f(x) => 2, E::A { x } => 3 } }"), 0);
+    }
+
+    #[test]
+    fn variants_parted_twice_inside_some_are_found() {
+        let found = |text: &str| {
+            let mut report = Report::new("flux-ice");
+            check("sample.rs", text, &mut report);
+            report.findings.len()
+        };
+        let twice = super::GUARDED_TWICE_IN_SOME;
+        assert_eq!(found(twice), 1);
+        assert_eq!(found(&twice.replace("Some(Object::Palette(_)) if in_use => 2,", "")), 0);
+        assert_eq!(found(&twice.replace("Some(Object::Brush(_) | Object::Palette(_)) => 3,", "Some(Object::Pen(_)) => 3,")), 0);
     }
 }
