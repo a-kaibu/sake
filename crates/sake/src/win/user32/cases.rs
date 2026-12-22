@@ -476,6 +476,7 @@ cases! {
         UnmeasuredRichEditMessage = "測っていない RICHEDIT のメッセージ",
         UnmeasuredShutdownReason = "NULL か空か 256 語以上の、終了を止める理由",
         UnmeasuredStaticImage = "測っていない像の Static の STM_SETIMAGE・STM_GETIMAGE (ビットマップの他の種類・NULL・ビットマップでないハンドル・SS_CENTERIMAGE・枠のあるもの)",
+        SubsystemBeforeFour = "求める Windows の版が 4.0 より古い実行ファイルの枠と寸法",
         UnmeasuredStructCall = "測っていない構造の操作の呼び方",
         UnmeasuredStructParam = "測っていない構造の uiParam か cbSize",
         UnmeasuredStyleFrame = "測っていない様式の枠",

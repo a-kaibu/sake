@@ -301,10 +301,6 @@ impl MetricsOnce {
     }
 }
 
-/// SM_CXFRAME・SM_CYFRAME。
-const FRAME: i32 = SM_CXFRAME;
-/// SM_CXPADDEDBORDER。
-const PADDED_BORDER: i32 = SM_CXPADDEDBORDER;
 /// SM_CYCAPTION。
 const CAPTION: i32 = SM_CYCAPTION;
 /// SM_CYMENU。
@@ -356,17 +352,17 @@ impl Insets {
     }
 }
 
-/// 様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
+/// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
 /// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] と、枠の無い様式か [`tool_window`] の WS_EX_TOOLWINDOW 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows)
+/// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, u32, bool) -> Result<Insets, End>)]
-pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
+#[flux_rs::spec(fn(&str, FrameEra, u32, u32, bool) -> Result<Insets, End>)]
+pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
@@ -375,13 +371,13 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
-    let full = FRAME.saturating_add(PADDED_BORDER);
     let mut border = match (edges, style & WS_THICKFRAME != 0) {
         (0, false) => 0,
-        (0, true) => full.saturating_sub(SM_CXBORDER),
+        (0, true) => FrameEra::sizing().saturating_sub(SM_CXBORDER),
         (WS_BORDER, false) => SM_CXBORDER,
-        (WS_DLGFRAME, false) => SM_CXFIXEDFRAME,
-        _ => full,
+        (WS_DLGFRAME, false) => FrameEra::dialog(),
+        (_, false) => era.captioned(),
+        (_, true) => FrameEra::sizing(),
     };
     let mut top = border;
     if edges == WS_CAPTION {
@@ -397,19 +393,29 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     Ok(Insets { border, top })
 }
 
-/// ウィンドウ `window` の枠 (メニューは無い)。
+/// 動いている実行ファイルの枠の太さの決まり方。
+///
+/// # 契約
+/// - 拒む: [`FrameEra::of`] の拒む版は `api` の `End`
+/// - 後: 実行ファイルの求める Windows の版での決まり方 @test(sake::guests framever400::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub fn era(api: &'static str, core: &crate::win::Core) -> Result<FrameEra, End> {
+    FrameEra::of(core.subsystem_version).map_err(|case| unsupported(api, case))
+}
+
+/// ウィンドウ `window` の、枠の太さの決まり方 `era` での枠 (メニューは無い)。
 ///
 /// # 契約
 /// - 拒む: [`insets`] の拒む様式は `api` の `End`
 /// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> {
-    insets(api, window.style, window.ex_style, false)
+pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
+    insets(api, era, window.style, window.ex_style, false)
 }
 
 /// # 契約
 /// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
-/// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
+/// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
 ///
@@ -425,7 +431,7 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = on_screen(ctx.dll().desktop.screen, index, metric.value).cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen, index, era(API, ctx.core())?.metric(index, metric.value)).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
@@ -541,7 +547,7 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u3
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, style, ex_style, menu != 0)?;
+    let insets = insets(api, era(api, ctx.core())?, style, ex_style, menu != 0)?;
     if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -810,6 +816,8 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 pub mod dialog;
+mod era;
+pub use self::era::FrameEra;
 mod screen;
 pub use self::screen::min_max;
 pub(super) use self::screen::on_screen;

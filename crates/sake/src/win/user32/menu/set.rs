@@ -67,7 +67,7 @@ fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Re
     if window.visible {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
-    crate::win::user32::frame::window_insets(api, window)?;
+    crate::win::user32::frame::window_insets(api, crate::win::user32::frame::era(api, ctx.core())?, window)?;
     Ok(())
 }
 
